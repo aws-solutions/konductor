@@ -35,7 +35,7 @@ use workflow_core::ports::{
     RunLock, RunStore, Session, SessionEnd, SessionOutcome, TrustStore,
 };
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
-use workflow_core::runner::{execute, prepare, start};
+use workflow_core::runner::{execute, start};
 use workflow_core::time::parse_timestamp;
 use workflow_core::trust::{decide, sha256_hex, Verdict};
 
@@ -120,6 +120,8 @@ struct TestEntry {
     start_entered: Mutex<Option<mpsc::Sender<()>>>,
     /// The lines that the first stage prints. `None` is the two lines of the stub.
     console: Mutex<Option<Vec<String>>>,
+    /// The inputs of each run that the server asked this entry to start, as it was handed them.
+    seen: Mutex<Vec<workflow_core::runner::Prepared>>,
 }
 
 impl TestEntry {
@@ -160,8 +162,8 @@ impl RunEntry for TestEntry {
                 fix: "Install claude and sign in, then try again.".to_string(),
             });
         }
-        let workflow = request.checked.workflow.clone().unwrap();
-        let prepared = prepare(workflow, Some(request.goal), &BTreeMap::new()).unwrap();
+        let prepared = request.prepared.clone();
+        self.seen.lock().unwrap().push(prepared.clone());
         let mut store = FileRunStore::open(&self.project)
             .map_err(|error| StartRefusal::Storage(error.0))?
             .with_sink(request.events.clone());
@@ -322,6 +324,7 @@ fn build_fixture_with(
         start_gate,
         start_entered: Mutex::new(None),
         console: Mutex::new(None),
+        seen: Mutex::new(Vec::new()),
     });
     let clock = Arc::new(TestClock::default());
     let server = CanvasServer::start(config_of(
@@ -2267,6 +2270,118 @@ fn a_param_that_is_not_a_string_is_refused_before_the_file_is_read() {
         call(&f, "POST", "/api/run", Some(body)).code(),
         "bad_request"
     );
+}
+
+fn run_params(params: &str) -> String {
+    format!("{{\"params\":{{{params}}}}}")
+}
+
+#[test]
+fn startrun_does_not_echo_an_undeclared_param_name_that_may_be_a_secret() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let secret = "abcdefghijkl1mnop";
+    let reply = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some(&run_params(&format!("\"goal\":\"g\",\"{secret}\":\"v\""))),
+    );
+    assert_eq!((reply.status, reply.code().as_str()), (422, "bad_params"));
+    assert!(!reply.body.contains(secret), "{}", reply.body);
+    assert!(reply.body.contains("(not shown)"), "{}", reply.body);
+    // A plain name is shown, and a value never is.
+    let reply = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some(&run_params("\"goal\":\"g\",\"topic\":\"the-value\"")),
+    );
+    assert!(reply.body.contains("`topic`"), "{}", reply.body);
+    assert!(!reply.body.contains("the-value"), "{}", reply.body);
+}
+
+#[test]
+fn startrun_checks_the_params_in_the_order_of_the_contract() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let path = f.project.path().join(".konductor/workflows/hello.yml");
+    let long = "y".repeat(65_537);
+    let undeclared = run_params("\"goal\":\"g\",\"topic\":\"v\"");
+    let too_long = run_params(&format!("\"goal\":\"g\",\"topic\":\"{long}\""));
+    let bad_name = run_params("\"goal\":\"g\",\"Topic\":\"v\"");
+    let nul = run_params("\"goal\":\"g\",\"topic\":\"a\\u0000b\"");
+    let goal_nul = run_params("\"goal\":\"a\\u0000b\"");
+    let at_limit = run_params(&format!(
+        "\"goal\":\"g\",\"topic\":\"{}\"",
+        "😀".repeat(65_536)
+    ));
+    // Each value is judged on its own before the file is read: with no file these are still `bad_params`.
+    fs::remove_file(&path).unwrap();
+    for body in [&too_long, &bad_name, &nul, &goal_nul] {
+        let reply = call(&f, "POST", "/api/run", Some(body));
+        assert_eq!(reply.code(), "bad_params", "{}", &body[..40]);
+    }
+    // The declaration needs the file, so with no file the answer is `not_found`, and with a bad file it is
+    // `invalid_workflow`.
+    for body in [&undeclared, &at_limit] {
+        assert_eq!(call(&f, "POST", "/api/run", Some(body)).code(), "not_found");
+    }
+    fs::write(&path, "not: [valid").unwrap();
+    assert_eq!(
+        call(&f, "POST", "/api/run", Some(&undeclared)).code(),
+        "invalid_workflow"
+    );
+    // With a good file the declaration comes before trust.
+    fs::write(&path, HELLO).unwrap();
+    assert_eq!(
+        call(&f, "POST", "/api/run", Some(&undeclared)).code(),
+        "bad_params"
+    );
+    assert_eq!(
+        call(&f, "POST", "/api/run", Some(run_body())).code(),
+        "trust_required"
+    );
+}
+
+#[test]
+fn a_prompt_over_the_cap_is_bad_params_before_trust_and_before_the_harness() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    // 30000 four-byte characters are under the prompt rule of 32768 characters and over 100 KiB.
+    let big = HELLO.replace(
+        "    agent: k-developer\n",
+        &format!(
+            "    agent: k-developer\n    prompt: \"{}\"\n",
+            "😀".repeat(30_000)
+        ),
+    );
+    fs::write(f.project.path().join(".konductor/workflows/hello.yml"), big).unwrap();
+    f.entry.harness_missing.store(true, Ordering::SeqCst);
+    // Not trusted and no harness: the prompt is still the first thing refused.
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!((reply.status, reply.code().as_str()), (422, "bad_params"));
+    assert!(reply.body.contains("`write`"), "{}", reply.body);
+    assert!(f.entry.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_entry_is_handed_the_inputs_the_server_prepared() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    let reply = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some(&run_params("\"goal\":\"Ship it.\"")),
+    );
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let seen = f.entry.seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].goal, "Ship it.");
+    assert_eq!(seen[0].prompts.len(), 2);
+    assert!(seen[0].prompts[0].starts_with("Goal: Ship it."));
 }
 
 #[test]
@@ -5508,6 +5623,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         start_gate: None,
         start_entered: Mutex::new(None),
         console: Mutex::new(None),
+        seen: Mutex::new(Vec::new()),
     });
     let second = CanvasServer::start(CanvasConfig {
         root: "hello".to_string(),

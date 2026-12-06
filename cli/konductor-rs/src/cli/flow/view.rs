@@ -16,7 +16,6 @@
 // Exit codes: 0 when the server was stopped, 64 for a usage error (a bad name, a shipped workflow, a harness that cannot
 // be chosen, a name that matches no file), 74 when the page folder is missing or the port cannot be bound.
 
-use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -40,7 +39,7 @@ use workflow_adapters::{
 use workflow_core::events::ConsoleTaps;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
 use workflow_core::run::Run;
-use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError, SweepResult};
+use workflow_core::runner::{execute, start, GuardedHarness, StartError, SweepResult};
 use workflow_core::trust::{decide, ConfigFile, Verdict};
 use workflow_core::{parse_reference, Reference, ReferenceError};
 
@@ -575,12 +574,8 @@ impl RunEntry for ViewEntry {
                 });
             }
         }
-        let workflow =
-            request.checked.workflow.clone().ok_or_else(|| {
-                StartRefusal::Storage("the workflow was not resolved".to_string())
-            })?;
-        let prepared = prepare(workflow, Some(request.goal), &BTreeMap::new())
-            .map_err(|error| StartRefusal::BadParams(error.message()))?;
+        // The server prepared the inputs before it asked for trust, so a bad param is answered before anything else.
+        let prepared = request.prepared.clone();
         let mut store = FileRunStore::open(root)
             .map_err(|error| StartRefusal::Storage(error.0))?
             .with_sink(request.events.clone());

@@ -104,11 +104,28 @@ describe('POST /api/run', () => {
     ['a name that is not a param name', { params: { goal: 'x', Topic: 'y' } }],
     ['a goal of 2049 characters', { params: { goal: 'x'.repeat(2049) } }],
     ['a goal with a NUL character', { params: { goal: 'a\u0000b' } }],
+    ['a goal of white space only', { params: { goal: '  \n ' } }],
   ])('is bad_params with %s', async (_, body) => {
     const reply = await stub().client.post(RUN, body);
     expectContract(reply, 'POST', RUN);
     expect(reply.status).toBe(422);
     expect(reply.body).toMatchObject({ code: 'bad_params' });
+  });
+
+  it('says so when a param holds a NUL character', async () => {
+    const body = { params: { goal: 'x', topic: 'a\u0000b' } };
+    const reply = await stub().client.post(RUN, body);
+    expectError(reply, 422, 'bad_params');
+    expect((reply.body as { error: string }).error).toContain('NUL');
+  });
+
+  it('does not echo a param name that starts like a credential', async () => {
+    const body = { params: { goal: 'x', ghp_abcdef: 'v' } };
+    const reply = await stub().client.post(RUN, body);
+    expectError(reply, 422, 'bad_params');
+    const { error } = reply.body as { error: string };
+    expect(error).not.toContain('ghp_');
+    expect(error).toContain('(not shown)');
   });
 
   it('accepts a goal of 2048 code points', async () => {
@@ -124,6 +141,16 @@ describe('POST /api/run', () => {
     ['a goal that is not a string', { params: { goal: 7 } }],
     ['a param that is not a string', { params: { goal: 'x', topic: 7 } }],
     ['another field', { params: { goal: 'x' }, extra: 1 }],
+    // The shape of every value comes before any limit or rule about a value.
+    [
+      'a goal over the limit and a param that is not a string',
+      { params: { goal: 'x'.repeat(3000), topic: 5 } },
+    ],
+    ['no goal and a param that is not a string', { params: { topic: 5 } }],
+    [
+      'a bad name and, after it, a value that is not a string',
+      { params: { goal: 'x', Topic: 'y', topic: 5 } },
+    ],
   ])('is a bad request with %s', async (_, body) => {
     expectError(await stub().client.post(RUN, body), 400, 'bad_request');
   });
@@ -554,6 +581,14 @@ describe('POST /api/run of a workflow that declares data', () => {
     expectContract(reply, 'POST', RUN);
     expectError(reply, 422, 'bad_params');
     expect((reply.body as { error: string }).error).toContain('65536');
+  });
+
+  it('is bad_params with a declared param that holds a NUL character', async () => {
+    const body = { params: { goal: 'g', topic: 'a\u0000b' } };
+    const reply = await stub().client.post(RUN, body);
+    expectContract(reply, 'POST', RUN);
+    expectError(reply, 422, 'bad_params');
+    expect((reply.body as { error: string }).error).toContain('NUL');
   });
 
   it('keeps the goal on its own, smaller limit', async () => {

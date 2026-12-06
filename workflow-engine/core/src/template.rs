@@ -61,6 +61,19 @@ pub struct Values<'a> {
     pub outputs: &'a BTreeMap<(String, String), String>,
 }
 
+impl Values<'_> {
+    /// The value of a reference, or the empty string when there is none.
+    pub fn resolve(&self, reference: &Reference) -> &str {
+        let value = if reference.is_param() {
+            self.params.get(&reference.name)
+        } else {
+            self.outputs
+                .get(&(reference.scope.clone(), reference.name.clone()))
+        };
+        value.map_or("", String::as_str)
+    }
+}
+
 impl Template {
     /// The references that are not escaped, in order.
     pub fn references(&self) -> impl Iterator<Item = &Reference> {
@@ -76,16 +89,7 @@ impl Template {
         for segment in &self.segments {
             match segment {
                 Segment::Literal(text) => out.push_str(text),
-                Segment::Reference(reference) => {
-                    let value = if reference.is_param() {
-                        values.params.get(&reference.name)
-                    } else {
-                        values
-                            .outputs
-                            .get(&(reference.scope.clone(), reference.name.clone()))
-                    };
-                    out.push_str(value.map_or("", String::as_str));
-                }
+                Segment::Reference(reference) => out.push_str(values.resolve(reference)),
             }
         }
         out
