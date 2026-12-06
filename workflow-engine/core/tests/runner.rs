@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The runner with in-memory ports and a fake clock: state transitions, limits, the lock and abandoned runs.
 
+mod common;
+
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
+use common::NoFiles;
 use workflow_core::limits::{
     MAX_GOAL_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, STAGE_TIME_LIMIT_MS,
 };
@@ -192,6 +195,7 @@ fn stage(name: &str, agent: &str) -> Stage {
         prompt: Some(format!("Do {name}.")),
         prompt_file: None,
         template: None,
+        outputs: Vec::new(),
     }
 }
 
@@ -259,7 +263,8 @@ fn run_through(stage_names: &[&str], replies: &[(&str, Reply)]) -> (Run, MemoryS
         &mut harness,
         &clock,
         &mut store,
-        &mut |stage| {
+        &mut NoFiles,
+        &mut |stage, _| {
             reported.push(format!("{}:{}", stage.name, stage.status.as_str()));
         },
     )
@@ -351,7 +356,8 @@ fn each_session_gets_its_stage_agent_and_full_prompt() {
         &mut harness,
         &clock,
         &mut store,
-        &mut |_| {},
+        &mut NoFiles,
+        &mut |_, _| {},
     )
     .unwrap();
     assert_eq!(harness.sessions.len(), 2);
@@ -1496,7 +1502,8 @@ fn the_group_is_saved_while_the_session_runs_and_gone_from_the_next_write() {
         &mut harness,
         &clock,
         &mut shared,
-        &mut |_| {},
+        &mut NoFiles,
+        &mut |_, _| {},
     )
     .unwrap();
     assert_eq!(harness.seen_while_running, [Some(group(4242))]);
@@ -1584,7 +1591,8 @@ fn a_group_that_cannot_be_recorded_is_reported_to_the_harness_and_the_stage_is_b
         &mut harness,
         &clock,
         &mut store,
-        &mut |_| {},
+        &mut NoFiles,
+        &mut |_, _| {},
     )
     .unwrap();
     assert_eq!(harness.refusal.as_deref(), Some("disk full"));
@@ -1720,4 +1728,122 @@ fn a_group_that_cannot_be_checked_or_ended_is_reported_and_its_run_still_ends() 
         swept[0].result,
         SweepResult::Failed("still running".to_string())
     );
+}
+
+// --- evidence ------------------------------------------------------------------------------------------------------
+
+#[test]
+fn a_blocked_stage_is_never_written_passed_first() {
+    let clock = FakeClock(Cell::new(T0));
+    let mut store = MemoryStore::default();
+    let mut lock = MemoryLock::default();
+    let mut workflow = workflow(&["a", "b"]);
+    workflow.stages[0].outputs = vec![("note".to_string(), "X.md".to_string())];
+    let prepared = prepare(workflow, Some("Ship it."), &BTreeMap::new()).unwrap();
+    let started = start(
+        &prepared,
+        "fake",
+        me(),
+        &mut store,
+        &mut lock,
+        &clock,
+        &mut NoGroups,
+    )
+    .unwrap();
+    let mut run = started.run;
+    let mut harness = FakeHarness {
+        clock: &clock,
+        replies: BTreeMap::from([("a".to_string(), reply(SUCCESS))]),
+        sessions: Vec::new(),
+    };
+    let mut details = Vec::new();
+    execute(
+        &mut run,
+        &prepared,
+        &mut harness,
+        &clock,
+        &mut store,
+        &mut NoFiles,
+        &mut |stage, detail| details.push((stage.name.clone(), detail.map(str::to_string))),
+    )
+    .unwrap();
+    // Every state that was written, in order: the stage is never `passed` in one of them.
+    for text in &store.writes {
+        let written = Run::from_text(text).unwrap();
+        assert_ne!(written.stages[0].status, StageStatus::Passed, "{text}");
+    }
+    assert_eq!(
+        statuses(&run),
+        [
+            StageStatus::Blocked(Reason::OutputMissing),
+            StageStatus::Pending
+        ]
+    );
+    assert_eq!(
+        details,
+        [("a".to_string(), Some("X.md: not there".to_string()))]
+    );
+    // The detail is for a person and is not in the state.
+    assert!(!store.writes.iter().any(|text| text.contains("X.md")));
+    assert_eq!(run.status, RunStatus::Halted);
+}
+
+#[test]
+fn the_new_reasons_round_trip_through_the_state_document() {
+    for reason in [
+        Reason::OutputMissing,
+        Reason::OutputUnchanged,
+        Reason::CheckFailed,
+    ] {
+        let mut store = MemoryStore::default();
+        let mut run = prepared_run(&mut store);
+        run.halt(0, reason, T0);
+        let read = Run::from_text(&run.to_text()).expect("a state that reads back");
+        assert_eq!(read.stages[0].status, StageStatus::Blocked(reason));
+        assert!(run.to_text().contains(reason.as_str()));
+    }
+}
+
+fn prepared_run(store: &mut MemoryStore) -> Run {
+    let clock = FakeClock(Cell::new(T0));
+    start(
+        &prepared(&["a"]),
+        "fake",
+        me(),
+        store,
+        &mut MemoryLock::default(),
+        &clock,
+        &mut NoGroups,
+    )
+    .unwrap()
+    .run
+}
+
+#[test]
+fn a_reference_to_an_output_renders_as_the_declared_path() {
+    let mut workflow = declaring(&[], "Read {a.note} then {b.note}.");
+    workflow.stages[0].outputs = vec![("note".to_string(), "docs/NOTE.md".to_string())];
+    let mut second = stage("b", "k-developer");
+    second.outputs = vec![("note".to_string(), "OTHER.md".to_string())];
+    second.prompt = Some("Read {a.note} then {b.note}.".to_string());
+    second.template = Some(parse("Read {a.note} then {b.note}."));
+    workflow.stages.push(second);
+    let prepared = prepare(workflow, None, &BTreeMap::new()).unwrap();
+    // The loader refuses a reference to a stage that runs later, so rendering does not look at the order.
+    assert_eq!(
+        authored_of(&prepared, 0),
+        "Read docs/NOTE.md then OTHER.md."
+    );
+    assert_eq!(
+        authored_of(&prepared, 1),
+        "Read docs/NOTE.md then OTHER.md."
+    );
+}
+
+fn authored_of(prepared: &Prepared, index: usize) -> String {
+    let marker = "All file paths are relative to the project root.\n\n";
+    let prompt = &prepared.prompts[index];
+    let from = prompt.find(marker).unwrap() + marker.len();
+    let ending = format!("\n\n{RESULT_ENDING}");
+    prompt[from..].strip_suffix(&ending).unwrap().to_string()
 }

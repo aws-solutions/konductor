@@ -117,13 +117,16 @@ fn reason_codes_are_the_contract_values() {
             "RESULT_INVALID",
             "RESULT_FAILURE",
             "SESSION_FAILED",
-            "TIMEOUT"
+            "TIMEOUT",
+            "OUTPUT_MISSING",
+            "OUTPUT_UNCHANGED",
+            "CHECK_FAILED"
         ]
     );
     for reason in Reason::ALL {
         assert_eq!(Reason::from_code(reason.as_str()), Some(reason));
     }
-    assert_eq!(Reason::from_code("CHECK_FAILED"), None);
+    assert_eq!(Reason::from_code("NOT_A_REASON"), None);
 }
 
 #[test]

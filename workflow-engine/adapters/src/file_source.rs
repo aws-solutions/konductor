@@ -372,7 +372,7 @@ fn read_regular_file(path: &Path, looked_at: &Metadata) -> Result<Vec<u8>, Skip>
 /// On Unix the open neither follows a link nor waits for a writer, so a name swapped for a link or a pipe after it was
 /// looked at fails or returns at once.
 #[cfg(unix)]
-fn open_without_following(path: &Path) -> std::io::Result<File> {
+pub(crate) fn open_without_following(path: &Path) -> std::io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt;
     OpenOptions::new()
         .read(true)
@@ -381,7 +381,7 @@ fn open_without_following(path: &Path) -> std::io::Result<File> {
 }
 
 #[cfg(not(unix))]
-fn open_without_following(path: &Path) -> std::io::Result<File> {
+pub(crate) fn open_without_following(path: &Path) -> std::io::Result<File> {
     OpenOptions::new().read(true).open(path)
 }
 
