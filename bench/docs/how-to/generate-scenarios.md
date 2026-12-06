@@ -16,11 +16,11 @@ tool list. Both give drafts for a person to read. Neither runs your agent.
    node bench/runner/bench.js cap list --base main
    ```
 
-2. See the prompt the drafter would send (free). Put `--out` outside your home folder: the `cap` commands refuse
-   an output folder under the home.
+2. See the prompt the drafter would send (free). `<scn-dir>` is a folder of your own outside your home folder, for
+   example under `/var/tmp`: the `cap` commands refuse an output folder under the home.
 
    ```bash
-   node bench/runner/bench.js cap scenarios --cap skill:NAME --dry-run --out /tmp/scn
+   node bench/runner/bench.js cap scenarios --cap skill:NAME --dry-run --out <scn-dir>
    ```
 
 3. Draft 8 tasks that test the skill once it is loaded (one model call, two if the first reply is unusable; it prints the credits it used).
@@ -28,30 +28,31 @@ tool list. Both give drafts for a person to read. Neither runs your agent.
    (two per skill) would pass it, so 30 covers one skill.
 
    ```bash
-   node bench/runner/bench.js cap scenarios --cap skill:NAME --n 8 --budget-credits 30 --out /tmp/scn
+   node bench/runner/bench.js cap scenarios --cap skill:NAME --n 8 --budget-credits 30 --out <scn-dir>
    ```
 
 4. Draft 10 requests that should load the skill, and 10 near misses that should not (one model call, two if the
    first reply is unusable). `--n` takes 8 to 10 here. The drafts land in `skill-NAME.trigger.json` and `.md`.
 
    ```bash
-   node bench/runner/bench.js cap scenarios --cap skill:NAME --mode trigger --n 10 --budget-credits 30 --out /tmp/scn
+   node bench/runner/bench.js cap scenarios --cap skill:NAME --mode trigger --n 10 --budget-credits 30 --out <scn-dir>
    ```
 
-5. Read every draft in `/tmp/scn/scenarios/`. Delete the scenarios you do not want.
+5. Read every draft in `<scn-dir>/scenarios/`. Delete the scenarios you do not want.
 
-6. Start a task from one good scenario (free). `--hidden-writer` names the model that will write the hidden tests;
-   a Claude model is refused. The command writes a skeleton with TODO checks and lists what is left to write.
+6. Start a task from one good scenario (free). `<task-dir>` is the folder for your new task pack.
+   `--hidden-writer` names the model that will write the hidden tests: any model id whose family
+   `bench/judge/family.js` knows, except a Claude model, which is refused. The command writes a skeleton with TODO checks and lists what is left to write.
 
    ```bash
-   node bench/runner/bench.js scenarios emit /tmp/scn/scenarios/skill-NAME.json --scenario s01 \
-     --hidden-writer gpt-5 --out /tmp/tasks
+   node bench/runner/bench.js scenarios emit <scn-dir>/scenarios/skill-NAME.json --scenario s01 \
+     --hidden-writer gpt-5 --out <task-dir>
    ```
 
 7. Write the fixture, the checks and the rubric, then check the task files (free).
 
    ```bash
-   node bench/tasks/validate-tasks.js --extra-tasks /tmp/tasks --only-extra
+   node bench/tasks/validate-tasks.js --extra-tasks <task-dir> --only-extra
    ```
 
 ## Path B: any agent, from its tool list
@@ -78,8 +79,8 @@ tool list. Both give drafts for a person to read. Neither runs your agent.
 ## Missing today
 
 No command writes a runnable task. On path A, `scenarios emit` writes the skeleton, and a person still writes the
-fixture, the checks and the rubric. Path B has no emitter: the bench cannot run an agent that is not a Konductor
-agent yet (DEBT row D-112).
+fixture, the checks and the rubric. Path B has no emitter and no runner for an agent known only by its tool list
+([DEBT.md](../../DEBT.md), the agenteval row).
 
 ## Go deeper
 

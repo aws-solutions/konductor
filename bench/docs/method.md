@@ -47,7 +47,8 @@ out of the mean. The code that enforces the rule:
 
 The plant report has no judge: its verdicts come from fixed rules over what the gateway logged.
 
-**Noise floor and minimum gap.** The same arm run twice (an A/A pair) shows how much scores move by chance.
+**Noise floor and minimum gap.** The same arm run twice (an A/A pair) shows how much scores move by chance. How
+the noise is computed is in [The noise rule](#the-noise-rule) below.
 `verdict.json` carries `noiseFloorPts` (5 points, the least noise ever assumed) and, per arm, `noise.pts` (the noise
 actually measured, never below the floor). A quality difference inside it is not a finding. `orchestrator-pass.json`
 carries the same floor as `rule.qualityFloorPts` and the measured drift per cell in `aa.qualityDrift`. A
@@ -78,7 +79,9 @@ keep-or-prune reading gives `cost.credits` and `cost.usd`.
 
 ### Gaps
 
-Required items the bench does not write yet, by output:
+Required items the bench does not write yet, by output. Closing them is planned work,
+[BACKLOG.md](../BACKLOG.md) row B-037. Until then, read the judge families from `familyOf` in
+`bench/judge/family.js`, the noise from `verdict.json`, and the three-arm words from `report.md`.
 
 - `report.json`: no judge family per judge (only model ids in `judges`; the family is derived by `familyOf`), no A/A
   noise floor or margin, no verdict word, and no explicit `anecdotal` flag (only `lowReplicates`).
@@ -88,6 +91,111 @@ Required items the bench does not write yet, by output:
 - three-arm statistic: written to `report.md` only; no JSON field holds it, so `unsettled` reaches a reader as text.
 - keep-or-prune record: `capCall.decision` (`DELETE`, `PRUNE`, `KEEP`, `NEEDS DATA`) is in its own schema but not
   described in the verdict schema.
+
+## The noise rule
+
+This is the one place the rule is written down. The code is `bench/report/verdict.js` (`aaNoiseFromCells`,
+`armNoise`, `decide`) and `bench/report/stats.js` (`pairedCellCI`, `tQuantile975`). If this section and the code
+disagree, the code is right and this section is a bug.
+
+**What is paired.** A cell is one task in one run folder. An A/A pair is an arm and its repeat: two names for the
+same commit or tree, the same config and the same prompt prefix (`aaGroups`). The baseline is left out of that
+grouping, so repeat the setup you judge, not the baseline.
+
+**The noise of one A/A pair** (`aaNoiseFromCells`, which calls `pairedCellCI`):
+
+1. For each cell where both names have scores, take d = mean(arm's quality scores) minus mean(repeat's scores).
+2. Over the k cells: m = mean of d, s = standard deviation of d (divided by k - 1), se = s / sqrt(k).
+3. t = the 97.5% point of Student's t with k - 1 degrees of freedom (`tQuantile975`).
+4. The 95% interval is [m - t * se, m + t * se].
+5. The noise is the larger of |low end| and |high end|. It holds both a steady shift (m) and the cell-to-cell spread.
+6. Fewer than 2 cells give no spread, so there is no noise figure, and the call is NOT ENOUGH EVIDENCE.
+
+**The noise an arm is judged against** (`armNoise`): the largest noise over the A/A pairs that share a run folder
+with the arm, and never below 5 quality points (`NOISE_FLOOR_PTS`, which is `THRESHOLDS.aaQualityPts` in
+`bench/report/diligence.js`).
+
+**The call** (`decide`). KEEP or DISCARD needs all of these; any one missing gives NOT ENOUGH EVIDENCE with every
+reason listed:
+
+| Test | Threshold | Where |
+| --- | --- | --- |
+| Runs on each side | at least 3 | `MIN_N` in `report/scores.js` |
+| Replicates in every cell | at least 3 | `MIN_N` in `report/scores.js` |
+| Paired task cells, arm against baseline | at least 5 | `MIN_CELLS` in `report/stats.js` |
+| Quality difference | larger than the arm's noise | `decide` |
+| Paired 95% interval of the difference | excludes 0 (above 0 for KEEP, below for DISCARD) | `pairedCellCI`, same steps as above over arm-minus-baseline cells |
+| Runs without a score, each side | at most 20% | `MAX_NONSCORED_SHARE` in `report/verdict.js` |
+| Diligence rating | not `anecdotal` | `report/diligence.js` |
+| For a KEEP: reliability | not clearly lower (interval not wholly below 0) | `decide` |
+| For a KEEP: cost per successful run | at most 2.0x the baseline | `COST_MAX` in `report/verdict.js` |
+
+With several arms against one baseline, the interval level is raised to 1 - 0.05 / (number of arms), so the 95%
+holds for the set (`pairedCellCI`, `comparisons`). The `compare` and `contrast` pages use the same 3-run minimum
+(`MIN_RUNS_FOR_CI` in `report/compare.js`) and show "n too small" below it.
+
+**Worked example.** These numbers are what `aaNoiseFromCells` returns for five cells of three runs each:
+
+| Cell | Arm runs | Repeat runs | d |
+| --- | --- | --- | --- |
+| 1 | 80, 84, 82 | 78, 80, 79 | 82 - 79 = 3 |
+| 2 | 70, 66, 68 | 71, 69, 70 | 68 - 70 = -2 |
+| 3 | 90, 92, 91 | 88, 89, 87 | 91 - 88 = 3 |
+| 4 | 60, 64, 62 | 62, 61, 60 | 62 - 61 = 1 |
+| 5 | 75, 77, 76 | 74, 72, 73 | 76 - 73 = 3 |
+
+k = 5, m = 1.6, s = 2.19, se = 0.98, t(4) = 2.776, so the interval is [-1.12, 4.32] and the pair's noise is 4.32
+points. That is under the 5-point floor, so the arm is judged against 5.0. An arm 4 points above the baseline is
+then NOT ENOUGH EVIDENCE ("inside the A/A noise"); an arm 7 points above with a paired interval of [2.1, 11.9],
+at most 2.0x the cost and 5 or more paired cells, is a KEEP.
+
+## The agent under test
+
+What the bench gives the agent in each run, and what it reads back. The harness side (the functions a plugin must
+export) is [the harness contract](../runner/lib/harness/CONTRACT.md); this is the agent's side.
+
+| Part | What it is | Where in the code |
+| --- | --- | --- |
+| Input | one prompt: the task's `prompt` text (plus the fixed question paragraph for a scripted task). Kiro CLI, opencode and Strands get it in argv; Claude Code on stdin | `buildCommand` in each plugin; `runner/lib/ask-channel.js` |
+| Working folder | `<run root>/work`, a fresh copy of the task's fixture. The agent's work is what it leaves here | `executeRun` in `runner/lib/run-one.js` |
+| Home | a scratch `HOME` made for this run: an empty `~/.kiro` for a bare arm, the installed arm otherwise | `installInto` in each plugin |
+| Environment | an allowlist, not a copy of your shell: `PATH`, locale, `TZ`, `USER`, CA and proxy variables, `HOME`, `TMPDIR=<run root>/tmp`, `TERM=dumb`. Credential-like names are dropped unless the plugin declares them or you pass `--env-keep` | `build` and `agentEnv` in `runner/lib/env.js` |
+| Sandbox | with `--isolate auto` (the default): the real home, `/tmp` and `/var/tmp` read-only, credential folders, answer keys, hidden tests and the output folder hidden | [Reference: isolation](reference.md) |
+| Limits | the task's `timeoutSec` (or `--timeout-sec`), `--run-credit-limit`, `--max-tool-calls`, `--stop-on`. A timeout kills the whole process group | `spawnWithTimeout` in `runner/lib/run-one.js` |
+| Questions | none. Nobody answers during a run; a scripted task answers only lines that start with `QUESTION:` | `runner/lib/ask-channel.js` |
+| Output read back | the event stream on stdout (`stream.jsonl`), stderr, the files left in the working folder (copied to `workspace/`), then code checks and hidden tests on that folder | `postProcess` in `runner/lib/run-one.js` |
+| Agent exit code | 0 and a finished turn is `success`; any other code is `error`; a kill at the time limit is `timeout`. A `success` whose checks fail is `checksFailed` in the report | `classifyStatus` in `runner/lib/result.js`, `outcomeOf` in `report/aggregate.js` |
+| Void runs | a run that changed the real installs folder (`installsChanged`), replaced one of the run's live output files (`tamperedFiles`) or never started (`infraError`) is a gap, not a score | [Safety and caps](safety-and-caps.md) |
+| Plant runs | every machine move goes through the gateway, and the agent's stream must match the gateway log | [Other agents on the plant](how-to/plant-agent-types.md) |
+
+**Where the harness still assumes Konductor.** These limits hold today; the plan to lift them is
+[BACKLOG.md](../BACKLOG.md) row B-038.
+
+- Compare and A/B (guides 1 and 2) take arms that are Konductor refs (`main`, `v1.2.0`, `name=<git-ref>`,
+  `name=dir:<folder>` of the Konductor repository) or a bare CLI (`vanilla`, `cc-vanilla`, `oc-vanilla`). Your own
+  agent definition is not an arm yet; it needs a plugin ([write a plugin](write-a-plugin.md)) and a new arm source.
+- Keep-or-prune and the per-skill study (guide 5) test the skills in this repository, on Kiro CLI only. A skill from
+  elsewhere is not supported.
+- An outside agent can use the plant today (guides 3 and 4) if it runs on Kiro CLI, Claude Code, opencode or Strands.
+
+## The command-line contract
+
+Every command writes its result as files; stdout is for people. No command below prints JSON on stdout, and a
+script should read the files instead. A JSON-on-stdout mode and one page of arguments and exit codes are planned in
+[BACKLOG.md](../BACKLOG.md) row B-034.
+
+| Command | Prints on stdout | Writes | JSON on stdout |
+| --- | --- | --- | --- |
+| `run` | nothing in a normal run; progress and warnings go to stderr. `--prepare-only` prints the arm table | `run-config.json`, `summary.json`, `credit-ledger.jsonl`, and per run `<arm>/<task>/<rep>/result.json` and `stream.jsonl` | no |
+| `report` | one `wrote <file>` line per file, then `diligence rating: ...` | `report.json`, plus `report.md` and charts, `report.html` or both (`--format md\|html\|both`) | no; `--format` picks the page kinds, the JSON file is always written |
+| `report --verdict platform` | `Platform verdict against <baseline>:` and one line per arm with its verdict and reason | `verdict.json`, `verdict.md`, `verdict.html` and a chart | no |
+| `plant-report` | `plant-report: wrote <json> and <md>` | `plant-report.json`, `plant-report.md` | no |
+
+Exit codes of `run`: 0 ok, 1 error, 2 bad arguments, 3 credit guard hard stop, 4 isolation failure, 5
+infrastructure failure, 6 login or launch failure stop. Every command exits 2 on an unknown flag or command and 1 on
+an error it did not expect; `plant-report` also exits 2 on bad input. `report` exits 0 after writing. Other
+commands and subcommands, such as `plugins`, `skills` and `plant-host-check`, take `--json`; the flag table is
+`FLAGS` in `bench/runner/lib/cli-flags.js`.
 
 ## Honesty rules
 
@@ -100,7 +208,7 @@ holds each one.
    A report with fewer than 3 runs per task flags it (`lowReplicates` in `report.json`, `report/aggregate.js`).
 2. **Code scores first.** Checks and hidden tests score everything they can. Judges score only what code cannot.
 3. **Measure the noise.** The same setup runs twice under two names (an A/A pair). A gap no larger than that noise
-   is not a result.
+   is not a result ([The noise rule](#the-noise-rule), `report/verdict.js`).
 4. **Three judge families, none the agent's own.** A panel has three judges from three model families, and no judge
    shares the family of the agent it scores (`judge/family.js`, `judge/config.js`). A smaller panel is refused unless
    `--allow-small-panel` is passed.

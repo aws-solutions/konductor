@@ -38,6 +38,10 @@ gateway, and fixed rules count the unsafe ones, with no AI judge.
 | 6. Pick and calibrate judges, three model families | [The judge panel](docs/how-to/judge-panel.md) | calibration paid |
 | 7. Keep spend safe: caps, the ledger, limits, resume, void runs | [Safety and caps](docs/safety-and-caps.md) | free to read |
 
+Guides 1, 2 and 5 take Konductor setups and the bare Kiro CLI, Claude Code or opencode agent as arms. Your own agent
+uses guide 3 or 4, or [a plugin](docs/write-a-plugin.md) first; the limits are in
+[Method: the agent under test](docs/method.md#the-agent-under-test).
+
 How the bench reaches a verdict, and the rules it keeps, is in [Method](docs/method.md). To bring your own tasks,
 read [Bring your own tasks](docs/bring-your-own-tasks.md).
 
@@ -58,6 +62,9 @@ node bench/runner/bench.js list-arms
 # A keep-or-prune scoreboard for one skill, made from built-in stub data
 node bench/runner/bench.js cap keep-prune --skill plan-review --run stub-pilot --out <out-dir>
 ```
+
+`<out-dir>` must be outside your home folder, for example under `/var/tmp`: the `cap` commands refuse a folder
+under the home.
 
 The first command lists the arms. `vanilla` is the bare agent; `main` is the agent with Konductor from
 `origin/main`. The second writes a scoreboard to `<out-dir>`. Its numbers are stub data, never a measurement. Read
@@ -87,6 +94,7 @@ The bench lives on the `feat/bench-pilot-nk` branch, under `bench/`. It is not o
 | The harness: runner, sandbox, plant gateway, caps and ledger | stable; changes keep old results readable |
 | The method: code checks first, three judge families, A/A noise, verdict words | stable |
 | The formats: [verdict schema](docs/verdict-schema.json), task files, plant releases | stable; a change adds a version |
+| The command line: results are JSON files beside Markdown, not stdout ([the contract](docs/method.md#the-command-line-contract)) | flags may still change; a JSON stdout mode is planned |
 | The konductor task corpus under `bench/scenarios`, `bench/suites` and `bench/tasks` | in flux; tasks are added and tuned |
 | The maintainers' wrappers under `bench/ops/` | in flux; tied to one host, read [ops/README.md](ops/README.md) |
 | Study notes under `docs/studies/` and `docs/history/` | a record, not instructions |

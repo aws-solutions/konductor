@@ -69,7 +69,7 @@ Everything else on this page is free: plans, dry runs, reading the ledger, and f
 6. **Judge, plan first.** `judge --plan` is free and prints the calls. The judge run itself is paid.
 
    ```bash
-   node bench/runner/bench.js judge --run <out-dir>/<arm> --plan --budget-credits <cap>
+   node bench/runner/bench.js judge --run <out-dir> --plan --budget-credits <cap>
    ```
 
 7. **Keep-or-prune paid calls.** The one-turn model calls of keep-or-prune (`cap unit-author`, and
@@ -124,13 +124,13 @@ a margin (see the appendix).
 
 ### When a new run may start
 
-`bench run` checks two ledgers before it launches each run (`shouldSkip` in `bench/runner/lib/orchestrate.js:396-399`).
+`bench run` checks two ledgers before it launches each run (`shouldSkip` in `bench/runner/lib/orchestrate.js:396-400`).
 A run is skipped, and written as `budget_skipped`, when any of these holds:
 
 1. This command's spend in `credit-ledger.jsonl` has reached 90% of `--budget-credits`
-   (`SOFT_STOP` and `guardState` in `bench/runner/lib/credit-ledger.js:16-26`). A line of unknown cost counts at the
+   (`SOFT_STOP` and `guardState` in `bench/runner/lib/credit-ledger.js:16-27`). A line of unknown cost counts at the
    larger of 15 and the highest cost seen.
-2. The charged credits so far have reached the budget (`orchestrate.js:179`).
+2. The charged credits so far have reached the budget (`orchestrate.js:180`).
 3. The charged credits so far plus the largest single run charged so far would pass the budget (`orchestrate.js:182`).
 4. From the second replicate on: the charged credits plus the projected cost of the next whole replicate (the mean run
    so far times the runs in a replicate) would pass the budget. This is decided once per replicate
@@ -142,7 +142,7 @@ rules, and the first one to trip stops new launches. A command whose spend ends 
 ### How a stopped run is charged
 
 A run that times out or is killed before it reports its spend is **censored**: `creditsCensored` is true and the
-real spend is unknown. The guard still charges it (`ledger.add` in `orchestrate.js:155-174`):
+real spend is unknown. The guard still charges it (`ledger.add` in `orchestrate.js:156-174`):
 
 | Run | Charged |
 | --- | --- |

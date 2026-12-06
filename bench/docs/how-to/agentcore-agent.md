@@ -52,7 +52,7 @@ folder, and the sandbox does not cover it.
 - Sandbox and stream checks for an agent that bench does not start itself.
 - A route from a remote agent to the plant gateway.
 
-These are tracked in [DEBT.md](../../DEBT.md) (row D-259).
+These are tracked in [DEBT.md](../../DEBT.md), the AgentCore row.
 
 ## Go deeper
 

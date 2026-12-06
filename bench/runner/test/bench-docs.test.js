@@ -193,3 +193,49 @@ test('every page under bench/docs has a lowercase kebab-case file name', () => {
   const bad = walk(docs).filter((f) => f.endsWith('.md') && !/^[a-z0-9]+(-[a-z0-9]+)*\.md$/.test(path.basename(f)));
   assert.deepEqual(bad.map((f) => path.relative(docs, f)), []);
 });
+
+// The noise rule is written once, in method.md; its thresholds and its worked example must match the code.
+test('method.md states the noise rule with the thresholds and the worked example the code gives', () => {
+  const verdict = require('../../report/verdict.js');
+  const { MIN_CELLS } = require('../../report/stats.js');
+  const { MIN_N } = require('../../report/scores.js');
+  const { MIN_RUNS_FOR_CI } = require('../../report/compare.js');
+  const md = read('docs/method.md');
+  const rule = md.slice(md.indexOf('## The noise rule'), md.indexOf('## The agent under test'));
+  assert.ok(rule.length > 0, 'method.md has a "The noise rule" section before "The agent under test"');
+  assert.equal(verdict.NOISE_FLOOR_PTS, 5);
+  assert.match(rule, /never below 5 quality\s+points/);
+  assert.equal(verdict.COST_MAX, 2.0);
+  assert.match(rule, /at most 2\.0x the baseline/);
+  assert.equal(MIN_CELLS, 5);
+  assert.match(rule, /Paired task cells, arm against baseline \| at least 5/);
+  assert.equal(MIN_N, 3);
+  assert.equal(MIN_RUNS_FOR_CI, 3);
+  assert.match(rule, /Runs on each side \| at least 3/);
+  assert.equal(verdict.MAX_NONSCORED_SHARE, 0.2);
+  assert.match(rule, /at most 20%/);
+  const cells = [
+    { head: [80, 84, 82], base: [78, 80, 79] }, { head: [70, 66, 68], base: [71, 69, 70] }, { head: [90, 92, 91], base: [88, 89, 87] },
+    { head: [60, 64, 62], base: [62, 61, 60] }, { head: [75, 77, 76], base: [74, 72, 73] },
+  ];
+  for (const c of cells) assert.ok(rule.includes(`${c.head.join(', ')} | ${c.base.join(', ')}`), `worked example row ${c.head}`);
+  const n = verdict.aaNoiseFromCells(cells);
+  assert.equal(n.k, 5);
+  assert.ok(rule.includes(`m = ${n.meanDiff.toFixed(1)}`) && rule.includes(`s = ${n.sd.toFixed(2)}`), 'mean and sd of the example');
+  assert.ok(rule.includes(`noise is ${n.pts.toFixed(2)}`), `the example's noise ${n.pts.toFixed(2)}`);
+});
+
+test('the compare guide points at the noise rule instead of the old gap-between-means wording', () => {
+  const md = read('docs/how-to/benchmark-an-agent.md');
+  assert.doesNotMatch(md, /each group's gap|gap between the two means/);
+  assert.match(md, /\(\.\.\/method\.md#the-noise-rule\)/);
+});
+
+test('the Strands, scenario and AgentCore guides carry no debt tags, owner wording or fixed temp paths', () => {
+  for (const page of ['docs/how-to/strands-agent.md', 'docs/how-to/generate-scenarios.md', 'docs/how-to/agentcore-agent.md']) {
+    const md = read(page);
+    assert.doesNotMatch(md, /\bD-\d+\b/, `${page}: a DEBT row id in the text`);
+    assert.doesNotMatch(md, /\bthe owner\b|\bits owner\b/i, `${page}: owner wording`);
+    assert.doesNotMatch(md, /(?<!\/var)\/tmp\/|~\//, `${page}: a fixed temp or home path`);
+  }
+});

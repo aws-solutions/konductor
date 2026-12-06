@@ -130,10 +130,11 @@ row from the same noise rule; "n too small" means under 3 runs a side.
 
 ### Why the repeat is of setup b
 
-The verdict code groups arms that built the same code (same commit or tree, same config, same prompt prefix) and
-uses each group's gap as the noise. It leaves the baseline out of that grouping, so a repeat of the baseline gets a
-verdict of its own and measures no noise. Repeat the setup you judge. The noise band is never under 5 quality
-points. `run --profile detailed` adds a repeat by itself, but of the first Konductor arm, and needs at least 5 runs
+The verdict code groups arms that built the same code (same commit or tree, same config, same prompt prefix). For
+each group it pairs the two names task by task and takes the larger end of the 95% interval of those per-task
+differences as the noise. It leaves the baseline out of that grouping, so a repeat of the baseline gets a verdict of
+its own and measures no noise. Repeat the setup you judge. The noise is never under 5 quality points. The exact
+rule, with a worked example, is in [Method: the noise rule](../method.md#the-noise-rule). `run --profile detailed` adds a repeat by itself, but of the first Konductor arm, and needs at least 5 runs
 per task.
 
 ### Flags you will use

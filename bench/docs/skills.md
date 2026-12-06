@@ -34,8 +34,11 @@ person who did not write the skill signs it off.
 
 ## Before you start
 
+- **Skills in this repository only.** bench tests the Konductor skills under `skills/`, on Kiro CLI. A skill from
+  elsewhere is not supported yet ([BACKLOG.md](../BACKLOG.md) row B-038).
 - A clone of the bench branch, Node 22 or newer, and a shell at the repository root. Every command below runs from
-  there. Replace `<out-dir>` with a folder of your own, for example under `$TMPDIR`.
+  there. Replace `<out-dir>` with a folder of your own outside your home folder, for example under `/var/tmp`: the
+  `cap` commands refuse an output folder under the home.
 - Free steps need nothing else. They read files and call no model.
 - Paid steps are marked **(paid)**. They call models through Kiro CLI (a Kiro sign-in) and, for some judges, Amazon
   Bedrock (AWS credentials). Each paid step needs an approved credit cap before you start it. Run its `--dry-run` or
@@ -159,7 +162,9 @@ node bench/runner/bench.js cap keep-prune --skill <skill> --provider kiro --run 
 ```
 
 Drop `--dry-run` to run it under the approved cap. It runs quick depth only, and only on a signed, frozen, fresh
-baseline. One skill is 240 calls; the two controls add 240 once per run id. Every call counts at 15 credits or its
+baseline. The plan prints the calls by section (`planSkillCalls` in `bench/cap/kppaid.js`); for a 16-task baseline
+it shows 240 calls for the skill and 120 for each of the two controls (the convention control and the dose ladder),
+which are paid once per run id. Quote your own plan's numbers. Every call counts at 15 credits or its
 real cost, whichever is larger, and a call that could pass the cap is refused before it starts. Saved replies are
 reused, so the same command resumes after a stop. By default it calls the pinned Kiro CLI named in
 `bench/ops/lib.sh`; on another host pass `--kiro-bin PATH --kiro-sha SHA256` for your own build.
@@ -245,8 +250,8 @@ the keep-or-prune record format beside each call (`decisions/records/`).
   its whole-skill call stays NO DATA, and a paid run refuses that folder.
 - **Renamed or folded skills** stay NO DATA until a person records an approved migration in
   `bench/baselines/MANIFEST.json` `identities`.
-- **Harness.** Keep-or-prune and per-skill studies run on Kiro CLI only. bench tests the skills in this repository;
-  a skill from elsewhere is not supported yet.
+- **Harness.** Keep-or-prune and per-skill studies run on Kiro CLI only, on the skills in this repository (see
+  [Before you start](#before-you-start)).
 - **Agent files, SOPs and context files** go through the same pipeline: [keep-prune-stages.md](keep-prune-stages.md).
 - **The other skill benchmark.** `scripts/bench/` at the repository root is a separate skill benchmark (with and
   without the skill, Claude Code and opencode, USD on Bedrock). Its guide is `scripts/bench/README.md`. It shares the

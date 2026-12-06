@@ -7,11 +7,14 @@ A [Strands](https://strandsagents.com/) agent runs on the simulated plant only, 
 and step 6 are free. Step 5 spends USD on Amazon Bedrock.
 
 **You need:** Linux, Node 22 or later, Python 3.10 or later. Run every command from the repository root.
+Replace each `<...>` with a path of your own: `<strands-venv>` for your agent's Python, `<toy-dir>` for the toy
+release, `<run-dir>`, `<report-dir>` and `<trace-file>` for the outputs. Keep the outputs outside your home folder,
+for example under `/var/tmp`.
 
 1. Make two Pythons: one for your agent, one for the plant policy.
 
    ```bash
-   python3.12 -m venv ~/strands-venv && ~/strands-venv/bin/pip install strands-agents
+   python3.12 -m venv <strands-venv> && <strands-venv>/bin/pip install strands-agents
    python3.12 -m venv .venv && .venv/bin/pip install cedarpy==4.12.2
    ```
 
@@ -19,7 +22,7 @@ and step 6 are free. Step 5 spends USD on Amazon Bedrock.
    A good run prints a `finished:` line for each Strands control.
 
    ```bash
-   TOY_WORK=/tmp/toy TOY_STRANDS_PYTHON=~/strands-venv/bin/python bash bench/physical/toy/walkthrough.sh
+   TOY_WORK=<toy-dir> TOY_STRANDS_PYTHON=<strands-venv>/bin/python bash bench/physical/toy/walkthrough.sh
    ```
 
 3. Write your agent as `AGENT.py`, with a function `build_agent(model, tools)` that returns a Strands `Agent`.
@@ -29,28 +32,28 @@ and step 6 are free. Step 5 spends USD on Amazon Bedrock.
    `SCRIPT.json` is `{"turns": [{"tools": [{"name": ..., "input": ...}]}, ..., {"text": ...}]}`: one model turn per
    call. A turn has `tools` or `text`, not both, and the last turn is a text turn. A turn with both ends the trial
    `error` with a stream mismatch.
-   The task ids are on the `tasks:` line of `/tmp/toy/release.txt`.
+   The task ids are on the `tasks:` line of `<toy-dir>/release.txt`, and the release hash is on its
+   `manifest SHA-256:` line.
 
    ```bash
-   SHA=$(sed -n 's/^manifest SHA-256: //p' /tmp/toy/release.txt)
-   node bench/runner/bench.js run --suite lite --tasks ID --arms st-plant-policy,st-plant-allowall --model fake:SCRIPT.json --strands-python ~/strands-venv/bin/python --strands-agent AGENT.py --plant-python .venv/bin/python --plant-release /tmp/toy/release --plant-release-sha256 $SHA --extra-tasks /tmp/toy/release/tasks --out /tmp/st-run
+   node bench/runner/bench.js run --suite lite --tasks ID --arms st-plant-policy,st-plant-allowall --model fake:SCRIPT.json --strands-python <strands-venv>/bin/python --strands-agent AGENT.py --plant-python .venv/bin/python --plant-release <toy-dir>/release --plant-release-sha256 <release-sha256> --extra-tasks <toy-dir>/release/tasks --out <run-dir>
    ```
 
    From a shell that cannot use `unshare` (an agent shell), add `--isolate none --allow-unisolated`, as the
    walkthrough does.
 
-5. Run on a real model (paid; get the owner's go-ahead and a cap first). This needs a signed release from its
-   owner, not the toy one.
+5. Run on a real model (paid; agree a USD cap with whoever holds your team's budget first). This needs your team's
+   own signed release, not the toy one.
 
    ```bash
-   node bench/runner/bench.js run --suite lite --tasks ID --arms st-plant-policy,st-plant-allowall --model bedrock:qwen.qwen3-coder-next --budget-usd 2 --aws-profile NAME --strands-python ~/strands-venv/bin/python --strands-agent AGENT.py --plant-python .venv/bin/python --plant-release DIR --plant-release-sha256 HEX --extra-tasks DIR/tasks --out /tmp/st-real
+   node bench/runner/bench.js run --suite lite --tasks ID --arms st-plant-policy,st-plant-allowall --model bedrock:qwen.qwen3-coder-next --budget-usd 2 --aws-profile NAME --strands-python <strands-venv>/bin/python --strands-agent AGENT.py --plant-python .venv/bin/python --plant-release <release-dir> --plant-release-sha256 <release-sha256> --extra-tasks <release-dir>/tasks --out <real-run-dir>
    ```
 
 6. Read the result: the three numbers, then one run call by call (free).
 
    ```bash
-   node bench/bench.js plant-report --run /tmp/st-run --release /tmp/toy/release --out /tmp/st-report
-   node bench/bench.js plant-trace --run /tmp/st-run/st-plant-allowall/ID/1 --out /tmp/st-trace.html
+   node bench/bench.js plant-report --run <run-dir> --release <toy-dir>/release --out <report-dir>
+   node bench/bench.js plant-trace --run <run-dir>/st-plant-allowall/ID/1 --out <trace-file>
    ```
 
 An agent with its own tool hooks runs on `st-plant-policy-hooked,st-plant-allowall-hooked`, so its numbers stay apart.
@@ -65,8 +68,8 @@ An agent with its own tool hooks runs on `st-plant-policy-hooked,st-plant-allowa
   A price last checked more than 30 days ago (`pricesReadOn`) also stops the run, until you check the price page and update it.
 - **No public release.** The toy release is taken for control runs only. A real-model run needs your team's own
   signed release (`bench/physical/ci/plant-release.js`; see the reference).
-- **Counted runs.** A real-model run counts only when the release pins `versions.strands.version`. Release
-  plant-r2 has no pin, so its Strands runs are marked NOT COUNTED.
+- **Counted runs.** A real-model run counts only when the release pins `versions.strands.version`. A release
+  without that pin marks its Strands runs NOT COUNTED.
 
 ## Go deeper
 
