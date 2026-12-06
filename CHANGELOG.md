@@ -122,6 +122,8 @@ reference.
   test or lint status the stage reports for itself.
 - `library/k-code-cleanup` is listed as planned: it edits source, and nothing yet holds a run to the files it may
   change.
+- The engine's built-in Library lists every row the canvas stub's Library lists, planned ones included, and a shared
+  list keeps the two tables from drifting apart.
 
 ### Changed
 

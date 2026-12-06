@@ -1,0 +1,112 @@
+[
+  {
+    "name": "library/k-adversarial-pull-request-review",
+    "title": "Adversarial pull request review",
+    "summary": "Review a pull request for security, integrity, and schema risks.",
+    "status": "ready"
+  },
+  {
+    "name": "library/k-code-cleanup",
+    "title": "Code cleanup",
+    "summary": "Remove the generated slop from a branch's changed files, then review what is left.",
+    "status": "planned",
+    "waits": "The recipe needs a way to hold a run to the files it may change (#543)."
+  },
+  {
+    "name": "library/k-code-review-workflow",
+    "title": "Code review workflow",
+    "summary": "Review the changed backend, frontend and infrastructure files with the skill that covers each, then critique the findings.",
+    "status": "ready"
+  },
+  {
+    "name": "library/k-codebase-analysis",
+    "title": "Codebase analysis",
+    "summary": "Report the architecture, principles, patterns, dependencies, quality and technical debt of a codebase, with diagrams.",
+    "status": "ready"
+  },
+  {
+    "name": "library/k-comprehensive-search",
+    "title": "Comprehensive search",
+    "summary": "Search the codebase and the AWS documentation for a term and every variation of it.",
+    "status": "ready"
+  },
+  {
+    "name": "library/k-context-gathering",
+    "title": "Context gathering",
+    "summary": "Gather the context an implementation needs, and say how complex the work is.",
+    "status": "ready"
+  },
+  {
+    "name": "library/k-design-doc-creation",
+    "title": "Design document creation",
+    "summary": "Turn requirements into a reviewed design document.",
+    "status": "planned",
+    "waits": "The recipe needs human gates."
+  },
+  {
+    "name": "library/k-e2e-test-generation",
+    "title": "End-to-end test generation",
+    "summary": "Crawl a deployed application and write end-to-end tests for what it found.",
+    "status": "planned",
+    "waits": "The recipe needs a human gate to confirm the scope, and a way to pick one of its two kinds of output."
+  },
+  {
+    "name": "library/k-existing-design-review",
+    "title": "Existing design review",
+    "summary": "Review a finished set of design artifacts across ten dimensions.",
+    "status": "planned",
+    "waits": "The recipe needs a human gate to confirm which artifacts it reviews."
+  },
+  {
+    "name": "library/k-full-sdlc",
+    "title": "Full software lifecycle",
+    "summary": "Take a feature from codebase analysis through design, implementation, review and tests.",
+    "status": "planned",
+    "waits": "The recipe needs to call other workflows, and it needs human gates and fix loops."
+  },
+  {
+    "name": "library/k-light-ui-testing",
+    "title": "Light UI testing",
+    "summary": "Discover a deployed page, write test prompts for it, and run them in a browser.",
+    "status": "planned",
+    "waits": "The recipe needs human gates, including one to approve the prompts before they run against a live page."
+  },
+  {
+    "name": "library/k-plan",
+    "title": "Work breakdown plan",
+    "summary": "Break an objective into tasks with success criteria, dependencies, owners and a buffered effort baseline.",
+    "status": "ready"
+  },
+  {
+    "name": "library/k-pre-cr-critique",
+    "title": "Pre-review code critique",
+    "summary": "Critique local changes across six dimensions and decide each finding, changing no file.",
+    "status": "ready"
+  },
+  {
+    "name": "library/k-principal-engineer-design-review",
+    "title": "Principal engineer design review",
+    "summary": "Check a design document against the comments a principal engineer would leave.",
+    "status": "planned",
+    "waits": "The recipe needs a review loop that repeats until no serious finding is left."
+  },
+  {
+    "name": "library/k-test-coverage-review",
+    "title": "Test coverage review",
+    "summary": "Find the gaps in the test coverage, plan the end-to-end and security tests for them, and say whether the work is ready for release.",
+    "status": "ready"
+  },
+  {
+    "name": "library/k-verify",
+    "title": "Verification with evidence",
+    "summary": "Build, test, lint and manually verify a change, and collect the evidence for each into one report.",
+    "status": "ready"
+  },
+  {
+    "name": "library/kiro-spec-workflow",
+    "title": "Kiro spec workflow",
+    "summary": "Turn requirements and design notes into a spec: requirements, design and tasks.",
+    "status": "planned",
+    "waits": "The recipe needs a human approval at each of its three steps, and a loop to revise what is rejected."
+  }
+]
