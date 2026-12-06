@@ -670,15 +670,18 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
 
 - **3b, command stages and `intent.writes`.** Adds the stage kind `stages[].run` and the `intent.writes` list with a
   warning for stray changes. Needs 3a. This step adds the first warning code, so it also decides whether a run with a
-  warning exits 0 or 6 (`cli/README.md` defines 6 as success with warnings). Re-check the Library's planned rows: a
-  reason names this slice. Demo: you can run a command as a stage and be warned when it changes other files.
-- **4, loops.** Adds `on_fail`, `max_iterations` and `on_exhausted`. Needs 3a. Re-check the Library's planned rows: a
-  reason names this slice. Demo: you can send a failed stage back to an earlier one, with a limit.
+  warning exits 0 or 6 (`cli/README.md` defines 6 as success with warnings). Re-check the Library's planned rows: one
+  of them waits on a capability this slice adds. Demo: you can run a command as a stage and be warned when it changes
+  other files.
+- **4, loops.** Adds `on_fail`, `max_iterations` and `on_exhausted`. Needs 3a. Re-check the Library's planned rows:
+  one of them waits on a capability this slice adds. Demo: you can send a failed stage back to an earlier one, with a
+  limit.
 - **5, human gates.** Adds the stage kinds `human_review` and `human_input`. Needs 1g. Re-check the Library's planned
-  rows: a reason names this slice. Demo: you can pause a run for an approval or an answer in the canvas.
+  rows: one of them waits on a capability this slice adds. Demo: you can pause a run for an approval or an answer in
+  the canvas.
 - **6, parallel stages.** Adds `stages[].parallel`. Needs 1g. Demo: you can run the review passes at the same time.
 - **7, reuse.** Adds the stage kind `uses`, to include or extend another workflow. Needs 2. Re-check the Library's
-  planned rows: a reason names this slice. Demo: you can build one workflow from another.
+  planned rows: one of them waits on a capability this slice adds. Demo: you can build one workflow from another.
 - **8, layers and patches.** Adds `renamed_from` and `required` and the patch layers. Needs 7. Demo: you can change a
   shipped workflow without copying it.
 - **9, canvas patch editing.** Needs 8. Demo: you can edit a shipped workflow in the canvas and save a patch. D12
@@ -691,8 +694,8 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
   2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows. The
   ports written so far are in [slice 11b](#slice-11b-later-sop-ports).
 - **12, runner-only features.** Adds `runner_options`, conditions, per-item stages, a budget and worktrees.
-  Needs 4 and 6. Re-check the Library's planned rows: a reason names this slice. Demo: you can cap a run's cost and
-  isolate a stage in a worktree.
+  Needs 4 and 6. Re-check the Library's planned rows: one of them waits on a capability this slice adds. Demo: you can
+  cap a run's cost and isolate a stage in a worktree.
 - **13, planned keys.** Adds the [slice 13 keys](workflows-spec.md#planned-keys-slice-13). Needs 2. Demo: you can set a
   stage's `effort` and `model` tier.
 - **14, exports.** Adds `flow build`, `targets`, the Kiro and Claude renderers, the final verify step, the feature
