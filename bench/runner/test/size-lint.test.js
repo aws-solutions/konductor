@@ -2,7 +2,8 @@
 'use strict';
 
 // Size lint (FW-25): two limits, each with its own baseline of the functions it tolerates. No non-test bench function over 150
-// lines beyond size-lint-baseline.json, and none over 130 beyond size-lint-130-baseline.json. Each baseline only shrinks: a new
+// lines beyond size-lint-baseline.json, and none over 130 beyond size-lint-130-baseline.json; in scripts/bench/, none over 130
+// beyond size-lint-skill-bench-130-baseline.json. Each baseline only shrinks: a new
 // long function fails, and so does a listed one that is now short or gone (remove it). The scanner (bench/scripts/fn-sizes.js)
 // and the baseline rule are checked on small sources first.
 
@@ -10,11 +11,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { functionSizes, benchFiles, over, againstBaseline } = require('../../scripts/fn-sizes.js');
+const { functionSizes, benchFiles, skillBenchFiles, over, againstBaseline } = require('../../scripts/fn-sizes.js');
 
+// scripts/bench/ (the skill benchmark merged 2026-12-04) has its own 130 baseline: its 14 long functions are one DEBT row
+// (D-406), split later; a function over 150 is also over 130, so one baseline covers both limits there.
 const LIMITS = [
-  { limit: 150, baseline: path.join(__dirname, 'size-lint-baseline.json') },
-  { limit: 130, baseline: path.join(__dirname, 'size-lint-130-baseline.json') },
+  { limit: 150, files: benchFiles, baseline: path.join(__dirname, 'size-lint-baseline.json') },
+  { limit: 130, files: benchFiles, baseline: path.join(__dirname, 'size-lint-130-baseline.json') },
+  { limit: 130, files: skillBenchFiles, baseline: path.join(__dirname, 'size-lint-skill-bench-130-baseline.json') },
 ];
 const body = (n) => Array.from({ length: n }, (_, i) => `  x += ${i};`).join('\n');
 
@@ -47,6 +51,12 @@ test('fn-sizes: the file list leaves out tests and task content', () => {
   assert.ok(!files.some((f) => /(^|\/)(test|fixtures|hidden|solutions|answers)\//.test(f) || f.endsWith('.test.js')));
 });
 
+test('fn-sizes: the skill benchmark file list is scripts/bench/ only, without tests', () => {
+  const files = skillBenchFiles();
+  assert.ok(files.includes('../scripts/bench/lib/judge-job.js'));
+  assert.ok(files.every((f) => f.startsWith('../scripts/bench/') && !f.endsWith('.test.js')));
+});
+
 test('the 130 limit on a small source: a 131-line function is over it, a 130-line one is not, and the 150 limit lets both pass', () => {
   const sizes = functionSizes(['function long() {', body(129), '}', 'function edge() {', body(128), '}'].join('\n'));
   assert.deepEqual(sizes.map((s) => [s.name, s.lines]), [['long', 131], ['edge', 130]]);
@@ -63,10 +73,10 @@ test('againstBaseline: a function over the limit not in the baseline is fresh; a
   assert.deepEqual(againstBaseline(now.slice(0, 1), baseline.slice(0, 1)), { fresh: [], stale: [] });
 });
 
-for (const { limit, baseline: file } of LIMITS) {
+for (const { limit, files, baseline: file } of LIMITS) {
   test(`size lint: no bench function over ${limit} lines beyond ${path.basename(file)}, and that baseline only shrinks`, () => {
     const baseline = JSON.parse(fs.readFileSync(file, 'utf8')).functions;
-    const { fresh, stale } = againstBaseline(over(benchFiles(), limit), baseline);
+    const { fresh, stale } = againstBaseline(over(files(), limit), baseline);
     assert.deepEqual(fresh.map((r) => `${r.file}:${r.line} ${r.name} (${r.lines} lines)`), [], 'split these into named steps');
     assert.deepEqual(stale.map((b) => `${b.file} ${b.name}`), [], `these are now under ${limit} lines or gone: remove them from ${path.basename(file)}`);
   });

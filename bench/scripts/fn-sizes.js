@@ -3,7 +3,8 @@
 // Function sizes in the bench's own JavaScript (DEBT FW-25): every named function, method and arrow or function
 // expression bound to a name, with its line count from the head to its closing brace. A nested function is measured
 // on its own and is also part of its parent's count.
-//   node bench/scripts/fn-sizes.js [--over N] [FILE|DIR ...]   (default: every non-test bench .js, --over 150)
+//   node bench/scripts/fn-sizes.js [--over N] [FILE|DIR ...]   (default: every non-test bench .js, --over 150;
+//                                                              pass scripts/bench for the skill benchmark's code)
 // shortcut: a small tokenizer, not a JS parser (no dependency is installed). It skips strings, template literals,
 // comments and regex literals by the usual "a slash after an operator starts a regex" rule; a regex after `)` (as in
 // `if (x) /re/.test(s)`) would be read as division. Upgrade to a real parser if one is ever added to the bench.
@@ -29,6 +30,10 @@ function benchFiles(dir = BENCH) {
   walk(dir);
   return out;
 }
+
+/** The skill benchmark's code (scripts/bench/, merged 2026-12-04), bench-relative like benchFiles (`../scripts/bench/...`). */
+const SKILL_BENCH = path.join(BENCH, '..', 'scripts', 'bench');
+const skillBenchFiles = () => benchFiles(SKILL_BENCH);
 
 /**
  * The code of `text` with strings, templates, comments and regex literals blanked to spaces (newlines kept), so
@@ -137,4 +142,4 @@ if (require.main === module) {
   for (const r of over(files, limit)) console.log(`${r.lines}\t${r.file}:${r.line}\t${r.name}`);
 }
 
-module.exports = { functionSizes, benchFiles, over, againstBaseline, blank };
+module.exports = { functionSizes, benchFiles, skillBenchFiles, over, againstBaseline, blank };

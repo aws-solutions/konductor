@@ -2,8 +2,9 @@
 'use strict';
 
 // bench/DEBT.md stays a table a script can read: 10 cells per row, a known status, a due date, and an owner and a
-// next action on every row that is not closed (bench/scripts/debt-check.js). Past-due rows are a review finding, not
-// a test failure, so this file never fails because a date passed.
+// next action on every row that is not closed (bench/scripts/debt-check.js). Past-due rows make the script exit 1, but
+// they are a review finding, not a test failure: the tests pass a fixed --today, so this file never fails because a date
+// passed.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,6 +45,20 @@ test('pastDue and weekCounts', () => {
   assert.deepEqual(countBy(now), { open: 2, 'in progress': 0, blocked: 0, closed: 1 });
 });
 
+test('the plain run prints the past-due count and ids, and exits 1 only when a row is past due', () => {
+  const { spawnSync } = require('node:child_process');
+  const script = require.resolve('../../scripts/debt-check.js');
+  const run = (today) => spawnSync(process.execPath, [script, '--today', today], { encoding: 'utf8' });
+  const early = run('2000-01-01');
+  assert.equal(early.status, 0, early.stdout);
+  assert.match(early.stdout, /^0 row\(s\) past due on 2000-01-01$/m);
+  const late = run('2999-01-01');
+  assert.equal(late.status, 1);
+  const open = parseRows(fs.readFileSync(DEBT_FILE, 'utf8')).filter((r) => r.cells.status !== 'closed').map((r) => r.cells.id);
+  assert.match(late.stdout, new RegExp(`^${open.length} row\\(s\\) past due on 2999-01-01: ${open.join(', ')}$`, 'm'));
+  assert.doesNotMatch(late.stdout, /^past due: /m, 'the per-row lines stay behind --past-due');
+});
+
 test('bench/DEBT.md itself passes the format check', () => {
   const rows = parseRows(fs.readFileSync(DEBT_FILE, 'utf8'));
   assert.ok(rows.length > 100);
@@ -80,9 +95,11 @@ test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their
     assert.match(rows[id].next, /Re-dated 2026-12-02 \(was 2026-12-03\): /, id);
     assert.notEqual(rows[id].status, 'closed', id);
   }
-  // D-159's cap 75 was approved by the owner on 2026-12-02; it runs after the paid chain, due 2026-12-05 kept.
+  // D-159's cap 75 was approved by the owner on 2026-12-02; it runs after the paid chain. Re-dated 2026-12-06 to 2026-12-08:
+  // a paid skill review held the host and the job had not run.
   assert.match(rows['D-159'].next, /^Cap 75 approved by the owner 2026-12-02\. Next: after the paid chain, the owner runs `bash <workspace>\/scripts\/debt-paid\/run\.sh D-159 --plan`, then `--go`/);
-  assert.equal(rows['D-159'].due, '2026-12-05');
+  assert.match(rows['D-159'].next, /Re-dated 2026-12-06 from 2026-12-05: the cap is approved but the job has not run/);
+  assert.equal(rows['D-159'].due, '2026-12-08');
 });
 
 test('the backlog check names a closing note left in the due cell and a status with extra words', () => {

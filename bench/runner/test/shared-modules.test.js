@@ -39,6 +39,10 @@ const KEPT_TWO = [
   ['bench/judge/redact.js', 'scripts/bench/lib/redact.js', 'redactors differ, unify at a new judging round'],
   ['bench/cap/baselineverify.js', 'scripts/bench/lib/baseline-manifest.js', 'two verifiers behind one validator'],
   ['bench/cap/stubprovider.js', 'scripts/bench/lib/stub-provider.js', 'stub providers share 4 names and nothing else'],
+  // Kept two 2026-12-06 (mate, code review v6 fix 2; Fable to rule): the spend ledger and the two paid-call clients.
+  ['bench/runner/lib/credit-ledger.js', 'scripts/bench/lib/ledger.js', 'a line after each call against a reservation before it'],
+  ['bench/plugins/opencode/judge.js', 'scripts/bench/lib/opencode.js', 'two opencode judge clients, unify at a new judging round'],
+  ['bench/plugins/claude-code/harness.js', 'scripts/bench/lib/claude-run.js', 'two Claude Code runners, unify after the ledger'],
 ];
 
 for (const [cap, his, why] of KEPT_TWO) {

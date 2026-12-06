@@ -3,11 +3,13 @@
 'use strict';
 
 // Checks bench/DEBT.md and bench/BACKLOG.md and counts the debt rows. Free: reads the file and, for --week, git history.
-//   node bench/scripts/debt-check.js                 every row of both tables has its cell count, a known status, a due
+//   node bench/scripts/debt-check.js [--today YYYY-MM-DD]
+//                                                     every row of both tables has its cell count, a known status, a due
 //                                                     date and, when not closed, an owner and a next action; ids are
-//                                                     unique. Exit 1 if not
-//   node bench/scripts/debt-check.js --past-due [--today YYYY-MM-DD]
-//                                                     also list the rows that are not closed and past their due date (exit 1)
+//                                                     unique. Also prints how many rows are not closed and past their due
+//                                                     date, with their ids. Exit 1 on a format problem or a past-due row.
+//                                                     --today defaults to the host's UTC date
+//   node bench/scripts/debt-check.js --past-due       also one line per past-due row (due date, status, owner)
 //   node bench/scripts/debt-check.js --week [--since YYYY-MM-DD]
 //                                                     opened, closed and net this week: rows now against the file at the
 //                                                     last commit before --since (default 7 days ago)
@@ -89,14 +91,13 @@ function main() {
   const c = countBy(rows);
   console.log(`${rows.length} rows: ${STATUSES.map((s) => `${c[s]} ${s}`).join(', ')}`);
   for (const p of problems) console.log(`format: ${p}`);
-  let bad = problems.length > 0;
+  const today = arg('--today') ?? new Date().toISOString().slice(0, 10);
+  const late = pastDue(rows, today);
   if (process.argv.includes('--past-due')) {
-    const today = arg('--today') ?? new Date().toISOString().slice(0, 10);
-    const late = pastDue(rows, today);
     for (const r of late) console.log(`past due: ${r.cells.id} (due ${r.cells.due}, ${r.cells.status}, ${r.cells.owner})`);
-    console.log(`${late.length} row(s) past due on ${today}`);
-    bad = bad || late.length > 0;
   }
+  console.log(`${late.length} row(s) past due on ${today}${late.length ? `: ${late.map((r) => r.cells.id).join(', ')}` : ''}`);
+  const bad = problems.length > 0 || late.length > 0;
   if (process.argv.includes('--week')) {
     const since = arg('--since') ?? new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
     const w = weekCounts(parseRows(textAt(since)), rows);
