@@ -21,7 +21,8 @@ start inside it. The agent still runs inside bench's sandbox. Privileged mode is
 the sandbox gate, use B rather than adding `--privileged`.
 
 The image (`Dockerfile`) holds Node 22, Python 3.12 with `cedarpy==4.12.2`, pytest 8.4.2 with pytest-timeout 2.4.0
-(`pytest-requirements.txt`, installed with `--require-hashes`), util-linux, git, ShellCheck 0.11.0 and ripgrep 16.0.0.
+(`pytest-requirements.txt`, installed with `--require-hashes`), util-linux, git, ShellCheck 0.11.0 and ripgrep 16.0.0,
+and the pinned Claude Code and opencode binaries of the CC and OC waves (below).
 The two binaries come from their GitHub releases, each checked against a pinned sha256 at build time; a changed
 download stops the build.
 
@@ -54,6 +55,23 @@ Then the waves, in order (section "The counted run" below). `quiet-host.sh stop`
 and its results stay on the host. Stop Kiro Crew's own heavy jobs first: the load gate reads the host's load.
 
 The free test of the script runs with a stub docker and starts nothing: `bash bench/ops/quiet-host/test-quiet-host.sh`.
+
+### Counted Claude Code and OpenCode waves (D-386)
+
+`plant-wave.sh 1 --harness cc|oc` runs wave 1's p1 set on Claude Code or OpenCode: the 28 variants wave 1 filled on both
+Kiro arms, both plant arms, wave 1's signed release, `--isolate unshare`, a USD cap (`--budget-usd`, default 4.2 for CC
+and 3.4 for OC) and USD 1 a trial. The image carries the two pinned binaries: `build` copies Claude Code 2.1.337.1884
+(`QH_CLAUDE`, default the toolbox build) and opencode 1.19.5 (`QH_OPENCODE`, default the mise build) into a temp build
+context, checks each against the Dockerfile's sha256, and builds from there. Rebuild after a pin moves.
+
+No AWS key is in the image, a mount or the container's config. A paid `quiet-host.sh wave 1 --harness cc|oc` has your
+profile (`QH_AWS_PROFILE`, or the default) assume `QH_BEDROCK_ROLE` for one hour, with a session policy that allows only
+`bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` whatever the role allows. The temporary keys go to that
+one `docker exec` through a mode-600 `--env-file` in a private dir under `/dev/shm`, which is removed when the command
+ends. `plant-wave.sh` refuses long-lived keys (not `ASIA...`), and keys that expire within 45 minutes. `--plan` and
+`--prepare-only` need no keys: `--prepare-only` runs the do-nothing control as the harness binary on one task, both arms.
+Risk line: the agent under test can read the keys of its own run (Claude Code reads them from its environment, opencode
+from its HOME), so the session policy is the limit on what a leaked key can do, for at most one hour.
 
 ## B. A fresh EC2 instance (fallback)
 

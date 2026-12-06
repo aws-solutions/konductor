@@ -5,11 +5,12 @@
 # owner's own terminal, never from an agent. Steps and why each flag is there: bench/ops/quiet-host/README.md.
 #
 #   bash quiet-host.sh print          # free: the docker commands it would run, nothing else
-#   bash quiet-host.sh build          # build the image (Node 22, Python 3.12 + cedarpy + pytest, shellcheck, rg; about 5 minutes)
+#   bash quiet-host.sh build          # build the image (Node 22, Python 3.12 + cedarpy + pytest, shellcheck, rg, claude, opencode)
 #   bash quiet-host.sh start          # start the container: own network, no published port, not privileged
 #   bash quiet-host.sh login          # kiro-cli login inside (device code); once per container
 #   bash quiet-host.sh check          # free: unshare probe, then bench plant-host-check; must end "YES"
 #   bash quiet-host.sh wave N         # plant-wave.sh N inside (N 1 to 4; --plan / --prepare-only pass through)
+#   bash quiet-host.sh wave 1 --harness cc|oc --budget-usd X   # PAID (USD): mints one-hour Bedrock keys for this exec only
 #   bash quiet-host.sh shell          # a shell inside
 #   bash quiet-host.sh stop           # remove the container (the wave dir on the host stays)
 #   bash quiet-host.sh renew [--plan] # remove and start the container again with its own mounts, then login and check
@@ -19,6 +20,10 @@
 # tasks (read-only; wave 4); QH_R the wave dir with the signed release, default /var/tmp/plant-counted-r1; QH_KIRO the
 # native pinned kiro-cli binary (read-only). QH_RID the release id for a cut (default the name of QH_R; wave 4 adds
 # -w4). QH_DOCKER the docker command (tests). QH_UID the owner's uid (default id -u).
+# build: QH_CLAUDE and QH_OPENCODE the pinned Claude Code and opencode binaries the image installs (defaults: the toolbox
+# claude-code 2.1.337.1884 build and the mise opencode-ai 1.19.5 one; QH_CLAUDE_SHA / QH_OPENCODE_SHA are for tests).
+# A paid CC or OC wave: QH_BEDROCK_ROLE the ARN of a role the owner's profile may assume, QH_AWS_PROFILE that profile
+# (default: the aws default), QH_AWS the aws command (tests).
 
 set -euo pipefail
 DOCKER=${QH_DOCKER:-docker}
@@ -33,7 +38,7 @@ R_IN=/work/plant-counted-r1
 R_OLD=/var/tmp/plant-counted-r1
 stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '8,17p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
+usage() { sed -n '7,17p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
 [ $# -ge 1 ] || { usage >&2; exit 64; }
 CMD=$1; shift
 
@@ -41,6 +46,63 @@ CMD=$1; shift
 CHECKOUT=${QH_CHECKOUT:-}; CS=${QH_CS:-}; NORMAL=${QH_NORMAL:-}; R=${QH_R:-$R_OLD}; KIRO=${QH_KIRO:-}; UID_=${QH_UID:-$(id -u)}
 # The release id a cut inside is signed with: the wave dir's own name (plant-counted-r2), not the r1 mount point (D-319).
 RID=${QH_RID:-$(basename "$R")}
+CLAUDE=${QH_CLAUDE:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
+OPENCODE=${QH_OPENCODE:-$HOME/.local/share/mise/installs/node/24.21.0/lib/node_modules/opencode-ai/bin/opencode.exe}
+ROLE=${QH_BEDROCK_ROLE:-}; AWS=${QH_AWS:-aws}; BUILD_CTX=""; KEYS_DIR=""
+trap 'rm -rf -- ${BUILD_CTX:+"$BUILD_CTX"} ${KEYS_DIR:+"$KEYS_DIR"}' EXIT
+
+# build: the image needs the two harness binaries in its build context (Dockerfile, D-386). They are checked against the
+# Dockerfile's own pins first (one source), copied with the Dockerfile into a private temp context, built, and the
+# context is removed when the script ends.
+build_image() {
+  local want name src
+  for name in CLAUDE OPENCODE; do
+    src=${!name}
+    [ -f "$src" ] || stop "no $name binary at $src: set QH_$name to the pinned build"
+    want=$(sed -n "s/^ARG ${name}_SHA256=//p" "$HERE/Dockerfile"); [ "$name" = CLAUDE ] && want=${QH_CLAUDE_SHA:-$want}
+    [ "$name" = OPENCODE ] && want=${QH_OPENCODE_SHA:-$want}
+    [ "$(sha256sum "$src" | cut -d' ' -f1)" = "$want" ] || stop "$src is not the pinned $name build (sha256 $want, the Dockerfile's ARG ${name}_SHA256)"
+  done
+  BUILD_CTX=$(mktemp -d "${TMPDIR:-/tmp}/qh-build.XXXXXX")
+  mkdir "$BUILD_CTX/harness"
+  cp "$HERE/Dockerfile" "$HERE/pytest-requirements.txt" "$BUILD_CTX/"
+  cp "$CLAUDE" "$BUILD_CTX/harness/claude"; cp "$OPENCODE" "$BUILD_CTX/harness/opencode"
+  "$DOCKER" build --build-arg "UID=$UID_" -t "$IMAGE" "$BUILD_CTX"
+}
+
+# A paid CC or OC wave (plant-wave.sh --harness, D-386) needs Bedrock keys inside. None is in the image or a mount: the
+# owner's profile assumes QH_BEDROCK_ROLE for one hour with a session policy that allows only bedrock:InvokeModel and its
+# streaming form (whatever the role itself allows), the temporary keys go into a mode-600 env file in a private dir
+# (tmpfs /dev/shm when there is one), docker exec --env-file hands them to that one exec (they are not stored in the
+# container's config), and the dir is removed when the script ends. Key values are never printed.
+BEDROCK_POLICY='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["bedrock:InvokeModel","bedrock:InvokeModelWithResponseStream"],"Resource":["arn:aws:bedrock:*::foundation-model/*","arn:aws:bedrock:*:*:inference-profile/*"]}]}'
+# Reads assume-role JSON on stdin and prints the env file; refuses anything but a temporary key set, naming no value.
+KEYS_JS='let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{let c={};try{c=JSON.parse(s).Credentials||{};}catch{}
+if(!/^ASIA/.test(c.AccessKeyId||"")||!c.SecretAccessKey||!c.SessionToken||!c.Expiration){console.error("assume-role gave no temporary key set");process.exit(1);}
+process.stdout.write(`AWS_ACCESS_KEY_ID=${c.AccessKeyId}\nAWS_SECRET_ACCESS_KEY=${c.SecretAccessKey}\nAWS_SESSION_TOKEN=${c.SessionToken}\nPLANT_AWS_EXPIRES=${c.Expiration}\n`);});'
+
+# 0 when the wave arguments ask for a paid --harness cc|oc run (no --plan, no --prepare-only).
+paid_harness() {
+  local h="" free=0
+  while [ $# -gt 0 ]; do
+    case "$1" in --harness) h=${2:-}; shift ;; --plan|--prepare-only) free=1 ;; esac
+    shift
+  done
+  [ "$free" = 0 ] && { [ "$h" = cc ] || [ "$h" = oc ]; }
+}
+
+bedrock_wave() {
+  local prof=()
+  [ -n "$ROLE" ] || stop "a paid CC or OC wave needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (this script narrows it to Bedrock InvokeModel); nothing started"
+  [ -n "${QH_AWS_PROFILE:-}" ] && prof=(--profile "$QH_AWS_PROFILE")
+  KEYS_DIR=$(mktemp -d /dev/shm/qh-keys.XXXXXX 2>/dev/null || mktemp -d "${TMPDIR:-/tmp}/qh-keys.XXXXXX")
+  chmod 700 "$KEYS_DIR"
+  "$AWS" sts assume-role --role-arn "$ROLE" --role-session-name "plant-wave-$(date -u +%Y%m%dT%H%M%S)" --duration-seconds 3600 \
+    --policy "$BEDROCK_POLICY" --output json "${prof[@]}" | (umask 077; node -e "$KEYS_JS" > "$KEYS_DIR/env") \
+    || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $ROLE); nothing started"
+  echo "Bedrock keys: temporary, InvokeModel only, expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to this exec only, removed at the end"
+  "$DOCKER" exec -it --env-file "$KEYS_DIR/env" "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@"
+}
 
 inputs_ok() {
   [ -n "$CHECKOUT" ] && [ -f "$CHECKOUT/bench/runner/bench.js" ] || stop "set QH_CHECKOUT to a konductor checkout of feat/bench-pilot-nk (its bench/runner/bench.js must exist)"
@@ -130,18 +192,19 @@ CHECK="unshare -Urm true && echo sandbox-ok && $SR12 && node /work/konductor/ben
 case "$CMD" in
   print)
     inputs_ok; run_args
-    echo "$DOCKER build --build-arg UID=$UID_ -t $IMAGE $HERE"
+    echo "$DOCKER build --build-arg UID=$UID_ -t $IMAGE <a temp copy of $HERE with harness/claude ($CLAUDE) and harness/opencode ($OPENCODE)>"
     echo "$DOCKER ${RUN_ARGS[*]}"
     echo "$DOCKER exec -it $NAME /opt/kiro-cli/$(basename "$KIRO") login"
     echo "$DOCKER exec $NAME bash -lc '$CHECK'"
     ;;
-  build) "$DOCKER" build --build-arg "UID=$UID_" -t "$IMAGE" "$HERE" ;;
+  build) build_image ;;
   start) inputs_ok; run_args; "$DOCKER" "${RUN_ARGS[@]}" ;;
   login) "$DOCKER" exec -it "$NAME" bash -lc '"$PLANT_KBIN" login' ;;
   check) "$DOCKER" exec "$NAME" bash -lc "$CHECK" ;;
   wave)
     [ $# -ge 1 ] && [[ "$1" =~ ^[1-4]$ ]] || stop "wave needs N from 1 to 4 (wave 0 ran on the dev box)"
-    "$DOCKER" exec -it "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@" ;;
+    if paid_harness "$@"; then bedrock_wave "$@"
+    else "$DOCKER" exec -it "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@"; fi ;;
   shell) "$DOCKER" exec -it "$NAME" bash ;;
   stop) "$DOCKER" rm -f "$NAME" ;;
   renew) [ $# = 0 ] || [ "$1" = --plan ] || { usage >&2; exit 64; }; renew "${1:-}" ;;

@@ -166,4 +166,80 @@ grep -q '^run .* --memory 4g --pids-limit 1024 --cpus 2 ' "$T/docker.log" || fai
 grep -q '^run .* --memory 4g --pids-limit 1024 --cpus 2 ' "$T/docker2.log" || fail "renew lacks the three caps: $(cat "$T/docker2.log")"
 rn --plan > "$T/renew.txt" 2>&1 && grep -q -- '--memory 4g --pids-limit 1024 --cpus 2 .*/work/plant-counted-r1' "$T/renew.txt" || fail "renew --plan does not show the caps and the mount: $(cat "$T/renew.txt")"
 echo "case 9 ok: docker caps the container as the runner's scope would"
+
+# 10. build (D-386): the two harness binaries are checked against the Dockerfile's pins, staged with the Dockerfile in a
+# temp build context (not the repo folder), built from there, and the context is removed after; the Dockerfile checks them
+# again with sha256sum -c and installs them where plant-wave.sh looks
+mkdir -p "$T/hb"; printf 'claude-stub\n' > "$T/hb/claude"; printf 'opencode-stub\n' > "$T/hb/opencode"
+csha=$(sha256sum "$T/hb/claude" | cut -d' ' -f1); osha=$(sha256sum "$T/hb/opencode" | cut -d' ' -f1)
+cat > "$T/docker3" <<S
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T/docker3.log"
+for a in "\$@"; do ctx=\$a; done
+[ "\$1" = build ] && ls "\$ctx" "\$ctx/harness" >> "$T/docker3.log"
+exit 0
+S
+chmod +x "$T/docker3"
+bq() { QH_DOCKER="$T/docker3" QH_CLAUDE="$T/hb/claude" QH_OPENCODE="$T/hb/opencode" bash "$HERE/quiet-host.sh" build; }
+: > "$T/docker3.log"
+bq 2> "$T/err" && fail "build must stop on binaries that are not the Dockerfile's pins"
+grep -q 'is not the pinned CLAUDE build' "$T/err" || fail "build pin refusal: $(cat "$T/err")"
+[ ! -s "$T/docker3.log" ] || fail "build ran docker before the pin check passed"
+QH_CLAUDE_SHA=$csha QH_OPENCODE_SHA=$osha bq > /dev/null 2>&1 || fail "build with pinned stubs: $(cat "$T/docker3.log")"
+grep -q "^build --build-arg UID=[0-9]* -t konductor-quiet-host:1 ${TMPDIR:-/tmp}/qh-build\." "$T/docker3.log" || fail "build context is not a temp copy: $(cat "$T/docker3.log")"
+for f in Dockerfile pytest-requirements.txt claude opencode; do grep -qx "$f" "$T/docker3.log" || fail "the build context lacks $f: $(cat "$T/docker3.log")"; done
+ctx=$(sed -n 's/^build .* //p' "$T/docker3.log" | head -1)
+[ ! -e "$ctx" ] || fail "the build context $ctx was not removed"
+for p in CLAUDE OPENCODE; do
+  grep -Eq "^ARG ${p}_SHA256=[0-9a-f]{64}$" "$D" || fail "the Dockerfile pins no ${p}_SHA256"
+  grep -q "\${${p}_SHA256}  /harness/" "$D" || fail "the Dockerfile does not check harness/${p,,} with sha256sum -c"
+done
+grep -q 'install -D -m 0755 /harness/claude "/opt/claude-code/${CLAUDE_VERSION}/claude"' "$D" || fail "the Dockerfile does not install claude under /opt/claude-code/<version>"
+grep -q 'install -D -m 0755 /harness/opencode "/opt/opencode/${OPENCODE_VERSION}/opencode"' "$D" || fail "the Dockerfile does not install opencode under /opt/opencode/<version>"
+grep -Eiq 'AWS_(ACCESS|SECRET)|aws_access_key' "$D" && fail "the Dockerfile names an AWS key"
+echo "case 10 ok: build stages the pinned harness binaries in a temp context"
+
+# 11. a paid --harness wave (D-386): the owner's profile assumes QH_BEDROCK_ROLE for one hour with a Bedrock-InvokeModel-only
+# session policy; the temporary keys reach the one exec through a mode-600 --env-file that is gone afterwards. --plan and
+# --prepare-only mint nothing; no role, or a long-lived key from aws, stops before docker; no value is printed
+cat > "$T/aws" <<S
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T/aws.log"
+printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"sekret-test-value","SessionToken":"tok-test-value","Expiration":"2026-12-06T12:00:00Z"}}\n' "\${KEY_ID:-ASIATESTTESTTEST}"
+S
+cat > "$T/docker4" <<S
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T/docker4.log"
+prev=""; for a in "\$@"; do [ "\$prev" = --env-file ] && { stat -c 'mode %a' "\$a"; cat "\$a"; echo "file \$a"; } >> "$T/docker4.log"; prev=\$a; done
+exit 0
+S
+chmod +x "$T/aws" "$T/docker4"
+hw() { QH_DOCKER="$T/docker4" QH_AWS="$T/aws" bash "$HERE/quiet-host.sh" wave "$@"; }
+: > "$T/docker4.log"; : > "$T/aws.log"
+QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness cc --plan > /dev/null
+QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness oc --prepare-only > /dev/null
+[ ! -s "$T/aws.log" ] || fail "--plan or --prepare-only minted keys: $(cat "$T/aws.log")"
+grep -q -- '--env-file' "$T/docker4.log" && fail "--plan or --prepare-only passed an env file"
+hw 1 --harness cc --budget-usd 4.2 > "$T/out" 2>&1 && fail "a paid harness wave without QH_BEDROCK_ROLE must stop"
+grep -q 'needs QH_BEDROCK_ROLE' "$T/out" || fail "no-role refusal: $(cat "$T/out")"
+: > "$T/docker4.log"
+KEY_ID=AKIATESTTESTTEST QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness cc > "$T/out" 2>&1 && fail "a long-lived key must stop"
+grep -q 'gave no temporary key set' "$T/out" || fail "long-lived refusal: $(cat "$T/out")"
+[ ! -s "$T/docker4.log" ] || fail "docker ran after a long-lived key"
+: > "$T/aws.log"
+QH_AWS_PROFILE=owner QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness oc --budget-usd 3.4 > "$T/out" 2>&1 || fail "paid harness wave: $(cat "$T/out")"
+grep -q 'sts assume-role --role-arn arn:aws:iam::123456789012:role/bench-bedrock .*--duration-seconds 3600 --policy .*--output json --profile owner' "$T/aws.log" || fail "assume-role args: $(cat "$T/aws.log")"
+pol=$(sed -n 's/.*--policy \({.*}\) --output.*/\1/p' "$T/aws.log")
+[ "$(printf '%s' "$pol" | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{const p=JSON.parse(s);process.stdout.write([...new Set(p.Statement.flatMap((x)=>[x.Effect,...x.Action]))].sort().join(","));});')" = 'Allow,bedrock:InvokeModel,bedrock:InvokeModelWithResponseStream' ] \
+  || fail "the session policy allows more than Bedrock InvokeModel: $pol"
+grep -q '^exec -it --env-file .* konductor-quiet bash /work/konductor/bench/scripts/plant-wave.sh 1 --harness oc --budget-usd 3.4$' "$T/docker4.log" || fail "exec: $(cat "$T/docker4.log")"
+grep -qx 'mode 600' "$T/docker4.log" || fail "the env file is not mode 600: $(cat "$T/docker4.log")"
+for k in AWS_ACCESS_KEY_ID=ASIATESTTESTTEST AWS_SECRET_ACCESS_KEY=sekret-test-value AWS_SESSION_TOKEN=tok-test-value PLANT_AWS_EXPIRES=2026-12-06T12:00:00Z; do
+  grep -qx "$k" "$T/docker4.log" || fail "the env file lacks $k"
+done
+envf=$(sed -n 's/^file //p' "$T/docker4.log")
+[ ! -e "$envf" ] && [ ! -e "$(dirname "$envf")" ] || fail "the env file $envf is still there"
+grep -q 'sekret-test-value\|tok-test-value' "$T/out" && fail "a key value was printed: $(cat "$T/out")"
+grep -q 'Bedrock keys: temporary, InvokeModel only, expire 2026-12-06T12:00:00Z' "$T/out" || fail "no key line: $(cat "$T/out")"
+echo "case 11 ok: a paid harness wave gets one-hour InvokeModel-only keys for one exec"
 echo "all quiet-host cases passed"

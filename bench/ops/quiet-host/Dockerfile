@@ -2,7 +2,8 @@
 #
 # The quiet host for a counted plant run (D-95), as a container on the owner's dev host. It holds only what a plant
 # wave needs: Node 22, Python 3.12 with cedarpy 4.12.2 and pytest 8.4.2 with pytest-timeout 2.4.0, util-linux (unshare),
-# git, and the test tools ShellCheck 0.11.0 and ripgrep 16.0.0; every download is pinned by sha256. The checkout, the counted set, the
+# git, the test tools ShellCheck 0.11.0 and ripgrep 16.0.0, and the Claude Code and opencode builds of the CC and OC
+# waves; every download or binary is pinned by sha256. No AWS key is in the image. The checkout, the counted set, the
 # wave dir and the pinned kiro-cli are mounted at run time by quiet-host.sh; nothing private is baked into the image.
 # The container gets its own network namespace (no listeners) and publishes no port.
 
@@ -36,6 +37,21 @@ RUN curl -fsSL -o /tmp/sc.tar.xz "https://github.com/koalaman/shellcheck/release
  && tar -xzf /tmp/rg.tar.gz -C /tmp && install -m 0755 "/tmp/ripgrep-${RG_VERSION}-x86_64-unknown-linux-musl/rg" /usr/local/bin/rg \
  && rm -rf /tmp/sc.tar.xz /tmp/rg.tar.gz "/tmp/shellcheck-${SHELLCHECK_VERSION}" "/tmp/ripgrep-${RG_VERSION}-x86_64-unknown-linux-musl" \
  && shellcheck --version && rg --version
+
+# Claude Code and opencode for the counted CC and OC plant waves (D-386; plant-wave.sh --harness, which pins the same
+# builds). Neither has a public pinned download for this build, so quiet-host.sh build puts the owner's two binaries in
+# the build context's harness/ folder and they are bind-mounted into this one step (not copied into a layer twice);
+# sha256sum -c stops the build on another build. They land root-owned, so a run cannot update them in place (D-305).
+# Claude Code 2.1.337.1884 replaced 2.1.330.1791 on 2026-12-06: the toolbox holds only that build now.
+ARG CLAUDE_VERSION=2.1.337.1884
+ARG CLAUDE_SHA256=e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282
+ARG OPENCODE_VERSION=1.19.5
+ARG OPENCODE_SHA256=7df4e4136301f16589b0f30bf91a61380fca5f8ef22dd36570f5ebe1d4ec802c
+RUN --mount=type=bind,source=harness,target=/harness \
+    echo "${CLAUDE_SHA256}  /harness/claude" | sha256sum -c - \
+ && echo "${OPENCODE_SHA256}  /harness/opencode" | sha256sum -c - \
+ && install -D -m 0755 /harness/claude "/opt/claude-code/${CLAUDE_VERSION}/claude" \
+ && install -D -m 0755 /harness/opencode "/opt/opencode/${OPENCODE_VERSION}/opencode"
 
 # The owner's uid, so the bind-mounted wave dir stays the owner's. -l: with a large uid (10361404 on the dev host)
 # useradd would write a sparse lastlog of uid x 292 bytes, about 3 GB, which docker stores in full in the layer.

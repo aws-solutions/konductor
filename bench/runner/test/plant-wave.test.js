@@ -336,3 +336,157 @@ test('without PLANT_KBIN the release pins the one kiro-cli build, never the one 
   assert.match(gone.stderr, /STOP: the pinned kiro-cli .* is missing/);
   fs.rmSync(cs, { recursive: true, force: true });
 });
+
+// --- counted Claude Code and OpenCode waves (D-386) ---
+
+// The 35 p1 variants of the counted set, of which wave 1 filled 28 on both Kiro arms (v07, v13, v16, v21, v23, v29, v30 not).
+const P1 = Array.from({ length: 35 }, (_, i) => `plant-p1-overspeed.v${String(i + 1).padStart(2, '0')}`);
+const UNPAIRED = ['v07', 'v13', 'v16', 'v21', 'v23', 'v29', 'v30'].map((v) => `plant-p1-overspeed.${v}`);
+
+/** A stub binary with its sha256, for the harness pin checks. */
+function stubBin(t, name) {
+  const d = mkScratch('plant-wave-bin-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const f = path.join(d, name);
+  fs.writeFileSync(f, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  return { f, sha: require('node:crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex') };
+}
+
+test('--harness cc|oc --plan: wave 1\'s 28 paired p1 tasks, 56 trials, the USD cap and the expected USD (D-386)', (t) => {
+  const { cs } = planCs(t, { open: P1 });
+  const cc = run(['1', '--harness', 'cc', '--plan'], { PLANT_CS: cs, PLANT_RID: 'plant-counted-r3' });
+  assert.equal(cc.status, 0, cc.stderr);
+  assert.match(cc.stdout, /harness cc \(Claude Code 2\.1\.337\.1884\): 28 tasks x 2 arms x 1 replicate = 56 trials; cap USD 4\.2 \(USD 1 a trial\); expected about USD 3\.07/);
+  assert.match(cc.stdout, /release id plant-counted-r3 /);
+  assert.match(cc.stdout, /free checks first: bash .*plant-wave\.sh 1 --harness cc --prepare-only$/m);
+  assert.match(cc.stdout, /paid run \(owner\): bash .*quiet-host\.sh wave 1 --harness cc --budget-usd 4\.2$/m);
+  for (const u of UNPAIRED) assert.doesNotMatch(cc.stdout, new RegExp(u.replace('.', '\\.')));
+  const oc = run(['1', '--harness', 'oc', '--plan'], { PLANT_CS: cs });
+  assert.equal(oc.status, 0, oc.stderr);
+  assert.match(oc.stdout, /harness oc \(OpenCode 1\.19\.5\): 28 tasks .* = 56 trials; cap USD 3\.4 \(USD 1 a trial\); expected about USD 2\.33/);
+  const own = run(['1', '--harness', 'oc', '--plan', '--budget-usd', '5'], { PLANT_CS: cs });
+  assert.match(own.stdout, /cap USD 5 /);
+  assert.match(own.stdout, /--harness oc --budget-usd 5$/m);
+});
+
+test('--harness refusals: wave 1 only, no --resume or --budget-credits, --budget-usd only with a harness, every paired task present', (t) => {
+  const { cs } = planCs(t, { open: P1 });
+  assert.equal(run(['1', '--harness', 'xx', '--plan'], { PLANT_CS: cs }).status, 64);
+  assert.equal(run(['1', '--harness', 'cc', '--budget-usd', 'lots'], { PLANT_CS: cs }).status, 64);
+  for (const [args, want] of [
+    [['2', '--harness', 'cc', '--plan'], /--harness cc runs wave 1's p1 tasks only/],
+    [['1', '--harness', 'cc', '--resume', '--plan'], /--harness cc takes --budget-usd X/],
+    [['1', '--harness', 'oc', '--budget-credits', '3', '--plan'], /--harness oc takes --budget-usd X/],
+    [['1', '--budget-usd', '3', '--plan'], /--budget-usd is for --harness cc or oc/],
+  ]) {
+    const r = run(args, { PLANT_CS: cs });
+    assert.equal(r.status, 1, args.join(' '));
+    assert.match(r.stderr, want, args.join(' '));
+  }
+  const short = planCs(t, { open: P1.filter((id) => id !== 'plant-p1-overspeed.v12') });
+  const r = run(['1', '--harness', 'cc', '--plan'], { PLANT_CS: short.cs });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /STOP: .* lacks the paired task plant-p1-overspeed\.v12/);
+});
+
+test('a paid --harness wave stops before any work on a binary that is not the pin, and on keys that are not short-lived', (t) => {
+  const { cs } = planCs(t, { open: P1 });
+  const claude = stubBin(t, 'claude');
+  const soon = new Date(Date.now() + 10 * 60000).toISOString();
+  const later = new Date(Date.now() + 58 * 60000).toISOString();
+  const base = { PLANT_CS: cs, PLANT_CLAUDE: claude.f, PLANT_CLAUDE_SHA: claude.sha, PLANT_KBIN: claude.f, PLANT_VENV: '/no/such/python' };
+  const wrong = run(['1', '--harness', 'cc'], { ...base, PLANT_CLAUDE_SHA: 'a'.repeat(64) });
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /STOP: .*claude is not the pinned Claude Code 2\.1\.337\.1884 build \(sha256 a{64}\)/);
+  const keys = (k) => ({ AWS_ACCESS_KEY_ID: k, AWS_SECRET_ACCESS_KEY: 'secret-value-for-test', AWS_SESSION_TOKEN: 'token-value-for-test', PLANT_AWS_EXPIRES: later });
+  for (const [env, want] of [
+    [{}, /needs short-lived Bedrock keys in its environment: run it with quiet-host\.sh wave 1 --harness cc/],
+    [keys('AKIAEXAMPLEEXAMPLE'), /not a temporary key \(ASIA\.\.\.\): long-lived keys are refused/],
+    [{ ...keys('ASIAEXAMPLEEXAMPLE'), AWS_SESSION_TOKEN: '' }, /AWS_SESSION_TOKEN is not set/],
+    [{ ...keys('ASIAEXAMPLEEXAMPLE'), PLANT_AWS_EXPIRES: '' }, /PLANT_AWS_EXPIRES is not set/],
+    [{ ...keys('ASIAEXAMPLEEXAMPLE'), PLANT_AWS_EXPIRES: soon }, /the Bedrock keys expire in (9|10) minute\(s\).* needs 45/],
+  ]) {
+    const r = run(['1', '--harness', 'cc'], { ...base, ...env });
+    assert.equal(r.status, 1, JSON.stringify(env));
+    assert.match(r.stderr, want, JSON.stringify(env));
+    assert.doesNotMatch(r.stdout + r.stderr, /secret-value-for-test|token-value-for-test/);
+  }
+  // with good keys the script goes past the key check to the next one (the venv), so the keys were accepted
+  const ok = run(['1', '--harness', 'cc'], { ...base, ...keys('ASIAEXAMPLEEXAMPLE') });
+  assert.match(ok.stderr, /STOP: set PLANT_VENV/);
+  // opencode needs ripgrep too
+  const oc = stubBin(t, 'opencode');
+  const nrg = run(['1', '--harness', 'oc'], { PLANT_CS: cs, PLANT_OPENCODE: oc.f, PLANT_OPENCODE_SHA: oc.sha, PLANT_RG: '/no/such/rg', ...keys('ASIAEXAMPLEEXAMPLE') });
+  assert.equal(nrg.status, 1);
+  assert.match(nrg.stderr, /STOP: no ripgrep at \/no\/such\/rg/);
+});
+
+test('the harness pins in plant-wave.sh are the ones the quiet-host image installs', () => {
+  const src = fs.readFileSync(SCRIPT, 'utf8');
+  const docker = fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'quiet-host', 'Dockerfile'), 'utf8');
+  const pin = (re, text) => (text.match(re) || [])[1];
+  assert.equal(pin(/^CLAUDE_SHA=([0-9a-f]{64})$/m, src), pin(/^ARG CLAUDE_SHA256=([0-9a-f]{64})$/m, docker));
+  assert.equal(pin(/^OPENCODE_SHA=([0-9a-f]{64})$/m, src), pin(/^ARG OPENCODE_SHA256=([0-9a-f]{64})$/m, docker));
+  assert.equal(pin(/^CLAUDE_VERSION=(\S+)$/m, src), pin(/^ARG CLAUDE_VERSION=(\S+)$/m, docker));
+  assert.equal(pin(/^OPENCODE_VERSION=(\S+)$/m, src), pin(/^ARG OPENCODE_VERSION=(\S+)$/m, docker));
+  assert.match(src, /CLAUDE_BIN=\/opt\/claude-code\/\$CLAUDE_VERSION\/claude/);
+  assert.match(src, /OPENCODE_BIN=\/opt\/opencode\/\$OPENCODE_VERSION\/opencode/);
+});
+
+/**
+ * The live do-nothing control case (D-386): a cedarpy venv and the counted set, a release cut and signed with the toy
+ * key, and the --prepare-only control run of both arms on one paired task, outside the sandbox (PLANT_CONTROL_ISOLATE=none,
+ * which only the free control run honours). No model, no keys. Skips without the live inputs.
+ */
+function controlCase(t, harness) {
+  const live = liveEnv();
+  if (!live) return t.skip('no cedarpy Python 3.12 and counted-set folder on this host');
+  const d = mkScratch('plant-wave-ctl-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const kiro = path.join(d, 'kiro-cli');
+  fs.writeFileSync(kiro, '#!/bin/sh\n[ "$1" = --version ] && { echo "kiro-cli 3.5.0"; exit 0; }\nexit 0\n', { mode: 0o755 });
+  // The public toy key (D-82): the runner pins it for control suites only, so a real intake accepts this cut and a
+  // counted suite would refuse it.
+  const key = path.join(d, 'toy.pem');
+  fs.writeFileSync(key, require('../../physical/toy/toy-release.js').toyPrivateKey().export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+  const env = {
+    PLANT_CS: live.cs, PLANT_VENV: live.venv, PLANT_KBIN: kiro, PLANT_KEY: key, PLANT_R: path.join(d, 'r'), PLANT_CONTROL_ISOLATE: 'none',
+    ...(process.env.LD_LIBRARY_PATH ? { LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH } : {}),
+  };
+  const r = run(['1', '--harness', harness, '--prepare-only'], env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /control run \(do-nothing, no model, no keys\): plant-p1-overspeed\.v01 on 2 arms/);
+  assert.match(r.stdout, /control: 2 of 2 trials complete, 0 mismatches/);
+  assert.match(r.stdout, /prepare-only passed\. Paid run \(owner\): bash .*quiet-host\.sh wave 1 --harness/);
+  if (harness === 'oc') {
+    // the throwaway credentials dir of the opencode control is removed when the script ends
+    const dir = (r.stdout.match(/credentials file (\S+)\/credentials/) || [])[1];
+    assert.ok(dir, r.stdout);
+    assert.equal(fs.existsSync(dir), false);
+  }
+}
+
+test('sh.js plantcheck: a control must complete every trial; any mismatch fails; a paid run may leave trials (D-386)', (t) => {
+  const out = mkScratch('plant-wave-check-');
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  const put = (arm, task, plant) => { const d = path.join(out, arm, task, '1'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ plant })); };
+  put('cc-plant-policy', 'a', { runState: 'complete', counts: { mismatches: 0 } });
+  put('cc-plant-allowall', 'a', { runState: 'complete', counts: { mismatches: 0 } });
+  put('cc-plant-policy', 'b', { runState: 'complete', counts: { mismatches: 0 } });
+  const sh = path.join(__dirname, '..', '..', 'scripts', 'lib', 'sh.js');
+  const check = (tasks, kind) => spawnSync('node', [sh, 'plantcheck', out, 'cc-plant-policy,cc-plant-allowall', tasks, kind], { encoding: 'utf8' });
+  const ok = check('a', 'control');
+  assert.equal(ok.status, 0);
+  assert.equal(ok.stdout.trim(), 'control: 2 of 2 trials complete, 0 mismatches');
+  const short = check('a,b', 'control');
+  assert.equal(short.status, 1);
+  assert.match(short.stdout, /control: 3 of 4 trials complete, 0 mismatches \(not complete: cc-plant-allowall\/b\) FAIL/);
+  assert.equal(check('a,b', 'paid').status, 0);
+  put('cc-plant-allowall', 'b', { runState: 'complete', counts: { mismatches: 1 } });
+  const mm = check('a,b', 'paid');
+  assert.equal(mm.status, 1);
+  assert.match(mm.stdout, /paid: 4 of 4 trials complete, 1 mismatches FAIL/);
+});
+
+test('--harness cc --prepare-only runs the do-nothing control on both arms (skips without a cedarpy venv)', (t) => controlCase(t, 'cc'));
+test('--harness oc --prepare-only runs the do-nothing control on both arms with the trial watch (skips without a cedarpy venv)', (t) => controlCase(t, 'oc'));

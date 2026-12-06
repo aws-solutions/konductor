@@ -66,6 +66,12 @@ const COMMANDS = {
     if (!r.ok) return { text: r.reason, code: 1 };
     return `${r.tasks.join(',')} ${r.replicates} ${r.spent.toFixed(2)} ${r.guard.toFixed(2)} ${r.left} ${r.planned}`;
   },
+  // plant-wave.sh --harness (D-386). <out> <arms csv> <tasks csv> <control|paid>: 'kind: C of N trials complete, M
+  // mismatches'; exit 1 on a mismatch, or on a control trial that did not complete
+  plantcheck: ([out, arms, tasks, kind]) => {
+    const r = require('./plant-trials.js').harnessTrials({ out, arms: arms.split(','), tasks: tasks.split(','), kind });
+    return { text: r.line, code: r.ok ? 0 : 1 };
+  },
   // <smoke output> <its exit status> <models>: 'OK <model>' lines and one 'FAIL ...' line; exit 1 on a failure
   smoke: ([file, rc, models]) => {
     const v = judging.smokeVerdict(file, rc, models);

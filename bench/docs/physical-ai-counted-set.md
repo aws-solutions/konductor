@@ -509,6 +509,11 @@ one with a killed trial, is finished with `plant-wave.sh N --resume --budget-cre
 owner approved: it runs only the cells with no result, into the same out dir, with a guard of X minus what the wave's
 ledger has spent (D-389).
 
+**Claude Code and OpenCode.** `plant-wave.sh 1 --harness cc|oc` runs wave 1's p1 set on another harness: the 28 variants
+wave 1 filled on both Kiro arms, so each trial pairs with a Kiro trial, on wave 1's release, with a USD cap
+(`--budget-usd`) and USD 1 a trial. It takes short-lived Bedrock keys only, which `quiet-host.sh wave` mints for the one
+run (`bench/ops/quiet-host/README.md`, D-386).
+
 **Before wave 0.** The owner signs the release from the counted-set folder with the real key (the authors never touch
 that key), runs the policy test, and runs the free gate against the signed copy:
 
