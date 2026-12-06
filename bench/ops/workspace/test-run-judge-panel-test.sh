@@ -421,7 +421,7 @@ ergo_k 3
 grep -q 'counted 18 credits of 360 credits' "$T/out" || fail "kiro rest counted: $(grep counted "$T/out" | tail -1)"
 # the table (Fable on cf1ad4eb1): item-01 runs (the probe) but is left out of Ergo's numbers and shown flagged; the result line
 # records the system-prompt gap of the stored third judges
-for s in 'left out of the numbers: item-01' 'with item-01 (flagged): amazon-ergo:' 'result note: system prompt: Ergo on kiro-cli has none; the stored third judges were made with the opencode one-line judge system prompt'; do grep -qF "$s" "$ED2/table.md" || fail "the kiro table lacks '$s': $(cat "$ED2/table.md")"; done
+for s in 'left out of the numbers: item-01' 'with item-01 (flagged): amazon-ergo:' 'result note: system prompt: amazon-ergo on kiro-cli has none; the stored third judges were made with the opencode one-line judge system prompt'; do grep -qF "$s" "$ED2/table.md" || fail "the kiro table lacks '$s': $(cat "$ED2/table.md")"; done
 # a call that reports no credits counts at 15, never 0
 rm -rf "$ED2"; echo '{"credits":null}' > "$T/cred"; fresh
 kiro --judges amazon-ergo --probe --foreground || fail "kiro unknown-cost probe exit: $(tail -3 "$T/out")"
@@ -451,5 +451,23 @@ kiro --judges amazon-ergo --cap 20 --foreground; rc=$?
 [ "$rc" = 4 ] && grep -q 'CAP STOP' "$T/out" && [ "$(paid)" = 1 ] || fail "kiro cap stop: rc $rc paid $(paid)"
 grep -q 'PARTIAL' "$ED2/table.md" || fail "the kiro partial table is not marked"
 rm -rf "$ED2" "$T/cred"
+ok
+# 16. grok-4.7 on kiro-cli (owner, 2026-12-06, cap 120 credits): family grok, a cost line of its own (15 per call), no probe step
+#     (the 15-credit guard stops the first call over it), the stored luna and deepseek replies as the other two families, and the
+#     table's note names the candidate, not Ergo.
+ED3=$S/followup/panel-test-e1daa0ab7c06-grok-4.7-kiro
+grok_k() { [ "$(grep -c 'plan=false judges=grok-4.7,gpt-5.6-luna,deepseek-3.2 ' "$T/calls")" = "$1" ] || fail "kiro grok paid calls (want $1): $(grep plan=false "$T/calls")"; }
+fresh; rm -rf "$ED3" "$T/cred"
+kiro --judges grok-4.7 --cap 120 --plan || fail "kiro grok plan exit"
+for s in 'families grok' 'grok-4.7 15;' 'panel: grok-4.7,gpt-5.6-luna,deepseek-3.2: 3 families (grok, gpt, deepseek); SR-24 needs at least 3: ok' 'calls: 3 live' 'worst case 45 credits' 'cap 120 credits'; do grep -qF "$s" "$T/out" || fail "kiro grok plan lacks '$s': $(head -30 "$T/out")"; done
+grep -qF 'no cost line' "$T/out" && fail "grok-4.7 has no cost line: $(grep 'cost line' "$T/out")"
+grep -qF 'run the probe first' "$T/out" && fail "grok-4.7 asks for a probe"
+[ "$(paid)" = 0 ] && [ ! -e "$ED3" ] || fail "kiro grok plan paid or wrote"
+echo '{"credits":6}' > "$T/cred"
+kiro --judges grok-4.7 --cap 120 --foreground || fail "kiro grok run exit: $(tail -3 "$T/out")"
+grok_k 3
+grep -q 'counted 18 credits of 120 credits' "$T/out" || fail "kiro grok counted: $(grep counted "$T/out" | tail -1)"
+grep -qF 'result note: system prompt: grok-4.7 on kiro-cli has none' "$ED3/table.md" || fail "the grok table note: $(grep -i note "$ED3/table.md")"
+rm -rf "$ED3" "$T/cred"
 ok
 echo "ALL PASS ($pass cases)"

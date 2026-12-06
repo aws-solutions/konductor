@@ -19,7 +19,7 @@ const MODEL_FAMILIES = Object.freeze({
   'minimax-m2.5': 'minimax', 'minimax.minimax-m2.5': 'minimax',
   'kimi-k2.5': 'kimi', 'moonshotai.kimi-k2.5': 'kimi', 'mistral-large-3': 'mistral', 'mistral.mistral-large-3-675b-instruct': 'mistral',
   'us.meta.llama4-maverick': 'llama', 'llama-4-scout': 'llama',
-  'grok-4': 'grok', 'kimi-k2': 'kimi', 'amazon.nova-pro': 'nova', 'amazon-ergo': 'ergo', 'gemini-2.5-pro': 'gemini', 'mistral-large': 'mistral',
+  'grok-4': 'grok', 'grok-4.7': 'grok', 'kimi-k2': 'kimi', 'amazon.nova-pro': 'nova', 'amazon-ergo': 'ergo', 'gemini-2.5-pro': 'gemini', 'mistral-large': 'mistral',
 });
 
 const FAMILIES = Object.freeze([

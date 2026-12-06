@@ -48,6 +48,15 @@ test('Amazon Ergo is its own family, apart from Nova, and seats beside gpt and d
   assert.throws(() => checkJudgeModel('amazon-ergo', 'amazon-ergo'), /same family/);
 });
 
+// Owner 2026-12-06: grok-4.7 (the kiro-cli id) is calibrated as family grok, provider xai, beside the stored luna and deepseek.
+test('grok-4.7 is a row of the model table, family grok, and seats beside gpt and deepseek', () => {
+  assert.equal(MODEL_FAMILIES['grok-4.7'], 'grok');
+  assert.deepEqual([familyOf('grok-4.7'), providerOf('grok-4.7')], ['grok', 'xai']);
+  assert.doesNotThrow(() => checkPanel(['gpt-5.6-luna', 'deepseek-3.2', 'grok-4.7'], { minFamilies: 3 }));
+  assert.throws(() => checkPanel(['grok-4.7', 'grok-4']), /one judge per family/);
+  assert.throws(() => checkJudgeModel('grok-4.7', 'grok-4'), /same family/);
+});
+
 // Owner ruling 2026-12-04: Ergo and Nova are both Amazon models (one provider) but two families, so they can sit on one panel.
 test('ergo and nova are different families of one provider, amazon; the judge config records both fields', () => {
   assert.notEqual(familyOf('amazon-ergo'), familyOf('amazon.nova-pro'));

@@ -133,7 +133,7 @@ KIRO_SHA=${JP_KIRO_SHA:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2
 # The Ergo calibration table (Fable on cf1ad4eb1, 2026-12-04): item-01 was seen unblinded, so it runs (it is the probe) but is left out
 # of the numbers and shown flagged; the result line records the system-prompt gap of the stored third judges.
 TABLE_EXTRA=()
-[ "$BACKEND" = kiro ] && TABLE_EXTRA=(--exclude item-01 --note "system prompt: Ergo on kiro-cli has none; the stored third judges were made with the opencode one-line judge system prompt (the judge prompt, schema and checks are the same)")
+[ "$BACKEND" = kiro ] && TABLE_EXTRA=(--exclude item-01 --note "system prompt: $CANDIDATES on kiro-cli has none; the stored third judges were made with the opencode one-line judge system prompt (the judge prompt, schema and checks are the same)")
 CREDITS_CEILING=15   # one kiro-cli judge call: the owner's rule counts an unknown cost at 15 credits, and a known one over it stops the step
 LARGE_KB=500
 S=${S:-/var/tmp/konductor-prompt-fix-v4}
