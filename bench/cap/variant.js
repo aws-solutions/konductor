@@ -329,7 +329,7 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9.-]+/g, '-').replace(/^-+|-
 
 function namesFor({ drop, replace, add, overlay = [], preset, hook = null }) {
   const kinds = [drop.length && 'x-minus', replace.length && 'x-replace', add.length && 'x-plus', overlay.length && 'x-overlay', preset && (PRESET_ARM[preset] ?? preset), hook && `${ORCHESTRATOR}-${hook}`].filter(Boolean);
-  const armName = kinds.length === 1 ? kinds[0] : 'x-variant';
+  const armName = kinds.length === 1 ? kinds[0] : kinds.length === 0 ? 'x-asis' : 'x-variant'; // no op: --as-is, the base unchanged
   const first = drop[0] ?? (replace[0] ? parseIdFile(replace[0], '--replace').id : null) ?? (add[0] ? parseIdFile(add[0], '--add').id : null) ?? (overlay[0] ? parseIdFile(overlay[0], '--overlay').id : null);
   const nameOf = first ? first.slice(first.indexOf(':') + 1) : '';
   const total = drop.length + replace.length + add.length + overlay.length;
@@ -367,11 +367,11 @@ function variantPaths({ repo, base = 'v1.2.0', drop = [], replace = [], add = []
  * Builds the variant and returns { root, dir, armName, armSpec, variantId, meta }. `dir` is the tree to pass as a dir arm;
  * `variant.json` sits beside it in `root`, so it never changes the arm's content hash.
  */
-function buildVariant({ repo, base = 'v1.2.0', drop = [], replace = [], add = [], overlay = [], toAgent = [], preset = null, hook = null, scratch, agentEngine = 'v2', now = new Date() }) {
+function buildVariant({ repo, base = 'v1.2.0', drop = [], replace = [], add = [], overlay = [], toAgent = [], preset = null, hook = null, asIs = false, scratch, agentEngine = 'v2', now = new Date() }) {
   drop = toList(drop); replace = toList(replace); add = toList(add); overlay = toList(overlay); toAgent = toList(toAgent);
   if (preset !== null && !PRESETS.includes(preset)) throw new Error(`--preset takes ${PRESETS.join(' or ')}`);
   if (hook !== null && !HOOKS.includes(hook)) throw new Error('--hook takes list, nudge or filler');
-  if (!drop.length && !replace.length && !add.length && !overlay.length && !preset && !hook) throw new Error('nothing to do: give --drop, --replace, --add, --overlay, --preset or --hook');
+  if (!asIs && !drop.length && !replace.length && !add.length && !overlay.length && !preset && !hook) throw new Error('nothing to do: give --drop, --replace, --add, --overlay, --preset, --hook or --as-is');
   if (add.length && !toAgent.length) throw new Error('--add needs --to-agent AGENT[,AGENT]');
   if (!scratch) throw new Error('--scratch DIR is required');
   const scratchReal = checkScratch(scratch, repo);

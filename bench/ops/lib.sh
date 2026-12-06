@@ -87,6 +87,12 @@ kiro_pinned() {
   [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || stop "$1 is not the pinned kiro-cli (sha256 $(printf %.12s "$2")); nothing started"
 }
 
+# claude_pinned BIN SHA: stops unless BIN is an executable file whose sha256 is SHA (the pinned Claude Code of a paid Claude Code run).
+claude_pinned() {
+  [ -f "$1" ] && [ -x "$1" ] || stop "no claude binary at $1 (paid Claude Code runs take the pinned build, a path)"
+  [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || stop "$1 is not the pinned Claude Code (sha256 $(printf %.12s "$2")); nothing started"
+}
+
 # wait_free CHECK [ARG...]: a host that is busy for a moment (another bench run, the heavy lock, a load of 4 or more) makes a paid
 # step wait, not stop (P3 stopped at once on 2026-12-02 21:50 on "the load is 4 or more", and P4 then refused). CHECK prints why the
 # host is busy and nothing when it is free (its exit code is not read). The wait is bounded: every WAIT_STEP seconds (default 60)

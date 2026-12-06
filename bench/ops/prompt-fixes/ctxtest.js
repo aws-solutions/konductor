@@ -387,7 +387,7 @@ function overhead(resultFile) {
   let repeats = 0;
   for (const c of calls) for (const n of readsOf(c)) { if (seen.has(n)) repeats++; else seen.add(n); }
   const big = ev.filter((e) => e.type === 'tool_result' && JSON.stringify(e.content ?? '').length > 10240).length;
-  return { helperCalls: calls.filter((c) => c.helper).length, repeats, big, skillKb: (r.skillBytesLoaded ?? 0) / 1024, credits: r.credits ?? 0, hidden: hiddenPct(r) };
+  return { helperCalls: calls.filter((c) => c.helper).length, repeats, big, skillKb: (r.skillBytesLoaded ?? 0) / 1024, credits: r.credits ?? r.costUsd ?? 0, hidden: hiddenPct(r) };
 }
 
 /** Which named tests of `spec` pass on a run's workspace: the test file and its helpers are run with node's TAP reporter. */

@@ -232,7 +232,7 @@ function cmdVariant(opts) {
   const run = () => {
     const v = buildVariant({
       repo, base, drop: list(opts.drop), replace: list(opts.replace), add: list(opts.add), overlay: list(opts.overlay), toAgent: list(opts['to-agent']),
-      preset: opts.preset && opts.preset !== true ? opts.preset : null, hook: opts.hook && opts.hook !== true ? opts.hook : null, scratch, agentEngine: engineOf(opts),
+      preset: opts.preset && opts.preset !== true ? opts.preset : null, hook: opts.hook && opts.hook !== true ? opts.hook : null, asIs: Boolean(opts['as-is']), scratch, agentEngine: engineOf(opts),
     });
     const verify = opts.verify ? verifyVariant(v, opts, repo) : null;
     return { v, verify };

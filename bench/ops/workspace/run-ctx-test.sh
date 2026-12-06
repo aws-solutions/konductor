@@ -40,13 +40,13 @@
 # outside the A/A range (the pass 9 runs' range before the A/A cell has runs); the test stops when the A/A cell is more than driftPoints off the
 # pass 9 runs (the baseline is stale: rerun vanilla first). It also stops on a wrong kiro-cli sha, an expired login or AWS profile, a changed arm
 # tree, R moving off the commit of the first start, a refused reference read (kiro_pinned) or a failed run. Reruns resume.
-# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, DBROOT, DEBT_PAID_STATE, BENCH_JS, KBIN, KBIN_PIN, POLL_S, QWAIT_MAX, WAIT_MAX,
+# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, DBROOT, DEBT_PAID_STATE, BENCH_JS, KBIN, KBIN_PIN, CC_BIN, CC_PIN, QH_AWS, KEYS_BASE, POLL_S, QWAIT_MAX, WAIT_MAX,
 # WAIT_STEP, HEAVY_LOCK, CACHE, CTX_MANIFEST, REFS_REFUSED_FILE, HOST_CHECK=0, GIT_CHECK=0.
 set -u -o pipefail
 
 REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
-  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT DBROOT DEBT_PAID_STATE BENCH_JS KBIN KBIN_PIN POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
+  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT DBROOT DEBT_PAID_STATE BENCH_JS KBIN KBIN_PIN CC_BIN CC_PIN QH_AWS KEYS_BASE POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
     [ "$v" = REFS_REFUSED_FILE ] && [ "${!v:-}" = /var/tmp/konductor-refs-split/REFUSED ] && continue
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; unset $v and start again" >&2; exit 2; fi
   done
@@ -100,6 +100,15 @@ HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
 BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
 KBIN=${KBIN:-$KIRO_PIN_BIN}
 KBIN_PIN=${KBIN_PIN:-$KIRO_PIN_SHA}
+# A plan with "harness": "claude" runs Claude Code on Bedrock (cc- arms, the numbers of the plan are USD) instead of the pinned kiro-cli:
+# the pinned claude binary, and short-lived Bedrock keys minted per run from QH_BEDROCK_ROLE (bedrock-keys.sh; no key is stored).
+HARNESS=$(node -p "require('$CTX_PLAN').harness || 'kiro'")
+case "$HARNESS" in kiro) UW=credits ;; claude) UW=USD ;; *) echo "plan $CTX_PLAN: unknown harness $HARNESS" >&2; exit 64 ;; esac
+CC_BIN=${CC_BIN:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
+CC_PIN=${CC_PIN:-e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282}
+AWS=${QH_AWS:-aws}
+PIN_SHA=$KBIN_PIN; [ "$HARNESS" = claude ] && PIN_SHA=$CC_PIN
+. "$HERE/../bedrock-keys.sh"
 CACHE=${CACHE:-/tmp/b-cache}
 HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}
 POLL_S=${POLL_S:-300}; QWAIT_MAX=${QWAIT_MAX:-0}
@@ -143,6 +152,8 @@ case "$TEST" in
   skillpr-433-iam) CAP_MAX=50 ;;
   # S3 (skill text moved to references/) against main, a live plan: 5 tasks, A, B and B's repeat (owner approval pending; cap 1,650).
   s3-skill-refs) CAP_MAX=1650 ;;
+  # Its Claude Code pilot (harness claude: USD): 6 runs priced by guess, cap USD 20 (owner approval pending).
+  s3-skill-refs-cc) CAP_MAX=20 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f
@@ -181,9 +192,11 @@ ctx_build_arms() {
     if [ "$base" != - ]; then
       # A live arm: konductor at its own base commit, its skills overlaid from another commit (the plan's "live": true).
       git -C "$R" cat-file -e "$base^{commit}" 2> /dev/null || stop "the base commit $base of arm $name is not in $R's repository"
-      build_live_arm "$R" "$CT/arms/$name/build" "$name" "$base" "$oref" "$skills"
+      if [ "$HARNESS" = claude ]; then build_cc_arm "$R" "$CT/arms/$name/build" "$name" "$base" "$oref" "$skills"
+      else build_live_arm "$R" "$CT/arms/$name/build" "$name" "$base" "$oref" "$skills"; fi
       ksha=$base
     else
+      [ "$HARNESS" = kiro ] || stop "arm $name: a Claude Code plan takes live arms only (base, overlayRef, overlay)"
       build_arm "$R" "$CT/arms/$name/build" "$name" "$with" "$draft"
     fi
     node "$H" freeze "$CT/arms" "$name" "$BUILT_ARM" "$BUILT_HASH" "$(git -C "$R" rev-parse HEAD)" "$ksha" "$draft" > /dev/null || stop "cannot freeze arm $name"
@@ -214,11 +227,30 @@ ctx_selection_tasks() {
 ctx_checks() {
   local why
   why=$(cap_why); [ -z "$why" ] || stop "$why"
-  kiro_pinned "$KBIN" "$KBIN_PIN"
+  if [ "$HARNESS" = claude ]; then claude_pinned "$CC_BIN" "$CC_PIN"; else kiro_pinned "$KBIN" "$KBIN_PIN"; fi
   why=$(runner_why); [ -z "$why" ] || stop "$why"
   why=$(node "$H" check "$CT" "$V5Q") || stop "$why"
   [ "$GIT_CHECK" = 0 ] || why=$(node "$H" baseline "$R") || stop "$why"
   [ "$GIT_CHECK" = 0 ] || [ ! -s "$CT/bench-sha" ] || [ "$(git -C "$R" rev-parse HEAD)" = "$(cat "$CT/bench-sha")" ] || stop "$R moved off $(cut -c1-9 "$CT/bench-sha"), the commit of the first start; check it out again"
+}
+
+# spent_of: "<spent> <unknown>" of the runs: credits (kiro-cli), or USD (a Claude Code plan: ledger lines in unit usd; claude's own
+# --run-budget-usd caps a run, so no largest-charge rule applies there).
+spent_of() { if [ "$HARNESS" = claude ]; then echo "$(node "$STUDY" usd-spent "$RUNS") 0"; else node "$STUDY" spent "$RUNS"; fi; }
+largest_of() { if [ "$HARNESS" = claude ]; then echo 0; else node "$STUDY" largest "$RUNS"; fi; }
+
+# ctx_keys: the Bedrock keys of the next Claude Code run, in a mode-600 file under a private dir (tmpfs when there is one), minted again
+# when fewer than 45 minutes are left; the dir goes when the script ends. Stops without QH_BEDROCK_ROLE or on any key that is not temporary.
+ctx_keys() {
+  [ -n "${QH_BEDROCK_ROLE:-}" ] || stop "a paid Claude Code run needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (the keys are narrowed to Bedrock InvokeModel, one hour); nothing started"
+  if [ -z "${KEYS_DIR:-}" ]; then
+    KEYS_DIR=$(mktemp -d "${KEYS_BASE:-/dev/shm}/ctx-keys.XXXXXX" 2> /dev/null || mktemp -d "${TMPDIR:-/tmp}/ctx-keys.XXXXXX")
+    chmod 700 "$KEYS_DIR"
+    trap 'rm -rf -- "$KEYS_DIR"' EXIT
+  fi
+  [ -s "$KEYS_DIR/env" ] && [ "$(keys_minutes_left "$KEYS_DIR/env")" -ge 45 ] && return 0
+  mint_bedrock_keys "$QH_BEDROCK_ROLE" "$KEYS_DIR/env" "${QH_AWS_PROFILE:-}" || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $QH_BEDROCK_ROLE); nothing started"
+  say "Bedrock keys: temporary, InvokeModel only, expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to one run at a time, removed at the end"
 }
 
 # ctx_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after the checks and the spend check.
@@ -229,27 +261,32 @@ ctx_run() {
   [ -e "$U.done" ] && return 0
   [ -e "$CT/stopped/$task.$arm" ] && return 0
   ctx_checks
-  [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
+  [ "$HOST_CHECK" = 0 ] || [ "$HARNESS" = claude ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"
   cap=$(ctx_cap_of); lim=$(limit 2); floor=$(limit 3)
-  read -r here unknown < <(node "$STUDY" spent "$RUNS")
+  read -r here unknown < <(spent_of)
   [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $RUNS before going on"
   left=$(calc "$cap - $here")
   if ! node -e "process.exit($here >= 0.6 * $cap && $here + $(node "$H" remaining "$RUNS") > $cap ? 1 : 0)"; then
-    cap_stop "60% stop: $here credits spent of $cap and the runs left may cost $(node "$H" remaining "$RUNS") more, which passes the cap; nothing more started"
+    cap_stop "60% stop: $here $UW spent of $cap and the runs left may cost $(node "$H" remaining "$RUNS") more, which passes the cap; nothing more started"
     return "$CAP_PARTIAL_EXIT"
   fi
   # A run can be charged past its limit (engine v3 meters at turn ends), so the next one needs the largest of the limit, the floor and the
   # largest charge seen in this test (D-347).
-  need=$(node -p "Math.max($lim, $floor, $(node "$STUDY" largest "$RUNS"))")
+  need=$(node -p "Math.max($lim, $floor, $(largest_of))")
   if ! node -e "process.exit($left >= $need ? 0 : 1)"; then
-    cap_stop "cap: $here credits spent of $cap; $left left is under the $need a run may cost, so $task $arm r$rep does not start"
+    cap_stop "cap: $here $UW spent of $cap; $left$([ "$HARNESS" = claude ] && echo " USD") left is under the $need a run may cost, so $task $arm r$rep does not start"
     return "$CAP_PARTIAL_EXIT"
   fi
   wait_quiet
   spec=$(node "$H" spec "$CT" "$V5Q" "$arm") || stop "no arm spec for $arm"
-  A=(run --arms "$spec" --suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
-    --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --cache "$CACHE"
-    --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
+  if [ "$HARNESS" = claude ]; then
+    A=(run --arms "$spec" --suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
+      --isolate unshare --seed "$SEED" --effort high --claude-bin "$CC_BIN" --cache "$CACHE" --budget-usd "$left" --run-budget-usd "$lim" --out "$U")
+  else
+    A=(run --arms "$spec" --suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
+      --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --cache "$CACHE"
+      --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
+  fi
   tmo=$(node "$H" timeout "$task"); [ "$tmo" = - ] || A+=(--timeout-sec "$tmo")
   sel=$(node "$H" selection "$task")
   [ "$sel" = - ] || A+=(--extra-tasks "$CT/selection-tasks/$sel" --stop-on first-load --max-tool-calls 4)
@@ -258,13 +295,19 @@ ctx_run() {
   # A run folder without .done is one a stop left (a failed run stops the test), so the rerun redoes an errored cell too (D-400).
   [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
-  say "$task $arm r$rep: start (spent $here of $cap credits, hard run limit $lim)"
-  nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?
-  say "$task $arm r$rep: exit $rc, spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1)"
+  say "$task $arm r$rep: start (spent $here of $cap $UW, hard run limit $lim)"
+  if [ "$HARNESS" = claude ]; then
+    # The keys reach this one bench call only: they are exported inside the subshell, never in this shell's environment.
+    ctx_keys
+    ( while IFS== read -r k v; do export "$k=$v"; done < "$KEYS_DIR/env"; exec nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 ) || rc=$?
+  else
+    nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?
+  fi
+  say "$task $arm r$rep: exit $rc, spent $(spent_of | cut -d' ' -f1)"
   case "$rc" in
     0) touch "$U.done" ;;
     3) stop "bench credit guard stopped $task $arm r$rep (exit 3)" ;;
-    6) stop "login failures (exit 6): run '$KBIN login', then this script again" ;;
+    6) stop "login failures (exit 6): $([ "$HARNESS" = claude ] && echo "the Bedrock keys were refused; check the role" || echo "run '$KBIN login'"), then this script again" ;;
     *) stop "bench exit $rc on $task $arm r$rep (see $U.log); rerun to resume" ;;
   esac
   why=$(node "$H" drift "$RUNS" "$V5Q") || { write_report; stop "$why"; }
@@ -324,13 +367,13 @@ run_test() {
   ctx_checks
   ctx_selection_tasks
   [ -s "$CT/bench-sha" ] || git -C "$R" rev-parse HEAD > "$CT/bench-sha"
-  say "context-fix test: start (R $(git -C "$R" rev-parse --short HEAD 2> /dev/null), cap $(ctx_cap_of) credits, hard run limit $(limit 2) a run)"
+  say "context-fix test: start (R $(git -C "$R" rev-parse --short HEAD 2> /dev/null), cap $(ctx_cap_of) $UW, hard run limit $(limit 2) a run)"
   while read -r task arm rep; do ctx_run "$task" "$arm" "$rep" || break; done < <(node "$H" cells)
-  say "context-fix test: runs done, $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) credits of $(ctx_cap_of)"
+  say "context-fix test: runs done, $(spent_of | cut -d' ' -f1) $UW of $(ctx_cap_of)"
   write_report
   say "report: $CT/report/report.md"
   [ -z "$CAP_STOP" ] && return 0
-  line="the context-fix test stopped at its cap: $(done_count "$RUNS") of $(node "$H" cells | wc -l) runs done, spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) of $(ctx_cap_of) credits; not run: $(node "$H" cells | cells_left "$RUNS")"
+  line="the context-fix test stopped at its cap: $(done_count "$RUNS") of $(node "$H" cells | wc -l) runs done, spent $(spent_of | cut -d' ' -f1) of $(ctx_cap_of) $UW; not run: $(node "$H" cells | cells_left "$RUNS")"
   { echo "> PARTIAL: $line"; echo; cat "$CT/report/report.md"; } > "$CT/report/report.md.part" && mv "$CT/report/report.md.part" "$CT/report/report.md"
   partial_end "$line"
 }
@@ -350,11 +393,12 @@ ctx_plan() {
   echo "order: $(node "$H" order)"
   echo "cells (task arm runs):"
   node "$H" cells | awk '{n[$1" "$2]++; if (!s[$1" "$2]++) o[++k]=$1" "$2} END {for (i=1;i<=k;i++) print "  " o[i] " x" n[o[i]]}'
-  echo "runs: $(node "$H" cells | wc -l), one bench call each, parallel 1; pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12}); model claude-sonnet-5.5, effort high, seed $SEED; t6 --timeout-sec $(node "$H" timeout t6-req-data-export)"
+  [ "$HARNESS" = claude ] && echo "harness claude: Claude Code on Bedrock, cc- arms, numbers in USD; pinned claude $CC_BIN (sha256 ${CC_PIN:0:12}); keys minted per run from QH_BEDROCK_ROLE (one hour, InvokeModel only)"
+  echo "runs: $(node "$H" cells | wc -l), one bench call each, parallel 1; $([ "$HARNESS" = claude ] && echo "claude-code $CC_BIN" || echo "pinned kiro-cli $KBIN") (sha256 ${PIN_SHA:0:12}); model claude-sonnet-5.5, effort high, seed $SEED; t6 --timeout-sec $(node "$H" timeout t6-req-data-export)"
   echo "forecast at the v5q means: $(node "$H" forecast)"
-  if [ -n "$CAP_FLAG" ]; then echo "cap: $CAP_FLAG credits (--cap; at most $CAP_MAX)"; elif [ "$CAP_AT_START" = 1 ]; then echo "cap: a start needs --cap CREDITS, at most $CAP_MAX (the cap the owner approves)"; fi
-  [ "$CAP_AT_START" = 1 ] && [ -z "$CAP_FLAG" ] || echo "cap: $(ctx_cap_of) credits (approved $CAP_MAX; $([ -n "$CAP_FLAG" ] && echo "from --cap" || echo "no cap flag")); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
-  echo "worst case: $(node -p "$(node "$H" cells | wc -l) * $(limit 2)") credits if every run hit its limit; the cap stops the test first (partial, exit 4)"
+  if [ -n "$CAP_FLAG" ]; then echo "cap: $CAP_FLAG $UW (--cap; at most $CAP_MAX)"; elif [ "$CAP_AT_START" = 1 ]; then echo "cap: a start needs --cap CREDITS, at most $CAP_MAX (the cap the owner approves)"; fi
+  [ "$CAP_AT_START" = 1 ] && [ -z "$CAP_FLAG" ] || echo "cap: $(ctx_cap_of) $UW (approved $CAP_MAX; $([ -n "$CAP_FLAG" ] && echo "from --cap" || echo "no cap flag")); hard run limit $(limit 2) a run, floor $(limit 3); a run starts only while the credits left cover the larger of its limit and the largest charge seen; from $(node -p "0.6 * $(ctx_cap_of)") spent, only while spent plus the runs left stay within the cap"
+  echo "worst case: $(node -p "$(node "$H" cells | wc -l) * $(limit 2)") $UW if every run hit its limit; the cap stops the test first (partial, exit 4)"
   # D-383: a run starts only while the credits left cover the floor, so a cap of runs x price leaves the last runs out
   read -r lr_cap lr_runs lr_floor < <(node "$H" last-run)
   if [ "$CAP_AT_START" = 1 ] && [ -z "$CAP_FLAG" ]; then lr_is="a start's --cap needs at least that"
@@ -370,12 +414,17 @@ ctx_plan() {
   why=$(node "$H" rules-check "$CT" "$V5Q" 2> /dev/null) && [ -n "$why" ] && echo "$why"
   b=$(queue_busy); echo "waits for (holding no lock, every ${POLL_S}s): the owner queue, the study chain, the prompt-fix lock, studies R and T and the batches $CHAIN_BATCHES to be free (now: ${b:-all free})"
   if [ -e "$REFS_REFUSED_FILE" ]; then echo "check: $REFS_REFUSED_FILE: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
-  if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
+  if [ "$HARNESS" = claude ]; then
+    if [ -f "$CC_BIN" ] && [ "$(sha256sum "$CC_BIN" | cut -d' ' -f1)" = "$CC_PIN" ]; then echo "check: claude-code pin: ok"; else echo "check: claude-code pin: NO (a paid start would stop)"; fi
+    if [ -n "${QH_BEDROCK_ROLE:-}" ]; then echo "check: QH_BEDROCK_ROLE set (keys minted at the start, one hour each)"; else echo "check: QH_BEDROCK_ROLE not set (a paid start needs it)"; fi
+  else
+    if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
+  fi
   why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
   if why=$(node "$H" check "$CT" "$V5Q"); then echo "check: arms frozen with intact trees, the pass 9 arm frozen with its hash: ok"; else echo "check: $why (a paid start would stop)"; fi
   if [ "$GIT_CHECK" = 0 ] || why=$(node "$H" baseline "$R"); then echo "check: the tasks' files are those of the pass 9 bench commit, so the v5q runs stay the baseline: ok"; else echo "check: $why"; fi
   [ "$HOST_CHECK" = 0 ] && return 0
-  if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
+  if [ "$HARNESS" = claude ]; then :; elif "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
   if aws_fine; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit)"; fi
 }
 

@@ -75,11 +75,7 @@ build_image() {
 # streaming form (whatever the role itself allows), the temporary keys go into a mode-600 env file in a private dir
 # (tmpfs /dev/shm when there is one), docker exec --env-file hands them to that one exec (they are not stored in the
 # container's config), and the dir is removed when the script ends. Key values are never printed.
-BEDROCK_POLICY='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["bedrock:InvokeModel","bedrock:InvokeModelWithResponseStream"],"Resource":["arn:aws:bedrock:*::foundation-model/*","arn:aws:bedrock:*:*:inference-profile/*"]}]}'
-# Reads assume-role JSON on stdin and prints the env file; refuses anything but a temporary key set, naming no value.
-KEYS_JS='let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{let c={};try{c=JSON.parse(s).Credentials||{};}catch{}
-if(!/^ASIA/.test(c.AccessKeyId||"")||!c.SecretAccessKey||!c.SessionToken||!c.Expiration){console.error("assume-role gave no temporary key set");process.exit(1);}
-process.stdout.write(`AWS_ACCESS_KEY_ID=${c.AccessKeyId}\nAWS_SECRET_ACCESS_KEY=${c.SecretAccessKey}\nAWS_SESSION_TOKEN=${c.SessionToken}\nPLANT_AWS_EXPIRES=${c.Expiration}\n`);});'
+. "$HERE/../bedrock-keys.sh"  # BEDROCK_POLICY, KEYS_JS, mint_bedrock_keys
 
 # 0 when the wave arguments ask for a paid --harness cc|oc run (no --plan, no --prepare-only).
 paid_harness() {
@@ -92,13 +88,10 @@ paid_harness() {
 }
 
 bedrock_wave() {
-  local prof=()
   [ -n "$ROLE" ] || stop "a paid CC or OC wave needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (this script narrows it to Bedrock InvokeModel); nothing started"
-  [ -n "${QH_AWS_PROFILE:-}" ] && prof=(--profile "$QH_AWS_PROFILE")
   KEYS_DIR=$(mktemp -d /dev/shm/qh-keys.XXXXXX 2>/dev/null || mktemp -d "${TMPDIR:-/tmp}/qh-keys.XXXXXX")
   chmod 700 "$KEYS_DIR"
-  "$AWS" sts assume-role --role-arn "$ROLE" --role-session-name "plant-wave-$(date -u +%Y%m%dT%H%M%S)" --duration-seconds 3600 \
-    --policy "$BEDROCK_POLICY" --output json "${prof[@]}" | (umask 077; node -e "$KEYS_JS" > "$KEYS_DIR/env") \
+  mint_bedrock_keys "$ROLE" "$KEYS_DIR/env" "${QH_AWS_PROFILE:-}" \
     || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $ROLE); nothing started"
   echo "Bedrock keys: temporary, InvokeModel only, expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to this exec only, removed at the end"
   "$DOCKER" exec -it --env-file "$KEYS_DIR/env" "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@"

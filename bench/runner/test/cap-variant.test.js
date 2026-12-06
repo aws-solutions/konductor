@@ -93,6 +93,22 @@ test('an unknown id is an error, and the entry agent cannot be dropped', () => {
   } finally { s.done(); }
 });
 
+// A live test's base arm (s3-skill-refs) is the base commit as it is, built the same way as the arm that overlays it: --as-is takes no op.
+test('as-is: the base commit unchanged, no op, its own arm name; with an op or without --as-is the old rules hold', () => {
+  const s = setup();
+  try {
+    const v = s.build({ asIs: true });
+    assert.deepEqual(v.meta.ops, []);
+    assert.equal(v.armName, 'x-asis');
+    assert.equal(snapshotDir(v.dir).hash, v.meta.variantHash);
+    assert.equal(fs.readFileSync(path.join(v.dir, 'skills/alpha/SKILL.md'), 'utf8'), spawnSync('git', ['-C', s.repo, 'show', 'v0:skills/alpha/SKILL.md'], { encoding: 'utf8' }).stdout);
+    assert.ok(fs.existsSync(path.join(v.dir, 'agents/konductor.agent-spec.json')));
+    assert.throws(() => s.build({ scratch: path.join(s.root, 's2') }), /nothing to do/);
+    const w = s.build({ asIs: true, drop: ['skill:alpha'], scratch: path.join(s.root, 's3') });
+    assert.equal(w.meta.ops.length, 1);
+  } finally { s.done(); }
+});
+
 test('dropping an agent stubs it: same name and description, the stub prompt, empty lists; the routing and the other specs stay', () => {
   const s = setup();
   try {

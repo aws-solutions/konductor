@@ -38,7 +38,7 @@ const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 const held = (f) => !!f && require('child_process').spawnSync('flock', ['-n', f, 'true']).status !== 0;
-fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} floor=${opt('censored-floor')} skill=${opt('skill')} resume=${rest.includes('--resume') ? 'yes' : 'no'} rerr=${rest.includes('--resume-errors') ? 'yes' : 'no'}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} floor=${opt('censored-floor')} skill=${opt('skill')} resume=${rest.includes('--resume') ? 'yes' : 'no'} rerr=${rest.includes('--resume-errors') ? 'yes' : 'no'} claude=${opt('claude-bin')} busd=${opt('budget-usd')} rbusd=${opt('run-budget-usd')} keys=${process.env.AWS_ACCESS_KEY_ID ? 'yes' : 'no'}\n`);
 if (cmd === 'cap' && rest[0] === 'select') {
   // cap select --write-tasks DIR: one task file per id in FAKE_SEL_TASKS
   const dir = opt('write-tasks'); fs.mkdirSync(dir, { recursive: true });
@@ -48,21 +48,22 @@ if (cmd === 'cap' && rest[0] === 'variant') {
   // cap variant --scratch DIR --base REF [--overlay skill:NAME=DIR ...]: logs its arguments and the SKILL.md of each overlay, builds a one-file tree
   const dir = path.join(opt('scratch'), 'tree'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'x'), rest.join(' '));
   const ov = rest.map((a, i) => (rest[i - 1] === '--overlay' ? a : null)).filter(Boolean);
-  fs.appendFileSync(process.env.CALLS + '.variant', `base=${opt('base')} overlays=${ov.map((o) => o.split('=')[0] + ':' + fs.readFileSync(path.join(o.split('=')[1], 'SKILL.md'), 'utf8').trim() + ':' + fs.existsSync(path.join(o.split('=')[1], 'references', 'r.md'))).join(',')}\n`);
+  fs.appendFileSync(process.env.CALLS + '.variant', `base=${opt('base')} overlays=${ov.map((o) => o.split('=')[0] + ':' + fs.readFileSync(path.join(o.split('=')[1], 'SKILL.md'), 'utf8').trim() + ':' + fs.existsSync(path.join(o.split('=')[1], 'references', 'r.md'))).join(',')} asis=${rest.includes('--as-is')}\n`);
   console.log(JSON.stringify({ dir, meta: { variantHash: 'vh' + ov.length }, verify: { ok: true } }));
 }
 if (cmd === 'run') {
   const out = opt('out'); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
   const credits = Number(process.env.FAKE_CREDITS || 3);
-  fs.appendFileSync(path.join(out, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'run', unit: 'credits', credits, cached: false, ok: true }) + '\n');
+  const usd = !!opt('claude-bin'); // a Claude Code run is charged in USD: ledger unit usd, result costUsd and no credits
+  fs.appendFileSync(path.join(out, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'run', unit: usd ? 'usd' : 'credits', ...(usd ? { usd: credits } : { credits, charged: credits }), cached: false, ok: true }) + '\n');
   const arm = String(opt('arms')).split('=')[0]; const task = opt('tasks');
   const d = path.join(out, arm, task, '1'); fs.mkdirSync(path.join(d, 'workspace', 'docs'), { recursive: true });
   const passed = (JSON.parse(process.env.FAKE_HIDDEN || '{}'))[arm] ?? 7;
   // a selection task (trg-...): stopped at its first skill load, the skills FAKE_LOAD names for the arm
   const sel = task.startsWith('trg-') ? { status: 'error', flags: ['earlyStopped'], capInvocation: {}, hiddenTests: null,
     skillsLoaded: ((JSON.parse(process.env.FAKE_LOAD || '{}'))[arm] ?? []).map((name) => ({ name })), triggerQuery: { queryId: task.replace(/^trg-skill-s-/, ''), expect: task.includes('-load-') ? 'load' : 'none', rep: 1 } } : {};
-  fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ armId: arm, taskId: task, credits, hiddenTests: { passed, total: 10 }, skillBytesLoaded: 2048, ...sel }));
+  fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ armId: arm, taskId: task, credits: usd ? null : credits, costUsd: usd ? credits : undefined, hiddenTests: { passed, total: 10 }, skillBytesLoaded: 2048, ...sel }));
   fs.writeFileSync(path.join(d, 'workspace', 'docs', 'requirements.md'), '# r\n');
   process.exit(Number(process.env.FAKE_EXIT || 0));
 }
@@ -225,7 +226,7 @@ cat > "$T/manifest4.json" <<EOF
 EOF
 fresh; MAN_T=$T/manifest4.json FAKE_SEL_TASKS=$SEL1,$SEL2 run --plan || fail "selection plan exit: $(tail -3 "$T/out")"
 grep -q "selection tasks: s in $CT/selection-tasks/s" "$T/out" && [ -s "$CT/selection-tasks/s/$SEL1.json" ] && [ "$(nruns)" = 0 ] || fail "selection plan: $(grep selection "$T/out")"
-grep -q '^cap qheld=no .* skill=s resume=no rerr=no$' "$CALLS" || fail "cap select call: $(cat "$CALLS")"
+grep -q '^cap qheld=no .* skill=s resume=no rerr=no claude=null busd=null rbusd=null keys=no$' "$CALLS" || fail "cap select call: $(cat "$CALLS")"
 : > "$CALLS"; MAN_T=$T/manifest4.json FAKE_LOAD='{"ctx-a":["s"]}' FAKE_CREDITS=1.5 run --foreground || fail "selection run exit: $(tail -3 "$T/out")"
 [ "$(nruns)" = 4 ] && [ "$(grep -c "^run .* extra=$CT/selection-tasks/s stopon=first-load mtc=4 floor=2.3 " "$CALLS")" = 4 ] && ! grep -q '^cap ' "$CALLS" || fail "selection runs: $(cat "$CALLS")"
 grep -q '| s | s-sel-load-0 | load | ctx-a | yes | - | 1.5 |' "$CT/report/report.md" && grep -q '| konductor-adaptive-v5q | 0 of 1 | 1 of 1 | 1.5 |' "$CT/report/report.md" || fail "selection report: $(cat "$CT/report/report.md")"
@@ -368,7 +369,7 @@ cat > "$T/manifest-live.json" <<EOF
 EOF
 fresh; rm -rf "$S4"; : > "$CALLS.variant"
 HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-live.json run --plan; rc=$?
-[ "$rc" = 0 ] && grep -qx "base=$C1 overlays=" "$CALLS.variant" && grep -qx "base=$C1 overlays=skill:code-review:new:true" "$CALLS.variant" && [ "$(wc -l < "$CALLS.variant")" = 2 ] \
+[ "$rc" = 0 ] && grep -qx "base=$C1 overlays= asis=true" "$CALLS.variant" && grep -qx "base=$C1 overlays=skill:code-review:new:true asis=false" "$CALLS.variant" && [ "$(wc -l < "$CALLS.variant")" = 2 ] \
   && grep -q 'live plan: base arm s-a runs here' "$T/out" && grep -q "arm s-b: variant hash vh1, tree hash .*draft ${C2:0:9}" "$T/out" || fail "live plan: rc $rc; $(cat "$CALLS.variant"); $(tail -4 "$T/out")"
 HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-live.json run --plan || fail "live plan, second --plan: $(tail -2 "$T/out")"
 [ "$(wc -l < "$CALLS.variant")" = 2 ] || fail "a frozen live arm was rebuilt"
@@ -376,6 +377,43 @@ node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"
 rm -rf "$CT/arms"; : > "$CALLS.variant"
 HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-live2.json run --plan; rc=$?
 [ "$rc" = 1 ] && grep -q "the draft commit f\{40\} of arm s-a is not in" "$T/out" && [ ! -s "$CALLS.variant" ] || fail "live plan, missing base: rc $rc; $(tail -2 "$T/out")"
+ok
+
+# 19. a Claude Code plan ("harness": "claude"; the numbers are USD): cc- arms built as plain trees (base commit, overlay skills whole); the pinned
+#     claude binary instead of kiro-cli; short-lived Bedrock keys minted per run (one hour, InvokeModel-only policy) and handed to that one bench
+#     call only; no role, or a long-lived key, stops before any run; the cap is in USD (a run starts only while the USD left cover the limit)
+printf '#!/bin/sh\nexit 0\n' > "$T/claude"; chmod +x "$T/claude"; CPIN=$(sha256sum "$T/claude" | cut -d' ' -f1)
+EXPIRES=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)
+cat > "$T/aws" <<EOF
+#!/bin/sh
+echo "\$@" >> "$T/aws.log"
+printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"sk","SessionToken":"tok","Expiration":"$EXPIRES"}}' "\${FAKE_KEYID:-ASIATESTKEY}"
+EOF
+chmod +x "$T/aws"
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); Object.assign(m, { study: "stub-cc", harness: "claude", cap: 1, runLimit: 0.5, runFloor: 0.3 }); m.cells.forEach((c) => { c.mean = 0.4; }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest-live.json" "$T/manifest-cc.json"
+ccrun() { HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-cc.json CC_BIN=$T/claude CC_PIN=$CPIN QH_AWS=$T/aws KEYS_BASE=$T/keys "$@"; }
+mkdir -p "$T/keys"
+fresh; rm -rf "$S4"; : > "$CALLS.variant"; : > "$T/aws.log"
+ccrun run --plan; rc=$?
+[ "$rc" = 0 ] && grep -q 'harness claude' "$T/out" && grep -q 'claude-code pin: ok' "$T/out" && [ ! -s "$CALLS.variant" ] \
+  && node -e 'const p = require(process.argv[1]); if (!p.arm.startsWith("cc-s-a=dir:")) process.exit(1)' "$CT/arms/s-a/plan.json" \
+  && grep -qx old "$CT/arms/s-a/build/tree/skills/code-review/SKILL.md" && grep -qx new "$CT/arms/s-b/build/tree/skills/code-review/SKILL.md" \
+  && [ -f "$CT/arms/s-b/build/tree/skills/code-review/references/r.md" ] && [ ! -f "$CT/arms/s-a/build/tree/skills/code-review/references/r.md" ] \
+  || fail "claude plan: rc $rc; $(tail -4 "$T/out")"
+[ ! -s "$T/aws.log" ] || fail "--plan minted keys"
+ccrun run --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q 'needs QH_BEDROCK_ROLE' "$T/out" && [ "$(nruns)" = 0 ] || fail "no role: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+FAKE_KEYID=AKIALONGLIVED QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r ccrun run --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q 'could not mint the Bedrock keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "long-lived key: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+: > "$T/aws.log"
+QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.4 ccrun run --foreground; rc=$?
+[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c "claude=$T/claude busd=" "$CALLS")" = 2 ] && [ "$(grep -c ' keys=yes' "$CALLS")" = 2 ] && ! grep -q 'kiro=/' "$CALLS" \
+  && grep -q 'rbusd=0.5' "$CALLS" || fail "claude paid: rc $rc, $(nruns) runs; $(tail -3 "$T/out"); $(head -2 "$CALLS")"
+[ "$(wc -l < "$T/aws.log")" = 1 ] && grep -q -- '--role-arn arn:aws:iam::123456789012:role/r .*--duration-seconds 3600 --policy .*bedrock:InvokeModel' "$T/aws.log" || fail "keys: $(cat "$T/aws.log")"
+[ -z "$(ls -A "$T/keys")" ] || fail "the key file was left in $T/keys"
+fresh; rm -rf "$S4"; ccrun run --plan || fail "claude plan, second folder: $(tail -2 "$T/out")"; : > "$CALLS"
+QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.7 ccrun run --foreground; rc=$?
+[ "$rc" = 4 ] && [ "$(nruns)" = 1 ] && grep -q 'spent 0.7 of 1 USD; not run' "$T/out" || fail "usd cap: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 ok
 
 echo "ALL PASS ($pass groups)"
