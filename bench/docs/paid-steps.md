@@ -20,6 +20,8 @@ Run each from `<workspace>/scripts/` (launchers into [bench/ops](../ops/README.m
 | Keep-or-prune pilot baseline v2: one last try at t09 (no fix; a fail drops it) | `run-pilot-v2-rewrite.sh --redo t09` | 2 calls | inside the same 120 counted |
 | Keep-or-prune pilot rerun on baseline v2 (after the rewrite, its review and sign-off) | `run-pilot-v2-rerun.sh` | 215 new calls, about 33 real credits | 3,240 counted (`UNIT_CAP`) |
 | CardDemo recheck, both tasks (D-275, D-276) | `debt-paid/run.sh D-275 --go --cap N` | 6 calls, about 10 real credits (not measured; bundles are larger than the STANDARD ones) | 105 counted (plan default; the owner sets `--cap`) |
+| Coffee-shop e2e judge key: gpt-5.6-luna writes the answer key and rubric, deepseek-3.2 rechecks | `debt-paid/run.sh E2E-KEY --go --cap 100` | 2 calls, about 40 credits (worst cases 51 + 23 = 74) | 100 counted |
+| Coffee-shop e2e wave 1: 2 vanilla, 2 konductor, 2 konductor-b, code checks only | `ARM_FROM=<sha> bash run-e2e.sh --wave 1` | 510 credits, high 770 | 800 credits |
 | First real Claude Code plant check | `run-cc-plant-check-v2.sh` | 2 trials | USD 1 a trial, USD 2 in all |
 | One counted Strands plant trial | `strands-counted-trial.sh --cap-usd N` | one trial on the pinned Bedrock model | the `N` you approve |
 

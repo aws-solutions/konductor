@@ -31,7 +31,8 @@ function editsFor(batchDir, id) {
 
 for (const id of ids) {
   const batch = id.split('-')[0];
-  const bd = path.join(SC, batch);
+  // The e2e tasks live in bench/e2e (suite e2e), outside the scenario pack; every other batch in bench/scenarios/<batch>.
+  const bd = batch === 'e2e' ? path.join(REPO, 'bench/e2e') : path.join(SC, batch);
   const task = JSON.parse(fs.readFileSync(path.join(bd, `${id}.json`), 'utf8'));
   const dst = path.join(out, 'tasks', id);
   fs.mkdirSync(dst, { recursive: true });
