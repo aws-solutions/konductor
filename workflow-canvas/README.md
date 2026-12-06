@@ -323,6 +323,16 @@ plan tests without the user's own `scope_confirmed`. A run that passes anything
 other than `true` stops at the confirm stage, and a run that omits the parameter
 is a usage error.
 
+The stub and the engine each hold their own table of these rows.
+[`api/library.json`](api/library.json) is the stub's table written out in name
+order, and both sides are held to it: `stub-api/core/library-parity.test.ts`
+checks it against what the stub serves, and the engine checks it against the
+table built into its binary (`workflow-engine/adapters/src/shipped.rs`). A row
+added, renamed or reworded on one side alone fails one of the two suites. The
+file carries the status the stub declares, and the engine's test allows one
+difference from it: a ready row is reported as planned until the build can read
+every key of its file.
+
 The Library lists its ready entries first and its planned ones after, each group
 by workflow name. That is the `library/<name>` id rather than the title on the
 card, so the titles a reader sees are not always in alphabetical order.
