@@ -4,7 +4,8 @@
 // D-381: the v3 doc-ready key (hidden/t2-dr-doc-ready-for-review-v3, Fable's ruling of 2026-12-05) against the base key
 // the pack scores with today and the v2 audit key. `fixtures/doc-ready-saved-findings.json` holds the findings blocks of
 // the 16 saved doc-ready reviews (pass 9 A/A 5, #435 7, #436 4). The v3 key must keep the order of the pairs the PR
-// tests compare, so switching the pack to it moves the bar and not which PR looks better. No task uses v3 yet.
+// tests compare, so switching the pack to it moves the bar and not which PR looks better. The task
+// t2-dr-doc-ready-for-review-v3 (make-version.js, after skillpr-436-final) scores on it; the base task keeps its key.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -98,5 +99,27 @@ test('the v3 key differs from v2 only by added fix words: sections, severities, 
   v3.items.forEach((it, i) => assert.deepEqual(it.fix.slice(0, v2.items[i].fix.length), v2.items[i].fix, `${it.id}: v2 words first, in order`));
   assert.deepEqual(fs.readdirSync(path.join(T2, 'hidden', KEYS.v3)).sort(), ['.bench-lib.json', 'hidden']);
   const pack = JSON.parse(fs.readFileSync(path.join(T2, `${ID}.json`), 'utf8'));
-  assert.equal(pack.hidden, ID, 'the pack task still scores on its base key (switch after skillpr-436-final, D-381)');
+  assert.equal(pack.hidden, ID, 'the base task keeps its base key, so its recorded scores stay reproducible');
+});
+
+// The switch (D-381 step 1, after skillpr-436-final): a versioned task on the v3 key, the base task's prompt, fixture
+// and checks, its own recorded free gates, a pack.json entry and a content-lock entry at version 3.
+test('the task t2-dr-doc-ready-for-review-v3 scores on the v3 key and is in the pack and the lock', () => {
+  const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+  const base = read(path.join(T2, `${ID}.json`));
+  const v3 = read(path.join(T2, `${ID}-v3.json`));
+  assert.equal(v3.id, KEYS.v3);
+  assert.equal(v3.version, 3);
+  assert.equal(v3.hidden, KEYS.v3);
+  assert.equal(v3.fixture, base.fixture);
+  assert.equal(v3.prompt, base.prompt);
+  assert.deepEqual(v3.checks, base.checks);
+  assert.equal(v3.handEdited.version, 3);
+  const g = v3.pilot.dryRun;
+  assert.deepEqual([g.reference, g.stub, g.lazy, g.alt], [100, 7.1, 28.6, 100], 'gates recorded on the v3 key');
+  assert.equal(v3.pilot.decision, 'keep');
+  const pack = read(path.join(T2, '..', '..', 'suites', 'pack.json'));
+  assert.ok(pack.tasks.includes(KEYS.v3), 'pack.json lists the v3 task');
+  const lock = read(path.join(T2, '..', 'content-lock.json')).tasks;
+  assert.equal(lock[KEYS.v3]?.version, 3, 'content-lock.json holds the v3 task at version 3');
 });

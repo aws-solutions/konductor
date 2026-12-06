@@ -297,6 +297,10 @@
       "version": 1,
       "sha256": "bc162e9d2d235a1a7b728bbfb64c7f2fc8c9090044d091a67a6bf6a890152926"
     },
+    "t2-dr-doc-ready-for-review-v3": {
+      "version": 3,
+      "sha256": "0ca6691f88b6e31529f58d283a40cc0b11189ffd9af4982d4b5fdfa13b52052e"
+    },
     "t2-dr-five-angle-spec": {
       "version": 1,
       "sha256": "f8d12ff1c1183fe8ecb46ce86372be84b11bf991896fc6613d12dc8fcecb1ea5"

@@ -1215,6 +1215,10 @@
             }
           ]
         },
+        "rechecks": {
+          "type": "object",
+          "description": "Every family's recheck, keyed by family (debt-paid/apply-recheck.js, D-378); each value has the recheck shape, and recheck is the last one. shortcut: the validator has no schema-valued additionalProperties, so the values are not checked here; upgrade when it does."
+        },
         "model": {
           "type": "string",
           "minLength": 1

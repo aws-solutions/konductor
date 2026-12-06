@@ -84,6 +84,7 @@
     "t2-arch-dr-two-regions",
     "t2-dr-data-erasure",
     "t2-dr-doc-ready-for-review",
+    "t2-dr-doc-ready-for-review-v3",
     "t2-dr-five-angle-spec",
     "t2-dr-notify-fanout",
     "t2-dr-notify-fanout-v5",
@@ -224,7 +225,7 @@
   "listHashes": {
     "lite": "2fc6018c16cd263157c2fa86cffac714d0a768b29825fecbff90c85497d30ad2",
     "standard": "c7faf8039651e4fa78ce7cf5f9c0c85dbe60ce7d9182a43444e9aa09f55e776e",
-    "full": "082ebab4546455ee962c357fc242bc6a70ecc60b1745f8613412adec601db0aa"
+    "full": "229343c541b084725911b75ddf7271909acdd116962ebcbc13237794117b68f9"
   },
   "levels": {
     "plan-only-export-limit": ["full"],
@@ -293,6 +294,7 @@
     "t2-arch-dr-two-regions": ["full"],
     "t2-dr-data-erasure": ["standard","full"],
     "t2-dr-doc-ready-for-review": ["standard","full"],
+    "t2-dr-doc-ready-for-review-v3": ["full"],
     "t2-dr-five-angle-spec": ["full"],
     "t2-dr-notify-fanout": ["full"],
     "t2-dr-notify-fanout-v5": ["full"],

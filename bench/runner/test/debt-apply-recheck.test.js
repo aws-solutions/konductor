@@ -69,6 +69,19 @@ test('two rechecks of one task by two families keep both in review.rechecks, key
   assert.deepEqual(rv.recheck, rv.rechecks.deepseek);
 });
 
+test('the task schema accepts the review.rechecks map --write adds, so the pack still loads (D-381, after D-374)', () => {
+  const { validate, loadSchema } = require('../lib/schema.js');
+  const f = fixture();
+  fs.writeFileSync(f.jobs, 'cap J 15\nJ R1 recheck glm-5 - t1-a\n');
+  fs.writeFileSync(path.join(f.results, 'R1.json'), JSON.stringify({ tasks: { 't1-a': { items: items() } } }));
+  apply(f.repo, f.jobs, 'J', f.results, { write: true, date: '2026-12-06' });
+  const review = f.task('t1-a').review;
+  const reviewSchema = loadSchema('task').properties.review;
+  assert.deepEqual(validate(reviewSchema, review, '$.review'), []);
+  const t9 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../scenarios/t9/t9-impl-cart-summary-v4.json'), 'utf8'));
+  assert.deepEqual(validate(loadSchema('task'), t9), [], 't9-impl-cart-summary-v4, recorded by D-374');
+});
+
 test('a fail is neither recorded nor ruled: the task file stays, HAND-EDITS.md names it for Fable', () => {
   const f = fixture();
   fs.writeFileSync(path.join(f.results, 'R1.json'), JSON.stringify({ tasks: { 't1-a': { items: items({ 'key-matches-fixture': 'fail' }) }, 't1-b': { items: items() } } }));
