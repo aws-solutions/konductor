@@ -6,9 +6,8 @@
 //! build, and `planned` otherwise. The status is worked out when the table is made, so a build that learns to read more
 //! keys lists the same row as ready without an edit here.
 //!
-//! The canvas stub serves the same Library from a table of its own. `workflow-canvas/api/library.json` is that table
-//! written out, and `the_builtin_table_lists_what_the_stub_lists` holds this one to it, so a row that reaches one table
-//! alone fails here or in the stub's suite.
+//! `the_builtin_table_lists_what_the_stub_lists` holds this table to the canvas stub's own, whose half of the check is
+//! `workflow-canvas/stub-api/core/library-parity.test.ts`, and `workflow-canvas/README.md` describes the scheme.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
@@ -701,7 +700,8 @@ stages:
     fn stub_rows() -> Vec<StubRow> {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../workflow-canvas/api/library.json");
-        let text = std::fs::read_to_string(&path).expect("the shared library list");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
         let held = json::parse(&text).expect("the library list is JSON");
         held.as_array()
             .expect("the library list is an array")
@@ -725,11 +725,11 @@ stages:
             .collect()
     }
 
-    /// The two Libraries list the same rows, and a person reads the same reason on each.
+    /// The two Libraries list the same rows, and a planned row gives the same reason on each.
     ///
-    /// Status cannot be compared outright: the stub ships its own checker, and a built-in row with a text is ready only
-    /// when this build reads every key of it. So a row the stub calls ready must have a text here, and may wait only
-    /// because this build cannot read it yet. A row the stub calls planned must have no text here and the same reason.
+    /// Status itself is not compared, because a built-in row with a text is ready only once this build reads every key
+    /// of it, which `status_is_ready_exactly_when_the_text_checks_clean` covers. What crosses the two tables is that a
+    /// row the stub calls ready has a text here and a row it calls planned has none.
     #[test]
     fn the_builtin_table_lists_what_the_stub_lists() {
         let stub = stub_rows();
@@ -752,14 +752,11 @@ stages:
                     entry.text.is_some(),
                     "`{stem}` is ready in the stub and has no text here"
                 );
-                let waits = match entry.status {
-                    Status::Ready => None,
-                    Status::Planned => Some(UNREADABLE_KEYS),
-                };
-                assert_eq!(entry.waits.as_deref(), waits, "the reason `{stem}` waits");
             } else {
-                assert_eq!(entry.text, None, "`{stem}` is planned in the stub");
-                assert_eq!(entry.status, Status::Planned, "the status of `{stem}`");
+                assert!(
+                    entry.text.is_none(),
+                    "`{stem}` is planned in the stub and has a text here"
+                );
                 assert_eq!(
                     entry.waits.as_deref(),
                     row.waits.as_deref(),
