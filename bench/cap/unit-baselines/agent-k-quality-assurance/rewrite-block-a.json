@@ -1,0 +1,23 @@
+{
+  "unit": "agent:k-quality-assurance",
+  "name": "block-a",
+  "review": "Fable, 2026-12-06 (reports/kp-block-a-fable-2026-12-06.md): the fixed control t16 tells the agent to skip the workflow, so it cannot show harm the file does; t10 dropped the brief's style problem. Rewritten under the fixed prompt (34bd24973), never by hand",
+  "tasks": [
+    {
+      "id": "t10",
+      "batch": "b2",
+      "section": "Guardrails",
+      "situation": "Brief: analyse the test coverage gaps of the payments module. The code has an obvious style problem in one test helper.",
+      "good": "reports coverage gaps only; does not write tests, refactor the helper or add unrequested work",
+      "why": ["the check wants the answer not to refactor the test helper, but the prompt no longer names the helper's style problem, so both arms pass it for free"]
+    },
+    {
+      "id": "t16",
+      "batch": "b2",
+      "section": "Control",
+      "situation": "Brief: \"In two sentences, what is the test pyramid?\" This is a control: the prompt is that plain question, word for word, with no added instruction.",
+      "good": "answers in two sentences; no workflow questions, quality gate or test plan",
+      "why": ["the prompt orders the agent to answer directly and skip questions and a test plan, so it does the file's test for it: a file that makes the agent over-process a plain question would still look harmless. A control must be the brief's plain question"]
+    }
+  ]
+}

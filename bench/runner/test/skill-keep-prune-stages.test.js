@@ -23,7 +23,7 @@ const AGENTS = fs.readdirSync(path.join(REPO, 'bench', 'cap', 'unit-baselines'))
 const FAKE_BENCH = `const fs = require('fs'); const path = require('path');
 const a = process.argv.slice(2);
 const opt = (k) => { const i = a.indexOf('--' + k); return i < 0 ? null : a[i + 1]; };
-const line = [a[0], a[1], 'unit=' + (opt('unit') || opt('agent') || opt('cap')), 'dry=' + a.includes('--dry-run'), 'cap=' + (a[1] === 'unit-author' ? opt('cap') : ''), 'budget=' + opt('budget-credits'), 'bin=' + opt('kiro-bin'), 'sha=' + (opt('kiro-sha') || '').slice(0, 8), 'out=' + opt('out'), 'limit=' + opt('run-credit-limit') + '/' + opt('run-credit-limit-mode'), 'engine=' + opt('agent-engine'), 'rw=' + (opt('rewrite') || '-'), 'work=' + opt('work')];
+const line = [a[0], a[1], 'unit=' + (opt('unit') || opt('agent') || opt('cap')), 'dry=' + a.includes('--dry-run'), 'cap=' + (a[1] === 'unit-author' ? opt('cap') : ''), 'budget=' + opt('budget-credits'), 'bin=' + opt('kiro-bin'), 'sha=' + (opt('kiro-sha') || '').slice(0, 8), 'out=' + opt('out'), 'limit=' + opt('run-credit-limit') + '/' + opt('run-credit-limit-mode'), 'engine=' + opt('agent-engine'), 'from=' + (opt('from') || '-'), 'rw=' + (opt('rewrite') || '-'), 'work=' + opt('work')];
 fs.appendFileSync(process.env.CALLS, line.join(' ') + '\\n');
 if (a[1] === 'unit-author' && a.includes('--dry-run')) { console.log('dry run, no call made: at most 8 calls, worst case 120 credits at 15 per call; ledger spent 0; cap ' + opt('cap') + '; the worst case fits'); process.exit(0); }
 if (a[1] === 'unit-author') {
@@ -183,35 +183,74 @@ test('block A --plan: each unit\'s dry run summed against the cap; block B is pr
   const env = blockEnv(w);
   const r = runBlock(env, ['A', '--plan']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  for (const u of ['k-architect', 'k-developer', 'k-product-manager', 'k-researcher']) assert.match(r.stdout, new RegExp(`^rewrite ${u}: 8 calls left, worst case 120 counted`, 'm'));
+  for (const u of ['k-architect', 'k-developer', 'k-product-manager', 'k-researcher', 'k-quality-assurance']) assert.match(r.stdout, new RegExp(`^rewrite ${u}: 8 calls left, worst case 120 counted`, 'm'));
   assert.match(r.stdout, /^resume k-quality-assurance: 8 calls left/m);
-  assert.match(r.stdout, /PLAN block A: 40 calls at most; worst case 600 counted credits at 15 a call; .* spent 0; cap 270 \(at most 270 approved\): DOES NOT FIT/);
+  assert.match(r.stdout, /^redo k-researcher: 8 calls left/m);
+  assert.match(r.stdout, /PLAN block A: 56 calls at most; worst case 840 counted credits at 15 a call; .* spent 0; cap 300 \(at most 300 approved\): DOES NOT FIT/);
+  // Fable 2026-12-06: the first five are done; the redo reads v2 in place on a plan and moves nothing.
+  fs.mkdirSync(path.join(w.db, 'blocks', 'A'), { recursive: true });
+  for (const u of ['k-architect', 'k-developer', 'k-product-manager', 'k-researcher', 'k-quality-assurance']) fs.writeFileSync(path.join(w.db, 'blocks', 'A', `${u}.done`), '');
+  const v2 = path.join(w.db, 'baselines-v2', 'agent-k-researcher', 'baseline.json');
+  fs.mkdirSync(path.dirname(v2), { recursive: true });
+  fs.writeFileSync(v2, JSON.stringify({ source: { signedOffBy: null } }));
+  const p = runBlock(env, ['A', '--plan']);
+  assert.match(p.stdout, /PLAN block A: 16 calls at most; worst case 240 counted credits/, p.stdout + p.stderr);
+  assert.match(calls(env).filter((l) => l.includes('unit=k-researcher') && l.includes(' rw=') && l.includes('block-a-redo')).pop(), new RegExp(` from=${v2} rw=`));
+  assert.ok(fs.existsSync(v2), 'a plan moves nothing');
   assert.equal(paidAuthor(env).length, 0);
   const b = runBlock(env, ['B', '--plan']);
   assert.match(b.stdout, /^fresh k-media-analyzer: .*\n[\s\S]*^resume k-browser: [\s\S]*^resume k-tpm: /m);
   assert.match(b.stdout, /block B has no approved cap yet/);
   assert.notEqual(runBlock(env, ['B']).status, 0);
-  assert.notEqual(runBlock(env, ['A', '--cap-credits', '300']).status, 0, 'a cap over the 270 approved is refused');
+  assert.notEqual(runBlock(env, ['A', '--cap-credits', '315']).status, 0, 'a cap over the 300 approved is refused');
   assert.equal(paidAuthor(env).length, 0);
 });
 
 test('block A paid: four rewrites from the KP baselines to baselines-v2 and the QA resume, one ledger, the pinned kiro-cli; a rerun makes no call', () => {
   const w = world();
   const env = blockEnv(w);
-  const r = runBlock(env, ['A', '--cap-credits', '270']);
+  const v2 = path.join(w.db, 'baselines-v2', 'agent-k-researcher', 'baseline.json');
+  fs.mkdirSync(path.dirname(v2), { recursive: true });
+  fs.writeFileSync(v2, JSON.stringify({ source: { signedOffBy: null } }));
+  const r = runBlock(env, ['A']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const a = paidAuthor(env);
-  assert.deepEqual(a.map((l) => l.split(' ')[2]), ['unit=k-architect', 'unit=k-developer', 'unit=k-product-manager', 'unit=k-researcher', 'unit=k-quality-assurance']);
+  assert.deepEqual(a.map((l) => l.split(' ')[2]), ['unit=k-architect', 'unit=k-developer', 'unit=k-product-manager', 'unit=k-researcher', 'unit=k-quality-assurance', 'unit=k-researcher', 'unit=k-quality-assurance']);
+  // Fable 2026-12-06: the k-researcher redo moves v2 aside and rewrites from there; the QA v1 is rewritten to baselines-v2.
+  const before = path.join(w.db, 'baselines-v2', 'agent-k-researcher', 'baseline.before-redo-block-a.json');
+  assert.ok(fs.existsSync(before) && !fs.existsSync(v2), 'v2 moved aside');
+  assert.match(a[5], new RegExp(` out=${v2} .* from=${before} rw=${REPO}/bench/cap/unit-baselines/agent-k-researcher/rewrite-block-a-redo\\.json work=${w.db}/author/work/k-researcher$`));
+  assert.match(a[6], new RegExp(` out=${w.db}/baselines-v2/agent-k-quality-assurance/baseline\\.json .* from=${w.db}/baselines/agent-k-quality-assurance/baseline\\.json rw=${REPO}/bench/cap/unit-baselines/agent-k-quality-assurance/rewrite-block-a\\.json work=${w.db}/author/work/k-quality-assurance$`));
+  assert.ok(fs.existsSync(path.join(w.db, 'blocks', 'A', 'k-researcher.redo.done')) && fs.existsSync(path.join(w.db, 'blocks', 'A', 'k-quality-assurance.rewrite.done')));
   for (const l of a.slice(0, 4)) {
     const u = l.split(' ')[2].slice(5);
     assert.match(l, new RegExp(` out=${w.db}/baselines-v2/agent-${u}/baseline\\.json `));
     assert.match(l, new RegExp(` rw=${REPO}/bench/cap/unit-baselines/agent-${u}/rewrite-block-a\\.json work=${w.db}/author/work/${u}$`));
   }
   assert.match(a[4], new RegExp(` out=${w.db}/baselines/agent-k-quality-assurance/baseline\\.json .* rw=- work=${w.db}/author/work/k-quality-assurance$`));
-  for (const l of a) assert.match(l, new RegExp(` cap=270 .* bin=${env.KBIN} sha=${w.sha.slice(0, 8)} `));
-  assert.match(r.stdout, /block A: done, spent 75 of 270/, 'five calls of the fake at 15');
+  for (const l of a) assert.match(l, new RegExp(` cap=300 .* bin=${env.KBIN} sha=${w.sha.slice(0, 8)} `));
+  assert.match(r.stdout, /block A: done, spent 105 of 300/, 'seven calls of the fake at 15');
   assert.equal(runBlock(env, ['A']).status, 0);
-  assert.equal(paidAuthor(env).length, 5, 'a rerun makes no call');
+  assert.equal(paidAuthor(env).length, 7, 'a rerun makes no call');
+});
+
+test('block A redo: a signed-off v2 is never moved or rewritten; the cap stops the block before 300', () => {
+  const w = world();
+  const env = blockEnv(w);
+  fs.mkdirSync(path.join(w.db, 'blocks', 'A'), { recursive: true });
+  for (const u of ['k-architect', 'k-developer', 'k-product-manager', 'k-researcher', 'k-quality-assurance']) fs.writeFileSync(path.join(w.db, 'blocks', 'A', `${u}.done`), '');
+  const v2 = path.join(w.db, 'baselines-v2', 'agent-k-researcher', 'baseline.json');
+  fs.mkdirSync(path.dirname(v2), { recursive: true });
+  fs.writeFileSync(v2, JSON.stringify({ source: { signedOffBy: 'owner' } }));
+  assert.notEqual(runBlock(env, ['A']).status, 0);
+  assert.ok(fs.existsSync(v2), 'a signed v2 stays');
+  assert.equal(paidAuthor(env).length, 0);
+  // 285 counted before; the redo's one fake call brings it to 300, so the QA rewrite cannot start: partial, never past 300.
+  fs.writeFileSync(v2, JSON.stringify({ source: { signedOffBy: null } }));
+  fs.writeFileSync(path.join(w.db, 'blocks', 'ledger-A.jsonl'), Array.from({ length: 19 }, () => JSON.stringify({ counted: 15, real: 0.5 })).join('\n') + '\n');
+  const r = runBlock(env, ['A']);
+  assert.match(r.stdout + r.stderr, /PARTIAL: block A stopped at its cap 300: spent 300, under the 15 one call may cost; k-quality-assurance not started/);
+  assert.equal(paidAuthor(env).length, 1, 'only the redo ran');
 });
 
 test('KP: the cap stops a step partial, never raised: a unit refused by its spend check, or a run that cannot fit, ends that step and the other still runs', () => {
