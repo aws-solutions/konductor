@@ -23,6 +23,7 @@ pub mod run;
 pub mod runner;
 pub mod source;
 pub mod source_map;
+pub mod template;
 pub mod time;
 pub mod trust;
 pub mod view;
