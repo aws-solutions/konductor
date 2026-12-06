@@ -19,7 +19,11 @@
 #                                        the hard run limit, the forecast, the worst case, what it waits for and every check
 #   bash run-ctx-test.sh                 PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
 #
-# Arms (ctx-s1b: S1 and S1b; ctx-s125: S1, S1b, S2 and S5; S3 is out until an arm uses a skills server that reads references). Each is the v5q edit set with a konductor draft commit laid over it (build-candidates.js --with v5q --draft REF, which checks that every
+# Arms (ctx-s1b: S1 and S1b; ctx-s125: S1, S1b, S2 and S5; S3 runs as the live plan s3-skill-refs below).
+# A live plan ("live": true; --test s3-skill-refs) has no pass 9 edit set and reads no stored v5q run: each arm is konductor at its own `base`
+# commit (arm-build.sh build_live_arm, bench.js cap variant --base), with the skills of `overlay` taken whole from `overlayRef`; the base arm
+# runs in the test, and an A/A repeat arm is the arm judged under a second name (bench/docs/method.md, 3 Noise).
+# The other arms: each is the v5q edit set with a konductor draft commit laid over it (build-candidates.js --with v5q --draft REF, which checks that every
 # drafted file is the pass 9 arm's before it writes the draft's), built by build_arm as the queue builds the v5q arm (cap variant, verifyInstalled)
 # and frozen with the sha256 of its tree. The A/A cell runs the frozen pass 9 arm itself ($V5Q). Vanilla is not run: the v5q runs are the baseline
 # while the tasks' files are those of the pass 9 bench commit (checked) and the A/A cell stays within the manifest's drift points of them.
@@ -137,6 +141,8 @@ case "$TEST" in
   skillpr-436-final) CAP_MAX=185 ;;
   # #433 retest on its 4 plain IAM requests (Fable 2026-12-05, after skillpr-433-pair); capAtStart.
   skillpr-433-iam) CAP_MAX=50 ;;
+  # S3 (skill text moved to references/) against main, a live plan: 5 tasks, A, B and B's repeat (owner approval pending; cap 1,650).
+  s3-skill-refs) CAP_MAX=1650 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f
@@ -165,14 +171,22 @@ cap_why() { node -e "process.exit($(ctx_cap_of) <= $CAP_MAX ? 0 : 1)" || echo "t
 
 # ctx_build_arms: builds and freezes each manifest arm that is not frozen yet (free); a frozen arm is never rebuilt.
 ctx_build_arms() {
-  local name with draft
-  while read -r name with draft; do
+  local name with draft base oref skills ksha
+  while read -r name with draft base oref skills; do
     [ -s "$CT/arms/$name/plan.json" ] && continue
     # A plan made before its PR head is known (pr427-retest) carries an empty draft until it is set.
-    [ -n "$draft" ] || stop "arm $name has no draft commit yet: set its draft in the plan file"
+    [ "$draft" != - ] || stop "arm $name has no draft commit yet: set its draft in the plan file"
     git -C "$R" cat-file -e "$draft^{commit}" 2> /dev/null || stop "the draft commit $draft of arm $name is not in $R's repository"
-    build_arm "$R" "$CT/arms/$name/build" "$name" "$with" "$draft"
-    node "$H" freeze "$CT/arms" "$name" "$BUILT_ARM" "$BUILT_HASH" "$(git -C "$R" rev-parse HEAD)" "$KSHA" "$draft" > /dev/null || stop "cannot freeze arm $name"
+    ksha=$KSHA
+    if [ "$base" != - ]; then
+      # A live arm: konductor at its own base commit, its skills overlaid from another commit (the plan's "live": true).
+      git -C "$R" cat-file -e "$base^{commit}" 2> /dev/null || stop "the base commit $base of arm $name is not in $R's repository"
+      build_live_arm "$R" "$CT/arms/$name/build" "$name" "$base" "$oref" "$skills"
+      ksha=$base
+    else
+      build_arm "$R" "$CT/arms/$name/build" "$name" "$with" "$draft"
+    fi
+    node "$H" freeze "$CT/arms" "$name" "$BUILT_ARM" "$BUILT_HASH" "$(git -C "$R" rev-parse HEAD)" "$ksha" "$draft" > /dev/null || stop "cannot freeze arm $name"
     say "arm $name built and frozen: variantHash ${BUILT_HASH:0:12}, verifyInstalled ok"
   done < <(node "$H" arms)
 }
@@ -326,12 +340,13 @@ ctx_plan() {
   echo "test $TEST (plan $CTX_PLAN, folder $CT; free plan: builds and freezes the arms the first time, no model call)"
   why=$(cap_why); [ -z "$why" ] || echo "check: $why (a start would stop)"
   ctx_build_arms
-  while read -r name _ _; do
+  while read -r name _; do
     echo "arm $name: $(node -e "const p = require('$CT/arms/$name/plan.json'); console.log('variant hash ' + p.variantHash + ', tree hash ' + p.treeHash + ', draft ' + p.draft.slice(0, 9) + ', built at bench ' + p.benchSha.slice(0, 9))")"
   done < <(node "$H" arms)
   ctx_selection_tasks
   while read -r name; do echo "selection tasks: $name in $CT/selection-tasks/$name ($(find "$CT/selection-tasks/$name" -maxdepth 1 -name '*.json' | wc -l) requests of its frozen set; each run stops at its first skill load, at most 4 tool calls)"; done < <(node "$H" selection-skills)
-  echo "arm konductor-adaptive-v5q (A/A): the frozen pass 9 arm, variant hash $(node -p "require('$V5Q/plan.json').variantHash.slice(0, 12)" 2> /dev/null || echo 'missing')"
+  if [ "$(node -p "!!require('$CTX_PLAN').live")" = true ]; then echo "live plan: base arm $(node -p "require('$CTX_PLAN').base.arm") runs here; no stored v5q run is read"
+  else echo "arm konductor-adaptive-v5q (A/A): the frozen pass 9 arm, variant hash $(node -p "require('$V5Q/plan.json').variantHash.slice(0, 12)" 2> /dev/null || echo 'missing')"; fi
   echo "order: $(node "$H" order)"
   echo "cells (task arm runs):"
   node "$H" cells | awk '{n[$1" "$2]++; if (!s[$1" "$2]++) o[++k]=$1" "$2} END {for (i=1;i<=k;i++) print "  " o[i] " x" n[o[i]]}'

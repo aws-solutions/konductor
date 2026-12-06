@@ -6,8 +6,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const { cells, forecast, readsOf, lastRunCap } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze } = require('../../ops/prompt-fixes/ctxtest.js');
 
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
 // cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
@@ -63,4 +65,52 @@ test('readsOf: files a python3 or node program opens for reading, and grep and a
   assert.deepEqual(sh("grep -n 'retry' src/client.js logs/x.log | head -5; grep -rn TODO src/"), ['client.js', 'x.log', 'src']);
   assert.deepEqual(sh("grep -e foo -n a.txt; awk -F, '{print $2}' data/c.csv"), ['a.txt', 'c.csv']);
   assert.deepEqual(sh('ls src | grep js'), [], 'grep on a pipe reads no file');
+});
+
+// A live plan (S3 against main): arms are built from a konductor commit (`base`) with skills overlaid from another (`overlayRef`), and the
+// base arm A is run live, so no frozen pass 9 folder and no stored v5q run is read.
+const liveArms = [
+  { name: 'a', base: 'b'.repeat(40) },
+  { name: 'b', base: 'b'.repeat(40), overlayRef: 'c'.repeat(40), overlay: ['code-review', 'user-story-writing'] },
+];
+const livePlan = { live: true, base: { arm: 'a' }, arms: liveArms, cells: [{ task: 't', arm: 'a', runs: 1, mean: 1 }] };
+
+test('armLines: a pass 9 arm keeps its three fields, a live arm adds its base, overlay commit and skills', () => {
+  const old = { arms: [{ name: 'ctx-s1b', with: 'v5q', draft: 'd'.repeat(40) }] };
+  assert.deepEqual(armLines(old), [`ctx-s1b v5q ${'d'.repeat(40)} - - -`]);
+  assert.deepEqual(armLines(livePlan), [`a - ${'b'.repeat(40)} ${'b'.repeat(40)} - -`, `b - ${'c'.repeat(40)} ${'b'.repeat(40)} ${'c'.repeat(40)} code-review,user-story-writing`]);
+});
+
+test('a live plan: spec, check and baseline read its own arms and never the pass 9 folder', (t) => {
+  const ct = fs.mkdtempSync(path.join(os.tmpdir(), 'mate-ctx-live-'));
+  t.after(() => fs.rmSync(ct, { recursive: true, force: true }));
+  for (const a of liveArms) {
+    const dir = path.join(ct, 'tree', a.name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'f.txt'), a.name);
+    freeze(path.join(ct, 'arms'), a.name, `${a.name}=dir:${dir}`, 'h', 'bench', a.base, a.overlayRef ?? a.base);
+  }
+  const none = path.join(ct, 'no-pass9');
+  assert.equal(check(ct, none, livePlan), '');
+  assert.equal(spec(ct, none, 'a', livePlan), `a=dir:${path.join(ct, 'tree', 'a')}`);
+  assert.equal(baseline(ct, livePlan), '', 'no stored run to keep valid');
+  fs.writeFileSync(path.join(ct, 'tree', 'b', 'f.txt'), 'changed');
+  assert.match(check(ct, none, livePlan), /arm b .*changed after it was frozen/);
+  assert.match(check(ct, none, { ...livePlan, arms: [{ ...liveArms[0] }, { ...liveArms[1], overlayRef: 'd'.repeat(40) }] }), /arm b .*(changed|built from)/);
+});
+
+test('the s3-skill-refs plan: base arm A runs live, B and its repeat share one overlay, 5 task cells, cap 1,650', () => {
+  const m = require('../../suites/s3-skill-refs.manifest.json');
+  assert.equal(m.live, true);
+  assert.ok(m.arms.some((a) => a.name === m.base.arm && !a.overlay));
+  const b = m.arms.filter((a) => a.overlay);
+  assert.equal(b.length, 2);
+  assert.deepEqual(b[0].overlay, b[1].overlay);
+  assert.equal(b[0].overlayRef, b[1].overlayRef);
+  assert.deepEqual(b[0].overlay, ['code-review', 'delegation-protocol', 'user-story-writing']);
+  const tasks = (arm) => m.cells.filter((c) => c.arm === arm).map((c) => c.task);
+  assert.equal(new Set(tasks(m.base.arm)).size, 5);
+  assert.deepEqual(tasks(b[0].name), tasks(m.base.arm), 'B on every task A runs');
+  assert.ok(m.cells.every((c) => c.runs >= 3), 'the method needs 3 runs a cell');
+  assert.ok(m.cap <= 1650);
 });

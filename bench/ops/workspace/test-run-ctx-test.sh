@@ -44,6 +44,13 @@ if (cmd === 'cap' && rest[0] === 'select') {
   const dir = opt('write-tasks'); fs.mkdirSync(dir, { recursive: true });
   for (const id of String(process.env.FAKE_SEL_TASKS || '').split(',').filter(Boolean)) fs.writeFileSync(path.join(dir, id + '.json'), '{}');
 }
+if (cmd === 'cap' && rest[0] === 'variant') {
+  // cap variant --scratch DIR --base REF [--overlay skill:NAME=DIR ...]: logs its arguments and the SKILL.md of each overlay, builds a one-file tree
+  const dir = path.join(opt('scratch'), 'tree'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'x'), rest.join(' '));
+  const ov = rest.map((a, i) => (rest[i - 1] === '--overlay' ? a : null)).filter(Boolean);
+  fs.appendFileSync(process.env.CALLS + '.variant', `base=${opt('base')} overlays=${ov.map((o) => o.split('=')[0] + ':' + fs.readFileSync(path.join(o.split('=')[1], 'SKILL.md'), 'utf8').trim() + ':' + fs.existsSync(path.join(o.split('=')[1], 'references', 'r.md'))).join(',')}\n`);
+  console.log(JSON.stringify({ dir, meta: { variantHash: 'vh' + ov.length }, verify: { ok: true } }));
+}
 if (cmd === 'run') {
   const out = opt('out'); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
@@ -77,7 +84,7 @@ fresh() {
   for r in 1 2 3; do baseline_run t6-req-data-export konductor-adaptive-v5q $r 7; baseline_run t6-req-data-export vanilla $r 8; baseline_run t2-dr-rate-limits konductor-adaptive-v5q $r 6; done
 }
 run() {
-  R=$REPO CT=${CT_T:-$CT} S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT DBROOT=$T/db OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
+  R=${R_T:-$REPO} CT=${CT_T:-$CT} S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock RR=$RR RT=$RT DBROOT=$T/db OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
     KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache CTX_MANIFEST=${MAN_T:-$T/manifest.json} REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} \
     WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS QLOCK=$T/qlock OLOCK=$T/lock FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_HIDDEN=${FAKE_HIDDEN:-} FAKE_EXIT=${FAKE_EXIT:-0} \
     FAKE_SEL_TASKS=${FAKE_SEL_TASKS:-} FAKE_LOAD=${FAKE_LOAD:-} DEBT_PAID_STATE=$T/debtpaid bash "$SUT" "$@" > "${OUT_T:-$T/out}" 2>&1
@@ -341,6 +348,34 @@ fresh; MAN_T=$T/manifest12.json run --foreground; rc=$?
 rc_put R2 pass
 fresh; MAN_T=$T/manifest12.json run --foreground || fail "recheck pass: $(tail -2 "$T/out")"
 [ "$(nruns)" = 1 ] && grep -q 'recheck gate: passed: D-378 R1, R2 all pass on t6-req-data-export' "$T/out" || fail "recheck pass: $(nruns) runs; $(grep -i recheck "$T/out")"
+ok
+
+# 18. a live plan (s3-skill-refs): each arm is built by `cap variant --base` from its own commit, the overlaid skills exported whole from the
+#     overlay commit (SKILL.md and references/), no pass 9 edit set, no frozen pass 9 folder and no v5q run needed; --plan shows it, a second
+#     --plan rebuilds nothing, and a base commit the repository lacks stops before any bench call
+LREPO=$T/lrepo; mkdir -p "$LREPO/skills/code-review/references"; ln -s "$BENCH_REAL" "$LREPO/bench"
+git -C "$LREPO" init -q; printf 'bench\n' > "$LREPO/.gitignore"
+echo old > "$LREPO/skills/code-review/SKILL.md"; git -C "$LREPO" add .gitignore skills
+git -C "$LREPO" -c user.name=t -c user.email=t@t commit -q -m base; C1=$(git -C "$LREPO" rev-parse HEAD)
+echo new > "$LREPO/skills/code-review/SKILL.md"; echo ref > "$LREPO/skills/code-review/references/r.md"; git -C "$LREPO" add skills
+git -C "$LREPO" -c user.name=t -c user.email=t@t commit -q -m overlay; C2=$(git -C "$LREPO" rev-parse HEAD)
+cat > "$T/manifest-live.json" <<EOF
+{ "study": "stub-live", "live": true, "cap": 100, "runLimit": 10, "runFloor": 5, "forecastFactor": 1, "stopAfter": 2, "stopPoints": 10, "driftPoints": 10,
+  "base": { "arm": "s-a" },
+  "arms": [ { "name": "s-a", "base": "$C1" }, { "name": "s-b", "base": "$C1", "overlayRef": "$C2", "overlay": ["code-review"] } ],
+  "cells": [ { "arm": "s-a", "task": "t6-req-data-export", "runs": 1, "mean": 5 }, { "arm": "s-b", "task": "t6-req-data-export", "runs": 1, "mean": 5 } ],
+  "timeouts": {}, "scopeTests": {} }
+EOF
+fresh; rm -rf "$S4"; : > "$CALLS.variant"
+HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-live.json run --plan; rc=$?
+[ "$rc" = 0 ] && grep -qx "base=$C1 overlays=" "$CALLS.variant" && grep -qx "base=$C1 overlays=skill:code-review:new:true" "$CALLS.variant" && [ "$(wc -l < "$CALLS.variant")" = 2 ] \
+  && grep -q 'live plan: base arm s-a runs here' "$T/out" && grep -q "arm s-b: variant hash vh1, tree hash .*draft ${C2:0:9}" "$T/out" || fail "live plan: rc $rc; $(cat "$CALLS.variant"); $(tail -4 "$T/out")"
+HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-live.json run --plan || fail "live plan, second --plan: $(tail -2 "$T/out")"
+[ "$(wc -l < "$CALLS.variant")" = 2 ] || fail "a frozen live arm was rebuilt"
+node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); m.arms[0].base = "f".repeat(40); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest-live.json" "$T/manifest-live2.json"
+rm -rf "$CT/arms"; : > "$CALLS.variant"
+HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-live2.json run --plan; rc=$?
+[ "$rc" = 1 ] && grep -q "the draft commit f\{40\} of arm s-a is not in" "$T/out" && [ ! -s "$CALLS.variant" ] || fail "live plan, missing base: rc $rc; $(tail -2 "$T/out")"
 ok
 
 echo "ALL PASS ($pass groups)"

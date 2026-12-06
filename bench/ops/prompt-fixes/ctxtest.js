@@ -6,7 +6,8 @@
 // context-fix test whose plan is a manifest (default bench/suites/context-fixes.manifest.json, or CTX_MANIFEST). No model call.
 //   node ctxtest.js cells                        one "task arm rep" line per run, in run order
 //   node ctxtest.js limits                       "cap runLimit runFloor"
-//   node ctxtest.js arms                         one "name with draft" line per built arm
+//   node ctxtest.js arms                         one "name with draft base overlayRef skills" line per arm ("-" when empty; a live
+//                                                plan's arm has a base commit and maybe an overlay, no `with`)
 //   node ctxtest.js forecast                     "expected E credits for N runs (F with the forecast factor)"
 //   node ctxtest.js remaining RUNS               credits the runs not yet done may still cost (mean times the forecast factor)
 //   node ctxtest.js last-run                     "cap runs floor": the smallest cap that lets the last run start (D-383)
@@ -125,19 +126,31 @@ function checkPlan(dir, label, hash = null) {
   return '';
 }
 
+/** The commit an arm's frozen plan names as its `draft`: the pass 9 draft, or a live arm's overlay commit (else its base). */
+const draftOf = (a) => a.draft ?? a.overlayRef ?? a.base;
+
+/**
+ * One line per arm for run-ctx-test.sh: `name with draft base overlayRef skills`, `-` for an empty field. A pass 9 arm has `with` and a
+ * draft; a live arm (`base`: a konductor commit, optional `overlayRef` and `overlay`: the skills taken whole from that commit) has neither.
+ */
+function armLines(m = M()) {
+  return m.arms.map((a) => [a.name, a.with ?? '-', draftOf(a) || '-', a.base ?? '-', a.overlayRef ?? '-', (a.overlay ?? []).join(',') || '-'].join(' '));
+}
+
 function check(ct, base, m = M()) {
-  const why = checkPlan(base, `the pass 9 arm (${base})`, m.base.variantHash);
+  // A live plan runs its base arm itself: no frozen pass 9 folder (m.live).
+  const why = m.live ? '' : checkPlan(base, `the pass 9 arm (${base})`, m.base.variantHash);
   if (why) return why;
   for (const a of m.arms) {
     const w = checkPlan(path.join(ct, 'arms', a.name), `arm ${a.name}`);
     if (w) return w;
-    if (planOf(path.join(ct, 'arms', a.name)).draft !== a.draft) return `arm ${a.name} was built from another draft than ${a.draft.slice(0, 9)}`;
+    if (planOf(path.join(ct, 'arms', a.name)).draft !== draftOf(a)) return `arm ${a.name} was built from another draft than ${draftOf(a).slice(0, 9)}`;
   }
   return '';
 }
 
 function spec(ct, base, name, m = M()) {
-  if (name === m.base.arm) return planOf(base).arm;
+  if (name === m.base.arm && !m.live) return planOf(base).arm;
   if (!m.arms.some((a) => a.name === name)) throw new Error(`unknown arm ${name}`);
   return planOf(path.join(ct, 'arms', name)).arm;
 }
@@ -164,6 +177,7 @@ function selectionArgs(skill, m = M(), root = '') {
 
 /** '' when every task's scenario folder at R is the one at the pass 9 bench commit, so its v5q runs stay the baseline; else why not. */
 function baseline(r, m = M()) {
+  if (m.live) return ''; // a live plan reads no stored run, so no task file has to match one
   // A selection task has no scenario folder and no v5q run: both arms run it in this test.
   const tasks = [...new Set(m.cells.filter((c) => !c.selection).map((c) => c.task))];
   for (const t of tasks) {
@@ -569,8 +583,10 @@ function report(runs, base, r, m = M()) {
   // The baseline rows read other tests' folders; one with no runs of the task (no v5q run of t8 or t9 exists) is dropped and
   // named under the table. This test's own cells always show.
   const baseRows = (task) => [
-    ['vanilla (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.vanilla)],
-    ['pass 9 (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm)],
+    ...(m.live ? [] : [
+      ['vanilla (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.vanilla)],
+      ['pass 9 (v5q)', cellDir(path.join(base, 'runs'), 'V5Q', task, m.base.arm)],
+    ]),
     ...(m.aaFrom && !m.cells.some((c) => c.task === task && c.aa) ? [['pass 9 A/A (reused)', cellDir(m.aaFrom, '', task, m.base.arm)]] : []),
     ...(m.readAgainst ?? []).map((e) => [e.label, cellDir(readFolder(e), '', task, e.arm)]),
   ];
@@ -780,7 +796,7 @@ function main(argv) {
   const fail = (why) => { if (why) { console.log(why); return 1; } return 0; };
   if (cmd === 'cells') for (const c of cells(m)) console.log(c.join(' '));
   else if (cmd === 'limits') console.log(`${m.cap} ${m.runLimit} ${m.runFloor}`);
-  else if (cmd === 'arms') for (const x of m.arms) console.log(`${x.name} ${x.with} ${x.draft}`);
+  else if (cmd === 'arms') for (const l of armLines(m)) console.log(l);
   else if (cmd === 'forecast') { const f = forecast(m); console.log(`expected ${f.expected} credits for ${f.runs} runs (${f.withFactor} with the forecast factor ${m.forecastFactor})`); }
   else if (cmd === 'remaining' && a.length === 1) console.log(remaining(a[0], m));
   else if (cmd === 'last-run' && a.length === 0) { const l = lastRunCap(m); console.log(`${l.cap} ${l.runs} ${l.floor}`); }
@@ -809,4 +825,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, futilityWhy, selectionOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };

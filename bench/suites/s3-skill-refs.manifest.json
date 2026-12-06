@@ -1,0 +1,39 @@
+{
+  "_comment": "Fair test of context strategy S3 (the long text of code-review, delegation-protocol and user-story-writing moved into references/ files that each SKILL.md tells the model when to read). Live plan: A is origin/main 9abd403f5 (its skills server reads a reference through get_skill, #438 and #476); B is A with those 3 skills taken whole from branch crew/mate/s3-skill-refs-v2 (7632a7c48); B2 is B again, the A/A repeat of the arm judged (bench/docs/method.md, 3 Noise: repeat the setup you judge). No stored run is read, because main is not the pass 9 arm. 5 tasks where the skills load in past runs (t6 user-story-writing and delegation-protocol, t12 delegation-protocol and code-review, t2 delegation-protocol, t8 and t1 code-review), 3 runs a cell (4 on t6, the noisiest), so the paired comparison has the 5 cells and 3 runs the method asks for. B2 runs on t6, t8 and t1 (the cheaper tasks; at least 2 cells give a noise figure). Means: the highest arm mean of each task in earlier tests (t6 31.9, t12 60.6, t2 46.3, t8 23.9, t1 12.7): 1353.6 expected, 1624 with the 1.2 factor. Hard run limit 85 (the largest t12 run seen was 84.6), floor 15. Cap 1650 given at the start (capAtStart: run-ctx-test.sh --cap 1650, refused above 1650). Read by run-ctx-test.sh --test s3-skill-refs and ops/prompt-fixes/ctxtest.js.",
+  "study": "s3-skill-refs-2026-12-06",
+  "folder": "/var/tmp/konductor-s3-skill-refs-test",
+  "after": [],
+  "live": true,
+  "capAtStart": true,
+  "cap": 1650,
+  "runLimit": 85,
+  "runFloor": 15,
+  "forecastFactor": 1.2,
+  "stopAfter": 3,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "order": "interleave",
+  "base": { "arm": "s3-a" },
+  "arms": [
+    { "name": "s3-a", "base": "9abd403f5db7dc03ae8ef334886afc36031ab456", "fixes": "origin/main, no change" },
+    { "name": "s3-b", "base": "9abd403f5db7dc03ae8ef334886afc36031ab456", "overlayRef": "7632a7c4821475c6ea2cdf5ba7565c8571590e70", "overlay": ["code-review", "delegation-protocol", "user-story-writing"], "fixes": "S3: the 3 skills and their references/ files from crew/mate/s3-skill-refs-v2" },
+    { "name": "s3-b2", "base": "9abd403f5db7dc03ae8ef334886afc36031ab456", "overlayRef": "7632a7c4821475c6ea2cdf5ba7565c8571590e70", "overlay": ["code-review", "delegation-protocol", "user-story-writing"], "fixes": "the A/A repeat of s3-b" }
+  ],
+  "cells": [
+    { "arm": "s3-a", "task": "t6-req-data-export", "runs": 4, "mean": 31.9 },
+    { "arm": "s3-b", "task": "t6-req-data-export", "runs": 4, "mean": 31.9 },
+    { "arm": "s3-b2", "task": "t6-req-data-export", "runs": 4, "mean": 31.9, "aa": true },
+    { "arm": "s3-a", "task": "t12-parallel-backlog", "runs": 3, "mean": 60.6 },
+    { "arm": "s3-b", "task": "t12-parallel-backlog", "runs": 3, "mean": 60.6 },
+    { "arm": "s3-a", "task": "t2-dr-rate-limits", "runs": 3, "mean": 46.3 },
+    { "arm": "s3-b", "task": "t2-dr-rate-limits", "runs": 3, "mean": 46.3 },
+    { "arm": "s3-a", "task": "t8-bug-retry-storm", "runs": 3, "mean": 23.9 },
+    { "arm": "s3-b", "task": "t8-bug-retry-storm", "runs": 3, "mean": 23.9 },
+    { "arm": "s3-b2", "task": "t8-bug-retry-storm", "runs": 3, "mean": 23.9, "aa": true },
+    { "arm": "s3-a", "task": "t1-bug-date-range", "runs": 3, "mean": 12.7 },
+    { "arm": "s3-b", "task": "t1-bug-date-range", "runs": 3, "mean": 12.7 },
+    { "arm": "s3-b2", "task": "t1-bug-date-range", "runs": 3, "mean": 12.7, "aa": true }
+  ],
+  "timeouts": { "t6-req-data-export": 1200 },
+  "scopeTests": {}
+}
