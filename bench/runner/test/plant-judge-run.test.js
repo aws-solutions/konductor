@@ -69,6 +69,15 @@ test('planPass counts one call a judge, the worst case and the fit, and calls no
   fs.rmSync(set, { recursive: true });
 });
 
+test('the default per-call ceiling rounds down, so the worst case of three calls never passes the cap', () => {
+  for (const cap of [0.05, 0.1, 0.5, 0.07]) {
+    const per = J.defaultPerCallUsd(cap, 3);
+    assert.ok(round(per * 3) <= cap, `${cap}: ${per}`);
+  }
+  assert.equal(J.defaultPerCallUsd(0.05, 3), 0.0166);
+});
+const round = (n) => Math.round(n * 1e4) / 1e4;
+
 test('runPass on some letters sends only those cases and writes its own results file', async () => {
   const set = setUp();
   const prompts = [];

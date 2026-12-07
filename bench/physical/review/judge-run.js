@@ -96,6 +96,9 @@ function pickLetters({ key, letters = null, unjudged = false, existing = null })
 }
 
 const round4 = (n) => Math.round(n * 1e4) / 1e4;
+
+/** The per-call ceiling when none is given: the cap over the judges, rounded down to 4 places so the worst case never passes the cap. */
+const defaultPerCallUsd = (budgetUsd, judgeCount) => Math.floor((budgetUsd / judgeCount) * 1e4) / 1e4;
 const sheetsOf = (set) => path.join(set, 'sheets');
 const readJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
 
@@ -235,7 +238,7 @@ async function main(argv, io = { log: console.log, error: console.error }) {
   const budgetUsd = Number(flag('budget-usd', 'NaN'));
   if (!set || !probe || !judgesArg || !(budgetUsd > 0)) { io.error('usage: judge-run.js --set COUNTED_SET --probe PROBE --judges A,B,C --budget-usd N [--unjudged | --letters A,B] [--per-call-usd N] [--load-max N] [--plan] [--smoke]'); return 64; }
   const judges = judgesArg.split(',').map((s) => s.trim()).filter(Boolean);
-  const perCallUsd = Number(flag('per-call-usd', String(round4(budgetUsd / judges.length))));
+  const perCallUsd = Number(flag('per-call-usd', String(defaultPerCallUsd(budgetUsd, judges.length))));
   const key = readJson(path.join(sheetsOf(set), `${probe}.key.json`));
   const existing = readJson(path.join(sheetsOf(set), `${probe}.judge-results.json`));
   const named = flag('letters') ? flag('letters').split(',') : null;
@@ -262,6 +265,6 @@ async function main(argv, io = { log: console.log, error: console.error }) {
   return 0;
 }
 
-module.exports = { parseObjects, splitSheet, subsetSheet, pickLetters, planPass, planLines, runPass, score, main };
+module.exports = { defaultPerCallUsd, parseObjects, splitSheet, subsetSheet, pickLetters, planPass, planLines, runPass, score, main };
 
 if (require.main === module) main(process.argv.slice(2)).then((c) => process.exit(c), (e) => { console.error(e.message); process.exit(1); });
