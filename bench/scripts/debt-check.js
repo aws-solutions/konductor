@@ -8,7 +8,10 @@
 //                                                     date and, when not closed, an owner and a next action; ids are
 //                                                     unique. Also prints how many rows are not closed and past their due
 //                                                     date, with their ids. Exit 1 on a format problem or a past-due row.
-//                                                     --today defaults to the host's UTC date
+//                                                     --today defaults to the host's UTC date. A second line counts the
+//                                                     same rows on the owner clock: the date in America/New_York (the
+//                                                     owner's calendar; --owner-tz or BENCH_OWNER_TZ names another zone,
+//                                                     --owner-today a date). The exit code follows the host clock.
 //   node bench/scripts/debt-check.js --past-due       also one line per past-due row (due date, status, owner)
 //   node bench/scripts/debt-check.js --week [--since YYYY-MM-DD]
 //                                                     opened, closed and net this week: rows now against the file at the
@@ -71,6 +74,24 @@ function weekCounts(before, now) {
   return { opened, closed, net: opened - closed };
 }
 
+/** The time zone of the owner's calendar. The owner's dates (due dates, "today") follow it, not the host's UTC clock. */
+const OWNER_TZ = 'America/New_York';
+
+/**
+ * The calendar date (YYYY-MM-DD) of a moment in a time zone.
+ * @param {number} ms the moment, in epoch milliseconds.
+ * @param {string} timeZone an IANA zone name such as America/New_York.
+ * @returns {string} the date there.
+ * @throws {RangeError} naming the time zone when it is not a known one.
+ */
+function localDate(ms, timeZone) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+  } catch {
+    throw new RangeError(`unknown time zone "${timeZone}" (--owner-tz or BENCH_OWNER_TZ takes an IANA name such as ${OWNER_TZ})`);
+  }
+}
+
 function arg(name) {
   const i = process.argv.indexOf(name);
   return i > 0 ? process.argv[i + 1] : undefined;
@@ -97,6 +118,16 @@ function main() {
     for (const r of late) console.log(`past due: ${r.cells.id} (due ${r.cells.due}, ${r.cells.status}, ${r.cells.owner})`);
   }
   console.log(`${late.length} row(s) past due on ${today}${late.length ? `: ${late.map((r) => r.cells.id).join(', ')}` : ''}`);
+  const zone = arg('--owner-tz') ?? process.env.BENCH_OWNER_TZ ?? OWNER_TZ;
+  let ownerToday;
+  try {
+    ownerToday = arg('--owner-today') ?? localDate(Date.now(), zone);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(64);
+  }
+  const lateOwner = pastDue(rows, ownerToday);
+  console.log(`${lateOwner.length} row(s) past due on the owner clock ${ownerToday} (${zone})${lateOwner.length ? `: ${lateOwner.map((r) => r.cells.id).join(', ')}` : ''}`);
   const bad = problems.length > 0 || late.length > 0;
   if (process.argv.includes('--week')) {
     const since = arg('--since') ?? new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
@@ -108,4 +139,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseRows, checkRows, countBy, pastDue, weekCounts, STATUSES, COLUMNS, DEBT_FILE, BACKLOG };
+module.exports = { localDate, OWNER_TZ, parseRows, checkRows, countBy, pastDue, weekCounts, STATUSES, COLUMNS, DEBT_FILE, BACKLOG };
