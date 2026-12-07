@@ -77,7 +77,7 @@ This is distinct from spawning the wrong agent for the task (an IMPORTANT-tier Q
 
 ## Agent Registry
 
-`konductor` does these tasks itself and spawns only as `context/k-direct-work.md` says; the When to Spawn column names the owner when it does.
+`konductor` does these tasks itself and spawns only as `context/k-direct-work.md` says; the When to Spawn column of the Agents table in `references/agent-registry.md` names the owner when it does.
 
 The specialists are `k-product-manager`, `k-architect`, `k-developer`, `k-quality-assurance`, `k-researcher`, `k-tpm`, `k-browser` and `k-media-analyzer`. `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` run specialists in parallel in tmux or zellij panes and in cmux surfaces. To read a reference file named below, call `get_skill` with the name `delegation-protocol/references/<file>.md`, or open the file next to this SKILL.md. Read `references/agent-registry.md` when you choose which specialist owns a task (its Agents table gives each one's purpose and when to spawn it), or when a step names an SOP to run and you need the agent that declares it.
 

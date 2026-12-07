@@ -39,6 +39,13 @@ def test_delegation_protocol_keeps_the_sop_rules_and_points_to_the_tables():
     assert "Registered SOPs (own `agentSopNames`)" in ref
 
 
+def test_delegation_protocol_names_the_file_of_any_moved_table_it_mentions():
+    core = _read("delegation-protocol/SKILL.md")
+    for line in core.splitlines():
+        if "When to Spawn" in line or "Agents table" in line:
+            assert "references/agent-registry.md" in line, line
+
+
 def test_user_story_writing_keeps_the_template_and_points_to_the_examples():
     core = _read("user-story-writing/SKILL.md")
     ref = _read("user-story-writing/references/examples.md")
