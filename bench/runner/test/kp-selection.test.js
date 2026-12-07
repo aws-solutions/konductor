@@ -13,7 +13,7 @@ const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
 
 const sel = require('../../cap/selection.js');
-const { runSelect } = require('../../cap/selectrun.js');
+const { runSelect, requestsOf, readNeighbours } = require('../../cap/selectrun.js');
 const { runKeepPrune } = require('../../cap/kprun.js');
 const { validateSelection } = require('../../cap/baselineformats.js');
 const { verifyBaselines } = require('../../cap/baselineverify.js');
@@ -160,6 +160,26 @@ test('a run that loads only a listed neighbour first is scored apart: neither a 
   const result = sel.selectionResult({ scored, set: SET, setSha256: 'x'.repeat(64), frozen: false, unitSha256: 'y', source: 'stub-t' });
   assert.equal(result.triggerRecall, 1);
   assert.equal(result.runs, scored.rows.length);
+});
+
+test('bench/cap/neighbours.json: the rule-derived list (D-382, Fable 2026-12-07) reads through --neighbours and scores the one run apart', (t) => {
+  const file = path.join(REPO, 'bench', 'cap', 'neighbours.json');
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.match(raw.rule, /names/, 'the rule text is in the file');
+  assert.match(raw.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(raw.neighbours, { 'doc-accuracy-analyzer-sel-load-4': ['aws-service-validator'] });
+  assert.deepEqual(readNeighbours(file), raw.neighbours);
+  assert.deepEqual(readNeighbours(undefined), {}, 'no flag, no list');
+  // the real frozen request set of the skill, a stub model that loads the neighbour first on that one request
+  const name = 'doc-accuracy-analyzer';
+  const { set } = requestsOf({ name, repo: REPO, baselinesDir: path.join(REPO, 'bench', 'baselines') });
+  assert.ok(set.requests.some((r) => r.id === 'doc-accuracy-analyzer-sel-load-4'), 'the request id the list names exists');
+  const pick = (request) => (request.id === 'doc-accuracy-analyzer-sel-load-4' ? 'aws-service-validator' : request.expect === 'load');
+  const results = sel.runStub({ name, set, runId: 'stub-n', dir: tmp(t), behaviour: pick });
+  assert.ok(sel.scoreRun(results, name).score.recall.value < 1, 'without the list it is a miss');
+  const scored = sel.scoreRun(results, name, readNeighbours(file));
+  assert.equal(scored.score.recall.value, 1);
+  assert.equal(scored.neighbourFirst, 3, 'the 3 runs of that request');
 });
 
 test('the fake model picks the skill whose description shares the most words, or none', () => {

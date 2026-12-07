@@ -1,0 +1,8 @@
+{
+  "rule": "Skill N is a route of target T when T's SKILL.md description names N, or N's names T. N is a neighbour of a load request r of T only when every ask in r is inside N's described scope. Derived from the 79 skill descriptions, never from run results. Re-derive it when a skill description changes. Used by: cap select --neighbours bench/cap/neighbours.json. Requests are unchanged; the frozen selection.json files are not touched.",
+  "date": "2026-12-07",
+  "ruling": "Fable, fable-rulings-batch-2026-12-07 row 2",
+  "neighbours": {
+    "doc-accuracy-analyzer-sel-load-4": ["aws-service-validator"]
+  }
+}

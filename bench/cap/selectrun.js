@@ -117,7 +117,7 @@ function cmdSelect(opts) {
     runId: val(opts.run) ?? null, fromRun: val(opts['from-run']) ? path.resolve(val(opts['from-run'])) : null,
     outDir: path.resolve(val(opts.out) ?? path.join(BENCH_DIR, 'out', 'keep-prune')),
     usageRuns: val(opts['usage-runs']) ? String(val(opts['usage-runs'])).split(',').filter(Boolean).map((d) => path.resolve(d)) : [],
-    neighbours: val(opts.neighbours) ? JSON.parse(fs.readFileSync(path.resolve(val(opts.neighbours)), 'utf8')) : {},
+    neighbours: readNeighbours(val(opts.neighbours)),
   });
   if (opts.json) { console.log(JSON.stringify(r.result, null, 2)); return; }
   const x = r.result;
@@ -127,4 +127,14 @@ function cmdSelect(opts) {
   console.log(`wrote ${r.file}; pass it to cap keep-prune --selection${opts['from-run'] ? '' : ' (stub data: never a measurement)'}`);
 }
 
-module.exports = { requestsOf, runSelect, cmdSelect };
+/**
+ * The neighbour list of `--neighbours FILE`: request id -> skill names. The file is either that map itself or an
+ * object with the map under `neighbours` (bench/cap/neighbours.json carries its rule and date beside it). No file: none.
+ */
+function readNeighbours(file) {
+  if (!file) return {};
+  const parsed = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8'));
+  return parsed.neighbours ?? parsed;
+}
+
+module.exports = { requestsOf, runSelect, cmdSelect, readNeighbours };
