@@ -18,5 +18,8 @@
     "model": "claude (mate worker), hand-written, no model authoring call",
     "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
     "date": "2026-12-01"
-  }
+  },
+  "signedBy": "nihitkas",
+  "signedAt": "2026-12-07",
+  "signedSha256": "beacd4a8f7e628f01cb9707d8d06bec247d68b3fb17a5a42a9d9fe5a34056d37"
 }
