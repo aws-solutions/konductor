@@ -18,14 +18,8 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
 const list = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
-/**
- * `us.anthropic.claude-sonnet-5-5`, `us-gov.anthropic.claude-sonnet-5-5-v1:0` and `claude-sonnet-5-5` all name the model
- * `claude-sonnet-5-5`: the inference profile prefix and the Bedrock `-vN:M` version suffix are dropped.
- */
-function canonicalModelOf(id) {
-  if (typeof id !== 'string' || !id.trim()) return null;
-  return id.trim().replace(/^(?:[a-z]{2,6}(?:-[a-z]{2,6})?\.)?anthropic\./, '').replace(/-v\d+(?::\d+)?$/, '');
-}
+// Model id normalising lives with the Bedrock gateway (it needs it too); re-exported below.
+const { canonicalModelOf } = require('../../runner/lib/bedrock-gateway/usage.js');
 
 const textOf = (content) => {
   if (typeof content === 'string') return content;

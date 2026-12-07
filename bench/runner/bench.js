@@ -409,7 +409,7 @@ const USAGE = `Usage:
        the kiro provider is paid (quick depth, every call counted at 15 credits against the cap, a frozen baseline signed off for its bytes; its dry run is free and prints the call count).
        A baselines folder other than bench/baselines is a draft, and its results are labelled draft. baseline-sign records the owner's sign-off of a draft folder's exact bytes; baseline-freeze
        moves a signed draft into bench/baselines and merges its MANIFEST.json, and refuses without that sign-off. Both free)
-  node bench/runner/bench.js cap units [--kind agent|sop|context] [--coverage FILE] [--out FILE] [--repo-root DIR] [--json] [--list]
+  node bench/runner/bench.js cap units [--kind agent|sop|context] [--coverage FILE] [--out FILE] [--repo-root DIR] [--json] [--list] [--sections] [--unit NAME] [--drop-piece ID]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --run stub-ID [--out DIR] [--provider stub] [--delegation FILE] [--repo-root DIR]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--model M] [--judges A,B,C] [--baselines DIR] [--controls-only] [--role-line] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: the same stage on the kiro provider, quick depth only, one-turn kiro-cli calls with no tools; the ledger is read before every call at the larger of
@@ -422,7 +422,7 @@ const USAGE = `Usage:
        entry names the dropped piece apart, the mean difference of each group, and the noise between an arm's two repeats. Written beside the trim record as .compare.md)
   node bench/runner/bench.js cap unit-stage ... --repeat K
        (the Kth set of quick answers to the same tasks, K a whole number of 1 or more; K above 1 is a new paid set of answers with its own judgments and
-       record file --rK, so run the whole-file arm and the trim arm of each K in one window; the comparison above reads them as repeats)
+       record file (name ends in r then K), so run the whole-file arm and the trim arm of each K in one window; the comparison above reads them as repeats)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --add-pieces --from SIGNED_BASELINE [--briefs FILE] --out FILE [--repo-root DIR]
        (free, D-420: the signed baseline's tasks plus a piece field from the briefs (default briefs-pieces.json beside the unit's baselines), written as a NEW unsigned
        draft beside --out with its own sha256 printed; the signed file is not changed; a person freezes the draft with --sign-off NAME)

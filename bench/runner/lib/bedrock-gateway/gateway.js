@@ -11,8 +11,7 @@ const crypto = require('node:crypto');
 const http = require('node:http');
 const https = require('node:https');
 const { signHeaders } = require('./sigv4.js');
-const { usageOfJson, StreamUsage, costUsd } = require('./usage.js');
-const { canonicalModelOf } = require('../../../plugins/claude-code/parse.js');
+const { usageOfJson, StreamUsage, costUsd, canonicalModelOf } = require('./usage.js');
 
 const HOST = '127.0.0.1';
 const PATH_RE = /^\/model\/([^/?#]+)\/(invoke|invoke-with-response-stream|converse|converse-stream)$/;

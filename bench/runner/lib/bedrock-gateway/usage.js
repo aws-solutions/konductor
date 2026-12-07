@@ -62,4 +62,14 @@ class StreamUsage {
 /** USD of `t` at `price` ({ input, output, cacheRead, cacheWrite } in USD per million tokens). */
 const costUsd = (t, price) => (t.input * price.input + t.output * price.output + t.cacheRead * price.cacheRead + t.cacheWrite * price.cacheWrite) / 1e6;
 
-module.exports = { usageOfJson, StreamUsage, costUsd };
+/**
+ * `us.anthropic.claude-sonnet-5-5`, `us-gov.anthropic.claude-sonnet-5-5-v1:0` and `claude-sonnet-5-5` all name the model
+ * `claude-sonnet-5-5`: the inference profile prefix and the Bedrock `-vN:M` version suffix are dropped. The Claude Code
+ * parser re-exports it (the gateway must not import a harness module: harness-coupling.test.js).
+ */
+function canonicalModelOf(id) {
+  if (typeof id !== 'string' || !id.trim()) return null;
+  return id.trim().replace(/^(?:[a-z]{2,6}(?:-[a-z]{2,6})?\.)?anthropic\./, '').replace(/-v\d+(?::\d+)?$/, '');
+}
+
+module.exports = { usageOfJson, StreamUsage, costUsd, canonicalModelOf };

@@ -44,7 +44,7 @@ that is gone.
 
 ### Script-count limit
 
-`bench/ops` may hold at most **74** shell scripts (`find bench/ops -name '*.sh' | wc -l`). The limit is the count, with
+`bench/ops` may hold at most **76** shell scripts (`find bench/ops -name '*.sh' | wc -l`). The limit is the count, with
 no slack, so any new script file fails `runner/test/ops-growth-lint.test.js`. Add a mode to the parameterized script
 that already exists instead (pass the study, batch or test name), or retire a finished one-off script. The limit is in
 `runner/test/ops-growth-baseline.json`. Raise it only with a `bench/DEBT.md` row that gives the reason, and name that

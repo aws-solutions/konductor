@@ -115,7 +115,7 @@ test('review: one Claude call and three panel calls per prompt, ledgers written,
   const r = await rv.review(o);
   assert.equal(r.claude, 2);
   assert.equal(calls.length, 6);
-  assert.equal(ledgerTotal(path.join(s.out, 'claude-ledger.jsonl'), 'counted'), 30, 'counted at 15 each');
+  assert.equal(ledgerTotal(path.join(s.out, 'claude-ledger.jsonl'), 'counted'), 4, 'reserve-settle: each finished call counts at its real 2 credits (the 15 reserve is settled down)');
   assert.ok(fs.existsSync(path.join(s.out, 'gpt-5.6-luna', 'candidate.t1-bug-date-range.r1.json')));
   const again = await rv.review(o);
   assert.equal(calls.length, 6);
@@ -125,9 +125,9 @@ test('review: one Claude call and three panel calls per prompt, ledgers written,
 test('review: the credit cap refuses the Claude call that could pass it, before it starts', async () => {
   const s = await setup();
   const calls = [];
-  // Runs spent 12; one Claude call is counted 15: 12 + 15 + 15 > 40 refuses the second.
-  await assert.rejects(rv.review({ promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 40, runsDir: s.runs, capUsd: 0.5, workDir: s.work, kiroBin: s.bin, kiroSha: s.sha, authDb: s.auth, panelCaller: stubPanel(calls), log: quiet }), /REFUSED.*Claude.*27 spent of the 40 cap/);
-  assert.equal(ledgerTotal(path.join(s.out, 'claude-ledger.jsonl'), 'counted'), 15);
+  // Runs spent 12; the first call reserves 15 (12 + 15 <= 28) and settles to its real 2, so 14 are spent; 14 + 15 > 28 refuses the second.
+  await assert.rejects(rv.review({ promptsDir: s.prompts, out: s.out, claudeModel: 'claude-opus-5.5', capCredits: 28, runsDir: s.runs, capUsd: 0.5, workDir: s.work, kiroBin: s.bin, kiroSha: s.sha, authDb: s.auth, panelCaller: stubPanel(calls), log: quiet }), /REFUSED.*Claude.*14 spent of the 28 cap/);
+  assert.equal(ledgerTotal(path.join(s.out, 'claude-ledger.jsonl'), 'counted'), 2);
 });
 
 test('review: the USD cap refuses a panel call whose high estimate could pass it; a bad reply is asked once more, then marked failed', async () => {

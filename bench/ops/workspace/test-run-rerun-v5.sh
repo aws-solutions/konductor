@@ -65,9 +65,11 @@ run() {
     PY312=$T/py ARM_SPEC=${ARM_SPEC_T-$ARMSPEC} ARM_FROM=${ARM_FROM_T:-} GATE_LITE=${GATE_LITE_T:-$T/gate-full.json} GATE_STD=$T/gate-full.json STAGE_JS=$T/stage.js \
     HEAVY_LOCK=$T/heavy WAIT_MAX=0 WAIT_STEP=0 QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest QW_RR=$T/rr QW_RT=$T/rt DBROOT=$T/db TEST_DIRS=${TD_T:-$T/none} POLL_S=0 QWAIT_MAX=1 \
     FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_USD=${FAKE_USD:-0.5} FAKE_STAGE_BAD=${FAKE_STAGE_BAD:-} FAKE_REFUSE=${FAKE_REFUSE:-} \
-    PANEL=${PANEL_T:-} CAP=${CAP_T:-} JUDGE_CAP=${JUDGE_CAP_T:-} TMPDIR=$T/tmp bash "$SUT" "$@" > "$T/out" 2>&1
+    PANEL=${PANEL_T:-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next} CAP=${CAP_T:-} JUDGE_CAP=${JUDGE_CAP_T:-} TMPDIR=$T/tmp bash "$SUT" "$@" > "$T/out" 2>&1
 }
 mkdir -p "$T/tmp"
+# PANEL defaults to a stub three-judge list here: the script's own default is the calibrated panel of judge/calibrated-panel.json (D-354),
+# which has two judges and a pending third seat, so it cannot give the three judges these cases read.
 cruns() { grep -c '^run .*prep=false' "$CALLS"; }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
