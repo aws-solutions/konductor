@@ -37,8 +37,8 @@ import type { RunParams } from '../run-view/run-params';
 import type { ListRuns } from '../run-view/use-run-history';
 
 /*
- * The calls that the views need and the page's API client does
- * not have yet: the extra fields of the workflow, the agents, the past runs,
+ * The calls of the views, apart from the API client of `api/http-api.ts`:
+ * the extra fields of the workflow, the agents, the past runs,
  * the events of a run, the start of a run with its params, the state of the
  * run's checks and a check of a text that keeps the lines of each stage. They talk to the relative `/api`,
  * as the client does, so the page and the server share one origin, and they
