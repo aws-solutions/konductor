@@ -195,7 +195,10 @@ fresh; PANEL_T=gpt-5.6-luna,gpt-6-luna run full --plan; grep -q 'is not one to t
 fresh; PANEL_T=gpt-5.6-luna run full --plan; grep -q 'second judge pending' "$T/out" && ! grep -q 'judge panel' "$T/out" || fail "luna alone refused or not marked pending"
 fresh; PANEL_T=gpt-5.6-luna CAP_T=2000 JUDGE_CAP_T=20 run full --foreground || fail "luna-alone full exit"
 [ -s "$T/S/rerun/report-lite/SECOND-JUDGE-PENDING.txt" ] || fail "no second-judge-pending note in the report folder"
-fresh; PANEL_T=gpt-5.6-luna,amazon-ergo run full --plan; grep -q 'amazon-ergo is parked on opencode' "$T/out" || fail "PANEL with a parked judge not refused"
+fresh; PANEL_T=gpt-5.6-luna,amazon-ergo run full --plan
+! grep -q 'is parked on opencode' "$T/out" || fail "a kiro-cli judge was refused as parked on opencode"
+grep -q 'no judge credit cap approved: the panel gpt-5.6-luna,amazon-ergo has a kiro-cli judge' "$T/out" || fail "kiro-cli judge without JUDGE_CAP_CREDITS not refused"
+grep -q 'amazon-ergo (ergo): calibrated, kiro-cli, credits' "$T/out" || fail "the routing lines are missing from the plan"
 ok
 # 12c. PANEL unset (D-425): the calibrated panel of judge/calibrated-panel.json shows with the pending seat and the steps that stop, in the plan and in the refusals
 fresh; PANEL_T= JUDGE_CAP_T=20 run full --plan || fail "PANEL unset: exit"

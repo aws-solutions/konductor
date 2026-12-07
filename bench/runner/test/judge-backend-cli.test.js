@@ -75,7 +75,7 @@ test('refusals: unknown backend, judge-cmd with opencode, budget-credits with op
     const base = ['judge', '--run', run, '--bench-dir', s.bench];
     const bad = s.cli([...base, '--judge-backend', 'bedrock', '--judge-cmd', FAKE_JUDGE, '--judges', 'gpt-test', '--allow-small-panel']);
     assert.equal(bad.status, 1);
-    assert.match(bad.stderr, /--judge-backend takes kiro or opencode/);
+    assert.match(bad.stderr, /--judge-backend takes kiro or panel or opencode|--judge-backend takes kiro or opencode or panel/);
     assert.match(s.oc(run, '--judge-cmd', FAKE_JUDGE).stderr, /--judge-cmd and --judge-backend opencode cannot be used together/);
     assert.match(s.oc(run, '--budget-credits', '5').stderr, /--budget-credits does not apply to the opencode backend; use --budget-usd/);
     assert.match(s.cli([...base, '--judges', 'gpt-test', '--allow-small-panel', '--judge-cmd', FAKE_JUDGE, '--budget-usd', '1']).stderr, /--budget-usd applies to the opencode backend only/);

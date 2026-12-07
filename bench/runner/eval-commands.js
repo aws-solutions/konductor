@@ -6,16 +6,17 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadTasks, loadSuite, suiteExtraDirs, mergeExtraDirs, realDir, BENCH_DIR } = require('./lib/tasks.js');
-const sandbox = require('./lib/sandbox.js');
 const { DEFAULTS, MIN_PANEL_FAMILIES, checkPanel, checkJudgeModel, families } = require('../judge/config.js');
 const { familyOf, judgeSeats } = require('../judge/family.js');
 const { pendingNote, CALIBRATED, PENDING } = require('../judge/suite-panel.js');
-const { resolveIsolation } = require('./lib/isolate.js');
 const procs = require('./lib/procs.js');
 const { loadRedactions } = require('../judge/redact.js');
-const { makeKiroCaller, makeCmdCaller } = require('../judge/model.js');
+const { makeCmdCaller } = require('../judge/model.js');
 const { DEFAULT_BACKEND, backendHook, checkBackend, makeBackendCaller } = require('../judge/backends.js');
 const { runJudging, planJudging } = require('../judge/run.js');
+const { isPanel, panelOpts, checkRoutedPanel, panelPlanLines, panelSpendLine, makePanelFor } = require('../judge/panel-cli.js');
+const { routePanel } = require('../judge/panel-route.js');
+const { kiroCallerFor } = require('../judge/kiro-caller.js');
 const { rescoreQuotes, formatRescore } = require('../judge/rescore.js');
 const { checkRule } = require('../judge/views.js');
 const { DEFAULT_JUDGE_QUOTE_RULE, JUDGE_QUOTE_RULES, RULE_TEXT } = require('../judge/quote.js');
@@ -175,14 +176,17 @@ function judgeBackendOf(opts, judges) {
   });
   if (backend !== DEFAULT_BACKEND && opts['judge-cmd']) throw new Error(`--judge-cmd and --judge-backend ${backend} cannot be used together`);
   backendHook(part, 'checkJudges')?.(judges);
-  return { backend, part };
+  return { backend, part, ...(isPanel(opts) ? { rows: routePanel(judges) } : {}) };
 }
 
 // One line naming where the calls go and who answers them, printed before any call (and in a plan).
-function backendLine(opts, { backend, part }, judges) {
+function backendLine(opts, { backend, part, rows }, judges) {
   const how = backend === DEFAULT_BACKEND && (opts['judge-cmd'] || process.env.BENCH_JUDGE_CMD) ? 'a --judge-cmd command, spend as the command reports it' : part.meta.label;
-  return `backend: ${backend} (${how}); panel: ${judges.join(', ')} (${families(judges).length} model families)`;
+  const head = `backend: ${backend} (${how}); panel: ${judges.join(', ')} (${families(judges).length} model families)`;
+  return rows ? [head, ...panelPlanLines(rows)].join('\n') : head;
 }
+
+
 
 // The model caller for a judge command: a plugin backend (opencode on Bedrock), a --judge-cmd, or kiro-cli. Checks the
 // backend flags first. `backendInfo`: what a plugin caller says about itself (`caller.info`, its `models(judges)`
@@ -195,20 +199,15 @@ function judgeCallerFor(opts, { runDir, judges }) {
   const log = (m) => console.error(`[judge ${new Date().toISOString().slice(11, 19)}] ${m}`);
   log(backendLine(opts, { backend, part }, judges));
   let caller;
-  if (part.source === 'plugin') {
+  if (isPanel(opts)) {
+    const rows = checkRoutedPanel(opts, judges);
+    caller = makePanelFor({ rows, flags: opts, timeoutMs, runDir, log });
+  } else if (part.source === 'plugin') {
     caller = makeBackendCaller(part, { timeoutMs, rawDir: path.join(runDir, 'judge', 'raw'), log, flags: opts });
   } else if (judgeCmd) {
     caller = makeCmdCaller(String(judgeCmd), { timeoutMs });
   } else {
-    const authDb = opts['auth-db'] ? path.resolve(opts['auth-db']) : sandbox.defaultAuthDb();
-    if (!fs.existsSync(authDb)) throw new Error(`kiro-cli auth database not found: ${authDb} (log in with kiro-cli first)`);
-    const isolation = resolveIsolation(opts.isolate || 'auto');
-    log(`isolation: ${isolation.mode} (${isolation.reason})`);
-    const hide = [...String(opts.hide || '').split(',').filter(Boolean), ...String(process.env.BENCH_HIDE_EXTRA || '').split(',').filter(Boolean)];
-    caller = makeKiroCaller({
-      authDb, timeoutMs, isolation: { mode: isolation.mode, hide }, rawDir: path.join(runDir, 'judge', 'raw'),
-      ...(opts['kiro-bin'] ? { kiroBin: path.resolve(opts['kiro-bin']) } : {}),
-    });
+    caller = kiroCallerFor(opts, { runDir, timeoutMs, log });
   }
   const usd = part.meta.costUnit === 'usd';
   const backendInfo = caller.info ? { ...caller.info, ...(typeof caller.info.models === 'function' ? { models: caller.info.models(judges) } : {}) } : null;
@@ -218,7 +217,8 @@ function judgeCallerFor(opts, { runDir, judges }) {
 // The pack named by --criteria-pack, or null when the flag is absent.
 const packOf = (opts) => (opts['criteria-pack'] === undefined ? null : loadPack(opts['criteria-pack']));
 
-async function cmdJudge(opts) {
+async function cmdJudge(rawOpts) {
+  const opts = panelOpts(rawOpts);
   if (opts['rescore-quotes']) return cmdRescoreQuotes(opts);
   const quoteRule = checkRule(flagValue(opts, 'quote-match') ?? DEFAULT_JUDGE_QUOTE_RULE, '--quote-match', JUDGE_QUOTE_RULES);
   const { runDir, benchDir, run, judges, small } = judgePanelFor(opts);
@@ -366,6 +366,7 @@ async function cmdJudgePack(opts, { runDir, benchDir, run, judges, small }) {
   console.log(`quality pack ${thePack.id}: ${j.records.length} record(s), ${j.records.filter((r) => r.judgeError).length} with judgeError; ${spend}; ${j.notJudged.length} run(s) not judged`);
   if (small) console.log(SMALL_PANEL_WARNING);
   console.log(j.ledgerLine);
+  if (isPanel(opts)) console.log(panelSpendLine(runDir));
   if (j.guardState === 'hard') {
     console.error(usd ? 'usd guard: HARD STOP, this command spent past 100% of --budget-usd; no further call started' : 'credit guard: HARD STOP, this command spent past 100% of --budget-credits; no further call started');
     process.exitCode = 3;

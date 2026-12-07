@@ -65,7 +65,21 @@ node bench/runner/bench.js judge --run <run-dir> --judges gpt-5.6-luna,amazon-er
 ```
 
 On Bedrock instead, add `--judge-backend opencode --aws-profile <profile> --aws-creds-file <creds-file>` and use
-`--budget-usd <cap>`. Judge a whole results folder on one backend only. Add `--mode graded` for 1 to 5 grades of
+`--budget-usd <cap>`. A plain backend judges a whole results folder with one backend only.
+
+To seat judges from both backends (luna on Bedrock, Ergo and grok-4.7 on kiro-cli), use the routed panel:
+
+```bash
+node bench/runner/bench.js judge --run <run-dir> --judges gpt-5.6-luna,amazon-ergo,grok-4.7 --judge-backend panel \
+  --aws-export-profile <profile> --cap-usd <usd> --cap-credits <credits>
+```
+
+Each judge goes to the backend named for it in `bench/judge/calibrated-panel.json` (`backend`; a pending seat names its
+judge and backend too). USD judges stop at `--cap-usd`; kiro-cli judges stop at `--cap-credits` and run on the pinned
+kiro-cli 3.7.0 (its sha256 is checked before any call; `--kiro-bin` with `--kiro-sha` only for a test). Each call holds
+its worst case first (15 credits for kiro-cli) and settles at the real cost, in `<run-dir>/judge/panel-ledger.jsonl`.
+A missing cap refuses before any call, and `--plan` (free) prints the routing with grok-4.7 marked PENDING. A judge with
+no backend on record is refused. Add `--mode graded` for 1 to 5 grades of
 each pair, asked in both orders; graded grades are shown beside the quality score and never feed it.
 
 ### 5. Calibrate against a person (free, except the person's time)
@@ -130,7 +144,8 @@ Tests: `bench/runner/test/judge-family-one-rule.test.js` and `kp-family.test.js`
 - **Two families, one provider.** Amazon Ergo (`ergo`) and Nova (`nova`) are two families of one provider, so both
   may sit on one panel. The rule keys on the family.
 - **Backends.** `kiro` adds its own agent prompt to every judge call; `opencode` sends a one-line system prompt with
-  tools off. Do not mix backends within one results folder; to cross-check, judge a copy on the other backend and
+  tools off. A plain backend keeps one backend per results folder; `--judge-backend panel` is the one way to mix them, with
+  each judge's backend recorded in its calibration entry. To cross-check a judge on the other backend, judge a copy and
   compare the two `judgments.json` files. Details and the Bedrock model map: [judge backends](../reference.md#judge-backends).
 - **Quote rule.** A verdict whose evidence quote is not in the output drops one level. See
   [judging](../reference.md#judging) for the rules and `--reask-unquoted`.
@@ -144,7 +159,9 @@ workspace), take host locks, wait for low load and write under `/var/tmp`. Read 
 the steps above.
 
 - `bench/ops/workspace/run-judge-panel-test.sh` judges a fixed 24-item rating sheet again with candidate judges
-  (`--judges A,B`, `--judge-backend opencode|kiro`, `--cap`, `--plan` free). Each candidate sits with stored replies
+  (`--judges A,B`, `--judge-backend opencode|kiro`, `--cap`, `--plan` free; its `--refs` and `--plant-variants` passes send
+  each judge to its calibrated backend and take `--cap` in USD plus `--cap-credits` when a kiro-cli judge sits on the
+  panel). Each candidate sits with stored replies
   of judges from other families, so every item still has three families. The plain equivalent is steps 3 to 5 on
   your own run.
 - `bench/ops/rating-sheet/` builds and scores that rating sheet: `sheet.js` writes it, `score.js` compares judges

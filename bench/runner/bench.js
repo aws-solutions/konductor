@@ -134,7 +134,7 @@ const USAGE = `Usage:
        [--concurrency N] [--budget-credits X] [--judge-cmd CMD] [--max-file-chars N] [--max-bundle-chars N]
        [--redact-file FILE] [--judge-timeout-sec N] [--bench-dir DIR] [--allow-small-panel] [--kiro-bin PATH]
        [--isolate auto|unshare|sandbox-exec|none] [--hide DIR,DIR] [--auth-db FILE] [--extra-tasks DIR,DIR] [--profile quick|detailed]
-       [--judge-backend kiro|opencode] [--budget-usd X] [--aws-creds-file FILE | --aws-export-profile NAME] [--aws-profile bench] [--aws-region us-east-1] [--opencode-bin PATH] [--rg-bin PATH] [--cache DIR]
+       [--judge-backend kiro|opencode|panel] [--budget-usd X | --cap-usd X --cap-credits N [--kiro-sha HEX]] [--aws-creds-file FILE | --aws-export-profile NAME] [--aws-profile bench] [--aws-region us-east-1] [--opencode-bin PATH] [--rg-bin PATH] [--cache DIR]
        [--criteria-pack quality] [--pack-reason] [--plan] [--quote-match lenient|strict] [--rescore-quotes] [--reask-unquoted] [--judge-view bundle|read]
        (--judge-view picks how the judge sees every run of the pass and wins over a task's judgeView; bundle, the default, pastes one block of text;
        read gives the judge a copy of the deliverables to read with read-only tools, opencode backend under OS isolation only. See bench/docs/reference.md)
@@ -156,7 +156,9 @@ const USAGE = `Usage:
        A real pass prints the backend and the panel before its first call)
        (--judge-backend opencode asks the panel through opencode run on Amazon Bedrock (tools off, a one-line system prompt, temperature 0 where the model takes one)
        instead of kiro-cli. It needs --aws-creds-file, costs USD (--budget-usd, not --budget-credits) and cannot be combined with --judge-cmd. Panel ids stay the same
-       (gpt-5.6-luna, deepseek-3.2, glm-5, qwen3-coder-next, minimax-m2.5, amazon-ergo) and are mapped to Bedrock ids. One results directory keeps one backend; kiro is the default)
+       (gpt-5.6-luna, deepseek-3.2, glm-5, qwen3-coder-next, minimax-m2.5, amazon-ergo) and are mapped to Bedrock ids. One results directory keeps one backend; kiro is the default.
+       --judge-backend panel is the one mix: each judge goes to its own backend from judge/calibrated-panel.json, the opencode judges capped by --cap-usd, the kiro-cli
+       judges by --cap-credits (pinned kiro-cli 3.7.0, reserve then settle); a missing cap refuses before any call)
        (--mode takes rubric, pairwise, graded. graded asks for a 1 to 5 grade of each response in both answer orders and reports where the preference flipped
        with position. --profile detailed makes rubric,pairwise,graded the default modes. Every call is a line in credit-ledger.jsonl)
   node bench/runner/bench.js explain --run DIR [--arm A] [--task T] [--rep N] [--brief] [--scoring FILE] [--bench-dir DIR] [--extra-tasks DIR,DIR]

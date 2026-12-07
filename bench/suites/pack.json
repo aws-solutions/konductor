@@ -449,6 +449,8 @@
   "judgePending": [
     {
       "seat": 3,
+      "judge": "grok-4.7",
+      "backend": "kiro",
       "test": "grok-4.7 on kiro-cli",
       "source": "owner run sheet row 5"
     }

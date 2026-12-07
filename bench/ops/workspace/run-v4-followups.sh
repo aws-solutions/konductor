@@ -228,11 +228,34 @@ cue_check() {
   say "arm cue check: all ${#RUNS[@]} bundles are blind"
 }
 
+# panel_backends: the backends the PANEL judges route to (judge/panel-cli.js, from calibrated-panel.json), comma separated; "opencode"
+# alone for a panel it does not route (candidates, failed judges), which keeps the opencode-only path below.
+PCLI=$HERE/../../judge/panel-cli.js
+panel_backends() { node "$PCLI" backends "$PANEL" 2> /dev/null || echo opencode; }
+
+# judge_one_panel ROOT REL CAP: judge_one for a panel that has a kiro-cli judge: one `bench judge --judge-backend panel` pass, USD
+# capped by CAP and credits by JUDGE_CAP_CREDITS (both for all of ROOT, spend counted from the panel ledgers since STEP began).
+judge_one_panel() {
+  local U=$1/$2 task uspent cspent left cleft rc=0
+  task=$(echo "$2" | cut -d/ -f2)
+  [ -n "${JUDGE_CAP_CREDITS:-}" ] || stop "a panel with a kiro-cli judge needs JUDGE_CAP_CREDITS (credits); nothing more started"
+  read -r uspent cspent <<< "$(node "$PCLI" spent "$1" "$(since)")"
+  left=$(calc "$3 - $uspent - $RESERVE")
+  cleft=$(calc "$JUDGE_CAP_CREDITS - $cspent")
+  node -e "process.exit($left > 0 && $cleft > 0 ? 0 : 1)" || stop "cap: USD $uspent of $3 and $cspent of $JUDGE_CAP_CREDITS credits spent; nothing more started"
+  say "judge $2 (panel): USD $uspent of $3, credits $cspent of $JUDGE_CAP_CREDITS"
+  nice -n 10 node "$BENCH_JS" judge --run "$U" --judges "$PANEL" --judge-backend panel --aws-export-profile "$PROFILE" \
+    --extra-tasks "$(extra_of "$task")" --criteria-pack quality --cap-usd "$left" --cap-credits "$cleft" --concurrency 1 >> "$U.judge-quality.log" 2>&1 || rc=$?
+  [ "$rc" = 0 ] || stop "judge exit $rc on $2 (see $U.judge-quality.log); rerun to resume"
+  touch "$U.judged"
+}
+
 # judge_one ROOT REL CAP: the quality pack on ROOT/REL (REL is BATCH/TASK/ARM/rN) within CAP USD for all of ROOT, the spend counted since STEP began.
 judge_one() {
   local U=$1/$2 task spent left rc=0
   [ -e "$U.judged" ] && return 0
   task=$(echo "$2" | cut -d/ -f2)
+  [ "$(panel_backends)" = opencode ] || { judge_one_panel "$@"; return; }
   spent=$(node "$HELPER" spent "$1" "$(since)")
   left=$(calc "$3 - $spent - $RESERVE")
   node -e "process.exit($left > 0 ? 0 : 1)" || stop "cap: USD $spent spent of $3, and one more call may cost up to $RESERVE; nothing more started"

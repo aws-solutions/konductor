@@ -15,6 +15,6 @@
     { "judge": "minimax-m2.5", "family": "minimax", "kappa": 0.0, "testedOn": "2026-12-02" }
   ],
   "pending": [
-    { "seat": 3, "test": "grok-4.7 on kiro-cli", "source": "owner run sheet row 5" }
+    { "seat": 3, "judge": "grok-4.7", "backend": "kiro", "test": "grok-4.7 on kiro-cli", "source": "owner run sheet row 5" }
   ]
 }

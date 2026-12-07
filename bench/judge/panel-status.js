@@ -53,7 +53,7 @@ function panelProblems(rows) {
   return out;
 }
 
-module.exports = { PANEL_FILE, panelStatus, panelLines, panelProblems };
+module.exports = { PANEL_FILE, loadPanel, panelStatus, panelLines, panelProblems };
 
 // node panel-status.js A,B,C: prints each judge's calibration and any reason the panel may not judge; exit 1 on a reason.
 if (require.main === module) {

@@ -17,7 +17,7 @@ const { packSuite } = require('../../scenarios/pack-suite.js');
 const { resolveJudges } = require('../eval-commands.js');
 const record = require('../../judge/calibrated-panel.json');
 
-const PENDING = [{ seat: 3, test: 'grok-4.7 on kiro-cli', source: 'owner run sheet row 5' }];
+const PENDING = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 on kiro-cli', source: 'owner run sheet row 5' }];
 
 test('the record lists only judges at or above its bar, and the failed ones below it', () => {
   for (const j of record.calibrated) assert.ok(j.kappa >= record.bar, `${j.judge} kappa ${j.kappa}`);

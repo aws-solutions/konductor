@@ -99,9 +99,10 @@ Prints what a judge pass would do, with no model call. Free. Without `--plan`, `
 
 | Part | Contents |
 | --- | --- |
-| Main flags | `--run DIR` (required), `--judges a,b,c`, `--mode rubric,pairwise`, `--baseline ARM`, `--plan` |
+| Main flags | `--run DIR` (required), `--judges a,b,c`, `--mode rubric,pairwise`, `--baseline ARM`, `--plan`, `--judge-backend kiro\|opencode\|panel` |
+| Routed panel | `--judge-backend panel` sends each judge to the backend `bench/judge/calibrated-panel.json` names for it. Spend is counted per backend: `--cap-usd` for opencode judges, `--cap-credits` for kiro-cli judges (reserve then settle, pinned kiro-cli 3.7.0, `--kiro-sha` only for tests). A cap a panel's units need and the line lacks refuses before any call (the command fails, nothing is written); `--budget-usd` and `--budget-credits` do not apply. With `--plan` the stdout also lists one routing line per judge, a pending seat marked PENDING |
 | Stdout | `judge plan for <run>`, the backend, modes, runs to judge, number of calls, bundle cuts. No `--json` mode |
-| Writes | nothing with `--plan`; `judgments.json` without it |
+| Writes | nothing with `--plan`; `judgments.json` without it; `judge/panel-ledger.jsonl` under the run for a routed panel |
 | Exit codes | 0, 1 error, 2 bad arguments |
 | Env read | `BENCH_JUDGE_CMD` (a stand-in judge command for tests) |
 

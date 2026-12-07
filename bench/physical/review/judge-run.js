@@ -22,6 +22,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { panelStatus, panelProblems, panelLines } = require('../../judge/panel-status.js');
 const { familyOf } = require('../../judge/family.js');
+const { routePanel, routeLines } = require('../../judge/panel-route.js');
+const { makePanelFor } = require('../../judge/panel-cli.js');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const load1 = () => Number(fs.readFileSync('/proc/loadavg', 'utf8').split(' ')[0]);
@@ -103,12 +105,12 @@ const sheetsOf = (set) => path.join(set, 'sheets');
 const readJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
 
 /** What a pass over `letters` (default all) would send and cost, with no call: `{cases, calls, worstUsd, fits, promptChars}`. The worst case is one call of `perCallUsd` per judge. */
-function planPass({ set, probe, judges, letters = null, budgetUsd, perCallUsd }) {
+function planPass({ set, probe, judges, letters = null, budgetUsd, perCallUsd, usdJudges = judges.length }) {
   const sheet = fs.readFileSync(path.join(sheetsOf(set), `${probe}.judge.md`), 'utf8');
   const key = readJson(path.join(sheetsOf(set), `${probe}.key.json`));
   const use = letters ?? Object.keys(key);
   const prompt = letters ? subsetSheet(sheet, use) : sheet;
-  const worstUsd = round4(judges.length * perCallUsd);
+  const worstUsd = round4(usdJudges * perCallUsd); // a kiro-cli judge spends credits, not USD (usdJudges: the judges that spend USD)
   return { cases: use.length, calls: judges.length, worstUsd, fits: worstUsd <= budgetUsd, promptChars: prompt.length };
 }
 
@@ -202,8 +204,12 @@ async function runPass({ set, probe, judges, letters = null, caller, ledger, per
     const t0 = Date.now();
     const r = await caller({ model: judge, prompt, accept });
     const usd = r.cached ? 0 : (r.usd ?? 0);
-    ledger.record({ kind: 'judge', unit: 'usd', judge, usd, credits: 0, cached: Boolean(r.cached), ok: !r.error });
-    log(`[call] ${judge} ${((Date.now() - t0) / 1000).toFixed(1)}s usd=$${usd.toFixed(4)} cached=${Boolean(r.cached)} ${r.error ? 'ERR ' + r.error : 'ok'}; ${ledger.line()}`);
+    // A live reply with no `usd` is a kiro-cli one (a routed panel): its cost is credits, and unknown counts at 15, never 0.
+    const inCredits = !r.cached && r.usd === undefined;
+    ledger.record(inCredits
+      ? { kind: 'judge', unit: 'credits', judge, credits: Number.isFinite(r.credits) ? r.credits : null, cached: false, ok: !r.error }
+      : { kind: 'judge', unit: 'usd', judge, usd, credits: 0, cached: Boolean(r.cached), ok: !r.error });
+    log(`[call] ${judge} ${((Date.now() - t0) / 1000).toFixed(1)}s ${inCredits ? `credits=${r.credits ?? 'unknown'}` : `usd=$${usd.toFixed(4)}`} cached=${Boolean(r.cached)} ${r.error ? 'ERR ' + r.error : 'ok'}; ${ledger.line()}`);
     if (r.error && /credential|ExpiredToken|expired/i.test(r.error)) { replies[judge] = { error: r.error }; stopped = `creds expired: ${r.error}`; break; }
     if (!r.cached && usd > perCallUsd) { replies[judge] = { error: `per-call tripwire: $${usd.toFixed(4)} > $${perCallUsd}` }; stopped = `tripwire on ${judge}`; break; }
     replies[judge] = r.error ? { error: r.error } : { objects: parseObjects(r.text), usd, cached: Boolean(r.cached) };
@@ -221,13 +227,41 @@ async function runPass({ set, probe, judges, letters = null, caller, ledger, per
 }
 
 /** The plan as printed lines: the panel with its calibration, the cases, the calls and the worst case against the cap. */
-function planLines({ set, probe, judges, letters, budgetUsd, perCallUsd, panel = true }) {
-  const p = planPass({ set, probe, judges, letters, budgetUsd, perCallUsd });
+function planLines({ set, probe, judges, letters, budgetUsd, perCallUsd, panel = true, route = null }) {
+  const p = planPass({ set, probe, judges, letters, budgetUsd, perCallUsd, usdJudges: route ? route.filter((r) => r.unit === 'usd').length : judges.length });
   return [
     ...(panel ? [...panelLines(panelStatus(judges)), ...panelProblems(panelStatus(judges)).map((x) => `PANEL REFUSED: ${x}`)] : []),
+    ...(route && route.some((r) => r.backend !== 'opencode') ? ['routing:', ...routeLines(route).map((l) => `  ${l}`)] : []),
     `probe ${probe}: ${p.cases} case(s)${letters ? ` (${letters.join(',')})` : ''}, ${p.calls} call(s) at most USD ${perCallUsd} each, ${p.promptChars} prompt characters`,
     `worst case USD ${p.worstUsd} of the USD ${budgetUsd} cap: ${p.fits ? 'fits' : 'DOES NOT FIT'}`,
   ];
+}
+
+/** The routed rows of `judges`, or null when the record routes one of them nowhere (a candidate: the opencode-only path). */
+function routeOf(judges) {
+  try { return routePanel(judges); } catch { return null; }
+}
+
+/** The opencode caller of an all-opencode panel (Bedrock, USD), with the backend's cache salt. */
+function opencodeCaller({ judges, workDir, flag, io }) {
+  const { makeOpencodeCaller, cacheSalt, checkJudges } = require('../../plugins/opencode/judge.js');
+  const oc = require('../../plugins/opencode/harness.js');
+  const { makeExportedCredentials } = require('../../runner/lib/aws-creds.js');
+  checkJudges(judges);
+  const scratchRoot = process.env.KIROCREW_SCRATCH || os.tmpdir();
+  const credentials = makeExportedCredentials({ profile: flag('aws-profile', process.env.AWS_PROFILE || 'default'), log: (m) => io.error(`[creds] ${m}`) });
+  const base = makeOpencodeCaller({ bin: oc.resolveOpencode({ cacheDir: scratchRoot }).bin, credentials, awsProfile: 'bench', region: flag('region', 'us-east-1'), timeoutMs: Number(flag('timeout-ms', '300000')), scratchRoot, rawDir: path.join(workDir, 'raw'), maxAuthFailures: 2 });
+  base.cacheSalt = cacheSalt;
+  return base;
+}
+
+/** The routed caller (judge/panel-caller.js) of a panel with a kiro-cli judge: USD and credits capped apart, pinned kiro-cli. */
+function routedCaller({ route, workDir, flag, io, budgetUsd, creditsCap }) {
+  const flags = {
+    'aws-export-profile': flag('aws-profile', process.env.AWS_PROFILE || 'default'), 'aws-profile': 'bench', 'aws-region': flag('region', 'us-east-1'),
+    cache: process.env.KIROCREW_SCRATCH || os.tmpdir(), 'cap-usd': budgetUsd, ...(creditsCap === null ? {} : { 'cap-credits': creditsCap }),
+  };
+  return makePanelFor({ rows: route, flags, timeoutMs: Number(flag('timeout-ms', '300000')), runDir: workDir, log: io.error });
 }
 
 /** The ops entry: parses `argv`, plans or runs the pass. Returns the exit code. */
@@ -243,23 +277,24 @@ async function main(argv, io = { log: console.log, error: console.error }) {
   const existing = readJson(path.join(sheetsOf(set), `${probe}.judge-results.json`));
   const named = flag('letters') ? flag('letters').split(',') : null;
   const letters = (named || has('unjudged')) ? pickLetters({ key, letters: named, unjudged: has('unjudged'), existing }) : null;
+  const route = routeOf(judges);
+  const creditsCap = flag('budget-credits') === null ? null : Number(flag('budget-credits'));
+  const usdJudges = route ? route.filter((r) => r.unit === 'usd').length : judges.length;
+  const creditsMissing = route && route.some((r) => r.unit === 'credits') && !(creditsCap > 0);
   if (has('plan')) {
-    for (const l of planLines({ set, probe, judges, letters, budgetUsd, perCallUsd, panel: !has('no-panel') })) io.log(l);
-    return planPass({ set, probe, judges, letters, budgetUsd, perCallUsd }).fits && !panelProblems(panelStatus(judges)).length ? 0 : 1;
+    for (const l of planLines({ set, probe, judges, letters, budgetUsd, perCallUsd, panel: !has('no-panel'), route })) io.log(l);
+    if (creditsMissing) io.log('check: --budget-credits is missing: the kiro-cli judges spend credits (a paid start would stop)');
+    return planPass({ set, probe, judges, letters, budgetUsd, perCallUsd, usdJudges }).fits && !panelProblems(panelStatus(judges)).length ? 0 : 1;
   }
-  const { makeOpencodeCaller, cacheSalt, checkJudges } = require('../../plugins/opencode/judge.js');
+  if (creditsMissing) { io.error('--budget-credits is required: the kiro-cli judges spend credits; nothing run'); return 64; }
   const { withCache } = require('../../judge/model.js');
-  const oc = require('../../plugins/opencode/harness.js');
-  const { makeExportedCredentials } = require('../../runner/lib/aws-creds.js');
   const { openLedger } = require('../../runner/lib/credit-ledger.js');
-  checkJudges(judges);
   const workDir = path.join(set, 'judge', `${probe}${letters ? '-added' : ''}`);
   fs.mkdirSync(path.join(workDir, 'cache'), { recursive: true });
-  const scratchRoot = process.env.KIROCREW_SCRATCH || os.tmpdir();
-  const credentials = makeExportedCredentials({ profile: flag('aws-profile', process.env.AWS_PROFILE || 'default'), log: (m) => io.error(`[creds] ${m}`) });
-  const base = makeOpencodeCaller({ bin: oc.resolveOpencode({ cacheDir: scratchRoot }).bin, credentials, awsProfile: 'bench', region: flag('region', 'us-east-1'), timeoutMs: Number(flag('timeout-ms', '300000')), scratchRoot, rawDir: path.join(workDir, 'raw'), maxAuthFailures: 2 });
+  const routed = route && route.some((r) => r.backend !== 'opencode');
+  const base = (routed ? routedCaller : opencodeCaller)({ judges, route, workDir, flag, io, budgetUsd, creditsCap });
   const ledger = openLedger({ dir: workDir, budget: budgetUsd, budgetUnit: 'usd' });
-  const caller = withCache(base, path.join(workDir, 'cache'), { salt: cacheSalt });
+  const caller = withCache(base, path.join(workDir, 'cache'), { salt: base.cacheSalt });
   const result = await runPass({ set, probe, judges, letters, caller, ledger, perCallUsd, loadMax: Number(flag('load-max', '4')), smoke: has('smoke'), callerStop: () => (base.stopReason && base.stopReason()), log: io.error });
   io.error(result.stopped ? `STOPPED: ${result.stopped}` : 'done');
   return 0;

@@ -7,7 +7,9 @@
 #   ARM_FROM=<main sha> bash run-rerun-v5.sh lite|standard|full --plan          free: runs, forecast against the cap, hard limits, time,
 #                                                                              the arm and pins, and every reason a paid start would refuse
 #   ARM_FROM=<main sha> bash run-rerun-v5.sh lite|standard|full --prepare-only  free: one bench call a gate that installs both arms; no agent
-#   ARM_FROM=<main sha> CAP=<credits> [JUDGE_CAP=<USD>] bash run-rerun-v5.sh lite|standard|full
+#   ARM_FROM=<main sha> CAP=<credits> [JUDGE_CAP=<USD>] [JUDGE_CAP_CREDITS=<credits>] bash run-rerun-v5.sh lite|standard|full
+#                                         (JUDGE_CAP_CREDITS is needed when PANEL has a kiro-cli judge, e.g. PANEL=gpt-5.6-luna,amazon-ergo,grok-4.7:
+#                                         the judge step then runs `bench judge --judge-backend panel`, each judge on the backend calibrated-panel.json names)
 #                                         PAID: detaches (setsid nohup) and logs to $LOG; --foreground runs it in this terminal
 # MODE:
 #   lite      the LITE tasks the current gate lets run (run-lite-konductor-v2.sh's list; a reduced LITE is refused, D-334), 3 reps
@@ -379,15 +381,22 @@ fixes_why() {
 }
 # panel_why: empty when PANEL (env, default in run-v4-followups.sh) is one to three judges (fewer than three: the rest is "second
 # judge pending", see the ergo mode), one family each, none Claude (the agent's
-# family), and none parked in judge-models.json (the judge step runs on opencode only).
+# family), and none parked in judge-models.json unless its backend in calibrated-panel.json is kiro (the judge step routes each judge, see judge_one_panel).
 panel_why() {
   local n j
   case ",$PANEL," in *claude*) echo "the judge panel $PANEL has a Claude judge (the agent's family)" ;; esac
   n=$(echo "$PANEL" | tr ',' '\n' | wc -l)
   { [ "$n" -le 3 ] && [ "$(echo "$PANEL" | tr ',' '\n' | sed 's/-.*//' | sort -u | wc -l)" = "$n" ]; } || echo "the judge panel $PANEL is not one to three families"
   for j in ${PANEL//,/ }; do
-    [ "$(node -p "Boolean((require('$R/bench/plugins/opencode/judge-models.json')['$j'] || {}).disabled)")" = false ] || echo "$j is parked on opencode (bench/plugins/opencode/judge-models.json); the judge step runs on opencode only"
+    [ "$(node "$PCLI" backends "$j" 2> /dev/null)" != kiro ] || continue   # a kiro-cli judge is not on opencode, so its parking there does not matter
+    [ "$(node -p "Boolean((require('$R/bench/plugins/opencode/judge-models.json')['$j'] || {}).disabled)")" = false ] || echo "$j is parked on opencode (bench/plugins/opencode/judge-models.json) and has no other backend in calibrated-panel.json"
   done
+}
+
+# panel_cap_why: empty unless the PANEL has a kiro-cli judge and JUDGE_CAP_CREDITS (its credit cap, beside JUDGE_CAP in USD) is not set.
+panel_cap_why() {
+  [ -n "$PANEL" ] && [ "$(panel_backends)" != opencode ] && [ -z "${JUDGE_CAP_CREDITS:-}" ] && echo "no judge credit cap approved: the panel $PANEL has a kiro-cli judge; set JUDGE_CAP_CREDITS (credits) beside JUDGE_CAP (USD)"
+  return 0
 }
 
 # panel_text: "panel A,B,C" or, while a seat is pending (PANEL_STOP), why there is none and which steps stop at need_panel (D-425).
@@ -409,6 +418,7 @@ refusals() {
   if [ -n "$CAP" ]; then exp=$(expected_total "$MODE_ARG"); node -e "process.exit($CAP >= $exp ? 0 : 1)" || echo "CAP $CAP is under the expected $exp credits: the mode would stop part way"; fi
   if [ "$MODE_ARG" = full ]; then
     [ -n "$JUDGE_CAP" ] || echo "no judge cap approved: set JUDGE_CAP (USD)"
+    why=$(panel_cap_why); [ -z "$why" ] || echo "$why"
     [ "$GIT_CHECK" = 0 ] || git -C "$R" merge-base --is-ancestor "$BLIND_FIX" HEAD 2> /dev/null || echo "$R does not hold the blind-bundle fix D-324 ($BLIND_FIX)"
     [ "$HOST_CHECK" = 0 ] || aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1 || echo "AWS profile $PROFILE (judges) is missing or expired (run mwinit)"
     why=$(panel_why); [ -z "$why" ] || echo "$why"
@@ -458,6 +468,10 @@ rerun_plan_mode() {
   echo "forecast against the cap: expected $exp, high $high, every run at its hard limit $ceil credits; CAP ${CAP:-not set} (the runs stop at it)"
   if [ "$MODE_ARG" = full ]; then
     echo "judges (after both runs): $(panel_text), $runs runs, USD $(calc "$runs * 0.0204") mean to $(calc "$runs * 0.0297") at p90; proposed JUDGE_CAP USD $(node -p "Math.ceil($runs * 0.0297 * 1.3)"); JUDGE_CAP ${JUDGE_CAP:-not set}"
+    if [ -n "$PANEL" ] && [ "$(panel_backends)" != opencode ]; then
+      echo "judge routing (bench judge --judge-backend panel; USD cap JUDGE_CAP for the opencode judges, credit cap JUDGE_CAP_CREDITS ${JUDGE_CAP_CREDITS:-not set} for the kiro-cli ones, pinned kiro-cli):"
+      node "$PCLI" route "$PANEL"
+    fi
     [ "$(echo "$PANEL" | tr ',' '\n' | wc -l)" -ge 2 ] || echo "second judge pending: the panel is $PANEL alone; Ergo judges the same stored runs later with run-rerun-v5.sh ergo under its own credit cap (owner approval pending)"
     echo "paid order: lite, standard, judge lite, judge standard, reports (each resumes where it stopped)"
   fi
@@ -518,6 +532,7 @@ run_mode() {
   main_arm
   if [ "$MODE_ARG" = full ]; then
     [ -n "$JUDGE_CAP" ] || stop "no judge cap approved: set JUDGE_CAP (USD); nothing started"
+    why=$(panel_cap_why); [ -z "$why" ] || stop "$why; nothing started"
     why=$(panel_why); [ -z "$why" ] || stop "$why"
   fi
   exp=$(expected_total "$MODE_ARG")
@@ -585,6 +600,7 @@ case "$MODE" in
   paid)
     [ -n "$CAP" ] || { echo "STOP: no cap approved: set CAP (see --plan for the proposed cap); nothing started"; exit 1; }
     [ "$MODE_ARG" != full ] || [ -n "$JUDGE_CAP" ] || { echo "STOP: no judge cap approved: set JUDGE_CAP (USD); nothing started"; exit 1; }
+    [ "$MODE_ARG" != full ] || [ -z "$(panel_cap_why)" ] || { echo "STOP: $(panel_cap_why); nothing started"; exit 1; }
     mkdir -p "$S"
     FU_CHILD=1 setsid nohup bash "$0" "$MODE_ARG" --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "$MODE_ARG started (pid $!). Watch: tail -f $LOG" ;;
