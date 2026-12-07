@@ -81,6 +81,11 @@ reference.
 - `delegation-protocol` skill: a delegation brief other than a reviewer's names the files the
   specialist must read and the facts the orchestrator already found (paths, line numbers, numbers),
   so the specialist does not search again. The brief still quotes the user's request in full.
+- The three skills konductor loaded most text from in bench runs keep only their rules in
+  `SKILL.md`. `code-review` moves its PR steps (create, review, answer feedback) to
+  `references/pr-workflow.md`, `delegation-protocol` moves its agent and SOP tables to
+  `references/agent-registry.md`, and `user-story-writing` moves its two worked epics to
+  `references/examples.md`. Each `SKILL.md` says when to read its reference file.
 - Core rules: read a large file you do not edit by the lines you need, and do not print whole data
   files (CSV, JSON, logs). A file you edit is still read whole first.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
