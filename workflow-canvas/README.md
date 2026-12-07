@@ -1233,10 +1233,11 @@ draws the floor of the one that is opened.
   page will not show a Stop run for a run it cannot say is going.
 - If the server answers 409 `already_running`, as it does when a run from
   another tab is going, the page follows the run named in that answer instead
-  of starting one, and the inputs typed are not used for it. The API gives no
-  call that returns a run's inputs, so the page cannot show the goal of a run
-  it did not start; a line above the floor says so, and the boxes come back
-  with the typed values or defaults once that run has ended.
+  of starting one, and the inputs typed are not used for it. A line above the
+  floor gives that run's goal once the list of past runs names it, says when
+  the server cut it, and says its params are not known, since no call gives
+  them back. The boxes come back with the typed values or defaults once that
+  run has ended.
 - Resume works after a reload, though the launch code works once: the page
   resumes from the session it kept (see above). The page keeps the id of the
   latest run in the storage of the browser tab (`sessionStorage`; the id is no
