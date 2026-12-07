@@ -1,23 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * The call of the API that a run needs, already tied to a session. The
- * page depends on this port; `workflow/load-workflow.ts` builds the adapter.
- * The call rejects when its signal aborts, and gives up on its own when the
- * server does not answer, so the caller never waits for ever. The events of
- * a run that was started come in through `ReadEvents` in `run-client/`.
+ * A run was asked for while another is active; `runId` is the active one.
+ * `startRun` of `createNextPorts` rejects with it, so the caller can follow
+ * that run.
  */
-export interface RunPort {
-  /**
-   * Starts a run with the goal and resolves to its id. When a run is already
-   * active it rejects with `RunAlreadyActive`, so the caller can follow that run.
-   * When it cannot tell whether the run started it rejects with `RunStartUnsure`,
-   * and when the workflow must be trusted first, with `RunNeedsTrust`.
-   */
-  start(goal: string, signal: AbortSignal): Promise<string>;
-}
-
-/** A run was asked for while another is active; `runId` is the active one. */
 export class RunAlreadyActive extends Error {
   readonly runId: string;
 
@@ -31,6 +18,7 @@ export class RunAlreadyActive extends Error {
 /**
  * A start whose outcome is not known: the server did not answer, or accepted
  * the run in a reply that could not be read. The run may be going.
+ * `startRun` of `createNextPorts` rejects with it.
  */
 export class RunStartUnsure extends Error {
   constructor(message: string) {
@@ -40,9 +28,10 @@ export class RunStartUnsure extends Error {
 }
 
 /**
- * The workflow is not trusted, so the run did not start. `fix` is the
- * sentence that names the command that trusts it, which the person runs in a
- * terminal: the page never grants trust.
+ * The workflow is not trusted, so the run did not start; `startRun` of
+ * `createNextPorts` rejects with it. `fix` is the sentence that names the
+ * command that trusts it, which the person runs in a terminal: the page never
+ * grants trust.
  */
 export class RunNeedsTrust extends Error {
   readonly fix: string;

@@ -6,7 +6,7 @@
  * through its ports.
  * @module
  */
-export { agentChoices, KNOWN_AGENTS, type KnownAgent } from './agents';
+export { KNOWN_AGENTS, type KnownAgent } from './agents';
 export {
   canAddStage,
   canRemoveStage,

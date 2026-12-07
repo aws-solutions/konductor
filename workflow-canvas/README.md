@@ -643,9 +643,8 @@ modules, the graph core and the wire types.
 
 The rest wraps the core, so the rules can be tested without a browser:
 
-- `api/`: `WorkflowApi` is the port with the calls the page makes (open a
-  session, load, save and check the workflow, start a run, read a run);
-  `createHttpApi` is its
+- `api/`: `WorkflowApi` is the port with the calls that open a session and
+  load, save and check the workflow; `createHttpApi` is its
   adapter over `fetch`. It ignores fields it does not know, refuses a reply
   that breaks the contract, and turns a failed call into an `ApiError` with a
   message fit to show.
@@ -1361,9 +1360,9 @@ The code follows the ports-and-adapters split of the graph:
   run as the events build it (`run-follow.ts`), how far it has got
   (`run-progress.ts`), the detail and console of a stage, the past runs, the
   sentences of the reasons of a blocked stage, the goal rules and the command
-  of a `trust_required` answer. Their ports are `RunPort` (start a run),
-  `ReadEvents` (read its events) and `Scheduler` (wait for some
-  milliseconds), so a test moves time by hand and nothing sleeps. Two tests
+  of a `trust_required` answer. Their ports are `ReadEvents` (read the
+  events of a run) and `Scheduler` (wait for some milliseconds), so a test
+  moves time by hand and nothing sleeps. Two tests
   (`test-support/execution-purity.test.ts` and `run-client-purity.test.ts`)
   fail if they import anything but their own modules, the graph core and the
   wire types, or read a clock, randomness, the environment or the network.

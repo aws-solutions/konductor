@@ -17,8 +17,6 @@ function apiWith(
     getWorkflow,
     saveWorkflow: vi.fn(),
     checkWorkflow: vi.fn(),
-    startRun: vi.fn(),
-    getRun: vi.fn(),
   };
 }
 

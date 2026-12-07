@@ -8,8 +8,6 @@ import {
   errorMessageOf,
   errorRunIdOf,
   parseCheckResult,
-  parseRunStarted,
-  parseRunStatus,
   parseSaveResult,
   parseSession,
   parseWorkflowDocument,
@@ -19,10 +17,6 @@ type Fetch = typeof fetch;
 
 const UNREACHABLE =
   'The server did not answer. Check that it is still running.';
-
-const ACCEPTED_STATUS = 202;
-const RUN_ACCEPTED_UNREADABLE =
-  'The server accepted the run, but its reply could not be read. The run may have started.';
 
 /** How long a call may take before the page gives up on it. */
 export const REQUEST_TIMEOUT_MS = 15_000;
@@ -113,16 +107,6 @@ async function send(
   );
 }
 
-// The server accepted the run, so a reply that cannot be read does not mean
-// that the run did not start.
-function acceptedRunId(body: unknown): string {
-  try {
-    return parseRunStarted(body);
-  } catch {
-    throw new ApiError(RUN_ACCEPTED_UNREADABLE, ACCEPTED_STATUS);
-  }
-}
-
 function bearer(token: string): Record<string, string> {
   return { Authorization: `Bearer ${token}` };
 }
@@ -143,8 +127,8 @@ export function createHttpApi(
   timeoutMs = REQUEST_TIMEOUT_MS,
   launchTimeoutMs = LAUNCH_CODE_TIMEOUT_MS,
 ): WorkflowApi {
-  const call = (path: string, init: RequestInit, signal?: AbortSignal) =>
-    send(fetchFn, timeoutMs, path, init, signal);
+  const call = (path: string, init: RequestInit) =>
+    send(fetchFn, timeoutMs, path, init);
   return {
     async createSession(code, signal) {
       try {
@@ -196,29 +180,6 @@ export function createHttpApi(
         }),
       });
       return parseCheckResult(body);
-    },
-    async startRun(token, goal, signal, name) {
-      const body = await call(
-        '/api/run',
-        {
-          method: 'POST',
-          headers: { ...bearer(token), 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...(name === undefined ? {} : { name }),
-            params: { goal },
-          }),
-        },
-        signal,
-      );
-      return acceptedRunId(body);
-    },
-    async getRun(token, runId, signal) {
-      const body = await call(
-        `/api/runs/${encodeURIComponent(runId)}`,
-        { headers: bearer(token) },
-        signal,
-      );
-      return parseRunStatus(body);
     },
   };
 }
