@@ -13,6 +13,7 @@ const { runUnitStage, cmdUnitStage } = require('../../cap/unitstage.js');
 const { unitManifest } = require('../../cap/units.js');
 const { compareUnitRecords, renderComparison, pieceTasks } = require('../../cap/unitcompare.js');
 const { readUnitRecord } = require('../../cap/unitrecord.js');
+const { spawnSync } = require('node:child_process');
 
 const spec = (name, extra = {}) => JSON.stringify({ name, config: { description: `${name} desc`, systemPrompt: `You are ${name}.` },
   dependencies: { skills: { skillNames: [] }, agentSops: { agentSopNames: [] }, context: { contextNames: extra.contexts ?? [] }, subagents: { agentNames: extra.subagents ?? [] } } });
@@ -135,6 +136,22 @@ test('cap unit-stage --whole F --trim G prints the comparison and writes it besi
     assert.equal(fs.readFileSync(out, 'utf8').includes('trim "risks" against the whole file'), true);
     assert.throws(() => cmdUnitStage({ whole: whole.file, baselines: r.baselines }), /--whole and --trim go together/);
   } finally { console.log = log; r.cleanup(); }
+});
+
+test('the real bench.js accepts --whole, --trim and --repeat (their flags are registered)', () => {
+  const r = rig();
+  try {
+    const bench = path.join(__dirname, '..', 'bench.js');
+    const run = (...a) => spawnSync(process.execPath, [bench, 'cap', 'unit-stage', '--kind', 'context', '--unit', 'k-rules', '--repo-root', r.repo, '--baselines', r.baselines, '--out', path.join(r.root, 'out'), ...a], { encoding: 'utf8' });
+    const whole = run('--run', 'stub-cli', '--depth', 'quick');
+    const trim = run('--run', 'stub-cli', '--depth', 'quick', '--drop-piece', 'risks', '--repeat', '2');
+    assert.equal(whole.status, 0, whole.stderr);
+    assert.equal(trim.status, 0, trim.stderr);
+    const dir = path.join(r.root, 'out', 'stub-cli', 'stage-4');
+    const cmp = spawnSync(process.execPath, [bench, 'cap', 'unit-stage', '--whole', path.join(dir, 'context-k-rules.json'), '--trim', path.join(dir, 'context-k-rules--drop-risks--r2.json'), '--baselines', r.baselines], { encoding: 'utf8' });
+    assert.equal(cmp.status, 0, cmp.stderr);
+    assert.match(cmp.stdout, /trim "risks" against the whole file/);
+  } finally { r.cleanup(); }
 });
 
 test('--repeat K must be a whole number of 1 or more, and a repeat record has its own file and names its repeat', () => {

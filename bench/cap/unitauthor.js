@@ -25,6 +25,7 @@ const { unitManifest, UNIT_BASELINES_DIR, PAID_FRAME } = require('./units.js');
 const { WORST_PER_CALL, ledgerSpent, expectedCredits, reserveSettleFit, assertOutsideHome, paidJson, jsonOf } = require('./paidcall.js');
 const { readJsonFile } = require('./checkedjson.js');
 const { readJsonl } = require('../core/spend.js');
+const { addPieces } = require('./unitpieces.js');
 const { commitOf, baselineProblems } = require('./unitstage.js');
 const { BENCH_DIR } = require('../runner/lib/tasks.js');
 const { familyOf } = require('../judge/family.js');
@@ -459,6 +460,14 @@ function cmdUnitAuthor(opts) {
       return;
     }
     console.log(`froze ${out}: ${freezeDraft({ kind, name, repo, draftFile, out, signedOffBy: by })} tasks, signed off by ${by.trim()}`);
+    return;
+  }
+  if (opts['add-pieces']) {
+    // D-420, free: a signed baseline gets `piece` on its tasks as a new unsigned draft; the signed file is not touched.
+    if (!val(opts.from)) throw new Error('--add-pieces needs --from BASELINE, the signed baseline whose tasks get a piece');
+    const briefsFile = path.resolve(val(opts.briefs) ?? path.join(dir, 'briefs-pieces.json'));
+    const r = addPieces({ kind, name, repo, fromFile: path.resolve(val(opts.from)), briefsFile, out });
+    console.log(`wrote ${r.file}: ${r.tasks} tasks, ${r.mapped} with a piece, version ${r.version}, sha256 ${r.sha256}\nthe signed ${path.resolve(val(opts.from))} is not changed. A person reads it, then: node bench/runner/bench.js cap unit-author --kind ${kind} --unit ${name} --out ${out} --sign-off NAME`);
     return;
   }
   if (!val(opts.work)) throw new Error('--work DIR is required (outside the home folder; the steps are saved there, so a rerun resumes)');
