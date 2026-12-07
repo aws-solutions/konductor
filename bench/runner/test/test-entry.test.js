@@ -56,6 +56,19 @@ test('no arm Python: node and Python tests run, the Python ones as TAP lines, ex
   assert.match(r.stdout, /^# arm skips 0$/m);
 });
 
+test('BENCH_CI=1 leaves out the test files bench/ci-skip.txt lists and says so; without BENCH_CI the list is ignored', (t) => {
+  const { root } = fakeRepo(t, { nodeBody: NODE_OK, pyBody: PY_OK });
+  fs.writeFileSync(path.join(root, 'bench/ci-skip.txt'), '# a comment\n\nbench/skilleval/test/b.test.js  # needs the host docker\n');
+  const ci = run(root, { BENCH_CI: '1' });
+  assert.equal(ci.status, 0, ci.stdout + ci.stderr);
+  assert.match(ci.stdout, /^# CI: 1 test file\(s\) skipped, listed in bench\/ci-skip\.txt$/m);
+  assert.match(ci.stdout, /^ok \d+ - a$/m);
+  assert.doesNotMatch(ci.stdout, /^ok \d+ - b$/m);
+  const plain = run(root);
+  assert.match(plain.stdout, /^ok \d+ - b$/m);
+  assert.doesNotMatch(plain.stdout, /# CI:/);
+});
+
 test('the skip trap: an arm Python is present and a node arm test skips, so the run fails', (t) => {
   const { root, armPy } = fakeRepo(t, { nodeBody: "test('arm', { skip: 'no Python with mujoco and cedarpy' }, () => {});", pyBody: PY_OK });
   const r = run(root, { BENCH_ARM_PYTHON: armPy });

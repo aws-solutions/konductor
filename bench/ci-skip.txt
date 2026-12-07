@@ -1,0 +1,6 @@
+# Node test files that bench/scripts/test.sh leaves out when BENCH_CI=1 (the GitHub Actions workflow
+# .github/workflows/bench-tests.yml sets it). One path from the repo root per line; give the reason after '#'.
+# A file belongs here only when it needs the owner's host (a real docker, the pinned kiro-cli, the arm venv, user
+# namespaces) AND does not skip itself there. Tests that skip themselves (the arm tests without mujoco and cedarpy,
+# the Strands tests, the unshare tests where namespaces are blocked) stay out of this list. See bench/docs/ci.md.
+# Not the same list as bench/runner/test/needs-corpus.txt: that one is for the harness-only run without the corpus.

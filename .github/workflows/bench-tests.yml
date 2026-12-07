@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Bench tests: runs bench/scripts/test.sh (the node tests of bench/runner, bench/skilleval and bench/agenteval, then the
+# Python unittest files of bench/physical) on pushes and pull requests that touch bench/** on feat/bench-pilot-nk (B-021).
+# It is a separate file from plant-release-guard.yml on purpose: the guard runs for every branch, and this one is for the
+# bench branch only, so nothing here changes how the main branch's own code is checked.
+#
+# Free: no model call, no secret, a read-only token. Triggers on `pull_request`, NOT `pull_request_target`, as in
+# validate-pr.yml: the job runs PR-head code, so it must never get a write token or a secret.
+#
+# What CI does not run (bench/docs/ci.md): the arm tests (no mujoco or cedarpy venv), the Strands tests, the tests that
+# need user namespaces where the runner blocks them, the live plant-wave case (private counted set) and the files
+# bench/ci-skip.txt lists. All of them skip with a reason; BENCH_CI=1 turns the list on.
+name: Bench tests
+
+on:
+  push:
+    branches: [feat/bench-pilot-nk]
+    paths: ['bench/**', '.github/workflows/bench-tests.yml']
+  pull_request:
+    branches: [feat/bench-pilot-nk]
+    paths: ['bench/**', '.github/workflows/bench-tests.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench-tests:
+    name: Bench tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BENCH_CI: '1'
+      # Some tests commit in a scratch repo; a runner has no git identity.
+      GIT_AUTHOR_NAME: bench-ci
+      GIT_AUTHOR_EMAIL: bench-ci@example.invalid
+      GIT_COMMITTER_NAME: bench-ci
+      GIT_COMMITTER_EMAIL: bench-ci@example.invalid
+    steps:
+      - name: Checkout
+        uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3.6.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        # The version is the repo's own: package.json "engines": { "node": ">=22" }.
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: package.json
+
+      - name: Run the bench tests
+        run: bash bench/scripts/test.sh --tap

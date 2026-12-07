@@ -63,8 +63,20 @@ fi
 cd "$R"
 node_code=0
 # NODE_TEST_CONTEXT is set when this script runs under a node test; the inner run must report on its own.
+NODE_TESTS=("bench/runner/test/*.test.js" "bench/skilleval/test/*.test.js" "bench/agenteval/test/*.test.js")
+# BENCH_CI=1 (the GitHub Actions workflow bench-tests.yml): leave out the test files bench/ci-skip.txt lists, the ones
+# that need the owner's host. One path per line; '#' starts a comment (give the reason there).
+if [ "${BENCH_CI:-}" = 1 ] && [ -f bench/ci-skip.txt ]; then
+  CI_SKIP=$(sed -E 's/[[:space:]]*#.*$//; /^[[:space:]]*$/d' bench/ci-skip.txt)
+  NODE_TESTS=()
+  ci_skipped=0
+  for f in bench/runner/test/*.test.js bench/skilleval/test/*.test.js bench/agenteval/test/*.test.js; do
+    if grep -qxF "$f" <<<"$CI_SKIP"; then ci_skipped=$((ci_skipped + 1)); else NODE_TESTS+=("$f"); fi
+  done
+  echo "# CI: $ci_skipped test file(s) skipped, listed in bench/ci-skip.txt"
+fi
 env -u NODE_TEST_CONTEXT node --test --test-concurrency=1 "${REPORTER[@]}" \
-  "bench/runner/test/*.test.js" "bench/skilleval/test/*.test.js" "bench/agenteval/test/*.test.js" 2>&1 | tee "$LOGS/node.log" || node_code=$?
+  "${NODE_TESTS[@]}" 2>&1 | tee "$LOGS/node.log" || node_code=$?
 py_code=0
 "$PY" bench/scripts/unittest-tap.py bench/physical/test 2>"$LOGS/py.err" | tee "$LOGS/py.tap" || py_code=$?
 [ "$py_code" = 0 ] || cat "$LOGS/py.err" >&2

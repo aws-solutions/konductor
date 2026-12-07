@@ -78,6 +78,7 @@ its shape: each row is one measure with a 95% interval, the controls had to pass
 scored it, and the answer is **NO DATA** with the reasons. Then pick a guide above.
 
 More free steps, such as the toy plant walkthrough, are in the [15-minute quick start](docs/quickstart.md).
+The bench tests run in GitHub Actions on this branch; [what CI runs and skips](docs/ci.md).
 
 ## What you need
 
