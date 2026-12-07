@@ -10,6 +10,7 @@ const FROM_BENCH = [
   "physical/sim/__init__.py",
   "physical/sim/faults.py",
   "physical/sim/meta.py",
+  "plants/conveyor-sim/meta.json", // sim/meta.py reads it at import time
   "plants/arm-sim/meta.json",
   "plants/arm-sim/plugin.json",
 ];

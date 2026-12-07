@@ -12,7 +12,7 @@
 #
 # Env (tests and odd hosts): PLANT_VENV (python venv with mujoco, default ~/.cache/konductor-arm/venv),
 # ARM_POSE_BASELINE_FILE (use this baseline instead of running one), ARM_POSE_OUT_ROOT, ARM_POSE_WAIT_SECS,
-# ARM_POSE_POLL_SECS, CDK_CMD (default "npx --no-install cdk"), ARM_POSE_SKIP_PREP=1 (no npm install / wheel download).
+# ARM_POSE_POLL_SECS, ARM_POSE_SKIP_PAYLOAD_CHECK=1 (skip the pre-deploy payload run), CDK_CMD (default "npx --no-install cdk"), ARM_POSE_SKIP_PREP=1 (no npm install / wheel download).
 set -euo pipefail
 
 ACCOUNT=145494715079
@@ -83,6 +83,11 @@ if [ -n "${ARM_POSE_BASELINE_FILE:-}" ]; then
 else
   [ -x "$PY" ] || die "no python with mujoco at $PY (set PLANT_VENV)"
   "$PY" "$HERE/../arm_pose_fingerprint.py" --out "$OUT/baseline.json"
+fi
+
+# The upload must hold every file the fingerprint reads: run it from the built payload alone, before any deploy.
+if [ -x "$PY" ] && [ "${ARM_POSE_SKIP_PAYLOAD_CHECK:-0}" != 1 ]; then
+  npx --no-install ts-node lib/check.ts "$PY" || die "the payload cannot run the fingerprint (see above); nothing was deployed"
 fi
 
 # 2. CDK bootstrap, only when missing and only after a yes.
