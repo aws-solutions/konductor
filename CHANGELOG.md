@@ -66,6 +66,9 @@ reference.
   opens with one sentence naming everything in scope and one naming everything out of scope, marking
   anything the request and the documents it names do not say as an assumption. Its description now
   names requirements documents.
+- `delegation-protocol` skill: a delegation brief other than a reviewer's names the files the
+  specialist must read and the facts the orchestrator already found (paths, line numbers, numbers),
+  so the specialist does not search again. The brief still quotes the user's request in full.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
