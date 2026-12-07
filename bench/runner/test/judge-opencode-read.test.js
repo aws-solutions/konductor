@@ -51,6 +51,22 @@ test('a read call without OS isolation is refused before opencode starts, and th
   } finally { s.cleanup(); }
 });
 
+test('a read call finds ripgrep in opencode\'s cache, so grep and glob never download it under unshare (D-322)', async () => {
+  const s = setup({ mode: 'readall' });
+  try {
+    const rg = path.join(s.root, 'my-rg');
+    fs.writeFileSync(rg, '#!/bin/sh\necho rg-copy\n', { mode: 0o755 });
+    const seeded = await s.mk({ rgBin: rg })({ model: 'glm-5', prompt: PROMPT, readCopy: COPY });
+    assert.equal(seeded.error, undefined, seeded.error);
+    assert.equal(s.calls()[0].rgSeed, '#!/bin/sh\necho rg-copy\n');
+    // a call with no copy has no tools, so nothing is seeded; a caller with no ripgrep seeds nothing and behaves as before
+    await s.mk({ rgBin: rg })({ model: 'glm-5', prompt: PROMPT });
+    assert.equal(s.calls()[1].rgSeed, null);
+    await s.mk()({ model: 'glm-5', prompt: PROMPT, readCopy: COPY });
+    assert.equal(s.calls()[2].rgSeed, null);
+  } finally { s.cleanup(); }
+});
+
 test('a read call: the copy is the pinned folder, the agent may only read, glob and grep, and isolation hides the credentials file', async () => {
   const s = setup({ mode: 'readall' });
   try {

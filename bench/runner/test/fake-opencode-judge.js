@@ -55,6 +55,8 @@ if (cfg.dir) fs.writeFileSync(path.join(cfg.dir, 'call-' + n + '.json'), JSON.st
   credFile, credHeaders: fs.existsSync(credFile) ? fs.readFileSync(credFile, 'utf8').split('\\n').filter((l) => l.startsWith('[')) : null,
   homeEntries: fs.readdirSync(process.env.HOME).sort(),
   cwdFiles: listTree(process.cwd()),
+  // The text of the executable ripgrep opencode would find in its cache (null when none), so a test sees the seeded copy (D-322).
+  rgSeed: (() => { try { const f = path.join(process.env.XDG_CACHE_HOME, 'opencode', 'bin', 'rg'); fs.accessSync(f, fs.constants.X_OK); return fs.readFileSync(f, 'utf8'); } catch { return null; } })(),
 }));
 const sessionID = 'ses_fake_' + n;
 const out = (o) => console.log(JSON.stringify({ timestamp: Date.now(), sessionID, ...o }));

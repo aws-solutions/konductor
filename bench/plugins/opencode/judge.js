@@ -161,6 +161,19 @@ function judgeEnv({ awsProfile, home, tmpdir, region, read }) {
   return Object.assign(env, NO_COMPACTION_ENV, read ? READ_ENV : {});
 }
 
+/**
+ * Puts a copy of the ripgrep binary `rgBin` where opencode looks for its own (HOME/.cache/opencode/bin/rg), so a read call's
+ * grep and glob never unpack a download, which `tar` cannot chown to the host uid inside the user namespace (D-322).
+ * Without `rgBin` nothing is seeded.
+ */
+function seedRipgrep(home, rgBin) {
+  if (!rgBin) return;
+  const dest = path.join(home, '.cache', 'opencode', 'bin', 'rg');
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(rgBin, dest);
+  fs.chmodSync(dest, 0o755);
+}
+
 /** Makes one try's scratch root under `scratchRoot` (tracked for cleanup) with its home, working folder, tmp dir and the three file paths. */
 function makeAttemptScratch(scratchRoot) {
   const root = fs.mkdtempSync(path.join(scratchRoot, 'jdg-oc-'));
@@ -183,7 +196,7 @@ function makeAttemptScratch(scratchRoot) {
 function makeOpencodeCaller({
   bin, credsFile = null, credentials = null, awsProfile = 'bench', region = 'us-east-1', timeoutMs, version = null, sha256 = null, scratchRoot = os.tmpdir(), rawDir = null,
   maxAttempts = 6, backoffMs = 2000, maxBackoffMs = 60000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), maxAuthFailures = 3,
-  isolation = { mode: 'none' }, isolate = sdk.isolate.makeIsolation, loadGate = () => sdk.loadGate.waitForLoadFromEnv(),
+  isolation = { mode: 'none' }, isolate = sdk.isolate.makeIsolation, loadGate = () => sdk.loadGate.waitForLoadFromEnv(), rgBin = null,
 }) {
   const isolated = isolation.mode === 'unshare' || isolation.mode === 'sandbox-exec';
   const noIsolation = () => isolation.reason ?? `isolation mode ${isolation.mode}`;
@@ -220,6 +233,7 @@ function makeOpencodeCaller({
         const above = sdk.judgeReadCopy.instructionFilesAbove(cwd);
         if (above.length) return { text: '', credits: 0, latencyMs: 0, error: `the read judge view refused: an instruction file above the copy would be attached to every read (${above.join(', ')}); use a scratch root with none above it` };
         sdk.judgeReadCopy.writeCopy(cwd, readCopy.files);
+        seedRipgrep(home, rgBin);
       }
       fs.writeFileSync(path.join(home, oc.CONFIG_REL, 'opencode.json'), `${JSON.stringify(configJson(m, { region: callRegion, profile: awsProfile }, { read: Boolean(readCopy) }), null, 2)}\n`);
       if (credentials) {
@@ -361,7 +375,8 @@ function makeCaller({ timeoutMs, rawDir = null, log = () => {}, flags = {} }) {
   const cacheDir = path.resolve(flagValue(flags, 'cache') ?? path.join(os.tmpdir(), 'b-cache'));
   const resolved = oc.resolveOpencode({ cacheDir, binOverride: flagValue(flags, 'opencode-bin') });
   const isolation = judgeIsolation(flags);
-  const caller = makeOpencodeCaller({ bin: resolved.bin, version: resolved.version, sha256: resolved.sha256, credsFile, credentials, awsProfile, region, timeoutMs, rawDir, isolation });
+  const rgBin = oc.resolveRipgrep(flagValue(flags, 'rg-bin'));
+  const caller = makeOpencodeCaller({ bin: resolved.bin, version: resolved.version, sha256: resolved.sha256, credsFile, credentials, awsProfile, region, timeoutMs, rawDir, isolation, rgBin });
   log(`read view isolation: ${isolation.mode} (${isolation.reason})`);
   log(`backend: opencode ${caller.info.opencodeVersion}, ${caller.info.region}, system prompt sha256 ${caller.info.systemPromptSha256.slice(0, 12)}`);
   return caller;
