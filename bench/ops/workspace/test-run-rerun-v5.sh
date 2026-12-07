@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Stub test of run-rerun-v5.sh (modes lite, standard, full): a fake bench.js and a fake kiro-cli stand in, so no model call or spend happens.
+# Stub test of run-rerun-v5.sh (modes lite, standard, full, ergo): a fake bench.js and a fake kiro-cli stand in, so no model call or spend happens.
 # Cases: --plan writes nothing and lists the refusals; a reduced LITE is refused; the paid path runs the cells in pair order with hard
 # limits, the frozen gate and the arm, resumes with no call, stops at its cap and on a wrong kiro-cli sha; no cap refuses before it
 # detaches; a CAP under the forecast is refused; a held study lock and a busy or stopped paid queue make it wait or stop; LITE checks
@@ -65,7 +65,7 @@ run() {
     PY312=$T/py ARM_SPEC=${ARM_SPEC_T-$ARMSPEC} ARM_FROM=${ARM_FROM_T:-} GATE_LITE=${GATE_LITE_T:-$T/gate-full.json} GATE_STD=$T/gate-full.json STAGE_JS=$T/stage.js \
     HEAVY_LOCK=$T/heavy WAIT_MAX=0 WAIT_STEP=0 QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest QW_RR=$T/rr QW_RT=$T/rt DBROOT=$T/db TEST_DIRS=${TD_T:-$T/none} POLL_S=0 QWAIT_MAX=1 \
     FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_USD=${FAKE_USD:-0.5} FAKE_STAGE_BAD=${FAKE_STAGE_BAD:-} FAKE_REFUSE=${FAKE_REFUSE:-} \
-    PANEL=${PANEL_T:-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next} CAP=${CAP_T:-} JUDGE_CAP=${JUDGE_CAP_T:-} TMPDIR=$T/tmp bash "$SUT" "$@" > "$T/out" 2>&1
+    PANEL=${PANEL_T-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next} CAP=${CAP_T:-} JUDGE_CAP=${JUDGE_CAP_T:-} TMPDIR=$T/tmp bash "$SUT" "$@" > "$T/out" 2>&1
 }
 mkdir -p "$T/tmp"
 # PANEL defaults to a stub three-judge list here: the script's own default is the calibrated panel of judge/calibrated-panel.json (D-354),
@@ -196,6 +196,84 @@ fresh; PANEL_T=gpt-5.6-luna run full --plan; grep -q 'second judge pending' "$T/
 fresh; PANEL_T=gpt-5.6-luna CAP_T=2000 JUDGE_CAP_T=20 run full --foreground || fail "luna-alone full exit"
 [ -s "$T/S/rerun/report-lite/SECOND-JUDGE-PENDING.txt" ] || fail "no second-judge-pending note in the report folder"
 fresh; PANEL_T=gpt-5.6-luna,amazon-ergo run full --plan; grep -q 'amazon-ergo is parked on opencode' "$T/out" || fail "PANEL with a parked judge not refused"
+ok
+# 12c. PANEL unset (D-425): the calibrated panel of judge/calibrated-panel.json shows with the pending seat and the steps that stop, in the plan and in the refusals
+fresh; PANEL_T= JUDGE_CAP_T=20 run full --plan || fail "PANEL unset: exit"
+grep -q 'judges (after both runs): no three-judge panel yet' "$T/out" && grep -q 'gpt-5.6-luna, amazon-ergo' "$T/out" && grep -q 'grok-4.7 on kiro-cli' "$T/out" && grep -q 'judge lite, judge standard' "$T/out" && ! grep -q 'panel , ' "$T/out" || fail "PANEL unset: plan names no panel or reason"
+grep -q '  - the judge steps would stop: no three-judge panel' "$T/out" || fail "PANEL unset: not under the refusals"
+ok
+# 14. ergo mode (D-425; the stub test of the former run-ergo-rejudge.sh): a fake bench.js, seeder and kiro-cli, no model call. --plan prices the runs and lists
+#     what it cannot see (no cap, wrong kiro-cli sha); a paid start with no cap or a wrong sha starts nothing; the paid path judges each run once with amazon-ergo on
+#     the kiro backend into OUT and leaves the study's own runs and judge folders unchanged; a rerun makes no call; the cap check reserves 11 credits a call (the highest
+#     measured Ergo call 5.11, twice, for one re-ask) and settles each call to its real credits in an append-only spend.log, so the job stops before a call whose
+#     reserve could pass the cap; a call dearer than its reserve, a failed call and a re-asked call (two ledger rows) are settled too.
+E=$T/ergo; ECALLS=$E/calls
+mkdir -p "$E/R/bench/suites"; echo '{"extraTasks":["tasks-a"]}' > "$E/R/bench/suites/pack.json"
+cat > "$E/bench.js" <<'EOF'
+const fs = require('fs'); const path = require('path');
+const [cmd, ...rest] = process.argv.slice(2);
+const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
+fs.appendFileSync(process.env.CALLS, `${cmd} out=${opt('out')} judges=${opt('judges')} backend=${opt('judge-backend')} budget=${opt('budget-credits')} judgedir=${fs.existsSync(path.join(opt('run'), 'judge'))} small=${rest.includes('--allow-small-panel')}\n`);
+if (cmd === 'report') process.exit(0);
+const d = path.join(opt('run'), 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
+for (let i = 0; i < Number(process.env.FAKE_ROWS || 1); i++) fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), JSON.stringify({ kind: 'judge', unit: 'credits', judge: 'amazon-ergo', credits: Number(process.env.FAKE_CREDITS || 2) }) + '\n');
+if (process.env.FAKE_LUNA_LIVE) fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), JSON.stringify({ kind: 'judge', unit: 'credits', judge: 'gpt-5.6-luna', credits: 1, cached: false }) + '\n');
+if (process.env.FAKE_FAIL) process.exit(1);
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$E/kiro"; chmod +x "$E/kiro"
+echo "process.stdout.write('1 seeded, 0 there already\\n'); require('fs').appendFileSync(process.env.CALLS, 'seed ' + process.argv.slice(2).join(' ') + '\\n');" > "$E/seed.js"
+EKSHA=$(sha256sum "$E/kiro" | cut -d' ' -f1)
+efresh() {
+  rm -rf "$E/study" "$E/study-ergo"; : > "$ECALLS"
+  for rel in b1/t1/vanilla/r1 b1/t1/arm/r1 b2/t2/vanilla/r1; do
+    mkdir -p "$E/study/$rel/judge"; : > "$E/study/$rel.done"; echo x > "$E/study/$rel/result.json"; echo luna > "$E/study/$rel/judge/keep.txt"
+  done
+}
+erun() { STUDY=$E/study R=$E/R BENCH_JS=$E/bench.js KBIN=${KBIN_T:-$E/kiro} KBIN_PIN=$EKSHA SEED_JS=$E/seed.js ERGO_CAP=${CAP_T:-} CALLS=$ECALLS FAKE_CREDITS=${FAKE_T:-2} FAKE_ROWS=${ROWS_T:-1} FAKE_FAIL=${FAIL_T:-} FAKE_LUNA_LIVE=${LUNA_LIVE_T:-} bash "$SUT" ergo "$@" > "$T/out" 2>&1; }
+ecalls() { grep -c "^$1 " "$ECALLS"; }
+# 14a. --plan: 3 runs, expected 9.6 credits (3.2 a run), high 17.7, low 2.82; no cap and no wrong sha; writes nothing
+efresh; erun --plan || fail "ergo plan exit"
+grep -q '3 finished runs, 0 judged, 3 to judge' "$T/out" && grep -q 'price: expected 9.6 credits' "$T/out" && grep -q 'high 17.7' "$T/out" && grep -q 'low 2.82' "$T/out" && grep -q 'reserved at 11' "$T/out" && grep -q 'no Ergo cap approved' "$T/out" || fail "ergo plan text"
+CAP_T=100 erun --plan; grep -q 'covers about 31 runs at the expected price and 16 at the high price' "$T/out" || fail "ergo plan coverage"
+[ ! -e "$E/study-ergo" ] && [ ! -s "$ECALLS" ] || fail "ergo plan wrote or called"
+ok
+# 14b. a paid start with no cap, or a kiro-cli of another sha, starts nothing
+efresh; erun --foreground; grep -q 'STOP: no Ergo cap' "$T/out" && [ ! -s "$ECALLS" ] || fail "ergo: no cap started"
+efresh; CAP_T=100 KBIN_T=/nonexistent erun --foreground; grep -q 'not the pinned kiro-cli' "$T/out" && [ ! -s "$ECALLS" ] || fail "ergo: wrong sha started"
+ok
+# 14c. paid: one ergo call a run on the kiro backend, results under OUT, the study untouched; the study's own judge folder is not copied in
+efresh; CAP_T=100 erun --foreground || fail "ergo paid exit: $(tail -3 "$T/out")"
+[ "$(ecalls judge)" = 3 ] && [ "$(grep -c '^seed .* gpt-5.6-luna$' "$ECALLS")" = 3 ] && ! grep '^judge ' "$ECALLS" | grep -q 'small=false' && ! grep '^judge ' "$ECALLS" | grep -qv 'judges=gpt-5.6-luna,amazon-ergo backend=kiro' && ! grep '^judge ' "$ECALLS" | grep -q 'judgedir=false' || fail "ergo calls"
+[ -s "$E/study-ergo/judged/b1/t1/arm/r1/judge/quality-pack/credit-ledger.jsonl" ] && [ -e "$E/study-ergo/judged/b2/t2/vanilla/r1/.ergo-judged" ] || fail "ergo results not kept"
+[ "$(cat "$E/study/b1/t1/arm/r1/judge/keep.txt")" = luna ] && [ ! -e "$E/study/b2/t2/vanilla/r1/judge/quality-pack" ] && [ "$(cat "$E/study-ergo/judged/b2/t2/vanilla/r1/judge/keep.txt")" = luna ] || fail "ergo: the study was written, or luna's judge folder is not in the merged copy"
+[ ! -e "$E/study-ergo/work/run" ] || fail "ergo work copy left behind"
+[ "$(grep -c '^reserve ' "$E/study-ergo/spend.log")" = 3 ] && [ "$(grep -c '^settle .* 2$' "$E/study-ergo/spend.log")" = 3 ] || fail "ergo spend.log: $(cat "$E/study-ergo/spend.log")"
+ok
+# 14d. --report: stops before any copy exists; after judging it runs the bench report over the merged copies (no judge call)
+efresh; erun --report; grep -q 'no merged copy' "$T/out" || fail "ergo report before judging"
+CAP_T=100 erun --foreground; : > "$ECALLS"; erun --report || fail "ergo report exit: $(tail -2 "$T/out")"
+[ "$(ecalls report)" = 1 ] && grep '^report ' "$ECALLS" | grep -q 'study-ergo/report/kiro' && ! grep -q '^judge ' "$ECALLS" || fail "ergo report call"
+ok
+# 14e. a rerun makes no call; the plan shows 3 judged, 0 to judge
+: > "$ECALLS"; CAP_T=100 erun --foreground || fail "ergo rerun exit"
+[ ! -s "$ECALLS" ] || fail "ergo rerun called"
+erun --plan; grep -q '3 judged, 0 to judge' "$T/out" || fail "ergo plan after judging"
+ok
+# 14f. luna must come from the cache: a live luna call (the seeding missed) stops the job after that run
+efresh; CAP_T=100 LUNA_LIVE_T=1 erun --foreground; grep -q 'luna was called live' "$T/out" && [ "$(ecalls judge)" = 1 ] || fail "ergo: live luna call not stopped"
+ok
+# 14g. cap: before a call, settled spend plus the 11 reserve must fit the cap (2 credits a run here): cap 12 allows one run, cap 15 three
+efresh; CAP_T=12 erun --foreground
+[ "$(ecalls judge)" = 1 ] && grep -q 'STOP: cap: 2 of 12' "$T/out" || fail "ergo cap did not hold: $(ecalls judge) calls"
+efresh; CAP_T=15 erun --foreground; [ "$(ecalls judge)" = 3 ] || fail "ergo cap 15 stopped early"
+ok
+# 14h. a call dearer than its reserve is settled at its real credits and stops the job; a re-asked call (two rows) settles as their sum;
+#      a failed judge call is settled too; the log is only appended to
+efresh; CAP_T=500 FAKE_T=12 erun --foreground
+[ "$(ecalls judge)" = 1 ] && grep -q 'more than its reserve' "$T/out" && grep -q '^settle .* 12$' "$E/study-ergo/spend.log" || fail "ergo dear call: $(cat "$E/study-ergo/spend.log")"
+efresh; CAP_T=500 ROWS_T=2 erun --foreground; grep -q '^settle .* 4$' "$E/study-ergo/spend.log" || fail "ergo re-asked call not summed"
+efresh; CAP_T=500 FAIL_T=1 erun --foreground; grep -q 'judge exit 1' "$T/out" && grep -q '^settle .* 2$' "$E/study-ergo/spend.log" || fail "ergo failed call not settled"
+CAP_T=500 erun --foreground; [ "$(grep -c '^reserve ' "$E/study-ergo/spend.log")" -ge 2 ] || fail "ergo log"
 ok
 # 13. no temp file is left behind (the gates made in subshells included)
 [ -z "$(ls -A "$T/tmp")" ] || fail "temp files left: $(ls "$T/tmp" | head -3)"
