@@ -524,35 +524,16 @@ async function judgeCall({
   baseEnv = process.env,
 }) {
   const model = modelArg(modelId, reasoningEffort);
-  if (!ledger || typeof ledger.reserve !== 'function')
-    throw new TypeError('judgeCall: ledger is required (createLedger)');
-  if (!config || !config.estimate_usd_per_call)
-    throw new TypeError('judgeCall: config is required (loadConfig)');
-  if (!CALL_KINDS.includes(callKind))
-    throw new TypeError(
-      `judgeCall: callKind must be one of ${CALL_KINDS.join(', ')}, got ${JSON.stringify(callKind)}`,
-    );
-  if (typeof prompt !== 'string' || !prompt.trim())
-    throw new TypeError('judgeCall: prompt must be a non-empty string');
-  if (Buffer.byteLength(prompt, 'utf8') > MAX_PROMPT_BYTES)
-    throw new RangeError(
-      `refusing to run: the judge prompt is ${Buffer.byteLength(prompt, 'utf8')} bytes, above the ${MAX_PROMPT_BYTES}-byte limit of one command-line argument`,
-    );
-  const callTimeoutMs = timeoutMs ?? config.judge_timeout_ms;
-  if (
-    !Number.isFinite(callTimeoutMs) ||
-    callTimeoutMs <= 0 ||
-    callTimeoutMs > MAX_CALL_TIMEOUT_MS
-  )
-    throw new TypeError(
-      `judgeCall: timeoutMs must be a number above 0 and at most ${MAX_CALL_TIMEOUT_MS}`,
-    );
-  const outputLimit =
-    maxOutputTokens ?? judgeMaxOutputTokens(config, { seat, modelId });
-  if (!isOutputLimit(outputLimit))
-    throw new TypeError(
-      `judgeCall: maxOutputTokens must be a whole number from ${MIN_OUTPUT_TOKENS} to ${MAX_OUTPUT_TOKENS}`,
-    );
+  const { callTimeoutMs, outputLimit } = checkJudgeCall({
+    ledger,
+    config,
+    callKind,
+    prompt,
+    timeoutMs,
+    maxOutputTokens,
+    seat,
+    modelId,
+  });
   if (credentialGuard) credentialGuard.assertFresh(label);
   if (credentials) credentialVars(credentials);
   // The exported keys are known values, so they are removed exactly, on top of the secret patterns.
@@ -589,169 +570,293 @@ async function judgeCall({
     reservation.cancel();
     throw error;
   }
-  let settled = false;
+  // `settled` is set before a settle, so the `finally` below does not settle a second time.
+  const state = { settled: false };
   try {
-    const env = judgeEnv(sandbox, {
-      region: config.aws_region,
-      base: baseEnv,
+    return await runJudgeProcess({
+      reservation,
+      state,
+      sandbox,
+      config,
+      modelId,
+      model,
+      prompt,
+      callTimeoutMs,
+      outputLimit,
+      reasoningEffort,
       credentials,
-    });
-    // --standalone, where this OpenCode has it, on every opencode command: a private server for this call only.
-    // Without it an older `opencode run` talks to a long-lived background service that keeps the environment
-    // of whichever session started it, so fresh credentials are never seen and every call hangs until the
-    // timeout. Newer versions have no background service and no such flag.
-    let standalone;
-    try {
-      standalone = await standaloneSupported({ run, bin, sandbox, env });
-    } catch (error) {
-      if (!(error instanceof StandaloneProbeError)) throw error;
-      // No judge process started, so no model was reached: the call is charged 0.
-      settled = true;
-      reservation.settle({ model: modelId, ok: false, modelStarted: false });
-      return {
-        ok: false,
-        text: '',
-        usage: null,
-        usageSource: 'none',
-        reportedUsd: null,
-        modelStarted: false,
-        ms: 0,
-        toolCalls: 0,
-        timedOut: false,
-        cutOff: false,
-        error: redactText(error.message, { maxChars: ERROR_CHARS }),
-        stderr: redactText(error.stderr, { maxChars: STDERR_CHARS }),
-        reasoningEffort: reasoningEffort ?? null,
-        maxOutputTokens: outputLimit,
-      };
-    }
-    const result = await run(
+      redactText,
+      run,
       bin,
-      [
-        'run',
-        ...(standalone ? ['--standalone'] : []),
-        '--format',
-        'json',
-        '--title',
-        SESSION_TITLE,
-        '-m',
-        model,
-        prompt,
-      ],
-      { cwd: sandbox.project, env, timeoutMs: callTimeoutMs },
-    );
-    const trace = readOpenCodeTrace(result.stdout);
-    let usage = trace.usage;
-    let reportedUsd = trace.cost_usd;
-    let usageSource = hasTokenCounts(usage) ? 'stream' : 'none';
-    if (usageSource === 'none') {
-      const sessionId = (result.stdout.match(SESSION_ID) || [])[1];
-      const exported = sessionId
-        ? await exportedUsage({
-            run,
-            bin,
-            sessionId,
-            sandbox,
-            env,
-            standalone,
-          })
-        : null;
-      if (exported && hasTokenCounts(exported.usage)) {
-        usage = exported.usage;
-        reportedUsd = exported.reportedUsd ?? reportedUsd;
-        usageSource = 'session-export';
-      }
-    }
-    const traceError = trace.errors.length
-      ? redactText(trace.errors.map((entry) => entry.message).join(' | '), {
-          maxChars: ERROR_CHARS,
-        })
-      : null;
-    // A tool that ran means the lockdown did not hold, so the reply is not used.
-    const toolsRan = trace.tool_calls.filter(
-      (call) => call.status === 'completed',
-    ).length;
-    // The model stopped because it reached the output limit: the reply is cut off and is not used. A reply that used
-    // the whole limit but ended on its own is only flagged, since the reader of the reply (a strict parser) decides.
-    // The tokens are summed over the steps of the call, so a call of several steps can be flagged at less than the
-    // limit in one step.
-    const stoppedForLength = trace.finish_reason === 'length';
-    const cutOff =
-      stoppedForLength || (usage ? usage.output_tokens >= outputLimit : false);
-    const ok =
-      result.code === 0 &&
-      !result.timedOut &&
-      !result.overflow &&
-      !traceError &&
-      !stoppedForLength &&
-      toolsRan === 0 &&
-      trace.response_text.trim().length > 0;
-    if (usageSource === 'none' && ok) {
-      usage = estimateUsage(prompt, trace.response_text);
-      usageSource = 'char-estimate';
-    }
-    const stderr = redactText(result.stderr, { maxChars: STDERR_CHARS });
-    let error = null;
-    if (!ok) {
-      if (traceError) error = traceError;
-      else if (result.timedOut) error = 'timeout';
-      else if (result.overflow)
-        error = 'output too large: the process was stopped';
-      else if (stoppedForLength)
-        error = `reply cut off at the output limit of ${outputLimit} tokens (judge_max_output_tokens or judge_max_output_tokens_by_seat); the reply is not used`;
-      else if (toolsRan)
-        error = `the judge ran ${toolsRan} tool(s) although every tool is denied; the reply is not used`;
-      else if (result.code !== 0)
-        error = `exit ${result.code}: ${redactText(result.stderr, { maxChars: ERROR_CHARS })}`;
-      else error = 'empty reply';
-    }
-    // The ledger charges the cost OpenCode reported; with none it charges the call's mean, so a failed call is never
-    // booked as $0. A call that ended on its own before any model step (a flag, a config or a model id the CLI
-    // refused) reached no model and is charged 0. A timeout or a flood may have reached one, so it keeps the mean, and
-    // so does a process killed by a signal (exit code null): the request may already have gone out.
-    const settledUsage = usageSource === 'none' ? undefined : usage;
-    const modelStarted =
-      trace.step_started ||
-      usageSource !== 'none' ||
-      !!result.timedOut ||
-      !!result.overflow ||
-      result.code === null;
-    // A settle that throws (a full disk) leaves the reservation open: `settled` is set first so the `finally`
-    // below does not settle a second time, which would replace this error with "already settled".
-    settled = true;
-    reservation.settle({
-      model: modelId,
-      usage: settledUsage,
-      reportedUsd: reportedUsd ?? undefined,
-      ok,
-      modelStarted,
+      baseEnv,
     });
-    return {
-      ok,
-      text: trace.response_text,
-      usage: settledUsage ?? null,
-      usageSource,
-      reportedUsd: reportedUsd ?? null,
-      modelStarted,
-      ms: result.ms,
-      toolCalls: trace.tool_calls.length,
-      timedOut: !!result.timedOut,
-      cutOff,
-      error,
-      stderr,
-      reasoningEffort: reasoningEffort ?? null,
-      maxOutputTokens: outputLimit,
-    };
   } finally {
     // A throw between the reservation and the settle (a bug, a failed spawn helper) keeps the call counted
     // at its mean rather than dropping it: it may have reached the provider. When the settle itself failed,
     // the reservation stays open: it counts as in flight until its timeout, then as spent at its p90.
     try {
-      if (!settled) reservation.settle({ model: modelId, ok: false });
+      if (!state.settled) reservation.settle({ model: modelId, ok: false });
     } finally {
       removeSandbox(sandbox.root);
     }
   }
+}
+
+/**
+ * Checks the options of judgeCall before any process starts or money is reserved.
+ * @param {object} input { ledger, config, callKind, prompt, timeoutMs, maxOutputTokens, seat, modelId }.
+ * @returns {{callTimeoutMs: number, outputLimit: number}} the call's timeout and output limit.
+ * @throws {TypeError|RangeError} for a missing ledger or config, an unknown kind, an empty or too long prompt, or a bad limit.
+ */
+function checkJudgeCall({ ledger, config, callKind, prompt, timeoutMs, maxOutputTokens, seat, modelId }) {
+  if (!ledger || typeof ledger.reserve !== 'function')
+    throw new TypeError('judgeCall: ledger is required (createLedger)');
+  if (!config || !config.estimate_usd_per_call)
+    throw new TypeError('judgeCall: config is required (loadConfig)');
+  if (!CALL_KINDS.includes(callKind))
+    throw new TypeError(
+      `judgeCall: callKind must be one of ${CALL_KINDS.join(', ')}, got ${JSON.stringify(callKind)}`,
+    );
+  if (typeof prompt !== 'string' || !prompt.trim())
+    throw new TypeError('judgeCall: prompt must be a non-empty string');
+  if (Buffer.byteLength(prompt, 'utf8') > MAX_PROMPT_BYTES)
+    throw new RangeError(
+      `refusing to run: the judge prompt is ${Buffer.byteLength(prompt, 'utf8')} bytes, above the ${MAX_PROMPT_BYTES}-byte limit of one command-line argument`,
+    );
+  const callTimeoutMs = timeoutMs ?? config.judge_timeout_ms;
+  if (
+    !Number.isFinite(callTimeoutMs) ||
+    callTimeoutMs <= 0 ||
+    callTimeoutMs > MAX_CALL_TIMEOUT_MS
+  )
+    throw new TypeError(
+      `judgeCall: timeoutMs must be a number above 0 and at most ${MAX_CALL_TIMEOUT_MS}`,
+    );
+  const outputLimit =
+    maxOutputTokens ?? judgeMaxOutputTokens(config, { seat, modelId });
+  if (!isOutputLimit(outputLimit))
+    throw new TypeError(
+      `judgeCall: maxOutputTokens must be a whole number from ${MIN_OUTPUT_TOKENS} to ${MAX_OUTPUT_TOKENS}`,
+    );
+  return { callTimeoutMs, outputLimit };
+}
+
+/**
+ * Runs the judge process in its sandbox, reads its trace and settles the reservation.
+ * @param {object} call the reservation, `state` ({ settled }, set before the settle) and what the process needs
+ *   (see judgeCall's options).
+ * @returns {Promise<object>} the judgeCall result.
+ */
+async function runJudgeProcess({
+  reservation,
+  state,
+  sandbox,
+  config,
+  modelId,
+  model,
+  prompt,
+  callTimeoutMs,
+  outputLimit,
+  reasoningEffort,
+  credentials,
+  redactText,
+  run,
+  bin,
+  baseEnv,
+}) {
+  const env = judgeEnv(sandbox, {
+    region: config.aws_region,
+    base: baseEnv,
+    credentials,
+  });
+  // --standalone, where this OpenCode has it, on every opencode command: a private server for this call only.
+  // Without it an older `opencode run` talks to a long-lived background service that keeps the environment
+  // of whichever session started it, so fresh credentials are never seen and every call hangs until the
+  // timeout. Newer versions have no background service and no such flag.
+  let standalone;
+  try {
+    standalone = await standaloneSupported({ run, bin, sandbox, env });
+  } catch (error) {
+    if (!(error instanceof StandaloneProbeError)) throw error;
+    // No judge process started, so no model was reached: the call is charged 0.
+    state.settled = true;
+    reservation.settle({ model: modelId, ok: false, modelStarted: false });
+    return {
+      ok: false,
+      text: '',
+      usage: null,
+      usageSource: 'none',
+      reportedUsd: null,
+      modelStarted: false,
+      ms: 0,
+      toolCalls: 0,
+      timedOut: false,
+      cutOff: false,
+      error: redactText(error.message, { maxChars: ERROR_CHARS }),
+      stderr: redactText(error.stderr, { maxChars: STDERR_CHARS }),
+      reasoningEffort: reasoningEffort ?? null,
+      maxOutputTokens: outputLimit,
+    };
+  }
+  return judgeAfterProbe({
+    reservation, state, sandbox, modelId, model, prompt, callTimeoutMs, outputLimit,
+    reasoningEffort, redactText, run, bin, env, standalone,
+  });
+}
+
+/**
+ * The rest of runJudgeProcess once the `--standalone` probe has answered: runs the call, reads the trace, settles
+ * the reservation and builds the result.
+ * @param {object} call the reservation, `state`, the probe's `standalone` and `env`, and what runJudgeProcess had.
+ * @returns {Promise<object>} the judgeCall result.
+ */
+async function judgeAfterProbe({
+  reservation,
+  state,
+  sandbox,
+  modelId,
+  model,
+  prompt,
+  callTimeoutMs,
+  outputLimit,
+  reasoningEffort,
+  redactText,
+  run,
+  bin,
+  env,
+  standalone,
+}) {
+  const result = await run(
+    bin,
+    [
+      'run',
+      ...(standalone ? ['--standalone'] : []),
+      '--format',
+      'json',
+      '--title',
+      SESSION_TITLE,
+      '-m',
+      model,
+      prompt,
+    ],
+    { cwd: sandbox.project, env, timeoutMs: callTimeoutMs },
+  );
+  const trace = readOpenCodeTrace(result.stdout);
+  const counted = await countedUsage({ trace, result, run, bin, sandbox, env, standalone });
+  const { usage, reportedUsd } = counted;
+  let { usageSource } = counted;
+  const traceError = trace.errors.length
+    ? redactText(trace.errors.map((entry) => entry.message).join(' | '), {
+        maxChars: ERROR_CHARS,
+      })
+    : null;
+  // A tool that ran means the lockdown did not hold, so the reply is not used.
+  const toolsRan = trace.tool_calls.filter(
+    (call) => call.status === 'completed',
+  ).length;
+  // The model stopped because it reached the output limit: the reply is cut off and is not used. A reply that used
+  // the whole limit but ended on its own is only flagged, since the reader of the reply (a strict parser) decides.
+  // The tokens are summed over the steps of the call, so a call of several steps can be flagged at less than the
+  // limit in one step.
+  const stoppedForLength = trace.finish_reason === 'length';
+  const cutOff =
+    stoppedForLength || (usage ? usage.output_tokens >= outputLimit : false);
+  const ok =
+    result.code === 0 &&
+    !result.timedOut &&
+    !result.overflow &&
+    !traceError &&
+    !stoppedForLength &&
+    toolsRan === 0 &&
+    trace.response_text.trim().length > 0;
+  let finalUsage = usage;
+  if (usageSource === 'none' && ok) {
+    finalUsage = estimateUsage(prompt, trace.response_text);
+    usageSource = 'char-estimate';
+  }
+  const error = ok
+    ? null
+    : judgeFailure({ traceError, result, stoppedForLength, toolsRan, outputLimit, redactText });
+  // The ledger charges the cost OpenCode reported; with none it charges the call's mean, so a failed call is never
+  // booked as $0. A call that ended on its own before any model step (a flag, a config or a model id the CLI
+  // refused) reached no model and is charged 0. A timeout or a flood may have reached one, so it keeps the mean, and
+  // so does a process killed by a signal (exit code null): the request may already have gone out.
+  const settledUsage = usageSource === 'none' ? undefined : finalUsage;
+  const modelStarted =
+    trace.step_started ||
+    usageSource !== 'none' ||
+    !!result.timedOut ||
+    !!result.overflow ||
+    result.code === null;
+  // A settle that throws (a full disk) leaves the reservation open: `settled` is set first so the caller's `finally`
+  // does not settle a second time, which would replace this error with "already settled".
+  state.settled = true;
+  reservation.settle({
+    model: modelId,
+    usage: settledUsage,
+    reportedUsd: reportedUsd ?? undefined,
+    ok,
+    modelStarted,
+  });
+  return {
+    ok,
+    text: trace.response_text,
+    usage: settledUsage ?? null,
+    usageSource,
+    reportedUsd: reportedUsd ?? null,
+    modelStarted,
+    ms: result.ms,
+    toolCalls: trace.tool_calls.length,
+    timedOut: !!result.timedOut,
+    cutOff,
+    error,
+    stderr: redactText(result.stderr, { maxChars: STDERR_CHARS }),
+    reasoningEffort: reasoningEffort ?? null,
+    maxOutputTokens: outputLimit,
+  };
+}
+
+/**
+ * The usage and reported cost of a call: from the stream, else from `opencode session export` (a model that emits no
+ * step_finish event), else none.
+ * @param {object} args { trace, result, run, bin, sandbox, env, standalone }.
+ * @returns {Promise<object>} { usage, reportedUsd, usageSource } with usageSource `stream`, `session-export` or `none`.
+ */
+async function countedUsage({ trace, result, run, bin, sandbox, env, standalone }) {
+  let usage = trace.usage;
+  let reportedUsd = trace.cost_usd;
+  let usageSource = hasTokenCounts(usage) ? 'stream' : 'none';
+  if (usageSource === 'none') {
+    const sessionId = (result.stdout.match(SESSION_ID) || [])[1];
+    const exported = sessionId
+      ? await exportedUsage({ run, bin, sessionId, sandbox, env, standalone })
+      : null;
+    if (exported && hasTokenCounts(exported.usage)) {
+      usage = exported.usage;
+      reportedUsd = exported.reportedUsd ?? reportedUsd;
+      usageSource = 'session-export';
+    }
+  }
+  return { usage, reportedUsd, usageSource };
+}
+
+/**
+ * Why a call that is not ok failed, in the order: the trace's errors, timeout, output overflow, cut off at the
+ * limit, a tool that ran, the exit code, an empty reply.
+ * @param {object} args { traceError, result, stoppedForLength, toolsRan, outputLimit, redactText }.
+ * @returns {string} the redacted reason.
+ */
+function judgeFailure({ traceError, result, stoppedForLength, toolsRan, outputLimit, redactText }) {
+  if (traceError) return traceError;
+  if (result.timedOut) return 'timeout';
+  if (result.overflow) return 'output too large: the process was stopped';
+  if (stoppedForLength)
+    return `reply cut off at the output limit of ${outputLimit} tokens (judge_max_output_tokens or judge_max_output_tokens_by_seat); the reply is not used`;
+  if (toolsRan)
+    return `the judge ran ${toolsRan} tool(s) although every tool is denied; the reply is not used`;
+  if (result.code !== 0)
+    return `exit ${result.code}: ${redactText(result.stderr, { maxChars: ERROR_CHARS })}`;
+  return 'empty reply';
 }
 
 /**

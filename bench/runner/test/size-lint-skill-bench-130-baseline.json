@@ -1,15 +1,4 @@
 {
-  "_comment": "Functions over 130 lines in scripts/bench/ (the skill benchmark merged 2026-12-04) that size-lint.test.js tolerates (code review v6, 2026-12-06; DEBT D-406). Made by bench/scripts/fn-sizes.js --over 130 scripts/bench, not by hand. It only shrinks: split a function under 130 lines, then remove its entry. lines is the count when it was listed, for reading only.",
-  "functions": [
-    {
-      "file": "../scripts/bench/lib/pairs.js",
-      "name": "runPairs",
-      "lines": 262
-    },
-    {
-      "file": "../scripts/bench/lib/opencode.js",
-      "name": "judgeCall",
-      "lines": 249
-    }
-  ]
+  "_comment": "Functions over 130 lines in scripts/bench/ (the skill benchmark merged 2026-12-04) that size-lint.test.js tolerates (code review v6, 2026-12-06; DEBT D-406). Made by bench/scripts/fn-sizes.js --over 130 scripts/bench, not by hand. It only shrinks: split a function under 130 lines, then remove its entry. lines is the count when it was listed, for reading only. Empty since D-406 closed (2026-12-07): every function there is under 130 lines.",
+  "functions": []
 }
