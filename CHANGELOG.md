@@ -66,6 +66,9 @@ reference.
   opens with one sentence naming everything in scope and one naming everything out of scope, marking
   anything the request and the documents it names do not say as an assumption. Its description now
   names requirements documents.
+- `delegation-protocol` skill: a delegation brief other than a reviewer's names the files the
+  specialist must read and the facts the orchestrator already found (paths, line numbers, numbers),
+  so the specialist does not search again. The brief still quotes the user's request in full.
 - The three skills konductor loaded most text from in bench runs keep only their rules in
   `SKILL.md`. `code-review` moves its PR steps (create, review, answer feedback) to
   `references/pr-workflow.md`, `delegation-protocol` moves its agent and SOP tables to
