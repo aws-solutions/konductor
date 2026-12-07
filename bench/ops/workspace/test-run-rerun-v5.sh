@@ -168,6 +168,10 @@ ok
 #      or malformed name refuses before any run
 fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME=konductor-6pr CAP_T=500 run standard --foreground || fail "ARM_NAME run: $(tail -3 "$T/out")"
 grep '^run ' "$CALLS" | sed -n 2p | grep -q "arms=konductor-6pr=$SHA " && [ "$(node -p "require('$T/S/arm/plan.json').arm")" = "konductor-6pr=$SHA" ] || fail "named arm"
+grep '^run ' "$CALLS" | sed -n 2p | grep -q 'out=[^ ]*/konductor-6pr/r1 ' && ! grep -q 'out=[^ ]*konductor-adaptive-v5q' "$CALLS" || fail "new study run folder is not named by ARM_NAME"
+# a study that already has slot-named folders (a running study) keeps them
+fresh; mkdir -p "$T/S/rerun/standard/b/t/konductor-adaptive-v5q"; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME=konductor-6pr CAP_T=500 run standard --foreground || fail "legacy folder run: $(tail -3 "$T/out")"
+grep '^run ' "$CALLS" | sed -n 2p | grep -q 'out=[^ ]*/konductor-adaptive-v5q/r1 ' || fail "a running study's folder label changed"
 fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME=vanilla CAP_T=500 run standard --foreground
 grep -q 'ARM_NAME vanilla is reserved or not a bench arm name' "$T/out" && [ "$(cruns)" = 0 ] || fail "reserved ARM_NAME ran"
 fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME='Bad Name' run standard --plan

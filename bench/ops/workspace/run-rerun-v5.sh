@@ -343,11 +343,19 @@ cell_arm() {
   esac
 }
 
+# arm_dir SLOT: the run folder name of a plan slot. The konductor slot is named by the arm that runs in it ($ARM, as ARM_NAME=sha),
+# so a report shows konductor-7pr, not konductor-adaptive-v5q. A study that already has slot-named folders keeps them (a running study).
+arm_dir() {
+  local n=${ARM%%=*}
+  [ "$1" = konductor-adaptive-v5q ] && [[ "$n" =~ ^[a-z0-9][a-z0-9._-]{0,40}$ ]] || { echo "$1"; return 0; }
+  if compgen -G "$RR/*/*/*/$1" > /dev/null; then echo "$1"; else echo "$n"; fi
+}
+
 # run_cell STEP BATCH TASK ARM REP: one paid run after every check; a refusal stops the mode.
 run_cell() {
   local step=$1 batch=$2 task=$3 arm=$4 rep=$5 U here unknown why lim left rc=0
   local -a A=() LOCK=()
-  U=$RR/$step/$batch/$task/$arm/r$rep
+  U=$RR/$step/$batch/$task/$(arm_dir "$arm")/r$rep
   [ -e "$U.done" ] && return 0
   [ ! -e "$RR/REFUSED" ] || stop "$RR/REFUSED exists: a refused read stopped this study; fix the install, then remove it by hand"
   wait_free quiet_why
@@ -357,7 +365,7 @@ run_cell() {
   [ "${unknown:-0}" = 0 ] || stop "a run of unknown cost is in the ledger; check $RR before going on"
   # shortcut: in full, the 60% rule sees only this step's runs left (rerun-plan.js plans one step); the start refuses a CAP under the
   # expected total and the hard-limit check holds the cap. Upgrade when full gets a mode-wide remaining() in rerun-plan.js.
-  why=$(node "$RP" may-start "$step" "$GATE_FILE" "$RR/$step" "$here" "$arm" "$task" "$CAP") || stop "$why; nothing more started"
+  why=$(RERUN_V5_DIR=$(arm_dir konductor-adaptive-v5q) node "$RP" may-start "$step" "$GATE_FILE" "$RR/$step" "$here" "$arm" "$task" "$CAP") || stop "$why; nothing more started"
   lim=$(node "$RP" limit "$step" "$GATE_FILE" "$task" "$arm")
   left=$(calc "$CAP - $here")
   [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || stop "Kiro login expired: run '$KBIN login', then this script again (it resumes)"

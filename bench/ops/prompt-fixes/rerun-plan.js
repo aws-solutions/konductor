@@ -136,7 +136,8 @@ function plan(step, gate, table = old()) {
 /** Forecast of the runs not yet done (a .done file under RUNS/BATCH/TASK/ARM/rN), for the 60% rule. v5q cells already carry the review factor. */
 function remaining(step, gate, runs, table = old()) {
   const per = perTask(step, gate, table);
-  return r1(cells(step, gate).reduce((n, c) => (fs.existsSync(path.join(runs, c.batch, c.task, c.arm, `r${c.rep}.done`)) ? n : n + per[c.task][c.arm.endsWith(V5) ? 'v5' : 'vanilla']), 0));
+  const dir = (arm) => (arm === V5 && process.env.RERUN_V5_DIR) || arm; // run-rerun-v5.sh names the v5 slot's folder after the arm in it
+  return r1(cells(step, gate).reduce((n, c) => (fs.existsSync(path.join(runs, c.batch, c.task, dir(c.arm), `r${c.rep}.done`)) ? n : n + per[c.task][c.arm.endsWith(V5) ? 'v5' : 'vanilla']), 0));
 }
 
 /** Null when the next run of `arm` may start, else the reason: spend plus its hard limit within the cap, and the 60% rule. */
