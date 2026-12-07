@@ -34,6 +34,8 @@ case "${1:-}" in --foreground|--report) MODE=$1 ;; esac
 { [ $# -eq 0 ] || [ "$1" = --plan ] || [ "$1" = --foreground ] || [ "$1" = --report ]; } || { echo "usage: bash $0 [--plan | --foreground | --report]"; exit 64; }
 SEED_JS=${SEED_JS:-$R/bench/ops/rating-sheet/panel-test.js}
 PANEL=gpt-5.6-luna,amazon-ergo
+# Both judges must be marked as passed in the calibration record, so a record change that fails one stops this job (D-354).
+node "$HERE/../../judge/suite-panel.js" --pass "$PANEL" || stop "the panel $PANEL holds a judge that did not pass calibration (bench/judge/calibrated-panel.json)"
 
 [ -n "$STUDY" ] && [ -d "$STUDY" ] || stop "STUDY must be the study's rerun folder (it holds the finished runs, r*.done)"
 # runs: every finished run as BATCH/TASK/ARM/rN relative to STUDY, one a line.

@@ -91,30 +91,27 @@ test('the model is written into every installed agent of a GPT arm', () => {
 
 // ---- the judge panel ----
 
-test('the default panel drops the gpt family for a gpt subject and takes deepseek, Ergo and glm', () => {
-  const r = resolveJudges({ subjectModel: GPT });
-  assert.deepEqual(r.judges, ['deepseek-3.2', 'amazon-ergo', 'glm-5']);
-  assert.deepEqual(r.substituted, { dropped: ['gpt-5.6-luna'], added: ['glm-5'] });
-  assert.equal(r.small, false);
-  const fams = r.judges.map(familyOf);
-  assert.equal(new Set(fams).size, 3);
-  assert.ok(!fams.includes('claude') && !fams.includes('gpt'));
+test('the default panel drops the gpt family for a gpt subject and adds no judge that failed calibration (D-354)', () => {
+  assert.throws(() => resolveJudges({ subjectModel: GPT }), /at least 3/);
+  const r = resolveJudges({ subjectModel: GPT, allowSmallPanel: true });
+  assert.deepEqual(r.judges, ['amazon-ergo']);
+  assert.deepEqual(r.substituted, { dropped: ['gpt-5.6-luna'], added: [] });
+  assert.equal(r.small, true);
 });
 
 test('the same drop-and-substitute applies to a suite panel, and a Claude subject keeps the default panel untouched', () => {
   assert.deepEqual(resolveJudges({ suiteJudges: ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'], subjectModel: GPT }).judges, ['deepseek-3.2', 'glm-5', 'amazon-ergo']);
-  const claude = resolveJudges({ subjectModel: 'claude-sonnet-5.5' });
+  const claude = resolveJudges({ subjectModel: 'claude-sonnet-5.5', allowSmallPanel: true });
   assert.deepEqual(claude.judges, DEFAULT_JUDGES);
   assert.equal(claude.substituted, undefined);
-  assert.deepEqual(resolveJudges({}).judges, DEFAULT_JUDGES, 'no subject, no change');
+  assert.deepEqual(resolveJudges({ allowSmallPanel: true }).judges, DEFAULT_JUDGES, 'no subject, no change');
 });
 
-test('a deepseek subject swaps in glm-5; the substitutes never include a Claude model or the subject family', () => {
-  const r = resolveJudges({ subjectModel: 'deepseek-3.2' });
-  assert.deepEqual(r.judges, ['gpt-5.6-luna', 'amazon-ergo', 'glm-5']);
+test('a deepseek subject keeps the calibrated default; no subject gets a Claude model, its own family or a failed judge', () => {
+  const r = resolveJudges({ subjectModel: 'deepseek-3.2', allowSmallPanel: true });
+  assert.deepEqual(r.judges, ['gpt-5.6-luna', 'amazon-ergo']);
   for (const subject of [GPT, 'deepseek-3.2', 'glm-5', 'qwen3-coder-next', 'minimax-m2.5']) {
-    const p = resolveJudges({ subjectModel: subject });
-    assert.ok(p.judges.length >= 3, subject);
+    const p = resolveJudges({ subjectModel: subject, allowSmallPanel: true });
     assert.ok(p.judges.every((j) => familyOf(j) !== 'claude' && familyOf(j) !== familyOf(subject)), subject);
     assert.equal(new Set(p.judges.map(familyOf)).size, p.judges.length, `${subject}: one judge per family`);
   }
@@ -131,11 +128,14 @@ test('judge on a gpt-5.6-sol run uses the substituted panel and records its fami
     const bench = makeBench(path.join(root, 'bench'));
     const runDir = makeRun(path.join(root, 'run'), bench, [{ arm: 'vanilla', model: GPT }, { arm: 'k', model: GPT }], { model: GPT });
     const r = spawnSync('node', [BENCH_JS, 'judge', '--run', runDir, '--bench-dir', bench, '--judge-cmd', FAKE_JUDGE, '--mode', 'rubric'], { encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /subject gpt-5\.6-sol: judge panel dropped gpt-5\.6-luna, added glm-5/);
+    assert.notEqual(r.status, 0, 'the calibrated default is two judges, so a judge call with no panel is refused');
+    assert.match(r.stderr, /at least 3[\s\S]*third judge family is pending: grok-4\.7/);
+    const small = spawnSync('node', [BENCH_JS, 'judge', '--run', runDir, '--bench-dir', bench, '--judge-cmd', FAKE_JUDGE, '--mode', 'rubric', '--allow-small-panel'], { encoding: 'utf8' });
+    assert.equal(small.status, 0, small.stderr);
+    assert.match(small.stdout, /subject gpt-5\.6-sol: judge panel dropped gpt-5\.6-luna, added nothing/);
     const j = JSON.parse(fs.readFileSync(path.join(runDir, 'judgments.json'), 'utf8'));
-    assert.deepEqual(j.judges, ['amazon-ergo', 'deepseek-3.2', 'glm-5']);
-    assert.deepEqual(j.panel, { families: ['ergo', 'deepseek', 'glm'], small: false });
+    assert.deepEqual(j.judges, ['amazon-ergo']);
+    assert.deepEqual(j.panel, { families: ['ergo'], small: true });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

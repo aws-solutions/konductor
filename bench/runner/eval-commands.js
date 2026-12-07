@@ -9,7 +9,7 @@ const { loadTasks, loadSuite, suiteExtraDirs, mergeExtraDirs, realDir, BENCH_DIR
 const sandbox = require('./lib/sandbox.js');
 const { DEFAULTS, MIN_PANEL_FAMILIES, checkPanel, checkJudgeModel, families } = require('../judge/config.js');
 const { familyOf, judgeSeats } = require('../judge/family.js');
-const { pendingNote } = require('../judge/suite-panel.js');
+const { pendingNote, CALIBRATED, PENDING } = require('../judge/suite-panel.js');
 const { resolveIsolation } = require('./lib/isolate.js');
 const procs = require('./lib/procs.js');
 const { loadRedactions } = require('../judge/redact.js');
@@ -44,9 +44,9 @@ const { buildFactorial, renderFactorial, factorialCharts, SPECS: FACTORIAL_CELLS
 const { toMarkdown } = require('../report/doc.js');
 const { MODES: JUDGE_MODES } = require('../judge/config.js');
 
-// One judge per model family: gpt, deepseek, ergo (Amazon Ergo, its own family, not Nova; owner 2026-12-04). Ergo is
-// uncalibrated until calibrate.js passes it, as deepseek is. Override with --judges (glm-5, qwen3-coder-next, minimax-m2.5 also work).
-const DEFAULT_JUDGES = ['gpt-5.6-luna', 'deepseek-3.2', 'amazon-ergo'];
+// The judges that passed the calibration bar, one per model family (judge/calibrated-panel.json, the one list; D-354). While a
+// seat is pending the default is a small panel and is refused until the third judge passes. Override with --judges.
+const DEFAULT_JUDGES = CALIBRATED;
 
 function need(opts, name) {
   if (!opts[name] || opts[name] === true) throw new Error(`--${name} is required`);
@@ -82,8 +82,9 @@ function explicitLimitsOf(opts) {
   return { maxFileChars: opts['max-file-chars'] !== undefined, maxBundleChars: opts['max-bundle-chars'] !== undefined };
 }
 
-// Taken in this order to replace a judge dropped for sharing the subject's family.
-const SUBSTITUTE_JUDGES = ['deepseek-3.2', 'amazon-ergo', 'glm-5', 'qwen3-coder-next', 'minimax-m2.5'];
+// Taken in this order to replace a judge dropped for sharing the subject's family: only calibrated judges, so a default panel
+// never gains a judge that failed the bar (D-354). With none left the panel stays small and is refused (SR-24).
+const SUBSTITUTE_JUDGES = CALIBRATED;
 
 // A default or suite panel never keeps a judge from the subject's own family: it is dropped and replaced from SUBSTITUTE_JUDGES
 // (one per family, never Claude), so the default panel for a GPT subject becomes deepseek, ergo and glm. Judges named with --judges are not changed.
@@ -139,8 +140,9 @@ function resolveJudges({ cliJudges, suiteJudges, suitePending = [], subjectModel
   judges.forEach((j) => checkJudgeModel(j, subjectModel));
   checkPanel(judges, { minFamilies: 0 }); // one judge per known family; the eligible count is checked below
   const { eligible, refused } = eligibleJudges(judges, subjectModel);
+  const openSeats = suiteJudges && suiteJudges.length ? suitePending : PENDING; // a suite's own panel names its own open seats
   if (eligible.length < MIN_PANEL_FAMILIES && !allowSmallPanel) {
-    throw new Error(`the judge panel has ${eligible.length} eligible model family(ies) (${eligible.join(', ') || 'none'}); SR-24 needs at least ${MIN_PANEL_FAMILIES} distinct families other than the agent's (${subjectModel ?? 'model not recorded'})${refused.length ? `; not eligible: ${refused.join('; ')}` : ''}. Add judges, or pass --allow-small-panel (every score is then NO DATA)${!cliJudges && suitePending.length ? `; ${pendingNote(suitePending)}` : ''}`);
+    throw new Error(`the judge panel has ${eligible.length} eligible model family(ies) (${eligible.join(', ') || 'none'}); SR-24 needs at least ${MIN_PANEL_FAMILIES} distinct families other than the agent's (${subjectModel ?? 'model not recorded'})${refused.length ? `; not eligible: ${refused.join('; ')}` : ''}. Add judges, or pass --allow-small-panel (every score is then NO DATA)${!cliJudges && openSeats.length ? `; ${pendingNote(openSeats)}` : ''}`);
   }
   return { judges, small: eligible.length < MIN_PANEL_FAMILIES, ...(substituted ? { substituted } : {}) };
 }
