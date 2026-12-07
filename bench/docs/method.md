@@ -388,8 +388,8 @@ More places the harness still assumes Konductor, found on that run and in the co
 Every command writes its result as files. `run`, `report` and `plant-report` also take `--json`: stdout then holds
 exactly one JSON object, the same one the command writes to its file, and it matches
 [the verdict schema](verdict-schema.json). The lines for people go to stderr in that mode. A command that fails prints
-nothing on stdout; its exit code and stderr say why. One page of arguments for every command is still planned in
-[BACKLOG.md](../BACKLOG.md) row B-034.
+nothing on stdout; its exit code and stderr say why. The arguments, files, exit codes and environment of every command
+are on one page: [the command-line contract](cli-contract.md). That page is the source; this section is the summary.
 
 | Command | Prints on stdout | Writes | With `--json`, stdout is |
 | --- | --- | --- | --- |

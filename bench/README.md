@@ -115,6 +115,7 @@ The plan to split the harness from the corpus is in [BACKLOG.md](BACKLOG.md) (B-
 | How results are scored | [How scoring works](docs/scoring.md) |
 | What can go wrong, and the fix | [Troubleshooting](docs/troubleshooting.md) |
 | Every command and flag | [Reference](docs/reference.md) |
+| Call the bench from a language other than Node, or without installing Node | [Command-line contract](docs/cli-contract.md) · [Python client](clients/python/README.md) · [container](clients/container/README.md) |
 | Run it yourself, then a whole study | [Repeat it yourself](docs/repeat-it-yourself.md) · [the 2x2 kit](docs/repeat.md) · [run kits](kit/README.md) |
 | How Konductor itself is benchmarked, and the run levels | [How Konductor is benchmarked](docs/konductor-bench.md) · [run levels](docs/run-levels.md) |
 | Benchmark your own agent, or add an agent type | [Benchmark an agent](docs/agents.md) · [Write a plugin](docs/write-a-plugin.md) |
