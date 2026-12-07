@@ -40,6 +40,11 @@ describe('the key table', () => {
   it('has a build slice that exists', () => {
     expect(SLICES).toContain(BUILD_SLICE);
   });
+
+  it('gives the stage outcome to the first slice, as the spec and the engine do', () => {
+    const outcome = STAGE_KEYS.keys.find((rule) => rule.key === 'outcome');
+    expect(outcome?.slice).toBe('1');
+  });
 });
 
 describe('what a build reads', () => {

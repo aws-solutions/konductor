@@ -111,9 +111,6 @@ pub const KEY_TABLE: &[KeyEntry] = &[
     kind("stages[].agent", S1),
     key("stages[].prompt", S1),
     key("stages[].prompt_file", S1),
-    // The spec table says slice 2, but the canvas contract (1.14.0) sends this key from the first release, so it is read
-    // now. `stage_prompt` writes the `Stage outcome:` line for a stage that declares it, so an accepted file keeps its
-    // meaning.
     key("stages[].outcome", S1),
     key("stages[].outputs", S2),
     key("stages[].done_when", S3A),

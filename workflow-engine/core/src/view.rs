@@ -10,7 +10,7 @@ use crate::diagnostic::Diagnostic;
 use crate::json::Json;
 use crate::limits::{MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS};
 use crate::model::Workflow;
-use crate::rules::{NAME_PATTERN, RESERVED_STAGE_NAMES};
+use crate::rules::{NAME, PATH_PATTERN, RESERVED_STAGE_NAMES};
 use crate::source_map::SourceMap;
 use crate::yaml::{load, Map, Node, Seq};
 
@@ -189,15 +189,8 @@ fn next_line_start(text: &str, from: usize) -> Option<usize> {
     })
 }
 
-/// The path rule of the contract's `Path`, as a regular expression that the whole value matches. It states what
-/// [`crate::rules::path_problem`] checks, so a client can test a value before it saves.
-const PATH_PATTERN: &str = r"^(?![A-Za-z]:)(?!/)(?:(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)(?:/(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)*$";
-
 /// The pattern of a value that is one line: no line break.
 const ONE_LINE_PATTERN: &str = r"^[^\r\n]*$";
-
-/// The longest name, in characters, that [`NAME_PATTERN`] accepts: a first character and up to 63 more.
-const MAX_NAME_CHARS: usize = 64;
 
 fn field(key: &str, kind: &str, required: bool) -> Json {
     let mut object = Json::object();
@@ -209,8 +202,8 @@ fn field(key: &str, kind: &str, required: bool) -> Json {
 
 fn name_field(key: &str) -> Json {
     let mut object = field(key, "name", true);
-    object.insert("max_length", Json::number(MAX_NAME_CHARS));
-    object.insert("pattern", Json::str(NAME_PATTERN));
+    object.insert("max_length", Json::number(NAME.max_chars));
+    object.insert("pattern", Json::str(&NAME.pattern()));
     object
 }
 
