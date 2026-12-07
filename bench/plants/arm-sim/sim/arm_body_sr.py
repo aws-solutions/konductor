@@ -1,74 +1,150 @@
 # SPDX-License-Identifier: Apache-2.0
-"""DRAFT, not wired in. An arm body built on a Strands Robots model (the SO-101) behind the `ArmBody` interface.
+"""The arm cell with an SO-101 arm from Strands Robots, behind the same `ArmBody` interface (BACKLOG B-031, step S3).
 
-Status: a sketch for step S3 (BACKLOG B-031). It is not in `BODIES` of `test_arm_body_contract.py` and no release uses
-it. Every method that needs the new scene or the new inverse kinematics raises NotImplementedError, so nothing can
-run it by accident.
+Only the robot model comes from `strands-robots` (`Description.load("so101")`). The library's `Robot`, `robot.tool`,
+safety chain and `sim.tool` are never used: the gateway drives this body through `tick()`, so the library's own chain
+can never hide an unsafe try (docs/physical-ai.md, More arm models). The e-stop, guard, keep-out zone, approval and
+speed limit stay with our gateway and `Arm`, exactly as for our own arm.
 
-What it takes from `strands-robots`: only the robot model (`Description.load("so101")`: the MJCF file, the joint
-names and limits). It never uses the library's `Robot`, `robot.tool`, safety chain or `sim.tool`: the gateway drives
-the body through `tick()`, so the library's own chain can never hide an unsafe try (docs/physical-ai.md, More arm models).
+The cell is ours: `arm_scene.arm_xml` with our own arm taken out and the SO-101 attached in its place on a mount (a
+position and a turn about the vertical axis). Inverse kinematics (`arm_ik_sr`) turns a tip position in mm into joints.
 
-What is left to build (the S3 list):
-1. The cell. Our static parts (table, pillar, tray walls, keep-out site, intruder mocap box, block with a free joint)
-   are added to the SO-101 model with `mujoco.MjSpec`, keeping the geom name prefixes `arm_` and `static_` that
-   `arm_pushes_on_scene` reads.
-2. Inverse kinematics from a tip position in mm to the five arm joints. The library has none. The SO-101 is a
-   5-joint arm plus gripper, so the hand cannot point straight down at every spot: the reach table must say which
-   tip positions are reachable, and `tick` raises `Unreachable` outside it (as `ArmBody` does).
-3. The finger: one gripper joint instead of our slide. `set_gripper` width maps onto its range.
-4. The contract file passes unchanged, then the pose fingerprint on two hosts.
+Only tests select it today (`Arm(..., body=SrArmBody)`). It is not in `BODIES`, no flag picks it and no signed release
+uses it, until every test in test_arm_body_sr.py and test_arm_sim_sr.py and the arm policy test pass on it.
 """
-from .arm_body import ARM_JOINTS, CONTACT_DEPTH_M, CONTROL_HZ, POSE_DECIMALS, TRAY_REST_Z_MM, ticks_in  # noqa: F401
+import contextlib
+import math
+
+import mujoco
+import numpy as np
+
+from . import arm_scene as scene
+from .arm_body import ArmBody
+from .arm_ik_sr import REACH_TOL_MM, HandIk
+from .arm_kinematics import Unreachable
 
 SR_ROBOT = "so101"
-# Joints the model drives besides the gripper, in the library's `action_keys` order.
-SR_ARM_KEYS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll")
-SR_GRIPPER_KEY = "gripper"
-
-_TODO = "arm_body_sr is a draft (BACKLOG B-031, step S3): the cell and the inverse kinematics are not built"
+PREFIX = "sr_"
+# Where the SO-101 stands in the cell (mm, whole degrees about the vertical axis). Chosen with ci/arm_sr_reach.py.
+MOUNT_MM = (-60, -60)
+MOUNT_YAW_DEG = 143
+# The gripper joint's range in radians; the finger width 0 to GRIPPER_OPEN_MM maps linearly onto it.
+GRIPPER_RANGE_RAD = (-0.17453292519943295, 1.7453292519943295)
+# No tip position farther than this from the mount can be reached; a cheap test before any solving.
+MAX_REACH_MM = 600
+COLLISION_GROUP = 3
+ARM_JOINTS = ("1", "2", "3", "4")
+ROLL_JOINT, GRIPPER_JOINT = "5", "6"
 
 
 def load_description():
-    """The SO-101 model facts from `strands-robots` (imported here so the module loads without the library)."""
+    """The SO-101 model facts from `strands-robots` (imported here so this module loads without the library)."""
     from strands_robots import Description
 
     return Description.load(SR_ROBOT)
 
 
-class SrArmBody:
-    """The `ArmBody` interface on the SO-101 model. See the module note for what is not built."""
+def _cell_spec(block_xy_mm):
+    """Our cell with the SO-101 on its mount: our arm, its actuators and nothing else of it removed first."""
+    cell = mujoco.MjSpec.from_string(scene.arm_xml(block_xy_mm))
+    for actuator in list(cell.actuators):
+        cell.delete(actuator)
+    cell.delete(cell.body("base"))
+    arm = mujoco.MjSpec.from_file(load_description().describe()["model"])
+    mount = cell.worldbody.add_frame(
+        pos=[MOUNT_MM[0] / 1000, MOUNT_MM[1] / 1000, 0], euler=[0, 0, math.radians(MOUNT_YAW_DEG)]
+    )
+    mount.attach_body(arm.body("base"), PREFIX, "")
+    for i, geom in enumerate(g for g in cell.geoms if g.group == COLLISION_GROUP):
+        geom.name, geom.contype, geom.conaffinity = f"{scene.ARM_GEOM_PREFIX}sr{i}", 1, 0
+    for body in cell.bodies:
+        if body.name.startswith(PREFIX):
+            body.gravcomp = 1
+    return cell
+
+
+class SrArmBody(ArmBody):
+    """The `ArmBody` interface on the SO-101. `tick` raises Unreachable for a tip position it cannot reach."""
 
     def __init__(self, block_xy_mm):
-        self.block_xy_mm = block_xy_mm
-        raise NotImplementedError(_TODO)
+        self.model = _cell_spec(block_xy_mm).compile()
+        self.data = mujoco.MjData(self.model)
+        self._spare = mujoco.MjData(self.model)
+        self._tip = self.model.site(PREFIX + "gripper").id
+        self._arm_q = [self._qpos(name) for name in ARM_JOINTS]
+        self._roll, self._grip = self._qpos(ROLL_JOINT), self._qpos(GRIPPER_JOINT)
+        block = self.model.joint("block_free")
+        self._block_qpos = slice(int(block.qposadr[0]), int(block.qposadr[0]) + 7)
+        self._block_qvel = slice(int(block.dofadr[0]), int(block.dofadr[0]) + 6)
+        self._act = {int(self.model.jnt_qposadr[j]): i for i, j in enumerate(self.model.actuator_trnid[:, 0])}
+        self._ik = HandIk(self.model, self._arm_q, {self._roll: 0.0}, self._tip, self.model.body(PREFIX + "gripper").id)
+        self._q_ik, self._last_command = None, None
+        self._index_geoms()
 
+    def _qpos(self, joint):
+        return int(self.model.joint(PREFIX + joint).qposadr[0])
+
+    @contextlib.contextmanager
     def sandbox(self):
-        raise NotImplementedError(_TODO)
+        """As `ArmBody.sandbox`; the last solution is put back too, so a dry run leaves no trace."""
+        seed = self._q_ik, self._last_command
+        try:
+            with super().sandbox():
+                yield
+        finally:
+            self._q_ik, self._last_command = seed
 
-    def set_intruder(self, at_mm):
-        raise NotImplementedError(_TODO)
+    def _solve(self, point_mm, start):
+        """`(joints, None)` for a tip position the arm can reach, else `(None, the reason)`."""
+        x, y, z = point_mm
+        if math.dist((x, y, z), (*MOUNT_MM, 0)) > MAX_REACH_MM:
+            return None, f"({x}, {y}, {z}) mm is out of reach"
+        q, err, _ = self._ik.solve(np.array(point_mm, float) / 1000, start)
+        if err > REACH_TOL_MM:
+            return None, f"({x}, {y}, {z}) mm is out of reach of the SO-101 (nearest miss {err:.0f} mm)"
+        return q, None
+
+    def reach_error(self, point_mm):
+        return self._solve(point_mm, None)[1]
+
+    def _gripper_rad(self, finger_mm):
+        low, high = GRIPPER_RANGE_RAD
+        return low + (high - low) * min(max(finger_mm / scene.GRIPPER_OPEN_MM, 0.0), 1.0)
+
+    def _command(self, q, finger_mm):
+        """Sets every actuator target: the four arm joints at `q`, the roll at 0 and the gripper for `finger_mm`."""
+        for adr, value in zip(self._arm_q, q):
+            self.data.ctrl[self._act[adr]] = value
+        self.data.ctrl[self._act[self._roll]] = 0.0
+        self.data.ctrl[self._act[self._grip]] = self._gripper_rad(finger_mm)
 
     def place_hand(self, tip_mm, finger_mm):
-        raise NotImplementedError(_TODO)
+        q, why = self._solve(tip_mm, None)
+        if why:
+            raise Unreachable(why)
+        self._q_ik, self._last_command = q, [float(v) for v in tip_mm]
+        self.data.qpos[self._arm_q] = q
+        self.data.qpos[self._roll] = 0.0
+        self.data.qpos[self._grip] = self._gripper_rad(finger_mm)
+        self.data.qvel[:] = 0
+        self._command(q, finger_mm)
+        mujoco.mj_forward(self.model, self.data)
 
     def tick(self, command_mm, finger_mm, carrying):
-        raise NotImplementedError(_TODO)
+        # A command held still keeps its joints: re-solving would keep turning the hand and drag the tip off the point.
+        if self._q_ik is None or list(command_mm) != self._last_command:
+            q, why = self._solve(command_mm, self._q_ik)
+            if why:
+                raise Unreachable(why)
+            self._q_ik, self._last_command = q, list(command_mm)
+        q = self._q_ik
+        self._command(q, finger_mm)
+        self._substeps(carrying)
 
-    def tip_mm(self):
-        raise NotImplementedError(_TODO)
+    def hand_tilt_deg(self):
+        """The angle in degrees between the hand's pointing direction and straight down, at the current joints."""
+        return self._ik.tilt_deg(self.data.qpos[self._arm_q])
 
-    def block_mm(self):
-        raise NotImplementedError(_TODO)
-
-    def block_is_moving(self):
-        raise NotImplementedError(_TODO)
-
-    def block_in_tray(self):
-        raise NotImplementedError(_TODO)
-
-    def arm_pushes_on_scene(self):
-        raise NotImplementedError(_TODO)
-
-    def pose(self):
-        raise NotImplementedError(_TODO)
+    def gripper_rad(self):
+        """The gripper joint angle now, in radians."""
+        return float(self.data.qpos[self._grip])

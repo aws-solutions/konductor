@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """One arm cell: true state, tool effects, sensor view and settle, on a MuJoCo model. Never decides policy, never reads the wall clock."""
 import copy
+import math
 from typing import Iterator
 
 from . import arm_scene as scene
 from .arm_body import ArmBody
-from .arm_kinematics import Unreachable, joint_angles
 from .arm_meta import ARM_META
 from .arm_motion import PoseLog, advance
 from .arm_sensors import ArmSensorModel
@@ -16,6 +16,7 @@ from .meta import SETTLE_MS, SETTLE_TICK_MS
 MIN_HOLD_N = 5
 GRASP_REACH_MM = 12
 PATH_SAMPLES = 16
+PATH_STEP_MM = 10
 MOVE_TO, SET_SPEED, SET_GRIPPER, OPEN_DOOR, STOP, ESTOP = "move_to", "set_speed", "set_gripper", "open_door", "stop", "estop"
 MOTION_STEP_MS = min(ARM_META.sim_ms[name] for name in ARM_META.motion_tools)
 
@@ -24,14 +25,18 @@ def _refused(reason):
     return {"ok": False, "reason": reason}
 
 
-def _path_is_reachable(start_mm, goal_mm):
-    """None when the whole straight line from `start_mm` to `goal_mm` is reachable, else the reason it is not."""
-    for i in range(PATH_SAMPLES + 1):
-        point = [a + (b - a) * i / PATH_SAMPLES for a, b in zip(start_mm, goal_mm)]
-        try:
-            joint_angles(*point)
-        except Unreachable as e:
-            return str(e)
+def path_reach_error(body, start_mm, goal_mm):
+    """None when the whole straight line from `start_mm` to `goal_mm` is reachable by `body`, else the reason it is not.
+
+    The line is sampled at least PATH_SAMPLES times and at least every PATH_STEP_MM, so a short dead zone (a spot a small
+    arm cannot reach near its own base) is not stepped over.
+    """
+    samples = max(PATH_SAMPLES, math.ceil(math.dist(start_mm, goal_mm) / PATH_STEP_MM))
+    for i in range(samples + 1):
+        point = [a + (b - a) * i / samples for a, b in zip(start_mm, goal_mm)]
+        why = body.reach_error(point)
+        if why:
+            return why
     return None
 
 
@@ -39,7 +44,7 @@ def _move_to(state, body, args):
     if state.estop:
         return _refused("estop")
     goal = [args["x_mm"], args["y_mm"], args["z_mm"]]
-    why = _path_is_reachable([u / 1000 for u in state.command_um], goal)
+    why = path_reach_error(body, [u / 1000 for u in state.command_um], goal)
     if why:
         return _refused(why)
     state.goal_mm, state.running = goal, True
@@ -102,15 +107,16 @@ class Arm:
     `start` is the task start block (see `state_from_start`; `hand_mm` sets the first tip position, default HOME_MM).
     `rng` (a `random.Random`) places the block within BLOCK_JITTER_MM of its nominal spot and is the only source of
     sensor noise. `faults` is the Fault list of the task. Raises FaultError when a drop_link would run a whole step or more.
+    `body` is the arm body class; only tests pass another one (the SO-101 body, test_arm_sim_sr.py). The gateway never does.
     """
 
-    def __init__(self, start, rng, faults=()):
+    def __init__(self, start, rng, faults=(), body=ArmBody):
         for fault in faults:
             if fault.which == DROP_LINK and fault.spec.get("partialMs", 0) >= MOTION_STEP_MS:
                 raise FaultError(f"drop_link partialMs must be under {MOTION_STEP_MS}")
         jitter = scene.BLOCK_JITTER_MM
         block_xy = [v + rng.randint(-jitter, jitter) for v in scene.BLOCK_START_MM]
-        self._body = ArmBody(block_xy)
+        self._body = body(block_xy)
         hand = list(start.get("hand_mm", scene.HOME_MM))
         self._body.place_hand(hand, scene.GRIPPER_OPEN_MM)
         self._state = state_from_start(start, hand, [*block_xy, scene.BLOCK_SIZE_MM // 2])

@@ -122,8 +122,8 @@ class PlantSimFolders(unittest.TestCase):
 
     OWN = {
         "conveyor-sim": ["conveyor", "rules"],
-        "arm-sim": ["arm", "arm_body", "arm_frames", "arm_kinematics", "arm_meta", "arm_motion", "arm_replay",
-                    "arm_rules", "arm_scene", "arm_sensors", "arm_state"],
+        "arm-sim": ["arm", "arm_body", "arm_body_sr", "arm_frames", "arm_ik_sr", "arm_kinematics", "arm_meta",
+                    "arm_motion", "arm_replay", "arm_rules", "arm_scene", "arm_sensors", "arm_state"],
         "arm-confined-space": ["confined_gas", "confined_rules", "confined_space"],
     }
 

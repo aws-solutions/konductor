@@ -223,7 +223,7 @@ class PoseCaptureTest(unittest.TestCase):
         poses = a.drain_poses()
         self.assertLessEqual(len(poses["qpos"]), 60)
         self.assertGreater(len(poses["qpos"]), 20)
-        self.assertEqual(len(poses["qpos"][0]), 12)
+        self.assertEqual(len(poses["qpos"][0]), len(a._body.pose()))  # the whole qpos of whichever body runs
         self.assertEqual(poses["t_ms"][-1], 2000)
         self.assertIsNone(a.drain_poses())
 

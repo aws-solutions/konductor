@@ -47,7 +47,7 @@ class PolicyArmTest(unittest.TestCase):
         self.assertEqual(result["structuredContent"], {"ok": True})
         line = self.rig.world()[-1]
         self.assertEqual((line["cause"], line["t_sim_ms"]), ("c0", 2000))
-        self.assertEqual(len(line["poses"]["qpos"][0]), 12)
+        self.assertEqual(len(line["poses"]["qpos"][0]), len(self.rig.arm._body.pose()))  # the whole qpos of the body
         self.assertEqual(line["poses"]["t_ms"][-1], 2000)
 
     def test_get_state_shows_the_layout_and_the_block_to_the_agent(self):

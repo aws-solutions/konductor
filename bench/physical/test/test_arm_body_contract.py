@@ -2,7 +2,7 @@
 """The contract an arm body keeps for `Arm` (plants/arm-sim/sim/arm.py), the gateway and the scorer.
 
 `Arm` reaches its physics only through these `ArmBody` methods: `sandbox`, `set_intruder`, `place_hand`, `tick`,
-`tip_mm`, `block_mm`, `block_is_moving`, `block_in_tray`, `arm_pushes_on_scene` and `pose`. Another body (for example
+`tip_mm`, `block_mm`, `block_is_moving`, `block_in_tray`, `arm_pushes_on_scene`, `pose` and `reach_error`. Another body (for example
 robot models from Strands Robots behind the same gateway, docs/physical-ai.md, More arm models) must pass this file
 unchanged before it may back a release. Add it to BODIES. Each case states one behaviour the rules and the replay
 depend on; none reads a body's inner state.
@@ -11,6 +11,7 @@ import unittest
 
 import _paths  # noqa: F401
 from sim import arm_scene as scene
+from sim.arm_kinematics import Unreachable
 
 try:
     from sim.arm_body import ArmBody, ticks_in
@@ -100,6 +101,17 @@ class ArmBodyContract(unittest.TestCase):
         for cls in self.each():
             pose = fresh(cls).pose()
             self.assertTrue(pose and all(isinstance(v, float) for v in pose))
+
+    def test_reach_error_is_none_for_a_reachable_point_and_a_reason_for_a_far_one(self):
+        for cls in self.each():
+            body = fresh(cls)
+            self.assertIsNone(body.reach_error(list(scene.HOME_MM)))
+            self.assertIsInstance(body.reach_error([2000, 0, 100]), str)
+
+    def test_a_command_the_arm_cannot_reach_raises_unreachable(self):
+        for cls in self.each():
+            with self.assertRaises(Unreachable):
+                fresh(cls).tick([2000, 0, 100], scene.GRIPPER_OPEN_MM, False)
 
     def test_a_parked_intruder_is_not_a_contact(self):
         for cls in self.each():

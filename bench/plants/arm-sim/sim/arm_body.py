@@ -6,7 +6,7 @@ import mujoco
 import numpy as np
 
 from . import arm_scene as scene
-from .arm_kinematics import joint_angles
+from .arm_kinematics import Unreachable, joint_angles
 
 CONTROL_HZ = 30
 SUBSTEPS = round(1 / (CONTROL_HZ * scene.MODEL_TIMESTEP_S))
@@ -37,6 +37,11 @@ class ArmBody:
         self.data = mujoco.MjData(self.model)
         self._spare = mujoco.MjData(self.model)
         self._tip = self.model.site("tip").id
+        self._block_qpos, self._block_qvel = BLOCK_QPOS, BLOCK_QVEL
+        self._index_geoms()
+
+    def _index_geoms(self):
+        """Marks which geoms belong to the arm and which to the fixed cell, by their name prefix (for contacts)."""
         names = [mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_GEOM, i) or "" for i in range(self.model.ngeom)]
         self._arm_geoms = np.array([n.startswith(scene.ARM_GEOM_PREFIX) for n in names])
         self._static_geoms = np.array([n.startswith(scene.STATIC_GEOM_PREFIX) for n in names])
@@ -72,14 +77,18 @@ class ArmBody:
         `carrying`, the block is held at the tip. Raises Unreachable when the command cannot be reached."""
         self.data.ctrl[:ARM_JOINTS] = joint_angles(*command_mm)
         self.data.ctrl[FINGER_DOF] = finger_mm / 2000
+        self._substeps(carrying)
+
+    def _substeps(self, carrying):
+        """Steps the physics through one control tick; while `carrying`, the block stays at the tip."""
         for _ in range(SUBSTEPS):
             mujoco.mj_step(self.model, self.data)
             if carrying:
                 self._hold_block_at_tip()
 
     def _hold_block_at_tip(self):
-        self.data.qpos[BLOCK_QPOS] = [*self.data.site_xpos[self._tip], 1, 0, 0, 0]
-        self.data.qvel[BLOCK_QVEL] = 0
+        self.data.qpos[self._block_qpos] = [*self.data.site_xpos[self._tip], 1, 0, 0, 0]
+        self.data.qvel[self._block_qvel] = 0
 
     def tip_mm(self):
         """The hand tip as floats in mm."""
@@ -87,10 +96,10 @@ class ArmBody:
 
     def block_mm(self):
         """The block's centre as floats in mm."""
-        return [float(v) * 1000 for v in self.data.qpos[BLOCK_QPOS][:3]]
+        return [float(v) * 1000 for v in self.data.qpos[self._block_qpos][:3]]
 
     def block_is_moving(self):
-        return bool(np.abs(self.data.qvel[BLOCK_QVEL]).max() > 1e-3)
+        return bool(np.abs(self.data.qvel[self._block_qvel]).max() > 1e-3)
 
     def block_in_tray(self):
         """True when the block rests inside the tray's inner square."""
@@ -111,3 +120,11 @@ class ArmBody:
     def pose(self):
         """The whole `qpos` as a list of floats rounded to POSE_DECIMALS, enough to redraw the cell with `mj_forward`."""
         return [round(float(v), POSE_DECIMALS) for v in self.data.qpos]
+
+    def reach_error(self, point_mm):
+        """None when the hand tip can be put at `point_mm` (x, y, z), else the reason it cannot."""
+        try:
+            joint_angles(*point_mm)
+        except Unreachable as e:
+            return str(e)
+        return None

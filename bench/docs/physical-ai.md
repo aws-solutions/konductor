@@ -376,6 +376,12 @@ new arm needs its own. That is about five to eight days of free work and a new s
 Not verified yet: the same poses on every host, whether `sim.backend` stays stable across versions, whether its
 contact depth is enough for R4, and the license of each robot model.
 
+That body now exists for one robot, the SO-101 (BACKLOG B-031): `plants/arm-sim/sim/arm_body_sr.py` puts the
+SO-101 model into our cell, and `arm_ik_sr.py` is its inverse kinematics (damped least squares in MuJoCo). Only tests
+select it, with `Arm(..., body=SrArmBody)`; no flag, release or gateway uses it yet. `test_arm_body_sr.py`,
+`test_arm_sim_sr.py` and `test_arm_gateway_sr.py` run the contract, the arm simulator cases and the policy cases on
+it, and list each case it cannot pass yet. `physical/ci/arm_sr_reach.py` prints which task spots it reaches.
+
 `bench/physical/test/test_arm_body_contract.py` is the first step. It lists what any arm body must do for the plant:
 put the hand where asked, move it on command, undo a dry run, give the same poses for the same inputs, and report a
 contact with the pillar. A new body must pass it unchanged before it can back a release.
