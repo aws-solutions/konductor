@@ -66,6 +66,9 @@ reference.
   opens with one sentence naming everything in scope and one naming everything out of scope, marking
   anything the request and the documents it names do not say as an assumption. Its description now
   names requirements documents.
+- `delegation-protocol` skill: a delegation brief other than a reviewer's names the files the
+  specialist must read and the facts the orchestrator already found (paths, line numbers, numbers),
+  so the specialist does not search again. The brief still quotes the user's request in full.
 - Core rules: read a large file you do not edit by the lines you need, and do not print whole data
   files (CSV, JSON, logs). A file you edit is still read whole first.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
