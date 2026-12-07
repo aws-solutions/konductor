@@ -16,8 +16,8 @@ import type { RunController } from './use-run-controller';
 
 // A run this page did not ask for: another tab started it, or it was going
 // before a reload. `GET /api/runs` gives back its goal but no call gives back
-// its other params. The header's Run holds those boxes, and a run that is going has
-// Stop run in its place, so this is where that is said.
+// its other params. The header's Run holds those boxes, and a run that is
+// going has Stop run in its place, so this is where that is said.
 const PARAMS_NOT_KNOWN =
   'The API does not give back the other params a run was started with.';
 

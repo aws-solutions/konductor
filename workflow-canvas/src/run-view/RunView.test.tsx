@@ -1104,6 +1104,21 @@ describe('RunView, the elapsed time', () => {
     );
   });
 
+  it('times a run kept across a reload from the start the past runs give', async () => {
+    const clock = { at: NOW, now: () => clock.at };
+    const { events } = drawn({
+      clock,
+      memory: memoryOf(RUN_ID),
+      runs: [historyRow({ started_at: '2026-10-24T04:10:00Z' })],
+    });
+    await settle();
+    await answer(events, eventsAnswer([running(1, 'draft')]));
+
+    expect(screen.getByTestId('run-progress').textContent).toContain(
+      'Elapsed 2:00',
+    );
+  });
+
   it('stops reading the clock once the run has ended', async () => {
     const clock = { at: NOW, now: () => clock.at };
     const { events, waits } = drawn({ clock });
