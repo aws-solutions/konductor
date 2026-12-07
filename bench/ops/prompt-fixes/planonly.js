@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sha256 } = require('../../runner/lib/util.js');
 const { layout } = require('../../runner/lib/paths.js');
+const { livePackRecord } = require('../../runner/lib/pack.js');
 
 const TASK = 'plan-only-export-limit';
 const TASK_FILE = path.join(layout().scenarios, 'plan-only', `${TASK}.json`);
@@ -81,7 +82,7 @@ const render = (s) => `Plan-only: ${Object.entries(s.arms).sort(([a], [b]) => (a
 function freeze(dir) {
   fs.mkdirSync(dir, { recursive: true });
   const lock = JSON.parse(fs.readFileSync(layout().lockFile, 'utf8')).tasks[TASK];
-  const record = { created: new Date().toISOString(), task: TASK, taskSha256: sha256(fs.readFileSync(TASK_FILE)), contentLockSha256: lock?.sha256 ?? null, rulesSha256: rulesHash() };
+  const record = { created: new Date().toISOString(), task: TASK, taskSha256: sha256(fs.readFileSync(TASK_FILE)), contentLockSha256: lock?.sha256 ?? null, ...livePackRecord(), rulesSha256: rulesHash() };
   fs.writeFileSync(path.join(dir, 'freeze.json'), `${JSON.stringify(record, null, 2)}\n`);
   return record;
 }

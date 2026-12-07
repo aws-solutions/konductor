@@ -25,6 +25,7 @@ const { familyOf } = require('../judge/family.js');
 const { readJsonFile } = require('./checkedjson.js');
 const { subjectManifest } = require('./subjectunit.js');
 const { STUDY_RUNTIME } = require('./runtimes.js');
+const { livePackRecord } = require('../runner/lib/pack.js');
 
 const SCHEMA_NAME = 'keep-prune-record';
 const MAJOR = 2;
@@ -204,6 +205,7 @@ function buildRecord({ skill, unit = null, baseline = null, identity = null, sel
   const staleWhy = baseline?.staleWhy ?? null;
   return {
     schema: SCHEMA_ID, createdAt,
+    corpus: livePackRecord(),
     skill: { name: skill.name, sha256: skill.sha256 ?? null },
     unit: unit ? { manifestSha256: unit.manifestSha256, paths: [...unit.paths], unresolved: [...unit.unresolved], source: unit.source ?? null } : null,
     scope, rules: { ...RULES, inputs: inputHashes() },

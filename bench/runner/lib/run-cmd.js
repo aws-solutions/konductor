@@ -26,6 +26,7 @@ const procs = require('./procs.js');
 const sandbox = require('./sandbox.js');
 const rc = require('./runconfig.js');
 const { layout } = require('./paths.js');
+const { packRecord } = require('./pack.js');
 const { envInfoOf, harnessRunConfig, writeEnvJson } = require('./run-harness.js');
 const { optionalProfile, replicatesFor, aaArmFor, writeCalibrationSample } = require('./profiles.js');
 const { loadRun } = require('./load-run.js');
@@ -476,6 +477,7 @@ function buildRunConfig({ flags, built, paths }) {
     ...(plantSuite ? { plant: { release: plantSuite.release.manifest.release, manifestSha256: plantSuite.release.manifestSha256, keyId: plantSuite.release.keyId, control: plantSuite.control, counted: plantSuite.counted, comparable: plantSuite.comparable, notCounted: plantSuite.notCounted, hostNoise: plantSuite.hostNoise, cgroup: ctx.cgroup ? (ctx.cgroup.ok ? ctx.cgroup.caps : `missing: ${ctx.cgroup.reason}`) : 'not checked (no namespace isolation)', boundaryChecklist: plantSuite.walls?.checklist ?? null, folders: plantRecord() } } : {}),
     ...rc.benchGit(REPO),
     contentHash: rc.hashTrees(layout(benchDir).hashParts),
+    ...packRecord(layout(benchDir).packRoot),
     taskInputHashes: ctx.taskInputs.hashes(),
     ...(suitesDir ? { suitesDir, suiteFile: suiteFile(opts.suite, benchDir, suitesDir) } : {}),
     ...(realPins ? {

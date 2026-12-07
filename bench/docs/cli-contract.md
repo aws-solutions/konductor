@@ -155,6 +155,10 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `scenarios ready` | Says whether the pack is ready for a run |
 | `scenarios spot-review` | Draws a sample for a person to check |
 | `scenarios emit` | Writes the scenarios as task folders |
+| `pack check` | Checks the task pack manifest (`bench-pack.json`) against the pack's folders |
+| `pack hash` | Prints the pack name, version and hash a run records |
+| `pack write` | Writes the manifest; refuses a version too low for the change |
+| `pack path` | Prints the pack root in use |
 | `cap list` | Lists the skills, agents, SOPs and context files |
 | `cap audit` | Audits the registry and the baselines |
 | `cap variant` | Builds a variant tree with parts dropped or replaced |

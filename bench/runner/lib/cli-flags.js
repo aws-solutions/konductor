@@ -91,6 +91,10 @@ const FLAGS = {
   'scenarios ready': ['batch', 'ids', 'late', 'json'],
   'scenarios spot-review': ['seed', 'out'],
   'scenarios emit': ['scenario', 'hidden-writer', 'task-id', 'out', 'repo-root'],
+  'pack check': ['pack'],
+  'pack hash': ['pack'],
+  'pack path': ['pack'],
+  'pack write': ['pack', 'version', 'name', 'include', 'content-lock'],
   'cap plan': [
     'mode', 'cap', 'base', 'reps', 'tasks', 'budget-credits', 'vanilla', 'allow-regex', 'force', 'candidate', 'acting-agent', 'agent-engine', 'scratch', 'seed',
     'repo-root', 'bench-dir', 'extra-tasks', 'json', 'profile',
@@ -98,7 +102,7 @@ const FLAGS = {
 };
 
 // Commands whose first word selects the sub-command and therefore the flag table.
-const SUBCOMMANDS = { calibrate: ['export', 'export-reference', 'score'], scenarios: ['lint', 'coverage', 'prereg', 'pilot-table', 'ready', 'spot-review', 'emit'], cap: ['list', 'audit', 'variant', 'plan', 'draft', 'import', 'trigger', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide', 'review', 'review-import', 'criteria', 'forced-prefix', 'keep-prune', 'select', 'units', 'unit-stage', 'unit-author', 'skill-author', 'baseline-sign', 'baseline-freeze', 'delegation', 'unit-baselines', 'nudge-preview', 'nudge-check'] };
+const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], calibrate: ['export', 'export-reference', 'score'], scenarios: ['lint', 'coverage', 'prereg', 'pilot-table', 'ready', 'spot-review', 'emit'], cap: ['list', 'audit', 'variant', 'plan', 'draft', 'import', 'trigger', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide', 'review', 'review-import', 'criteria', 'forced-prefix', 'keep-prune', 'select', 'units', 'unit-stage', 'unit-author', 'skill-author', 'baseline-sign', 'baseline-freeze', 'delegation', 'unit-baselines', 'nudge-preview', 'nudge-check'] };
 
 // Flags that never take a value, so they cannot swallow the next argument.
 const BOOLEAN_FLAGS = new Set([

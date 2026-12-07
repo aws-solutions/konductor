@@ -17,6 +17,9 @@
  */
 'use strict';
 
+// --pack DIR names the task pack for the whole process; it is applied here, before the modules that read pack paths when they load.
+process.argv = [...process.argv.slice(0, 2), ...require('./lib/paths.js').applyPackFlag(process.argv.slice(2))];
+
 // B-038: an outside agent arm (name=plugin:<dir> or name=agent:<manifest>) is staged as a plugin before the registry loads.
 try {
   const outside = require('./lib/outside-arm.js');
@@ -36,6 +39,7 @@ const { cmdCap } = require('../cap/cli.js');
 const { cmdScenarios } = require('../scenarios/cli.js');
 const { BOOLEAN_FLAGS, COMMANDS: COMMAND_NAMES, checkArgs } = require('./lib/cli-flags.js');
 const cleanup = require('./lib/cleanup-cmd.js');
+const { cmdPack } = require('./lib/pack-cmd.js');
 
 const USAGE = `Usage:
   node bench/runner/bench.js run --suite lite|full|hard|real|autonomy|pilot|cap|requirements|rootcause|references-read|references-read-split|references-tail|constraints-probe|canary-layers|pack [--arms a,b,c] [--tasks id,id]
@@ -292,6 +296,13 @@ const USAGE = `Usage:
   node bench/runner/bench.js compare --base DIR --head DIR [--min-rel 0.15] [--rule both|any] [--force] [--allow-mixed-pass] [--aa ARM] [--bench-dir DIR]
        (exit 0 no regression, 1 regression, 2 refused or error. --aa ARM: ARM ran in both, so its gap is the A/A noise; every
        other gap prints beside its half-width and the detectable gap at 80% power, paired by task)
+  node bench/runner/bench.js pack check [--pack DIR]
+  node bench/runner/bench.js pack hash [--pack DIR]
+  node bench/runner/bench.js pack path [--pack DIR]
+  node bench/runner/bench.js pack write [--pack DIR] --version X.Y.Z [--name NAME --include DIR,DIR [--content-lock FILE]]
+       (the task pack manifest bench-pack.json: its name, version and hash. write refuses a version too low for the change: major when a
+       task is removed, minor when one is added or its version rises, patch otherwise. Any other command takes --pack DIR to run on
+       that pack root; without it the pack is bench/packs/konductor when it has a manifest, else the legacy folders of this directory)
   node bench/runner/bench.js skills --run DIR [--bench-dir DIR] [--repo-root DIR] [--json] [--extra-tasks DIR,DIR]
        (skill and SOP loads recomputed from stream.jsonl; read-only, works on old and in-progress runs)
   node bench/runner/bench.js scenarios lint DIR --base REF|dir:PATH [--repo-root DIR] [--json]
@@ -610,6 +621,7 @@ const DISPATCH = {
   calibrate: (opts) => evalCommands.cmdCalibrate(opts),
   cap: (opts) => cmdCap(opts),
   scenarios: (opts) => cmdScenarios(opts),
+  pack: (opts) => cmdPack(opts),
   gc: (opts) => cleanup.cmdGc(opts),
   archive: (opts) => cleanup.cmdArchive(opts),
 };

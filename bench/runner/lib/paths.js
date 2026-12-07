@@ -21,13 +21,42 @@ const CORPUS_DIRS = Object.freeze([
 // Under tasks/: what the agent must never read.
 const TASK_SECRETS = Object.freeze(['hidden', 'partials', 'solutions', 'stubs']);
 
+const MANIFEST_NAME = 'bench-pack.json';
+// The pack root --pack named for this process. The entry sets it from argv before any other module loads, because
+// several modules read their pack paths when they load.
+let packOverride = null;
+const usePackRoot = (dir) => { packOverride = dir ? path.resolve(dir) : null; };
+
+/** Applies `--pack DIR` of a bench command line (`pack check|hash|write` take it as their own flag). Returns argv without it. */
+function applyPackFlag(argv) {
+  const i = argv.indexOf('--pack');
+  // `scenarios pilot-table --pack DIR` already means a scenarios folder of its own.
+  if (i < 0 || argv[0] === 'pack' || (argv[0] === 'scenarios' && argv[1] === 'pilot-table') || !argv[i + 1]) return argv;
+  usePackRoot(argv[i + 1]);
+  return [...argv.slice(0, i), ...argv.slice(i + 2)];
+}
+
 /**
- * Where everything sits for a bench directory and a pack root (default: the bench directory itself).
+ * The pack root: `pack` (a --pack value) when given, else <bench>/packs/konductor when it has a manifest, else the bench
+ * directory itself (the legacy layout, which every checkout from before the split has).
+ */
+function resolvePackRoot(benchDir, pack = null) {
+  if (pack) {
+    const dir = path.resolve(pack);
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`--pack directory not found: ${dir}`);
+    return dir;
+  }
+  const dflt = path.join(benchDir, DEFAULT_PACK_DIR);
+  return fs.existsSync(path.join(dflt, MANIFEST_NAME)) ? dflt : benchDir;
+}
+
+/**
+ * Where everything sits for a bench directory and a pack root (default: --pack, then packs/konductor, then the bench directory).
  * `hashParts` are the (root, dir) pairs of the run contentHash, in the order run-config.json has always hashed them.
  * shortcut: `hiddenLib` and `real` are harness paths that still sit at their legacy place (scenarios/lib/hidden, real/);
  * step 5 moves the hidden helpers to the harness and changes it here.
  */
-function layout(benchDir = BENCH_DIR, packRoot = benchDir) {
+function layout(benchDir = BENCH_DIR, packRoot = resolvePackRoot(benchDir, packOverride)) {
   const at = (...p) => path.join(packRoot, ...p);
   const dir = (name) => {
     if (!CORPUS_DIRS.includes(name)) throw new Error(`paths: "${name}" is not a corpus folder`);
@@ -78,4 +107,4 @@ function mapRecordedSettings(settings, { warn, liveBenchDir = BENCH_DIR } = {}) 
   return out;
 }
 
-module.exports = { layout, mapRecordedPath, mapRecordedSettings, CORPUS_DIRS, TASK_SECRETS, BENCH_DIR, DEFAULT_PACK_DIR };
+module.exports = { layout, resolvePackRoot, usePackRoot, applyPackFlag, MANIFEST_NAME, mapRecordedPath, mapRecordedSettings, CORPUS_DIRS, TASK_SECRETS, BENCH_DIR, DEFAULT_PACK_DIR };

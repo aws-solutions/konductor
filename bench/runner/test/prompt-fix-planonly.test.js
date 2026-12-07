@@ -63,6 +63,7 @@ test('freeze and check: the task file, its content-lock entry and the rules are 
   const rec = po.freeze(d);
   assert.match(rec.taskSha256, /^[0-9a-f]{64}$/);
   assert.equal(rec.rulesSha256, po.rulesHash());
+  assert.deepEqual(Object.keys(rec).filter((k) => k.startsWith('pack')).sort(), ['packName', 'packSha256', 'packVersion'], 'the freeze names the corpus it froze');
   assert.equal(po.check(d), '');
   const f = path.join(d, 'freeze.json');
   fs.writeFileSync(f, JSON.stringify({ ...rec, taskSha256: '0'.repeat(64) }));

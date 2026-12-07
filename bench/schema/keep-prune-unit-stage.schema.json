@@ -80,6 +80,16 @@
         "why": { "type": ["string", "null"] }
       }
     },
+    "corpus": {
+      "type": "object",
+      "required": ["packName", "packVersion", "packSha256"],
+      "additionalProperties": false,
+      "properties": {
+        "packName": { "type": ["string", "null"] },
+        "packVersion": { "type": ["string", "null"] },
+        "packSha256": { "type": ["string", "null"] }
+      }
+    },
     "signoff": {
       "type": "object",
       "required": ["by", "date", "decision", "note"],

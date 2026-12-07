@@ -24,6 +24,7 @@ const { UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, UNIT_BASEL
 const { UNIT_KINDS, renderKindList } = require('./unitkinds.js');
 const { readJsonFile } = require('./checkedjson.js');
 const { UNIT_SCHEMA_ID, writeUnitRecord, readUnitRecord, renderUnitRecord, readTaskGrades } = require('./unitrecord.js');
+const { livePackRecord } = require('../runner/lib/pack.js');
 const { WORST_PER_CALL, ledgerSpent, expectedCredits, reserveSettleFit } = require('./paidcall.js');
 const { createKiroProvider, createPlanProvider } = require('./kiroprovider.js');
 const { minCounted } = require('./labels.js');
@@ -188,7 +189,7 @@ function runUnitStage({ kind, name, repo, runId, outDir, provider = 'stub', paid
   }
   const panel = judgePanel({ subjectModel, judges });
   const record = {
-    schema: UNIT_SCHEMA_ID, createdAt, stage: STAGE_OF_KIND[kind], kind, name,
+    schema: UNIT_SCHEMA_ID, createdAt, corpus: livePackRecord(), stage: STAGE_OF_KIND[kind], kind, name,
     claim: `${CLAIM}, with the ${UNIT_STAGE_KINDS[kind].claimNoun} in place of a skill${isPaid ? ` (paid run ${runId}, ${depths.join(' and ')} depth)` : ' (stub data: never a measurement)'}${roleLine ? `; both arms of each unit task start with the role line "${roleOf(kind)}"` : ''}${pieceId ? `; the with arm reads the unit without the piece "${pieceId}" (the trim arm)` : ''}${repeat > 1 ? `; repeat ${repeat}: a second set of answers to the same tasks, to measure noise` : ''}`,
     unit: { files: unit.files, sha256: unit.sha256, estTokens: row.estTokens }, ablation: row.ablation, selection: row.selection,
     listedBy: row.listedBy, panel: { families: JUDGE_FAMILIES, seated: panel.seats, why: panel.why },

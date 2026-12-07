@@ -9,7 +9,7 @@ const cp = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { layout, mapRecordedPath, mapRecordedSettings, CORPUS_DIRS, BENCH_DIR } = require('../lib/paths.js');
+const { layout, mapRecordedPath, mapRecordedSettings, applyPackFlag, usePackRoot, CORPUS_DIRS, BENCH_DIR } = require('../lib/paths.js');
 const { hashTree, hashTrees } = require('../lib/runconfig.js');
 
 const scratch = () => fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'mate-paths-'));
@@ -101,6 +101,20 @@ test('mapRecordedSettings: a cap study whose bench dir and extra task dirs are g
     assert.deepEqual(saved, copy);
     assert.deepEqual(mapRecordedSettings({ seed: 1 }, { liveBenchDir: bench }), { seed: 1 }, 'no benchDir and no extraTasks: nothing to map');
   } finally { fs.rmSync(bench, { recursive: true, force: true }); }
+});
+
+test('applyPackFlag: --pack DIR points layout() at that pack and is removed from the arguments; pack commands keep it', () => {
+  const dir = scratch();
+  try {
+    assert.deepEqual(applyPackFlag(['run', '--suite', 'lite', '--pack', dir, '--arms', 'x']), ['run', '--suite', 'lite', '--arms', 'x']);
+    assert.equal(layout('/b').packRoot, dir);
+    assert.equal(layout('/b').tasks, path.join(dir, 'tasks'));
+    assert.deepEqual(applyPackFlag(['pack', 'check', '--pack', '/z']), ['pack', 'check', '--pack', '/z']);
+    assert.equal(layout('/b').packRoot, dir, 'a pack command does not change the process pack');
+    usePackRoot(null);
+    assert.equal(layout('/b').packRoot, '/b');
+    assert.deepEqual(applyPackFlag(['run']), ['run']);
+  } finally { usePackRoot(null); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('CORPUS_DIRS names the folders step 5 moves into the pack, and none of the harness folders', () => {

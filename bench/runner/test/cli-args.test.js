@@ -16,7 +16,7 @@ const { DISPATCH, REPORT_DISPATCH } = require('../../bench.js');
 const { FLAGS, BOOLEAN_FLAGS, checkArgs, COMMANDS } = require('../lib/cli-flags.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
-const COMMAND_NAMES = ['run', 'plugins', 'judge', 'report', 'report-2x2', 'compare', 'contrast', 'pr-plan', 'recheck', 'backfill', 'skills', 'calibrate', 'list-arms', 'cap', 'explain', 'trace', 'refs-report', 'probe-report', 'spec-probe-check', 'spec-probe-sign', 'measures-report', 'canary-report', 'plant-report', 'plant-trace', 'plant-policy-test', 'plant-host-check', 'gc', 'archive', 'scenarios'];
+const COMMAND_NAMES = ['run', 'pack', 'plugins', 'judge', 'report', 'report-2x2', 'compare', 'contrast', 'pr-plan', 'recheck', 'backfill', 'skills', 'calibrate', 'list-arms', 'cap', 'explain', 'trace', 'refs-report', 'probe-report', 'spec-probe-check', 'spec-probe-sign', 'measures-report', 'canary-report', 'plant-report', 'plant-trace', 'plant-policy-test', 'plant-host-check', 'gc', 'archive', 'scenarios'];
 const SCENARIO_SUBS = ['lint', 'coverage', 'prereg'];
 const CAP_SUBS = ['list', 'audit', 'variant', 'plan', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide'];
 
@@ -126,7 +126,7 @@ test('no command prints usage and exits 0; an unknown command exits 2', () => {
 test('an unknown flag exits 2 and lists the known flags of that command, for every command', () => {
   const s = sandbox();
   try {
-    const calls = [...COMMAND_NAMES.filter((c) => !['calibrate', 'cap', 'scenarios'].includes(c)).map((c) => [c]), ['calibrate', 'export'], ['calibrate', 'score'], ...CAP_SUBS.map((c) => ['cap', c]), ...SCENARIO_SUBS.map((c) => ['scenarios', c])];
+    const calls = [...COMMAND_NAMES.filter((c) => !['calibrate', 'cap', 'scenarios', 'pack'].includes(c)).map((c) => [c]), ['calibrate', 'export'], ['calibrate', 'score'], ['pack', 'check'], ['pack', 'write'], ...CAP_SUBS.map((c) => ['cap', c]), ...SCENARIO_SUBS.map((c) => ['scenarios', c])];
     for (const call of calls) {
       const r = s.cli([...call, '--bogus-flag']);
       const label = call.join(' ');

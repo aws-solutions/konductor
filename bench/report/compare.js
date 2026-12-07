@@ -7,6 +7,7 @@ const { buildReport } = require('./aggregate.js');
 const { medianCI, meanCI, ratioCI } = require('./stats.js');
 const { correlationLine } = require('./length.js');
 const { aaSection, aaLines } = require('./compare-aa.js');
+const { taskInputRefusal, packWarning, bothHaveTaskInputs } = require('./compare-pack.js');
 const { DEFAULT_RUNTIME } = require('../runner/lib/harness/runtime.js');
 
 const MIN_RUNS_FOR_CI = 3;
@@ -84,8 +85,12 @@ function refusalsFor(base, head) {
     contentHash: 'task/fixture/suite content hash', harnessVersion: `${a.harness} version`, isolation: 'isolation mode',
     agentEngine: 'agent engine', rubricPolicy: 'rubric policy',
   };
+  // With per-task input hashes on both sides the whole contentHash does not gate; the shared tasks' own hashes do.
+  const perTask = bothHaveTaskInputs(base.config, head.config);
+  const inputs = taskInputRefusal(base.config, head.config);
   // A study with no judgments has no policy to compare; the judge-set line already refuses that pairing.
-  return Object.keys(labels).filter((k) => a[k] !== b[k] && !(k === 'rubricPolicy' && (!a[k] || !b[k]))).map((k) => `${labels[k]} differs: base "${a[k] || 'none'}" vs head "${b[k] || 'none'}"`);
+  const keys = Object.keys(labels).filter((k) => a[k] !== b[k] && !(k === 'rubricPolicy' && (!a[k] || !b[k])) && !(k === 'contentHash' && perTask));
+  return [...keys.map((k) => `${labels[k]} differs: base "${a[k] || 'none'}" vs head "${b[k] || 'none'}"`), ...(inputs ? [inputs] : [])];
 }
 
 function statFor(metric, values) {
@@ -152,7 +157,8 @@ function compareRuns({ baseDir, headDir, benchDir, minRel = 0.15, rule = 'both',
   const refusals = refusalsFor(base, head);
   const mixed = mixedPassLine(base, head);
   if (mixed && !allowMixedPass) refusals.push(`judge passes differ: ${mixed} (judge both in one pass, or pass --allow-mixed-pass)`);
-  const result = { refusals, forced: force && refusals.length > 0, ...(mixed && allowMixedPass ? { mixedPass: mixed } : {}), regressions: [], improvements: [], onlyInBase: [], onlyInHead: [], armChanged: [], matchedBySha: [], minRel, rule };
+  const warning = packWarning(base.config, head.config);
+  const result = { refusals, warnings: warning ? [warning] : [], forced: force && refusals.length > 0, ...(mixed && allowMixedPass ? { mixedPass: mixed } : {}), regressions: [], improvements: [], onlyInBase: [], onlyInHead: [], armChanged: [], matchedBySha: [], minRel, rule };
   if (refusals.length && !force) return { ...result, exitCode: 2 };
 
   const b = buildReport({ run: base, tasks });
@@ -226,6 +232,7 @@ function formatCompare(r) {
     const g = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(3));
     return `  ${x.arm} / ${x.scope} / ${x.metric}: ${g(x.base)} -> ${g(x.head)} (${rel})${x.lowN ? ' [few runs, CI not used]' : ''}`;
   };
+  for (const w of r.warnings || []) lines.push(`Warning: ${w}`);
   if (r.mixedPass) lines.push(`Mixed judge passes (--allow-mixed-pass): ${r.mixedPass}; judge drift between them is in every rubric difference below`);
   lines.push(`Rule: ${r.rule}, minimum relative change ${(r.minRel * 100).toFixed(0)}%`);
   for (const c of r.armChanged || []) {

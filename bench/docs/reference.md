@@ -14,7 +14,7 @@ Every command `bench.js` takes (generated from `--help`). Run them with `node be
 `report/`, which a `runner/` file may not load (DEBT D-342). `node bench/bench.js` also runs every other command.
 
 <!-- gen:commands -->
-`run`, `judge`, `explain`, `trace`, `refs-report`, `probe-report`, `spec-probe-check`, `spec-probe-sign`, `measures-report`, `canary-report`, `plant-trace`, `plant-policy-test`, `plant-host-check`, `plant-report`, `report`, `report-2x2`, `contrast`, `pr-plan`, `recheck`, `gc`, `archive`, `backfill`, `compare`, `skills`, `scenarios lint`, `scenarios prereg`, `scenarios coverage`, `scenarios pilot-table`, `scenarios ready`, `scenarios spot-review`, `scenarios emit`, `cap list`, `cap audit`, `cap variant`, `cap plan`, `cap draft`, `cap import`, `cap scenarios`, `cap forced-prefix`, `cap nudge-preview`, `cap nudge-check`, `cap keep-prune`, `cap select`, `cap baseline-sign`, `cap baseline-freeze`, `cap units`, `cap unit-stage`, `cap unit-author`, `cap skill-author`, `cap delegation`, `cap unit-baselines`, `cap controls`, `cap trigger`, `cap prune-report`, `cap skill-plan`, `cap skill-study`, `cap decide`, `cap review`, `cap review-import`, `cap criteria`, `calibrate`, `plugins`, `list-arms`
+`run`, `judge`, `explain`, `trace`, `refs-report`, `probe-report`, `spec-probe-check`, `spec-probe-sign`, `measures-report`, `canary-report`, `plant-trace`, `plant-policy-test`, `plant-host-check`, `plant-report`, `report`, `report-2x2`, `contrast`, `pr-plan`, `recheck`, `gc`, `archive`, `backfill`, `compare`, `pack`, `skills`, `scenarios lint`, `scenarios prereg`, `scenarios coverage`, `scenarios pilot-table`, `scenarios ready`, `scenarios spot-review`, `scenarios emit`, `cap list`, `cap audit`, `cap variant`, `cap plan`, `cap draft`, `cap import`, `cap scenarios`, `cap forced-prefix`, `cap nudge-preview`, `cap nudge-check`, `cap keep-prune`, `cap select`, `cap baseline-sign`, `cap baseline-freeze`, `cap units`, `cap unit-stage`, `cap unit-author`, `cap skill-author`, `cap delegation`, `cap unit-baselines`, `cap controls`, `cap trigger`, `cap prune-report`, `cap skill-plan`, `cap skill-study`, `cap decide`, `cap review`, `cap review-import`, `cap criteria`, `calibrate`, `plugins`, `list-arms`
 <!-- /gen:commands -->
 
 Every name `--suite` takes (generated):
@@ -1471,7 +1471,9 @@ The scenario pack (schema v3 tasks under `bench/scenarios/<batch>/<id>.json`) ha
 - Under 3 replicates per task is anecdotal (flagged), as are judges differing by over 0.2. Redaction
   hides names, not style; check calibration first.
 - `compare` uses the same series. It refuses runs that differ in model, effort, task set, judge set,
-  content hash, kiro-cli version, isolation mode or agent engine (exit 2, `--force` overrides) and exits 1 on any
+  task inputs (the per-task `taskInputHashes` of the tasks both runs used; runs from before that field fall back to the
+  whole-tree content hash), kiro-cli version, isolation mode or agent engine (exit 2, `--force` overrides). A different
+  pack hash (`packSha256`) is a warning, not a refusal. It exits 1 on any
   regression: worse by at least `--min-rel` (default 15%) and, with 3+ runs per side, disjoint CIs
   (`--rule any`: either). It also refuses judgments from two judge passes (the `passId` of each record, see
   "Judge passes" above): judge drift between two days would read as an effect. `--allow-mixed-pass` compares them

@@ -412,6 +412,34 @@ changes none of these codes. `run --json` prints its summary whenever the batch 
 `plugins`, `skills` and `plant-host-check`, take `--json` too; the flag table is `FLAGS` in
 `bench/runner/lib/cli-flags.js`.
 
+## Task packs and what makes two runs comparable
+
+The tasks, their fixtures and their suites are a task pack. A pack has a `bench-pack.json` with a name, a version and a
+hash of its folders (`bench.js pack check|hash|write|path`). Every run records the three values (`packName`, `packVersion`,
+`packSha256` in `run-config.json`), and so does every keep-or-prune record and the plan-only freeze record, so a verdict
+names the corpus it judged.
+
+Two runs compare through the **per-task input hashes** (`taskInputHashes` in `run-config.json`: the task's fixture, its
+hidden tests and the shared hidden helpers). `compare` refuses when a task both runs used has different inputs, and
+ignores tasks only one run used. The pack hash is provenance: it moves whenever any task, baseline file or tool in the
+pack changes, so it would stop every two studies a week apart from comparing. `compare` prints a warning when the two hashes
+differ and nothing else.
+
+The pack version follows one rule, and `pack write` enforces it:
+
+| Change | Bump |
+| --- | --- |
+| A task is removed, or a task version goes down | major |
+| A task is added, or a task version goes up | minor |
+| Anything else that moves the hash (review or lock bookkeeping, a non-task file, a tool) | patch |
+
+`pack check` fails when the folders no longer match the manifest. Run `pack write --version X.Y.Z` with a version that
+meets the rule.
+
+`--pack DIR` on any command names the pack root for that command. Without it the harness uses `bench/packs/konductor` when
+that folder has a manifest, and otherwise the folders of the bench directory itself (the layout of every checkout from
+before the split).
+
 ## Honesty rules
 
 The rules of [the method](#the-method-without-our-code), as this bench keeps them, with where the code holds each
