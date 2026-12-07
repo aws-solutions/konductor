@@ -26,6 +26,7 @@ const { WORST_PER_CALL, ledgerSpent, expectedCredits, reserveSettleFit, assertOu
 const { readJsonFile } = require('./checkedjson.js');
 const { readJsonl } = require('../core/spend.js');
 const { addPieces } = require('./unitpieces.js');
+const { repinBaseline } = require('./unitrepin.js');
 const { commitOf, baselineProblems } = require('./unitstage.js');
 const { BENCH_DIR } = require('../runner/lib/tasks.js');
 const { familyOf } = require('../judge/family.js');
@@ -468,6 +469,14 @@ function cmdUnitAuthor(opts) {
     const briefsFile = path.resolve(val(opts.briefs) ?? path.join(dir, 'briefs-pieces.json'));
     const r = addPieces({ kind, name, repo, fromFile: path.resolve(val(opts.from)), briefsFile, out });
     console.log(`wrote ${r.file}: ${r.tasks} tasks, ${r.mapped} with a piece, version ${r.version}, sha256 ${r.sha256}\nthe signed ${path.resolve(val(opts.from))} is not changed. A person reads it, then: node bench/runner/bench.js cap unit-author --kind ${kind} --unit ${name} --out ${out} --sign-off NAME`);
+    return;
+  }
+  if (opts.repin) {
+    // D-422, free: a signed baseline is re-pinned to the head's unit text as a new unsigned draft with a review record.
+    if (!val(opts.from)) throw new Error('--repin needs --from BASELINE, the signed baseline to re-pin');
+    const reviewed = String(val(opts.reviewed) ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const r = repinBaseline({ kind, name, repo, fromFile: path.resolve(val(opts.from)), reviewedBy: val(opts.reviewer), reviewed, out });
+    console.log(`wrote ${r.file}: ${r.tasks} tasks, ${r.reviewed} reviewed by ${val(opts.reviewer).trim()}, version ${r.version}, sha256 ${r.sha256}\nthe signed ${path.resolve(val(opts.from))} is not changed. A person reads it, then: node bench/runner/bench.js cap unit-author --kind ${kind} --unit ${name} --out ${out} --sign-off NAME`);
     return;
   }
   if (!val(opts.work)) throw new Error('--work DIR is required (outside the home folder; the steps are saved there, so a rerun resumes)');

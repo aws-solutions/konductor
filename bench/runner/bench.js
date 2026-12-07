@@ -424,6 +424,7 @@ const USAGE = `Usage:
        (the Kth set of quick answers to the same tasks, K a whole number of 1 or more; K above 1 is a new paid set of answers with its own judgments and
        record file (name ends in r then K), so run the whole-file arm and the trim arm of each K in one window; the comparison above reads them as repeats)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --add-pieces --from SIGNED_BASELINE [--briefs FILE] --out FILE [--repo-root DIR]
+  node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --repin --from SIGNED_BASELINE --reviewer NAME --reviewed ID,ID,... --out FILE [--repo-root DIR]
        (free, D-420: the signed baseline's tasks plus a piece field from the briefs (default briefs-pieces.json beside the unit's baselines), written as a NEW unsigned
        draft beside --out with its own sha256 printed; the signed file is not changed; a person freezes the draft with --sign-off NAME)
   node bench/runner/bench.js cap unit-stage --render RECORD.json [--baselines DIR]
