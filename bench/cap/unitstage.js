@@ -147,7 +147,7 @@ function rerenderUnitRecord({ file, baselinesDir = UNIT_BASELINES_DIR }) {
  * @param {object|null} [o.delegation] a stage 2 delegation result (delegation.js), kept beside the effect, never combined
  * @returns {{ record, file, markdown }}
  */
-function runUnitStage({ kind, name, repo, runId, outDir, provider = 'stub', paid = null, writerModel = PILOT_WRITER, depths = ['quick', 'deep'], baselinesDir = UNIT_BASELINES_DIR, subjectModel = STUB_SUBJECT_MODEL, judges = STUB_JUDGES, replicates = DEFAULT_REPLICATES, delegation = null, controlsOnly = false, roleLine = false, createdAt = new Date().toISOString() }) {
+function runUnitStage({ kind, name, repo, runId, outDir, provider = 'stub', paid = null, writerModel = PILOT_WRITER, depths = ['quick', 'deep'], baselinesDir = UNIT_BASELINES_DIR, subjectModel = STUB_SUBJECT_MODEL, judges = STUB_JUDGES, replicates = DEFAULT_REPLICATES, delegation = null, controlsOnly = false, roleLine = false, dropPiece: pieceId = null, createdAt = new Date().toISOString() }) {
   if (kind === 'skill') throw new Error('skills are stage 1: use cap keep-prune');
   if (!STAGE_OF_KIND[kind]) throw new Error(`--kind takes ${UNIT_KIND_NAMES} (got ${JSON.stringify(kind)})`);
   if (!PROVIDERS.includes(provider)) throw new Error(`provider ${JSON.stringify(provider)} is not available: stages 2 to 4 have the stub provider and the paid kiro provider`);
@@ -156,6 +156,7 @@ function runUnitStage({ kind, name, repo, runId, outDir, provider = 'stub', paid
   const unit = unitManifest({ repo, kind, name });
   const row = listUnits({ repo, kind, baselinesDir }).find((u) => u.id === unit.id);
   const { why, baseline } = blockers({ unit, row, baselinesDir });
+  const subjectUnit = withoutPiece(unit, pieceId);
   // A paid run that could only read NO DATA spends nothing: it stops before the first call.
   // A paid run also needs the person's sign-off of the baseline (the owner's rule: a person signs off every verdict's tasks).
   const stops = isPaid ? [...why, ...unsignedWhy(unit, baseline), ...staleControlWhy()] : [];
@@ -167,13 +168,13 @@ function runUnitStage({ kind, name, repo, runId, outDir, provider = 'stub', paid
     const ladder = loadDoseLadder();
     const model = isPaid ? createKiroProvider({ paid, callsDir: path.join(outDir, runId, 'calls'), writerModel, frame: PAID_FRAME[kind].answer }) : createStubProvider({ ladder });
     const store = judgmentStore(path.join(outDir, runId, 'judgments'));
-    const subject = { name: unit.id, skill: subjectSkill(unit, kind, roleLine), batches: baseline.batches };
+    const subject = { name: unit.id, skill: subjectSkill(subjectUnit, kind, roleLine), batches: baseline.batches };
     for (const depth of depths) {
       const before = isPaid ? ledgerSpent(paid.ledger) : 0;
       const check = checkDepth({ depth, subject, convention: loadConvention(), ladder, provider: model, subjectModel, judges, store, replicates, stopOnControlFail: isPaid, controlsOnly });
       blocks[depth] = blockFromCheck(check, { commit, runId, provider: model.name, replicates: depth === 'deep' ? replicates : null });
       if (isPaid) {
-        // Credits as the ledger counts them (each call at the larger of 15 and its real credits); kiro-cli bills no USD.
+        // Credits as the ledger counts them (each call settled at its real credits, held at its reserve until then); kiro-cli bills no USD.
         blocks[depth].cost = { usd: null, credits: ledgerSpent(paid.ledger) - before };
         const lost = lostJudgmentsWhy(blocks[depth], model.stats);
         if (lost) blocks[depth].noData = [lost, ...blocks[depth].noData];
@@ -183,14 +184,16 @@ function runUnitStage({ kind, name, repo, runId, outDir, provider = 'stub', paid
   const panel = judgePanel({ subjectModel, judges });
   const record = {
     schema: UNIT_SCHEMA_ID, createdAt, stage: STAGE_OF_KIND[kind], kind, name,
-    claim: `${CLAIM}, with the ${UNIT_STAGE_KINDS[kind].claimNoun} in place of a skill${isPaid ? ` (paid run ${runId}, ${depths.join(' and ')} depth)` : ' (stub data: never a measurement)'}${roleLine ? `; both arms of each unit task start with the role line "${roleOf(kind)}"` : ''}`,
+    claim: `${CLAIM}, with the ${UNIT_STAGE_KINDS[kind].claimNoun} in place of a skill${isPaid ? ` (paid run ${runId}, ${depths.join(' and ')} depth)` : ' (stub data: never a measurement)'}${roleLine ? `; both arms of each unit task start with the role line "${roleOf(kind)}"` : ''}${pieceId ? `; the with arm reads the unit without the piece "${pieceId}" (the trim arm)` : ''}`,
     unit: { files: unit.files, sha256: unit.sha256, estTokens: row.estTokens }, ablation: row.ablation, selection: row.selection,
     listedBy: row.listedBy, panel: { families: JUDGE_FAMILIES, seated: panel.seats, why: panel.why },
     baseline: baseline ? { unitSha256: baseline.unit_sha256, source: baseline.source ?? null } : null, delegation,
     noData: why, quick: blocks.quick, deep: blocks.deep, agree: blocks.quick && blocks.deep ? blocks.quick.verdict === blocks.deep.verdict : null,
     stale: { value: false, why: null }, signoff: { by: null, date: null, decision: null, note: null },
+    ...(pieceId ? { trim: { piece: pieceId, removedBytes: Buffer.byteLength(unit.text) - Buffer.byteLength(subjectUnit.text) } } : {}),
   };
-  const file = writeUnitRecord(path.join(outDir, runId, `stage-${record.stage}`, `${kind}-${name}.json`), record);
+  const suffix = pieceId ? `--drop-${pieceId.replace(/[^a-z0-9]+/gi, '-')}` : '';
+  const file = writeUnitRecord(path.join(outDir, runId, `stage-${record.stage}`, `${kind}-${name}${suffix}.json`), record);
   const markdown = renderUnitRecord(record, reviewOf({ kind, name, baselinesDir, baseline }));
   fs.writeFileSync(file.replace(/\.json$/, '.md'), markdown);
   return { record, file, markdown };
@@ -301,9 +304,10 @@ function cmdUnitStage(opts) {
   const outDir = path.resolve(val(opts.out) ?? path.join(BENCH_DIR, 'out', 'unit-stage'));
   const controlsOnly = Boolean(opts['controls-only']);
   const roleLine = Boolean(opts['role-line']);
-  if (opts['dry-run']) return printUnitPlan({ kind: kinds[0], name, repo, depths, paid, baselinesDir, runId: val(opts.run), outDir, controlsOnly, roleLine, ...models });
+  const dropPiece = val(opts['drop-piece']) ?? null;
+  if (opts['dry-run']) return printUnitPlan({ kind: kinds[0], name, repo, depths, paid, baselinesDir, runId: val(opts.run), outDir, controlsOnly, roleLine, dropPiece, ...models });
   const delegation = val(opts.delegation) ? readJsonFile(path.resolve(val(opts.delegation))) : null;
-  const r = runUnitStage({ kind: kinds[0], name, repo, runId: val(opts.run) ?? '', outDir, provider, paid, depths, baselinesDir, delegation, controlsOnly, roleLine, ...models });
+  const r = runUnitStage({ kind: kinds[0], name, repo, runId: val(opts.run) ?? '', outDir, provider, paid, depths, baselinesDir, delegation, controlsOnly, roleLine, dropPiece, ...models });
   console.log(`${r.markdown}\nwrote ${r.file} and its .md${provider === 'stub' ? ' (stub data: never a measurement)' : ''}`);
   for (const [depth, b] of Object.entries({ quick: r.record.quick, deep: r.record.deep })) {
     for (const w of (b?.noData ?? []).filter((x) => /^FLAG: |the unit was not run/.test(x))) console.error(`${depth}: ${w}`);
@@ -314,7 +318,7 @@ function cmdUnitStage(opts) {
  * The free plan of one unit's run (`--dry-run`): the calls by kind, the worst case at 15 per call, the ledger's spend
  * against the cap, the judge panel, and anything that would stop the run before its first call. Makes no call.
  */
-function printUnitPlan({ kind, name, repo, depths, paid, baselinesDir = UNIT_BASELINES_DIR, runId = null, outDir = null, controlsOnly = false, roleLine = false, subjectModel = STUB_SUBJECT_MODEL, judges = STUB_JUDGES }) {
+function printUnitPlan({ kind, name, repo, depths, paid, baselinesDir = UNIT_BASELINES_DIR, runId = null, outDir = null, controlsOnly = false, roleLine = false, dropPiece: pieceId = null, subjectModel = STUB_SUBJECT_MODEL, judges = STUB_JUDGES }) {
   const unit = unitManifest({ repo, kind, name });
   const row = listUnits({ repo, kind, baselinesDir }).find((u) => u.id === unit.id);
   const { why, baseline } = blockers({ unit, row, baselinesDir });
@@ -332,7 +336,7 @@ function printUnitPlan({ kind, name, repo, depths, paid, baselinesDir = UNIT_BAS
     `tasks: ${tasks}; a reading needs ${minCounted(tasks)} of them counted (the copied rule, 12 of every 16, rounded up)`,
   ];
   // With a run id, the plan reads the saved replies of that run: a rerun pays only the calls not made yet.
-  const plan = paid && runId && baseline && depths.length === 1 && depths[0] === 'quick' ? planUnitCalls({ kind, name, repo, runId, outDir, baselinesDir, subjectModel, judges, roleLine }) : null;
+  const plan = paid && runId && baseline && depths.length === 1 && depths[0] === 'quick' ? planUnitCalls({ kind, name, repo, runId, outDir, baselinesDir, subjectModel, judges, roleLine, dropPiece: pieceId }) : null;
   const fitText = plan ? 'what this step needs is below, by section' : (spent + e.credits.worst <= paid?.cap ? 'the worst case fits' : 'the worst case does not fit: the run stops at the cap and a rerun with a larger cap resumes it');
   if (paid) lines.push(`ledger ${paid.ledger ?? '(none given)'}: spent ${spent}; cap ${Number.isFinite(paid.cap) ? paid.cap : '(none given)'}; ${fitText}`);
   if (baseline) lines.push(`baseline ${baseline.unit_sha256 === unit.sha256 ? 'fresh' : 'stale'}, signed off by ${signedOffBy(baseline) ?? 'nobody yet'}`);
@@ -355,7 +359,7 @@ function printUnitPlan({ kind, name, repo, depths, paid, baselinesDir = UNIT_BAS
  * a call is cached when its saved reply is under `<outDir>/<runId>/calls`, so a rerun of the same run id pays only the
  * new ones. Free: the paid provider's prompts and keys, no call. Null when the unit has no baseline.
  */
-function planUnitCalls({ kind, name, repo, runId, outDir, baselinesDir = UNIT_BASELINES_DIR, subjectModel = PILOT_SUBJECT, judges = PILOT_JUDGES, writerModel = PILOT_WRITER, roleLine = false }) {
+function planUnitCalls({ kind, name, repo, runId, outDir, baselinesDir = UNIT_BASELINES_DIR, subjectModel = PILOT_SUBJECT, judges = PILOT_JUDGES, writerModel = PILOT_WRITER, roleLine = false, dropPiece: pieceId = null }) {
   const unit = unitManifest({ repo, kind, name });
   const row = listUnits({ repo, kind, baselinesDir }).find((u) => u.id === unit.id);
   const { baseline } = blockers({ unit, row, baselinesDir });
@@ -369,7 +373,7 @@ function planUnitCalls({ kind, name, repo, runId, outDir, baselinesDir = UNIT_BA
     ? (convPrompts.has(request) ? 'convention' : 'unit')
     : (convIds.has(taskId) ? 'convention' : ladderIds.has(taskId) ? 'ladder' : 'unit'));
   const { provider, tally } = createPlanProvider({ callsDir: path.join(outDir, runId, 'calls'), writerModel, frame: PAID_FRAME[kind].answer, sectionOf });
-  const subject = { name: unit.id, skill: subjectSkill(unit, kind, roleLine), batches: baseline.batches };
+  const subject = { name: unit.id, skill: subjectSkill(withoutPiece(unit, pieceId), kind, roleLine), batches: baseline.batches };
   checkDepth({ depth: 'quick', subject, convention, ladder, provider, subjectModel, judges: [...judges], store: judgmentStore(null) });
   const zero = { calls: 0, cached: 0, new: 0 };
   return { convention: tally.convention ?? zero, ladder: tally.ladder ?? zero, unit: tally.unit ?? zero };
@@ -381,6 +385,9 @@ function roleOf(kind) {
   if (!role) throw new Error(`--role-line: the ${kind} kind has no role line (paidFrame.role in bench/cap/units/${kind}.json)`);
   return role;
 }
+
+/** The unit with piece `pieceId` cut out of its text (the trim arm, units.js dropPiece); the unit itself when none. Its hash stays the whole unit's. */
+const withoutPiece = (unit, pieceId) => (pieceId ? { ...unit, text: dropPiece(unit.text, pieceId) } : unit);
 
 /** The subject's skill: the unit's text, plus the kind's role line for both arms when `roleLine` is set. */
 const subjectSkill = (unit, kind, roleLine) => ({ name: unit.name, text: unit.text, ...(roleLine ? { role: roleOf(kind) } : {}) });

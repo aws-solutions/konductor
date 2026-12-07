@@ -46,10 +46,11 @@ function rig({ sign = true } = {}) {
   return { root, drafts, frozen, signoffs, log, paid, calls, base };
 }
 
-function withLog(r, fn) {
-  const old = process.env.FAKE_KP_LOG;
-  process.env.FAKE_KP_LOG = r.log;
-  try { return fn(); } finally { if (old === undefined) delete process.env.FAKE_KP_LOG; else process.env.FAKE_KP_LOG = old; }
+function withLog(r, fn, extra = {}) {
+  const env = { FAKE_KP_LOG: r.log, ...extra };
+  const old = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  try { return fn(); } finally { for (const [k, v] of Object.entries(old)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 }
 
 function printed(fn) {
@@ -103,11 +104,11 @@ test('the free dry run prints the call count by section and the cap check, and m
 test('the paid skill run goes through the real pipeline on the fake, stops at the cap, resumes, and a rerun is free', { timeout: 600000 }, (t) => {
   const r = rig();
   t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
-  withLog(r, () => assert.throws(() => runKeepPrune({ ...r.base, paid: { ...r.paid, cap: 45 } }), PaidCallRefused));
-  assert.equal(r.calls().length, 3, 'three calls fit a 45 credit cap at 15 each');
+  withLog(r, () => assert.throws(() => runKeepPrune({ ...r.base, paid: { ...r.paid, cap: 45 } }), PaidCallRefused), { FAKE_KP_CREDITS: '15' });
+  assert.equal(r.calls().length, 3, 'three calls of 15 real credits fit a 45 credit cap');
   const { record } = withLog(r, () => runKeepPrune(r.base));
   const made = r.calls().length;
-  assert.equal(ledgerSpent(r.paid.ledger), made * 15);
+  assert.equal(ledgerSpent(r.paid.ledger), 45 + (made - 3) * 0.5, 'the first 3 calls settled at 15, the rest at the fake\'s 0.5');
   assert.equal(record.deep, null);
   assert.equal(record.quick.provider, 'kiro');
   assert.equal(record.quick.cost.credits, ledgerSpent(r.paid.ledger) - 45);
@@ -139,15 +140,15 @@ test('controls only: the free plan counts the two controls and no skill call, an
 test('controls only, paid on the fake: the control calls and no skill call, a hard stop at the cap, and the full run after it pays only the skill', { timeout: 600000 }, (t) => {
   const r = rig();
   t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
-  withLog(r, () => assert.throws(() => runKeepPrune({ ...r.base, controlsOnly: true, paid: { ...r.paid, cap: 45 } }), PaidCallRefused));
-  assert.equal(r.calls().length, 3, 'three calls fit a 45 credit cap at 15 each');
+  withLog(r, () => assert.throws(() => runKeepPrune({ ...r.base, controlsOnly: true, paid: { ...r.paid, cap: 45 } }), PaidCallRefused), { FAKE_KP_CREDITS: '15' });
+  assert.equal(r.calls().length, 3, 'three calls of 15 real credits fit a 45 credit cap');
   const first = withLog(r, () => runKeepPrune({ ...r.base, controlsOnly: true }));
   const controls = r.calls().length;
   assert.ok(controls > 3 && controls <= 240, 'the two controls make at most their 240 planned calls (the fake log skips repeats of one prompt)');
-  assert.equal(ledgerSpent(r.paid.ledger), controls * 15, 'every paid call is counted at 15');
+  assert.equal(ledgerSpent(r.paid.ledger), 45 + (controls - 3) * 0.5, 'every paid call is counted at its real credits');
   assert.ok(first.record.quick.noData.some((x) => /the unit was not run/.test(x)));
   withLog(r, () => runKeepPrune(r.base));
   const added = r.calls().length - controls;
   assert.ok(added > 0 && added <= 240, 'the full run reuses the saved control replies and pays only the skill calls');
-  assert.equal(ledgerSpent(r.paid.ledger), r.calls().length * 15);
+  assert.equal(ledgerSpent(r.paid.ledger), 45 + (r.calls().length - 3) * 0.5);
 });

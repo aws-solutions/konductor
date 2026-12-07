@@ -59,7 +59,9 @@ session reads it. That is an audit finding, and needs no measurement.
   larger ones as blank-line blocks, with line range and bytes). A SOP unit also carries its trigger (the first line
   of its Overview). A blank line inside a fenced block does not split it. `cap units --kind K --unit NAME --drop-piece ID
   [--out FILE]` writes the unit text without one piece (the trim arm; the deep arm feeds the file to `cap variant
-  --replace`). Briefs exist for the 4 context units that can run and 11 quick SOPs (drafts, `cap-stage34-briefs.test.js`). Stage 3's briefs for the pilot SOP are in `unit-baselines/sop-k-pre-cr-critique/briefs.json` (draft).
+  --replace`). `cap unit-stage --drop-piece ID` runs the trim arm: the with arm reads the unit without that piece, the
+  record names the piece (`trim`) and is written beside the whole-file record as `<kind>-<name>--drop-<piece>.json`; the
+  baseline stays pinned to the whole unit, and a run id shared with the whole-file run reuses its control and drop-arm replies. Briefs exist for the 4 context units that can run and 11 quick SOPs (drafts, `cap-stage34-briefs.test.js`). Stage 3's briefs for the pilot SOP are in `unit-baselines/sop-k-pre-cr-critique/briefs.json` (draft).
 - Each kind is one file in `bench/cap/units/` (`skill.json`, `agent.json`, `sop.json`, `context.json`): its stage,
   where its files live, which agent-spec list names it, its selection test and the frame line the paid steps put
   ahead of its text. `bench/cap/unitkinds.js` lists the fields. A new kind is a new file there; `cap units --list`
@@ -116,8 +118,10 @@ The pilot has three steps. Steps 1 and 3 are paid and are one command each; step
 
 Every call is a one-turn `kiro-cli chat` with no tools, in a scratch HOME under the work dir (outside the home folder)
 with only the sign-in copied in (`bench/cap/paidcall.js`). The kiro-cli is the pinned file in `bench/ops/lib.sh`
-unless `--kiro-bin` and `--kiro-sha` name another; a bare name or another sha256 is refused before any call. Before each call the ledger is read; the call counts at the
-larger of 15 credits and its real credits, and it is refused when spent plus 15 would pass the cap. Every reply is
+unless `--kiro-bin` and `--kiro-sha` name another; a bare name or another sha256 is refused before any call. Before each call the ledger is read; the call reserves 15 credits
+(D-369 step 3: a `reserve` row, a path may pass a higher measured worst case), settles at its real credits in a later
+`settle` row, and is refused when settled plus held plus its reserve would pass the cap. A call that reported no
+credits settles at its reserve; a killed call keeps its reserve until it expires. Every reply is
 saved, so the same command resumes after a stop or a larger cap. The run stops before its first call when the unit
 has no fresh, signed-off baseline or the panel lacks three families. The baseline can live outside the checkout
 (`KP_BASELINE_OUT` for step 1, `KP_BASELINES` for step 3, which becomes `cap unit-stage --baselines DIR`). Both

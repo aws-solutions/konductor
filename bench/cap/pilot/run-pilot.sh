@@ -8,8 +8,8 @@
 #   bash bench/cap/pilot/run-pilot.sh --cap 8760            # paid: 552 calls, at most 8,280 counted at 15 per call
 #                                                           # (about 305 real); stops at the cap, the same command resumes
 #
-# Every call is a one-turn kiro-cli call with no tools, counted at the larger of 15 and its real credits; the ledger
-# is read before each one and a call that could pass the cap is refused. The run stops before its first call when the
+# Every call is a one-turn kiro-cli call with no tools, held at a 15 credit reserve and settled at its real credits; the ledger
+# is read before each one and a call whose reserve could pass the cap is refused. The run stops before its first call when the
 # unit has no fresh baseline or the panel is short of three families. Answers, checklists and judgments are saved
 # under the run folder, so rerunning after a stop (or with a larger cap) makes only the missing calls.
 # Env: KP_PILOT_WORK (work dir, outside the home folder; default /var/tmp/konductor-kp-pilot), KP_PILOT_RUN (run id,

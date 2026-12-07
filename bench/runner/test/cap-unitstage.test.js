@@ -161,6 +161,26 @@ test('this checkout: the free estimate prints per stage, and a real (non-stub) r
   assert.match(text, /worst case [\d,]+ credits/);
 });
 
+test('a trim run answers with the unit text minus one piece: the record names the piece, keeps the full unit hash and its own file', () => {
+  const r = rig();
+  try {
+    write(path.join(r.repo, 'context', 'k-rules.md'), '# Rules\n\n## Summary\n\nEnd with `SUMMARY:`.\n\n## Risks\n\nList `RISKS:`.\n');
+    const sha = unitManifest({ repo: r.repo, kind: 'context', name: 'k-rules' }).sha256;
+    const bl = JSON.parse(fs.readFileSync(path.join(r.baselines, 'context-k-rules', 'baseline.json'), 'utf8'));
+    write(path.join(r.baselines, 'context-k-rules', 'baseline.json'), JSON.stringify({ ...bl, unit_sha256: sha }));
+    const base = { kind: 'context', name: 'k-rules', repo: r.repo, outDir: r.out, baselinesDir: r.baselines };
+    const full = runUnitStage({ ...base, runId: 'stub-full' });
+    const cut = runUnitStage({ ...base, runId: 'stub-cut', dropPiece: 'risks' });
+    assert.equal(cut.file, path.join(r.out, 'stub-cut', 'stage-4', 'context-k-rules--drop-risks.json'));
+    assert.deepEqual([cut.record.trim.piece, cut.record.trim.removedBytes > 0], ['risks', true]);
+    assert.match(cut.record.claim, /without the piece "risks"/);
+    assert.equal(cut.record.unit.sha256, full.record.unit.sha256, 'the baseline stays fresh: it is pinned to the whole unit');
+    assert.equal(full.record.trim, undefined);
+    assert.notDeepEqual(cut.record.quick.gapA, full.record.quick.gapA, 'the agent no longer follows the removed rule');
+    assert.throws(() => runUnitStage({ ...base, runId: 'stub-bad', dropPiece: 'nope' }), /no piece "nope"/);
+  } finally { r.cleanup(); }
+});
+
 test('a review.json beside the baseline puts its task grades in the rendered record, and --render redraws a finished record with them', () => {
   const r = rig();
   try {

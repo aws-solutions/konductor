@@ -48,12 +48,12 @@ function withEnv(env, fn) {
   try { return fn(); } finally { for (const [k, v] of Object.entries(old)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 }
 
-test('a paid call counts at the larger of 15 and its real credits, resumes free, and is refused before the cap', () => {
+test('a paid call settles at its real credits, resumes free, and is refused before the cap', () => {
   const r = rig();
   try {
     withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_CREDITS: '0.5' }, () => {
       const a = paidCall({ ...r.paid, model: 'glm-5', prompt: 'hello', out: path.join(r.root, 'out', 'a') });
-      assert.equal(a.counted, 15);
+      assert.equal(a.counted, 0.5);
       assert.equal(a.real, 0.5);
       assert.equal(paidCall({ ...r.paid, model: 'glm-5', prompt: 'hello', out: path.join(r.root, 'out', 'a') }).resumed, true);
       assert.equal(r.calls().length, 1, 'the rerun read the saved reply back');
@@ -64,10 +64,10 @@ test('a paid call counts at the larger of 15 and its real credits, resumes free,
     withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_CREDITS: '20' }, () => {
       assert.equal(paidCall({ ...r.paid, model: 'glm-5', prompt: 'big', out: path.join(r.root, 'out', 'b') }).counted, 20);
     });
-    assert.equal(ledgerSpent(r.paid.ledger), 35);
+    assert.equal(ledgerSpent(r.paid.ledger), 20.5);
     const out = path.join(r.root, 'out', 'c');
-    assert.throws(() => paidCall({ ...r.paid, cap: 49, model: 'glm-5', prompt: 'more', out }), PaidCallRefused);
-    assert.match(fs.readFileSync(`${out}.refused`, 'utf8'), /spent 35 \+ worst 15 would pass the cap 49/);
+    assert.throws(() => paidCall({ ...r.paid, cap: 35, model: 'glm-5', prompt: 'more', out }), PaidCallRefused);
+    assert.match(fs.readFileSync(`${out}.refused`, 'utf8'), /spent 20\.5 \+ worst 15 would pass the cap 35/);
     assert.equal(r.calls().length, 2, 'a refused call never starts kiro-cli');
   } finally { r.cleanup(); }
 });
@@ -138,7 +138,7 @@ test('writing a baseline: two families, one fix, then a still failing task is dr
     assert.match(b.batches[0].tasks[2].prompt, / FIXED$/);
     assert.equal(withEnv({ FAKE_KP_LOG: r.log }, () => authorUnit(args)).status, 'frozen');
     assert.equal(r.calls().length, 8, 'a rerun reads every step back');
-    assert.equal(ledgerSpent(r.paid.ledger), 120);
+    assert.equal(ledgerSpent(r.paid.ledger), 4, '8 calls settled at 0.5 real credits each');
     const signed = { ...b, source: { ...b.source, signedOffBy: 'owner' } };
     fs.writeFileSync(out, JSON.stringify(signed));
     assert.throws(() => authorUnit(args), /already signed off/, 'a rerun never overwrites a sign-off');
@@ -182,7 +182,7 @@ test('a dropped task: option B replaces it (other family writes, first family re
     const res = withEnv({ FAKE_KP_LOG: r.log }, () => replaceDropped({ ...args, draftFile, id: 't05' }));
     assert.equal(res.status, 'replaced');
     assert.deepEqual(r.calls().map((l) => l.split(' ').slice(0, 2).join(' ')), ['gpt-5.6-luna write', 'amazon-ergo review']);
-    assert.equal(ledgerSpent(r.paid.ledger), spent + 30);
+    assert.equal(ledgerSpent(r.paid.ledger), spent + 1);
     const d = JSON.parse(fs.readFileSync(draftFile, 'utf8'));
     assert.deepEqual(d.source.dropped, []);
     assert.deepEqual(d.source.replaced.map((x) => [x.id, x.writtenBy, x.reviewedBy, x.verdict]), [['t05', 'gpt-5.6-luna', 'amazon-ergo', 'pass']]);
@@ -236,7 +236,7 @@ test('a rewrite: a new baseline version with the named tasks written again and e
     const res = withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_FAIL: 't09' }, () => rewriteUnit(rw));
     assert.equal(res.status, 'frozen');
     assert.deepEqual(r.calls().map((l) => l.split(' ').slice(0, 2).join(' ')), ['deepseek-3.2 write', 'glm-5 review', 'deepseek-3.2 fix', 'glm-5 review']);
-    assert.equal(ledgerSpent(r.paid.ledger), spent + 60);
+    assert.equal(ledgerSpent(r.paid.ledger), spent + 2);
     assert.equal(fs.readFileSync(v1, 'utf8'), before, 'the baseline it came from is never changed');
     const old = JSON.parse(before);
     const b = loadUnitBaseline(v2);
@@ -351,11 +351,11 @@ test('the paid quick stage runs keep against drop through the real pipeline, sto
     const baselinesDir = freeze(r);
     const outDir = path.join(r.root, 'runs');
     const base = { kind: 'context', name: 'k-rules', repo: r.repo, runId: 'kp-test', outDir, provider: 'kiro', depths: ['quick'], subjectModel: 'claude-sonnet-5.5', judges: [...PILOT_JUDGES], baselinesDir };
-    withEnv({ FAKE_KP_LOG: r.log }, () => assert.throws(() => runUnitStage({ ...base, paid: { ...r.paid, cap: 45 } }), PaidCallRefused));
-    assert.equal(r.calls().length, 3, 'three calls fit a 45 credit cap at 15 each');
+    withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_CREDITS: '15' }, () => assert.throws(() => runUnitStage({ ...base, paid: { ...r.paid, cap: 45 } }), PaidCallRefused));
+    assert.equal(r.calls().length, 3, 'three calls of 15 real credits fit a 45 credit cap');
     const { record } = withEnv({ FAKE_KP_LOG: r.log }, () => runUnitStage({ ...base, paid: { ...r.paid, cap: 100000 } }));
     const made = r.calls().length;
-    assert.equal(ledgerSpent(r.paid.ledger), made * 15);
+    assert.equal(ledgerSpent(r.paid.ledger), 3 * 15 + (made - 3) * 0.5, 'the first 3 calls settled at 15, the rest at 0.5');
     assert.equal(record.deep, null);
     assert.equal(record.quick.provider, 'kiro');
     assert.equal(record.quick.coverage.tasksTotal, 16);
@@ -481,7 +481,7 @@ test('an unreadable judge reply is asked once more, both calls counted', { timeo
     assert.equal(record.quick.controls.passed, true);
     assert.equal(record.quick.coverage.tasksCounted, 16, 'the re-ask saved the judgment');
     assert.ok(!record.quick.noData.some((w) => /^FLAG/.test(w)));
-    assert.equal(ledgerSpent(r.paid.ledger), calls.length * 15, 'the bad reply and its re-ask are both counted');
+    assert.equal(ledgerSpent(r.paid.ledger), calls.length * 0.5, 'the bad reply and its re-ask are both counted');
     const bad = fs.readdirSync(path.join(r.root, 'runs', 'kp-test', 'calls', 'judge')).filter((f) => /\.bad-1\.json$/.test(f));
     assert.equal(bad.length, 1, 'the unreadable reply is kept aside');
   } finally { r.cleanup(); }
@@ -511,14 +511,49 @@ test('judge replies still unreadable after their re-ask are flagged, not a silen
   } finally { r.cleanup(); }
 });
 
-test('the ledger reserves 15 before a call starts, so a killed call is still counted', () => {
+const rowsOf = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+test('the ledger reserves the worst case before a call starts and settles it at the real cost, append-only (D-369 step 3)', () => {
   const r = rig();
   try {
     const seen = path.join(r.root, 'ledger-during-call');
     withEnv({ FAKE_KP_SEE_LEDGER: `${r.paid.ledger}:${seen}` }, () => paidCall({ ...r.paid, model: 'glm-5', prompt: 'hello', out: path.join(r.root, 'out', 'a') }));
-    const during = fs.readFileSync(seen, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-    assert.deepEqual(during.map((l) => [l.counted, l.reserved]), [[15, true]], 'during the call the ledger already counts it at 15');
-    assert.equal(ledgerSpent(r.paid.ledger), 15, 'the settle line adds nothing for a call under 15');
+    const during = rowsOf(seen);
+    assert.deepEqual(during.map((l) => [l.type, l.credits]), [['reserve', 15]], 'during the call the ledger already holds 15');
+    assert.ok(Date.parse(during[0].expires) > Date.now(), 'the reserve row has an expiry, so a crash cannot hold the budget for ever');
+    const after = rowsOf(r.paid.ledger);
+    assert.deepEqual(after.map((l) => l.type), ['reserve', 'settle']);
+    assert.deepEqual(after[0], during[0], 'the reserve row is never rewritten');
+    assert.equal(after[1].id, after[0].id);
+    assert.deepEqual([after[1].credits, after[1].real, after[1].finished], [0.5, 0.5, true]);
+    assert.equal(ledgerSpent(r.paid.ledger), 0.5, 'the settle row replaces the reserve row');
+    assert.deepEqual(after.map((l) => l.counted), [15, -14.5], 'each row also carries its change to the running total, so a reader that sums `counted` (the bash chains) agrees');
+  } finally { r.cleanup(); }
+});
+
+test('a call that never settles holds its reserve until expiry and then counts as spent; a call with no reported cost settles at the reserve', () => {
+  const r = rig();
+  try {
+    const row = (id, expires) => ({ type: 'reserve', id, label: id, model: 'glm-5', credits: 15, expires, at: new Date().toISOString() });
+    write(r.paid.ledger, `${JSON.stringify(row('live', new Date(Date.now() + 60000).toISOString()))}\n${JSON.stringify(row('dead', new Date(Date.now() - 60000).toISOString()))}\n`);
+    assert.equal(ledgerSpent(r.paid.ledger), 30, 'the live reserve is held and the expired one counts as spent: both count');
+    const out = path.join(r.root, 'out', 'cap');
+    assert.throws(() => paidCall({ ...r.paid, cap: 40, model: 'glm-5', prompt: 'x', out }), /spent 30 \+ worst 15 would pass the cap 40/);
+    withEnv({ FAKE_KP_UNFINISHED: '1' }, () => assert.throws(() => paidCall({ ...r.paid, model: 'glm-5', prompt: 'y', out: path.join(r.root, 'out', 'u') }), /counted 15/));
+    assert.equal(ledgerSpent(r.paid.ledger), 45, 'an unfinished call settles at its reserve');
+  } finally { r.cleanup(); }
+});
+
+test('a path passes its own worst case as the reserve; a legacy ledger of counted lines still reads, and a torn line counts 15', () => {
+  const r = rig();
+  try {
+    withEnv({}, () => paidCall({ ...r.paid, reserve: 3, model: 'glm-5', prompt: 'small', out: path.join(r.root, 'out', 's') }));
+    assert.equal(rowsOf(r.paid.ledger)[0].credits, 3);
+    const out = path.join(r.root, 'out', 'big');
+    assert.throws(() => paidCall({ ...r.paid, reserve: 40, cap: 20, model: 'glm-5', prompt: 'x', out }), /spent 0\.5 \+ worst 40 would pass the cap 20/);
+    const old = path.join(r.root, 'old.jsonl');
+    write(old, `${JSON.stringify({ counted: 15, reserved: true })}\n${JSON.stringify({ counted: 5, settles: 'x' })}\n{"counted":\n`);
+    assert.equal(ledgerSpent(old), 35, '15 + 5 from the old lines, 15 for the torn one');
   } finally { r.cleanup(); }
 });
 

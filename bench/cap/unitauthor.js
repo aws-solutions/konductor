@@ -9,7 +9,7 @@
 //   recheck   the reviewer reads the fixed tasks again; a task that still fails is dropped and recorded, never fixed by
 //             hand
 // So a unit costs at most 8 calls (2 batches x 4 steps). Every call is a paid, spend-checked call (paidcall.js): the
-// ledger is read before each one, at the larger of 15 and its real credits, under a hard cap. Each step's reply is
+// ledger is read before each one (settled credits plus what open reserves hold), under a hard cap. Each step's reply is
 // saved in the work dir, so a rerun resumes after the last finished step. With all 16 tasks passing, the baseline is
 // written frozen on the unit's current hash, for a person to sign off; with any dropped, a draft and the drops are
 // written instead and the command exits 2: the owner decides what replaces them. `--dry-run` prints the steps and the

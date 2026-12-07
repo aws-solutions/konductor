@@ -10,6 +10,12 @@
     "kind": { "enum": ["agent", "sop", "context"] },
     "name": { "type": "string", "minLength": 1 },
     "claim": { "type": "string", "minLength": 1 },
+    "trim": {
+      "type": "object",
+      "required": ["piece", "removedBytes"],
+      "additionalProperties": false,
+      "properties": { "piece": { "type": "string", "minLength": 1 }, "removedBytes": { "type": "integer", "minimum": 1 } }
+    },
     "unit": {
       "type": "object",
       "required": ["files", "sha256", "estTokens"],

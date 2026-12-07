@@ -8,8 +8,8 @@
 #
 # glm-5 writes the 16 tasks from the briefs (bench/cap/unit-baselines/context-k-orchestrator-shared/briefs.json),
 # deepseek-3.2 reviews them, a failed task gets one fix by glm-5 and one recheck, and a task that still fails is
-# dropped and recorded, never fixed by hand. The ledger is read before every call, each counted at the larger of 15
-# and its real credits, and a call is refused when it could pass the cap. A rerun resumes after the last finished
+# dropped and recorded, never fixed by hand. The ledger is read before every call, each held at a 15 credit reserve
+# and settled at its real credits, and a call is refused when its reserve could pass the cap. A rerun resumes after the last finished
 # step. On success it writes bench/cap/unit-baselines/context-k-orchestrator-shared/baseline.json for the owner to sign
 # off; with drops it writes baseline.draft.json and exits 2.
 # Env: KP_PILOT_WORK (work dir, outside the home folder; default /var/tmp/konductor-kp-pilot), KP_KIRO_BIN and

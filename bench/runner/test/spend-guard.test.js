@@ -76,13 +76,13 @@ test('BENCH_PAID_ENV_KEEP refuses a name that looks like a credential', () => {
 });
 
 /** Spawns one paid caller per index under a 20-credit cap; resolves to what each printed. */
-function callers(r, indexes) {
+function callers(r, indexes, env = {}) {
   const script = path.join(r.root, 'caller.js');
   write(script, `const { paidCall } = require(${JSON.stringify(path.join(__dirname, '..', '..', 'cap', 'paidcall.js'))});
 try { paidCall({ ...${JSON.stringify(r.paid)}, cap: 20, model: 'glm-5', prompt: 'p' + process.argv[2], out: process.argv[3] }); console.log('called'); }
 catch (e) { console.log(e.constructor.name); }\n`);
   return indexes.map((i) => new Promise((res) => {
-    const c = spawn(process.execPath, [script, String(i), path.join(r.root, 'out', `c${i}`)]);
+    const c = spawn(process.execPath, [script, String(i), path.join(r.root, 'out', `c${i}`)], { env: { ...process.env, ...env } });
     let out = '';
     c.stdout.on('data', (d) => { out += d; });
     c.on('close', () => res(out.trim()));
@@ -106,11 +106,12 @@ test('a paid caller waits for the ledger lock and reads the spend written under 
 test('two paid callers racing on one ledger never both pass the cap', async () => {
   const r = rig();
   try {
-    // Three processes each try one call under a 20-credit cap: only one 15-credit reservation fits.
-    const outs = await Promise.all(callers(r, [1, 2, 3]));
+    // Three processes each try one call under a 20-credit cap. The call that gets in holds its 15-credit reserve for the
+    // 1.5 s it takes, so only one reservation fits; it then settles at the fake's real 0.5 credits.
+    const outs = await Promise.all(callers(r, [1, 2, 3], { BENCH_PAID_ENV_KEEP: 'FAKE_KP_SLEEP_MS', FAKE_KP_SLEEP_MS: '1500' }));
     assert.equal(outs.filter((o) => o === 'called').length, 1, outs.join(' | '));
     assert.equal(outs.filter((o) => o === 'PaidCallRefused').length, 2, outs.join(' | '));
-    assert.equal(ledgerSpent(r.paid.ledger), 15);
+    assert.equal(ledgerSpent(r.paid.ledger), 0.5);
   } finally { fs.rmSync(r.root, { recursive: true, force: true }); }
 });
 
@@ -142,7 +143,7 @@ paidCall({ ...${JSON.stringify(r.paid)}, model: 'glm-5', prompt: 'slow', out: ${
     assert.deepEqual(lines.map((l) => [l.counted, l.reserved]), [[15, true]], 'one pending line after the kill');
     assert.equal(fs.existsSync(`${out}.json`), false, 'no saved reply, so a rerun calls again');
     paidCall({ ...r.paid, model: 'glm-5', prompt: 'slow', out });
-    assert.equal(ledgerSpent(r.paid.ledger), 30, 'the rerun total counts the killed call and the new one');
+    assert.equal(ledgerSpent(r.paid.ledger), 15.5, 'the rerun total holds the killed call at its 15 reserve until it expires, plus the new call at its real 0.5');
   } finally {
     if (keep === undefined) delete process.env.BENCH_PAID_ENV_KEEP; else process.env.BENCH_PAID_ENV_KEEP = keep;
     fs.rmSync(r.root, { recursive: true, force: true });

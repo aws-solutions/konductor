@@ -3,10 +3,14 @@
 
 // One spend-checked model call for the paid keep-or-prune steps (writing a unit baseline, and the pilot run): a
 // one-turn `kiro-cli chat` with no tools, in a scratch HOME with only the sign-in copied in (no steering, skills, MCP
-// or rules). The owner's spend rule: every call counts at the larger of 15 credits and its real credits, and the
-// ledger is read before every call, which is refused when spent plus 15 would pass the cap. A call stopped before it
-// reported credits counts at 15. Calls are saved by their output prefix, so a rerun reads a finished call back free.
-// The read, the check and the reservation run under a lock on the ledger, so parallel callers cannot both pass the cap.
+// or rules). Spend is reserve-then-settle (D-369 step 3, core/spend.js): before a call the ledger holds the path's
+// worst case (`reserve`, 15 unless a path passes the highest call it measured) as a `reserve` row; after it, a `settle`
+// row with the same id replaces the reserve with the real credits. A call that reported none settles at its reserve, a
+// killed call keeps its reserve held until it expires and then counts as spent. The ledger is read before every call,
+// which is refused when settled plus held plus this call's reserve would pass the cap. Rows are only ever appended.
+// Each row also carries `counted`, its change to the running total, so a reader that sums `counted` (the bash chains,
+// unitSpent) still gets the same figure. Calls are saved by their output prefix, so a rerun reads a finished call back free.
+// The read, the check and the reserve run under a lock on the ledger, so parallel callers cannot both pass the cap.
 // kiro-cli gets the runner's env allowlist (runner/lib/env.js), never the host env; BENCH_PAID_ENV_KEEP adds names.
 
 const crypto = require('node:crypto');
@@ -18,7 +22,7 @@ const { parseStream, aggregateStream } = require('../runner/lib/stream.js');
 const sb = require('../runner/lib/sandbox.js');
 const { buildChildEnv } = require('../runner/lib/env.js');
 const { withFileLock } = require('../runner/lib/file-lock.js');
-const { readJsonl } = require('../core/spend.js');
+const { readJsonl, totalsOf, reservedOf } = require('../core/spend.js');
 
 /** The owner's rule: the credits each paid call is counted at, at least. */
 const WORST_PER_CALL = 15;
@@ -46,12 +50,16 @@ function assertPinned(bin, sha) {
 }
 
 /**
- * Credits counted so far in the ledger (one JSON line per call, field `counted`); 0 when the file does not exist. A
- * line that is not JSON (a write cut by a kill) counts as one more call at 15, so a torn line never under-counts.
+ * Credits the ledger counts so far: settled calls at their real cost, plus what open reservations hold, plus expired
+ * unsettled reserves (core/spend.js totalsOf and reservedOf); 0 when the file does not exist. A row of the older
+ * format (no `type`, a `counted` field) counts at its `counted`. A line that is not JSON (a write cut by a kill)
+ * counts as one more call at 15, so a torn line never under-counts.
  */
-function ledgerSpent(file) {
+function ledgerSpent(file, now = Date.now()) {
   const { entries, bad } = readJsonl(file);
-  return entries.reduce((s, e) => s + Number(e.counted), 0) + bad * WORST_PER_CALL;
+  const legacy = entries.filter((e) => e.type === undefined);
+  const typed = entries.filter((e) => e.type !== undefined);
+  return legacy.reduce((s, e) => s + Number(e.counted), 0) + totalsOf(typed, { now }).credits + reservedOf(typed, now).credits + bad * WORST_PER_CALL;
 }
 
 /** Throws unless `dir` is absolute and outside the home folder (work dirs hold sign-in copies and scratch homes). */
@@ -96,8 +104,8 @@ function sweepStaleHomes(workDir, maxAgeMs) {
   return removed;
 }
 
-/** The counted credits of one call: the larger of 15 and the real credits, or 15 when the call never reported them. */
-const countedOf = (real, finished) => (finished && Number.isFinite(real) ? Math.max(WORST_PER_CALL, real) : WORST_PER_CALL);
+/** The credits one call settles at: its real credits, or its reserve when the call never reported them. */
+const countedOf = (real, finished, reserve = WORST_PER_CALL) => (finished && Number.isFinite(real) ? real : reserve);
 
 /**
  * Makes one call, or reads it back when `<out>.json` exists. Returns { model, text, real, counted, resumed }.
@@ -112,9 +120,11 @@ const countedOf = (real, finished) => (finished && Number.isFinite(real) ? Math.
  * @param {string} [o.sha] the sha256 `bin` must have (default the pin's); another build or a bare name is refused
  * @param {string} [o.authDb] the sign-in database copied into the scratch HOME
  * @param {string} [o.label] a name for the ledger line
+ * @param {number} [o.reserve] the worst case this call holds before it starts (default 15; a path that measured a higher
+ *   call of the same kind passes that one). The call is refused when settled + held + reserve would pass the cap.
  * Throws PaidCallRefused on the cap or the pin, and Error when the call ran (and was counted) but gave no finished reply.
  */
-function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb = sb.defaultAuthDb(), label = path.basename(out), timeoutMs = TIMEOUT_MS }) {
+function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb = sb.defaultAuthDb(), label = path.basename(out), timeoutMs = TIMEOUT_MS, reserve = WORST_PER_CALL }) {
   const done = `${out}.json`;
   if (fs.existsSync(done)) return { ...JSON.parse(fs.readFileSync(done, 'utf8')), resumed: true };
   if (!(cap > 0)) throw new Error('a paid call needs a cap in credits (--cap N)');
@@ -136,14 +146,16 @@ function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb =
   // counted at 15; the settle line after it adds the real credits above 15. The ledger never under-counts.
   fs.mkdirSync(path.dirname(ledger), { recursive: true });
   const at = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const expires = new Date(Date.now() + Math.max(timeoutMs, TIMEOUT_MS) + STALE_MARGIN_MS).toISOString();
   withFileLock(`${ledger}.lock`, () => {
     const spent = ledgerSpent(ledger);
-    if (spent + WORST_PER_CALL > cap) {
-      const why = `refused before calling ${model}: spent ${spent} + worst ${WORST_PER_CALL} would pass the cap ${cap}`;
+    if (spent + reserve > cap) {
+      const why = `refused before calling ${model}: spent ${spent} + worst ${reserve} would pass the cap ${cap}`;
       fs.writeFileSync(`${out}.refused`, `${why}\n`);
       throw new PaidCallRefused(why);
     }
-    fs.appendFileSync(ledger, `${JSON.stringify({ label, model, counted: WORST_PER_CALL, reserved: true, at })}\n`);
+    fs.appendFileSync(ledger, `${JSON.stringify({ type: 'reserve', id, label, model, credits: reserve, counted: reserve, reserved: true, expires, at })}\n`);
   });
   sweepStaleHomes(workDir, Math.max(timeoutMs, TIMEOUT_MS) + STALE_MARGIN_MS);
   const home = fs.mkdtempSync(path.join(workDir, 'home-'));
@@ -165,8 +177,8 @@ function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb =
   fs.writeFileSync(`${out}.err`, `${r.stderr ?? ''}${r.error ? `\n${r.error.message}\n` : ''}`);
   const agg = aggregateStream(parseStream(r.stdout ?? '').events);
   const finished = agg.runFinishedStatus === 'success' && agg.meteringEntries > 0;
-  const counted = countedOf(agg.credits, finished);
-  fs.appendFileSync(ledger, `${JSON.stringify({ label, model, counted: counted - WORST_PER_CALL, settles: at, callCounted: counted, real: agg.meteringEntries ? agg.credits : null, rc: r.status, finished, at: new Date().toISOString() })}\n`);
+  const counted = countedOf(agg.credits, finished, reserve);
+  fs.appendFileSync(ledger, `${JSON.stringify({ type: 'settle', id, label, model, credits: counted, counted: counted - reserve, settles: at, callCounted: counted, real: agg.meteringEntries ? agg.credits : null, rc: r.status, finished, at: new Date().toISOString() })}\n`);
   if (!finished || !agg.finalText) throw new Error(`${label}: ${model} gave no finished reply (exit ${r.status}); counted ${counted} credits, see ${out}.err`);
   const reply = { model, text: agg.finalText, real: agg.credits, counted };
   fs.writeFileSync(done, `${JSON.stringify(reply, null, 2)}\n`);

@@ -98,7 +98,7 @@ function runKeepPrune({ name, repo, runId, outDir, outsideSkill = null, depth = 
     const check = checkDepth({ depth: d, subject: baseline, convention: loadConvention(), ladder, provider: model, subjectModel, judges, bWaiting: baseline.bWaiting, subjectNoData, store, replicates, rejudge, stopOnControlFail: isPaid, controlsOnly });
     blocks[d] = blockFromCheck(check, { commit, runId, provider: model.name, replicates: d === 'deep' ? replicates : null, bWaiting: baseline.bWaiting });
     if (isPaid) {
-      // Credits as the ledger counts them (each call at the larger of 15 and its real credits); kiro-cli bills no USD.
+      // Credits as the ledger counts them (each call settled at its real credits, held at its reserve until then); kiro-cli bills no USD.
       blocks[d].cost = { usd: null, credits: ledgerSpent(paid.ledger) - before };
       const lost = lostJudgmentsWhy(blocks[d], model.stats);
       if (lost) blocks[d].noData = [lost, ...blocks[d].noData];

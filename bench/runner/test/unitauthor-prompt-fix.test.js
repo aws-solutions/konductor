@@ -115,7 +115,7 @@ test('a resumed unit records each step\'s model and its own credits; D3 signs a 
     assert.deepEqual(b.source.steps, { 'b1.write': 'glm-5', 'b1.review': 'deepseek-3.2', 'b2.write': 'amazon-ergo', 'b2.review': 'gpt-5.6-luna' });
     assert.equal(b.source.writtenBy, 'glm-5, amazon-ergo');
     assert.equal(b.source.reviewedBy, 'deepseek-3.2, gpt-5.6-luna');
-    assert.equal(b.source.ledgerCredits, 90, 'six calls of this unit at 15, not the other unit\'s line');
+    assert.equal(b.source.ledgerCredits, 3, 'six calls of this unit at their real 0.5 credits, not the other unit\'s line');
 
     assert.throws(() => ua.signBaseline({ kind: 'context', name: 'k-rules', repo: r.repo, file: out, signedOffBy: ' ' }), /needs the name/);
     assert.equal(ua.signBaseline({ kind: 'context', name: 'k-rules', repo: r.repo, file: out, signedOffBy: 'owner' }), 16);
