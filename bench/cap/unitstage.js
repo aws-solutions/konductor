@@ -24,7 +24,7 @@ const { UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, UNIT_BASEL
 const { UNIT_KINDS, renderKindList } = require('./unitkinds.js');
 const { readJsonFile } = require('./checkedjson.js');
 const { UNIT_SCHEMA_ID, writeUnitRecord, readUnitRecord, renderUnitRecord, readTaskGrades } = require('./unitrecord.js');
-const { WORST_PER_CALL, ledgerSpent } = require('./paidcall.js');
+const { WORST_PER_CALL, ledgerSpent, expectedCredits, reserveSettleFit } = require('./paidcall.js');
 const { createKiroProvider, createPlanProvider } = require('./kiroprovider.js');
 const { minCounted } = require('./labels.js');
 
@@ -260,7 +260,9 @@ function estimateStage({ kind, units, tasks = BATCHES * TASKS_PER_BATCH, replica
   const calls = total.answers + total.checklists + total.judgeCalls;
   return {
     stage: STAGE_OF_KIND[kind], kind, unitsRun: run.length, perUnit, controls, calls,
-    credits: { typical: Math.round(typical), asAgentRuns: Math.round(asAgentRuns), worst: calls * costs.credits.worstPerCall }, usd: { typical: Math.round(usd * 100) / 100 },
+    credits: { typical: Math.round(typical), asAgentRuns: Math.round(asAgentRuns), worst: calls * costs.credits.worstPerCall,
+      // At the measured prices of the pilot ledgers (paidcall.js MEASURED_CALL), what the reserve-settle cap check expects to be spent.
+      measured: total.answers * expectedCredits('answer') + total.checklists * expectedCredits('checklist') + total.judgeCalls * expectedCredits('judge') }, usd: { typical: Math.round(usd * 100) / 100 },
   };
 }
 
@@ -337,7 +339,8 @@ function printUnitPlan({ kind, name, repo, depths, paid, baselinesDir = UNIT_BAS
   ];
   // With a run id, the plan reads the saved replies of that run: a rerun pays only the calls not made yet.
   const plan = paid && runId && baseline && depths.length === 1 && depths[0] === 'quick' ? planUnitCalls({ kind, name, repo, runId, outDir, baselinesDir, subjectModel, judges, roleLine, dropPiece: pieceId }) : null;
-  const fitText = plan ? 'what this step needs is below, by section' : (spent + e.credits.worst <= paid?.cap ? 'the worst case fits' : 'the worst case does not fit: the run stops at the cap and a rerun with a larger cap resumes it');
+  const fitOf = (expected, upper) => reserveSettleFit({ spent, expected, cap: paid.cap, upper });
+  const fitText = !Number.isFinite(paid?.cap) ? 'no cap given' : plan ? 'what this step needs is below, by section' : `${fitOf(e.credits.measured, e.credits.worst).text}; a run that passes the cap stops there and a rerun with a larger cap resumes it`;
   if (paid) lines.push(`ledger ${paid.ledger ?? '(none given)'}: spent ${spent}; cap ${Number.isFinite(paid.cap) ? paid.cap : '(none given)'}; ${fitText}`);
   if (baseline) lines.push(`baseline ${baseline.unit_sha256 === unit.sha256 ? 'fresh' : 'stale'}, signed off by ${signedOffBy(baseline) ?? 'nobody yet'}`);
   if (plan) {
@@ -348,7 +351,8 @@ function printUnitPlan({ kind, name, repo, depths, paid, baselinesDir = UNIT_BAS
     lines.push(`  ${line('dose ladder', plan.ladder, true)}`);
     lines.push(`  ${line('the unit', plan.unit, !controlsOnly)}`);
     const counted = (plan.convention.new + plan.ladder.new + (controlsOnly ? 0 : plan.unit.new)) * WORST_PER_CALL;
-    lines.push(`  this step: at most ${fmt(counted)} counted credits${Number.isFinite(paid.cap) ? `; cap ${fmt(paid.cap)}, ledger spent ${spent}: ${spent + counted <= paid.cap ? 'fits' : 'does not fit'}` : ''}`);
+    const newCalls = plan.convention.new + plan.ladder.new + (controlsOnly ? 0 : plan.unit.new);
+    lines.push(`  this step: at most ${fmt(counted)} counted credits${Number.isFinite(paid.cap) ? `; cap ${fmt(paid.cap)}, ledger spent ${spent}: ${fitOf(newCalls * (e.credits.measured / e.calls), counted).text}` : ''}`);
   }
   for (const w of [panel.why, ...why, ...(paid ? [...unsignedWhy(unit, baseline), ...staleControlWhy()] : [])].filter(Boolean)) lines.push(`would stop before the first call: ${w}`);
   console.log(lines.join('\n'));

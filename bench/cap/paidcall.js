@@ -64,6 +64,34 @@ function ledgerSpent(file, now = Date.now()) {
   return legacy.reduce((s, e) => s + legacyCounted(e), 0) + totalsOf(typed, { now }).credits + reservedOf(typed, now).credits + bad * WORST_PER_CALL;
 }
 
+/**
+ * Measured real credits per call, the 90th percentile of the pilot ledgers (Fable's review, 2026-12-07: 92 answer, 36
+ * checklist and 224 judge calls per judge; unit-author write by amazon-ergo and review by gpt-5.6-luna). A dry run prices
+ * a paid run from these; a model or kind with no row here counts at WORST_PER_CALL, never at a guess.
+ * shortcut: judge is the mean of the three judges' p90 (grok 0.51, luna 0.10, qwen 0.02); upgrade when the panel changes.
+ */
+const MEASURED_CALL = Object.freeze({ answer: 0.25, checklist: 0.14, judge: 0.21, 'amazon-ergo': { write: 1.29, fix: 1.29 }, 'gpt-5.6-luna': { review: 0.22, recheck: 0.22 } });
+
+/** The measured credits of one call of `kind` (answer, checklist, judge) or of `model` doing `step` (write, fix, review, recheck); WORST_PER_CALL when unmeasured. */
+function expectedCredits(kindOrModel, step) {
+  const row = MEASURED_CALL[kindOrModel];
+  const v = typeof row === 'object' ? row[step] : row;
+  return typeof v === 'number' ? v : WORST_PER_CALL;
+}
+
+/**
+ * Whether a paid run fits `cap` under the reserve-settle rule it really runs by: one call at a time holds one `reserve`,
+ * so the run goes on while spent + expected real credits + one reserve is within the cap. `upper` is the old counted
+ * total (every call at 15), printed as the upper bound. Returns { need, fits, text }.
+ */
+function reserveSettleFit({ spent, expected, cap, upper, reserve = WORST_PER_CALL }) {
+  const round = (n) => Math.round(n * 100) / 100;
+  const need = round(spent + expected + reserve);
+  const fits = need <= cap;
+  const bound = spent + upper <= cap ? 'fits' : 'does not fit';
+  return { need, fits, text: `${fits ? 'fits' : 'does not fit'} under reserve-settle (the paid run): spent ${spent} + expected real ${round(expected)} + one reserve ${reserve} = ${need} ${fits ? '<=' : '>'} cap ${cap}; upper bound (the old counted total, every call at 15) ${upper}: ${bound}` };
+}
+
 /** Throws unless `dir` is absolute and outside the home folder (work dirs hold sign-in copies and scratch homes). */
 function assertOutsideHome(dir, home = os.homedir()) {
   // The real path of the nearest existing folder, so a link such as /home/me -> /local/home/me cannot hide the home.
@@ -215,4 +243,4 @@ function paidJson(o, parse, read = jsonOf) {
   }
 }
 
-module.exports = { WORST_PER_CALL, kiroPin, assertPinned, sweepStaleHomes, PaidCallRefused, ReplyUnreadable, ledgerSpent, assertOutsideHome, countedOf, paidCall, jsonOf, paidJson };
+module.exports = { WORST_PER_CALL, MEASURED_CALL, expectedCredits, reserveSettleFit, kiroPin, assertPinned, sweepStaleHomes, PaidCallRefused, ReplyUnreadable, ledgerSpent, assertOutsideHome, countedOf, paidCall, jsonOf, paidJson };

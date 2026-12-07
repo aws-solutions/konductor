@@ -68,7 +68,7 @@ run bash "$SELF/run-pilot-v2-rewrite.sh"; rc=$?
 # --- the redo of one task (t09): one last try, no fix; here it fails, so t09 is dropped and v2 has 14 tasks ---
 DIR2=$(dirname "$V2")
 run env KP_REF="$REF" bash "$SELF/run-pilot-v2-rewrite.sh" --redo t09 --dry-run; rc=$?
-[ "$rc" = 0 ] && grep -q "^redo-t09 write   deepseek-3.2" "$T/out" && grep -q "dry run, no call made: at most 2 calls, worst case 30 credits at 15 per call; ledger spent 60; cap 120; the worst case fits" "$T/out" \
+[ "$rc" = 0 ] && grep -q "^redo-t09 write   deepseek-3.2" "$T/out" && grep -q "dry run, no call made: at most 2 calls, worst case 30 credits at 15 per call; ledger spent 60; cap 120; fits under reserve-settle" "$T/out" \
   && [ -f "$V2" ] && ok "--redo t09 --dry-run: 2 calls, worst 30, spent 60 of 120, v2 not moved" || { bad "redo dry rc $rc"; tail -n 12 "$T/out"; }
 run env KP_REF="$REF" FAKE_KP_FAIL=t09 bash "$SELF/run-pilot-v2-rewrite.sh" --redo t09; rc=$?
 [ "$rc" = 2 ] && [ -f "${V2%.json}.draft.json" ] && [ ! -f "$V2" ] && [ -f "$DIR2/baseline.before-redo-t09.json" ] && grep -q "t09 failed its last try and is dropped" "$T/out" \

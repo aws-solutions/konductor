@@ -13,7 +13,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const { tmp, write } = require('./helpers.js');
-const { paidCall, paidJson, ledgerSpent, assertOutsideHome, PaidCallRefused, kiroPin } = require('../../cap/paidcall.js');
+const { paidCall, paidJson, ledgerSpent, reserveSettleFit, expectedCredits, assertOutsideHome, PaidCallRefused, kiroPin } = require('../../cap/paidcall.js');
 const { authorUnit } = require('../../cap/unitauthor.js');
 const { runUnitStage, loadUnitBaseline, PILOT_JUDGES } = require('../../cap/unitstage.js');
 const { unitManifest } = require('../../cap/units.js');
@@ -578,7 +578,7 @@ test('the owner scripts: dry runs are free, a paid run needs --cap, and the paid
       KP_BASELINE_OUT: path.join(baselines, 'context-k-orchestrator-shared', 'baseline.json'), KP_BASELINES: baselines };
     const dry = script('author-baseline.sh', ['--dry-run', '--cap', '120'], env);
     assert.equal(dry.status, 0, dry.stderr);
-    assert.match(dry.stdout, /at most 8 calls, worst case 120 credits at 15 per call; ledger spent 0; cap 120; the worst case fits/);
+    assert.match(dry.stdout, /at most 8 calls, worst case 120 credits at 15 per call; ledger spent 0; cap 120; fits under reserve-settle/);
     assert.equal(script('author-baseline.sh', [], env).status, 64);
     // D-312: a kiro-cli with another sha256, or a bare name on PATH, stops each paid path before any call.
     for (const name of ['author-baseline.sh', 'run-pilot.sh']) {
@@ -632,7 +632,12 @@ test('the owner scripts take --kind and --unit: a SOP unit is written, signed by
     assert.equal(script('author-baseline.sh', ['--kind', 'sop'], env).status, 64, '--kind without --unit is a usage error');
     const dry = script('author-baseline.sh', [...unit, '--dry-run', '--cap', '120'], env);
     assert.equal(dry.status, 0, dry.stderr);
-    assert.match(dry.stdout, /at most 8 calls, worst case 120 credits at 15 per call; ledger spent 0; cap 120; the worst case fits/);
+    assert.match(dry.stdout, /at most 8 calls, worst case 120 credits at 15 per call; ledger spent 0; cap 120; fits under reserve-settle/);
+    // The dry run prices like the paid run: one 15 reserve at a time plus the measured real cost, so cap 50 fits (the old
+    // total of 120 does not) and cap 10 does not (a reserve of 15 alone passes it).
+    const fit = script('author-baseline.sh', [...unit, '--dry-run', '--cap', '50'], env);
+    assert.match(fit.stdout, /cap 50; fits under reserve-settle \(the paid run\): spent 0 \+ expected real [\d.]+ \+ one reserve 15 = [\d.]+ <= cap 50; upper bound \(the old counted total, every call at 15\) 120: does not fit/);
+    assert.match(script('author-baseline.sh', [...unit, '--dry-run', '--cap', '10'], env).stdout, /cap 10; does not fit under reserve-settle \(the paid run\): spent 0 \+ expected real [\d.]+ \+ one reserve 15 = [\d.]+ > cap 10/);
     const paid = script('author-baseline.sh', [...unit, '--cap', '120'], env);
     assert.equal(paid.status, 0, paid.stderr);
     assert.equal(loadUnitBaseline(out).name, 'k-pre-cr-critique');
@@ -643,6 +648,9 @@ test('the owner scripts take --kind and --unit: a SOP unit is written, signed by
     const runDry = script('run-pilot.sh', [...unit, '--dry-run', '--cap', '1200'], env);
     assert.equal(runDry.status, 0, runDry.stderr);
     assert.match(runDry.stdout, /dry run, no call made: sop:k-pre-cr-critique at quick depth/);
+    assert.match(runDry.stdout, /this step: at most 7,200 counted credits; cap 1,200, ledger spent 0: fits under reserve-settle \(the paid run\): spent 0 \+ expected real [\d.]+ \+ one reserve 15 = [\d.]+ <= cap 1200; upper bound \(the old counted total, every call at 15\) 7200: does not fit/);
+    const small = script('run-pilot.sh', [...unit, '--dry-run', '--cap', '180'], env);
+    assert.match(small.stdout, /cap 180, ledger spent 0: fits under reserve-settle/, 'the owner cap of ask A fits the measured price');
     assert.match(runDry.stdout, /would stop before the first call: the baseline of sop:k-pre-cr-critique is not signed off/);
     const unsigned = script('run-pilot.sh', [...unit, '--cap', '1200'], env);
     assert.notEqual(unsigned.status, 0);
@@ -659,6 +667,19 @@ test('the owner scripts take --kind and --unit: a SOP unit is written, signed by
     assert.match(run.stdout, /wrote .*sop-k-pre-cr-critique\.json/);
     assert.ok(ledgerSpent(path.join(env.KP_PILOT_WORK, 'run-ledger.jsonl')) <= 1200);
   } finally { r.cleanup(); }
+});
+
+test('reserveSettleFit: spent + expected real + one reserve against the cap; the old counted total stays as the upper bound', () => {
+  const f = reserveSettleFit({ spent: 5, expected: 6, cap: 26, upper: 120 });
+  assert.equal(f.need, 26);
+  assert.equal(f.fits, true);
+  assert.match(f.text, /^fits under reserve-settle \(the paid run\): spent 5 \+ expected real 6 \+ one reserve 15 = 26 <= cap 26; upper bound \(the old counted total, every call at 15\) 120: does not fit$/);
+  assert.equal(reserveSettleFit({ spent: 5, expected: 6, cap: 25, upper: 10 }).fits, false);
+  assert.match(reserveSettleFit({ spent: 0, expected: 1, cap: 5, reserve: 3, upper: 3 }).text, /^fits under reserve-settle .* one reserve 3 = 4 <= cap 5/);
+  assert.match(reserveSettleFit({ spent: 0, expected: 1, cap: 3, reserve: 3, upper: 3 }).text, /^does not fit under reserve-settle .* one reserve 3 = 4 > cap 3/);
+  assert.equal(expectedCredits('amazon-ergo', 'write'), 1.29);
+  assert.equal(expectedCredits('gpt-5.6-luna', 'review'), 0.22);
+  assert.equal(expectedCredits('some-new-model', 'write'), 15, 'a model with no measured row counts at the worst case');
 });
 
 test('the owner scripts keep their old defaults: with no --kind and --unit the work dir and the run id stay the pilot ones, and another unit gets its own', () => {

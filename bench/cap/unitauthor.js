@@ -22,7 +22,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
 const { unitManifest, UNIT_BASELINES_DIR, PAID_FRAME } = require('./units.js');
-const { WORST_PER_CALL, ledgerSpent, assertOutsideHome, paidJson, jsonOf } = require('./paidcall.js');
+const { WORST_PER_CALL, ledgerSpent, expectedCredits, reserveSettleFit, assertOutsideHome, paidJson, jsonOf } = require('./paidcall.js');
 const { readJsonFile } = require('./checkedjson.js');
 const { readJsonl } = require('../core/spend.js');
 const { commitOf, baselineProblems } = require('./unitstage.js');
@@ -429,7 +429,13 @@ function printPlan(r, capIn, line) {
   for (const p of r.plan) console.log(`${p.batch} ${p.step.padEnd(7)} ${p.model}${note(p)}`);
   if (line) console.log(line);
   const cap = Number.isFinite(capIn) ? capIn : null;
-  console.log(`dry run, no call made: at most ${callsLeft(r.plan)} calls, worst case ${r.worst} credits at ${WORST_PER_CALL} per call; ledger spent ${r.spent}; cap ${cap ?? '(none given)'}${cap === null ? '' : r.spent + r.worst <= cap ? '; the worst case fits' : '; the worst case does not fit'}`);
+  console.log(`dry run, no call made: at most ${callsLeft(r.plan)} calls, worst case ${r.worst} credits at ${WORST_PER_CALL} per call; ledger spent ${r.spent}; cap ${cap ?? '(none given)'}${cap === null ? '' : `; ${fitText(r, r.plan.filter((p) => !p.done && !p.skip), cap)}`}`);
+}
+
+/** The reserve-settle fit of a dry run (paidcall.js reserveSettleFit): the steps left at their measured price, one reserve at a time. */
+function fitText(r, steps, cap) {
+  const expected = steps.reduce((s, p) => s + expectedCredits(p.model, p.step), 0);
+  return reserveSettleFit({ spent: r.spent, expected, cap, upper: r.worst }).text;
 }
 
 /**
@@ -482,7 +488,7 @@ function cmdUnitAuthor(opts) {
     const r = replaceDropped({ ...args, draftFile, id: val(opts.replace), dryRun: Boolean(opts['dry-run']) });
     if (r.status === 'planned') {
       for (const p of r.plan) console.log(`${p.step.padEnd(18)} ${p.model}${p.done ? '  done (saved, free on a rerun)' : ''}`);
-      console.log(`dry run, no call made: at most ${r.plan.filter((p) => !p.done).length} calls, worst case ${r.worst} credits at ${WORST_PER_CALL} per call; ledger spent ${r.spent}; cap ${Number.isFinite(paid.cap) ? paid.cap : '(none given)'}${Number.isFinite(paid.cap) ? (r.spent + r.worst <= paid.cap ? '; the worst case fits' : '; the worst case does not fit') : ''}`);
+      console.log(`dry run, no call made: at most ${r.plan.filter((p) => !p.done).length} calls, worst case ${r.worst} credits at ${WORST_PER_CALL} per call; ledger spent ${r.spent}; cap ${Number.isFinite(paid.cap) ? paid.cap : '(none given)'}${Number.isFinite(paid.cap) ? `; ${fitText(r, r.plan.filter((p) => !p.done), paid.cap)}` : ''}`);
     } else console.log(`${val(opts.replace)}: ${r.status} (${r.review.verdict}: ${r.review.note}); ${draftFile} updated`);
     if (r.status === 'still dropped') process.exitCode = 2;
     return;
