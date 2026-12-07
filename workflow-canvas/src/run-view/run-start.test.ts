@@ -5,6 +5,7 @@ import {
   followedRunId,
   goalIsOfThisRun,
   goalText,
+  joinedGoalSentence,
   sameGoalSource,
   startDisabledReason,
   startNotice,
@@ -80,6 +81,29 @@ describe('goalIsOfThisRun', () => {
 
   it('is true while there is no run', () => {
     expect(goalIsOfThisRun({ kind: 'idle' }, false)).toBe(true);
+  });
+});
+
+describe('joinedGoalSentence', () => {
+  const row = (goal: string, cut = false) => ({
+    run_id: '20261024-0412-a7b3c',
+    started_at: '2026-10-24T04:12:05Z',
+    status: 'running' as const,
+    goal,
+    goal_truncated: cut,
+  });
+
+  it.each([
+    ['no row', undefined, 'its goal is not known here'],
+    ['an empty goal', row(''), 'with no goal'],
+    ['a whole goal', row('Fix the build'), 'with the goal "Fix the build".'],
+    [
+      'a cut goal',
+      row('Fix the', true),
+      'too long to show whole. It starts "Fix the".',
+    ],
+  ])('says what is known for %s', (_, given, said) => {
+    expect(joinedGoalSentence(given)).toContain(said);
   });
 });
 

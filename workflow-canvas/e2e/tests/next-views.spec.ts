@@ -400,10 +400,60 @@ test('follows a run that is still going once after a reload', async ({
   // One follower reads the run: the events of one run id, and no read of the
   // whole run beside it.
   expect(new Set(follows).size).toBe(1);
-  // The page did not start this run, so it has no goal to show for it and
-  // Stop run stands where Run would be.
-  await expect(canvas.page.getByTestId('run-inputs-note')).toBeVisible();
+  // The page did not start this run, so it gives the goal the past runs
+  // name for it, and Stop run stands where Run would be.
+  await expect(canvas.page.getByTestId('run-inputs-note')).toContainText(
+    'with the goal "Add a greeting to the README"',
+  );
   await expect(canvas.runOpener).toHaveCount(0);
+});
+
+test('names a cut goal of a run it did not start as cut, and never sends it', async ({
+  canvas,
+}) => {
+  const cut = {
+    ...runRow('running'),
+    goal: 'Write the release',
+    goal_truncated: true,
+  };
+  await answerRunWith(canvas.page, [running(1, 'draft')], [cut], {
+    finished: false,
+  });
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.page.getByTestId('run-progress')).toContainText('draft');
+  await canvas.page.reload();
+  await canvas.title.waitFor();
+  await canvas.selectTab('Run');
+
+  const note = canvas.page.getByTestId('run-inputs-note');
+  await expect(note).toContainText(
+    'too long to show whole. It starts "Write the release".',
+  );
+  await expect(note).toContainText('does not give back the params');
+
+  // Once the run ends, the Goal box holds the recipe's own goal, and Run
+  // sends that.
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft'), runPassed(2)],
+    [{ ...cut, status: 'passed' }],
+  );
+  await expect(canvas.page.getByTestId('run-progress')).toContainText(
+    'Run passed.',
+  );
+  const started = canvas.page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname === '/api/run',
+  );
+  await canvas.openGoal();
+  await expect(canvas.goal).toHaveValue('Add a greeting to the README');
+  await canvas.runButton.click();
+
+  expect((await started).postDataJSON()).toMatchObject({
+    params: { goal: 'Add a greeting to the README' },
+  });
 });
 
 test('follows the run through a look at the Design view, and drops it for another workflow', async ({

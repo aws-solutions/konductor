@@ -90,6 +90,7 @@ function Drawn({
         goal={controller.goal}
         params={controller.params}
         ofThisRun={controller.ofThisRun}
+        joinedRun={controller.joinedRun}
         touched={controller.goalTouched}
         canStart={controller.canStart}
         disabledReason={controller.disabledReason}
@@ -796,6 +797,68 @@ describe('RunView after a reload', () => {
     expect(canOpenGoal()).toBe(false);
   });
 
+  it('shows the goal the past runs give for that run, and says its params are not known', async () => {
+    drawn({
+      memory: memoryOf(RUN_ID),
+      runs: [historyRow({ goal: 'Fix the build' })],
+    });
+    await settle();
+
+    const note = screen.getByTestId('run-inputs-note').textContent;
+    expect(note).toContain('with the goal "Fix the build"');
+    expect(note).toContain('does not give back the params');
+  });
+
+  it('says that run has no goal when the past runs give an empty one', async () => {
+    drawn({ memory: memoryOf(RUN_ID), runs: [historyRow({ goal: '' })] });
+    await settle();
+
+    expect(screen.getByTestId('run-inputs-note').textContent).toContain(
+      'with no goal',
+    );
+  });
+
+  it('names a cut goal as cut, and never puts it in the Goal box or sends it', async () => {
+    const { events, start } = drawn({
+      memory: memoryOf(RUN_ID),
+      runs: [historyRow({ goal: 'Fix the', goal_truncated: true })],
+    });
+    await settle();
+
+    expect(screen.getByTestId('run-inputs-note').textContent).toContain(
+      'too long to show whole. It starts "Fix the".',
+    );
+    await answer(events, eventsAnswer([finished(1, 'passed')], { done: true }));
+    expect(goalBox().value).toBe(GOAL_DEFAULT);
+    await press();
+    expect(start).toHaveBeenCalledWith(
+      { goal: GOAL_DEFAULT },
+      expect.anything(),
+    );
+  });
+
+  it('gives that goal beside an empty Goal box once the reads give up', async () => {
+    const { events } = drawn({
+      memory: memoryOf(RUN_ID),
+      runs: [historyRow({ goal: 'Fix the build' })],
+    });
+    await settle();
+
+    while (events.waiting) {
+      await act(async () => {
+        events.drop();
+      });
+    }
+
+    const box = goalBox();
+    expect(box.value).toBe('');
+    expect(box.readOnly).toBe(true);
+    expect(box.placeholder).toBe('');
+    expect(screen.getByTestId('run-goal-panel').textContent).toContain(
+      'with the goal "Fix the build"',
+    );
+  });
+
   it('shows how far the kept run has got', async () => {
     const { events } = drawn({
       memory: memoryOf(RUN_ID),
@@ -1487,6 +1550,7 @@ describe('the Run view and the controller the page keeps', () => {
           goal={controller.goal}
           params={controller.params}
           ofThisRun={controller.ofThisRun}
+          joinedRun={controller.joinedRun}
           touched={controller.goalTouched}
           canStart={controller.canStart}
           disabledReason={controller.disabledReason}

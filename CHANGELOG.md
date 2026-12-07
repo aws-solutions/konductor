@@ -131,6 +131,7 @@ reference.
 - The workflow canvas announces "Ready. Press Run to start." only once a workflow has loaded.
 - The workflow canvas draws run-order ports as small dots that show on hover, focus or select, in place of jigsaw tabs.
 - The workflow canvas API session response reports `konductor_version`, `capabilities` and `limits`.
+- The workflow canvas shows the goal of a run it did not start, from the list of past runs, and says when that goal was cut.
 
 ### Security
 

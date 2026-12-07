@@ -16,6 +16,7 @@ import {
 } from '../execution/core/run-progress';
 import { attentionFor, type Attention } from '../execution/core/attention';
 import type { FollowedRun } from '../execution/core/run-follow';
+import type { RunSummaryRow } from '../execution/core/run-history';
 import type { StageSpans } from '../execution/core/stage-clock';
 import { useStageClock } from '../execution/use-stage-clock';
 import type { ReadEvents } from '../run-client/follow-run-events';
@@ -109,6 +110,12 @@ export interface RunController {
   readonly checksFailure: string | undefined;
   /** Whether that text is the goal of the run being followed. */
   readonly ofThisRun: boolean;
+  /**
+   * The row of the past runs for the run being followed when `ofThisRun` is
+   * false, which holds the goal it was started with. It is `undefined` until
+   * the list names that run.
+   */
+  readonly joinedRun: RunSummaryRow | undefined;
   /**
    * The workflow the run being followed uses: the file kept the moment this
    * page asked for that run, or the file as it is saved now for a run it did
@@ -452,12 +459,16 @@ export function useRunController({
       ? { error: followMessage(follow) }
       : {}),
   };
+  const ofThisRun = goalIsOfThisRun(started, runFinished);
   return {
     goal,
     params,
     checks: checkRows(declaredChecks, checks.states, stages),
     checksFailure: checks.failure,
-    ofThisRun: goalIsOfThisRun(started, runFinished),
+    ofThisRun,
+    joinedRun: ofThisRun
+      ? undefined
+      : history.runs.find((row) => row.run_id === runId),
     runSource,
     canStart: canStartRun(decision),
     disabledReason: startDisabledReason(decision),
