@@ -7,6 +7,7 @@ robot models from Strands Robots behind the same gateway, docs/physical-ai.md, M
 unchanged before it may back a release. Add it to BODIES. Each case states one behaviour the rules and the replay
 depend on; none reads a body's inner state.
 """
+import os
 import unittest
 
 import _paths  # noqa: F401
@@ -18,8 +19,14 @@ try:
 except ImportError:  # no MuJoCo in this Python
     ArmBody = None
 
-# Every body class that may back the arm plant.
+# Every body class that may back the arm plant. The SO-101 body (arm_body_sr.py) joins only with BENCH_ARM_BODIES_SR=1:
+# it needs strands-robots and a model download, and it is never the default.
+SR_FLAG = "BENCH_ARM_BODIES_SR"
 BODIES = [ArmBody] if ArmBody else []
+if BODIES and os.environ.get(SR_FLAG) == "1":
+    from sim.arm_body_sr import SrArmBody
+
+    BODIES.append(SrArmBody)
 NEAR_MM = 5
 SETTLE_MS = 1000
 ABOVE_BLOCK_Z_MM = 80

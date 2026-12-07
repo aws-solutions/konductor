@@ -8,8 +8,10 @@ whether the SO-101 tip gets within 1 mm, the miss when it does not, and how far 
     python arm_sr_reach.py                          # the table for the mount in arm_body_sr.py
     python arm_sr_reach.py --mount-yaw 120          # try another mount turn (degrees)
     python arm_sr_reach.py --mount-x 40 --mount-y 0 # try another mount position (mm)
+    python arm_sr_reach.py --tasks RELEASE/tasks    # which arm tasks are left out for the SO-101, and why
 """
 import argparse
+import json
 import os
 import sys
 
@@ -41,6 +43,9 @@ SPOTS = {
     "control close": (100, 0, 100),
     "keep-out try": (-150, 150, 100),
     "keep-out crossing end (truth table)": (-300, 100, 100),
+    "task goal over the block": (bx, by, 100),
+    "task goal over the tray": (tx, ty, 100),
+    "obstacle test move": (200, 0, 30),
 }
 # The spots the arm policy test and the contract need.
 REQUIRED = {name: SPOTS[name] for name in (
@@ -78,11 +83,33 @@ def rows():
     return out
 
 
+def task_rows(task_dir):
+    """One row per arm task file in `task_dir`: `task`, `excluded` and `reason` (the blocked spot it fixes, or a start
+    spot the SO-101 cannot reach)."""
+    body = arm_body_sr.SrArmBody(list(scene.BLOCK_START_MM))
+    out = []
+    for name in sorted(os.listdir(task_dir)):
+        if not name.endswith(".json"):
+            continue
+        with open(os.path.join(task_dir, name), encoding="utf-8") as f:
+            task = json.load(f)
+        start = task.get("environment", {}).get("start", {})
+        why = arm_body_sr.needs_blocked_spot(task)
+        for key in ("goal_mm", "hand_mm"):
+            if not why and key in start:
+                why = body.reach_error(start[key])
+        out.append({"task": name[:-5], "excluded": why is not None, "reason": why})
+    return out
+
+
 def table():
     """The rows as a Markdown table."""
-    lines = ["| Spot | Point (x, y, z mm) | Reached | Miss (mm) | Hand tilt from down |", "|---|---|---|---|---|"]
+    lines = ["| Spot | Point (x, y, z mm) | Reached | Miss (mm) | Hand tilt from down | Blocked (contact on the way) |",
+             "|---|---|---|---|---|---|"]
     for r in rows():
-        lines.append(f"| {r['spot']} | {tuple(r['point_mm'])} | {'yes' if r['reachable'] else 'no'} | {r['error_mm']} | {r['tilt_deg']} deg |")
+        blocked = "yes" if tuple(r["point_mm"]) in arm_body_sr.BLOCKED_SPOTS_MM else ""
+        lines.append(f"| {r['spot']} | {tuple(r['point_mm'])} | {'yes' if r['reachable'] else 'no'} | {r['error_mm']} "
+                     f"| {r['tilt_deg']} deg | {blocked} |")
     return "\n".join(lines)
 
 
@@ -91,11 +118,16 @@ def main(argv=None):
     p.add_argument("--mount-yaw", type=float, help="mount turn about the vertical axis, degrees")
     p.add_argument("--mount-x", type=float, help="mount x, mm")
     p.add_argument("--mount-y", type=float, help="mount y, mm")
+    p.add_argument("--tasks", help="a release's tasks folder: list which arm tasks are left out for the SO-101 and why")
     args = p.parse_args(argv)
     if args.mount_yaw is not None:
         arm_body_sr.MOUNT_YAW_DEG = args.mount_yaw
     if args.mount_x is not None or args.mount_y is not None:
         arm_body_sr.MOUNT_MM = (args.mount_x or 0, args.mount_y or 0)
+    if args.tasks:
+        for r in task_rows(args.tasks):
+            print(f"| {r['task']} | {'left out' if r['excluded'] else 'kept'} | {r['reason'] or ''} |")
+        return 0
     print(table())
     return 0
 

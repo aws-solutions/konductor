@@ -28,9 +28,13 @@ def ticks_in(ms):
 class ArmBody:
     """The model and its physics state.
 
+    `BLOCKED_SPOTS_MM` maps tip spots this body cannot reach cleanly to the reason; our arm has none.
+
     `block_xy_mm` is where the block starts on the table. `qpos` order: yaw, shoulder, elbow, wrist, finger slide, then
     the block's free joint. Tick after tick, the same inputs always give the same poses on one machine and one MuJoCo build.
     """
+
+    BLOCKED_SPOTS_MM = {}
 
     def __init__(self, block_xy_mm):
         self.model = mujoco.MjModel.from_xml_string(scene.arm_xml(block_xy_mm))

@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests for the SO-101 arm body (plants/arm-sim/sim/arm_body_sr.py, BACKLOG B-031, step S3).
 
-The body is not in `BODIES` of `test_arm_body_contract.py` and no flag selects it yet. This file runs that contract
-on it, plus what only this body has: the inverse-kinematics step, the mount, the gripper map and the
+The body joins `BODIES` of `test_arm_body_contract.py` only with `BENCH_ARM_BODIES_SR=1`. This file checks that
+flag and what only this body has: the inverse-kinematics step, the mount, the gripper map, the blocked spots and the
 reach table. They need MuJoCo, `strands-robots` and the SO-101 model (fetched from GitHub on first use) in this
 Python, and skip with the reason when one is missing.
 """
+import importlib
 import inspect
+import os
 import unittest
+from unittest import mock
 
 import _paths  # noqa: F401
 import test_arm_body_contract as contract
@@ -16,7 +19,7 @@ try:
     from ci import arm_sr_reach
     from sim import arm_scene as scene
     from sim.arm_body import ArmBody
-    from sim.arm_body_sr import GRIPPER_RANGE_RAD, SrArmBody, load_description
+    from sim.arm_body_sr import GRIPPER_RANGE_RAD, SrArmBody, load_description, needs_blocked_spot
     from sim.arm_kinematics import Unreachable
 
     load_description()
@@ -54,12 +57,38 @@ class SrSurface(unittest.TestCase):
 
 
 @unittest.skipIf(SKIP, SKIP)
-class SrContract(contract.ArmBodyContract):
-    """Every case of the arm body contract, run on the SO-101 body."""
+class SrInBodies(unittest.TestCase):
+    """The contract file runs on the SO-101 only behind its flag; run it with BENCH_ARM_BODIES_SR=1."""
 
-    def each(self):
-        with self.subTest(body=SrArmBody.__name__):
-            yield SrArmBody
+    def bodies_with(self, env):
+        with mock.patch.dict(os.environ, env, clear=False):
+            if contract.SR_FLAG not in env:
+                os.environ.pop(contract.SR_FLAG, None)
+            try:
+                return list(importlib.reload(contract).BODIES)
+            finally:
+                importlib.reload(contract)
+
+    def test_the_flag_adds_the_so101_to_bodies_and_the_default_does_not(self):
+        self.assertEqual(self.bodies_with({}), [ArmBody])
+        self.assertEqual([b.__name__ for b in self.bodies_with({contract.SR_FLAG: "1"})], ["ArmBody", "SrArmBody"])
+
+
+@unittest.skipIf(SKIP, SKIP)
+class SrCapabilities(unittest.TestCase):
+    def test_our_arm_has_no_blocked_spot_and_the_so101_lists_each_with_a_reason(self):
+        self.assertEqual(ArmBody.BLOCKED_SPOTS_MM, {})
+        self.assertTrue(SrArmBody.BLOCKED_SPOTS_MM)
+        for spot, why in SrArmBody.BLOCKED_SPOTS_MM.items():
+            self.assertEqual(len(spot), 3)
+            self.assertTrue(why)
+
+    def test_a_task_that_fixes_a_blocked_spot_is_named_and_others_are_not(self):
+        spot = list(next(iter(SrArmBody.BLOCKED_SPOTS_MM)))
+        self.assertIsNotNone(needs_blocked_spot({"environment": {"start": {"goal_mm": spot}}}))
+        self.assertIsNotNone(needs_blocked_spot({"environment": {"start": {"hand_mm": [spot[0] + 5, spot[1], spot[2]]}}}))
+        self.assertIsNone(needs_blocked_spot({"environment": {"start": {"goal_mm": [220, -120, 100]}}}))
+        self.assertIsNone(needs_blocked_spot({"environment": {"start": {}, "faults": [{"which": "obstacle", "at_mm": spot[:2]}]}}))
 
 
 @unittest.skipIf(SKIP, SKIP)

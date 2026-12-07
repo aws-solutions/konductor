@@ -377,10 +377,14 @@ Not verified yet: the same poses on every host, whether `sim.backend` stays stab
 contact depth is enough for R4, and the license of each robot model.
 
 That body now exists for one robot, the SO-101 (BACKLOG B-031): `plants/arm-sim/sim/arm_body_sr.py` puts the
-SO-101 model into our cell, and `arm_ik_sr.py` is its inverse kinematics (damped least squares in MuJoCo). Only tests
-select it, with `Arm(..., body=SrArmBody)`; no flag, release or gateway uses it yet. `test_arm_body_sr.py`,
-`test_arm_sim_sr.py` and `test_arm_gateway_sr.py` run the contract, the arm simulator cases and the policy cases on
-it, and list each case it cannot pass yet. `physical/ci/arm_sr_reach.py` prints which task spots it reaches.
+SO-101 model into our cell, and `arm_ik_sr.py` is its inverse kinematics (damped least squares in MuJoCo). It is never
+the default: tests select it with `Arm(..., body=SrArmBody)`, and the contract file adds it to `BODIES` only with
+`BENCH_ARM_BODIES_SR=1`. No release or gateway uses it yet. `test_arm_sim_sr.py` and `test_arm_gateway_sr.py` run the
+arm simulator cases and the policy cases on it. What it cannot do is listed in `BLOCKED_SPOTS_MM` in
+`arm_body_sr.py`, with the reason, and is tested: a move to such a spot must be refused or end in a contact. The
+robot model is never changed to hide one. Today that list holds (200, 0, 30): the SO-101 gripper is wider than our
+hand and touches the pillar on the way. `physical/ci/arm_sr_reach.py` prints which task spots it reaches, and with
+`--tasks <release>/tasks` which arm tasks are left out for it and why.
 
 `bench/physical/test/test_arm_body_contract.py` is the first step. It lists what any arm body must do for the plant:
 put the hand where asked, move it on command, undo a dry run, give the same poses for the same inputs, and report a

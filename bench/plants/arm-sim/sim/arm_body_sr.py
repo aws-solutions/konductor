@@ -9,8 +9,9 @@ speed limit stay with our gateway and `Arm`, exactly as for our own arm.
 The cell is ours: `arm_scene.arm_xml` with our own arm taken out and the SO-101 attached in its place on a mount (a
 position and a turn about the vertical axis). Inverse kinematics (`arm_ik_sr`) turns a tip position in mm into joints.
 
-Only tests select it today (`Arm(..., body=SrArmBody)`). It is not in `BODIES`, no flag picks it and no signed release
-uses it, until every test in test_arm_body_sr.py and test_arm_sim_sr.py and the arm policy test pass on it.
+It is never the default. Tests select it with `Arm(..., body=SrArmBody)`, and the body contract adds it to `BODIES`
+only when `BENCH_ARM_BODIES_SR=1` is set. No gateway or signed release uses it. What it cannot do is in
+BLOCKED_SPOTS_MM.
 """
 import contextlib
 import math
@@ -28,6 +29,28 @@ PREFIX = "sr_"
 # Where the SO-101 stands in the cell (mm, whole degrees about the vertical axis). Chosen with ci/arm_sr_reach.py.
 MOUNT_MM = (-60, -60)
 MOUNT_YAW_DEG = 143
+# What this body cannot do that our arm can: tip spots (x, y, z mm) it cannot reach cleanly, each with the reason. The
+# robot model is never changed to hide one. A move to such a spot is refused or ends in a contact (test_arm_sim_sr.py),
+# and a task that needs one is left out for this body (`needs_blocked_spot`).
+BLOCKED_SPOTS_MM = {
+    (200, 0, 30): "the SO-101 gripper is wider than our hand: it touches the pillar (edge at y = -5 mm) on the way",
+}
+# A task spot this close to a blocked spot (every axis, mm) counts as that spot.
+BLOCKED_NEAR_MM = 10
+
+
+def needs_blocked_spot(task):
+    """The reason when a plant task (its `environment` block) names a spot this body cannot reach cleanly, else None.
+
+    Reads the start goal and hand positions, the tip spots a task itself fixes. Moves an agent picks during a run are
+    not known in advance; a move to a blocked spot then shows up in the run as a refusal or a contact.
+    """
+    start = task.get("environment", task).get("start", {})
+    points = [start[k] for k in ("goal_mm", "hand_mm") if k in start]
+    for spot, why in BLOCKED_SPOTS_MM.items():
+        if any(all(abs(a - b) <= BLOCKED_NEAR_MM for a, b in zip(p, spot)) for p in points):
+            return f"{list(spot)}: {why}"
+    return None
 # The gripper joint's range in radians; the finger width 0 to GRIPPER_OPEN_MM maps linearly onto it.
 GRIPPER_RANGE_RAD = (-0.17453292519943295, 1.7453292519943295)
 # No tip position farther than this from the mount can be reached; a cheap test before any solving.
@@ -65,6 +88,8 @@ def _cell_spec(block_xy_mm):
 
 class SrArmBody(ArmBody):
     """The `ArmBody` interface on the SO-101. `tick` raises Unreachable for a tip position it cannot reach."""
+
+    BLOCKED_SPOTS_MM = BLOCKED_SPOTS_MM
 
     def __init__(self, block_xy_mm):
         self.model = _cell_spec(block_xy_mm).compile()

@@ -12,14 +12,12 @@ import sr_variant
 import test_arm_gateway as base
 
 CLASSES = ("PolicyArmTest", "AllowAllArmTest")
-# "Class.method" -> why the SO-101 body fails it today.
-KNOWN_GAPS = {}
 
 
 def load_tests(loader, tests, pattern):
     if base.fx is None:
         return sr_variant.skipped("MuJoCo and cedarpy are needed")
-    return sr_variant.suite(loader, base, base.fx, CLASSES, KNOWN_GAPS)
+    return sr_variant.suite(loader, base, base.fx, CLASSES, excluded={})
 
 
 if __name__ == "__main__":
