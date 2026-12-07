@@ -11,7 +11,7 @@
 #   bash run-skill-keep-prune.sh skill NAME [--cap-credits N] [--plan]      # stage 2: one skill, controls already paid, default cap 3600
 #   bash run-skill-keep-prune.sh first [--cap-credits N] [--plan]           # both for adversarial-design-review, default cap 7200
 #   bash run-skill-keep-prune.sh stages [--plan | --foreground]            # stages 2 to 4: batch KP, see below (caps 960 + 360, no cap flag)
-#   bash run-skill-keep-prune.sh block A|B [--cap-credits N] [--plan]       # Fable's rerun of the agent baselines, see below (A at most 300)
+#   bash run-skill-keep-prune.sh block A|B [--cap-credits N] [--plan]       # Fable's rerun of the agent baselines, see below (A at most 300, B at most 225)
 #
 # --plan is free: it prints the calls, the worst case counted, the typical real spend, the cap and whether it fits, and
 # makes no call. A paid run stops at once while another bench step holds the lock OWN_LOCK.
@@ -56,8 +56,8 @@
 #   B  writes k-media-analyzer fresh (its own work dir, to baselines-v2) and resumes k-browser and k-tpm
 # Each block has its own ledger ($KP_DB/blocks/ledger-<block>.jsonl). Every call is counted at 15 (more when it really cost more),
 # the ledger is read before each call, and paidcall gets the cap less (reserve - 15), the reserve being the highest real call
-# in the ledger (at least 15). Cap: A at most 300, all that is left of batch KP's 1320 (owner: 270 on 2026-12-02, 300 on 12-06); B has no
-# approval yet (at most 0), so only its --plan runs. A paid block waits while the 1-min load is 4 or more (wait_free), stops
+# in the ledger (at least 15). Cap: A at most 300, all that is left of batch KP's 1320 (owner: 270 on 2026-12-02, 300 on 12-06); B at most 225
+# (owner 2026-12-07, outside batch KP's 1320: its worst case is exactly 225, 15 calls at 15). A paid block waits while the 1-min load is 4 or more (wait_free), stops
 # at once while another bench step holds OWN_LOCK, and resumes on a rerun (a unit with a .done mark is skipped).
 #   bash run-skill-keep-prune.sh block A --plan                   free: each unit's dry run, the calls left, the worst case
 #   bash run-skill-keep-prune.sh block A --cap-credits 300        PAID
@@ -122,7 +122,7 @@ kp_block_main() {
   kbin=${KBIN:-$KIRO_PIN_BIN}
   ksha=${KBIN_PIN:-$KIRO_PIN_SHA}
   blk=${1:-}
-  case "$blk" in A) max=300 ;; B) max=0 ;; *) echo "block takes A or B" >&2; return 64 ;; esac
+  case "$blk" in A) max=300 ;; B) max=225 ;; *) echo "block takes A or B" >&2; return 64 ;; esac
   shift
   while [ $# -gt 0 ]; do
     case "$1" in

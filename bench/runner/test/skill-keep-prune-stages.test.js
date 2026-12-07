@@ -178,7 +178,7 @@ const blockEnv = (w) => {
   return { ...w.env, KP_DB: w.db, LOADAVG_FILE: load };
 };
 
-test('block A --plan: each unit\'s dry run summed against the cap; block B is priced, has no approved cap and refuses a paid run', () => {
+test('block A --plan: each unit\'s dry run summed against the cap; block B is priced against its 225 approved (owner 2026-12-07) and refuses a higher cap', () => {
   const w = world();
   const env = blockEnv(w);
   const r = runBlock(env, ['A', '--plan']);
@@ -200,8 +200,9 @@ test('block A --plan: each unit\'s dry run summed against the cap; block B is pr
   assert.equal(paidAuthor(env).length, 0);
   const b = runBlock(env, ['B', '--plan']);
   assert.match(b.stdout, /^fresh k-media-analyzer: .*\n[\s\S]*^resume k-browser: [\s\S]*^resume k-tpm: /m);
-  assert.match(b.stdout, /block B has no approved cap yet/);
-  assert.notEqual(runBlock(env, ['B']).status, 0);
+  assert.match(b.stdout, /cap 225 \(at most 225 approved\)/);
+  assert.doesNotMatch(b.stdout, /no approved cap/);
+  assert.notEqual(runBlock(env, ['B', '--cap-credits', '240']).status, 0, 'a cap over the 225 approved is refused');
   assert.notEqual(runBlock(env, ['A', '--cap-credits', '315']).status, 0, 'a cap over the 300 approved is refused');
   assert.equal(paidAuthor(env).length, 0);
 });

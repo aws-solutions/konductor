@@ -32,5 +32,5 @@ amazon-ergo judge-usd small 0.18   not measured: a stated ceiling, the price was
 minimax-m2.5 judge-usd small 0.02  measured, 24 calls, highest 0.0119 (2026-12-01), the first panel test
 amazon-ergo judge-credits small 15   not measured: the stated ceiling, 15 credits for a call of unknown cost (owner, 2026-12-04); kiro-cli lists amazon-ergo at rate 1.2; replace with the highest measured call after the probe
 amazon-ergo judge-credits large 15   not measured: as the small line
-grok-4.7 judge-credits small 15      not measured: the stated ceiling, 15 credits a call (owner, 2026-12-06, cap 120); kiro-cli 3.7.0 lists grok-4.7 at rate 2.7 (Ergo 1.2: 0.94 to 5.11 a call), so about 2 to 12 a call
+grok-4.7 judge-credits small 15      not measured: the stated ceiling, 15 credits a call (owner, 2026-12-06; the run cap is 280 since 2026-12-07, passed as --cap: the plan's static fit counts every call at 15 and shows 18 of 24, a live call counts its real credits, so all 24 start while counted stays at 265 or less); kiro-cli 3.7.0 lists grok-4.7 at rate 2.7 (Ergo 1.2: 0.94 to 5.11 a call), so about 2 to 12 a call
 grok-4.7 judge-credits large 15      not measured: as the small line
