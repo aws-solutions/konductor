@@ -115,6 +115,27 @@ function trimCandidates(text) {
 }
 
 /**
+ * The pieces of `text` of `minBytes` or more that fewer than `min` briefs name: [{ id, bytes, briefs }]. A brief names
+ * its piece ids in `piece` (one id, or an array of at most two: the same ids `cap units --sections` lists). A trim run
+ * scores the tasks that name the dropped piece, so a piece with under `min` of them cannot be judged. Throws on a brief
+ * that names an id the unit has no piece for, or more than two.
+ */
+function piecesShortOfBriefs(text, briefs, { min = 2, minBytes = 500 } = {}) {
+  const pieces = trimCandidates(text);
+  const known = new Set(pieces.map((p) => p.id));
+  const counts = new Map();
+  for (const b of briefs) {
+    const ids = b.piece === undefined ? [] : [].concat(b.piece);
+    if (ids.length > 2) throw new Error(`${b.id} names ${ids.length} pieces; a brief names at most two`);
+    for (const id of ids) {
+      if (!known.has(id)) throw new Error(`${b.id} names piece "${id}", which this unit does not have; pieces: ${pieces.map((p) => p.id).join(', ')}`);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  return pieces.filter((p) => p.bytes >= minBytes && (counts.get(p.id) ?? 0) < min).map((p) => ({ id: p.id, bytes: p.bytes, briefs: counts.get(p.id) ?? 0 }));
+}
+
+/**
  * The unit text with piece `pieceId` (an id from trimCandidates) removed, and the one blank line after it. The trim arm
  * of a unit: nothing else moves. Throws, naming the ids there are, when the unit has no such piece.
  */
@@ -185,4 +206,4 @@ function renderSectionMap({ kind, units }) {
   return [`# Stage ${STAGE_OF_KIND[kind]} section map: ${KIND_LABEL[kind]}`, '', '| unit | piece | lines | bytes | est. tokens |', '| --- | --- | --- | --- | --- |', ...rows, ''].join('\n');
 }
 
-module.exports = { renderSectionMap, trimCandidates, dropPiece, UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, ENTRY_AGENTS, UNIT_BASELINES_DIR, SELECTION, PAID_FRAME, unitManifest, listUnits, renderUnitMap };
+module.exports = { renderSectionMap, trimCandidates, piecesShortOfBriefs, dropPiece, UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, ENTRY_AGENTS, UNIT_BASELINES_DIR, SELECTION, PAID_FRAME, unitManifest, listUnits, renderUnitMap };

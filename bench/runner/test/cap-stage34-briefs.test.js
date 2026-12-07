@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadBriefs, DEFAULT_FAMILIES } = require('../../cap/unitauthor.js');
-const { UNIT_BASELINES_DIR } = require('../../cap/units.js');
+const { UNIT_BASELINES_DIR, unitManifest, piecesShortOfBriefs } = require('../../cap/units.js');
 
 const UNITS = fs.readdirSync(UNIT_BASELINES_DIR).filter((d) => /^(sop|context)-/.test(d)).sort();
 const idOf = (dir) => dir.replace(/^(sop|context)-/, '$1:');
@@ -47,6 +47,30 @@ test('each unit ends with one plain control, no situation names the unit, and no
       assert.ok(!seen.has(key), `${dir} ${x.id} repeats ${seen.get(key)}`);
       seen.set(key, `${dir} ${x.id}`);
     }
+  }
+});
+
+test('piecesShortOfBriefs lists each piece of 500 bytes or more with fewer than 2 briefs naming it (a brief names one or two pieces)', () => {
+  const big = (word) => `${word} `.repeat(120).trim();
+  const text = `# T\n\n## Alpha\n\n${big('alpha')}\n\n## Beta\n\n${big('beta')}\n\n## Tiny\n\nsmall\n`;
+  const briefs = [{ id: 't01', piece: 'alpha' }, { id: 't02', piece: ['alpha', 'beta'] }, { id: 't03', piece: 'tiny' }, { id: 't04' }];
+  assert.deepEqual(piecesShortOfBriefs(text, briefs).map((p) => [p.id, p.briefs]), [['beta', 1]]);
+  assert.deepEqual(piecesShortOfBriefs(text, [...briefs, { id: 't05', piece: 'beta' }]), []);
+  assert.deepEqual(piecesShortOfBriefs(text, briefs, { min: 3 }).map((p) => p.id), ['alpha', 'beta']);
+  assert.throws(() => piecesShortOfBriefs(text, [{ id: 't01', piece: 'gamma' }]), /t01 names piece "gamma".*pieces: alpha, beta, tiny/);
+});
+
+// Trim runs (cap unit-stage --drop-piece) score the tasks that name the piece, so each of the three context units that
+// have a trim run needs at least 2 briefs per piece of 500 bytes or more (Fable, 2026-12-07; shortcut: the pilot unit's
+// signed briefs name sections, not piece ids, so it is not checked here; add `piece` to them before its trim run).
+const TRIM_UNITS = ['context-k-core-rules', 'context-k-direct-work', 'context-k-orchestrator-routing-rules'];
+
+test('every piece of 500 bytes or more of the 3 trim units has at least 2 briefs naming its id (cap units --sections)', () => {
+  const repo = path.join(UNIT_BASELINES_DIR, '..', '..', '..');
+  for (const dir of TRIM_UNITS) {
+    const name = idOf(dir).split(':')[1];
+    const short = piecesShortOfBriefs(unitManifest({ repo, kind: 'context', name }).text, load(dir).briefs);
+    assert.deepEqual(short.map((p) => `${p.id} (${p.briefs})`), [], `${dir}: pieces with fewer than 2 briefs`);
   }
 });
 
