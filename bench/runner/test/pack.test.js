@@ -10,6 +10,7 @@ const path = require('node:path');
 const pack = require('../lib/pack.js');
 const { layout } = require('../lib/paths.js');
 const { mkScratch } = require('./scratch.js');
+const { danglingLink } = require('./helpers.js');
 
 const scratch = () => mkScratch('pack-');
 const put = (file, text = 'x') => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
@@ -102,6 +103,10 @@ test('packRecord: name, version and hash of a pack with a manifest; nulls for a 
 
 // A change to a task, a fixture, a suite or a scenario tool moves the pack hash. Fix: node bench/bench.js pack write --version <next>
 // (a patch bump for bookkeeping or tool edits, minor for a new or bumped task, major for a removed one).
-test('the konductor pack manifest matches its folders', { skip: !pack.readManifest(layout().packRoot) && 'no bench-pack.json (an outside checkout)' }, () => {
+const PACK_ROOT = layout().packRoot;
+const MANIFEST = pack.readManifest(PACK_ROOT);
+const DANGLING = MANIFEST && danglingLink(PACK_ROOT, MANIFEST.include);
+const NO_CHECK = (!MANIFEST && 'no bench-pack.json (an outside checkout)') || (DANGLING && `${DANGLING} is a link to a host path missing here, so the folder hash differs`);
+test('the konductor pack manifest matches its folders', { skip: NO_CHECK || false }, () => {
   assert.deepEqual(pack.checkPack(layout().packRoot), []);
 });

@@ -33,6 +33,8 @@ function fakeRepo(t, { nodeBody, pyBody }) {
 function run(root, extraEnv = {}) {
   const env = { ...process.env, R: root, ...extraEnv };
   delete env.BENCH_REQUIRE_ARM;
+  // The CI workflow sets BENCH_CI=1 for the whole job; a case that does not ask for it must not inherit it.
+  if (!('BENCH_CI' in extraEnv)) delete env.BENCH_CI;
   if (!('KONDUCTOR_WS' in extraEnv)) delete env.KONDUCTOR_WS;
   if (!('BENCH_ARM_PYTHON' in extraEnv)) delete env.BENCH_ARM_PYTHON;
   if (!('BENCH_STRANDS_PYTHON' in extraEnv)) delete env.BENCH_STRANDS_PYTHON;

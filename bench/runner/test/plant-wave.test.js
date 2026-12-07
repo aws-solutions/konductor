@@ -153,7 +153,9 @@ test('an unset PLANT_CS stops: the script assumes no host path for the private f
   assert.match(r.stderr, /STOP: set PLANT_CS to the private counted-set folder \(it must hold release\/tasks\)$/m);
 });
 
-test('a version-manager shim as PLANT_VENV stops', () => {
+// The script checks the pinned kiro-cli before the venv, so without it the shim case never reaches its own STOP.
+const NO_PINNED_KIRO = !fs.existsSync('/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli') && 'the pinned kiro-cli (/var/tmp/k2x2/bin/kiro-cli-3.7.0) is not on this machine';
+test('a version-manager shim as PLANT_VENV stops', { skip: NO_PINNED_KIRO || false }, () => {
   const cs = stubCs();
   const shim = path.join(cs, 'shims');
   fs.mkdirSync(shim);

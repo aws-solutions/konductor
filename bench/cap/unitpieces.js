@@ -6,13 +6,12 @@
 // with the same tasks byte for byte plus `piece`, its own hash and a source that names the signed file and its hash. A
 // person freezes it with `cap unit-author --sign-off NAME`, like any draft. Free: it reads files and makes no call.
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { unitManifest, piecesShortOfBriefs } = require('./units.js');
 const { readJsonFile } = require('./checkedjson.js');
 
-const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+const { sha256 } = require('../runner/lib/util.js');
 
 /**
  * Writes the piece-mapped draft of the signed baseline `fromFile`.

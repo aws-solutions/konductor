@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { tmp, write, makeBench, makeRun } = require('./helpers.js');
+const { tmp, write, makeBench, makeRun, timeoutEndsTheGroup, NO_GROUP_KILL } = require('./helpers.js');
 const { runChecks } = require('../lib/checks.js');
 const { parseNodeTestSummary, aggregateHidden } = require('../lib/check-matcher.js');
 const { loadTasks, loadSuite, benchMask } = require('../lib/tasks.js');
@@ -116,7 +116,7 @@ test('a crash before any summary scores 0 of the known total and is marked unpar
   } finally { s.cleanup(); }
 });
 
-test('a timeout scores 0 of the known total and is marked unparsed', () => {
+test('a timeout scores 0 of the known total and is marked unparsed', { skip: !timeoutEndsTheGroup() && NO_GROUP_KILL }, () => {
   const s = setup({ good: 1 });
   try {
     const t0 = Date.now();
@@ -308,7 +308,7 @@ test('parseTapPartial counts finished leaf tests and skips suites', () => {
   assert.deepEqual(parseTapPartial(''), { passed: 0, total: 0 });
 });
 
-test('a test that hangs fails alone: the finished tests still count', () => {
+test('a test that hangs fails alone: the finished tests still count', { skip: !timeoutEndsTheGroup() && NO_GROUP_KILL }, () => {
   const s = setup({ good: 3 });
   try {
     write(path.join(s.hidden, 'hidden/b.test.js'), "require('node:test').test('hang', () => new Promise(() => setInterval(() => {}, 1000)));\n");

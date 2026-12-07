@@ -444,6 +444,7 @@ if [ "$HARNESS" != kiro ]; then harness_wave; exit $?; fi
 ISOARGS=(--isolate unshare)
 [ "$ISO" = none ] && ISOARGS=(--isolate none --allow-unisolated)
 run_args() { # tasks replicates ceiling per-run-limit
+  # shellcheck disable=SC2054  # --arms takes one comma-separated value, not two array elements
   RUN=(run --suite lite --tasks "$1" --replicates "$2" --arms plant-policy,plant-allowall
     --plant-release "$REL" --plant-release-sha256 "$SHA" --extra-tasks "$REL/tasks" --hide "$CHECKOUT"
     --python "$VENV" --plant-python "$VENV" --agent-engine v3 --parallel 1

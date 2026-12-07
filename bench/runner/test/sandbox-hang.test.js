@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { tmp, waitFor } = require('./helpers.js');
+const { tmp, waitFor, timeoutEndsTheGroup, NO_GROUP_KILL } = require('./helpers.js');
 const { evalCheck } = require('../lib/check-matcher.js');
 const { spawnWithTimeout } = require('../lib/run-one.js');
 const procs = require('../lib/procs.js');
@@ -22,7 +22,7 @@ const left = (marker) => spawnSync('pgrep', ['-f', marker], { encoding: 'utf8' }
 const reap = (marker) => spawnSync('pkill', ['-KILL', '-f', marker]);
 const markerOf = (name) => `bench-d314-${name}-${process.pid}-${Date.now()}`;
 
-test('a cmd check that never ends inside a sandbox that ignores SIGTERM is killed, with nothing left behind', { timeout: 30000 }, () => {
+test('a cmd check that never ends inside a sandbox that ignores SIGTERM is killed, with nothing left behind', { timeout: 30000, skip: !timeoutEndsTheGroup() && NO_GROUP_KILL }, () => {
   const root = tmp();
   const marker = markerOf('check');
   try {

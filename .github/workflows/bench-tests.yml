@@ -45,6 +45,8 @@ jobs:
         uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3.6.0
         with:
           persist-credentials: false
+          # Some tests read the git history (HEAD~1, a frozen study's commits); a one-commit clone has none.
+          fetch-depth: 0
 
       - name: Set up Node
         # The version is the repo's own: package.json "engines": { "node": ">=22" }.

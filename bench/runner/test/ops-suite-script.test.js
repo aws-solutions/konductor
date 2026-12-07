@@ -69,7 +69,9 @@ test('sign-spec-probes.sh: the stub cases pass (summary per set, y signs, n and 
   assert.match(r.stdout, /ALL PASS/);
 });
 
-test('debt-paid/run.sh and its job wrappers: every stub case passes (plans, spend guard, cap, busy refusal, families)', { timeout: 300000 }, (t) => {
+// The stub cases make an isolated kiro-cli HOME, which copies the kiro-cli login database; a machine with none cannot.
+const NO_KIRO_LOGIN = !require('node:fs').existsSync(require('../lib/sandbox.js').defaultAuthDb()) && 'no kiro-cli login database on this machine (the job HOME copies it)';
+test('debt-paid/run.sh and its job wrappers: every stub case passes (plans, spend guard, cap, busy refusal, families)', { timeout: 300000, skip: NO_KIRO_LOGIN || false }, (t) => {
   const fs = require('node:fs');
   const ws = require('./scratch.js').mkScratch('debt-paid-ws-');
   t.after(() => fs.rmSync(ws, { recursive: true, force: true }));

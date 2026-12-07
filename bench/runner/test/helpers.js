@@ -92,7 +92,42 @@ async function waitFor(fn, ms = 30000, what = 'the condition') {
   }
 }
 
-module.exports = { RUBRIC, tmp, write, makeBench, makeRun, mkResult, testModeEnv, waitFor };
+/**
+ * The first symlink under `dirs` of `root` whose target is missing on this machine, or null. A pack hash reads the bytes
+ * behind each link, so a link into a host path (the e2e CDK node_modules) gives another hash where that path is absent.
+ * @param {string} root  the pack folder
+ * @param {string[]} dirs  the folders under it to look in
+ */
+function danglingLink(root, dirs) {
+  const visit = (abs) => {
+    const st = fs.lstatSync(abs, { throwIfNoEntry: false });
+    if (!st) return null;
+    if (st.isSymbolicLink()) return fs.existsSync(abs) ? null : abs;
+    if (!st.isDirectory()) return null;
+    for (const n of fs.readdirSync(abs)) { const hit = visit(path.join(abs, n)); if (hit) return hit; }
+    return null;
+  };
+  for (const d of dirs) { const hit = visit(path.join(root, d)); if (hit) return path.relative(root, hit); }
+  return null;
+}
+
+let groupKillWorks;
+/**
+ * Whether `timeout -s KILL` ends a command and the process it left behind within a few seconds on this machine. The
+ * hang tests rely on it; where it does not hold (seen on a GitHub runner) they skip with this as the reason.
+ * Costs about one second, once.
+ */
+function timeoutEndsTheGroup() {
+  if (groupKillWorks === undefined) {
+    const t0 = Date.now();
+    require('node:child_process').spawnSync('timeout', ['-s', 'KILL', '1', 'sh', '-c', 'sleep 8 & sleep 8'], { stdio: 'pipe', timeout: 6000 });
+    groupKillWorks = Date.now() - t0 < 4000;
+  }
+  return groupKillWorks;
+}
+const NO_GROUP_KILL = 'timeout -s KILL does not end a command and its child promptly on this machine';
+
+module.exports = { RUBRIC, tmp, write, makeBench, makeRun, mkResult, testModeEnv, waitFor, danglingLink, timeoutEndsTheGroup, NO_GROUP_KILL };
 
 function addTask(bench, id, cls) {
   const t = JSON.parse(fs.readFileSync(path.join(bench, 'tasks/t1.json'), 'utf8'));

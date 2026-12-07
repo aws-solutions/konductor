@@ -13,7 +13,14 @@ that touches `bench/**`, on the branch `feat/bench-pilot-nk` only. It has a read
 | Strands tests | no Strands venv | skip themselves; `# strands skips N` |
 | Tests that need user namespaces | the runner may block them | skip themselves with `unshare namespace unavailable` |
 | Live plant-wave case | needs the private counted set | skips itself |
-| Files in `bench/ci-skip.txt` | need the owner's host (real docker, the pinned kiro-cli) and do not skip themselves | `BENCH_CI=1` leaves them out; the file gives each reason. It is empty until a CI run shows one |
+| Start of P1 to P7 batches (`debt-batch-scripts.test.js`) and the version-manager shim case (`plant-wave.test.js`) | the pinned kiro-cli `/var/tmp/k2x2/bin/kiro-cli-3.7.0` is not on the runner | the cases skip themselves with that reason |
+| `debt-paid/run.sh` stub cases (`ops-suite-script.test.js`) | the job HOME copies the kiro-cli login database, which the runner has not | skips itself |
+| Three hang cases: `hidden-tests.test.js` (2), `sandbox-hang.test.js` (1) | they need `timeout -s KILL` to end a command and its child at once; the first CI runs showed it does not hold on the runner | each probes this once (`timeoutEndsTheGroup` in `helpers.js`) and skips with the reason |
+| Pack manifest hash (`pack.test.js`) | `e2e/fixtures/coffee-shop/infra/node_modules` is a link to a host path, so the folder hash differs where it is missing | skips itself, naming the link |
+| Shellcheck on the kit scripts | the kit has 44 warnings (D-426) | the test checks errors only until D-426 is done |
+| Files in `bench/ci-skip.txt` | need the owner's host (real docker, the pinned kiro-cli) and do not skip themselves | `BENCH_CI=1` leaves them out; the file gives each reason. It is empty: every case above skips itself |
+
+The checkout has the full git history (`fetch-depth: 0`): some tests read `HEAD~1` and a frozen study's commits.
 
 Run the same thing on your host with `BENCH_CI=1 bash bench/scripts/test.sh`. A test that fails only on the runner goes into
 `bench/ci-skip.txt` with its reason and a DEBT row, or is fixed. The harness-only run (`make bench-harness-test`, list

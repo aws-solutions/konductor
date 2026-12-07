@@ -19,7 +19,7 @@ const list = (v) => (Array.isArray(v) ? v : []);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 // Model id normalising lives with the Bedrock gateway (it needs it too); re-exported below.
-const { canonicalModelOf } = require('../../runner/lib/bedrock-gateway/usage.js');
+const { canonicalModelOf } = require('../../sdk').bedrockUsage;
 
 const textOf = (content) => {
   if (typeof content === 'string') return content;
