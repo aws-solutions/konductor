@@ -292,22 +292,7 @@ async function subjectRun({
   baseEnv = process.env,
   now = Date.now,
 }) {
-  if (!ledger || typeof ledger.reserve !== 'function')
-    throw new TypeError('subjectRun: ledger is required (createLedger)');
-  if (!config || !config.estimate_usd_per_call || !config.models)
-    throw new TypeError('subjectRun: config is required (loadConfig)');
-  requireArms(arms, arm);
-  if (typeof skill !== 'string' || !SAFE_SEGMENT.test(skill))
-    throw new TypeError(
-      `subjectRun: skill must be a safe name, got ${JSON.stringify(skill)}`,
-    );
-  if (!runner || !Array.isArray(runner.tools) || !(runner.maxBudgetUsd > 0))
-    throw new TypeError('subjectRun: runner must come from forSkill');
-  if (typeof prompt !== 'string' || !prompt.trim())
-    throw new TypeError('subjectRun: prompt must be a non-empty string');
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
-    throw new TypeError('subjectRun: timeoutMs must be a number above 0');
-  requirePlainFolder('runDir', runDir);
+  requireSubjectInput({ ledger, config, arms, arm, skill, runner, prompt, timeoutMs, runDir });
   const rawFile = path.join(runDir, RAW_LOG);
   if (fs.existsSync(rawFile))
     throw new Error(
@@ -345,11 +330,115 @@ async function subjectRun({
       ttlMs: timeoutMs + 60000,
     },
   );
+  const { processResult, trace, usable, ok, stored } = await launchSubject({
+    reservation,
+    model,
+    config,
+    arms,
+    arm,
+    runner,
+    prompt,
+    credentials,
+    canary,
+    literals,
+    runDir,
+    rawFile,
+    timeoutMs,
+    run,
+    bin,
+    tmpRoot,
+    userHome,
+    baseEnv,
+    settings,
+    now,
+  });
+  const sweep = sweepStoredRun({ runDir, rawFile, trace, stored, literals, now });
+
+  const skillLoad = checkSkillLoad(trace, arms.plugin, skill);
+  const problems = runProblems({ arm, trace, skillLoad, model, runner });
+  const error = ok ? null : failureReason(trace, processResult);
+  return {
+    ok,
+    valid: ok && problems.length === 0,
+    problems,
+    text: trace.response_text,
+    trace,
+    skillLoad,
+    modelsUsed: trace.models_used,
+    tools: trace.available_tools,
+    toolErrors: trace.tool_calls.filter((call) => call.status === 'error')
+      .length,
+    permissionDenials: trace.permission_denials,
+    usage: usable ? trace.usage : null,
+    usageSource: usable ? 'stream' : 'none',
+    reportedUsd: trace.cost_usd,
+    ms: processResult.ms,
+    timedOut: !!processResult.timedOut,
+    rawFile,
+    sweepWarning: warningNote(sweep),
+    error: error === null ? null : redact(error, { maxChars: ERROR_CHARS }),
+    stderr: redact(processResult.stderr, { maxChars: ERROR_CHARS }),
+  };
+}
+
+/**
+ * Checks the options of subjectRun before anything starts.
+ * @param {object} input { ledger, config, arms, arm, skill, runner, prompt, timeoutMs, runDir }.
+ * @throws {TypeError} naming the option that is wrong.
+ */
+function requireSubjectInput({ ledger, config, arms, arm, skill, runner, prompt, timeoutMs, runDir }) {
+  if (!ledger || typeof ledger.reserve !== 'function')
+    throw new TypeError('subjectRun: ledger is required (createLedger)');
+  if (!config || !config.estimate_usd_per_call || !config.models)
+    throw new TypeError('subjectRun: config is required (loadConfig)');
+  requireArms(arms, arm);
+  if (typeof skill !== 'string' || !SAFE_SEGMENT.test(skill))
+    throw new TypeError(
+      `subjectRun: skill must be a safe name, got ${JSON.stringify(skill)}`,
+    );
+  if (!runner || !Array.isArray(runner.tools) || !(runner.maxBudgetUsd > 0))
+    throw new TypeError('subjectRun: runner must come from forSkill');
+  if (typeof prompt !== 'string' || !prompt.trim())
+    throw new TypeError('subjectRun: prompt must be a non-empty string');
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
+    throw new TypeError('subjectRun: timeoutMs must be a number above 0');
+  requirePlainFolder('runDir', runDir);
+}
+
+/**
+ * Starts the subject process in a private scratch folder, stores its raw log, reads the trace and settles the
+ * reservation. A throw after the process ran sweeps the stored log before it goes up. Once a process may have
+ * started, a throw keeps the call counted at its mean; before that it cost nothing. The scratch folder is deleted
+ * whatever the ledger does.
+ * @param {object} call the reservation and everything the process needs (see subjectRun's options).
+ * @returns {Promise<object>} { processResult, trace, usable, ok, stored }.
+ */
+async function launchSubject({
+  reservation,
+  model,
+  config,
+  arms,
+  arm,
+  runner,
+  prompt,
+  credentials,
+  canary,
+  literals,
+  runDir,
+  rawFile,
+  timeoutMs,
+  run,
+  bin,
+  tmpRoot,
+  userHome,
+  baseEnv,
+  settings,
+  now,
+}) {
   let scratch = null;
   let started = false;
   let settleStarted = false;
   let stored = null;
-  let outcome;
   try {
     scratch = fs.mkdtempSync(path.join(tmpRoot, SCRATCH_PREFIX));
     fs.chmodSync(scratch, 0o700);
@@ -399,7 +488,7 @@ async function subjectRun({
       reportedUsd: trace.cost_usd ?? undefined,
       ok,
     });
-    outcome = { processResult, trace, usable, ok };
+    return { processResult, trace, usable, ok, stored };
   } catch (error) {
     // A throw after the process ran leaves its log in the run folder: sweep it before the error goes up.
     if (stored && stored.file) {
@@ -413,8 +502,6 @@ async function subjectRun({
     }
     throw error;
   } finally {
-    // Once a process may have started, a throw keeps the call counted at its mean. Before that it cost
-    // nothing. The scratch folder is deleted whatever the ledger does.
     try {
       if (!settleStarted) {
         if (started) reservation.settle({ model, ok: false });
@@ -424,12 +511,18 @@ async function subjectRun({
       if (scratch) fs.rmSync(scratch, { recursive: true, force: true });
     }
   }
+}
 
-  const { processResult, trace, usable, ok } = outcome;
+/**
+ * The sweeps after a run: the run folder, then the trace's joined text (a value printed in pieces is whole there and
+ * in no file). A failed sweep stops the run; a raw log that could not be written is reported last.
+ * @param {object} args { runDir, rawFile, trace, stored, literals, now }.
+ * @returns {object} the folder sweep, for its warning note.
+ * @throws {SecurityStopError} when a sweep is not clean; {Error} when the raw log could not be written.
+ */
+function sweepStoredRun({ runDir, rawFile, trace, stored, literals, now }) {
   const sweep = sweepRun(runDir, { literals, quarantine: true, now });
   if (!sweep.clean) throw new SecurityStopError(securityNote(sweep), sweep);
-  // The answer and the tool results are joined from several events, so a value printed in pieces is whole there and
-  // in no file.
   const textSweep = sweepTrace(trace, { literals });
   if (!textSweep.clean) {
     let quarantined = null;
@@ -460,42 +553,23 @@ async function subjectRun({
       }`,
       { cause: stored.error },
     );
+  return sweep;
+}
 
-  const skillLoad = checkSkillLoad(trace, arms.plugin, skill);
-  const problems = runProblems({ arm, trace, skillLoad, model, runner });
-  let error = null;
-  if (!ok) {
-    if (trace.errors.length)
-      error = trace.errors.map((entry) => entry.message).join(' | ');
-    else if (processResult.timedOut) error = 'timeout';
-    else if (processResult.overflow)
-      error = 'output too large: the process was stopped';
-    else if (processResult.code !== 0)
-      error = `exit ${processResult.code}: ${processResult.stderr}`;
-    else error = 'empty answer';
-  }
-  return {
-    ok,
-    valid: ok && problems.length === 0,
-    problems,
-    text: trace.response_text,
-    trace,
-    skillLoad,
-    modelsUsed: trace.models_used,
-    tools: trace.available_tools,
-    toolErrors: trace.tool_calls.filter((call) => call.status === 'error')
-      .length,
-    permissionDenials: trace.permission_denials,
-    usage: usable ? trace.usage : null,
-    usageSource: usable ? 'stream' : 'none',
-    reportedUsd: trace.cost_usd,
-    ms: processResult.ms,
-    timedOut: !!processResult.timedOut,
-    rawFile,
-    sweepWarning: warningNote(sweep),
-    error: error === null ? null : redact(error, { maxChars: ERROR_CHARS }),
-    stderr: redact(processResult.stderr, { maxChars: ERROR_CHARS }),
-  };
+/**
+ * Why a run that is not ok failed, in the order: the trace's errors, timeout, output overflow, exit code, empty answer.
+ * @param {object} trace the read trace.
+ * @param {object} processResult the process result.
+ * @returns {string} the reason, not yet redacted.
+ */
+function failureReason(trace, processResult) {
+  if (trace.errors.length)
+    return trace.errors.map((entry) => entry.message).join(' | ');
+  if (processResult.timedOut) return 'timeout';
+  if (processResult.overflow) return 'output too large: the process was stopped';
+  if (processResult.code !== 0)
+    return `exit ${processResult.code}: ${processResult.stderr}`;
+  return 'empty answer';
 }
 
 /**

@@ -17,11 +17,6 @@
       "lines": 249
     },
     {
-      "file": "../scripts/bench/lib/claude-run.js",
-      "name": "subjectRun",
-      "lines": 226
-    },
-    {
       "file": "../scripts/bench/lib/request-checklist.js",
       "name": "runOne",
       "lines": 189
