@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
+const { parseJsonOutput } = require('./schema-validate.js');
 
 const BENCH = path.join(__dirname, '..', '..');
 const BENCH_JS = path.join(BENCH, 'runner', 'bench.js');
@@ -41,4 +42,20 @@ test('a run of the plugin template finishes and writes a result for the task', (
   assert.ok(fs.existsSync(path.join(out, 'env.json')), 'env.json is written');
   const results = fs.readdirSync(out, { recursive: true }).filter((f) => String(f).endsWith('result.json'));
   assert.ok(results.length >= 1, `no result.json in ${out}`);
+});
+
+test('run --json prints the run summary alone on stdout, valid against the verdict schema (B-039)', (t) => {
+  const { r, out } = runTemplate(t, ['--json']);
+  assert.ok([0, 5].includes(r.status), r.stdout + r.stderr);
+  const printed = parseJsonOutput(r.stdout);
+  assert.deepEqual(printed, JSON.parse(fs.readFileSync(path.join(out, 'summary.json'), 'utf8')), 'stdout is what summary.json holds');
+  assert.deepEqual(printed.counts, { success: 1 });
+  assert.match(r.stderr, /done tpl-vanilla \/ word-count \/ #1: success/);
+});
+
+test('run --json with --prepare-only is refused: no run, no summary', (t) => {
+  const { r } = runTemplate(t, ['--json', '--prepare-only']);
+  assert.notEqual(r.status, 0);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /--prepare-only starts no run/);
 });

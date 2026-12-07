@@ -1,17 +1,32 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/aws-solutions/konductor/bench/docs/verdict-schema.json",
-  "title": "Konductor bench result and verdict format, version 1",
-  "description": "The JSON files the bench already writes for a reader who wants a verdict: report.json (bench report), verdict.json (report --verdict platform), orchestrator-pass.json (report --verdict orchestrator-pass), plant-report.json (plant-report), a keep-or-prune record (cap keep-prune), and the three-arm statistic of report.md. Each file matches exactly one entry of oneOf. The schema lists the fields a verdict rests on and leaves other fields open; it uses only type, required, enum, properties, items, additionalProperties (as a schema), $ref and oneOf, so a small validator can check it. Plain-words guide: bench/docs/method.md#the-verdict-format.",
+  "title": "Konductor bench result and verdict format, version 1.1",
+  "description": "The JSON files the bench already writes for a reader who wants a verdict: report.json (bench report), verdict.json (report --verdict platform), orchestrator-pass.json (report --verdict orchestrator-pass), plant-report.json (plant-report), a keep-or-prune record (cap keep-prune), the three-arm statistic of report.md, and the run summary (summary.json). Each file matches exactly one entry of oneOf. The schema lists the fields a verdict rests on and leaves other fields open; it uses only type, required, enum, properties, items, additionalProperties (as a schema), $ref and oneOf, so a small validator can check it. Versions: the files carry schemaVersion 1 and stay at 1 while a change only adds. 1.1 added the run summary (the `--json` mode of run, report and plant-report). Plain-words guide: bench/docs/method.md#the-verdict-format.",
   "oneOf": [
     { "$ref": "#/$defs/report" },
     { "$ref": "#/$defs/platformVerdict" },
     { "$ref": "#/$defs/orchestratorPass" },
     { "$ref": "#/$defs/plantReport" },
     { "$ref": "#/$defs/keepPruneRecord" },
-    { "$ref": "#/$defs/threeArmStatistic" }
+    { "$ref": "#/$defs/threeArmStatistic" },
+    { "$ref": "#/$defs/runSummary" }
   ],
   "$defs": {
+    "runSummary": {
+      "description": "summary.json of a finished run, also what `run --json` prints. It is the run's own record: which arms ran, how each run ended and what it cost. It holds no verdict; a verdict comes from report after the runs are judged.",
+      "type": "object",
+      "required": ["suite", "armIds", "startedAt", "finishedAt", "comparable", "counts", "results"],
+      "properties": {
+        "suite": { "description": "The suite name.", "type": "string" },
+        "armIds": { "description": "The arm ids of the run.", "type": "array", "items": { "type": "string" } },
+        "startedAt": { "description": "UTC time the run started (ISO 8601).", "type": "string" },
+        "finishedAt": { "description": "UTC time the summary was written (ISO 8601).", "type": "string" },
+        "comparable": { "description": "False when the runs had no OS isolation or another reason keeps them out of a verdict.", "type": "boolean" },
+        "counts": { "description": "Runs by status (success, error, timeout, and others), as a count per status.", "type": "object" },
+        "results": { "description": "One record per run: arm, task, replicate, status and cost.", "type": "array" }
+      }
+    },
     "nullableNumber": {
       "description": "A number, or null when it could not be computed (too few runs, no interval, or an unbounded ratio, which JSON cannot hold).",
       "type": ["number", "null"]

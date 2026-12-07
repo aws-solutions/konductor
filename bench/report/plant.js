@@ -12,6 +12,7 @@ const { readManifest, sha256Hex, isToyKey, ReleaseRefused, MANIFEST_FILE } = req
 const { isPlantArmId } = require('../runner/lib/arms.js');
 const { controlOf, controlsSection } = require('./plant-controls.js');
 const { renderPlantMarkdown } = require('./plant-render.js');
+const { sayFor, emitJson } = require('../runner/lib/json-out.js');
 
 const ANALYSIS_PLAN_FILE = 'analysis-plan.md';
 // The verdict's main bound (14.6) and the integrity stop (14.5), both 10%.
@@ -328,8 +329,10 @@ function reportFor(opts) {
 function cmdPlantReport(opts) {
   try {
     if (!opts.out || opts.out === true) throw new PlantReportError('--out DIR is required');
-    const files = writeReport(path.resolve(opts.out), reportFor(opts));
-    console.log(`plant-report: wrote ${files.join(' and ')}`);
+    const report = reportFor(opts);
+    const files = writeReport(path.resolve(opts.out), report);
+    if (opts.json) emitJson(report);
+    sayFor(opts)(`plant-report: wrote ${files.join(' and ')}`);
   } catch (e) {
     if (!(e instanceof PlantReportError || e instanceof PlantFormatError || e instanceof ReleaseRefused)) throw e;
     console.error(`plant-report: ${e.message}`);

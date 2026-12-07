@@ -10,6 +10,7 @@ const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { parseJsonOutput } = require('./schema-validate.js');
 const { cmdPlantReport, handledFloorOf, verdictFrom, PlantReportError } = require('../../report/plant.js');
 
 const BENCH_JS = path.join(__dirname, '..', '..', 'bench.js');
@@ -286,6 +287,23 @@ test('bench.js plant-report writes plant-report.md and plant-report.json', () =>
   const r = spawnSync(process.execPath, [BENCH_JS, 'plant-report', '--run', suite, '--release', rel.dir, '--out', out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(fs.existsSync(path.join(out, 'plant-report.md')) && fs.existsSync(path.join(out, 'plant-report.json')));
+}));
+
+test('bench.js plant-report --json prints the report object alone on stdout and the text on stderr (B-039)', () => withRoot((root) => {
+  const rel = fakeRelease(root);
+  const suite = writeSuite(root, 's', [plant(rel)]);
+  const out = path.join(root, 'json-out');
+  const r = spawnSync(process.execPath, [BENCH_JS, 'plant-report', '--run', suite, '--release', rel.dir, '--out', out, '--json'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const printed = parseJsonOutput(r.stdout);
+  assert.deepEqual(printed, JSON.parse(fs.readFileSync(path.join(out, 'plant-report.json'), 'utf8')));
+  assert.match(r.stderr, /plant-report: wrote/);
+}));
+
+test('bench.js plant-report --json on bad input prints nothing on stdout and exits 2', () => withRoot((root) => {
+  const r = spawnSync(process.execPath, [BENCH_JS, 'plant-report', '--run', root, '--out', path.join(root, 'o'), '--json'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, '');
 }));
 
 test('bench.js plant-report exits 2 without --release', () => withRoot((root) => {

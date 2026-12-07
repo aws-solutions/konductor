@@ -49,6 +49,7 @@ const { snapshotTaskInputs } = require('./task-inputs.js');
 const { requirePrereg } = require('../../scenarios/prereg.js');
 const { planLevel } = require('../../scenarios/konductor/levels.js');
 const { creditNotes, creditNoteLines } = require('./credit-notes.js');
+const { emitJson } = require('./json-out.js');
 const { runConfigRecord: introspectRunConfig } = require('./introspect/index.js');
 
 const DEFAULT_EFFORT = 'high';
@@ -517,7 +518,10 @@ function finishRun({ opts, batchWindow, batchFrom, plantSuite, outDir, runConfig
   const { infra, skipped: infraCheckSkipped } = studyInfraCheck(results, plantSuite);
   if (infraCheckSkipped) log(infraCheckSkipped);
   const trialRows = plantChecklistAfter({ plantSuite, results, outDir, log });
-  writeAtomic(path.join(outDir, 'summary.json'), JSON.stringify(summarize(runConfig, { ...state, results, spent: observed, charged }, { isolationGate: gate, ...(authStop.tripped ? { authStop } : {}), ...(fill ? { fill } : {}), ...(infra ? { infraFailure: infra } : {}), ...(infraCheckSkipped ? { infraCheckSkipped } : {}), ...(trialRows.length ? { plantBoundaryChecklist: plantSuite.walls.checklist } : {}), ...(judged.flagged.length ? { installsChangedRuns: judged.flagged } : {}) }), null, 2) + '\n');
+  const summary = summarize(runConfig, { ...state, results, spent: observed, charged }, { isolationGate: gate, ...(authStop.tripped ? { authStop } : {}), ...(fill ? { fill } : {}), ...(infra ? { infraFailure: infra } : {}), ...(infraCheckSkipped ? { infraCheckSkipped } : {}), ...(trialRows.length ? { plantBoundaryChecklist: plantSuite.walls.checklist } : {}), ...(judged.flagged.length ? { installsChangedRuns: judged.flagged } : {}) });
+  writeAtomic(path.join(outDir, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
+  // --json: the same summary on stdout, once, whatever the exit code below turns out to be (a run that failed still has one).
+  if (opts.json) emitJson(summary);
   if (judged.warning) log(judged.warning);
   if (!gate.ok) {
     log(judged.alarm);
@@ -599,6 +603,7 @@ async function cmdRun(opts, deps = {}) {
   preloadSchemas();
   const { benchDir, suitesDir, extraDirs, suite, levelPlan, timeoutOverride, tasks } = loadSuiteTasks(opts);
   const prepareOnly = Boolean(opts['prepare-only']);
+  if (prepareOnly && opts.json) throw new Error('--json prints the summary of a finished run; --prepare-only starts no run, so it has none');
   const { realTasks, realCache, realPins } = prepareRealTasks({ opts, tasks, prepareOnly });
   const profile = optionalProfile(opts.profile);
   const replicates = profile ? replicatesFor(profile, opts.replicates) : opts.replicates ? intOpt(opts.replicates, 'replicates') : suite.replicates;
