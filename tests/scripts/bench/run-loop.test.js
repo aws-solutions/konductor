@@ -34,6 +34,10 @@ const fs = require('fs');
 const path = require('path');
 const [command] = process.argv.slice(2);
 if (command === 'report') {
+  if (process.env.REPORT_FAILS) {
+    process.stderr.write('error: the run folder cannot be read\n');
+    process.exit(74);
+  }
   process.stdout.write('{"report":"written"}\n');
   process.exit(0);
 }
@@ -74,6 +78,22 @@ switch (process.env.MODE) {
   case 'next-fails':
     process.stderr.write('error: --max-minutes must be a number\n');
     process.exit(64);
+    break;
+  case 'partial-done':
+    print({ next: 'done', status: 'partial' });
+    break;
+  case 'not-json':
+    process.stdout.write('not json at all\n');
+    process.exit(0);
+    break;
+  case 'empty':
+    process.exit(0);
+    break;
+  case 'killed':
+    print({ ...job(1, 0), command: ['node', '-e', 'process.kill(process.pid, "SIGTERM")'] });
+    break;
+  case 'cannot-start':
+    print({ ...job(1, 0), command: ['no-such-command-for-run-loop'] });
     break;
   case 'slow':
     if (calls > 1) print({ next: 'done', status: 'done' });
@@ -164,15 +184,39 @@ test(
       },
       {
         mode: 'growing',
-        status: 12,
-        lines: ['no progress: 4 passes made'],
+        status: 17,
+        lines: ['pass limit: 4 passes made, restart to continue'],
         env: { MAX_PASSES: '4' },
       },
       {
         mode: 'no-command',
         status: 13,
-        lines: ['job exit 2'],
-        stderr: /next named a job with no command to run/,
+        lines: ['next named a job with no command to run'],
+      },
+      { mode: 'killed', status: 13, lines: ['the job was killed by SIGTERM'] },
+      {
+        mode: 'cannot-start',
+        status: 13,
+        lines: [/^the job could not start: .*ENOENT/],
+      },
+      {
+        mode: 'not-json',
+        status: 11,
+        lines: ['next printed a line that is not JSON'],
+      },
+      { mode: 'empty', status: 11, lines: ['next printed nothing'] },
+      { mode: 'partial-done', status: 15, lines: [] },
+      {
+        mode: 'shrinking',
+        status: 16,
+        lines: [
+          'job partial 3, continuing',
+          'job partial 3, continuing',
+          'job partial 3, continuing',
+          'report failed',
+        ],
+        env: { REPORT_FAILS: '1' },
+        report: false,
       },
       { mode: 'job-fails', status: 13, lines: ['job exit 5'] },
       {
@@ -182,7 +226,7 @@ test(
       },
       { mode: 'next-fails', status: 11, lines: ['next exit 64'] },
     ];
-    for (const { mode, status, lines, env = {}, stderr } of cases)
+    for (const { mode, status, lines, env = {}, report = true } of cases)
       helpers.withTmp((dir) => {
         const script = stubCheckout(dir);
         const ran = runScript(script, {
@@ -212,12 +256,12 @@ test(
             ? assert.match(middle[index], expected, mode)
             : assert.equal(middle[index], expected, mode),
         );
-        if (stderr) assert.match(ran.stderr, stderr, mode);
-        assert.match(
-          ran.stdout,
-          /\{"report":"written"\}/,
-          `${mode}: the report is still written`,
-        );
+        if (report)
+          assert.match(
+            ran.stdout,
+            /\{"report":"written"\}/,
+            `${mode}: the report is still written`,
+          );
       });
   },
 );
@@ -234,6 +278,44 @@ test(
       assert.ok(!ran.stdout.includes('=== run'), name);
     }
   },
+);
+
+test(
+  'run-loop.sh refuses a MAX_PASSES that is not a whole number of 1 or more, and exits 1',
+  needsBash,
+  () =>
+    helpers.withTmp((dir) => {
+      const script = stubCheckout(dir);
+      for (const value of ['abc', '0', '-1', '1.5', '07']) {
+        const ran = runScript(script, {
+          SKILLS: 's',
+          ...SETTINGS,
+          MODE: 'shrinking',
+          MAX_PASSES: value,
+        });
+        assert.equal(ran.status, 1, value);
+        assert.match(
+          ran.stderr,
+          /MAX_PASSES must be a whole number of 1 or more/,
+          value,
+        );
+        assert.ok(!ran.stdout.includes('=== run'), value);
+      }
+    }),
+);
+
+test('run-loop.sh finds the checkout through a symlink to it', needsBash, () =>
+  helpers.withTmp((dir) => {
+    const script = stubCheckout(path.join(dir, 'checkout'));
+    const link = path.join(dir, 'run-loop-link.sh');
+    fs.symlinkSync(script, link);
+    const ran = runScript(
+      link,
+      { SKILLS: 's', ...SETTINGS, MODE: 'shrinking' },
+      dir,
+    );
+    assert.equal(ran.status, 0, ran.stderr);
+  }),
 );
 
 test(
@@ -306,8 +388,9 @@ test(
       child.stderr.on('data', (chunk) => (stderr += chunk));
       const ended = new Promise((resolve) => child.on('close', resolve));
       // Wait until the slow job runs, then rewrite the file in place (same inode) with lines added at the top.
-      while (!stdout.includes('"job":"judge"'))
+      while (!stdout.includes('"job":"judge"') && child.exitCode === null)
         await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.ok(stdout.includes('"job":"judge"'), stderr);
       const text = fs.readFileSync(script, 'utf8');
       const handle = fs.openSync(script, 'r+');
       fs.writeSync(handle, `# one\n# two\n# three\necho EDIT-RAN\n${text}`, 0);
