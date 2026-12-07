@@ -460,10 +460,8 @@ function controlCase(t, harness) {
   assert.match(r.stdout, /control: 2 of 2 trials complete, 0 mismatches/);
   assert.match(r.stdout, /prepare-only passed\. Paid run \(owner\): bash .*quiet-host\.sh wave 1 --harness/);
   if (harness === 'oc') {
-    // the throwaway credentials dir of the opencode control is removed when the script ends
-    const dir = (r.stdout.match(/credentials file (\S+)\/credentials/) || [])[1];
-    assert.ok(dir, r.stdout);
-    assert.equal(fs.existsSync(dir), false);
+    // the agent under test holds no AWS keys (a local gateway holds them, 980e86db4), so the control makes no credentials file
+    assert.doesNotMatch(r.stdout, /credentials file/);
   }
 }
 

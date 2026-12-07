@@ -8,14 +8,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const { buildReferenceRuns } = require('../../judge/reference-run.js');
 const { validateResult } = require('../../runner/lib/result.js');
 
 const write = (p, t) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); };
 
 function scenarios() {
-  const dir = fs.mkdtempSync(path.join(process.env.KIROCREW_SCRATCH || os.tmpdir(), 'mate-refrun-'));
+  const dir = mkScratch('reference-run-');
   const s = path.join(dir, 'scenarios');
   write(path.join(s, 't9', 't9-x.json'), JSON.stringify({ id: 't9-x', fixture: 'fx-x', prompt: 'p' }));
   write(path.join(s, 't9', 'fixtures', 'fx-x', 'a.txt'), 'fixture a');

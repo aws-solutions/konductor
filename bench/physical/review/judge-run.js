@@ -24,6 +24,7 @@ const { panelStatus, panelProblems, panelLines } = require('../../judge/panel-st
 const { familyOf } = require('../../judge/family.js');
 const { routePanel, routeLines } = require('../../judge/panel-route.js');
 const { makePanelFor } = require('../../judge/panel-cli.js');
+const { backendRegistry, backendHook, makeBackendCaller, OPENCODE_BACKEND } = require('../../judge/backends.js');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const load1 = () => Number(fs.readFileSync('/proc/loadavg', 'utf8').split(' ')[0]);
@@ -231,7 +232,7 @@ function planLines({ set, probe, judges, letters, budgetUsd, perCallUsd, panel =
   const p = planPass({ set, probe, judges, letters, budgetUsd, perCallUsd, usdJudges: route ? route.filter((r) => r.unit === 'usd').length : judges.length });
   return [
     ...(panel ? [...panelLines(panelStatus(judges)), ...panelProblems(panelStatus(judges)).map((x) => `PANEL REFUSED: ${x}`)] : []),
-    ...(route && route.some((r) => r.backend !== 'opencode') ? ['routing:', ...routeLines(route).map((l) => `  ${l}`)] : []),
+    ...(route && route.some((r) => r.backend !== OPENCODE_BACKEND) ? ['routing:', ...routeLines(route).map((l) => `  ${l}`)] : []),
     `probe ${probe}: ${p.cases} case(s)${letters ? ` (${letters.join(',')})` : ''}, ${p.calls} call(s) at most USD ${perCallUsd} each, ${p.promptChars} prompt characters`,
     `worst case USD ${p.worstUsd} of the USD ${budgetUsd} cap: ${p.fits ? 'fits' : 'DOES NOT FIT'}`,
   ];
@@ -244,14 +245,15 @@ function routeOf(judges) {
 
 /** The opencode caller of an all-opencode panel (Bedrock, USD), with the backend's cache salt. */
 function opencodeCaller({ judges, workDir, flag, io }) {
-  const { makeOpencodeCaller, cacheSalt, checkJudges } = require('../../plugins/opencode/judge.js');
-  const oc = require('../../plugins/opencode/harness.js');
-  const { makeExportedCredentials } = require('../../runner/lib/aws-creds.js');
-  checkJudges(judges);
-  const scratchRoot = process.env.KIROCREW_SCRATCH || os.tmpdir();
-  const credentials = makeExportedCredentials({ profile: flag('aws-profile', process.env.AWS_PROFILE || 'default'), log: (m) => io.error(`[creds] ${m}`) });
-  const base = makeOpencodeCaller({ bin: oc.resolveOpencode({ cacheDir: scratchRoot }).bin, credentials, awsProfile: 'bench', region: flag('region', 'us-east-1'), timeoutMs: Number(flag('timeout-ms', '300000')), scratchRoot, rawDir: path.join(workDir, 'raw'), maxAuthFailures: 2 });
-  base.cacheSalt = cacheSalt;
+  // Through the judge-backend registry, not the plugin's own modules (harness-coupling.test.js).
+  const part = backendRegistry().part(OPENCODE_BACKEND);
+  backendHook(part, 'checkJudges')?.(judges);
+  const flags = {
+    'aws-export-profile': flag('aws-profile', process.env.AWS_PROFILE || 'default'), 'aws-profile': 'bench', 'aws-region': flag('region', 'us-east-1'),
+    cache: process.env.KIROCREW_SCRATCH || os.tmpdir(),
+  };
+  const base = makeBackendCaller(part, { timeoutMs: Number(flag('timeout-ms', '300000')), rawDir: path.join(workDir, 'raw'), log: (m) => io.error(`[creds] ${m}`), flags });
+  base.cacheSalt = backendHook(part, 'cacheSalt');
   return base;
 }
 
@@ -291,7 +293,7 @@ async function main(argv, io = { log: console.log, error: console.error }) {
   const { openLedger } = require('../../runner/lib/credit-ledger.js');
   const workDir = path.join(set, 'judge', `${probe}${letters ? '-added' : ''}`);
   fs.mkdirSync(path.join(workDir, 'cache'), { recursive: true });
-  const routed = route && route.some((r) => r.backend !== 'opencode');
+  const routed = route && route.some((r) => r.backend !== OPENCODE_BACKEND);
   const base = (routed ? routedCaller : opencodeCaller)({ judges, route, workDir, flag, io, budgetUsd, creditsCap });
   const ledger = openLedger({ dir: workDir, budget: budgetUsd, budgetUnit: 'usd' });
   const caller = withCache(base, path.join(workDir, 'cache'), { salt: base.cacheSalt });

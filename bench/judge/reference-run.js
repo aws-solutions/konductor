@@ -8,6 +8,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { DEFAULT_RUNTIME } = require('../runner/lib/harness/runtime.js');
 
 const ARM = 'reference';
 const FINAL_TEXT = 'The reference solution is in the workspace.';
@@ -22,7 +23,7 @@ function copyTree(from, to) {
 
 /** The stand-in result.json of one reference run. */
 const standInResult = (taskId) => ({
-  armId: ARM, armLabel: ARM, ref: null, commitSha: null, harness: 'kiro-cli', model: 'claude-sonnet-5.5', effort: 'high', taskId, replicate: 1,
+  armId: ARM, armLabel: ARM, ref: null, commitSha: null, harness: DEFAULT_RUNTIME, model: 'claude-sonnet-5.5', effort: 'high', taskId, replicate: 1,
   status: 'success', exitCode: 0, runFinishedStatus: 'success', wallClockMs: 1000, turnDurationMs: 900, credits: 0,
   modelCalls: { meteringEntries: 0, totalRequestCount: 0 }, toolCalls: 0, subagentCalls: 0, contextUsagePercentage: 0, transcriptBytes: 0,
   estTokens: { value: 0, isEstimate: true }, checks: [], kiroCliVersion: 'kiro-cli 3.7.0', modelListSnapshotPath: null, isolation: 'unshare', comparable: true,

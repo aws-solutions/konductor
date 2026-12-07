@@ -69,6 +69,7 @@ is the docs owner's page and points here.
 | `debt-paid/measured.txt` | The highest measured cost of a debt-paid call by model, kind and bundle size: each call's worst case in `debt-paid/run.sh`. |
 | `debt-paid/prompts/D-81.md` | The D-81 second-author brief: a `tests` check for a probe task. |
 | `debt-paid/prompts/D-102.md` | The D-102 second-author brief: a shallow answer that is not a copy of the empty one. |
+| `debt-paid/prompts/D-102B.md` | The D-102B second-author brief: a careless but plausible `shallow/` fix for one or two security tasks whose shallow answer is a copy of the empty one. |
 | `debt-paid/prompts/D-102R-recheck.md` | The D-102R guard recheck brief (a recheck job's own brief, `prompts/JOB-recheck.md`): the added `d102-guard.test.js` asserts only paths that exist in the task, and a correct fix cannot trip it. Its bundle has no `fixture/` and a `proof.md` per task with the dry-run scores. D-102R ran 2026-12-03 and passed all seven, so they are back in the pack. |
 | `debt-paid/prompts/D-81F.md` | The D-81F fix-attempt brief: one fix attempt of a D-81 probe rewrite whose hidden tests fail on the dry run's good play (`good-play/<id>/` in the bundle). |
 | `debt-paid/prompts/D-81FR-recheck.md` | The D-81FR recheck brief (a recheck job's own brief): the new hidden tests of an applied fix attempt, with the good play in the bundle (`good-play/<id>/`, the task's own hidden tests run on it). Ran 2026-12-03: one fail item on each task, both ruled reviewer misreads by Fable and recorded with that disposition (DEBT D-81, closed). |
@@ -140,7 +141,7 @@ is the docs owner's page and points here.
 | `strands-counted-trial.sh` | One counted Strands plant trial on the real pinned model. Paid. `--not-counted` runs the same trial on a host that cannot count (P4, the owner's dev host): the sandbox and quiet-host gates are reported, not blocking, the load gate still stops it, it runs unsandboxed, and the verdict asks for a trial not counted only for those two reasons, with zero mismatches and within the cap. The agent's HOME is the run's own (startup.json `homeIsolated`, checked by the verdict) and its AWS keys come from env only; the report says so, and says the owner's home stays readable by full path with no sandbox. P4 marks its log line, spend line and done mark NOT COUNTED. |
 | `test-arm-signed-release-v2.sh` | Test of `arm-signed-release-test-v2.sh`. Free. |
 | `test-rebuild-arm-venv.sh` | Stub test of `rebuild-arm-venv.sh` with a fake Python; no download. Free. |
-| `test-run-judge-panel-test.sh` | Stub test of `run-judge-panel-test.sh`. Free. |
+| `test-run-judge-panel-test.sh` | Stub test of `run-judge-panel-test.sh`, including its two judge-pass modes (`--refs`, `--plant-variants`: caps, refusals, `--plan`; case 17). Free. |
 | `test-run-owner-queue.sh` | Stub test of `run-owner-queue.sh`. Free. |
 | `test-run-cc-plant-check-v2.sh` | Paid-path test of `run-cc-plant-check-v2.sh`. Free. |
 | `test-run-skill-keep-prune.sh` | Stub test of `run-skill-keep-prune.sh` with a fake bench.js and kiro-cli: `--plan` makes only dry runs, a cap too small is flagged, controls, skill and first run their calls with the pinned sha and their own ledger, `--cap-credits` replaces the default, and a wrong sha, a bad cap, a bad name and a held lock each stop before any call. Free. |

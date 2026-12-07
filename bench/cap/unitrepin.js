@@ -7,13 +7,13 @@
 // the text change, which tasks they read and which they did not. The signed file is never edited; a person freezes the
 // draft with `cap unit-author --sign-off NAME`. Free: it reads files and makes no call.
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { unitManifest } = require('./units.js');
 const { readJsonFile } = require('./checkedjson.js');
+const { sha256 } = require('../runner/lib/util.js');
 
-const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
 
 /**
  * Writes the re-pinned draft of the signed baseline `fromFile`.

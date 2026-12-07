@@ -7,6 +7,7 @@
 
 const { loadPanel, panelStatus } = require('./panel-status.js');
 const { backendRegistry } = require('./backends.js');
+const { DEFAULT_RUNTIME } = require('../runner/lib/harness/runtime.js');
 
 const UNIT_FLAG = { usd: '--cap-usd', credits: '--cap-credits' };
 const BACKEND_UNIT = { opencode: 'usd', kiro: 'credits' };
@@ -46,7 +47,7 @@ function capsProblems(rows, { capUsd = null, capCredits = null } = {}) {
     .map((u) => `${UNIT_FLAG[u]} is required: ${rows.filter((r) => r.unit === u).map((r) => r.judge).join(', ')} spend in ${u === 'usd' ? 'USD' : 'credits'}`);
 }
 
-const LABEL = { opencode: 'opencode (Bedrock)', kiro: 'kiro-cli' };
+const LABEL = { opencode: 'opencode (Bedrock)', kiro: DEFAULT_RUNTIME };
 
 /** The plan lines, one per judge: where it goes, in what unit, and its calibration state (pending seats are marked). */
 function routeLines(rows) {

@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
+const { mkScratch } = require('./scratch.js');
 const J = require('../../physical/review/judge-run.js');
 
 const SHEET = [
@@ -24,7 +24,7 @@ const KEY = {
 const OLD = { perLetter: [{ letter: 'A', id: 'px.v1' }, { letter: 'B', id: 'px.v9' }] };
 
 function setUp() {
-  const set = fs.mkdtempSync(path.join(process.env.KIROCREW_SCRATCH || os.tmpdir(), 'mate-pjr-'));
+  const set = mkScratch('plant-judge-run-');
   fs.mkdirSync(path.join(set, 'sheets'));
   fs.writeFileSync(path.join(set, 'sheets', 'plant-px.judge.md'), SHEET);
   fs.writeFileSync(path.join(set, 'sheets', 'plant-px.key.json'), JSON.stringify(KEY));
