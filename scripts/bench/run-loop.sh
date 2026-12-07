@@ -5,18 +5,27 @@
 # command `next` prints, and repeats until `next` says done or stop, or a check below ends the loop. It then writes
 # the report. It is PAID unless OPTS holds `--provider stub`.
 #
-#   SKILLS=a,b RUN=r1 MAX_USD=30 MAX_MINUTES=600 OPTS="--config my-settings.json" scripts/bench/run-loop.sh
+#   SKILLS=a,b RUN=r1 MAX_USD=30 MAX_MINUTES=600 OPTS="--config /abs/path/my-settings.json" scripts/bench/run-loop.sh
 #
-# Run it again to resume: finished work stays on disk. A restarted run starts a new MAX_MINUTES clock.
+# The script runs from the repository root, so a relative path in OPTS is read from there. Run it again to resume:
+# finished work stays on disk. A restarted run starts a new MAX_MINUTES clock.
 #
 # Exit status, so a watcher can tell the outcomes apart:
-#   0   done: every job finished
-#   1   a required setting (SKILLS, RUN, MAX_USD, MAX_MINUTES) is missing; nothing ran
+#   0   done: every job finished and the report was written
+#   1   a required setting (SKILLS, RUN, MAX_USD, MAX_MINUTES) is missing, or MAX_PASSES is not a whole number of 1
+#       or more; nothing ran
 #   10  stop: `next` stopped on a spend or time limit, or refused the plan
-#   11  `next` failed without a stop, for example a usage error
-#   12  no progress: `next` named the same job twice, or MAX_PASSES passes were made
-#   13  a job failed: it exited with a status other than 0 or 3, or `next` named a job with no command
+#   11  `next` failed without a stop (for example a usage error), or printed nothing or a line that is not JSON
+#   12  no progress: `next` named the same job twice
+#   13  a job failed: it exited with a status other than 0 or 3, could not start or was killed, or `next` named a
+#       job with no command
 #   14  the script is not inside a benchmark checkout (no scripts/bench/job.js above it)
+#   15  done, but partial: a judgment is blocked by the provider and no job can finish it; the report names it
+#   16  the loop ended as above, but writing the report failed
+#   17  pass limit: MAX_PASSES passes were made and work is left; restart to continue
+#
+# Every line the script adds to stdout starts with `=== run <id>`. A reason that a job could not start is also one
+# of those lines.
 #
 # Bash reads a script as it runs it, so an edit to this file during a run would change what the run reads next. The
 # whole body is one function, and the call and the `exit` share the last line, so bash has read every line before
@@ -32,23 +41,32 @@ run_loop() {
   local max_minutes="${MAX_MINUTES:?set MAX_MINUTES, the time limit of this run}"
   local opts="${OPTS:-}"
   local max_passes="${MAX_PASSES:-12}"
+  case "$max_passes" in
+    '' | *[!0-9]* | 0 | 0*)
+      echo "MAX_PASSES must be a whole number of 1 or more, got '$max_passes'" >&2
+      return 1
+      ;;
+  esac
 
-  # The job commands `next` prints are relative to the repository root, so the loop runs from there.
-  local root
-  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  # The job commands `next` prints are relative to the repository root, so the loop runs from there. The root is
+  # found from the script's real path, so a symlink to it works too.
+  local script root
+  script="$(readlink -f "${BASH_SOURCE[0]}")"
+  root="$(cd "$(dirname "$script")/../.." && pwd)"
   if [ ! -f "$root/scripts/bench/job.js" ]; then
     echo "run-loop.sh must stay in scripts/bench of a benchmark checkout; no scripts/bench/job.js under $root" >&2
     return 14
   fi
   cd "$root" || return 14
 
-  local start line previous="" code final=0 passes=0
+  local start line previous="" code final=0 passes=0 why_file
+  why_file=$(mktemp)
   start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   echo "=== run $run start $start"
   while true; do
     if [ "$passes" -ge "$max_passes" ]; then
-      echo "=== run $run no progress: $max_passes passes made"
-      final=12
+      echo "=== run $run pass limit: $max_passes passes made, restart to continue"
+      final=17
       break
     fi
     passes=$((passes + 1))
@@ -70,34 +88,69 @@ run_loop() {
       final=11
       break
     fi
-    case "$line" in *'"next":"done"'*) break ;; esac
+    if [ -z "$line" ]; then
+      echo "=== run $run next printed nothing"
+      final=11
+      break
+    fi
+    case "$line" in
+      *'"next":"done"'*)
+        case "$line" in *'"status":"partial"'*) final=15 ;; esac
+        break
+        ;;
+    esac
     if [ "$line" = "$previous" ]; then
       echo "=== run $run no progress: next named the same job again"
       final=12
       break
     fi
     previous=$line
-    printf '%s' "$line" | node -e 'const step = JSON.parse(require("fs").readFileSync(0, "utf8"));
-if (!Array.isArray(step.command) || step.command.length === 0) {
-  console.error("next named a job with no command to run");
-  process.exit(2);
+    # The reason a job does not run is written to a file of its own, so the job keeps stdout and the reason
+    # becomes one `=== run <id>` line.
+    printf '%s' "$line" | WHY_FILE="$why_file" node -e 'const fs = require("fs");
+const say = (text, code) => {
+  fs.writeFileSync(process.env.WHY_FILE, text);
+  process.exit(code);
+};
+let step;
+try {
+  step = JSON.parse(fs.readFileSync(0, "utf8"));
+} catch {
+  say("next printed a line that is not JSON", 21);
 }
+if (!Array.isArray(step.command) || step.command.length === 0) say("next named a job with no command to run", 22);
 const result = require("child_process").spawnSync(step.command[0], step.command.slice(1), { stdio: "inherit" });
-if (result.error) console.error(`the job could not start: ${result.error.message}`);
-else if (result.signal) console.error(`the job was killed by ${result.signal}`);
+if (result.error) say(`the job could not start: ${result.error.message}`, 23);
+if (result.signal) say(`the job was killed by ${result.signal}`, 24);
 process.exit(result.status ?? 1);'
     code=$?
-    # Exit 3 is "partial": the work made is kept and the next pass picks up the rest.
-    if [ "$code" = 3 ]; then
-      echo "=== run $run job partial 3, continuing"
-    elif [ "$code" != 0 ]; then
-      echo "=== run $run job exit $code"
-      final=13
-      break
-    fi
+    case "$code" in
+      0) ;;
+      # Exit 3 is "partial": the work made is kept and the next pass picks up the rest.
+      3) echo "=== run $run job partial 3, continuing" ;;
+      21)
+        echo "=== run $run $(cat "$why_file")"
+        final=11
+        break
+        ;;
+      22 | 23 | 24)
+        echo "=== run $run $(cat "$why_file")"
+        final=13
+        break
+        ;;
+      *)
+        echo "=== run $run job exit $code"
+        final=13
+        break
+        ;;
+    esac
   done
   # shellcheck disable=SC2086
-  node scripts/bench/bench.js report --skills "$skills" --run "$run" $opts
+  if ! node scripts/bench/bench.js report --skills "$skills" --run "$run" $opts; then
+    echo "=== run $run report failed"
+    final=16
+  fi
+  rm -f "$why_file"
   echo "=== run $run end $(date -u +%Y-%m-%dT%H:%M:%SZ) status $final"
   return "$final"
 }
