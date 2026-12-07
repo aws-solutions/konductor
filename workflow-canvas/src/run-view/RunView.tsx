@@ -16,10 +16,10 @@ import type { RunController } from './use-run-controller';
 
 // A run this page did not ask for: another tab started it, or it was going
 // before a reload. `GET /api/runs` gives back its goal but no call gives back
-// its params. The header's Run holds those boxes, and a run that is going has
+// its other params. The header's Run holds those boxes, and a run that is going has
 // Stop run in its place, so this is where that is said.
 const PARAMS_NOT_KNOWN =
-  'The API does not give back the params a run was started with.';
+  'The API does not give back the other params a run was started with.';
 
 // TrustDialog reads its refusal from the same execution state shape.
 function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
@@ -44,9 +44,9 @@ function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
  * from the same controller through `RunGoalMenu`, and the declared checks are
  * a count on the floor bar. The past runs are not here: the Runs place is the
  * list of them. For a run this page did not start, a line above the floor
- * gives the goal the list of runs names and says its params are not known,
- * because the boxes that would have held them are behind a Run that a going
- * run replaces with Stop run.
+ * gives the goal the list of runs names and says its other params are not
+ * known, because the boxes that would have held them are behind a Run that a
+ * going run replaces with Stop run.
  *
  * It draws what `controller` holds and fetches nothing; the run is followed by
  * the page, which keeps that controller whether this view is on show or not,

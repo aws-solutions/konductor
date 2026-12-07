@@ -1235,8 +1235,8 @@ draws the floor of the one that is opened.
   another tab is going, the page follows the run named in that answer instead
   of starting one, and the inputs typed are not used for it. A line above the
   floor gives that run's goal once the list of past runs names it, says when
-  the server cut it, and says its params are not known, since no call gives
-  them back. The boxes come back with the typed values or defaults once that
+  the server cut it, and says its other params are not known, since no call
+  gives them back. The boxes come back with the typed values or defaults once that
   run has ended.
 - Resume works after a reload, though the launch code works once: the page
   resumes from the session it kept (see above). The page keeps the id of the

@@ -430,7 +430,7 @@ test('names a cut goal of a run it did not start as cut, and never sends it', as
   await expect(note).toContainText(
     'too long to show whole. It starts "Write the release".',
   );
-  await expect(note).toContainText('does not give back the params');
+  await expect(note).toContainText('does not give back the other params');
 
   // Once the run ends, the Goal box holds the recipe's own goal, and Run
   // sends that.

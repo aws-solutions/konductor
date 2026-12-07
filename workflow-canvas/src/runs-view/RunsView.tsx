@@ -358,7 +358,7 @@ export function RunsView({
         : run &&
           runProgress(
             run,
-            runTiming(opened, runs, firstSeen.current?.at ?? now()),
+            runTiming(row, firstSeen.current?.at ?? now()),
             () => clockNow,
             { ended },
           );

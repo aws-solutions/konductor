@@ -797,7 +797,7 @@ describe('RunView after a reload', () => {
     expect(canOpenGoal()).toBe(false);
   });
 
-  it('shows the goal the past runs give for that run, and says its params are not known', async () => {
+  it('shows the goal the past runs give for that run, and says its other params are not known', async () => {
     drawn({
       memory: memoryOf(RUN_ID),
       runs: [historyRow({ goal: 'Fix the build' })],
@@ -806,7 +806,26 @@ describe('RunView after a reload', () => {
 
     const note = screen.getByTestId('run-inputs-note').textContent;
     expect(note).toContain('with the goal "Fix the build"');
-    expect(note).toContain('does not give back the params');
+    expect(note).toContain('does not give back the other params');
+  });
+
+  it('gives the goal of the followed run when another run is listed first', async () => {
+    drawn({
+      memory: memoryOf(RUN_ID),
+      runs: [
+        historyRow({
+          run_id: '20261025-0000-other',
+          started_at: '2026-10-25T00:00:00Z',
+          goal: 'Not this one',
+        }),
+        historyRow({ goal: 'Fix the build' }),
+      ],
+    });
+    await settle();
+
+    const note = screen.getByTestId('run-inputs-note').textContent;
+    expect(note).toContain('with the goal "Fix the build"');
+    expect(note).not.toContain('Not this one');
   });
 
   it('says that run has no goal when the past runs give an empty one', async () => {
