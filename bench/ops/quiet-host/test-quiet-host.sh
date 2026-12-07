@@ -284,4 +284,62 @@ grep -q 'ASIA\|ent-secret-value\|ent-token-value\|--env-file' "$T/docker4.log" "
 [ "$(shm_dirs)" = "$SHM0" ] || fail "a key dir was left in /dev/shm"
 grep -q 'enterprise keys, the helper' "$T/out" || fail "no enterprise gateway line: $(cat "$T/out")"
 echo "case 12 ok: a paid harness wave takes the gateway's keys from the auth helper, no role"
+# 13. ctx: one command (a bench call of run-ctx-test.sh, D-413) runs in its own throwaway container from the same image and the same container flags: only
+#     the mounts it names (no host HOME), the gateway beside it with the keys by stdin, the command with the gateway's address and token and no key, the
+#     container and the gateway gone after; the spend the gateway counted is printed; the command's exit status is the script's
+CLAUDE_PIN=$(sed -n 's/^ARG CLAUDE_SHA256=//p' "$HERE/Dockerfile")
+cat > "$T/docker5" <<S
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T/docker5.log"
+case "\$*" in
+  "image inspect "*) [ -z "\$FAKE_NO_IMAGE" ] || exit 1 ;;
+  *"cli.js serve"*)
+    rest=\$(printf '%s' "\$*" | sed 's#.*cli.js serve ##; s#/work/co-r#$T/co#g')
+    set -- \$rest
+    exec node "$T/co/bench/runner/lib/bedrock-gateway/cli.js" serve "\$@" ;;
+  *sha256sum*) echo "\${FAKE_CLAUDE_SHA:-$CLAUDE_PIN}  /opt/claude-code/x/claude" ;;
+  *"cat /tmp/gw-spend.json"*) echo '{"spentUsd":0.5}' ;;
+  *BENCH_GATEWAY_URL=*)
+    for a in "\$@"; do case "\$a" in BENCH_GATEWAY_URL=*) u=\${a#BENCH_GATEWAY_URL=} ;; esac; done
+    curl -s -o /dev/null -w '%{http_code}\n' -X POST "\$u/x" >> "$T/docker5.live"; printf '%s\n' "\$u" >> "$T/docker5.url"
+    exit \${FAKE_RC:-0} ;;
+esac
+exit 0
+S
+chmod +x "$T/docker5"
+mkdir -p "$T/ctxdir" "$T/co/bench/runner/lib/bedrock-gateway"
+[ -f "$T/co/bench/runner/lib/bedrock-gateway/cli.js" ] || { cp "$HERE/../../runner/lib/bedrock-gateway/"*.js "$HERE/../../runner/lib/bedrock-gateway/prices.json" "$T/co/bench/runner/lib/bedrock-gateway/"; }
+hc() { QH_DOCKER="$T/docker5" QH_CC_AUTH_CMD="$T/ccauth" bash "$HERE/quiet-host.sh" ctx "$@"; }
+CTXA=(--budget-usd 2.5 --gateway-lib /work/co-r/bench/runner/lib/bedrock-gateway --mount "$T/co:/work/co-r:ro" --mount "$T/ctxdir:/work/ctx-test")
+: > "$T/docker5.log"; : > "$T/docker5.live"; : > "$T/docker5.url"; : > "$T/ccauth.log"
+hc "${CTXA[@]}" 2>/dev/null && fail "ctx without a command must stop"
+hc --gateway-lib /work/co-r/bench/runner/lib/bedrock-gateway --mount "$T/ctxdir:/work/ctx-test" -- true 2>"$T/err" && fail "ctx without --budget-usd must stop"
+grep -q 'needs --budget-usd' "$T/err" || fail "ctx no-cap refusal: $(cat "$T/err")"
+hc --budget-usd 2.5 --gateway-lib /work/co-r/bench/runner/lib/bedrock-gateway --mount "$T/ctxdir:/tmp/ctx" -- true 2>"$T/err" && fail "a read-write mount below /tmp must stop (SR-12)"
+hc --budget-usd 2.5 --gateway-lib /work/co-r/bench/runner/lib/bedrock-gateway --mount "$HOME:/work/home" -- true 2>"$T/err" && fail "a mount of the host HOME must stop"
+grep -q 'host HOME' "$T/err" || fail "HOME refusal: $(cat "$T/err")"
+hc --budget-usd 2.5 --gateway-lib /work/co-r/bench/runner/lib/bedrock-gateway --mount "/no/such/dir:/work/x" -- true 2>"$T/err" && fail "a missing mount source must stop"
+FAKE_NO_IMAGE=1 hc "${CTXA[@]}" -- true 2>"$T/err" && fail "no image must stop"
+grep -q 'build' "$T/err" || fail "no-image refusal should name build: $(cat "$T/err")"
+FAKE_CLAUDE_SHA=0000 hc "${CTXA[@]}" -- true 2>"$T/err" && fail "a claude that is not the pinned build must stop"
+grep -q 'not the pinned claude' "$T/err" || fail "pin refusal: $(cat "$T/err")"
+grep -q '^rm -f konductor-quiet-ctx' "$T/docker5.log" || fail "a refused ctx must remove its container"
+[ ! -s "$T/docker5.live" ] || fail "the command ran after a refusal"
+: > "$T/docker5.log"
+hc "${CTXA[@]}" -- node /work/co-r/bench/runner/bench.js run --claude-bin /opt/claude-code/x/claude > "$T/out" 2>&1 || fail "ctx run: $(cat "$T/out")"
+run=$(grep '^run ' "$T/docker5.log")
+for bad in ' -p ' '--publish' '--network host' '--privileged' '--env-file' "$HOME" 'AWS_'; do case "$run" in *"$bad"*) fail "ctx container passes $bad: $run" ;; esac; done
+for want in '--name konductor-quiet-ctx' '--security-opt no-new-privileges' '--memory 4g' "$T/co:/work/co-r:ro" "$T/ctxdir:/work/ctx-test" 'konductor-quiet-host:1'; do case "$run" in *"$want"*) ;; *) fail "ctx container lacks $want: $run" ;; esac; done
+[ "$(printf '%s\n' "$run" | grep -o -- ' -v ' | wc -l)" = 2 ] || fail "ctx container has more mounts than the two named: $run"
+grep -q '^exec -i konductor-quiet-ctx node /work/co-r/bench/runner/lib/bedrock-gateway/cli.js serve --prices /work/co-r/bench/runner/lib/bedrock-gateway/prices.json --cap-usd 2.5 ' "$T/docker5.log" || fail "ctx gateway: $(cat "$T/docker5.log")"
+grep -Eq '^exec -e BENCH_GATEWAY_URL=http://127\.0\.0\.1:[0-9]+ -e BENCH_GATEWAY_TOKEN=[0-9a-f]{48} konductor-quiet-ctx node /work/co-r/bench/runner/bench.js run --claude-bin /opt/claude-code/x/claude$' "$T/docker5.log" || fail "ctx exec: $(cat "$T/docker5.log")"
+[ "$(cat "$T/docker5.live")" = 401 ] || fail "the gateway must be up while the command runs: $(cat "$T/docker5.live")"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$(cat "$T/docker5.url")/x")" = 000 ] || fail "the gateway still answers after ctx"
+tail -n 1 "$T/docker5.log" | grep -q '^rm -f konductor-quiet-ctx' || fail "the container must be removed last: $(tail -n 2 "$T/docker5.log")"
+grep -q 'gateway spend: USD 0.5' "$T/out" || fail "ctx should print the gateway's spend: $(cat "$T/out")"
+grep -q 'ASIA\|ent-secret-value\|ent-token-value' "$T/docker5.log" "$T/out" && fail "a key reached docker or the output"
+[ "$(shm_dirs)" = "$SHM0" ] || fail "a key dir was left in /dev/shm"
+rc=0; FAKE_RC=7 hc "${CTXA[@]}" -- true > "$T/out" 2>&1 || rc=$?; [ "$rc" = 7 ] || fail "ctx must exit with the command's status"
+[ "$(bash "$HERE/quiet-host.sh" claude-path)" = "/opt/claude-code/$(sed -n 's/^ARG CLAUDE_VERSION=//p' "$HERE/Dockerfile")/claude" ] || fail "claude-path"
+echo "case 13 ok: ctx runs one command in a throwaway container with the gateway beside it, no host HOME, no key"
 echo "all quiet-host cases passed"

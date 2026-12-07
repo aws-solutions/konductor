@@ -395,7 +395,9 @@ EOF
 chmod +x "$T/aws"
 node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); Object.assign(m, { study: "stub-cc", harness: "claude", cap: 1, runLimit: 0.5, runFloor: 0.3 }); m.cells.forEach((c) => { c.mean = 0.4; }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest-live.json" "$T/manifest-cc.json"
 # The host shell of the test holds keys of its own (ASIAHOSTLEAK, hosttok): none may reach the bench call, so none reaches the agent.
-ccrun() { AWS_ACCESS_KEY_ID=ASIAHOSTLEAK AWS_SESSION_TOKEN=hosttok AWS_PROFILE=hostprofile HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-cc.json CC_BIN=$T/claude CC_PIN=$CPIN QH_AWS=$T/aws KEYS_BASE=$T/keys "$@"; }
+ccbase() { AWS_ACCESS_KEY_ID=ASIAHOSTLEAK AWS_SESSION_TOKEN=hosttok AWS_PROFILE=hostprofile HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-cc.json CC_BIN=$T/claude CC_PIN=$CPIN QH_AWS=$T/aws KEYS_BASE=$T/keys "$@"; }
+# Groups 19 and 20 test the host-sandbox path (the key handling of the gateway); group 21 tests the default, the container.
+ccrun() { ccbase "$1" --cc-host-sandbox "${@:2}"; }
 mkdir -p "$T/keys"
 fresh; rm -rf "$S4"; : > "$CALLS.variant"; : > "$T/aws.log"
 ccrun run --plan; rc=$?
@@ -452,6 +454,53 @@ FAKE_CREDITS=0.4 entrun run --foreground; rc=$?
 [ -s "$CALLS.gw" ] || fail "no gateway address was recorded"
 while read -r u; do [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$u/x")" = 000 ] || fail "the gateway at $u still answers after the script"; done < "$CALLS.gw"
 grep -q 'ent-secret-value\|ent-token-value' "$T/out" "$CALLS" && fail "an enterprise key value was printed or logged"
+ok
+
+# 21. a Claude Code plan runs each bench call in the quiet-host container (D-413): no host HOME, no auth helper and no key in the agent's reach; the paths of the
+#     call are the container's; the gateway sits beside the call; --cc-host-sandbox is the only way to the host sandbox and prints a risk line
+CLAUDE_PIN_Q=$(sed -n 's/^ARG CLAUDE_SHA256=//p' "$BENCH_REAL/ops/quiet-host/Dockerfile")
+cat > "$T/docker6" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T/docker6.log"
+case "\$*" in
+  "image inspect "*) exit 0 ;;
+  *"cli.js serve"*)
+    rest=\$(printf '%s' "\$*" | sed 's#.*cli.js serve ##; s#/work/konductor-r#$LREPO#g')
+    set -- \$rest
+    exec node "$LREPO/bench/runner/lib/bedrock-gateway/cli.js" serve "\$@" ;;
+  *sha256sum*) echo "$CLAUDE_PIN_Q  /opt/claude-code/x/claude" ;;
+  *"cat /tmp/gw-spend.json"*) echo '{"spentUsd":0.3}' ;;
+  *BENCH_GATEWAY_URL=*)
+    u=; t=
+    for a in "\$@"; do case "\$a" in BENCH_GATEWAY_URL=*) u=\${a#BENCH_GATEWAY_URL=} ;; BENCH_GATEWAY_TOKEN=*) t=\${a#BENCH_GATEWAY_TOKEN=} ;; esac; done
+    line=\$(printf '%s' "\$*" | sed -n 's#.* konductor-quiet-ctx node [^ ]*bench.js ##p; ' | sed "s#/work/konductor-r#$LREPO#g; s#/work/ctx-test#$T/ct#g; s#/work/cache#$T/cache#g; s#/opt/claude-code/[^ ]*/claude#$T/claude#g")
+    set -- \$line
+    exec env -i PATH="\$PATH" HOME=/nonexistent CALLS="\$CALLS" QLOCK="\$QLOCK" OLOCK="\$OLOCK" FAKE_CREDITS="\$FAKE_CREDITS" FAKE_HIDDEN="\$FAKE_HIDDEN" FAKE_EXIT="\$FAKE_EXIT" \
+      BENCH_GATEWAY_URL="\$u" BENCH_GATEWAY_TOKEN="\$t" node "$T/bench.js" "\$@" ;;
+esac
+exit 0
+EOF
+chmod +x "$T/docker6"
+mkdir -p "$T/cache"
+c6run() { QH_DOCKER=$T/docker6 QH_CC_AUTH_CMD=$T/ccauth ccbase "$@"; }
+fresh; rm -rf "$S4"; : > "$T/docker6.log"; : > "$CALLS.gw"
+c6run run --plan; rc=$?
+[ "$rc" = 0 ] && grep -q 'the agent runs in the quiet-host container' "$T/out" && ! grep -q 'cc-host-sandbox' "$T/out" || fail "container plan: rc $rc; $(tail -3 "$T/out")"
+[ ! -s "$T/docker6.log" ] || fail "--plan called docker"
+FAKE_CREDITS=0.4 c6run run --foreground; rc=$?
+[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c ' gw=yes leak=0 gwlive=401 ' "$CALLS")" = 2 ] && [ "$(grep -c ' keys=no$' "$CALLS")" = 2 ] || fail "container paid: rc $rc, $(nruns) runs; $(tail -3 "$T/out"); $(head -2 "$CALLS")"
+[ "$(grep -c '^run -d --name konductor-quiet-ctx ' "$T/docker6.log")" = 2 ] || fail "one container per run: $(grep -c '^run ' "$T/docker6.log")"
+for want in " -v $LREPO:/work/konductor-r:ro" " -v $CT:/work/ctx-test " " -v $T/cache:/work/cache " ; do grep -q -- "$want" "$T/docker6.log" || fail "container lacks $want: $(grep '^run ' "$T/docker6.log" | head -1)"; done
+grep '^run ' "$T/docker6.log" | grep -q -- "$T/fakehome\|/work/home" && fail "the host HOME reached the container"
+[ "$(grep '^run ' "$T/docker6.log" | head -1 | grep -o -- ' -v ' | wc -l)" = 3 ] || [ "$(grep '^run ' "$T/docker6.log" | head -1 | grep -o -- ' -v ' | wc -l)" = 4 ] || fail "unexpected mounts: $(grep '^run ' "$T/docker6.log" | head -1)"
+ex=$(grep ' konductor-quiet-ctx node [^ ]*bench.js ' "$T/docker6.log" | head -1)
+case "$ex" in *"node /work/konductor-r/bench/runner/bench.js run "*"--repo-root /work/konductor-r"*"--claude-bin /opt/claude-code/"*"--cache /work/cache"*"--out /work/ctx-test/runs/"*) ;; *) fail "the bench call keeps host paths: $ex" ;; esac
+case "$ex" in *"$CT"* | *"$T/claude"* | *"$T/cache"*) fail "a host path is left in the bench call: $ex" ;; esac
+grep -q 'ASIA\|ent-secret-value\|ent-token-value\|hosttok\|hostprofile' "$T/docker6.log" "$T/out" && fail "a key reached docker or the output"
+grep -q 'gateway spend: USD 0.3' "$CT/runs"/*/*/*.log || fail "the gateway's spend should be in the run's log"
+fresh; rm -rf "$S4"; ccrun run --plan || fail "host-sandbox plan: $(tail -2 "$T/out")"; : > "$CALLS"
+FAKE_CREDITS=0.4 entrun run --foreground; rc=$?
+[ "$rc" = 0 ] && grep -q 'RISK: --cc-host-sandbox' "$T/out" && grep -q 'helper' "$T/out" || fail "--cc-host-sandbox must print the risk line: rc $rc; $(head -3 "$T/out")"
 ok
 
 echo "ALL PASS ($pass groups)"

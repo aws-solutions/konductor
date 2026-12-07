@@ -40,13 +40,15 @@
 # outside the A/A range (the pass 9 runs' range before the A/A cell has runs); the test stops when the A/A cell is more than driftPoints off the
 # pass 9 runs (the baseline is stale: rerun vanilla first). It also stops on a wrong kiro-cli sha, an expired login or AWS profile, a changed arm
 # tree, R moving off the commit of the first start, a refused reference read (kiro_pinned) or a failed run. Reruns resume.
-# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, DBROOT, DEBT_PAID_STATE, BENCH_JS, KBIN, KBIN_PIN, CC_BIN, CC_PIN, QH_AWS, KEYS_BASE, POLL_S, QWAIT_MAX, WAIT_MAX,
+# A Claude Code plan (harness claude) runs each bench call in the quiet-host container (quiet-host.sh ctx; build its image first), so the agent cannot reach
+# this host's HOME or Claude Code auth helper (D-413). --cc-host-sandbox runs the call in the host sandbox instead and prints a risk line.
+# Test overrides (each needs a test OWN_LOCK): R, CT, S4, QDIR, QUEUE_LOCK, REST_LOCK, RR, RT, DBROOT, DEBT_PAID_STATE, BENCH_JS, KBIN, KBIN_PIN, CC_BIN, CC_PIN, QH_AWS, QH_SCRIPT, QH_DOCKER, KEYS_BASE, POLL_S, QWAIT_MAX, WAIT_MAX,
 # WAIT_STEP, HEAVY_LOCK, CACHE, CTX_MANIFEST, REFS_REFUSED_FILE, HOST_CHECK=0, GIT_CHECK=0.
 set -u -o pipefail
 
 REAL_LOCK=/var/tmp/konductor-prompt-fix.lock
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = "$REAL_LOCK" ]; then
-  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT DBROOT DEBT_PAID_STATE BENCH_JS KBIN KBIN_PIN CC_BIN CC_PIN QH_AWS KEYS_BASE POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
+  for v in R CT S4 QDIR QUEUE_LOCK REST_LOCK RR RT DBROOT DEBT_PAID_STATE BENCH_JS KBIN KBIN_PIN CC_BIN CC_PIN QH_AWS QH_SCRIPT QH_DOCKER KEYS_BASE POLL_S QWAIT_MAX WAIT_MAX WAIT_STEP HEAVY_LOCK CACHE CTX_MANIFEST REFS_REFUSED_FILE; do
     [ "$v" = REFS_REFUSED_FILE ] && [ "${!v:-}" = /var/tmp/konductor-refs-split/REFUSED ] && continue
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; unset $v and start again" >&2; exit 2; fi
   done
@@ -61,13 +63,15 @@ MODE=paid
 CAP_FLAG=
 OPTIONAL=0
 CC_AUTH=${QH_CC_AUTH:-enterprise}
-ctx_usage() { echo "usage: bash $0 [--test NAME] [--cap CREDITS] [--optional] [--cc-auth enterprise|bedrock-role] [--plan | --foreground]  (without --cap the cap is the plan file's; a plan with capAtStart needs --cap; --optional adds the plan's optional arms; --cc-auth only matters for a Claude Code plan: enterprise (default) uses this host's Claude Code auth helper, bedrock-role mints keys from QH_BEDROCK_ROLE)"; exit 64; }
+CC_HOST_SANDBOX=0
+ctx_usage() { echo "usage: bash $0 [--test NAME] [--cap CREDITS] [--optional] [--cc-auth enterprise|bedrock-role] [--cc-host-sandbox] [--plan | --foreground]  (without --cap the cap is the plan file's; a plan with capAtStart needs --cap; --optional adds the plan's optional arms; --cc-auth only matters for a Claude Code plan: enterprise (default) uses this host's Claude Code auth helper, bedrock-role mints keys from QH_BEDROCK_ROLE; a Claude Code plan runs each bench call in the quiet-host container, --cc-host-sandbox runs it in the host sandbox instead, which can reach the auth helper: D-413)"; exit 64; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) [ $# -ge 2 ] || ctx_usage; TEST=$2; TEST_SET=1; shift 2 ;;
     --cap) [ $# -ge 2 ] || ctx_usage; CAP_FLAG=$2; shift 2; case "$CAP_FLAG" in '' | *[!0-9.]* | *.*.*) ctx_usage ;; esac ;;
     --optional) OPTIONAL=1; shift ;;
     --cc-auth) [ $# -ge 2 ] || ctx_usage; CC_AUTH=$2; shift 2 ;;
+    --cc-host-sandbox) CC_HOST_SANDBOX=1; shift ;;
     --plan) MODE=plan; shift ;;
     --foreground) MODE=fg; shift ;;
     *) ctx_usage ;;
@@ -112,6 +116,12 @@ case "$HARNESS" in kiro) UW=credits ;; claude) UW=USD ;; *) echo "plan $CTX_PLAN
 CC_BIN=${CC_BIN:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
 CC_PIN=${CC_PIN:-e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282}
 AWS=${QH_AWS:-aws}
+# A Claude Code plan runs each bench call inside the quiet-host container (quiet-host.sh ctx): no host HOME, no auth helper, no key in the agent's reach
+# (D-413). Its mounts sit outside /tmp, /var/tmp and the homes (SR-12), so the call's paths are translated (ctx_in). --cc-host-sandbox keeps the host sandbox.
+CC_IN_CONTAINER=0; [ "$HARNESS" = claude ] && [ "$CC_HOST_SANDBOX" = 0 ] && CC_IN_CONTAINER=1
+QH=${QH_SCRIPT:-$HERE/../quiet-host/quiet-host.sh}
+R_IN=/work/konductor-r; CT_IN=/work/ctx-test; CACHE_IN=/work/cache; CC_IN=""
+[ "$CC_IN_CONTAINER" = 0 ] || CC_IN=$(bash "$QH" claude-path)
 PIN_SHA=$KBIN_PIN; [ "$HARNESS" = claude ] && PIN_SHA=$CC_PIN
 . "$HERE/../bedrock-gateway.sh"
 CACHE=${CACHE:-/tmp/b-cache}
@@ -232,7 +242,8 @@ ctx_selection_tasks() {
 ctx_checks() {
   local why
   why=$(cap_why); [ -z "$why" ] || stop "$why"
-  if [ "$HARNESS" = claude ]; then claude_pinned "$CC_BIN" "$CC_PIN"; else kiro_pinned "$KBIN" "$KBIN_PIN"; fi
+  # In the container the pin is checked there, against the image's own claude (quiet-host.sh ctx), not against a host binary.
+  if [ "$HARNESS" = claude ]; then [ "$CC_IN_CONTAINER" = 1 ] || claude_pinned "$CC_BIN" "$CC_PIN"; else kiro_pinned "$KBIN" "$KBIN_PIN"; fi
   why=$(runner_why); [ -z "$why" ] || stop "$why"
   why=$(node "$H" check "$CT" "$V5Q") || stop "$why"
   [ "$GIT_CHECK" = 0 ] || why=$(node "$H" baseline "$R") || stop "$why"
@@ -265,6 +276,27 @@ ctx_gateway_stop() {
   say "gateway spend (counted from the replies' usage at the pinned price): USD $(gateway_spent_usd "$KEYS_DIR/spend.json")"
   gateway_stop
   rm -f -- "$KEYS_DIR/keys" "$KEYS_DIR/info" "$KEYS_DIR/spend.json"
+}
+
+# ctx_in TEXT: TEXT with this host's paths (R, CT, CACHE, the claude binary) as the quiet-host container sees them.
+ctx_in() {
+  local s=$1
+  s=${s//"$CC_BIN"/$CC_IN}; s=${s//"$CT"/$CT_IN}; s=${s//"$R"/$R_IN}; s=${s//"$CACHE"/$CACHE_IN}
+  printf '%s' "$s"
+}
+
+# ctx_container_run LEFT_USD LOG BENCH_ARG...: the bench call in a throwaway quiet-host container (quiet-host.sh ctx): R read-only (and the git folder its
+# worktree points to, read-only), CT and the cache read-write, nothing else of this host; the gateway runs beside the call and gets the keys by stdin.
+# The call's output goes to LOG; its exit status is returned.
+ctx_container_run() {
+  local left=$1 log=$2 gitdir a; shift 2
+  local -a in=() mounts=(--mount "$R:$R_IN:ro" --mount "$CT:$CT_IN" --mount "$CACHE:$CACHE_IN")
+  mkdir -p "$CACHE"
+  gitdir=$(git -C "$R" rev-parse --path-format=absolute --git-common-dir 2> /dev/null) || gitdir=""
+  case "$gitdir/" in "$R"/* | /) gitdir="" ;; esac
+  [ -z "$gitdir" ] || [ ! -d "$gitdir" ] || mounts+=(--mount "$gitdir:$gitdir:ro")
+  for a in "$@"; do in+=("$(ctx_in "$a")"); done
+  bash "$QH" ctx --budget-usd "$left" --cc-auth "$CC_AUTH" --gateway-lib "$R_IN/bench/runner/lib/bedrock-gateway" "${mounts[@]}" -- node "$R_IN/bench/runner/bench.js" "${in[@]}" >> "$log" 2>&1
 }
 
 # ctx_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after the checks and the spend check.
@@ -310,7 +342,9 @@ ctx_run() {
   [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $cap $UW, hard run limit $lim)"
-  if [ "$HARNESS" = claude ]; then
+  if [ "$CC_IN_CONTAINER" = 1 ]; then
+    ctx_container_run "$left" "$U.log" "${A[@]}" || rc=$?
+  elif [ "$HARNESS" = claude ]; then
     # The bench call gets the gateway's address and token, never a key; the gateway stops with the call (its cap is what is left of the test's).
     ctx_gateway_start "$left"
     # TMPDIR must be outside HOME: Claude Code would load $HOME/.claude/skills as project skills (the runner refuses a scratch under HOME).
@@ -373,9 +407,16 @@ ctx_take_locks() {
   done
 }
 
+# ctx_where_line: where a Claude Code plan's agent runs, and the risk when it is the host sandbox (D-413).
+ctx_where_line() {
+  if [ "$CC_IN_CONTAINER" = 1 ]; then echo "the agent runs in the quiet-host container (image konductor-quiet-host:1, build it first): no host HOME, no auth helper, the gateway beside it"
+  else echo "RISK: --cc-host-sandbox runs the agent in the host sandbox, which hides ~/.claude and ~/.aws but leaves the Claude Code auth helper runnable: an agent that runs it may get the owner's role (D-413; check with bench/ops/check-helper-reach.js)"; fi
+}
+
 run_test() {
   local task arm rep line why
   mkdir -p "$CT"
+  [ "$HARNESS" != claude ] || say "$(ctx_where_line)"
   # -w: a waiter behind this test checks this lock by taking it for an instant (lib.sh held_lock).
   exec 7> "$CT/wait.lock"; flock -w 10 7 || stop "another run-ctx-test.sh is waiting or running ($CT/wait.lock)"
   ctx_checks
@@ -422,6 +463,7 @@ ctx_plan() {
   echo "order: $(node "$H" order)"
   echo "cells (task arm runs):"
   node "$H" cells | awk '{n[$1" "$2]++; if (!s[$1" "$2]++) o[++k]=$1" "$2} END {for (i=1;i<=k;i++) print "  " o[i] " x" n[o[i]]}'
+  [ "$HARNESS" = claude ] && echo "$(ctx_where_line)"
   [ "$HARNESS" = claude ] && echo "harness claude: Claude Code on Bedrock, cc- arms, numbers in USD; pinned claude $CC_BIN (sha256 ${CC_PIN:0:12}); cc-auth: $CC_AUTH ($([ "$CC_AUTH" = enterprise ] && echo "keys from the Claude Code auth helper, read again when under 45 minutes are left" || echo "keys minted per run from QH_BEDROCK_ROLE, one hour, InvokeModel only"))"
   echo "runs: $(node "$H" cells | wc -l), one bench call each, parallel 1; $([ "$HARNESS" = claude ] && echo "claude-code $CC_BIN" || echo "pinned kiro-cli $KBIN") (sha256 ${PIN_SHA:0:12}); model claude-sonnet-5.5, effort high, seed $SEED; t6 --timeout-sec $(node "$H" timeout t6-req-data-export)"
   echo "forecast at the v5q means: $(node "$H" forecast)"
@@ -468,6 +510,6 @@ case "$MODE" in
   paid)
     mkdir -p "$CT"
     if (exec 7> "$CT/wait.lock" && flock -n 7); then :; else echo "another run-ctx-test.sh is waiting or running ($CT/wait.lock); nothing started"; exit 1; fi
-    CT_CHILD=1 setsid nohup bash "$0" --test "$TEST" ${CAP_FLAG:+--cap "$CAP_FLAG"} $([ "$OPTIONAL" = 1 ] && echo --optional) --foreground >> "$LOG" 2>&1 < /dev/null &
+    CT_CHILD=1 setsid nohup bash "$0" --test "$TEST" ${CAP_FLAG:+--cap "$CAP_FLAG"} --cc-auth "$CC_AUTH" $([ "$OPTIONAL" = 1 ] && echo --optional) $([ "$CC_HOST_SANDBOX" = 1 ] && echo --cc-host-sandbox) --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "test $TEST started (pid $!): it waits for the owner queue, studies R and T, the batches and the tests before it, then runs. Watch: tail -f $LOG" ;;
 esac

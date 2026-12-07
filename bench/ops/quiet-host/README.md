@@ -78,6 +78,12 @@ hour. The wave's `docker exec` gets `BENCH_GATEWAY_URL` and `BENCH_GATEWAY_TOKEN
 `ANTHROPIC_BEDROCK_BASE_URL` with `CLAUDE_CODE_SKIP_BEDROCK_AUTH`, OpenCode gets the gateway as its provider endpoint.
 A paid wave needs `--budget-usd X`, which is the gateway's cap. The checkout mounted at `/work/konductor` must hold the
 gateway (commit `feat/bench-pilot-nk` from 2026-12-07). `plant-wave.sh` stops when an AWS key is in its environment.
+
+`quiet-host.sh ctx --budget-usd X --gateway-lib DIR --mount SRC:DST[:ro]... -- CMD...` runs one command in a throwaway
+container (`konductor-quiet-ctx`) from the same image and with the same container flags as `start`, with only the mounts it
+names, the gateway beside it and the same key handling as a wave. `run-ctx-test.sh` uses it for each bench call of a Claude Code
+plan (D-413), so the agent sees no host HOME and cannot run the host's auth helper. Build the image first (`build`); the claude in it is checked against the
+Dockerfile's sha256 at every call. `run-ctx-test.sh --cc-host-sandbox` keeps the host sandbox instead and prints a risk line.
 `--plan` and `--prepare-only` need no keys: `--prepare-only` runs the do-nothing control as the harness binary on one
 task, both arms. Risk line: the gateway signs for anything the keys allow on the pinned models, within the cap; with
 `enterprise` keys (not narrowed) a process that can read the gateway's memory, or run the auth helper itself, could still
