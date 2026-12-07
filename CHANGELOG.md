@@ -74,6 +74,8 @@ reference.
   `references/pr-workflow.md`, `delegation-protocol` moves its agent and SOP tables to
   `references/agent-registry.md`, and `user-story-writing` moves its two worked epics to
   `references/examples.md`. Each `SKILL.md` says when to read its reference file.
+- Core rules: read a large file you do not edit by the lines you need, and do not print whole data
+  files (CSV, JSON, logs). A file you edit is still read whole first.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
