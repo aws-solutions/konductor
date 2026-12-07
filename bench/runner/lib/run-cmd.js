@@ -25,6 +25,7 @@ const { DEFAULT_EXCLUDES, REPO_EXCLUDES } = require('./tripwire.js');
 const procs = require('./procs.js');
 const sandbox = require('./sandbox.js');
 const rc = require('./runconfig.js');
+const { layout } = require('./paths.js');
 const { envInfoOf, harnessRunConfig, writeEnvJson } = require('./run-harness.js');
 const { optionalProfile, replicatesFor, aaArmFor, writeCalibrationSample } = require('./profiles.js');
 const { loadRun } = require('./load-run.js');
@@ -474,7 +475,7 @@ function buildRunConfig({ flags, built, paths }) {
     ...harnessRunConfig({ runtime: runtimes[0], ctx, config, plantSuite, stModel, stCreds, budgetCredits, awsProfile, ccRegion, runBudgetUsd, arms, envKeep, kiro }),
     ...(plantSuite ? { plant: { release: plantSuite.release.manifest.release, manifestSha256: plantSuite.release.manifestSha256, keyId: plantSuite.release.keyId, control: plantSuite.control, counted: plantSuite.counted, comparable: plantSuite.comparable, notCounted: plantSuite.notCounted, hostNoise: plantSuite.hostNoise, cgroup: ctx.cgroup ? (ctx.cgroup.ok ? ctx.cgroup.caps : `missing: ${ctx.cgroup.reason}`) : 'not checked (no namespace isolation)', boundaryChecklist: plantSuite.walls?.checklist ?? null, folders: plantRecord() } } : {}),
     ...rc.benchGit(REPO),
-    contentHash: rc.hashTree(benchDir, ['tasks', 'fixtures', 'suites', 'real']),
+    contentHash: rc.hashTrees(layout(benchDir).hashParts),
     taskInputHashes: ctx.taskInputs.hashes(),
     ...(suitesDir ? { suitesDir, suiteFile: suiteFile(opts.suite, benchDir, suitesDir) } : {}),
     ...(realPins ? {

@@ -8,6 +8,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { layout } = require('../runner/lib/paths.js');
 const { loadTasks } = require('../runner/lib/tasks.js');
 const { ANSWER_KEY } = require('../runner/lib/sandbox.js');
 const { loadRedactions } = require('./redact.js');
@@ -82,7 +83,7 @@ function exportReferenceSheet({ benchDir, taskIds, criteriaIds, outDir, seed = 1
   const unknown = criteriaIds.filter((id) => !pack.criteria.some((c) => c.id === id));
   if (unknown.length) throw new Error(`not in pack ${pack.id}: ${unknown.join(', ')}`);
   const tasks = loadTasks(benchDir, { extraDirs });
-  const roots = [path.join(benchDir, 'tasks'), ...extraDirs.map((d) => path.resolve(d))];
+  const roots = [layout(benchDir).tasks, ...extraDirs.map((d) => path.resolve(d))];
   const redactions = loadRedactions();
   const drawn = [];
   for (const taskId of taskIds) {

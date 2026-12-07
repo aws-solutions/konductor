@@ -17,8 +17,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
+const { layout } = require('../runner/lib/paths.js');
+
 const BENCH = path.resolve(__dirname, '..');
-const PROBE_DIR = 'spec-probes';
+const probeDir = (root) => layout(root).specProbes;
 const RUNTIMES = { node: process.execPath, python3: 'python3' };
 const SKIP_COPY = new Set(['.git', 'node_modules', '__pycache__']);
 const TIMEOUT_MS = 300000;
@@ -26,7 +28,7 @@ const PLAY_FILE = 'PLAY.json';
 
 /** Every probe set under <root>/spec-probes: [{ id, dir, meta }], sorted by task id. */
 function listProbes(root = BENCH) {
-  const base = path.join(root, PROBE_DIR);
+  const base = probeDir(root);
   if (!fs.existsSync(base)) return [];
   return fs.readdirSync(base, { withFileTypes: true })
     .filter((e) => e.isDirectory() && fs.existsSync(path.join(base, e.name, 'meta.json')))
@@ -49,7 +51,7 @@ function probeHash(p, root = BENCH) {
     }
   };
   walk(p.dir, '');
-  for (const s of p.meta.shared || []) files.push([s, path.join(root, PROBE_DIR, s)]);
+  for (const s of p.meta.shared || []) files.push([s, path.join(probeDir(root), s)]);
   for (const [label, file] of files) {
     let bytes = fs.readFileSync(file);
     if (label === `${p.id}/meta.json`) {
@@ -181,7 +183,7 @@ function checkProbes(p, root = BENCH) {
 function signProbe(taskId, by, root = BENCH, { now = new Date() } = {}) {
   if (!by || by === true) throw new Error('signing needs --by NAME (the person who read every probe against its rule)');
   const p = listProbes(root).find((x) => x.id === taskId);
-  if (!p) throw new Error(`no probe set for task ${taskId} under ${path.join(root, PROBE_DIR)}`);
+  if (!p) throw new Error(`no probe set for task ${taskId} under ${probeDir(root)}`);
   const { problems } = checkProbes(p, root);
   if (problems.length) throw new Error(`${taskId}: the gate fails, so it cannot be signed:\n  ${problems.join('\n  ')}`);
   const meta = { ...p.meta, signedBy: String(by), signedAt: now.toISOString().slice(0, 10), signedSha256: probeHash(p, root) };
@@ -237,7 +239,7 @@ const rootOf = (opts) => (opts['bench-dir'] && opts['bench-dir'] !== true ? path
 function cmdSpecProbeCheck(opts) {
   const root = rootOf(opts);
   const sets = listProbes(root).filter((p) => !opts.task || opts.task === true || p.id === opts.task);
-  if (!sets.length) throw new Error(`no probe set${opts.task ? ` for ${opts.task}` : ''} under ${path.join(root, PROBE_DIR)}`);
+  if (!sets.length) throw new Error(`no probe set${opts.task ? ` for ${opts.task}` : ''} under ${probeDir(root)}`);
   const all = sets.map((p) => ({ ...checkProbes(p, root), signed: isSigned(p, root), sha256: probeHash(p, root) }));
   if (opts.json) console.log(JSON.stringify(all, null, 2));
   else {
@@ -258,4 +260,4 @@ function cmdSpecProbeSign(opts) {
   console.log(`signed ${opts.task} by ${m.signedBy} on ${m.signedAt}, sha256 ${m.signedSha256}; now record it: node bench/scenarios/content-lock.js --write`);
 }
 
-module.exports = { listProbes, probeHash, isSigned, lockEntries, taskOf, checkProbes, signProbe, findWorkspaces, probeRuns, copyTree, cmdSpecProbeCheck, cmdSpecProbeSign, PROBE_DIR };
+module.exports = { listProbes, probeHash, isSigned, lockEntries, taskOf, checkProbes, signProbe, findWorkspaces, probeRuns, copyTree, cmdSpecProbeCheck, cmdSpecProbeSign };

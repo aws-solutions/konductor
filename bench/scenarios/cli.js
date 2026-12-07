@@ -8,6 +8,7 @@ const path = require('node:path');
 const { resolveBase } = require('../cap/source.js');
 const { scanRepo, loadAgentSpecs } = require('../cap/scan.js');
 const { repoRootOf, textFlag } = require('../runner/lib/flag-values.js');
+const { layout } = require('../runner/lib/paths.js');
 const { lintDir, catalogOfScan, readBaseline } = require('./lint.js');
 const { loadTaskFiles } = require('./files.js');
 const packSuiteLib = require('./pack-suite.js');
@@ -37,7 +38,7 @@ function dirArg(opts, sub, at = 1) {
  * When `dir` is the scenario pack itself: the message that bench/suites/pack.json no longer lists the pack's tasks, or
  * null. A task added without regenerating the suite file then fails the lint, not only the full suite (D-164).
  */
-function packSuiteProblem(dir, { packDir = __dirname, benchDir = path.join(__dirname, '..'), suiteFile = packSuiteLib.SUITE_FILE } = {}) {
+function packSuiteProblem(dir, { packDir = layout().scenarios, benchDir = layout().packRoot, suiteFile = packSuiteLib.SUITE_FILE } = {}) {
   if (path.resolve(dir) !== path.resolve(packDir)) return null;
   const want = packSuiteLib.render(packSuiteLib.packSuite(packDir, benchDir));
   const have = fs.existsSync(suiteFile) ? fs.readFileSync(suiteFile, 'utf8') : null;
@@ -48,7 +49,7 @@ function packSuiteProblem(dir, { packDir = __dirname, benchDir = path.join(__dir
  * When `dir` is the scenario pack: one line per task whose content-lock.json entry is missing or out of date, with the
  * command to run (the same class as pack.json: a generated file left stale until the full suite; D-166). [] otherwise.
  */
-function contentLockProblems(dir, { packDir = __dirname, lockFile = contentLock.LOCK_FILE } = {}) {
+function contentLockProblems(dir, { packDir = layout().scenarios, lockFile = contentLock.LOCK_FILE } = {}) {
   if (path.resolve(dir) !== path.resolve(packDir)) return [];
   return contentLock.compare(packDir, contentLock.readLock(lockFile)).filter((r) => r.problem).map((r) => (r.problem === 'same-version change'
     ? `content-lock: ${r.id} v${r.version} changed without a version bump: bump its version (and handEdited.version), then run node bench/scenarios/content-lock.js --write`

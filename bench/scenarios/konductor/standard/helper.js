@@ -24,6 +24,8 @@ const path = require('node:path');
 const [cmd, rArg, ...rest] = process.argv.slice(2);
 const R = path.resolve(rArg || '.'); // a relative R would make require() look for a package named "bench"
 const need = (m) => require(path.join(R, m));
+// The layout of the tree R. shortcut: R may be a pinned tree from before paths.js (the legacy folders), so fall back to them; drop the fallback with the stubs (step 7).
+const packLayout = (bench) => (fs.existsSync(path.join(bench, 'runner', 'lib', 'paths.js')) ? need('bench/runner/lib/paths.js').layout(bench) : { packRoot: bench, scenarios: path.join(bench, 'scenarios'), suiteFile: (n) => path.join(bench, 'suites', `${n}.json`) });
 
 // Per-run limit per batch: pilot-wave.sh's value times 1.5 for the konductor arm. It flags a run; it stops none (D-67), so the stage cap keeps a margin.
 const RUN_LIMIT = { t1: 23, t2: 23, t3: 23, t4: 30, t5: 23, t6: 68, t7: 15, t8: 23, t9: 15, t10: 38, t11: 23, t12: 30 };
@@ -50,8 +52,9 @@ function devTasks() {
   const { loadTasks } = need('bench/runner/lib/tasks.js');
   const { selectLevel } = need('bench/scenarios/konductor/levels.js');
   const bench = path.join(R, 'bench');
-  const suite = JSON.parse(fs.readFileSync(path.join(bench, 'suites/pack.json'), 'utf8'));
-  const all = loadTasks(bench, { extraDirs: suite.extraTasks.map((d) => path.join(bench, d)) });
+  const l = packLayout(bench);
+  const suite = JSON.parse(fs.readFileSync(l.suiteFile('pack'), 'utf8'));
+  const all = loadTasks(bench, { extraDirs: suite.extraTasks.map((d) => path.join(l.packRoot, d)) });
   const tasks = suite.tasks.map((id) => all.get(id)).filter(Boolean);
   return { sel: selectLevel({ level: 'standard', tasks }), tasks };
 }
@@ -59,7 +62,7 @@ function devTasks() {
 function plan(costFile) {
   const { readiness } = need('bench/scenarios/ready.js');
   const { loadTaskFiles } = need('bench/scenarios/files.js');
-  const pack = path.join(R, 'bench/scenarios');
+  const pack = packLayout(path.join(R, 'bench')).scenarios;
   const lock = JSON.parse(fs.readFileSync(path.join(pack, 'content-lock.json'), 'utf8')).tasks;
   const ready = new Map(readiness(pack).map((r) => [r.id, r]));
   const taskFiles = loadTaskFiles(pack);

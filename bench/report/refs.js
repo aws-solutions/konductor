@@ -10,11 +10,12 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { layout } = require('../runner/lib/paths.js');
 const { kiroTimeline } = require('../runner/lib/trace.js');
 const { wilson } = require('../cap/score.js');
 
 const BENCH = path.resolve(__dirname, '..');
-const MANIFEST_FILE = path.join(BENCH, 'suites', 'references-read.manifest.json');
+const MANIFEST_FILE = layout(BENCH).suiteFile('references-read.manifest');
 
 // Fixed before any data. A change needs a new study, not a re-read of the old one.
 const THRESHOLDS = Object.freeze({

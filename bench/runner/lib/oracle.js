@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { MAX_PREFIX_BYTES } = require('./arm-opts.js');
+const { layout } = require('./paths.js');
 
 const SKILL_RE = /^[a-z0-9][a-z0-9-]*$/;
 const BEGIN = '=== BEGIN ORACLE SKILLS (added by the benchmark; follow them where they apply) ===';
@@ -76,7 +77,7 @@ function applyOracle(arms, opts, { tasks, repo, benchDir }) {
     if (opts['oracle-manifest'] !== undefined) throw new Error('--oracle-manifest needs --oracle-skills');
     return {};
   }
-  const manifestFile = opts['oracle-manifest'] && opts['oracle-manifest'] !== true ? path.resolve(opts['oracle-manifest']) : path.join(benchDir, 'suites', 'rootcause.manifest.json');
+  const manifestFile = opts['oracle-manifest'] && opts['oracle-manifest'] !== true ? path.resolve(opts['oracle-manifest']) : layout(benchDir).suiteFile('rootcause.manifest');
   const manifest = loadManifest(manifestFile);
   const problems = [];
   const record = {};

@@ -11,6 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const sandbox = require('./sandbox.js');
+const { layout } = require('./paths.js');
 
 const PINS_FILE = path.join('toolchain', 'pins.json');
 
@@ -34,7 +35,7 @@ function versionMatches(expected, actual) {
 }
 
 function loadPins(benchDir) {
-  const file = path.join(benchDir, 'tasks', PINS_FILE);
+  const file = path.join(layout(benchDir).tasks, PINS_FILE);
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
   let pins;

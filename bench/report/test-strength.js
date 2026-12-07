@@ -13,6 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { copyTree } = require('./spec-probes.js');
+const { layout } = require('../runner/lib/paths.js');
 
 const TIMEOUT_MS = 180000;
 // A test file the agent wrote: under test/, tests/ or __tests__/, or named *.test.* or test_*.py. These are never replaced.
@@ -112,7 +113,8 @@ function strengthOf(workspace, answersDir) {
 
 /** bench/<suite>/answers/<task-id> for a task id, looked up beside its task file under scenarios/* and complex; null if none. */
 function answersDirOf(taskId, root = path.resolve(__dirname, '..')) {
-  const dirs = [path.join(root, 'complex'), ...fs.readdirSync(path.join(root, 'scenarios'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(root, 'scenarios', e.name))];
+  const l = layout(root);
+  const dirs = [l.dir('complex'), ...fs.readdirSync(l.scenarios, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(l.scenarios, e.name))];
   for (const d of dirs) if (fs.existsSync(path.join(d, `${taskId}.json`)) && fs.existsSync(path.join(d, 'answers', taskId))) return path.join(d, 'answers', taskId);
   return null;
 }

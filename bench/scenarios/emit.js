@@ -13,8 +13,9 @@ const { spawnSync } = require('node:child_process');
 const { familyOf } = require('../judge/family.js');
 const { checkScratch } = require('../cap/variant.js');
 const { textFlag, repoRootOf } = require('../runner/lib/flag-values.js');
+const { layout } = require('../runner/lib/paths.js');
 
-const VALIDATE = path.join(__dirname, '..', 'tasks', 'validate-tasks.js');
+const VALIDATE = path.join(layout().tasks, 'validate-tasks.js');
 const ID_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 // A fixed command, so no draft text (model output) ever reaches a shell. It fails until a person writes the check.
 const TODO_CHECK_CMD = "echo 'TODO: write this check (see fixtures/<id>/TODO.md)' >&2; exit 1";

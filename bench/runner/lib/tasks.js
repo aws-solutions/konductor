@@ -12,7 +12,7 @@ const { scriptedToAutonomy } = require('./autonomy.js');
 const { withAskChannel } = require('./ask-channel.js');
 const { judgedRubric } = require('./expert-rubric.js');
 
-const BENCH_DIR = path.join(__dirname, '..', '..');
+const { layout, mapRecordedPath, BENCH_DIR } = require('./paths.js');
 
 // Symlinks are resolved so the isolation mask and the task roots name the same real path; a missing path stays resolved but unlinked.
 function realDir(d) {
@@ -62,7 +62,7 @@ const SKILLEVAL_DEFAULTS = { arms: ['vanilla', 'main'], replicates: 1, parallel:
 const defaultsFor = (name) => SUITE_DEFAULTS[name] ?? (SKILLEVAL_SUITE.test(name) ? SKILLEVAL_DEFAULTS : null);
 
 // Directories searched for a suite file, in order: the caller's --suites-dir (when given), then <benchDir>/suites.
-const suiteDirs = (benchDir = BENCH_DIR, suitesDir = null) => [...(suitesDir ? [path.resolve(suitesDir)] : []), path.join(benchDir, 'suites')];
+const suiteDirs = (benchDir = BENCH_DIR, suitesDir = null) => [...(suitesDir ? [path.resolve(suitesDir)] : []), layout(benchDir).suites];
 const suiteFile = (name, benchDir = BENCH_DIR, suitesDir = null) => suiteDirs(benchDir, suitesDir).map((d) => path.join(d, `${name}.json`)).find((f) => fs.existsSync(f)) ?? null;
 const isSuiteName = (name, benchDir = BENCH_DIR, suitesDir = null) => SUITE_NAMES.includes(name) || (SKILLEVAL_SUITE.test(name) && suiteFile(name, benchDir, suitesDir) !== null);
 
@@ -113,11 +113,12 @@ function readTaskDir({ dir, tasks, schema, benchDir, fixtureRoots, hiddenRoot, a
 function loadTasks(benchDir = BENCH_DIR, { extraDirs = [] } = {}) {
   const schema = withPluginTypes(loadSchema('task'));
   const tasks = new Map();
-  readTaskDir({ dir: path.join(benchDir, 'tasks'), tasks, schema, benchDir, fixtureRoots: [path.join(benchDir, 'fixtures')], hiddenRoot: path.join(benchDir, 'tasks', 'hidden'), allowReal: true });
+  const l = layout(benchDir);
+  readTaskDir({ dir: l.tasks, tasks, schema, benchDir, fixtureRoots: [l.fixtures], hiddenRoot: path.join(l.tasks, 'hidden'), allowReal: true });
   for (const raw of extraDirs) {
-    const dir = realDir(raw);
+    const dir = realDir(mapRecordedPath(raw, benchDir));
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`--extra-tasks directory not found: ${dir}`);
-    readTaskDir({ dir, tasks, schema, benchDir, fixtureRoots: [path.join(dir, 'fixtures'), path.join(benchDir, 'fixtures')], hiddenRoot: path.join(dir, 'hidden'), allowReal: false, extra: dir });
+    readTaskDir({ dir, tasks, schema, benchDir, fixtureRoots: [path.join(dir, 'fixtures'), l.fixtures], hiddenRoot: path.join(dir, 'hidden'), allowReal: false, extra: dir });
   }
   return tasks;
 }
@@ -128,13 +129,13 @@ function loadTasks(benchDir = BENCH_DIR, { extraDirs = [] } = {}) {
 // An extra tasks directory holds fixtures and hidden tests too, so it is hidden whole, and so are the shared hidden test
 // helpers of the scenario pack (scenarios/lib/hidden, see hidden-lib.js).
 function benchMask(benchDir = BENCH_DIR, extraDirs = []) {
-  return [path.join(benchDir, 'fixtures'), path.join(benchDir, 'real'), ...['hidden', 'partials', 'solutions', 'stubs'].map((d) => path.join(benchDir, 'tasks', d)), path.join(benchDir, 'scenarios', 'lib', 'hidden'), ...extraDirs.map(realDir)];
+  return layout(benchDir).mask(extraDirs.map(realDir));
 }
 
 // Throws naming every task id a run uses that no loaded task definition covers, so a missing --extra-tasks cannot pass silently.
 function requireTasks(taskIds, tasks, benchDir = BENCH_DIR) {
   const missing = [...new Set(taskIds)].filter((id) => !tasks.has(id)).sort();
-  if (missing.length) throw new Error(`no task definition for ${missing.map((id) => `"${id}"`).join(', ')} (looked in ${path.join(benchDir, 'tasks')} and the --extra-tasks directories); pass the directory that holds ${missing.length === 1 ? 'it' : 'them'} with --extra-tasks`);
+  if (missing.length) throw new Error(`no task definition for ${missing.map((id) => `"${id}"`).join(', ')} (looked in ${layout(benchDir).tasks} and the --extra-tasks directories); pass the directory that holds ${missing.length === 1 ? 'it' : 'them'} with --extra-tasks`);
 }
 
 function loadSuite(name, tasks, benchDir = BENCH_DIR, suitesDir = null) {
@@ -155,12 +156,12 @@ function loadSuite(name, tasks, benchDir = BENCH_DIR, suitesDir = null) {
   };
 }
 
-// Extra task directories a suite file declares in "extraTasks" (relative to the bench directory); [] when it declares none.
+// Extra task directories a suite file declares in "extraTasks" (relative to the pack root); [] when it declares none.
 function suiteExtraDirs(name, benchDir = BENCH_DIR, suitesDir = null) {
   const file = suiteFile(name, benchDir, suitesDir);
   if (!file) return [];
   const dirs = JSON.parse(fs.readFileSync(file, 'utf8')).extraTasks;
-  return Array.isArray(dirs) ? dirs.map((d) => path.resolve(benchDir, d)) : [];
+  return Array.isArray(dirs) ? dirs.map((d) => path.resolve(layout(benchDir).packRoot, d)) : [];
 }
 
 // The suite's own extra directories followed by the caller's, each once.

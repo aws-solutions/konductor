@@ -20,8 +20,9 @@ function git(repo, args) {
   }
 }
 
-// Hash over relative paths and bytes of the given directories (tasks, fixtures, suites).
-function hashTree(root, dirs) {
+// Hash over relative paths and bytes of the given (root, dir) pairs. Each entry is labelled with its dir name, not its
+// parent, so the hash does not depend on where a pack sits (paths.js layout().hashParts).
+function hashTrees(parts) {
   const h = crypto.createHash('sha256');
   const visit = (abs, rel) => {
     if (!fs.existsSync(abs)) return;
@@ -31,9 +32,12 @@ function hashTree(root, dirs) {
       h.update(rel).update('\0').update(fs.readFileSync(abs)).update('\0');
     }
   };
-  for (const d of dirs) visit(path.join(root, d), d);
+  for (const [root, d] of parts) visit(path.join(root, d), d);
   return h.digest('hex');
 }
+
+// Hash over relative paths and bytes of the given directories of one root (tasks, fixtures, suites).
+const hashTree = (root, dirs) => hashTrees(dirs.map((d) => [root, d]));
 
 function availableEngines(kiroBin = sandbox.KIRO_BIN) {
   let help;
@@ -116,4 +120,4 @@ function envPolicy(baseEnv, envKeep) {
   };
 }
 
-module.exports = { provenanceOf, hashTree, availableEngines, benchGit, toolVersions, armRecords, envPolicy };
+module.exports = { provenanceOf, hashTree, hashTrees, availableEngines, benchGit, toolVersions, armRecords, envPolicy };

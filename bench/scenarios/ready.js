@@ -12,8 +12,9 @@ const path = require('node:path');
 const { validate, loadSchema } = require('../runner/lib/schema.js');
 const { v3Errors } = require('../runner/lib/task-v3.js');
 const contentLock = require('./content-lock.js');
+const { layout } = require('../runner/lib/paths.js');
 
-const PACK_DIR = __dirname;
+const PACK_DIR = layout().scenarios;
 const GATES = [
   ['reference', (v) => v >= 95, '>= 95'],
   ['stub', (v) => v <= 20, '<= 20'],

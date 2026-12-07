@@ -18,9 +18,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { loadTaskFiles } = require('./files.js');
 const { lockEntries } = require('../report/spec-probes.js');
+const { layout } = require('../runner/lib/paths.js');
 
-const PACK_DIR = __dirname;
-const LOCK_FILE = path.join(__dirname, 'content-lock.json');
+const PACK_DIR = layout().scenarios;
+const LOCK_FILE = layout().lockFile;
 const BOOKKEEPING = new Set(['pilot', 'review', 'handEdited', 'authorship', 'version', 'lockedAt']);
 
 function canonical(v) {

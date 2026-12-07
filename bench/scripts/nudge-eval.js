@@ -12,6 +12,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { layout } = require('../runner/lib/paths.js');
 const { loadTasks, suiteExtraDirs, BENCH_DIR } = require('../runner/lib/tasks.js');
 
 const { readJson } = require('../runner/lib/util.js');
@@ -86,7 +87,7 @@ function main(argv) {
   const o = {};
   for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) o[argv[i].slice(2)] = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true;
   if (!o.matcher || !o.repo) throw new Error('usage: nudge-eval.js --matcher FILE --repo DIR [--manifest FILE] [--json]');
-  const manifest = readJson(path.resolve(o.manifest ?? path.join(BENCH_DIR, 'suites', 'rootcause.manifest.json')));
+  const manifest = readJson(path.resolve(o.manifest ?? layout(BENCH_DIR).suiteFile('rootcause.manifest')));
   const tasks = loadTasks(BENCH_DIR, { extraDirs: suiteExtraDirs('rootcause', BENCH_DIR) });
   const rows = evaluate({ matcher: require(path.resolve(o.matcher)), repo: path.resolve(o.repo), manifest, tasks });
   const s = summarize(rows);

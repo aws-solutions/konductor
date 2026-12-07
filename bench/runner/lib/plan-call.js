@@ -19,8 +19,9 @@ const path = require('node:path');
 const { parseStream } = require('./stream.js');
 const { spawnTree, kindOf, loadMetricsSpec } = require('./orch-metrics.js');
 const { gitMoves } = require('./diff-facts.js');
+const { layout } = require('./paths.js');
 
-const EXPECT_FILE = path.join(__dirname, '..', '..', 'scenarios', 'konductor', 'prompt-fix', 'expect.json');
+const EXPECT_FILE = path.join(layout().scenarios, 'konductor', 'prompt-fix', 'expect.json');
 const EXPECT = JSON.parse(fs.readFileSync(EXPECT_FILE, 'utf8'));
 
 /** Whether a session update is a subagent's rather than the root session's. */

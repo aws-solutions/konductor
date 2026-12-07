@@ -11,41 +11,41 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { hashTree } = require('../runner/lib/runconfig.js');
+const { hashTrees } = require('../runner/lib/runconfig.js');
+const { layout } = require('../runner/lib/paths.js');
 const { loadTasks } = require('../runner/lib/tasks.js');
 const { snapshotTaskInputs } = require('../runner/lib/task-inputs.js');
 const contentLock = require('../scenarios/content-lock.js');
 
 const BENCH_DIR = path.join(__dirname, '..');
 const GOLDEN_FILE = path.join(__dirname, 'split-golden.json');
-const RUN_DIRS = ['tasks', 'fixtures', 'suites', 'real'];
 
 const sortedObject = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 // Every extra task directory any suite file declares, as absolute paths that exist.
 function suiteExtraDirs(benchDir) {
-  const suites = path.join(benchDir, 'suites');
+  const { suites, packRoot } = layout(benchDir);
   const dirs = new Set();
   if (fs.existsSync(suites)) {
     for (const f of fs.readdirSync(suites).filter((n) => n.endsWith('.json'))) {
       const j = JSON.parse(fs.readFileSync(path.join(suites, f), 'utf8'));
-      if (Array.isArray(j.extraTasks)) j.extraTasks.forEach((d) => dirs.add(path.resolve(benchDir, d)));
+      if (Array.isArray(j.extraTasks)) j.extraTasks.forEach((d) => dirs.add(path.resolve(packRoot, d)));
     }
   }
   return [...dirs].filter((d) => fs.existsSync(d)).sort();
 }
 
-const lockFile = (benchDir) => path.join(benchDir, 'scenarios', 'content-lock.json');
-const readLockFile = (benchDir) => (fs.existsSync(lockFile(benchDir)) ? JSON.parse(fs.readFileSync(lockFile(benchDir), 'utf8')) : {});
+const readLockFile = (benchDir) => (fs.existsSync(layout(benchDir).lockFile) ? JSON.parse(fs.readFileSync(layout(benchDir).lockFile, 'utf8')) : {});
 
 /** The identity facts of the bench tree at `benchDir`, with sorted keys so the JSON is stable. */
 function snapshot(benchDir = BENCH_DIR) {
   const lock = readLockFile(benchDir);
-  const rows = contentLock.compare(path.join(benchDir, 'scenarios'), lock.tasks ?? {});
+  const rows = contentLock.compare(layout(benchDir).scenarios, lock.tasks ?? {});
   const tasks = loadTasks(benchDir, { extraDirs: suiteExtraDirs(benchDir) });
+  const { hashParts } = layout(benchDir);
   return {
-    contentHash: hashTree(benchDir, RUN_DIRS),
-    dirHashes: Object.fromEntries(RUN_DIRS.map((d) => [d, hashTree(benchDir, [d])])),
+    contentHash: hashTrees(hashParts),
+    dirHashes: Object.fromEntries(hashParts.map((part) => [part[1], hashTrees([part])])),
     taskHashes: sortedObject(Object.fromEntries(rows.map((r) => [r.id, r.sha256]))),
     lockTasks: sortedObject(lock.tasks ?? {}),
     lockSpecProbes: sortedObject(lock.specProbes ?? {}),
@@ -86,4 +86,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { snapshot, diffSnapshots, suiteExtraDirs, GOLDEN_FILE, RUN_DIRS };
+module.exports = { snapshot, diffSnapshots, suiteExtraDirs, GOLDEN_FILE };

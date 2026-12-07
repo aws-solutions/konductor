@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const { blockFromDecision, buildRecord, writeRecord } = require('./kprecord.js');
 const { loadTasks } = require('../runner/lib/tasks.js');
+const { mapRecordedSettings } = require('../runner/lib/paths.js');
 const { scoringOf } = require('./captasks.js');
 const { buildVariant } = require('./variant.js');
 const { guardInstalls } = require('./guard.js');
@@ -60,6 +61,9 @@ function initStudy({ studyDir, plan, settings }) {
   writeJson(p.study, study);
   return { existing: false, study };
 }
+
+// The study's saved settings with a gone bench or extra-tasks path read as the live one (paths.js mapRecordedPath).
+const liveSettings = (study) => mapRecordedSettings(study.settings);
 
 function loadStudy(studyDir) {
   const s = readJson(paths(studyDir).study);
@@ -193,7 +197,7 @@ const AFTER_WAVE1_STEP = /-w(?:1f|2|3)-(?:run|judge)$/;
 // ---- commands ----
 
 function commonFlags(study, extraTasks) {
-  const s = study.settings;
+  const s = liveSettings(study);
   const f = ['--bench-dir', s.benchDir, '--repo-root', s.repo];
   const extra = extraTasks ?? s.extraTasks ?? [];
   if (extra.length) f.push('--extra-tasks', extra.join(','));
@@ -201,7 +205,7 @@ function commonFlags(study, extraTasks) {
 }
 
 function runArgv(study, { tasks, specs, armIds, out, reps, armAgent, armConfig, suite, extraTasks, prefix = null }) {
-  const s = study.settings;
+  const s = liveSettings(study);
   const argv = ['run', '--suite', suite, '--tasks', tasks.join(','), '--arms', armIds.map((id) => specs[id]).join(','), '--replicates', String(reps), '--parallel', String(s.parallel ?? 1),
     '--seed', String(s.seed), '--agent-engine', study.plan.engine, '--model', study.plan.model, '--profile', study.plan.profile.name, '--out', out, ...commonFlags(study, extraTasks)];
   const cfg = pairs(armIds, armConfig);
@@ -215,7 +219,7 @@ function runArgv(study, { tasks, specs, armIds, out, reps, armAgent, armConfig, 
 }
 
 function judgeArgv(study, dir, baseline = 'ctl') {
-  const s = study.settings;
+  const s = liveSettings(study);
   const argv = ['judge', '--run', dir, '--judge-backend', s.judgeBackend ?? STUDY_JUDGE_BACKEND, '--aws-creds-file', s.credsFile, '--profile', study.plan.profile.name, '--baseline', baseline,
     '--budget-usd', String(s.budgetUsdPerWave ?? 15), '--concurrency', String(s.concurrency ?? 2), '--bench-dir', s.benchDir];
   if (s.awsProfile) argv.push('--aws-profile', s.awsProfile);
@@ -227,13 +231,18 @@ function judgeArgv(study, dir, baseline = 'ctl') {
 
 // ---- the loop ----
 
+function studyTasks(study) {
+  const s = liveSettings(study);
+  return loadTasks(s.benchDir, { extraDirs: s.extraTasks ?? [] });
+}
+
 function tasksNeedJudge(study, ids) {
-  const tasks = loadTasks(study.settings.benchDir, { extraDirs: study.settings.extraTasks ?? [] });
+  const tasks = studyTasks(study);
   return ids.some((id) => tasks.has(id) && scoringOf(tasks.get(id)) !== 'hidden');
 }
 
 function suiteOf(study, ids) {
-  const tasks = loadTasks(study.settings.benchDir, { extraDirs: study.settings.extraTasks ?? [] });
+  const tasks = studyTasks(study);
   return suiteFor(ids.map((id) => tasks.get(id)).filter(Boolean));
 }
 
@@ -260,7 +269,8 @@ function waveWhere(study, studyDir, rec, n) {
 function readSkillWave(study, studyDir, rec, n, baseline = 'ctl') {
   const where = waveWhere(study, studyDir, rec, n);
   const refPaths = where.armsFile?.refPaths ?? {};
-  const w = readWave({ dir: where.dir, benchDir: study.settings.benchDir, extraTasks: study.settings.extraTasks ?? [], skill: rec.name, refPaths, baseline });
+  const live = liveSettings(study);
+  const w = readWave({ dir: where.dir, benchDir: live.benchDir, extraTasks: live.extraTasks ?? [], skill: rec.name, refPaths, baseline });
   if (where.screen) w.arms = { ctl: w.arms.ctl, 'ctl-b': w.arms['ctl-b'], del: w.arms[`del-${rec.name}`] };
   return w;
 }
@@ -362,14 +372,14 @@ async function controlsStep({ study, studyDir, step, log, dryRun, result }) {
   const keep = mk(writes.keepFile, KEEP_SKILL);
   const prune = mk(writes.pruneFile, PRUNE_SKILL);
   const specs = { base: `base=${study.settings.base}`, 'base-b': `base-b=${study.settings.base}`, 'ctl-keep': `ctl-keep=dir:${keep.dir}`, 'ctl-prune': `ctl-prune=dir:${prune.dir}` };
-  const extra = [...(study.settings.extraTasks ?? []), writes.tasksDir];
+  const extra = [...(liveSettings(study).extraTasks ?? []), writes.tasksDir];
   if (fs.existsSync(p.controlRun) && !waveComplete(p.controlRun, { arms: 4, reps, tasks: 2 }).complete) moveAside(studyDir, p.controlRun, 'controls');
   if (!fs.existsSync(p.controlRun)) {
     const r = await step('controls-run', runArgv(study, { tasks: CONTROL_TASKS, specs, armIds: CONTROL_ARMS, out: p.controlRun, reps, armConfig, suite: 'cap', extraTasks: extra }));
     if (!r) return { trusted: null, ran: false };
     if (r.code !== 0) { result.stopped = 'controls-run-failed'; return { trusted: null, ran: true }; }
   }
-  const r = await step('controls-check', ['cap', 'controls', '--check', p.controlRun, '--base-arm', 'base', '--aa', 'base-b', '--keep', 'ctl-keep', '--prune', 'ctl-prune', '--extra-tasks', extra.join(','), '--bench-dir', study.settings.benchDir]);
+  const r = await step('controls-check', ['cap', 'controls', '--check', p.controlRun, '--base-arm', 'base', '--aa', 'base-b', '--keep', 'ctl-keep', '--prune', 'ctl-prune', '--extra-tasks', extra.join(','), '--bench-dir', liveSettings(study).benchDir]);
   if (!r) return { trusted: null, ran: true };
   const c = check();
   return { trusted: c ? c.trusted === true : false, ran: true };

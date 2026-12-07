@@ -16,6 +16,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { layout } = require('../runner/lib/paths.js');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { forcedPrefix } = require('../cap/forced.js');
@@ -23,7 +24,7 @@ const { tryMark } = require('../runner/lib/owned.js');
 
 const BENCH = path.resolve(__dirname, '..');
 const REPO = path.resolve(BENCH, '..');
-const MANIFEST = path.join(BENCH, 'suites', 'references-read.manifest.json');
+const MANIFEST = layout(BENCH).suiteFile('references-read.manifest');
 const DEFAULT_BASE = '/var/tmp/refs-read';
 const RUN_FLAGS = { engine: 'v3', model: 'claude-sonnet-5.5', parallel: 1, seed: 1, runCreditLimit: 8 };
 const CACHE = '/var/tmp/pilot-2x2/cache';

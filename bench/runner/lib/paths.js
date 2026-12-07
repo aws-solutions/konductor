@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// The one place that knows where the harness and the task pack sit (B-035, B-036). Harness code asks `layout()` for a
+// path and never joins 'tasks', 'fixtures', 'suites' or 'scenarios' onto the bench directory itself; a test guards that.
+// Today the pack root is the bench directory (the legacy layout); the pack loader (step 2) and the move of the corpus
+// into bench/packs/konductor (step 5) change what `layout()` returns, not who calls it.
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const BENCH_DIR = path.join(__dirname, '..', '..');
+// Where a pack lives when the corpus has moved; mapRecordedPath looks here before the legacy folder.
+const DEFAULT_PACK_DIR = path.join('packs', 'konductor');
+
+// The folders of the konductor corpus: step 5 moves them into the pack. Harness folders (runner, report, cap, real ...) are not here.
+const CORPUS_DIRS = Object.freeze([
+  'tasks', 'fixtures', 'suites', 'scenarios', 'complex', 'e2e', 'refs', 'refs-tail', 'refs-split', 'probes', 'rootcause', 'sdlc',
+  'canary-layers', 'variants', 'spec-probes',
+]);
+// Under tasks/: what the agent must never read.
+const TASK_SECRETS = Object.freeze(['hidden', 'partials', 'solutions', 'stubs']);
+
+/**
+ * Where everything sits for a bench directory and a pack root (default: the bench directory itself).
+ * `hashParts` are the (root, dir) pairs of the run contentHash, in the order run-config.json has always hashed them.
+ * shortcut: `hiddenLib` and `real` are harness paths that still sit at their legacy place (scenarios/lib/hidden, real/);
+ * step 5 moves the hidden helpers to the harness and changes it here.
+ */
+function layout(benchDir = BENCH_DIR, packRoot = benchDir) {
+  const at = (...p) => path.join(packRoot, ...p);
+  const dir = (name) => {
+    if (!CORPUS_DIRS.includes(name)) throw new Error(`paths: "${name}" is not a corpus folder`);
+    return at(name);
+  };
+  const real = path.join(benchDir, 'real');
+  const hiddenLib = path.join(benchDir, 'scenarios', 'lib', 'hidden');
+  return {
+    benchDir, packRoot, dir, real, hiddenLib,
+    tasks: at('tasks'), fixtures: at('fixtures'), suites: at('suites'), scenarios: at('scenarios'), specProbes: at('spec-probes'),
+    lockFile: at('scenarios', 'content-lock.json'),
+    hiddenTasks: at('tasks', 'hidden'),
+    suiteFile: (name) => at('suites', `${name}.json`),
+    hashParts: [[packRoot, 'tasks'], [packRoot, 'fixtures'], [packRoot, 'suites'], [benchDir, 'real']],
+    // Everything under the bench directory the agent must never read, then each extra tasks directory (already resolved by the caller).
+    mask: (extraDirs = []) => [at('fixtures'), real, ...TASK_SECRETS.map((d) => at('tasks', d)), hiddenLib, ...extraDirs],
+  };
+}
+
+const warnedOnce = new Set();
+const defaultWarn = (m) => console.error(m);
+
+/**
+ * A path recorded in an old run or study (run-config extraTasks, a cap study's settings.benchDir and extraTasks) whose
+ * directory no longer exists (a removed worktree, or a corpus that moved): the same folder under the live bench directory.
+ * A path that exists, has no `bench` segment or has no live twin comes back unchanged. Each mapping is logged once.
+ */
+function mapRecordedPath(p, benchDir = BENCH_DIR, { warn = defaultWarn } = {}) {
+  if (typeof p !== 'string' || fs.existsSync(p)) return p;
+  const cut = p.endsWith('/bench') ? p.length - '/bench'.length : p.lastIndexOf('/bench/');
+  if (cut < 0) return p;
+  const rest = p.slice(cut + '/bench'.length).replace(/^\//, '');
+  const found = rest === '' ? benchDir : [path.join(benchDir, DEFAULT_PACK_DIR, rest), path.join(benchDir, rest)].find((c) => fs.existsSync(c));
+  if (!found) return p;
+  if (!warnedOnce.has(p)) { warnedOnce.add(p); warn(`bench: recorded path ${p} is gone; using ${found}`); }
+  return found;
+}
+
+/**
+ * A cap study's saved `settings` (benchDir, extraTasks) with each gone path mapped to the live bench directory. The saved
+ * object is not changed, so a later write of the study keeps what was recorded.
+ */
+function mapRecordedSettings(settings, { warn, liveBenchDir = BENCH_DIR } = {}) {
+  const opts = warn ? { warn } : {};
+  const out = { ...settings };
+  if (typeof settings.benchDir === 'string') out.benchDir = mapRecordedPath(settings.benchDir, liveBenchDir, opts);
+  if (Array.isArray(settings.extraTasks)) out.extraTasks = settings.extraTasks.map((d) => mapRecordedPath(d, out.benchDir ?? liveBenchDir, opts));
+  return out;
+}
+
+module.exports = { layout, mapRecordedPath, mapRecordedSettings, CORPUS_DIRS, TASK_SECRETS, BENCH_DIR, DEFAULT_PACK_DIR };

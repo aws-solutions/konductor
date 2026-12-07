@@ -26,6 +26,7 @@ const { VERDICT_VALUE } = require('../judge/config.js');
 const { MARGIN } = require('./decide.js');
 const { loadSchema } = require('../runner/lib/schema.js');
 const { withPluginTypes } = require('../runner/lib/check-types.js');
+const { mapRecordedSettings } = require('../runner/lib/paths.js');
 
 const DEFAULTS = Object.freeze({ margin: MARGIN, saturated: 0.95, judgeDisagree: 0.3, replicateSd: 0.4, minRuns: 5, adjust: true });
 const FLAGS = ['NON-DISCRIMINATING', 'SATURATED', 'HIGH-VARIANCE'];
@@ -305,7 +306,8 @@ function analyzeStudy({ studyDir, config = {}, benchDir = null, extraTasks = nul
       if (!skillWaveComplete(study, studyDir, rec, n)) continue;
       const where = waveWhere(study, studyDir, rec, n);
       const armMap = where.screen ? { ctl: 'ctl', 'ctl-b': 'ctl-b', [`del-${rec.name}`]: 'del' } : null;
-      const r = analyzeDir({ dir: where.dir, benchDir: benchDir ?? study.settings.benchDir, extraTasks: extraTasks ?? study.settings.extraTasks ?? [], baseline: 'ctl', aa: 'ctl-b', armMap, config });
+      const live = mapRecordedSettings(study.settings);
+      const r = analyzeDir({ dir: where.dir, benchDir: benchDir ?? live.benchDir, extraTasks: extraTasks ?? live.extraTasks ?? [], baseline: 'ctl', aa: 'ctl-b', armMap, config });
       groups.push({ skill: rec.name, wave: n, dir: path.relative(studyDir, where.dir), judges: judgeNote(r.judgesPerRun), checkNotes: r.checkNotes, ...analyzeObservations(r.observations, { baseline: 'ctl', aa: 'ctl-b', config, checkErrors: r.checkErrors }) });
     }
   }

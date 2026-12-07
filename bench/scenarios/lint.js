@@ -16,8 +16,9 @@ const { judgedRubric } = require('../runner/lib/expert-rubric.js');
 const { fileFindings } = require('./lint-files.js');
 const { staleDateWarnings } = require('./dates.js');
 const { DEFAULT_WEIGHTS } = require('../report/scores.js');
+const { layout } = require('../runner/lib/paths.js');
 
-const BASELINE_FILE = path.join(__dirname, 'lint-baseline.json');
+const BASELINE_FILE = path.join(layout().scenarios, 'lint-baseline.json');
 const MAX_JUDGE_SHARE = 0.3;
 // D-81 (owner, 2026-11-24): a task whose hidden tests carry half the code score may give its judges up to 40%.
 const MAX_JUDGE_SHARE_WITH_TESTS = 0.4;

@@ -15,6 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { BENCH_DIR } = require('../runner/lib/tasks.js');
+const { layout } = require('../runner/lib/paths.js');
 const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
 const { loadRun } = require('../report/load.js');
 const { scanRunDirs, sessionUseOf } = require('./usage.js');
@@ -105,7 +106,7 @@ function cmdSelect(opts) {
     assertSkillSubject({ repo, name });
     const req = requestsOf({ name, repo, baselinesDir, requestsFile, draft });
     const fixture = val(opts.fixture);
-    if (fixture !== undefined && !fs.existsSync(path.join(BENCH_DIR, 'fixtures', fixture))) throw new Error(`--fixture ${fixture}: no such folder in bench/fixtures`);
+    if (fixture !== undefined && !fs.existsSync(path.join(layout(BENCH_DIR).fixtures, fixture))) throw new Error(`--fixture ${fixture}: no such folder in bench/fixtures`);
     const made = sel.writeTasks({ name, set: req.set, dir: path.resolve(tasksDir), ...(fixture === undefined ? {} : { fixture }) });
     console.log(`wrote ${made.length} selection task(s) to ${path.resolve(tasksDir)}${draft ? ` from the draft folder ${baselinesDir}` : ''}. Running them is a paid run: it needs the owner's approval and a credit cap first.`);
     return;

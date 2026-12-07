@@ -12,9 +12,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { layout } = require('./paths.js');
 
 const MANIFEST = '.bench-lib.json';
-const LIB_DIR = path.join(__dirname, '..', '..', 'scenarios', 'lib', 'hidden');
+const LIB_DIR = layout().hiddenLib;
 const PRISTINE = '@pristine';
 
 /** [[relative destination, value]] of a hidden dir's manifest, with each destination checked; [] without one. */

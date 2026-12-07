@@ -7,12 +7,13 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { layout } = require('../runner/lib/paths.js');
 const { kiroTimeline } = require('../runner/lib/trace.js');
 const { loadScoring, checksScore } = require('./scores.js');
 const { wilson, fisherGreater, fmtInterval } = require('./probes-stats.js');
 
 const BENCH = path.resolve(__dirname, '..');
-const MANIFEST_FILE = path.join(BENCH, 'suites', 'constraints-probe.manifest.json');
+const MANIFEST_FILE = layout(BENCH).suiteFile('constraints-probe.manifest');
 
 // Pre-registered before any data. A change needs a new study, not a re-read of the old one.
 const THRESHOLDS = Object.freeze({

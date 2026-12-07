@@ -7,6 +7,7 @@ const { readJson, writeJson } = require('./util.js');
 const { isFrozen, verify } = require('./freeze.js');
 const { PROMPT_BANNED } = require('./scenarios.js');
 const { checkConsistency } = require('./consistency.js');
+const { layout } = require('../../runner/lib/paths.js');
 
 const BENCH = path.resolve(__dirname, '..', '..');
 const FIXTURE = 'skilleval-empty';
@@ -82,8 +83,8 @@ function emit({ skill, dir, benchDir = BENCH }) {
     emitted.push({ task, scenario: s });
   }
   const ids = emitted.map((e) => e.task.id);
-  const rel = path.relative(benchDir, tasksDir).split(path.sep).join('/');
-  const suiteFile = path.join(benchDir, 'suites', `${suiteName(skill)}.json`);
+  const rel = path.relative(layout(benchDir).packRoot, tasksDir).split(path.sep).join('/');
+  const suiteFile = layout(benchDir).suiteFile(suiteName(skill));
   writeJson(suiteFile, { extraTasks: [rel], tasks: ids, arms: ['vanilla', 'main'], replicates: 1, judges: JUDGES, parallel: 1 });
   writeJson(path.join(dir, 'oracle-manifest.json'), {
     schemaVersion: 1,
