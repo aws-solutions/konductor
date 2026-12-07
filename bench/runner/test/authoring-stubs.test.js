@@ -38,6 +38,14 @@ test('the new modules do not reach back into scenarios/ except for the konductor
   }
 });
 
+// A JSON file cannot be a stub. The harness reads core/stats/load-fairness.json; the old copy stays until step 5 (git rm) so
+// no pinned tree or doc link breaks, and the two cannot differ meanwhile.
+test('scenarios/load-fairness.json and core/stats/load-fairness.json are the same file until step 5 removes the old one', () => {
+  const old = at('scenarios/load-fairness.json');
+  if (!fs.existsSync(old)) return;
+  assert.equal(fs.readFileSync(old, 'utf8'), fs.readFileSync(at('core/stats/load-fairness.json'), 'utf8'));
+});
+
 test('node bench/scenarios/content-lock.js still runs as a command through its stub', () => {
   const r = spawnSync(process.execPath, [at('scenarios/content-lock.js')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
