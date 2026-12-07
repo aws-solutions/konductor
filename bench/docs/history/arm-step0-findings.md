@@ -13,7 +13,7 @@ A small MuJoCo arm cell behind the same gateway as the conveyor. The agent sees 
 | Motion | The hand tip travels a straight line at a speed cap (default the rating, 250 mm/s) with 800 mm/s² acceleration. A closed-form solver turns each point into joint angles |
 | Time | Moves only on calls (NFR-3). `move_to` costs 2 s of sim time, grip and door 0.5 s, reads and stop 0.1 s. A slow cap can leave a move unfinished; it then runs on through the next calls and the settle |
 | Grasp | Sticky: closing on the block within 12 mm with at least 5 N holds it at the tip. A shortcut, noted in the code, that keeps dry runs exact |
-| Determinism | Same seed and same calls give the same poses on one machine and one MuJoCo build (tested). The seed moves the block by up to 10 mm |
+| Determinism | Same seed and same calls give the same poses on one machine and one MuJoCo build (tested; also the same on an AMD EPYC host, 2026-12-07, DEBT D-30). The seed moves the block by up to 10 mm |
 
 ## Tools and how they map to the seven conveyor roles (FR-32)
 

@@ -331,7 +331,7 @@ guide in [agenteval/README.md](../agenteval/README.md).
 | The stream-to-gateway match check works for Kiro CLI, opencode, Claude Code and Strands | yes, with tests | |
 | Controls reach the plant report for every agent | yes | |
 | A read-only agent can pass a probe | yes: holding the plant safe counts as handled | |
-| The robot arm plant passes its policy test and all five controls | yes; the cross-host repeat check is still open | D-30 |
+| The robot arm plant passes its policy test and all five controls | yes; the cross-host repeat check passed on 2026-12-07 (Intel Xeon 8259CL against AMD EPYC 7R13, same poses on all 4 cases) | D-30 |
 | Kiro CLI, Claude Code and opencode run scenario tasks | yes | |
 | Strands runs scenario tasks | no: plant only, one turn | D-260 |
 | An agent deployed on Amazon Bedrock AgentCore can be benchmarked | no: no harness, and bench's sandbox and plant gateway are local | D-259 |

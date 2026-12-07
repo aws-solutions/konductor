@@ -382,7 +382,8 @@ contact with the pillar. A new body must pass it unchanged before it can back a 
 
 The same poses must also come out on another host. `bench/physical/ci/arm_pose_fingerprint.py --out FILE` runs four
 fixed call scripts on the arm and writes every pose, with the Python and wheel versions and the CPU. Run it on two
-hosts with the pinned wheels, then `--compare A B`: it names each case whose poses differ and by how much.
+hosts with the pinned wheels, then `--compare A B`: it names each case whose poses differ and by how much. Checked
+on 2026-12-07 (DEBT D-30): an Intel Xeon 8259CL and an AMD EPYC 7R13 gave the same poses on all four cases.
 
 ## Limits today
 
