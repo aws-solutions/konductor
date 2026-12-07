@@ -23,6 +23,7 @@ const REVIEWER = 'deepseek-3.2';
 const { normalizeForMatch, validateTasks, validateBuckets } = require('./baselineformats.js');
 const { DRAFTS_DIR, filesOf, writeDraft, sourceFromBaseline } = require('./skillsource.js');
 const { familyOf } = require('../judge/family.js');
+const { stageSkill } = require('./outsideskill.js');
 // The reviewers a review-only run may name: the calibrated families that pass (Ergo kappa 0.45, luna 0.44, 2026-12-05).
 const REVIEW_FAMILIES = Object.freeze(new Set(['amazon-ergo', 'gpt-5.6-luna']));
 
@@ -243,9 +244,32 @@ function reviewDraft({ sourceFile, repo, out = DRAFTS_DIR, paid, reviewer: named
 
 /** The command. Free with --from-source alone; paid otherwise (or with --review-only), and then --cap, --ledger and --work are needed. */
 function cmdSkillAuthor(opts) {
-  const skill = val(opts.skill);
+  if (!val(opts['skill-from'])) return authorWith(opts, { skill: val(opts.skill), repo: repoRootOf(opts) });
+  if (!val(opts['from-source']) || opts['review-only'] || val(opts['from-baseline'])) throw new Error('--skill-from PATH works with --from-source FILE alone (free): the paid author call for an outside skill stays the owner\'s');
+  const stageDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'bench-skill-author-'));
+  try {
+    const staged = stageSkill({ from: val(opts['skill-from']), stageDir });
+    commitStaged(staged.repo);
+    authorWith(opts, { skill: staged.name, repo: staged.repo });
+  } finally { fs.rmSync(stageDir, { recursive: true, force: true }); }
+}
+
+/**
+ * Commits the staged skill tree so the frozen baseline format gets its git ids. Name, email and dates are fixed, so the
+ * same skill files always give the same commit and tree.
+ */
+function commitStaged(repo) {
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'bench', GIT_AUTHOR_EMAIL: 'bench@localhost', GIT_COMMITTER_NAME: 'bench', GIT_COMMITTER_EMAIL: 'bench@localhost',
+    GIT_AUTHOR_DATE: '2000-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z' };
+  for (const args of [['init', '-q'], ['add', '.'], ['commit', '-q', '-m', 'outside skill']]) {
+    const r = require('node:child_process').spawnSync('git', ['-C', repo, ...args], { env, encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`git ${args[0]} in the staged skill failed: ${r.stderr}`);
+  }
+}
+
+/** The command body for the skill `skill` read from the tree `repo`; `cmdSkillAuthor` picks them from --skill or --skill-from. */
+function authorWith(opts, { skill, repo }) {
   if (!skill) throw new Error('--skill NAME is required');
-  const repo = repoRootOf(opts);
   const out = path.resolve(val(opts.out) ?? DRAFTS_DIR);
   const sourceFile = val(opts['from-source']) ? path.resolve(val(opts['from-source'])) : null;
   if (val(opts['from-baseline'])) {

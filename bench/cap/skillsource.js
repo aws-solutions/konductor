@@ -19,11 +19,12 @@ const PER_KIND = 5;
 const BUCKET = Object.freeze({ useful: 'value', style: 'format', generic: 'guard' });
 const json = (v) => `${JSON.stringify(v, null, 2)}\n`;
 const ruleId = (skill, n) => `${skill}-r${String(n).padStart(2, '0')}`;
-const queriesOf = (repo, skill) => JSON.parse(fs.readFileSync(path.join(repo, 'bench', 'skill-evals', 'skills', skill, 'queries.json'), 'utf8'));
+/** The skill's trigger queries: the source's own `queries` (an outside skill has no skill-evals folder), else the repo's. */
+const queriesOf = (repo, skill, queries) => queries ?? JSON.parse(fs.readFileSync(path.join(repo, 'bench', 'skill-evals', 'skills', skill, 'queries.json'), 'utf8'));
 
 /** The first 5 should-load and 5 should-not queries of the skill that do not name it: { load: [i..], none: [i..] }. */
-function defaultSelection({ repo, skill }) {
-  const ok = queriesOf(repo, skill).map((q, i) => ({ i, q })).filter(({ q }) => !f.namesSkill(f.normalizeForMatch(q.query), skill));
+function defaultSelection({ repo, skill, queries }) {
+  const ok = queriesOf(repo, skill, queries).map((q, i) => ({ i, q })).filter(({ q }) => !f.namesSkill(f.normalizeForMatch(q.query), skill));
   const pick = (want) => ok.filter(({ q }) => q.should_trigger === want).slice(0, PER_KIND).map(({ i }) => i);
   return { load: pick(true), none: pick(false) };
 }
@@ -56,8 +57,8 @@ function filesOf(source, { repo }) {
       scenarios: Object.fromEntries(tasks.map((t, i) => [ids[i], Object.fromEntries(t.rubric.map(([n], j) => [String(j + 1), { bucket: BUCKET[rules[n - 1]?.class] ?? 'value', rule_id: ruleId(skill, n) }]))])) };
     out.push([`tasks-${batch}.json`, tf, 'tasks', { skill, batch, rules: rulesFile }], [`tasks-${batch}.buckets.json`, bk, 'buckets', { rules: rulesFile, tasks: tf }]);
   }
-  const q = queriesOf(repo, skill);
-  const sel = source.selection ?? defaultSelection({ repo, skill });
+  const q = queriesOf(repo, skill, source.queries);
+  const sel = source.selection ?? defaultSelection({ repo, skill, queries: source.queries });
   const pick = (idx, expect) => idx.map((i) => ({ id: `${skill}-sel-${expect}-${i}`, prompt: q[i].query, expect, note: `skill-evals queries.json #${i}` }));
   out.push(['selection.json', { format_version: 1, skill, requests: [...pick(sel.load, 'load'), ...pick(sel.none, 'none')] }, 'selection', { skill }]);
   return { files: out, manifestSource: { commit: src.commit, tree: src.tree, subject_sha256: unit.sha256 } };

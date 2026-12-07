@@ -138,7 +138,9 @@ family, signed by a person who did not write it, then frozen.
 
 1. Write the draft. The free way: edit the skill's source file in `bench/cap/skill-sources/<skill>.json`, then
    `cap skill-author --skill NAME --from-source bench/cap/skill-sources/NAME.json` writes the draft folder under
-   `bench/cap/baseline-drafts/` and runs the verifier. Never edit the draft files by hand.
+   `bench/cap/baseline-drafts/` and runs the verifier. Never edit the draft files by hand. For a skill outside
+   this repository, swap `--skill NAME` for `--skill-from PATH` and add a `queries` list (`{query, should_trigger}`)
+   to the source file; the draft is free, and its paid review stays the owner's.
 2. **(paid)** A second model family reviews the tasks: `cap skill-author --skill NAME --from-source FILE --review-only`
    with `--work DIR --ledger FILE --cap N` (2 calls a skill). Run it with `--dry-run` first.
 3. A person reads the draft and signs its exact bytes. Without `--by` and `--yes` the command only prints the files

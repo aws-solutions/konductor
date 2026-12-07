@@ -77,7 +77,7 @@ stdout is text for people, and the exit code is the answer.
 | Stdout | The comparison table, then the verdict lines. On exit 2 the reason goes to stderr |
 | Writes | nothing |
 | Exit codes | 0 no regression, 1 a regression was found, 2 refused (the runs differ in model, tasks or judges, and no `--force`) or a bad argument |
-| Env read | `BENCH_PLUGIN_PATH`. An outside arm in the runs needs it set by hand to the plugin folder, because `compare` does not take `--arms` |
+| Env read | `BENCH_PLUGIN_PATH`. Not needed for runs of an outside arm: `compare` reads only the result files (checked 2026-12-07 on two runs of the own-agent example, with the variable unset) |
 
 ## `cap keep-prune`
 
@@ -177,7 +177,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `cap units` | Lists the agents, SOPs or context files that are units |
 | `cap unit-stage` | Runs the keep-or-prune stage of an agent, SOP or context unit |
 | `cap unit-author` | Writes a unit's baseline tests |
-| `cap skill-author` | Writes a skill's baseline tests |
+| `cap skill-author` | Writes a skill's baseline tests; `--skill-from PATH --from-source FILE` drafts one for an outside skill (free; the source carries a `queries` list) |
 | `cap baseline-sign` | A person signs a baseline |
 | `cap baseline-freeze` | Freezes a signed baseline |
 | `cap delegation` | Tests whether an agent hands work on correctly |

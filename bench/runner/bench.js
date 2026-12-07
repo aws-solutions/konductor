@@ -414,6 +414,7 @@ const USAGE = `Usage:
        task's replacement, deepseek-3.2 writes and glm-5 reviews, two calls, into the draft. --sign-off NAME: free, freezes the draft into --out with source.signedOffBy)
   node bench/runner/bench.js cap skill-author --skill NAME --from-source FILE [--out DIR] [--repo-root DIR]
        (free: a hand-written skill baseline source becomes a draft folder in bench/cap/baseline-drafts, checked by the frozen verifier)
+  node bench/runner/bench.js cap skill-author --skill-from PATH --from-source FILE [--out DIR]   (free; an outside skill's draft; the source carries "queries")
   node bench/runner/bench.js cap skill-author --skill NAME --from-baseline DIR --source-out FILE [--repo-root DIR]
        (free: the source of an older frozen baseline folder, for a re-freeze; refused when a rule quote is gone from today's SKILL.md)
   node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna] [--redo BATCH]] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
