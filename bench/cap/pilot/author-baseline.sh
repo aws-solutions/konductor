@@ -6,8 +6,8 @@
 #   bash bench/cap/pilot/author-baseline.sh --dry-run          # free: the steps, the worst case, the ledger
 #   bash bench/cap/pilot/author-baseline.sh --cap 120          # paid: at most 8 calls, 120 credits at 15 per call
 #
-# glm-5 writes the 16 tasks from the briefs (bench/cap/unit-baselines/context-k-orchestrator-shared/briefs.json),
-# deepseek-3.2 reviews them, a failed task gets one fix by glm-5 and one recheck, and a task that still fails is
+# amazon-ergo writes the 16 tasks from the briefs (bench/cap/unit-baselines/context-k-orchestrator-shared/briefs.json),
+# gpt-5.6-luna reviews them, a failed task gets one fix by amazon-ergo and one recheck, and a task that still fails is
 # dropped and recorded, never fixed by hand. The ledger is read before every call, each held at a 15 credit reserve
 # and settled at its real credits, and a call is refused when its reserve could pass the cap. A rerun resumes after the last finished
 # step. On success it writes bench/cap/unit-baselines/context-k-orchestrator-shared/baseline.json for the owner to sign

@@ -279,8 +279,8 @@ rubric can check them. It beats `k-core-rules`, which is read even more often, b
 has six sections. `k-full-sdlc` is ruled out at about 30,000 tokens.
 
 **Who writes and reviews.** The agent under test is Claude, so no writer and no judge is Claude. A first family writes
-the 16 tasks and rubrics (glm). A second family reviews them (deepseek). Under the one-fix rule, a task the reviewer
-fails goes back to the glm writer for one fix; if the fix fails again, the task is dropped and recorded, never fixed by
+the 16 tasks and rubrics (amazon-ergo; the pilot used glm-5). A second family reviews them (gpt-5.6-luna; the pilot used
+deepseek-3.2). Under the one-fix rule, a task the reviewer fails goes back to the writer for one fix; if the fix fails again, the task is dropped and recorded, never fixed by
 hand; the owner then picks the new task idea that takes its place. The judges then come from three other families (qwen, gpt, grok). The owner,
 who did not write the unit's tasks, signs off the frozen baseline. Writing is paid: at most 8 calls (two batch drafts,
 two reviews, up to two fixes and two rechecks), 120 credits at the 15-per-call rule.

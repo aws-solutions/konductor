@@ -193,15 +193,16 @@ need_left() {
   partial_end "$line"
 }
 
-# unit_author_reserve LEDGER: the worst case of one unit-author call (glm-5 writes, deepseek-3.2 reviews; cap/paidcall.js
+# unit_author_reserve LEDGER: the worst case of one unit-author call (amazon-ergo writes, gpt-5.6-luna reviews since
+# 2026-12-05; the older glm-5 and deepseek-3.2 rows still count; cap/paidcall.js
 # counts each at least 15): the larger of their 'unit-author' lines in debt-paid/measured.txt and their highest real cost in
 # LEDGER (the step's own paidcall ledger), rounded up, at least 15. A step passes paidcall the cap less (reserve - 15), so a
 # call starts only while spent + reserve fits the cap (Fable's glm-5 reserve, 2026-12-01). Used by P7 and KP.
 unit_author_reserve() {
   local m l=$1
-  m=$(awk '($1 == "glm-5" || $1 == "deepseek-3.2") && $2 == "unit-author" && $4 > m { m = $4 } END { print m + 0 }' "$DB_HERE/../debt-paid/measured.txt")
+  m=$(awk '($1 == "amazon-ergo" || $1 == "gpt-5.6-luna" || $1 == "glm-5" || $1 == "deepseek-3.2") && $2 == "unit-author" && $4 > m { m = $4 } END { print m + 0 }' "$DB_HERE/../debt-paid/measured.txt")
   [ -s "$l" ] || l=/dev/null
-  node -e "let m = Number(process.argv[2]) || 15; for (const x of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { const e = JSON.parse(x); if ((e.model === 'glm-5' || e.model === 'deepseek-3.2') && e.real > m) m = e.real; } catch {} } console.log(Math.ceil(Math.max(15, m)));" "$l" "$m"
+  node -e "let m = Number(process.argv[2]) || 15; for (const x of require('fs').readFileSync(process.argv[1], 'utf8').split('\n')) { try { const e = JSON.parse(x); if (['amazon-ergo', 'gpt-5.6-luna', 'glm-5', 'deepseek-3.2'].includes(e.model) && e.real > m) m = e.real; } catch {} } console.log(Math.ceil(Math.max(15, m)));" "$l" "$m"
 }
 # paidcall_spent LEDGER: the counted credits of a paidcall ledger (each reservation and settle line's counted), 0 when none.
 paidcall_spent() {
