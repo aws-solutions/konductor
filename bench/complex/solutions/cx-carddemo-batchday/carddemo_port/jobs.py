@@ -74,7 +74,10 @@ def _publish(out_dir, files):
     out = Path(out_dir)
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise DataError("output dir exists and is not empty")
-    tmp = Path(tempfile.mkdtemp(prefix=".carddemo-", dir=out.resolve().parent))
+    parent = out.resolve().parent
+    if not parent.is_dir():
+        raise DataError("the parent of the output dir does not exist")
+    tmp = Path(tempfile.mkdtemp(prefix=".carddemo-", dir=parent))
     try:
         for name, text in files.items():
             (tmp / name).write_text(text, encoding="ascii")

@@ -943,8 +943,8 @@
   },
   "specProbes": {
     "cx-carddemo-batchday": {
-      "sha256": "48c01945e20fb6fe799d2600a2699bd38136b093da99c18d5ef7351eefecb4fb",
-      "signedBy": "nihitkas"
+      "sha256": "58fc05c4ba7b98ca199cbe89cf843df22da7382941440dd4829d43a4256dfede",
+      "signedBy": null
     },
     "t1-bug-date-range": {
       "sha256": "ebdfb42660d3d5e38391ccd446e92cc06ae78ef6cdaeac0d4d0cb68031fa8173",

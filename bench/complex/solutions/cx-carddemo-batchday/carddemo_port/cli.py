@@ -18,8 +18,16 @@ def _run_date(text):
         raise argparse.ArgumentTypeError("must be YYYY-MM-DD") from None
 
 
+class _Parser(argparse.ArgumentParser):
+    """argparse with the INTERFACE error form: one stderr line starting `error:`, exit 2 (the sub-parsers inherit it)."""
+
+    def error(self, message):
+        print("error: %s" % message, file=sys.stderr)
+        sys.exit(2)
+
+
 def _parser():
-    parser = argparse.ArgumentParser(prog="carddemo_port", description=__doc__.splitlines()[0])
+    parser = _Parser(prog="carddemo_port", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="job", required=True)
     for name in ("post", "interest", "report", "statements"):
         job = sub.add_parser(name)

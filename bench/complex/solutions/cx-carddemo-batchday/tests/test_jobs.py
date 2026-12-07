@@ -146,6 +146,34 @@ class JobsTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             cli.main(["interest", "--in", str(self.inp), "--out", str(self.out), "--run-date", "11/25/2026"])
 
+    def test_usage_error_is_one_line_starting_error_and_exits_2(self):
+        """INTERFACE: stderr has one line starting `error:` for a failed run (D-326; argparse's own line starts with the program name)."""
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+            cli.main(["report", "--in", str(self.inp), "--out", str(self.out), "--end", "2026-12-01"])
+        self.assertEqual(raised.exception.code, 2)
+        lines = err.getvalue().strip().splitlines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("error:"), lines[0])
+
+    def test_start_after_end_is_the_same_kind_of_error_line(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+            cli.main(["report", "--in", str(self.inp), "--out", str(self.out), "--start", "2026-12-02", "--end", "2026-12-01"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertTrue(err.getvalue().startswith("error:"), err.getvalue())
+
+    def test_missing_parent_of_out_is_exit_2_and_writes_nothing(self):
+        """INTERFACE: exit 2 for an output directory that cannot be used; the parent of DIR must exist (D-326)."""
+        self.post_inputs([tran()])
+        missing = self.out / "no-parent" / "x"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = cli.main(["post", "--in", str(self.inp), "--out", str(missing)])
+        self.assertEqual(code, 2)
+        self.assertTrue(err.getvalue().startswith("error:"), err.getvalue())
+        self.assertFalse(missing.parent.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
