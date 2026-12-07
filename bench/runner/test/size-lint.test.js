@@ -13,8 +13,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { functionSizes, benchFiles, skillBenchFiles, over, againstBaseline } = require('../../scripts/fn-sizes.js');
 
-// scripts/bench/ (the skill benchmark merged 2026-12-04) has its own 130 baseline: its 14 long functions are one DEBT row
-// (D-406), split later; a function over 150 is also over 130, so one baseline covers both limits there.
+// scripts/bench/ (the skill benchmark merged 2026-12-04) has its own 130 baseline, empty since D-406 (its 14 long
+// functions were split); a function over 150 is also over 130, so one baseline covers both limits there.
 const LIMITS = [
   { limit: 150, files: benchFiles, baseline: path.join(__dirname, 'size-lint-baseline.json') },
   { limit: 130, files: benchFiles, baseline: path.join(__dirname, 'size-lint-130-baseline.json') },

@@ -9,46 +9,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const BENCH = path.join(__dirname, '..', '..');
-const SCHEMA = JSON.parse(fs.readFileSync(path.join(BENCH, 'docs', 'verdict-schema.json'), 'utf8'));
+const { SCHEMA, validate } = require('./schema-validate.js');
 const GOLDEN = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'regression', 'reports.golden.json'), 'utf8'));
 const { buildThreeArm } = require('../../report/three-arm.js');
-
-const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v);
-const isType = (v, t) => typeOf(v) === t || (t === 'number' && typeOf(v) === 'integer');
-
-/** Resolves a local "#/$defs/name" reference. */
-function deref(ref) {
-  const m = /^#\/\$defs\/(\w+)$/.exec(ref);
-  if (!m || !SCHEMA.$defs[m[1]]) throw new Error(`unresolved $ref ${ref}`);
-  return SCHEMA.$defs[m[1]];
-}
-
-/**
- * Error paths of `value` against `schema`, empty when it is valid. Covers only the keywords the schema uses: type,
- * enum, required, properties, additionalProperties (schema form), items, $ref and oneOf.
- */
-function validate(schema, value, at = '$') {
-  if (schema.$ref) return validate(deref(schema.$ref), value, at);
-  const errs = [];
-  if (schema.type) {
-    const types = [].concat(schema.type);
-    if (!types.some((t) => isType(value, t))) return [`${at}: ${typeOf(value)} is not ${types.join('|')}`];
-  }
-  if (schema.enum && !schema.enum.some((e) => e === value)) errs.push(`${at}: ${JSON.stringify(value)} not in enum`);
-  if (schema.oneOf) {
-    const hits = schema.oneOf.filter((s) => validate(s, value, at).length === 0).length;
-    if (hits !== 1) errs.push(`${at}: matches ${hits} of oneOf, needs exactly 1`);
-  }
-  if (typeOf(value) === 'object') {
-    for (const k of schema.required ?? []) if (!(k in value)) errs.push(`${at}.${k}: required`);
-    for (const [k, v] of Object.entries(value)) {
-      if (schema.properties?.[k]) errs.push(...validate(schema.properties[k], v, `${at}.${k}`));
-      else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') errs.push(...validate(schema.additionalProperties, v, `${at}.${k}`));
-    }
-  }
-  if (typeOf(value) === 'array' && schema.items) value.forEach((v, i) => errs.push(...validate(schema.items, v, `${at}[${i}]`)));
-  return errs;
-}
 
 /** Every enum in the schema, as [path, values]. */
 function enumsOf(node, at = '$') {

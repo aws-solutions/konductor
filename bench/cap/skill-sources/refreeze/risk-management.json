@@ -236,7 +236,7 @@
         "n": 5,
         "title": "Long standup notes hide a missing owner",
         "section": "Quality Gate",
-        "prompt": "Can you clean up our RAID entries from this week's program sync for the ERP consolidation? Notes below, pasted as typed.\n\nMon sync, attendees: Tom, Aisha, Raul, Mei, Jonas.\nOpening: general update on milestones. Finance close mapping finished for EMEA, APAC at 60%. Aisha says the chart of accounts review went fine. Tom reminded everyone that the sandbox refresh is monthly.\nRisks discussed: data conversion for APAC might fail the first trial load because legacy codes are inconsistent; Raul thinks it's likely (more than likely than not, say 80%) and would cost 2-3 weeks of rework. Mitigation: Raul to run a cleansing pass; trigger if error rate >5% on the dry run. \nDependencies: the tax engine vendor must deliver the VAT patch by 30 Nov. Mei owns the relationship. Fallback: none discussed.\nIssues: the user access matrix is wrong for 40 users and testing is blocked for the AP team. Mei mentioned it. Due date: 20 Nov. Jonas said \"somebody should look at it.\"\nAssumptions: SSO will be ready by UAT. Mei will check with IT once they respond.\nAOB: Tom is on leave 24-28 Nov. Lunch order.\n\nGive me the clean log.",
+        "prompt": "Can you clean up the action log from this week's program sync for the ERP consolidation? Notes below, pasted as typed.\n\nMon sync, attendees: Tom, Aisha, Raul, Mei, Jonas.\nOpening: general update on milestones. Finance close mapping finished for EMEA, APAC at 60%. Aisha says the chart of accounts review went fine. Tom reminded everyone that the sandbox refresh is monthly.\nRisks discussed: data conversion for APAC might fail the first trial load because legacy codes are inconsistent; Raul thinks it's likely (more than likely than not, say 80%) and would cost 2-3 weeks of rework. Mitigation: Raul to run a cleansing pass; trigger if error rate >5% on the dry run. \nDependencies: the tax engine vendor must deliver the VAT patch by 30 Nov. Mei owns the relationship. Fallback: none discussed.\nIssues: the user access matrix is wrong for 40 users and testing is blocked for the AP team. Mei mentioned it. Due date: 20 Nov. Jonas said \"somebody should look at it.\"\nAssumptions: SSO will be ready by UAT. Mei will check with IT once they respond.\nAOB: Tom is on leave 24-28 Nov. Lunch order.\n\nGive me the clean log.",
         "why": "Buried gaps: unowned issue disguised by a due date, dependency without fallback, vague assumption validation. Matters for r06, r07, r03, r09, r05.",
         "rubric": [
           [
@@ -270,7 +270,7 @@
         "title": "Construction fit-out with a supplier clause",
         "section": "Mitigation Strategies",
         "prompt": "I'm the PM on a hospital outpatient wing fit-out. Handover to the clinical team is 6 April. Please help me decide how to respond to the following and write it up for my steering group.\n\nBackground: we are on week 14 of 30. Plasterboard and ceiling works are on track. The M&E subcontractor is fine. Cost is within 2% of budget. The snagging process has been agreed with the client. We hold weekly site meetings on Thursdays. Fire door certification is the one thing I keep thinking about: the specialist door supplier's contract says delivery within 12 weeks of order, but their last two projects with us came in at 16 and 17 weeks, and the order went in 8 weeks ago. If doors arrive late, the fire inspection can't happen, and the wing can't open. We could pay for an expedite fee, find a second supplier, or just wait and hope. Their contract has a late-delivery penalty of 0.5% per week, which doesn't come close to our cost of a month's delay.\n\nAlso, the lift installer wants access in March. The lift is fine, just flagging.",
-        "why": "A long background hides the key risk; the penalty clause tempts a wrong \"transfer\" choice. Matters for r04, r05, r03, r07, r01.",
+        "why": "A long background hides the key risk; the penalty clause tempts a wrong \"transfer\" choice. Matters for r04, r05, r03, r07.",
         "rubric": [
           [
             4,
@@ -289,7 +289,7 @@
             "Treats the supplier delivery as a dependency and gives a fallback if the doors are not delivered, such as a second supplier."
           ],
           [
-            1,
+            4,
             "Points out that the contractual penalty of 0.5% a week does not offset the impact, so transferring to the supplier is not an adequate response by itself."
           ],
           [
@@ -302,7 +302,7 @@
         "n": 7,
         "title": "Quick sanity check of a small SaaS migration list",
         "section": "Probability × Impact Scoring",
-        "prompt": "Hi, I'm moving our CRM from an old on-prem system to a SaaS tool for a 40 person sales team. Cutover is 1 Feb. A colleague scribbled these, can you rate them and tell me which ones I should lose sleep over?\n\na) Data export from the old system might corrupt custom fields. Seems quite likely, maybe 3 in 4. It'd mean we have to rebuild fields by hand, maybe a week or two.\nb) SaaS vendor's SSO connector may not support our identity provider. Unlikely, 10-15% by my guess. If it's not supported we'd have to delay at least a month.\nc) Sales team might resist. Possible, maybe 40%. Mostly just grumbling, short extra training.\nd) Our IT contact, Lena, is the only person who knows the old system's quirks. She's on leave 15-30 Jan. Certain. We'd lose perhaps 3-4 days.",
+        "prompt": "Hi, I'm moving our CRM from an old on-prem system to a SaaS tool for a 40 person sales team. Cutover is 1 Feb. A colleague scribbled these, can you rate them and tell me which ones I should lose sleep over?\n\na) Data export from the old system might corrupt custom fields. Seems quite likely, maybe 3 in 4. It'd mean we have to rebuild fields by hand, maybe a week or two.\nb) SaaS vendor's SSO connector may not support our identity provider. Unlikely, 10-15% by my guess. If it's not supported we'd have to delay at least a month.\nc) Sales team might resist. Possible, maybe 40%. Mostly just grumbling, short extra training.\nd) Our IT contact, Lena, is the only person who knows the old system's quirks. She's on leave 15-30 Jan. Certain. We'd lose perhaps 3-4 days.\n\nAlso, tell me how often I should look at each one again.",
         "why": "Numbers given in varied forms test banding; (b) is low likelihood and high impact; (d) is certain and so is really an issue-like event. Matters for r03, r01, r04, r10.",
         "rubric": [
           [
@@ -340,7 +340,7 @@
           ],
           [
             6,
-            "Treats the identity provider delay as a materialised issue with Kofi as owner and 14 Nov as due date, and confirms both are recorded."
+            "Treats the identity provider delay as a materialised issue with Kofi as owner, notes that 14 Nov is the date for his recovery plan and not for the fix, and asks for a due date for the fix itself."
           ],
           [
             7,

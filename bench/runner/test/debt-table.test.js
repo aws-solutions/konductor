@@ -59,6 +59,30 @@ test('the plain run prints the past-due count and ids, and exits 1 only when a r
   assert.doesNotMatch(late.stdout, /^past due: /m, 'the per-row lines stay behind --past-due');
 });
 
+test('localDate: the date in the owner time zone can be a day behind the host UTC date', () => {
+  const { localDate } = require('../../scripts/debt-check.js');
+  const at = Date.parse('2026-12-07T04:30:00Z');
+  assert.equal(localDate(at, 'UTC'), '2026-12-07');
+  assert.equal(localDate(at, 'America/New_York'), '2026-12-06');
+  assert.throws(() => localDate(at, 'Not/AZone'), /time zone/i);
+});
+
+test('the run prints the past-due count on the host clock and on the owner clock, and exits on the host clock', () => {
+  const { spawnSync } = require('node:child_process');
+  const script = require.resolve('../../scripts/debt-check.js');
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  const open = parseRows(fs.readFileSync(DEBT_FILE, 'utf8')).filter((r) => r.cells.status !== 'closed').map((r) => r.cells.id);
+  const split = run('--today', '2999-01-01', '--owner-today', '2000-01-01', '--owner-tz', 'America/New_York');
+  assert.equal(split.status, 1, 'the exit code follows the host clock');
+  assert.match(split.stdout, new RegExp(`^${open.length} row\\(s\\) past due on 2999-01-01: `, 'm'));
+  assert.match(split.stdout, /^0 row\(s\) past due on the owner clock 2000-01-01 \(America\/New_York\)$/m);
+  const both = run('--today', '2000-01-01', '--owner-today', '2999-01-01');
+  assert.equal(both.status, 0);
+  assert.match(both.stdout, new RegExp(`^${open.length} row\\(s\\) past due on the owner clock 2999-01-01 \\(America/New_York\\): ${open.join(', ')}$`, 'm'));
+  const bad = run('--owner-tz', 'Not/AZone');
+  assert.equal(bad.status, 64, bad.stdout + bad.stderr);
+});
+
 test('bench/DEBT.md itself passes the format check', () => {
   const rows = parseRows(fs.readFileSync(DEBT_FILE, 'utf8'));
   assert.ok(rows.length > 100);

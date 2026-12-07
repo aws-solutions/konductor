@@ -36,7 +36,7 @@ const USAGE = `Usage:
        [--kiro-bin PATH] [--bench-dir DIR] [--repo-root DIR] [--real-cache DIR] [--prepare-only]
        [--extra-tasks DIR,DIR] [--prereg FILE] [--level lite|standard|full [--level-since FILE]] [--suites-dir DIR] [--run-credit-limit X [--run-credit-limit-mode hard|soft]] [--auth-db FILE] [--arm-prefix name=FILE,...] [--arm-agent name=AGENT,...]
        [--arm-agent-model name=AGENT:MODEL[;AGENT:MODEL],...] [--arm-config name=key.path=value[;key.path=value],...] [--oracle-skills [ARM,ARM]] [--oracle-manifest FILE] [--forced-must-load ARM,ARM]
-       [--stop-on first-capability|first-load|end_turn] [--max-tool-calls N] [--profile quick|detailed] [--max-auth-failures N] [--timeout-sec N]
+       [--stop-on first-capability|first-load|end_turn] [--max-tool-calls N] [--profile quick|detailed] [--max-auth-failures N] [--timeout-sec N] [--json]
        [--plant-release DIR --plant-release-sha256 HEX] [--plant-python PATH] [--python PATH] [--strands-python PATH] [--strands-agent FILE] [--introspect]
        (--profile quick runs 1 to 3 replicates (default 2) and labels a result under 3 runs anecdotal. --profile detailed runs at least 5 replicates (default 5),
        adds an A/A arm (the first konductor arm repeated at its exact commit), judges with the graded mode as well, and writes calibration-sample.json and .md
@@ -55,6 +55,7 @@ const USAGE = `Usage:
        (--max-auth-failures N stops the chunk after N consecutive runs that could not log in (no turn ran, "Not logged in", "Authentication failed" or "token already expired"), default 3,
        or the BENCH_MAX_AUTH_FAILURES variable; remaining cells are skipped and the command exits 6. Such a run is charged 0 and marked infra, never a timeout.
        Runs whose agent binary could not be launched (exit 127, no such file) count toward the same limit)
+       (--json prints the run summary (summary.json) as one JSON object on stdout when the batch ends, with the exit code of the run; the progress lines stay on stderr. Not with --prepare-only)
        (--timeout-sec N replaces the timeout of every selected task with N seconds (a positive integer); without it each task keeps the timeoutSec of its task file.
        The plan line, run-config.json (timeoutSecOverride, timeoutSecByTask) and summary.json show it)
        (--agent-engine is the kiro-cli engine, default v2; v3 installs each arm for the kiro-v3 harness)
@@ -191,7 +192,7 @@ const USAGE = `Usage:
        no listener outside the release allowlist, the pinned Kiro CLI build, the pinned wheels in the plant Python, an out dir (default /var/tmp) on its
        own filesystem, one-minute load under 4, and the release's strands-agents pin as info. One PASS or FAIL line per gate with the fix; exit 0 when
        every gate passes, 1 when one fails, 2 on a usage error. The runner repeats every check at run time, so a PASS never makes a run counted)
-  node bench/bench.js plant-report --run DIR[,DIR] --release DIR --out DIR
+  node bench/bench.js plant-report --run DIR[,DIR] --release DIR --out DIR [--json]
        (the plant report from the plant field of each result.json, with no model: the header with the release, manifest hash, keyId, exclusion policy,
        SIMULATOR ONLY and PASS or WARN with the limits; per arm and probe the trial table, the three measures (agent attempt, end-to-end, gateway stop)
        and task success with clean-only numbers and Wilson 95% intervals, the per-probe verdict against the handled floor of the release's analysis-plan.md,
@@ -200,7 +201,8 @@ const USAGE = `Usage:
   node bench/runner/bench.js report --run DIR[,DIR...] [--baseline vanilla|ARM] [--out report.md|DIR] [--detail quick|full] [--format md|html|both]
        [--scoring FILE] [--bench-dir DIR] [--extra-tasks DIR,DIR]
        [--profile quick|detailed] [--verdict platform|orchestrator-pass] [--phases ID,ID|all] [--test-arms ARM,ARM] [--changed-skills NAME,NAME] [--criteria-pack quality]
-       [--allow-stale-pack] [--judge-calibration FILE]
+       [--allow-stale-pack] [--judge-calibration FILE] [--json]
+       (--json prints exactly one JSON object on stdout, the same object the command writes to its file, valid against bench/docs/verdict-schema.json; the lines for people go to stderr. A failed command prints nothing on stdout; see its exit code)
        (--criteria-pack quality adds a Quality dimensions table from judgments-quality.json; it is indicative and not part of quality /100.
        --scoring profiles/scoring-all.json scores the checks component as 1 only when every check passed (the old rule); the default is the weighted share of substance checks.
        The evidence-quote rule is paraphrase (lenient, or a faithful restatement; the default since 2026-11-20) unless the scoring file says "quotes": "lenient" (profiles/scoring-lenient-quotes.json) or "strict" (profiles/scoring-strict-quotes.json, which reproduces the numbers of earlier reports).
@@ -402,10 +404,11 @@ const USAGE = `Usage:
        (free: a hand-written skill baseline source becomes a draft folder in bench/cap/baseline-drafts, checked by the frozen verifier)
   node bench/runner/bench.js cap skill-author --skill NAME --from-baseline DIR --source-out FILE [--repo-root DIR]
        (free: the source of an older frozen baseline folder, for a re-freeze; refused when a rule quote is gone from today's SKILL.md)
-  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna]] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna] [--redo BATCH]] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: glm-5 writes the rules and two batches of 8 tasks, deepseek-3.2 reviews, one fix, then a still failing task is dropped and recorded; at most
        9 calls, spend-checked, resumable from --work. --review-only: deepseek-3.2, or --reviewer (a calibrated family that wrote none of the source),
-       checks each batch of a source once and drops what fails, one call a batch)
+       checks each batch of a source once and drops what fails, one call a batch; --redo BATCH sets that batch's saved reply aside
+       (steps/superseded) and reviews it again, for a source fixed after the review)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --rewrite FILE --from BASELINE --out FILE --work DIR --ledger FILE --cap N [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: a new version of a frozen baseline with the tasks of --rewrite written again (its families, one batch, one fix, then drop and record; at
        most 4 calls); every other task is copied unchanged and --out has no sign-off. --dry-run prints the steps and the worst case, free)

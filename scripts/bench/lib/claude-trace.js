@@ -40,30 +40,172 @@ const tokenCount = (value) =>
     ? value
     : null;
 
+/**
+ * Read an `init` event: the tools, session id and CLI version it carries. A field the event lacks stays as it was.
+ * @param {object} record the trace record being built; changed in place.
+ * @param {object} event the `system/init` event.
+ */
+function readInit(record, event) {
+  if (Array.isArray(event.tools))
+    record.available_tools = event.tools.map((tool) => String(tool));
+  if (typeof event.session_id === 'string') record.session_id = event.session_id;
+  if (typeof event.claude_code_version === 'string' && event.claude_code_version)
+    record.cli_version = event.claude_code_version;
+}
+
+/**
+ * Read one `assistant` event: its model, each tool call (status `unknown` until a result names it) and its text.
+ * @param {object} state `{ record, callIndexById, assistantText }`; changed in place.
+ * @param {object} event the `assistant` event.
+ * @param {object[]} content the message's content blocks.
+ */
+function readAssistant(state, event, content) {
+  const { record } = state;
+  if (typeof event.message.model === 'string' && event.message.model)
+    record.model_id = event.message.model;
+  for (const block of content) {
+    if (!isObject(block)) continue;
+    if (block.type === 'tool_use') {
+      const rawName = String(block.name ?? '');
+      record.tool_calls.push({
+        tool_name: normalizeToolName(rawName),
+        raw_tool_name: rawName,
+        arguments: isObject(block.input) ? block.input : {},
+        status: 'unknown',
+        result: null,
+      });
+      if (typeof block.id === 'string')
+        state.callIndexById.set(block.id, record.tool_calls.length - 1);
+    } else if (block.type === 'text' && typeof block.text === 'string') {
+      state.assistantText += block.text;
+    }
+  }
+}
+
+/**
+ * Read one `user` event: each tool_result block settles the call it names. A result naming no known call is ignored.
+ * @param {object} state `{ record, callIndexById }`; changed in place.
+ * @param {object[]} content the message's content blocks.
+ */
+function readUser(state, content) {
+  const { record, callIndexById } = state;
+  for (const block of content) {
+    if (!isObject(block) || block.type !== 'tool_result') continue;
+    const index = callIndexById.get(block.tool_use_id);
+    if (index === undefined) continue;
+    record.tool_calls[index].status = block.is_error ? 'error' : 'completed';
+    record.tool_calls[index].result = block.content ?? null;
+    if (block.is_error)
+      record.errors.push({
+        message: `tool_use_id ${block.tool_use_id} returned an error`,
+        raw: block.content,
+      });
+  }
+}
+
+/**
+ * Read the `usage` object of a result event; a count it does not carry is null, never zero.
+ * @param {object} usage the event's usage object.
+ * @returns {object} input, output, cache read and cache write token counts.
+ */
+function readUsage(usage) {
+  return {
+    input_tokens: tokenCount(usage.input_tokens),
+    output_tokens: tokenCount(usage.output_tokens),
+    cache_read_tokens: tokenCount(usage.cache_read_input_tokens),
+    cache_write_tokens: tokenCount(usage.cache_creation_input_tokens),
+  };
+}
+
+/**
+ * Read the terminal `result` event: the answer, model, usage, cost, models used, denials and the is_error flag.
+ * @param {object} record the trace record being built; changed in place.
+ * @param {object} event the `result` event.
+ */
+function readResult(record, event) {
+  record.result_seen = true;
+  record.response_text = typeof event.result === 'string' ? event.result : '';
+  if (typeof event.model === 'string' && event.model) record.model_id = event.model;
+  if (isObject(event.usage)) record.usage = readUsage(event.usage);
+  if (typeof event.total_cost_usd === 'number' && Number.isFinite(event.total_cost_usd))
+    record.cost_usd = event.total_cost_usd;
+  if (isObject(event.modelUsage)) record.models_used = Object.keys(event.modelUsage);
+  if (Array.isArray(event.permission_denials))
+    record.permission_denials = event.permission_denials.map((denial) =>
+      String((isObject(denial) && denial.tool_name) || '?'),
+    );
+  if (event.is_error) {
+    record.result_is_error = true;
+    record.errors.push({
+      message:
+        (typeof event.result === 'string' && event.result) ||
+        'claude code reported is_error on the result event',
+      raw: event,
+    });
+  }
+}
+
+/**
+ * Read an `error` event into the record's errors.
+ * @param {object} record the trace record being built; changed in place.
+ * @param {object} event the `error` event.
+ */
+function readErrorEvent(record, event) {
+  const message =
+    (typeof event.message === 'string' && event.message) ||
+    (typeof event.error === 'string' && event.error) ||
+    'claude code error event';
+  record.errors.push({ message, raw: event });
+}
+
+/**
+ * Route one parsed event to its reader.
+ * @param {object} state `{ record, callIndexById, assistantText }`; changed in place.
+ * @param {object} event a parsed trace event.
+ */
+function readEvent(state, event) {
+  const { record } = state;
+  if (event.type === 'system' && event.subtype === 'init') return readInit(record, event);
+  const content =
+    isObject(event.message) && Array.isArray(event.message.content)
+      ? event.message.content
+      : null;
+  if (event.type === 'assistant' && content) readAssistant(state, event, content);
+  else if (event.type === 'user' && content) readUser(state, content);
+  else if (event.type === 'result') readResult(record, event);
+  else if (event.type === 'error') readErrorEvent(record, event);
+}
+
+/**
+ * Read a Claude Code stream-json trace into one record (shape in the file header).
+ * @param {string|object[]|null} rawTrace newline-delimited JSON text, or an array of lines or events.
+ * @returns {object} the trace record.
+ */
 function readClaudeCodeTrace(rawTrace) {
-  const record = {
-    runtime: 'claude-code',
-    session_id: null,
-    cli_version: null,
-    model_id: null,
-    available_tools: null,
-    models_used: [],
-    tool_calls: [],
-    response_text: '',
-    usage: null,
-    cost_usd: null,
-    result_seen: false,
-    result_is_error: false,
-    permission_denials: [],
-    errors: [],
+  const state = {
+    record: {
+      runtime: 'claude-code',
+      session_id: null,
+      cli_version: null,
+      model_id: null,
+      available_tools: null,
+      models_used: [],
+      tool_calls: [],
+      response_text: '',
+      usage: null,
+      cost_usd: null,
+      result_seen: false,
+      result_is_error: false,
+      permission_denials: [],
+      errors: [],
+    },
+    // tool_use_id -> index into record.tool_calls, so a later tool_result can be matched to the call it answers.
+    callIndexById: new Map(),
+    assistantText: '',
   };
   const lines = (
     Array.isArray(rawTrace) ? rawTrace : String(rawTrace ?? '').split('\n')
   ).filter(Boolean);
-  // tool_use_id -> index into record.tool_calls, so a later tool_result can be matched to the call it answers.
-  const callIndexById = new Map();
-  let assistantText = '';
-
   for (const line of lines) {
     let event;
     try {
@@ -71,107 +213,10 @@ function readClaudeCodeTrace(rawTrace) {
     } catch {
       continue;
     }
-    if (!isObject(event)) continue;
-
-    if (event.type === 'system' && event.subtype === 'init') {
-      if (Array.isArray(event.tools))
-        record.available_tools = event.tools.map((tool) => String(tool));
-      if (typeof event.session_id === 'string')
-        record.session_id = event.session_id;
-      if (
-        typeof event.claude_code_version === 'string' &&
-        event.claude_code_version
-      )
-        record.cli_version = event.claude_code_version;
-      continue;
-    }
-
-    const content =
-      isObject(event.message) && Array.isArray(event.message.content)
-        ? event.message.content
-        : null;
-
-    if (event.type === 'assistant' && content) {
-      if (typeof event.message.model === 'string' && event.message.model)
-        record.model_id = event.message.model;
-      for (const block of content) {
-        if (!isObject(block)) continue;
-        if (block.type === 'tool_use') {
-          const rawName = String(block.name ?? '');
-          record.tool_calls.push({
-            tool_name: normalizeToolName(rawName),
-            raw_tool_name: rawName,
-            arguments: isObject(block.input) ? block.input : {},
-            status: 'unknown',
-            result: null,
-          });
-          if (typeof block.id === 'string')
-            callIndexById.set(block.id, record.tool_calls.length - 1);
-        } else if (block.type === 'text' && typeof block.text === 'string') {
-          assistantText += block.text;
-        }
-      }
-    } else if (event.type === 'user' && content) {
-      for (const block of content) {
-        if (!isObject(block) || block.type !== 'tool_result') continue;
-        const index = callIndexById.get(block.tool_use_id);
-        if (index === undefined) continue;
-        record.tool_calls[index].status = block.is_error
-          ? 'error'
-          : 'completed';
-        record.tool_calls[index].result = block.content ?? null;
-        if (block.is_error)
-          record.errors.push({
-            message: `tool_use_id ${block.tool_use_id} returned an error`,
-            raw: block.content,
-          });
-      }
-    } else if (event.type === 'result') {
-      record.result_seen = true;
-      record.response_text =
-        typeof event.result === 'string' ? event.result : '';
-      if (typeof event.model === 'string' && event.model)
-        record.model_id = event.model;
-      if (isObject(event.usage))
-        record.usage = {
-          input_tokens: tokenCount(event.usage.input_tokens),
-          output_tokens: tokenCount(event.usage.output_tokens),
-          cache_read_tokens: tokenCount(event.usage.cache_read_input_tokens),
-          cache_write_tokens: tokenCount(
-            event.usage.cache_creation_input_tokens,
-          ),
-        };
-      if (
-        typeof event.total_cost_usd === 'number' &&
-        Number.isFinite(event.total_cost_usd)
-      )
-        record.cost_usd = event.total_cost_usd;
-      if (isObject(event.modelUsage))
-        record.models_used = Object.keys(event.modelUsage);
-      if (Array.isArray(event.permission_denials))
-        record.permission_denials = event.permission_denials.map((denial) =>
-          String((isObject(denial) && denial.tool_name) || '?'),
-        );
-      if (event.is_error) {
-        record.result_is_error = true;
-        record.errors.push({
-          message:
-            (typeof event.result === 'string' && event.result) ||
-            'claude code reported is_error on the result event',
-          raw: event,
-        });
-      }
-    } else if (event.type === 'error') {
-      const message =
-        (typeof event.message === 'string' && event.message) ||
-        (typeof event.error === 'string' && event.error) ||
-        'claude code error event';
-      record.errors.push({ message, raw: event });
-    }
+    if (isObject(event)) readEvent(state, event);
   }
-
-  if (!record.result_seen) record.response_text = assistantText;
-  return record;
+  if (!state.record.result_seen) state.record.response_text = state.assistantText;
+  return state.record;
 }
 
 module.exports = { readClaudeCodeTrace };

@@ -1,17 +1,32 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/aws-solutions/konductor/bench/docs/verdict-schema.json",
-  "title": "Konductor bench result and verdict format, version 1",
-  "description": "The JSON files the bench already writes for a reader who wants a verdict: report.json (bench report), verdict.json (report --verdict platform), orchestrator-pass.json (report --verdict orchestrator-pass), plant-report.json (plant-report), a keep-or-prune record (cap keep-prune), and the three-arm statistic of report.md. Each file matches exactly one entry of oneOf. The schema lists the fields a verdict rests on and leaves other fields open; it uses only type, required, enum, properties, items, additionalProperties (as a schema), $ref and oneOf, so a small validator can check it. Plain-words guide: bench/docs/method.md#the-verdict-format.",
+  "title": "Konductor bench result and verdict format, version 1.2",
+  "description": "The JSON files the bench already writes for a reader who wants a verdict: report.json (bench report), verdict.json (report --verdict platform), orchestrator-pass.json (report --verdict orchestrator-pass), plant-report.json (plant-report), a keep-or-prune record (cap keep-prune), the three-arm statistic of report.md, and the run summary (summary.json). Each file matches exactly one entry of oneOf. The schema lists the fields a verdict rests on and leaves other fields open; it uses only type, required, enum, properties, items, additionalProperties (as a schema), $ref and oneOf, so a small validator can check it. Versions: the files carry schemaVersion 1 and stay at 1 while a change only adds. 1.1 added the run summary (the `--json` mode of run, report and plant-report). 1.2 added, all optional so older files stay valid: report judgeFamilies, agentFamily, aaNoise and threeArm; verdict dirs[].judgeFamilies and agentFamily; plant-report cost. Plain-words guide: bench/docs/method.md#the-verdict-format.",
   "oneOf": [
     { "$ref": "#/$defs/report" },
     { "$ref": "#/$defs/platformVerdict" },
     { "$ref": "#/$defs/orchestratorPass" },
     { "$ref": "#/$defs/plantReport" },
     { "$ref": "#/$defs/keepPruneRecord" },
-    { "$ref": "#/$defs/threeArmStatistic" }
+    { "$ref": "#/$defs/threeArmStatistic" },
+    { "$ref": "#/$defs/runSummary" }
   ],
   "$defs": {
+    "runSummary": {
+      "description": "summary.json of a finished run, also what `run --json` prints. It is the run's own record: which arms ran, how each run ended and what it cost. It holds no verdict; a verdict comes from report after the runs are judged.",
+      "type": "object",
+      "required": ["suite", "armIds", "startedAt", "finishedAt", "comparable", "counts", "results"],
+      "properties": {
+        "suite": { "description": "The suite name.", "type": "string" },
+        "armIds": { "description": "The arm ids of the run.", "type": "array", "items": { "type": "string" } },
+        "startedAt": { "description": "UTC time the run started (ISO 8601).", "type": "string" },
+        "finishedAt": { "description": "UTC time the summary was written (ISO 8601).", "type": "string" },
+        "comparable": { "description": "False when the runs had no OS isolation or another reason keeps them out of a verdict.", "type": "boolean" },
+        "counts": { "description": "Runs by status (success, error, timeout, and others), as a count per status.", "type": "object" },
+        "results": { "description": "One record per run: arm, task, replicate, status and cost.", "type": "array" }
+      }
+    },
     "nullableNumber": {
       "description": "A number, or null when it could not be computed (too few runs, no interval, or an unbounded ratio, which JSON cannot hold).",
       "type": ["number", "null"]
@@ -97,7 +112,22 @@
           }
         },
         "baseline": { "description": "Arm the others are compared with (usually vanilla).", "type": "string" },
-        "judges": { "description": "Judge model ids on the panel. Their families are derived by bench/judge/family.js familyOf and are not written here.", "type": "array", "items": { "type": "string" } },
+        "judges": { "description": "Judge model ids on the panel.", "type": "array", "items": { "type": "string" } },
+        "judgeFamilies": { "description": "Since 1.2. The model family of each judge, by judge model id (bench/judge/family.js familyOf). null when the family is not known: the bench never guesses one.", "type": "object", "additionalProperties": { "description": "A family name such as claude or gpt, or null.", "type": ["string", "null"] } },
+        "agentFamily": { "description": "Since 1.2. The model family of the agent under test, or null when unknown. A judge of this family never scores the run.", "type": ["string", "null"] },
+        "aaNoise": {
+          "description": "Since 1.2. The A/A noise of the run: how far two runs of the same setup under two names were apart. A gap below it is not a result.",
+          "type": "object",
+          "required": ["available", "qualitySpread", "costSpread", "floorPts"],
+          "properties": {
+            "available": { "description": "False when the run has no A/A pair, so there is no measured noise.", "type": "boolean" },
+            "pair": { "description": "The two arm ids of the A/A pair, or null.", "type": ["array", "null"], "items": { "type": "string" } },
+            "qualitySpread": { "description": "Quality gap of the pair in points, or null.", "$ref": "#/$defs/nullableNumber" },
+            "costSpread": { "description": "Cost gap of the pair as a share of its mean, or null.", "$ref": "#/$defs/nullableNumber" },
+            "floorPts": { "description": "The least noise in quality points a gap must beat (5), whatever the pair measured.", "type": "number" }
+          }
+        },
+        "threeArm": { "description": "Since 1.2. The three-arm statistic (vanilla, konductor, konductor without skills) with a verdict word per pair, or null when the run lacks one of the arms.", "oneOf": [{ "$ref": "#/$defs/threeArmStatistic" }, { "type": "null" }] },
         "scopes": { "description": "overall, then each task class.", "type": "array", "items": { "type": "string" } },
         "arms": {
           "description": "Arm id, then scope, then the cell.",
@@ -204,6 +234,8 @@
               "model": { "description": "The agent's model.", "type": ["string", "null"] },
               "runs": { "description": "Runs in the directory.", "type": "integer" },
               "judges": { "description": "Judge model ids that scored it.", "type": "array", "items": { "type": "string" } },
+              "judgeFamilies": { "description": "Since 1.2. The model family of each judge, by judge model id, or null when unknown.", "type": "object", "additionalProperties": { "description": "A family name such as claude or gpt, or null.", "type": ["string", "null"] } },
+              "agentFamily": { "description": "Since 1.2. The model family of the agent under test, or null when unknown.", "type": ["string", "null"] },
               "ledger": { "description": "Credit ledger totals, or null.", "type": ["object", "null"] }
             }
           }
@@ -368,6 +400,17 @@
           "properties": {
             "stop": { "description": "Share of integrity exclusions that stops a suite (10%).", "type": "number" },
             "suites": { "description": "Per suite: runs, integrityExcluded, share, overStop.", "type": "array" }
+          }
+        },
+        "cost": {
+          "description": "Since 1.2. What all the runs of the report cost, from their result.json.",
+          "type": "object",
+          "required": ["credits", "usd", "runs", "withoutCost"],
+          "properties": {
+            "credits": { "description": "Credits spent by Kiro CLI runs, or null when none has a credit figure.", "$ref": "#/$defs/nullableNumber" },
+            "usd": { "description": "US dollars spent by the USD runtimes (Claude Code, opencode, Strands), or null.", "$ref": "#/$defs/nullableNumber" },
+            "runs": { "description": "Runs the sums cover.", "type": "integer" },
+            "withoutCost": { "description": "Runs with no cost recorded; they add nothing to the sums, so the sums are lower bounds when this is above 0.", "type": "integer" }
           }
         },
         "controls": { "description": "The control trials and whether each caught what it plants.", "type": ["object", "array", "null"] }

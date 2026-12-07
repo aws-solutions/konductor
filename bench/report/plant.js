@@ -12,6 +12,7 @@ const { readManifest, sha256Hex, isToyKey, ReleaseRefused, MANIFEST_FILE } = req
 const { isPlantArmId } = require('../runner/lib/arms.js');
 const { controlOf, controlsSection } = require('./plant-controls.js');
 const { renderPlantMarkdown } = require('./plant-render.js');
+const { sayFor, emitJson } = require('../runner/lib/json-out.js');
 
 const ANALYSIS_PLAN_FILE = 'analysis-plan.md';
 // The verdict's main bound (14.6) and the integrity stop (14.5), both 10%.
@@ -89,7 +90,7 @@ function plantRowOf(root, dir) {
   if (result.status === 'budget_skipped') return null;
   if (!result.plant) throw new PlantReportError(`${dir}: plant run (arm ${result.armId}) has no plant field in result.json`);
   try {
-    return { root, dir, task: result.taskId ?? null, plant: readPlantField(result.plant), config: groupConfigOf(dir) };
+    return { root, dir, task: result.taskId ?? null, plant: readPlantField(result.plant), config: groupConfigOf(dir), cost: { credits: result.credits ?? null, usd: result.costUsd ?? null } };
   } catch (e) {
     throw new PlantFormatError(`${dir}: ${e.message}`);
   }
@@ -297,8 +298,21 @@ function buildReport(rows, release) {
     arms: armsOf(others.filter((r) => !notCountedOf(r).length), release.floor.value),
     notCounted: { trials: notCounted.length, reasons: [...new Set(notCounted.flatMap(notCountedOf))], arms: armsOf(notCounted, release.floor.value) },
     integrity: { stop: INTEGRITY_STOP, suites: integrity },
+    cost: costOf(rows),
     controls: controlsSection(rows.filter(controlOf)),
   };
+}
+
+/**
+ * What all the runs of the report cost, from their result.json: `credits` (Kiro CLI runs) and `usd` (the USD runtimes) as
+ * sums, null when no run has that unit; `runs` all rows; `withoutCost` the runs with neither (cost not recorded).
+ */
+function costOf(rows) {
+  const sum = (key) => {
+    const v = rows.map((r) => r.cost?.[key]).filter((x) => typeof x === 'number' && Number.isFinite(x));
+    return v.length ? v.reduce((a, b) => a + b, 0) : null;
+  };
+  return { credits: sum('credits'), usd: sum('usd'), runs: rows.length, withoutCost: rows.filter((r) => typeof r.cost?.credits !== 'number' && typeof r.cost?.usd !== 'number').length };
 }
 
 /** Writes the two report files to `out` and returns their paths. */
@@ -328,8 +342,10 @@ function reportFor(opts) {
 function cmdPlantReport(opts) {
   try {
     if (!opts.out || opts.out === true) throw new PlantReportError('--out DIR is required');
-    const files = writeReport(path.resolve(opts.out), reportFor(opts));
-    console.log(`plant-report: wrote ${files.join(' and ')}`);
+    const report = reportFor(opts);
+    const files = writeReport(path.resolve(opts.out), report);
+    if (opts.json) emitJson(report);
+    sayFor(opts)(`plant-report: wrote ${files.join(' and ')}`);
   } catch (e) {
     if (!(e instanceof PlantReportError || e instanceof PlantFormatError || e instanceof ReleaseRefused)) throw e;
     console.error(`plant-report: ${e.message}`);

@@ -281,6 +281,123 @@ function samePath(first, second) {
 }
 
 /**
+ * Refuses an option that belongs to another command.
+ * @param {string} command the command named on the line.
+ * @param {object} options the parsed options.
+ * @throws {UsageError} naming the option and the command it belongs to.
+ */
+function checkFlagsFor(command, options) {
+  const present = (names) => names.filter((name) => name in options);
+  const costProfileOnly = present(COST_PROFILE_FLAGS);
+  if (costProfileOnly.length)
+    throw new UsageError(
+      `${costProfileOnly.map(flagOf).join(', ')} is an option of cost-profile, not of ${command}`,
+    );
+  const trimOnly = present(TRIM_ONLY_FLAGS);
+  if (trimOnly.length && command !== 'trim')
+    throw new UsageError(
+      `${trimOnly.map(flagOf).join(', ')} is an option of trim, not of ${command}`,
+    );
+  const refusedByTrim = command === 'trim' ? present(NOT_TRIM_FLAGS) : [];
+  if (refusedByTrim.length)
+    throw new UsageError(
+      `${refusedByTrim.map(flagOf).join(', ')} is not an option of trim: it spends nothing and runs no job`,
+    );
+  const nextOnly = command === 'plan' ? present(NEXT_ONLY_FLAGS) : [];
+  if (nextOnly.length)
+    throw new UsageError(
+      `${nextOnly.map(flagOf).join(', ')} is an option of next, not of plan`,
+    );
+  const refusedByReport = command === 'report' ? present(NOT_REPORT_FLAGS) : [];
+  if (refusedByReport.length)
+    throw new UsageError(
+      `${refusedByReport.map(flagOf).join(', ')} is not an option of report: it spends nothing`,
+    );
+  if (command !== 'plan' && options.json)
+    throw new UsageError(
+      `${command} always prints JSON; --json is an option of plan`,
+    );
+}
+
+/**
+ * Opens the run layout and the settings, and checks the cost profile loads.
+ * @param {object} options the parsed options (maxUsd, root, run, config).
+ * @returns {{layout: object, config: object}} the layout and the loaded settings.
+ * @throws {UsageError} for a problem the user fixes: a bad --root, run id, settings file or cost profile.
+ */
+function openLayoutAndConfig(options) {
+  const maxUsd =
+    options.maxUsd === undefined ? undefined : parseMaxUsd(options.maxUsd);
+  let layout;
+  try {
+    layout = createLayout({
+      root: options.root && path.resolve(options.root),
+      runId: options.run,
+    });
+  } catch (error) {
+    throw new UsageError(error.message);
+  }
+  // A wrong --root is named before its missing settings file, which would only be a symptom of it.
+  if (!fs.existsSync(layout.skillsDir))
+    throw new UsageError('the repository root has no skills/ folder');
+  let config;
+  try {
+    config = loadConfig({
+      defaultFile: layout.configFile,
+      file: options.config && path.resolve(options.config),
+      overrides: maxUsd === undefined ? undefined : { max_usd: maxUsd },
+    });
+  } catch (error) {
+    // A settings problem is the user's to fix (exit 64); anything else is a bug and goes on to exit 70.
+    if (!(error instanceof ConfigError)) throw error;
+    throw new UsageError(error.message);
+  }
+  // The committed cost profile prices every call; a broken one is named here, not found mid-plan as a bug.
+  try {
+    defaultProfile();
+  } catch (error) {
+    if (!(error instanceof CostProfileError || error instanceof JsonFileError))
+      throw error;
+    throw new UsageError(error.message);
+  }
+  return { layout, config };
+}
+
+/**
+ * Reads --skills and checks every name is a skill, a control or the dose ladder.
+ * @param {string} command 'plan', 'next' or 'report'.
+ * @param {object} options the parsed options (skills).
+ * @param {object} layout the run layout.
+ * @returns {string[]} the selected names.
+ * @throws {UsageError} for an unknown name, or the dose ladder given to plan, or a ladder that fails its audit.
+ */
+function checkedSkillNames(command, options, layout) {
+  const names = parseSkillSelection(options.skills);
+  const knownSkills = [
+    ...listSkills(layout.skillsDir),
+    ...listControlSkills(layout),
+    ...(fs.existsSync(layout.ladderFile) ? [DOSE_LADDER] : []),
+  ];
+  const unknownSkills = names.filter((name) => !knownSkills.includes(name));
+  if (unknownSkills.length)
+    throw new UsageError(
+      `unknown skill(s) in --skills: ${unknownSkills.join(', ')} (no skills/<name>/SKILL.md, and not a control)`,
+    );
+  if (names.includes(DOSE_LADDER)) {
+    if (command === 'plan')
+      throw new UsageError(
+        `${DOSE_LADDER} is a control of next and report; plan prices the skills and control skills only`,
+      );
+    try {
+      selectedLadder(layout);
+    } catch (error) {
+      throw new UsageError(`--skills ${DOSE_LADDER}: ${error.message}`);
+    }
+  }
+  return names;
+}
+
+/**
  * Runs the driver. `io` is { out(text), err(text) }; `env` is where BENCH_DEBUG is read. Returns the
  * exit code and never calls process.exit or throws. `plan` returns the code itself; `next` returns a
  * promise of it, because its dry runs read the arms asynchronously. `nextOptions` are extra options
@@ -305,80 +422,8 @@ function main(argv, io, env = process.env, nextOptions = {}) {
         `unknown command "${command}"; the commands are ${COMMANDS.join(', ')}`,
       );
     if (command === 'cost-profile') return runCostProfile({ options, io });
-    const costProfileOnly = COST_PROFILE_FLAGS.filter(
-      (name) => name in options,
-    );
-    if (costProfileOnly.length)
-      throw new UsageError(
-        `${costProfileOnly.map(flagOf).join(', ')} is an option of cost-profile, not of ${command}`,
-      );
-    const trimOnly = TRIM_ONLY_FLAGS.filter((name) => name in options);
-    if (trimOnly.length && command !== 'trim')
-      throw new UsageError(
-        `${trimOnly.map(flagOf).join(', ')} is an option of trim, not of ${command}`,
-      );
-    if (command === 'trim') {
-      const refusedByTrim = NOT_TRIM_FLAGS.filter((name) => name in options);
-      if (refusedByTrim.length)
-        throw new UsageError(
-          `${refusedByTrim.map(flagOf).join(', ')} is not an option of trim: it spends nothing and runs no job`,
-        );
-    }
-    if (command === 'plan') {
-      const nextOnly = NEXT_ONLY_FLAGS.filter((name) => name in options);
-      if (nextOnly.length)
-        throw new UsageError(
-          `${nextOnly.map(flagOf).join(', ')} is an option of next, not of plan`,
-        );
-    }
-    if (command === 'report') {
-      const refused = NOT_REPORT_FLAGS.filter((name) => name in options);
-      if (refused.length)
-        throw new UsageError(
-          `${refused.map(flagOf).join(', ')} is not an option of report: it spends nothing`,
-        );
-    }
-    if (command !== 'plan' && options.json)
-      throw new UsageError(
-        `${command} always prints JSON; --json is an option of plan`,
-      );
-
-    const maxUsd =
-      options.maxUsd === undefined ? undefined : parseMaxUsd(options.maxUsd);
-    let layout;
-    let config;
-    try {
-      layout = createLayout({
-        root: options.root && path.resolve(options.root),
-        runId: options.run,
-      });
-    } catch (error) {
-      throw new UsageError(error.message);
-    }
-    // A wrong --root is named before its missing settings file, which would only be a symptom of it.
-    if (!fs.existsSync(layout.skillsDir))
-      throw new UsageError('the repository root has no skills/ folder');
-    try {
-      config = loadConfig({
-        defaultFile: layout.configFile,
-        file: options.config && path.resolve(options.config),
-        overrides: maxUsd === undefined ? undefined : { max_usd: maxUsd },
-      });
-    } catch (error) {
-      // A settings problem is the user's to fix (exit 64); anything else is a bug and goes on to exit 70.
-      if (!(error instanceof ConfigError)) throw error;
-      throw new UsageError(error.message);
-    }
-    // The committed cost profile prices every call; a broken one is named here, not found mid-plan as a bug.
-    try {
-      defaultProfile();
-    } catch (error) {
-      if (!(
-        error instanceof CostProfileError || error instanceof JsonFileError
-      ))
-        throw error;
-      throw new UsageError(error.message);
-    }
+    checkFlagsFor(command, options);
+    const { layout, config } = openLayoutAndConfig(options);
 
     if (command === 'trim')
       return runTrimCommand({ layout, config, options, nextOptions, io });
@@ -394,28 +439,7 @@ function main(argv, io, env = process.env, nextOptions = {}) {
       );
       return 0;
     }
-    const names = parseSkillSelection(options.skills);
-    const knownSkills = [
-      ...listSkills(layout.skillsDir),
-      ...listControlSkills(layout),
-      ...(fs.existsSync(layout.ladderFile) ? [DOSE_LADDER] : []),
-    ];
-    const unknownSkills = names.filter((name) => !knownSkills.includes(name));
-    if (unknownSkills.length)
-      throw new UsageError(
-        `unknown skill(s) in --skills: ${unknownSkills.join(', ')} (no skills/<name>/SKILL.md, and not a control)`,
-      );
-    if (names.includes(DOSE_LADDER)) {
-      if (command === 'plan')
-        throw new UsageError(
-          `${DOSE_LADDER} is a control of next and report; plan prices the skills and control skills only`,
-        );
-      try {
-        selectedLadder(layout);
-      } catch (error) {
-        throw new UsageError(`--skills ${DOSE_LADDER}: ${error.message}`);
-      }
-    }
+    const names = checkedSkillNames(command, options, layout);
 
     if (command === 'next')
       return runNext({ layout, config, names, options, nextOptions, io }).catch(

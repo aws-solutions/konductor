@@ -171,3 +171,11 @@ measured E2E-KEY
 own E2E-KEY e2e-key
 E2E-KEY W1 write gpt-5.6-luna - e2e-coffee-shop
 E2E-KEY R1 recheck deepseek-3.2 W1 e2e-coffee-shop
+
+# D-405 (owner 2026-12-07, cap 30): the non-Claude recheck of t2-dr-doc-ready-for-review-v3 (author gpt-5.6-luna, editor
+# Claude, so Ergo, as D-374 did). One call, counted at the 15 floor; cap 30 leaves room for one rerun after a no-answer call.
+# Owner: bash debt-paid/run.sh D-405 --plan, then --go --cap 30. Its own checkout: worktrees/d405-recheck.
+cap D-405 30
+measured D-405
+own D-405 d405-recheck
+D-405 R1 recheck amazon-ergo - t2-dr-doc-ready-for-review-v3

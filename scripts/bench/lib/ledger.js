@@ -453,6 +453,194 @@ async function withLock(
 }
 
 /**
+ * Appends one row to the ledger file. A last line cut short (a crash or a full disk) would be glued to this row and
+ * turn two rows into one corrupt line in the middle of the file, so it is ended first and marked, in the same write;
+ * the reader skips a fragment marked so.
+ * @param {object} env the ledger's settings: { file, runId, now }.
+ * @param {object} row the row fields; `ts` and `run` are added.
+ */
+function appendRow({ file, runId, now }, row) {
+  const ts = new Date(now()).toISOString();
+  const fragmentEnd = endsMidLine(file)
+    ? `\n${JSON.stringify({ type: TORN_ROW_TYPE, ts })}\n`
+    : '';
+  fs.appendFileSync(
+    file,
+    `${fragmentEnd}${JSON.stringify({ ts, run: runId, ...row })}\n`,
+    { mode: 0o600 },
+  );
+}
+
+/**
+ * The limit (max_usd, then total_cap_usd) that the ledger is past now, or null. Used after a call that cost more
+ * than its reservation. It only reports: the row is already written, and a settle that threw here would hide the
+ * call's own result. A ledger that cannot be read gives null; the next reserve reads it again and fails closed.
+ * @param {object} env the ledger's settings: { file, limits, runId, now }.
+ * @returns {string|null} the limit name or null.
+ */
+function limitPassedNow({ file, limits, runId, now }) {
+  try {
+    const ledgerState = readLedger(file, { now });
+    const runTotals = ledgerState.runs.get(runId) || { spent: 0, reserved: 0 };
+    return (
+      checkLimits(limits, {
+        runUsd: runTotals.spent + runTotals.reserved,
+        totalUsd: ledgerState.total + ledgerState.reserved,
+        callUsd: 0,
+      })?.limit ?? null
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Under the lock: checks the limits and writes the reservation row as one step. When the lock was broken as stale
+ * while this holder was paused, another job may have checked the limits without seeing this reservation: the
+ * reservation is then taken back and refused.
+ * @param {object} env the ledger's settings: { file, limits, runId, now, lockFile }.
+ * @param {object} reservation { id, shortLabel, callUsd, ttlMs, callFields }.
+ * @param {function} holdsLock () => boolean, true while this holder still owns the lock.
+ * @throws {SpendStopError} when a limit or the lock refuses.
+ */
+function writeReservation(env, { id, shortLabel, callUsd, ttlMs, callFields }, holdsLock) {
+  const { file, limits, runId, now, lockFile } = env;
+  const ledgerState = readLedger(file, { now });
+  const runTotals = ledgerState.runs.get(runId) || { spent: 0, reserved: 0 };
+  const limitHit = checkLimits(limits, {
+    runUsd: runTotals.spent + runTotals.reserved,
+    totalUsd: ledgerState.total + ledgerState.reserved,
+    callUsd,
+  });
+  if (limitHit) {
+    const [projected, limit] = formatUsdPair(limitHit.projected_usd, limitHit.limit_usd);
+    throw new SpendStopError(
+      `${shortLabel || 'call'} would take ${limitHit.limit === 'max_usd' ? 'this run' : 'the ledger'} to ${projected}, above ${limitHit.limit} ${limit} (${formatUsd(ledgerState.total)} spent, ${formatUsd(ledgerState.reserved)} reserved)`,
+      limitHit.limit,
+    );
+  }
+  appendRow(env, {
+    type: 'reserve',
+    id,
+    label: shortLabel,
+    usd: callUsd,
+    expires: new Date(now() + ttlMs).toISOString(),
+    ...callFields,
+  });
+  if (!holdsLock()) {
+    appendRow(env, {
+      type: 'settle',
+      id,
+      label: shortLabel,
+      usd: 0,
+      status: 'cancelled',
+      ...callFields,
+    });
+    throw new SpendStopError(
+      `the ledger lock ${lockFile} was taken over while ${shortLabel || 'the call'} was being reserved; the reservation was cancelled and no paid call was started`,
+      'lock',
+    );
+  }
+}
+
+/**
+ * The handle of a reservation that is written: `settle` and `cancel` close it once.
+ * @param {object} env the ledger's settings: { file, limits, runId, now }.
+ * @param {object} reservation { id, shortLabel, callUsd, meanUsd, cliReportsLow, kind, callFields }.
+ * @returns {object} { id, usd, meanUsd, cliReportsLow, ...callFields, settle, cancel }.
+ */
+function reservationHandle(env, { id, shortLabel, callUsd, meanUsd, cliReportsLow, kind, callFields }) {
+  let isClosed = false;
+  // Set when settle() is called. settle() runs only after the model call, so from then on the call may have cost
+  // money and only a settle can close the reservation.
+  let settleTried = false;
+  // Settling takes no lock: one short line appended in a single write. A reservation is settled once.
+  // The reservation is closed only once the row is written: a write that fails leaves it open, so the caller's
+  // cleanup can retry the settle instead of hitting "already settled" and losing the real error. A cancel is
+  // refused once a settle has been tried: it would book a paid call at 0. The open reservation then stays, and
+  // readLedger counts it at its reservation once it expires.
+  const settleWith = (amount, extraFields) => {
+    if (isClosed)
+      throw new Error(`reservation ${id} was already settled or cancelled`);
+    appendRow(env, {
+      type: 'settle',
+      id,
+      label: shortLabel,
+      usd: amount,
+      ...extraFields,
+    });
+    isClosed = true;
+  };
+  return {
+    id,
+    usd: callUsd,
+    meanUsd,
+    cliReportsLow,
+    ...callFields,
+    /**
+     * Replaces the reservation with the cost the CLI reported (`reportedUsd`). A call with no usable reported cost
+     * is charged its mean and marked `cost_source: "estimate"`, or 0 with `cost_source: "none"` when it ended before
+     * a model step started (`modelStarted: false`); a model whose CLI reports low is charged at least its mean
+     * (settledCost). `model` defaults to the one the reservation named. Returns { usd, cost_source,
+     * over_reservation_usd, limit_passed }: a call charged more than its reservation has `over_reservation_usd` on
+     * its row too, and `limit_passed` names the limit the ledger is now past (null when none).
+     */
+    settle({
+      model = callFields.model,
+      usage,
+      reportedUsd,
+      ok = true,
+      modelStarted = true,
+    } = {}) {
+      settleTried = true;
+      requireTextOrAbsent('settle', 'model', model);
+      const tokens = usage
+        ? Object.fromEntries(
+            TOKEN_FIELDS.filter((field) => isMoney(usage[field])).map(
+              (field) => [field, usage[field]],
+            ),
+          )
+        : undefined;
+      const charged = settledCost({
+        reportedUsd,
+        usage,
+        reservedUsd: callUsd,
+        meanUsd,
+        cliReportsLow,
+        modelStarted,
+      });
+      const overReservationUsd = charged.usd - callUsd;
+      const isOver = overReservationUsd > EPS;
+      settleWith(charged.usd, {
+        status: ok ? 'ok' : 'failed',
+        ...(kind === undefined ? {} : { kind }),
+        model,
+        tokens,
+        cost_source: charged.cost_source,
+        ...(isOver ? { over_reservation_usd: overReservationUsd } : {}),
+      });
+      return {
+        usd: charged.usd,
+        cost_source: charged.cost_source,
+        over_reservation_usd: isOver ? overReservationUsd : 0,
+        limit_passed: isOver ? limitPassedNow(env) : null,
+      };
+    },
+    /**
+     * The call never started, so it cost nothing. Refused once settle() has been called, because the call may have
+     * been paid for: retry the settle, or leave the reservation open.
+     */
+    cancel() {
+      if (settleTried && !isClosed)
+        throw new Error(
+          `reservation ${id} cannot be cancelled after a settle was tried: the call may have cost money, so retry the settle`,
+        );
+      settleWith(0, { status: 'cancelled', ...callFields });
+    },
+  };
+}
+
+/**
  * A ledger for one run. `limits` is { max_usd, total_cap_usd } (loadConfig checks their order; the two
  * checks hold in any order). A waiter
  * for the lock gives up after `lockTimeoutMs`, which is the stale age plus a margin unless a test sets it.
@@ -474,43 +662,8 @@ function createLedger({
     if (!isMoney(limits && limits[limitName]) || limits[limitName] === 0)
       throw new TypeError(`limits.${limitName} must be a number above 0`);
   const lockFile = `${file}.lock`;
-  const append = (row) => {
-    const ts = new Date(now()).toISOString();
-    // A last line cut short (a crash or a full disk) would be glued to this row and turn two rows into one corrupt line
-    // in the middle of the file. End it first and mark it, in the same write; the reader skips a fragment marked so.
-    const fragmentEnd = endsMidLine(file)
-      ? `\n${JSON.stringify({ type: TORN_ROW_TYPE, ts })}\n`
-      : '';
-    fs.appendFileSync(
-      file,
-      `${fragmentEnd}${JSON.stringify({ ts, run: runId, ...row })}\n`,
-      { mode: 0o600 },
-    );
-  };
+  const env = { file, limits, runId, now, lockFile };
   const read = () => readLedger(file, { now });
-  /**
-   * The limit (max_usd, then total_cap_usd) that the ledger is past now, or null. Used after a call that cost more
-   * than its reservation. It only reports: the row is already written, and a settle that threw here would hide the
-   * call's own result. A ledger that cannot be read gives null; the next reserve reads it again and fails closed.
-   */
-  const limitPassedNow = () => {
-    try {
-      const ledgerState = read();
-      const runTotals = ledgerState.runs.get(runId) || {
-        spent: 0,
-        reserved: 0,
-      };
-      return (
-        checkLimits(limits, {
-          runUsd: runTotals.spent + runTotals.reserved,
-          totalUsd: ledgerState.total + ledgerState.reserved,
-          callUsd: 0,
-        })?.limit ?? null
-      );
-    } catch {
-      return null;
-    }
-  };
 
   /**
    * Checks the limits and writes the reservation as one step. Throws SpendStopError when a limit or the lock refuses.
@@ -547,149 +700,18 @@ function createLedger({
       redactLabel(label, { maxChars: Infinity }),
       120,
     ); // a label can carry a key by mistake
+    const reservation = { id, shortLabel, callUsd, ttlMs, callFields };
     await withLock(
       lockFile,
-      {
-        now,
-        sleep,
-        timeoutMs: lockTimeoutMs,
-        staleMs: lockStaleMs,
-      },
-      (holdsLock) => {
-        const ledgerState = read();
-        const runTotals = ledgerState.runs.get(runId) || {
-          spent: 0,
-          reserved: 0,
-        };
-        const limitHit = checkLimits(limits, {
-          runUsd: runTotals.spent + runTotals.reserved,
-          totalUsd: ledgerState.total + ledgerState.reserved,
-          callUsd,
-        });
-        if (limitHit) {
-          const [projected, limit] = formatUsdPair(
-            limitHit.projected_usd,
-            limitHit.limit_usd,
-          );
-          throw new SpendStopError(
-            `${shortLabel || 'call'} would take ${limitHit.limit === 'max_usd' ? 'this run' : 'the ledger'} to ${projected}, above ${limitHit.limit} ${limit} (${formatUsd(ledgerState.total)} spent, ${formatUsd(ledgerState.reserved)} reserved)`,
-            limitHit.limit,
-          );
-        }
-        append({
-          type: 'reserve',
-          id,
-          label: shortLabel,
-          usd: callUsd,
-          expires: new Date(now() + ttlMs).toISOString(),
-          ...callFields,
-        });
-        // The lock was broken as stale while this holder was paused, so another job may have checked the limits
-        // without seeing this reservation. Take it back and refuse the call.
-        if (!holdsLock()) {
-          append({
-            type: 'settle',
-            id,
-            label: shortLabel,
-            usd: 0,
-            status: 'cancelled',
-            ...callFields,
-          });
-          throw new SpendStopError(
-            `the ledger lock ${lockFile} was taken over while ${shortLabel || 'the call'} was being reserved; the reservation was cancelled and no paid call was started`,
-            'lock',
-          );
-        }
-      },
+      { now, sleep, timeoutMs: lockTimeoutMs, staleMs: lockStaleMs },
+      (holdsLock) => writeReservation(env, reservation, holdsLock),
     );
-    let isClosed = false;
-    // Set when settle() is called. settle() runs only after the model call, so from then on the call may have cost
-    // money and only a settle can close the reservation.
-    let settleTried = false;
-    // Settling takes no lock: one short line appended in a single write. A reservation is settled once.
-    // The reservation is closed only once the row is written: a write that fails leaves it open, so the caller's
-    // cleanup can retry the settle instead of hitting "already settled" and losing the real error. A cancel is
-    // refused once a settle has been tried: it would book a paid call at 0. The open reservation then stays, and
-    // readLedger counts it at its reservation once it expires.
-    const settleWith = (amount, extraFields) => {
-      if (isClosed)
-        throw new Error(`reservation ${id} was already settled or cancelled`);
-      append({
-        type: 'settle',
-        id,
-        label: shortLabel,
-        usd: amount,
-        ...extraFields,
-      });
-      isClosed = true;
-    };
-    return {
-      id,
-      usd: callUsd,
+    return reservationHandle(env, {
+      ...reservation,
       meanUsd,
       cliReportsLow,
-      ...callFields,
-      /**
-       * Replaces the reservation with the cost the CLI reported (`reportedUsd`). A call with no usable reported cost
-       * is charged its mean and marked `cost_source: "estimate"`, or 0 with `cost_source: "none"` when it ended before
-       * a model step started (`modelStarted: false`); a model whose CLI reports low is charged at least its mean
-       * (settledCost). `model` defaults to the one the reservation named. Returns { usd, cost_source,
-       * over_reservation_usd, limit_passed }: a call charged more than its reservation has `over_reservation_usd` on
-       * its row too, and `limit_passed` names the limit the ledger is now past (null when none).
-       */
-      settle({
-        model = callFields.model,
-        usage,
-        reportedUsd,
-        ok = true,
-        modelStarted = true,
-      } = {}) {
-        settleTried = true;
-        requireTextOrAbsent('settle', 'model', model);
-        const tokens = usage
-          ? Object.fromEntries(
-              TOKEN_FIELDS.filter((field) => isMoney(usage[field])).map(
-                (field) => [field, usage[field]],
-              ),
-            )
-          : undefined;
-        const charged = settledCost({
-          reportedUsd,
-          usage,
-          reservedUsd: callUsd,
-          meanUsd,
-          cliReportsLow,
-          modelStarted,
-        });
-        const overReservationUsd = charged.usd - callUsd;
-        const isOver = overReservationUsd > EPS;
-        settleWith(charged.usd, {
-          status: ok ? 'ok' : 'failed',
-          ...(kind === undefined ? {} : { kind }),
-          model,
-          tokens,
-          cost_source: charged.cost_source,
-          ...(isOver ? { over_reservation_usd: overReservationUsd } : {}),
-        });
-        return {
-          usd: charged.usd,
-          cost_source: charged.cost_source,
-          over_reservation_usd: isOver ? overReservationUsd : 0,
-          limit_passed: isOver ? limitPassedNow() : null,
-        };
-      },
-      /**
-       * The call never started, so it cost nothing. Refused once settle() has been called, because the call may have
-       * been paid for: retry the settle, or leave the reservation open.
-       */
-      cancel() {
-        if (settleTried && !isClosed)
-          throw new Error(
-            `reservation ${id} cannot be cancelled after a settle was tried: the call may have cost money, so retry the settle`,
-          );
-        settleWith(0, { status: 'cancelled', ...callFields });
-      },
-    };
+      kind,
+    });
   }
 
   return { reserve, read, file };

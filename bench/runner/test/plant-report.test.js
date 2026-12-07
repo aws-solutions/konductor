@@ -10,6 +10,7 @@ const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { SCHEMA, validate, parseJsonOutput } = require('./schema-validate.js');
 const { cmdPlantReport, handledFloorOf, verdictFrom, PlantReportError } = require('../../report/plant.js');
 
 const BENCH_JS = path.join(__dirname, '..', '..', 'bench.js');
@@ -41,14 +42,14 @@ const plant = (rel, extra = {}) => ({
  * Writes one suite under `root/name`: a run config with `cgroup` (and the fields of `config`, its `plant` merged) and one
  * result.json per entry of `plants` (null leaves the field out). `sides[i]`, when set, is run i's control side file.
  */
-function writeSuite(root, name, plants, { cgroup = 'MemoryMax=4G', armId = 'plant-policy', config = {}, sides = [] } = {}) {
+function writeSuite(root, name, plants, { cgroup = 'MemoryMax=4G', armId = 'plant-policy', config = {}, sides = [], costs = [] } = {}) {
   const suite = path.join(root, name);
   fs.mkdirSync(suite, { recursive: true });
   fs.writeFileSync(path.join(suite, 'run-config.json'), JSON.stringify({ ...config, plant: { cgroup, ...config.plant } }));
   plants.forEach((p, i) => {
     const dir = path.join(suite, armId, `task-${i}`, 'rep-1');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ armId, taskId: `task-${i}`, ...(p ? { plant: p } : {}) }));
+    fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ armId, taskId: `task-${i}`, ...(costs[i] ?? {}), ...(p ? { plant: p } : {}) }));
     if (sides[i]) {
       fs.mkdirSync(path.join(dir, 'workspace'));
       fs.writeFileSync(path.join(dir, 'workspace', 'plant-control.json'), JSON.stringify(sides[i]));
@@ -286,6 +287,33 @@ test('bench.js plant-report writes plant-report.md and plant-report.json', () =>
   const r = spawnSync(process.execPath, [BENCH_JS, 'plant-report', '--run', suite, '--release', rel.dir, '--out', out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(fs.existsSync(path.join(out, 'plant-report.md')) && fs.existsSync(path.join(out, 'plant-report.json')));
+}));
+
+test('bench.js plant-report --json prints the report object alone on stdout and the text on stderr (B-039)', () => withRoot((root) => {
+  const rel = fakeRelease(root);
+  const suite = writeSuite(root, 's', [plant(rel)]);
+  const out = path.join(root, 'json-out');
+  const r = spawnSync(process.execPath, [BENCH_JS, 'plant-report', '--run', suite, '--release', rel.dir, '--out', out, '--json'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const printed = parseJsonOutput(r.stdout);
+  assert.deepEqual(printed, JSON.parse(fs.readFileSync(path.join(out, 'plant-report.json'), 'utf8')));
+  assert.match(r.stderr, /plant-report: wrote/);
+}));
+
+test('plant-report carries the cost of the runs it counts, by unit, and counts the runs with no cost record (B-037)', () => withRoot((root) => {
+  const rel = fakeRelease(root);
+  const suite = writeSuite(root, 's', [plant(rel), plant(rel), plant(rel)], { costs: [{ credits: 1.5 }, { credits: 0.25 }, {}] });
+  const out = path.join(root, 'cost-out');
+  cmdPlantReport({ run: suite, release: rel.dir, out });
+  const report = JSON.parse(fs.readFileSync(path.join(out, 'plant-report.json'), 'utf8'));
+  assert.deepEqual(report.cost, { credits: 1.75, usd: null, runs: 3, withoutCost: 1 });
+  assert.deepEqual(validate(SCHEMA.$defs.plantReport, report), []);
+}));
+
+test('bench.js plant-report --json on bad input prints nothing on stdout and exits 2', () => withRoot((root) => {
+  const r = spawnSync(process.execPath, [BENCH_JS, 'plant-report', '--run', root, '--out', path.join(root, 'o'), '--json'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, '');
 }));
 
 test('bench.js plant-report exits 2 without --release', () => withRoot((root) => {

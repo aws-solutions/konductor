@@ -56,6 +56,20 @@ test('--set michael9 --dry-run lists 2 amazon-ergo calls for each of the 9 re-fr
   assert.equal(fs.existsSync(work), false);
 });
 
+test('--skill picks one skill of the set, --redo needs it, and a dry run names the batches still to call', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const work = path.join(d, 'w');
+  assert.equal(run(['--set', 'michael9', '--skill', 'bogus', '--dry-run'], { KP_REVIEW_WORK: work }).status, 64);
+  assert.equal(run(['--set', 'michael9', '--redo', 'rules-b4', '--dry-run'], { KP_REVIEW_WORK: work }).status, 64);
+  const r = run(['--set', 'michael9', '--skill', 'risk-management', '--redo', 'rules-b4', '--dry-run'], { KP_REVIEW_WORK: work });
+  if (/no kiro-cli file|not the pinned kiro-cli/.test(r.stdout)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout.split('\n').filter((l) => l.startsWith('review-only ')).length, 1);
+  assert.match(r.stdout, /--skill risk-management --redo rules-b4 --cap-credits 15/);
+  assert.equal(fs.existsSync(work), false);
+});
+
 test('an unknown set, or a reviewer of the writers\' family, makes no call', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));

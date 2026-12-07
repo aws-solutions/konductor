@@ -806,246 +806,88 @@ async function writeChecklists({
   nameOf = (job) => job.task_id,
   redact: redactFailure = redact,
 }) {
-  const breaker = createBreaker({
-    after: systemicAfter,
-    redact: redactFailure,
-  });
-  const written = [];
-  const copied = [];
-  const failed = [];
-  const refused = [];
-  let usdTotal = 0;
-  let cutOff = 0;
-  const accepted = new Map();
-  // Copies whose source is already done on disk are served from that file.
-  for (const job of jobs.filter((entry) => entry.state === 'done')) {
-    const record = readChecklistFile(job.file);
-    if (record && !accepted.has(copyKey(job.input)))
-      accepted.set(copyKey(job.input), {
-        items: record.items,
-        from: job.task_id,
-      });
-  }
-
-  const runOne = async (job) => {
-    const itemCount = job.input.item_count;
-    const prompt = buildPrompt({ request: job.input.request, itemCount });
-    let spent = 0;
-    let anyOk = false;
-    let refusals = 0;
-    let lastKind = null;
-    let lastReason = 'no call was made';
-    let items = null;
-    let acceptedAt = null;
-    let repairMade = false; // one repair call per checklist, whichever attempt it follows
-    let repairInfo = null;
-    let repairNote = null;
-    const fail = (list, reason) => {
-      list.push({ task_id: nameOf(job), reason });
-      log(`${job.task_id}: NOT written (${reason}); USD ${spent.toFixed(4)}`);
-    };
-    const countCutOff = (result) => {
-      if (result.cutOff === true) cutOff += 1;
-    };
-
-    /**
-     * One call. Returns { result } for a call that returned, or { thrown } with the reason for a call that threw
-     * before it started. A fatal throw and a credential failure (thrown or returned) stop the job here. A failed
-     * call's `failure` is { kind, message }; its text is never read.
-     */
-    const callOnce = async (attempt, text, meta) => {
-      let result;
-      try {
-        result = await call(job, attempt, text, meta);
-      } catch (error) {
-        if (error && error.fatal) throw error;
-        const message = shortReason(error && error.message, redactFailure);
-        if (classifyError(error) === 'credential')
-          throw credentialStop(message, attempt);
-        return { thrown: message };
-      }
-      const usd = Number(result.usd) || 0;
-      spent += usd;
-      usdTotal += usd;
-      if (result.ok) return { result };
-      countCutOff(result);
-      // The class is read from the whole text; only the stored reason is cut.
-      const fullText = result.error || 'call failed';
-      const kind = classifyError(new Error(fullText));
-      const message = shortReason(fullText, redactFailure);
-      if (kind === 'credential') throw credentialStop(message, attempt);
-      return { result, failure: { kind, message } };
-    };
-
-    /**
-     * The one repair call, after a reply that failed only on item length. Returns { items, ms } for a repaired reply
-     * that passes the same checks, else { error }, with `refusal` set when the provider blocked it. The blocked-
-     * reference checks run over the whole repair prompt first: a rejected reply that names the skill or holds a
-     * rule id is not sent back.
-     */
-    const repairOnce = async (attempt, rejected, bad) => {
-      const repairPrompt = buildRepairPrompt({
-        request: job.input.request,
-        itemCount,
-        items: rejected,
-        bad,
-      });
-      const leaks = findRequestProblems(repairPrompt, {
-        skill: job.skill,
-        ruleIds: job.rule_ids,
-        subject: 'the repair prompt',
-      });
-      if (leaks.length) return { error: `not repaired (${leaks[0]})` };
-      const outcome = await callOnce(attempt, repairPrompt, { repair: true });
-      if (outcome.thrown)
-        return {
-          error: `the repair call could not be made: ${outcome.thrown}`,
-        };
-      if (outcome.failure)
-        return {
-          error: `the repair call failed: ${outcome.failure.message}`,
-          refusal: outcome.failure.kind === 'refusal',
-        };
-      const again = readReply(outcome.result.text, { itemCount });
-      if (again.problems.length) {
-        countCutOff(outcome.result);
-        return {
-          error: `repair rejected: ${again.problems.slice(0, 4).join('; ')}`,
-        };
-      }
-      return { items: again.items, ms: outcome.result.ms ?? null };
-    };
-
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-      if (attempt > 1) await sleep(delayMs(attempt));
-      const outcome = await callOnce(attempt, prompt, undefined);
-      if (outcome.thrown) {
-        // A call that throws before it starts (an unsafe model id, a prompt too long to pass) fails the same way
-        // every time, so it is not retried.
-        fail(failed, `the call could not be made: ${outcome.thrown}`);
-        return;
-      }
-      if (outcome.failure) {
-        lastKind = outcome.failure.kind;
-        lastReason = outcome.failure.message;
-        if (lastKind === 'refusal' && ++refusals >= maxRefusals) break;
-        if (lastKind === 'permanent') break;
-        continue;
-      }
-      anyOk = true;
-      const reply = readReply(outcome.result.text, { itemCount });
-      if (!reply.problems.length) {
-        items = reply.items;
-        acceptedAt = { attempt, ms: outcome.result.ms ?? null };
-        break;
-      }
-      lastKind = 'rejected';
-      lastReason = `reply rejected: ${reply.problems.slice(0, 4).join('; ')}`;
-      countCutOff(outcome.result);
-      // A reply that fails only on item length gets the one repair call.
-      const lengths = reply.items
-        ? lengthFailures(reply.items, { itemCount })
-        : null;
-      if (lengths && lengths.lengthOnly && !repairMade) {
-        repairMade = true;
-        const repaired = await repairOnce(attempt, reply.items, lengths.bad);
-        if (repaired.items) {
-          items = repaired.items;
-          acceptedAt = { attempt, ms: repaired.ms };
-          repairInfo = { reason: reply.problems.join('; ') };
-          break;
-        }
-        // Kept: a later fresh attempt overwrites lastReason, and the log must still say why the repair did not help.
-        repairNote = repaired.error;
-        if (repaired.refusal && ++refusals >= maxRefusals) {
-          lastKind = 'refusal';
-          lastReason = repaired.error;
-          break;
-        }
-      }
-    }
-
-    if (!items) {
-      if (anyOk) breaker.recordSuccess();
-      else if (lastKind === 'transient') breaker.recordFailure(lastReason);
-      const reason = [lastReason, repairNote]
-        .filter((part, index, parts) => part && parts.indexOf(part) === index)
-        .join('; ');
-      if (lastKind === 'refusal' && refusals >= maxRefusals)
-        fail(
-          refused,
-          `the provider blocked the reply ${refusals} times: ${reason}`,
-        );
-      else fail(failed, reason);
-      return;
-    }
-    breaker.recordSuccess();
-    const record = checklistRecord({
-      job,
-      items,
-      model,
-      attempt: acceptedAt.attempt,
-      usd: spent,
-      ms: acceptedAt.ms,
-      repair: repairInfo,
-      now,
-    });
-    // The reply is paid for and passed every check. One more try covers a passing I/O error; when it fails again the
-    // items go to the log, so the paid reply is not lost with the failed write.
-    let saveError = null;
-    for (let tries = 0; tries < 2; tries++) {
-      try {
-        write(job.file, record);
-        saveError = null;
-        break;
-      } catch (error) {
-        saveError = error;
-      }
-    }
-    if (saveError) {
-      log(
-        `${job.task_id}: the accepted checklist could not be saved; its items: ${redactFailure(JSON.stringify(items), { maxChars: Infinity })}`,
-      );
-      fail(failed, shortReason(saveError.message || saveError, redactFailure));
-      return;
-    }
-    if (!accepted.has(copyKey(job.input)))
-      accepted.set(copyKey(job.input), { items, from: job.task_id });
-    written.push(nameOf(job));
-    log(
-      `${job.task_id}: ${items.length} items written${repairInfo ? ` (repaired after: ${repairInfo.reason.slice(0, 100)})` : ''}; USD ${spent.toFixed(4)}`,
-    );
+  // The run's settings and tallies, shared by every task.
+  const ctx = {
+    call,
+    write,
+    model,
+    attempts,
+    maxRefusals,
+    delayMs,
+    sleep,
+    log,
+    now,
+    nameOf,
+    redactFailure,
+    breaker: createBreaker({ after: systemicAfter, redact: redactFailure }),
+    written: [],
+    copied: [],
+    failed: [],
+    refused: [],
+    usdTotal: 0,
+    cutOff: 0,
+    accepted: acceptedFromDisk(jobs),
   };
-
   const pending = jobs.filter((job) => job.state === 'pending');
   let results;
   try {
-    results = await pool(pending, concurrency, runOne);
+    results = await pool(pending, concurrency, (job) => writeOneChecklist(ctx, job));
   } catch (error) {
     // Calls before the stop were paid and their files are on disk; the caller still has to report them.
-    if (error && typeof error === 'object')
-      error.partial = {
-        written: [...written],
-        copied: [...copied],
-        failed: [...failed],
-        refused: [...refused],
-        usd: Number(usdTotal.toFixed(4)),
-        cut_off: cutOff,
-      };
+    if (error && typeof error === 'object') error.partial = checklistTotals(ctx);
     throw error;
   }
   results.forEach((result, index) => {
     if (result.error)
-      failed.push({
+      ctx.failed.push({
         task_id: nameOf(pending[index]),
-        reason: shortReason(
-          result.error.message || result.error,
-          redactFailure,
-        ),
+        reason: shortReason(result.error.message || result.error, redactFailure),
       });
   });
-  for (const job of jobs.filter((entry) => entry.state === 'copy')) {
-    const source = accepted.get(copyKey(job.input));
+  writeCopies(ctx, jobs.filter((entry) => entry.state === 'copy'));
+  return checklistTotals(ctx);
+}
+
+/**
+ * The result of writeChecklists from the run's tallies.
+ * @param {object} ctx the run context.
+ * @returns {object} { written, copied, failed, refused, usd, cut_off }.
+ */
+function checklistTotals(ctx) {
+  return {
+    written: [...ctx.written],
+    copied: [...ctx.copied],
+    failed: [...ctx.failed],
+    refused: [...ctx.refused],
+    usd: Number(ctx.usdTotal.toFixed(4)),
+    cut_off: ctx.cutOff,
+  };
+}
+
+/**
+ * The checklists already on disk for tasks that are done, keyed by request, so copies are served from that file.
+ * @param {object[]} jobs the planned jobs.
+ * @returns {Map} copyKey -> { items, from }.
+ */
+function acceptedFromDisk(jobs) {
+  const accepted = new Map();
+  for (const job of jobs.filter((entry) => entry.state === 'done')) {
+    const record = readChecklistFile(job.file);
+    if (record && !accepted.has(copyKey(job.input)))
+      accepted.set(copyKey(job.input), { items: record.items, from: job.task_id });
+  }
+  return accepted;
+}
+
+/**
+ * Writes the copies: tasks whose request equals one already written take that checklist.
+ * @param {object} ctx the run context.
+ * @param {object[]} copyJobs the jobs in state `copy`.
+ */
+function writeCopies(ctx, copyJobs) {
+  const { write, model, now, nameOf, log, failed, copied, redactFailure } = ctx;
+  for (const job of copyJobs) {
+    const source = ctx.accepted.get(copyKey(job.input));
     if (!source) {
       failed.push({
         task_id: nameOf(job),
@@ -1056,13 +898,7 @@ async function writeChecklists({
     try {
       write(
         job.file,
-        checklistRecord({
-          job,
-          items: source.items,
-          model,
-          copiedFrom: source.from,
-          now,
-        }),
+        checklistRecord({ job, items: source.items, model, copiedFrom: source.from, now }),
       );
     } catch (error) {
       failed.push({
@@ -1074,14 +910,235 @@ async function writeChecklists({
     copied.push(nameOf(job));
     log(`${job.task_id}: copied from ${source.from} (same request)`);
   }
-  return {
-    written,
-    copied,
-    failed,
-    refused,
-    usd: Number(usdTotal.toFixed(4)),
-    cut_off: cutOff,
+}
+
+/**
+ * Notes a task that was not written and logs why.
+ * @param {object} ctx the run context.
+ * @param {object} job the task.
+ * @param {object} state the task's state (its `spent`).
+ * @param {object[]} list ctx.failed or ctx.refused.
+ * @param {string} reason why.
+ */
+function failChecklist(ctx, job, state, list, reason) {
+  list.push({ task_id: ctx.nameOf(job), reason });
+  ctx.log(`${job.task_id}: NOT written (${reason}); USD ${state.spent.toFixed(4)}`);
+}
+
+/**
+ * One call. Returns { result } for a call that returned, or { thrown } with the reason for a call that threw
+ * before it started. A fatal throw and a credential failure (thrown or returned) stop the job here. A failed
+ * call's `failure` is { kind, message }; its text is never read.
+ * @param {object} ctx the run context.
+ * @param {object} job the task.
+ * @param {object} state the task's state; `spent` grows by the call's cost.
+ * @param {number} attempt the attempt number.
+ * @param {string} text the prompt.
+ * @param {object|undefined} meta `{ repair: true }` for the repair call.
+ */
+async function callChecklistOnce(ctx, job, state, attempt, text, meta) {
+  let result;
+  try {
+    result = await ctx.call(job, attempt, text, meta);
+  } catch (error) {
+    if (error && error.fatal) throw error;
+    const message = shortReason(error && error.message, ctx.redactFailure);
+    if (classifyError(error) === 'credential') throw credentialStop(message, attempt);
+    return { thrown: message };
+  }
+  const usd = Number(result.usd) || 0;
+  state.spent += usd;
+  ctx.usdTotal += usd;
+  if (result.ok) return { result };
+  if (result.cutOff === true) ctx.cutOff += 1;
+  // The class is read from the whole text; only the stored reason is cut.
+  const fullText = result.error || 'call failed';
+  const kind = classifyError(new Error(fullText));
+  const message = shortReason(fullText, ctx.redactFailure);
+  if (kind === 'credential') throw credentialStop(message, attempt);
+  return { result, failure: { kind, message } };
+}
+
+/**
+ * The one repair call, after a reply that failed only on item length. Returns { items, ms } for a repaired reply
+ * that passes the same checks, else { error }, with `refusal` set when the provider blocked it. The blocked-
+ * reference checks run over the whole repair prompt first: a rejected reply that names the skill or holds a
+ * rule id is not sent back.
+ * @param {object} ctx the run context.
+ * @param {object} job the task.
+ * @param {object} state the task's state.
+ * @param {number} attempt the attempt the repair follows.
+ * @param {string[]} rejected the items of the rejected reply.
+ * @param {object} bad which items failed on length.
+ */
+async function repairChecklistOnce(ctx, job, state, attempt, rejected, bad) {
+  const itemCount = job.input.item_count;
+  const repairPrompt = buildRepairPrompt({
+    request: job.input.request,
+    itemCount,
+    items: rejected,
+    bad,
+  });
+  const leaks = findRequestProblems(repairPrompt, {
+    skill: job.skill,
+    ruleIds: job.rule_ids,
+    subject: 'the repair prompt',
+  });
+  if (leaks.length) return { error: `not repaired (${leaks[0]})` };
+  const outcome = await callChecklistOnce(ctx, job, state, attempt, repairPrompt, { repair: true });
+  if (outcome.thrown)
+    return { error: `the repair call could not be made: ${outcome.thrown}` };
+  if (outcome.failure)
+    return {
+      error: `the repair call failed: ${outcome.failure.message}`,
+      refusal: outcome.failure.kind === 'refusal',
+    };
+  const again = readReply(outcome.result.text, { itemCount });
+  if (again.problems.length) {
+    if (outcome.result.cutOff === true) ctx.cutOff += 1;
+    return { error: `repair rejected: ${again.problems.slice(0, 4).join('; ')}` };
+  }
+  return { items: again.items, ms: outcome.result.ms ?? null };
+}
+
+/**
+ * The attempts for one task: calls with a growing pause, one repair call for a reply that failed only on item
+ * length, and a stop on a permanent failure or too many provider blocks. Fills the task's state: `items` and
+ * `acceptedAt` when a reply was accepted, else `lastKind` and `lastReason`.
+ * @param {object} ctx the run context.
+ * @param {object} job the task.
+ * @param {object} state the task's state.
+ * @returns {Promise<string|null>} why the call could not be made at all (not retried), else null.
+ */
+async function attemptChecklist(ctx, job, state) {
+  const itemCount = job.input.item_count;
+  const prompt = buildPrompt({ request: job.input.request, itemCount });
+  for (let attempt = 1; attempt <= ctx.attempts; attempt++) {
+    if (attempt > 1) await ctx.sleep(ctx.delayMs(attempt));
+    const outcome = await callChecklistOnce(ctx, job, state, attempt, prompt, undefined);
+    // A call that throws before it starts (an unsafe model id, a prompt too long to pass) fails the same way
+    // every time, so it is not retried.
+    if (outcome.thrown) return outcome.thrown;
+    if (outcome.failure) {
+      state.lastKind = outcome.failure.kind;
+      state.lastReason = outcome.failure.message;
+      if (state.lastKind === 'refusal' && ++state.refusals >= ctx.maxRefusals) break;
+      if (state.lastKind === 'permanent') break;
+      continue;
+    }
+    state.anyOk = true;
+    const reply = readReply(outcome.result.text, { itemCount });
+    if (!reply.problems.length) {
+      state.items = reply.items;
+      state.acceptedAt = { attempt, ms: outcome.result.ms ?? null };
+      break;
+    }
+    state.lastKind = 'rejected';
+    state.lastReason = `reply rejected: ${reply.problems.slice(0, 4).join('; ')}`;
+    if (outcome.result.cutOff === true) ctx.cutOff += 1;
+    // A reply that fails only on item length gets the one repair call (one per checklist, whichever attempt it follows).
+    const lengths = reply.items ? lengthFailures(reply.items, { itemCount }) : null;
+    if (lengths && lengths.lengthOnly && !state.repairMade) {
+      state.repairMade = true;
+      const repaired = await repairChecklistOnce(ctx, job, state, attempt, reply.items, lengths.bad);
+      if (repaired.items) {
+        state.items = repaired.items;
+        state.acceptedAt = { attempt, ms: repaired.ms };
+        state.repairInfo = { reason: reply.problems.join('; ') };
+        break;
+      }
+      // Kept: a later fresh attempt overwrites lastReason, and the log must still say why the repair did not help.
+      state.repairNote = repaired.error;
+      if (repaired.refusal && ++state.refusals >= ctx.maxRefusals) {
+        state.lastKind = 'refusal';
+        state.lastReason = repaired.error;
+        break;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Stores an accepted checklist. The reply is paid for and passed every check. One more try covers a passing I/O
+ * error; when it fails again the items go to the log, so the paid reply is not lost with the failed write.
+ * @param {object} ctx the run context.
+ * @param {object} job the task.
+ * @param {object} state the task's state, with `items` set.
+ */
+function saveChecklist(ctx, job, state) {
+  const { items, repairInfo, spent } = state;
+  const record = checklistRecord({
+    job,
+    items,
+    model: ctx.model,
+    attempt: state.acceptedAt.attempt,
+    usd: spent,
+    ms: state.acceptedAt.ms,
+    repair: repairInfo,
+    now: ctx.now,
+  });
+  let saveError = null;
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      ctx.write(job.file, record);
+      saveError = null;
+      break;
+    } catch (error) {
+      saveError = error;
+    }
+  }
+  if (saveError) {
+    ctx.log(
+      `${job.task_id}: the accepted checklist could not be saved; its items: ${ctx.redactFailure(JSON.stringify(items), { maxChars: Infinity })}`,
+    );
+    failChecklist(ctx, job, state, ctx.failed, shortReason(saveError.message || saveError, ctx.redactFailure));
+    return;
+  }
+  if (!ctx.accepted.has(copyKey(job.input)))
+    ctx.accepted.set(copyKey(job.input), { items, from: job.task_id });
+  ctx.written.push(ctx.nameOf(job));
+  ctx.log(
+    `${job.task_id}: ${items.length} items written${repairInfo ? ` (repaired after: ${repairInfo.reason.slice(0, 100)})` : ''}; USD ${spent.toFixed(4)}`,
+  );
+}
+
+/**
+ * Writes the checklist of one pending task: the attempts, then the saved file or the failed or refused note.
+ * @param {object} ctx the run context.
+ * @param {object} job the pending task.
+ */
+async function writeOneChecklist(ctx, job) {
+  const state = {
+    spent: 0,
+    anyOk: false,
+    refusals: 0,
+    lastKind: null,
+    lastReason: 'no call was made',
+    items: null,
+    acceptedAt: null,
+    repairMade: false,
+    repairInfo: null,
+    repairNote: null,
   };
+  const notMade = await attemptChecklist(ctx, job, state);
+  if (notMade) {
+    failChecklist(ctx, job, state, ctx.failed, `the call could not be made: ${notMade}`);
+    return;
+  }
+  if (!state.items) {
+    if (state.anyOk) ctx.breaker.recordSuccess();
+    else if (state.lastKind === 'transient') ctx.breaker.recordFailure(state.lastReason);
+    const reason = [state.lastReason, state.repairNote]
+      .filter((part, index, parts) => part && parts.indexOf(part) === index)
+      .join('; ');
+    if (state.lastKind === 'refusal' && state.refusals >= ctx.maxRefusals)
+      failChecklist(ctx, job, state, ctx.refused, `the provider blocked the reply ${state.refusals} times: ${reason}`);
+    else failChecklist(ctx, job, state, ctx.failed, reason);
+    return;
+  }
+  ctx.breaker.recordSuccess();
+  saveChecklist(ctx, job, state);
 }
 
 module.exports = {

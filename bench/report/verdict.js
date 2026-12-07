@@ -22,11 +22,12 @@ const { otherRule } = require('../judge/views.js');
 const { diffCI, pairedCellCI, MIN_CELLS } = require('./stats.js');
 const { detectableGap, gapWords } = require('./power.js');
 const { THRESHOLDS } = require('./diligence.js');
+const { familyOf } = require('../judge/family.js');
 const { prefixIdentity } = require('./aa-identity.js');
 const { gradedSummary } = require('./graded.js');
 const { readLedger } = require('../runner/lib/credit-ledger.js');
 const { profileCheck } = require('../runner/lib/profiles.js');
-const { isUsdRuntime } = require('../runner/lib/harness/runtime.js');
+const { isUsdRuntime, descriptorOf, DEFAULT_RUNTIME } = require('../runner/lib/harness/runtime.js');
 
 const KEEP = 'KEEP';
 const DISCARD = 'DISCARD';
@@ -221,7 +222,22 @@ function aaGroups(input, baselineId) {
     const id = sample && (sample.commitSha || sample.contentHash) && prefix !== null ? `${sample.commitSha}|${sample.contentHash}|${JSON.stringify(sample.armConfig ?? null)}${prefix}` : null;
     if (id) byIdentity.set(id, [...(byIdentity.get(id) || []), armId]);
   }
-  return [...byIdentity.values()].filter((g) => g.length > 1);
+  return [...vanillaGroup(input, baselineId), ...[...byIdentity.values()].filter((g) => g.length > 1)];
+}
+
+/**
+ * The vanilla A/A pair: the baseline when it is the vanilla arm of the run's runtime (`<prefix>vanilla`), with every arm
+ * the run recorded as a `name=vanilla` repeat of it (`repeatOf` in run-config.json). These arms have no commit or tree
+ * hash, so the identity pairing above never sees them. Same prompt prefix on both sides, or no pair. Returns zero or one group.
+ */
+function vanillaGroup(input, baselineId) {
+  const vanillaId = `${descriptorOf(input.run.harness ?? DEFAULT_RUNTIME).armPrefix}vanilla`;
+  if (baselineId !== vanillaId) return [];
+  const repeats = (input.run.config.arms || []).filter((a) => a.repeatOf === 'vanilla').map((a) => a.id);
+  const rowsOf = (id) => input.rows.filter((r) => r.armId === id);
+  const group = [vanillaId, ...repeats].filter((id) => rowsOf(id).length);
+  const keys = new Set(group.map((id) => prefixIdentity(rowsOf(id))));
+  return group.length > 1 && group[0] === vanillaId && keys.size === 1 && !keys.has(null) ? [group] : [];
 }
 
 function combineGraded(parts) {
@@ -346,7 +362,7 @@ function dirInfoOf(inputs, profile) {
     return {
       dir: i.dir, suite: i.run.config.suite ?? null, model: i.run.config.model ?? null, rating: i.a.card.rating, counts: i.a.card.counts, runs: i.rows.length,
       arms: [...new Set(i.rows.map((r) => r.label))], ledger: i.ledger.exists ? i.ledger.totals : null, controls: i.controls, profile: check ? { name: profile.name, met: check.met, items: check.items } : null,
-      judges: i.a.facts.judging.judges, profileName: i.run.config.profile?.name ?? null,
+      judges: i.a.facts.judging.judges, judgeFamilies: Object.fromEntries(i.a.facts.judging.judges.map((j) => [j, familyOf(j)])), agentFamily: familyOf(i.run.config.model ?? null), profileName: i.run.config.profile?.name ?? null,
     };
   });
 }

@@ -23,6 +23,7 @@ const { runPackJudging, describePackPlan, cuesOf, FILE } = require('../judge/pac
 const { exportSheet, scoreLabels, scorePackLabels, formatCalibration, formatPackCalibration } = require('../judge/calibrate.js');
 const { exportReferenceSheet } = require('../judge/calibrate-reference.js');
 const { loadRun, loadRuns } = require('./lib/load-run.js');
+const { sayFor, emitJson } = require('./lib/json-out.js');
 const { generateRunReport, generateContrast, useScoringQuoteRule } = require('../report/generate.js');
 const { generateVerdict, KINDS } = require('../report/verdictgen.js');
 const { buildReport, defaultBaseline } = require('../report/aggregate.js');
@@ -444,10 +445,11 @@ function phasesOf(opts) {
 }
 const scoringOf = (opts) => (opts.scoring && opts.scoring !== true ? path.resolve(opts.scoring) : undefined);
 
-function printWritten(written) {
+/** Prints one `wrote` line per file with `say` (console.log, or console.error in --json mode). */
+function printWritten(written, say = console.log) {
   const charts = written.filter((w) => w.endsWith('.svg'));
-  for (const w of written.filter((x) => !x.endsWith('.svg'))) console.log(`wrote ${w}`);
-  if (charts.length) console.log(`wrote ${charts.length} chart(s) in ${path.dirname(charts[0])}`);
+  for (const w of written.filter((x) => !x.endsWith('.svg'))) say(`wrote ${w}`);
+  if (charts.length) say(`wrote ${charts.length} chart(s) in ${path.dirname(charts[0])}`);
 }
 
 // One page per verdict kind. platform: a keep, discard or not-enough-evidence call per arm. orchestrator-pass: a pass, fail or
@@ -464,25 +466,27 @@ function cmdVerdict(opts) {
     kind: opts.verdict, dirs, benchDir: benchDirOf(opts), extraDirs: extraDirsOf(opts), baseline, out: opts.out, format: opts.format, scoringFile: scoringOf(opts),
     profile: optionalProfile(opts.profile), testArms: list(opts['test-arms']), changedSkills: list(opts['changed-skills']), phases: phasesOf(opts), qualityPack: packOf(opts),
   });
+  const say = sayFor(opts);
+  if (opts.json) emitJson(res.v);
   if (opts.verdict === 'orchestrator-pass') {
-    console.log(`Orchestrator pass rule against ${baseline} (cost at most 2.0x, paired quality interval within vanilla's spread on one task):`);
+    say(`Orchestrator pass rule against ${baseline} (cost at most 2.0x, paired quality interval within vanilla's spread on one task):`);
     for (const c of res.v.cells) {
-      console.log(`  ${c.key}`);
+      say(`  ${c.key}`);
       const w = Math.max(...c.arms.map((a) => a.label.length));
       for (const a of c.arms) {
         const nums = a.aaRepeatOf ? `repeat of ${a.aaRepeatOf}` : `cost ${a.cost.ratioPerRun === null ? 'n/a' : `${a.cost.ratioPerRun.toFixed(2)}x`} per run, quality ${a.quality.delta === null ? 'n/a' : `${a.quality.delta > 0 ? '+' : ''}${a.quality.delta.toFixed(1)}`} points; ${a.reasons.join('; ')}`;
-        console.log(`    ${a.label.padEnd(w)}  ${(a.call ?? 'A/A repeat').padEnd(20)}  ${nums}`);
+        say(`    ${a.label.padEnd(w)}  ${(a.call ?? 'A/A repeat').padEnd(20)}  ${nums}`);
       }
-      for (const r of c.ratioComparison ?? []) console.log(`    ${r.armId}: ${c.model} ratio ${r.gpt.perRun === null ? 'n/a' : `${r.gpt.perRun.toFixed(2)}x`} vs Claude ratio ${r.claude.perRun === null ? 'n/a' : `${r.claude.perRun.toFixed(2)}x`} (per run)`);
+      for (const r of c.ratioComparison ?? []) say(`    ${r.armId}: ${c.model} ratio ${r.gpt.perRun === null ? 'n/a' : `${r.gpt.perRun.toFixed(2)}x`} vs Claude ratio ${r.claude.perRun === null ? 'n/a' : `${r.claude.perRun.toFixed(2)}x`} (per run)`);
     }
-    for (const n of res.v.notes) console.log(`  note: ${n}`);
-    printWritten(res.written);
+    for (const n of res.v.notes) say(`  note: ${n}`);
+    printWritten(res.written, say);
     return;
   }
   const w = Math.max(...res.v.arms.map((a) => a.label.length));
-  console.log(`Platform verdict against ${res.v.baselineLabel}:`);
-  for (const a of res.v.arms) console.log(`  ${a.label.padEnd(w)}  ${(a.verdict ?? 'A/A repeat').padEnd(20)}  ${a.aaRepeatOf ? `repeat of ${a.aaRepeatOf}` : a.reason}`);
-  printWritten(res.written);
+  say(`Platform verdict against ${res.v.baselineLabel}:`);
+  for (const a of res.v.arms) say(`  ${a.label.padEnd(w)}  ${(a.verdict ?? 'A/A repeat').padEnd(20)}  ${a.aaRepeatOf ? `repeat of ${a.aaRepeatOf}` : a.reason}`);
+  printWritten(res.written, say);
 }
 
 function cmdReport(opts) {
@@ -504,15 +508,17 @@ function cmdReport(opts) {
     run, tasks: loadTasks(benchDirOf(opts), { extraDirs: extraDirsOf(opts) }), baseline, out: opts.out, detail: opts.detail ?? profile?.report.detail, format: opts.format, scoringFile: scoringOf(opts), defaultDir: dirs[0], profile, phases: phasesOf(opts), qualityPack: packOf(opts), allowStalePack: Boolean(opts['allow-stale-pack']),
     judgeCalibration: opts['judge-calibration'] && opts['judge-calibration'] !== true ? opts['judge-calibration'] : null,
   });
-  printWritten(res.written);
+  const say = sayFor(opts);
+  if (opts.json) emitJson(res.json);
+  printWritten(res.written, say);
   if (profile?.calibrationSample) {
-    if (run.merged) console.log('calibration sample: not written for merged run directories; run report --profile detailed on one directory');
+    if (run.merged) say('calibration sample: not written for merged run directories; run report --profile detailed on one directory');
     else {
       const sample = writeCalibrationSample({ run, n: profile.calibrationSample, seed: 1 });
-      console.log(`wrote ${sample.json}\nwrote ${sample.md}`);
+      say(`wrote ${sample.json}\nwrote ${sample.md}`);
     }
   }
-  console.log(`diligence rating: ${res.card.rating} (${res.card.counts.PASS} PASS, ${res.card.counts.WARN} WARN, ${res.card.counts.FAIL} FAIL)`);
+  say(`diligence rating: ${res.card.rating} (${res.card.counts.PASS} PASS, ${res.card.counts.WARN} WARN, ${res.card.counts.FAIL} FAIL)`);
 }
 
 // Recomputes the skill table from stream.jsonl; reads the run directory and writes nothing.

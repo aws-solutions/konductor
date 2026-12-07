@@ -251,7 +251,8 @@ function buildRunDocument({ run, tasks, report, rows, scores, card, facts, ctx, 
   blocks.push(D.h(2, 'Scores'));
   blocks.push(headlineTable(scores, arms, unit));
   const three = threeArmsOf(arms);
-  if (three) blocks.push(...threeArmBlocks(buildThreeArm({ rows: rows.map((x) => ({ arm: x.arm, task: x.task, quality: rq(x) })), taskIds: taskOrder, arms: three })));
+  const threeArm = three ? buildThreeArm({ rows: rows.map((x) => ({ arm: x.arm, task: x.task, quality: rq(x) })), taskIds: taskOrder, arms: three }) : null;
+  if (threeArm) blocks.push(...threeArmBlocks(threeArm));
   blocks.push(D.note('Quality is the weighted mean of the components a run has (hidden tests, checks, rubric), renormalised; reliability is 100 minus the share of timed-out, errored, infra-error and model-mismatch runs; the cost ratio is the arm over the base. Below 3 runs a score is anecdotal. Formulas: `bench/docs/reference.md`.'));
   if (report.rubricPolicy) blocks.push(D.note('Rubric policy: a run kept out of judging for an integrity reason (a credential scrub failure caused by a planted link or a permission change, stdioTampered, usageDbTampered) scores 0 on the rubric component of quality, so it counts as a failure there. Runs left out for infrastructure reasons, or for a scrub failure with a benign or unknown cause, stay gaps. The tables below show the judged-runs-only rubric beside the main number.'));
 
@@ -267,9 +268,9 @@ function buildRunDocument({ run, tasks, report, rows, scores, card, facts, ctx, 
   const qDots = taskOrder.map((t) => ({ label: t, groups: arms.map((a) => ({ name: a, values: rows.filter((x) => x.arm === a && x.task === t).map(rq).filter(fin) })) }));
   add('dots-quality', C.dotPlot({ title: 'Quality per task, one dot per replicate', id: 'dots-quality', unit: 'quality (0-100)', min: 0, max: 100, rows: qDots }), 'Per-task dot plot of quality');
 
-  if (!full) return { blocks, charts, title: 'Benchmark report (quick)' };
+  if (!full) return { blocks, charts, title: 'Benchmark report (quick)', threeArm };
   fullBlocks({ run, tasks, report, rows, scores, facts, ctx, docPhases, sens, blocks, add, arms, base, heads, unit, good, rq, taskOrder, omitted });
-  return { blocks, charts, title: 'Benchmark report (full)' };
+  return { blocks, charts, title: 'Benchmark report (full)', threeArm };
 }
 
 /**
