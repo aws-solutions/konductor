@@ -342,6 +342,15 @@ bench/scripts/test.sh [--tap]                                       # the full s
 node --test bench/physical/test/*.test.js bench/agenteval/test/*.test.js   # plant step 0 fixtures and agenteval
 node bench/tasks/validate-tasks.js                                  # tasks vs reference solutions (about 5 min; one progress line per task on stderr)
 ```
+**`--json`** (`run`, `report` including `--verdict`, and `plant-report`; B-039). Stdout holds exactly one JSON object and
+nothing else; the lines for people go to stderr. The object is the one the command writes to its file and it matches
+[`verdict-schema.json`](verdict-schema.json) (version 1.2): `run` prints the run summary (`summary.json`), `report` the
+`report.json`, `report --verdict platform` the `verdict.json`, `report --verdict orchestrator-pass` the
+`orchestrator-pass.json`, `plant-report` the `plant-report.json`. `run --json` refuses `--prepare-only`. A command that
+fails prints nothing on stdout; read its exit code and stderr (codes: [method](method.md#the-command-line-contract)).
+Code: `runner/lib/json-out.js`; the tests check stdout against the schema (`runner/test/schema-validate.js`).
+A plugin template copy runs end to end in a free test with a stubbed agent: `runner/test/plugin-template-run.test.js`.
+A black-box agent gets an A/A noise floor from a `name=vanilla` repeat arm in the same run (`--arms my-vanilla,my-b=vanilla`).
 Run flags: `--arms a,b`, `--tasks id,id`, `--replicates N`, `--replicate-offset N`, `--parallel N`, `--budget-credits X`,
 `--model ID` (default claude-sonnet-5.5), `--effort LEVEL` (default high), `--agent-engine v2|v3` (default v2), `--seed N`,
 `--isolate auto|unshare|sandbox-exec|none`, `--allow-partial`, `--censored-floor X`, `--env-keep NAME,..`,

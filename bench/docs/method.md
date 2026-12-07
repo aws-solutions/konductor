@@ -120,17 +120,20 @@ Without the A/A row, step 1 would have shipped a change that did nothing.
 ## The verdict format
 
 Every verdict the bench gives is written as JSON next to its Markdown page. The format is one JSON Schema,
-[verdict-schema.json](verdict-schema.json). It describes what the bench already writes; it does not add fields. Each
-file matches exactly one of its parts:
+[verdict-schema.json](verdict-schema.json). It describes what the bench already writes. Its version is in the title
+(now 1.2). The files carry `schemaVersion` 1, and that number stays 1 while a change only adds fields: 1.1 added the
+run summary, 1.2 added the judge families, the A/A noise, the three-arm statistic and the plant cost, all optional, so
+a reader of an older file still validates. Each file matches exactly one of its parts:
 
 | File | Written by | Verdict words |
 |---|---|---|
-| `report.json` | `bench.js report` | none: counts, rates, cost and judge scores the verdicts read |
+| `summary.json` | `bench.js run` | none: how each run ended and what it cost |
+| `report.json` | `bench.js report` | none: counts, rates, cost and judge scores the verdicts read; the three-arm words are in `threeArm` |
 | `verdict.json` | `bench.js report --verdict platform` | `KEEP`, `DISCARD`, `NOT ENOUGH EVIDENCE` |
 | `orchestrator-pass.json` | `bench.js report --verdict orchestrator-pass` | `PASS`, `FAIL`, `NOT ENOUGH EVIDENCE` |
 | `plant-report.json` | `bench.js plant-report` | `pass`, `fail`, `inconclusive` per probe |
 | keep-or-prune record | `bench.js cap keep-prune`, `cap decide` | label `NO DATA` and four others; suggested verdict `keep` to `prune` or `no data` |
-| three-arm statistic | `bench.js report` (in `report.md` only) | `beats by the margin`, `beats`, `loses by the margin`, `loses`, `ties`, `unsettled` |
+| three-arm statistic | `bench.js report` (`threeArm` in `report.json`, and in `report.md`) | `beats by the margin`, `beats`, `loses by the margin`, `loses`, `ties`, `unsettled` |
 
 The keep-or-prune record also has a strict schema of its own,
 [keep-prune-record.schema.json](../schema/keep-prune-record.schema.json). The verdict schema names only its verdict
@@ -148,8 +151,10 @@ missing field: `NOT ENOUGH EVIDENCE`, `NO DATA`, `no data`, `inconclusive` and `
 carry a call. An A/A repeat arm gets `null`, because it measures noise, not a change.
 
 **Judges and their families.** A rubric score is the median of at least three judges from three different model
-families, and none of them may share the agent's family. `report.json` lists the judge model ids in `judges` and the
-seated panel in `judging.panel`; `verdict.json` lists them per run directory in `dirs[].judges`. A keep-or-prune
+families, and none of them may share the agent's family. `report.json` lists the judge model ids in `judges`, the
+family of each in `judgeFamilies` (null when the bench cannot name it), the agent's family in `agentFamily` and the
+seated panel in `judging.panel`; `verdict.json` lists them per run directory in `dirs[].judges`,
+`dirs[].judgeFamilies` and `dirs[].agentFamily`. A keep-or-prune
 reading lists each seated judge with its `family`, the agent's family in `subject.family`, and every judge it turned
 away in `judgesRefused`. A run scored by fewer than three judges is counted in `rubric.medianOfJudges.noData` and left
 out of the mean. The code that enforces the rule:
@@ -164,7 +169,8 @@ The plant report has no judge: its verdicts come from fixed rules over what the 
 
 **Noise floor and minimum gap.** The same arm run twice (an A/A pair) shows how much scores move by chance. How
 the noise is computed is in [The noise rule](#the-noise-rule) below.
-`verdict.json` carries `noiseFloorPts` (5 points, the least noise ever assumed) and, per arm, `noise.pts` (the noise
+`report.json` carries `aaNoise`: `available` (false when the run has no A/A pair), the `pair`, the quality and cost
+gap of the pair, and `floorPts` (5). `verdict.json` carries `noiseFloorPts` (5 points, the least noise ever assumed) and, per arm, `noise.pts` (the noise
 actually measured, never below the floor). A quality difference inside it is not a finding. `orchestrator-pass.json`
 carries the same floor as `rule.qualityFloorPts` and the measured drift per cell in `aa.qualityDrift`. A
 keep-or-prune deep reading carries `noise.aaSpread` and `noise.aaInterval`. The three-arm statistic carries `margin`
@@ -179,7 +185,8 @@ interval. The three-arm statistic has `n` tasks per row and `taskCounts` held-ou
 **Cost.** `report.json` gives each cell's `cost` with its `unit`, the runs with no metering (`missing`), the runs cut
 short (`censoredRuns`) and `isLowerBound`. `verdict.json` gives `cost.ratio`, arm over baseline per successful run;
 over 2.0 blocks a KEEP. `orchestrator-pass.json` gives `ratioPerRun`, `ratioPerSuccess` and totals for both sides. A
-keep-or-prune reading gives `cost.credits` and `cost.usd`.
+keep-or-prune reading gives `cost.credits` and `cost.usd`. `plant-report.json` gives `cost`: the credits and the USD
+of all its runs, and `withoutCost`, the runs that recorded none.
 
 **Counted or not.** Some data is shown but does not count toward a call:
 
@@ -194,16 +201,12 @@ keep-or-prune reading gives `cost.credits` and `cost.usd`.
 
 ### Gaps
 
-Required items the bench does not write yet, by output. Closing them is planned work,
-[BACKLOG.md](../BACKLOG.md) row B-037. Until then, read the judge families from `familyOf` in
-`bench/judge/family.js`, the noise from `verdict.json`, and the three-arm words from `report.md`.
+Required items the bench does not write yet, by output. Closed on 2026-12-07 ([BACKLOG.md](../BACKLOG.md) B-037):
+the judge family per judge, the A/A noise, the three-arm verdict words and the plant cost. What is still open:
 
-- `report.json`: no judge family per judge (only model ids in `judges`; the family is derived by `familyOf`), no A/A
-  noise floor or margin, no verdict word, and no explicit `anecdotal` flag (only `lowReplicates`).
-- `verdict.json`: no judge families (`dirs[].judges` holds model ids), and the agent's family is not written.
+- `report.json`: no explicit `anecdotal` flag (only `lowReplicates`).
 - `orchestrator-pass.json`: no judges or judge families at all, and no diligence or anecdotal rating.
-- `plant-report.json`: no cost, and no A/A noise (the plant uses a fixed 10% bound instead).
-- three-arm statistic: written to `report.md` only; no JSON field holds it, so `unsettled` reaches a reader as text.
+- `plant-report.json`: no A/A noise (the plant uses a fixed 10% bound instead).
 - keep-or-prune record: `capCall.decision` (`DELETE`, `PRUNE`, `KEEP`, `NEEDS DATA`) is in its own schema but not
   described in the verdict schema.
 
@@ -380,23 +383,32 @@ More places the harness still assumes Konductor, found on that run and in the co
 
 ## The command-line contract
 
-Every command writes its result as files; stdout is for people. No command below prints JSON on stdout, and a
-script should read the files instead. One page of arguments and exit codes is planned in [BACKLOG.md](../BACKLOG.md) row B-034, and a
-`--json` mode that prints one object of [the verdict schema](verdict-schema.json) on stdout in row B-039 (rough size
-M); [DEBT.md](../DEBT.md) row D-408 tracks both.
+Every command writes its result as files. `run`, `report` and `plant-report` also take `--json`: stdout then holds
+exactly one JSON object, the same one the command writes to its file, and it matches
+[the verdict schema](verdict-schema.json). The lines for people go to stderr in that mode. A command that fails prints
+nothing on stdout; its exit code and stderr say why. One page of arguments for every command is still planned in
+[BACKLOG.md](../BACKLOG.md) row B-034.
 
-| Command | Prints on stdout | Writes | JSON on stdout |
+| Command | Prints on stdout | Writes | With `--json`, stdout is |
 | --- | --- | --- | --- |
-| `run` | nothing in a normal run; progress and warnings go to stderr. `--prepare-only` prints the arm table | `run-config.json`, `summary.json`, `credit-ledger.jsonl`, and per run `<arm>/<task>/<rep>/result.json` and `stream.jsonl` | no |
-| `report` | one `wrote <file>` line per file, then `diligence rating: ...` | `report.json`, plus `report.md` and charts, `report.html` or both (`--format md\|html\|both`) | no; `--format` picks the page kinds, the JSON file is always written |
-| `report --verdict platform` | `Platform verdict against <baseline>:` and one line per arm with its verdict and reason | `verdict.json`, `verdict.md`, `verdict.html` and a chart | no |
-| `plant-report` | `plant-report: wrote <json> and <md>` | `plant-report.json`, `plant-report.md` | no |
+| `run` | nothing in a normal run; progress and warnings go to stderr. `--prepare-only` prints the arm table | `run-config.json`, `summary.json`, `credit-ledger.jsonl`, and per run `<arm>/<task>/<rep>/result.json` and `stream.jsonl` | the run summary (`summary.json`), printed when the batch ends, whatever the exit code. Not with `--prepare-only` (refused) |
+| `report` | one `wrote <file>` line per file, then `diligence rating: ...` | `report.json`, plus `report.md` and charts, `report.html` or both (`--format md\|html\|both`) | the `report.json` object |
+| `report --verdict platform` | `Platform verdict against <baseline>:` and one line per arm with its verdict and reason | `verdict.json`, `verdict.md`, `verdict.html` and a chart | the `verdict.json` object (`--verdict orchestrator-pass`: the `orchestrator-pass.json` object) |
+| `plant-report` | `plant-report: wrote <json> and <md>` | `plant-report.json`, `plant-report.md` | the `plant-report.json` object |
+
+A call from a program, with the text kept out of the way:
+
+```bash
+node bench/runner/bench.js report --run <out> --verdict platform --baseline vanilla --out <dir> --json
+```
 
 Exit codes of `run`: 0 ok, 1 error, 2 bad arguments, 3 credit guard hard stop, 4 isolation failure, 5
 infrastructure failure, 6 login or launch failure stop. Every command exits 2 on an unknown flag or command and 1 on
-an error it did not expect; `plant-report` also exits 2 on bad input. `report` exits 0 after writing. Other
-commands and subcommands, such as `plugins`, `skills` and `plant-host-check`, take `--json`; the flag table is
-`FLAGS` in `bench/runner/lib/cli-flags.js`.
+an error it did not expect; `plant-report` also exits 2 on bad input. `report` exits 0 after writing. `--json`
+changes none of these codes. `run --json` prints its summary whenever the batch reached its end, with exit code 0, 3, 4, 5 or
+6. It prints nothing when the command stopped earlier: exit 1 and 2, and exit 6 from the login check before any run. Other commands and subcommands, such as
+`plugins`, `skills` and `plant-host-check`, take `--json` too; the flag table is `FLAGS` in
+`bench/runner/lib/cli-flags.js`.
 
 ## Honesty rules
 

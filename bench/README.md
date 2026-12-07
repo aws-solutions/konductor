@@ -99,7 +99,7 @@ The bench lives on the `feat/bench-pilot-nk` branch, under `bench/`. It is not o
 | The harness: runner, sandbox, plant gateway, caps and ledger | stable; changes keep old results readable |
 | The method: code checks first, three judge families, A/A noise, verdict words | stable |
 | The formats: [verdict schema](docs/verdict-schema.json), task files, plant releases | stable; a change adds a version |
-| The command line: results are JSON files beside Markdown, not stdout ([the contract](docs/method.md#the-command-line-contract)) | flags may still change; a JSON stdout mode is planned |
+| The command line: results are JSON files beside Markdown; `run`, `report` and `plant-report` also print one JSON object with `--json` ([the contract](docs/method.md#the-command-line-contract)) | flags may still change; the JSON object follows the verdict schema |
 | The konductor task corpus under `bench/scenarios`, `bench/suites` and `bench/tasks` | in flux; tasks are added and tuned |
 | The maintainers' wrappers under `bench/ops/` | in flux; tied to one host, read [ops/README.md](ops/README.md) |
 | Study notes under `docs/studies/` and `docs/history/` | a record, not instructions |
