@@ -12,7 +12,8 @@
 # Env: KONDUCTOR_WS (the owner workspace), QH_CHECKOUT, QH_CS, QH_NORMAL, QH_R, QH_KIRO (as quiet-host.sh reads them),
 # QH_DOCKER the docker command (tests).
 set -euo pipefail
-W=${KONDUCTOR_WS:-/local/home/nihitkas/.kiro/crew/workspace-member-mate}
+: "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
+W=$KONDUCTOR_WS
 export QH_CHECKOUT=${QH_CHECKOUT:-$W/worktrees/quiet-host}
 export QH_CS=${QH_CS:-$W/plant-counted-set}
 export QH_NORMAL=${QH_NORMAL:-$W/plant-release-r2/tasks}
