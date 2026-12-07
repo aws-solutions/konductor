@@ -126,6 +126,10 @@ test('sh.js skipped and retry print what pilot-wave.sh reads', (t) => {
   assert.match(r.stdout, /^\d+\|$/, r.stderr);
 });
 
+test('sh.js corpusdirs prints the corpus folders harness-test.sh removes from its copy', () => {
+  assert.equal(run('corpusdirs', []), require('../lib/paths.js').CORPUS_DIRS.join(' '));
+});
+
 test('real pilot reads (run-real-pilot.sh): labels, stats, dur, started, rpcredits and the rpsmoke checks', (t) => {
   const d = tmp(t);
   const ok = { armId: 'vanilla', taskId: 't1', armLabel: 'vanilla', status: 'success', agentEngine: 'v3', model: 'm', credits: 2.5, wallClockMs: 900, skillsLoaded: [], orch: null, sopsLoaded: [], capInvocation: null };

@@ -1,7 +1,6 @@
 # Test files that read the konductor corpus (its tasks, fixtures, suites, scenarios or hidden helpers) or its second pack.
 # bench/scripts/harness-test.sh (make bench-harness-test) skips them on a copy of the tree without the corpus; every other
 # test file must pass there. One path per line, relative to bench/, sorted; text after # says why.
-# Six entries say "fails on origin too": they fail with the corpus as well (D-debt of the base branch), so the list also keeps the harness-only run green.
 # A file leaves this list when it is rewritten to build its own toy pack (runner/test/helpers.js makeBench). The two that need
 # scenarios/lib/hidden (the shared hidden-test helpers, a harness folder that step 5 moves out of scenarios/) are marked so.
 runner/test/ask-channel.test.js # corpus
@@ -10,7 +9,7 @@ runner/test/autonomy-e2e.test.js # corpus
 runner/test/autonomy-validate-run.test.js # corpus
 runner/test/autonomy-validate.test.js # corpus
 runner/test/bench-docs.test.js # corpus (the docs link to files in the corpus)
-runner/test/budget-skipped-exclusion.test.js # corpus (found by the harness-only run; cause not narrowed)
+runner/test/budget-skipped-exclusion.test.js # corpus (reads suites/references-read.manifest.json)
 runner/test/canary-layers.test.js # corpus
 runner/test/cap-p2-trigger.test.js # corpus (tasks/validate-tasks.js)
 runner/test/cap-runner.test.js # corpus (tasks/validate-tasks.js)
@@ -18,7 +17,6 @@ runner/test/catalog-descriptions.test.js # corpus
 runner/test/check-type-plugins.test.js # corpus (tasks/validate-tasks.js)
 runner/test/checks-negatives.test.js # corpus
 runner/test/claude-code-harness.test.js # corpus (the expected plan calls of scenarios/konductor)
-runner/test/cli-args.test.js # fails on origin too, not corpus: cap units flags are not in the usage text
 runner/test/complex-limits.test.js # corpus
 runner/test/complex-suite.test.js # corpus
 runner/test/constraints-probe-suite.test.js # corpus
@@ -34,23 +32,18 @@ runner/test/debt-paid-ergo-recheck.test.js # corpus (the owner-workspace job lis
 runner/test/e2e-run-script.test.js # corpus
 runner/test/e2e-suite.test.js # corpus
 runner/test/factorial.test.js # corpus (scenarios/konductor/levels.js)
-runner/test/harness-coupling.test.js # fails on origin too, not corpus: gateway.js imports plugins/claude-code/parse.js
-runner/test/home-tmpdir.test.js # corpus (found by the harness-only run; cause not narrowed)
-runner/test/host-bound-tests-script.test.js # fails on origin too, not corpus: helper-reach.test.js is not in the host-bound list
-runner/test/judge-backend-cli.test.js # corpus (found by the harness-only run; cause not narrowed)
 runner/test/judge-fix3.test.js # corpus
 runner/test/kit-standard.test.js # corpus
-runner/test/kp-freeze.test.js # corpus (found by the harness-only run; cause not narrowed)
+runner/test/kp-freeze.test.js # corpus (one test links fixtures/trigger-docs)
 runner/test/kp-selection.test.js # corpus
 runner/test/load-cuts.test.js # corpus
 runner/test/load-fairness.test.js # corpus
 runner/test/make-version.test.js # corpus
 runner/test/nudge-eval.test.js # corpus
-runner/test/ops-growth-lint.test.js # fails on origin too, not corpus: 76 ops scripts, limit 74
 runner/test/ops-rescore-table.test.js # corpus
 runner/test/ops-suite-script.test.js # corpus
 runner/test/outside-arm-run.test.js # hidden helpers (toy packs name scenarios/lib/hidden/py_bridge.test.js; step 5 moves it to the harness)
-runner/test/outside-arm-text.test.js # hidden helpers (found by the harness-only run; cause not narrowed)
+runner/test/outside-arm-text.test.js # hidden helpers (the toy pack word-count's .bench-lib.json names py_bridge.test.js in scenarios/lib/hidden)
 runner/test/pack-suite.test.js # corpus
 runner/test/paired-fill.test.js # corpus
 runner/test/pilot-gaps.test.js # corpus
@@ -68,9 +61,8 @@ runner/test/prompt-fix-planonly.test.js # corpus (scenarios/content-lock.json)
 runner/test/prompt-fix-pr-tests.test.js # corpus
 runner/test/prompt-fix-refssplit.test.js # corpus
 runner/test/prompt-fix-refstail.test.js # corpus
-runner/test/prompt-fix-reply-check-cli.test.js # corpus (found by the harness-only run; cause not narrowed)
+runner/test/prompt-fix-reply-check-cli.test.js # corpus (reply-check.js reads scenarios/konductor/prompt-fix/expect.json when it loads)
 runner/test/prompt-fix-reply-check.test.js # corpus
-runner/test/prompt-fix-reply-review.test.js # fails on origin too, not corpus
 runner/test/prompt-fix-s46.test.js # corpus
 runner/test/prompt-fix-study.test.js # corpus
 runner/test/quality-pack-3b.test.js # corpus
@@ -106,7 +98,6 @@ runner/test/scenarios-t6-tools.test.js # corpus
 runner/test/scenarios-t8-block-key.test.js # corpus
 runner/test/scenarios-t8-stage.test.js # corpus
 runner/test/scoring-repair-tasks.test.js # corpus
-runner/test/scripts-lib.test.js # corpus (found by the harness-only run; cause not narrowed)
 runner/test/sdlc-report.test.js # corpus
 runner/test/service-cancelled.test.js # corpus
 runner/test/spec-probes.test.js # corpus

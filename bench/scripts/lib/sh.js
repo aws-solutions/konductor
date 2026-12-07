@@ -20,6 +20,8 @@ const orFail = (v) => (v === null ? { text: '', code: 1 } : String(v));
 const COMMANDS = {
   // <dir> <nArms> <reps>: 'complete' or why not
   complete: ([dir, nArms, reps]) => study.completeState(dir, nArms, reps),
+  // (no args): the corpus folders of bench/, space separated (harness-test.sh removes them from its copy)
+  corpusdirs: () => require('../../runner/lib/paths.js').CORPUS_DIRS.join(' '),
   // <dirs...>: 'runs=N askedUser=A secondTurn=S'
   astats: (dirs) => study.autonomyStats(dirs),
   // <wave dir>: comma list of budget-skipped task ids

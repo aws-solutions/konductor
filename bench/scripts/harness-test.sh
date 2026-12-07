@@ -21,7 +21,7 @@ trap 'rm -rf "$COPY"' EXIT
 git -C "$R" archive HEAD | tar -x -C "$COPY"
 
 # The corpus folders and the pack manifest, as paths.js lists them.
-for d in $(node -e "console.log(require('$R/bench/runner/lib/paths.js').CORPUS_DIRS.join(' '))"); do rm -rf "${COPY:?}/bench/$d"; done
+for d in $(node "$R/bench/scripts/lib/sh.js" corpusdirs); do rm -rf "${COPY:?}/bench/$d"; done
 rm -f "$COPY/bench/bench-pack.json"
 # A copy made by git archive has no repository; give it one with a commit (the copy only, in the temp dir).
 git -C "$COPY" init -q && git -C "$COPY" add -A >/dev/null 2>&1 && git -C "$COPY" -c user.name=harness-test -c user.email=harness-test@example.invalid commit -q -m harness-test >/dev/null 2>&1

@@ -19,7 +19,10 @@ test('test files with a home guard pass when TMPDIR is inside HOME, and leave no
   const home = path.join(mkScratch('home-tmpdir-'), 'home');
   const tmpdir = path.join(home, 'session-scratch');
   fs.mkdirSync(tmpdir, { recursive: true });
-  const files = GUARDED.map((f) => path.join(__dirname, f));
+  // On the harness alone (no corpus, scripts/harness-test.sh) the guarded files that need the corpus cannot run: needs-corpus.txt names them.
+  const corpusHere = fs.existsSync(path.join(__dirname, '..', '..', 'bench-pack.json'));
+  const needs = new Set(fs.readFileSync(path.join(__dirname, 'needs-corpus.txt'), 'utf8').split('\n').map((l) => l.replace(/\s*#.*/, '').trim()).filter(Boolean).map((l) => path.basename(l)));
+  const files = GUARDED.filter((f) => corpusHere || !needs.has(f)).map((f) => path.join(__dirname, f));
   const { NODE_TEST_CONTEXT: _ctx, ...env } = process.env;
   const r = spawnSync(process.execPath, ['--test', '--test-concurrency=2', ...files], {
     env: { ...env, HOME: home, TMPDIR: tmpdir }, encoding: 'utf8', timeout: 600_000,

@@ -105,7 +105,8 @@ test('GPT subject on opencode: luna is dropped, and the default panel holds amaz
   const s = sandbox({ model: 'gpt-5.6-sol' });
   try {
     const run = s.mkRun('r');
-    const r = s.ocRaw(run, '--mode', 'rubric');
+    // The one-judge panel is refused first as too small (D-354: the calibrated panel has a third seat pending); lift that to reach the mapping check.
+    const r = s.ocRaw(run, '--mode', 'rubric', '--allow-small-panel');
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /no Bedrock mapping for judge "amazon-ergo"/);
     assert.equal(s.calls().length, 0);
