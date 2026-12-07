@@ -70,6 +70,9 @@ reference.
   `UNRESOLVED:`; an SOP's own round limit still wins. Steps in
   `design-impact-review`, `trade-off-evaluator`, `docx-conversion`, `external-research` and
   `agents-md-authoring` now say what to do when a step fails.
+- `design-quality-check` and `policy-validation` ship a `scripts/score.py` that turns finding counts into
+  the score. `iam-policy-design`, `policy-validation` and `infra-validation` gain a table of wrong and
+  right examples.
 - `user-story-writing` keeps a requirements document in the shape the request asks for, unless the
   request asks for stories, and applies only the Quality Gate checks that fit requirements. The document
   opens with one sentence naming everything in scope and one naming everything out of scope, marking

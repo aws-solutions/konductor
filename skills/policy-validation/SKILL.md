@@ -1,7 +1,7 @@
 ---
 name: policy-validation
 description: Reviews existing IAM policies and security controls in a file or stack. Use before deploy to flag broad access, missing conditions, compliance gaps. Not for non-IAM stack checks (use infra-validation).
-version: 1.1.2
+version: 1.1.3
 tags: [skill, iam, security, policy, validation, checker, aws]
 ---
 
@@ -73,6 +73,18 @@ The per-check "Flag as" lines follow this mapping. When a check and this list di
 
 Older reports on a HIGH/MEDIUM/LOW scale map to this one: HIGH becomes IMPORTANT unless the finding is on the CRITICAL list above, and MEDIUM and LOW become SUGGESTION. If the reader expects that older scale, say so once in the summary (IMPORTANT = High).
 
+## Common Mistakes
+
+| Wrong | Right |
+| --- | --- |
+| "`AdminRole` has no permission boundary", when the design only lists the role in a table | Skip it. A role with no policy document has nothing to check (see Rules) |
+| Rating a check CRITICAL because its category heading says "review first" | Take the severity from Severity Mapping. The heading sets review order only |
+| Calling a cross-account trust "conditioned" because it has `aws:SecureTransport` | Transport and time conditions do not limit who can assume the role. Rate it CRITICAL |
+| Fixing `s3:*` by deleting the statement | Scope the actions and resources down to what the access pattern needs, and keep the access |
+| Repeating the design's own "Compliance Gaps Identified" table | Reference it, check that it is accurate, and add only the gaps it misses |
+| A fix in prose: "add an ExternalId" | Recommended State as complete JSON with the condition. Mark an `ExternalId` you made up as an assumption |
+| Overall score as the plain average of the four scores | The weighted sum from `scripts/score.py`, written out in the report |
+
 ## Validation Framework
 
 Validate security designs across ten categories. The checks of the four scored categories are listed in Checks the Scores Use below. The detection logic and the per-check "Flag as" lines for all ten categories, and the checks of the other six, are in `references/validation-categories.md`. Read it before Step 2, and read the section of each category before you review it. A category sets review order, not severity (see Rules).
@@ -92,7 +104,7 @@ Validate security designs across ten categories. The checks of the four scored c
 
 ### Checks the Scores Use
 
-The four scored categories are reviewed against these checks. `references/validation-categories.md` has the detection logic and the "Flag as" lines behind them.
+The four scored categories are reviewed against these checks. A check that has no kind in STEP 4's `--kinds` list (unused permissions, unencrypted backups or snapshots, missing encryption for logs, missing CloudWatch Logs, and over-permissive or not-least-privilege policies that are not managed policies) is still reported as a finding but deducts nothing; the default-encryption check counts under `unencrypted_data_store` (needs SSE-KMS, on default keys) or `aws_managed_keys` (needs a customer managed key, on an AWS-managed key), never both; a kind with no check here (`no_trust_policy`, `no_security_alarms`) is counted from the matching bullet in STEP 4. `references/validation-categories.md` has the detection logic and the "Flag as" lines behind them.
 
 **Category 1: IAM POLICY DESIGN**
 
@@ -170,7 +182,21 @@ For each issue found:
 
 ### STEP 4: Calculate Security Metrics Using Structured Scoring Rubric
 
-Calculate scores using the following rubric:
+Calculate scores using the following rubric. Count the findings of each kind, then run the score script. It applies the rubric below and the weights after it:
+
+```bash
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+PROJECT="" CHECKOUT="" SCRIPT=""
+[ -n "$ROOT" ] && [ -f "$ROOT/.konductor/manifest" ] && PROJECT="$ROOT/.konductor/skills/policy-validation"
+[ -n "$ROOT" ] && grep -qs '"name": *"konductor"' "$ROOT/.claude-plugin/marketplace.json" && CHECKOUT="$ROOT/skills/policy-validation"
+for d in "${CLAUDE_SKILL_DIR}" "${SKILLS_HOME:-$HOME/.konductor/skills}/policy-validation" "$PROJECT" "$CHECKOUT"; do
+  [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { SCRIPT="$d/scripts/score.py"; break; }
+done
+[ -n "$SCRIPT" ] || { echo "ERROR: score.py not found; score by hand" >&2; exit 1; }
+python3 "$SCRIPT" --counts '{"iam": {"<kind>": <N>}, "audit": {"<kind>": <N>}}'
+```
+
+The category keys are `iam`, `encryption`, `audit` and `compliance`. Replace each `<kind>` with a kind name and each `<N>` with its count. Run the last line with `--kinds` in place of `--counts '...'` to list every kind with the bullet below it stands for and its points. A flat kind (a bullet with no "per" or "each") deducts once however many roles or resources it hits, so do not multiply its count yourself. For the SUGGESTION compliance bullet, count a gap under `suggestion_gap`, or under `minor_documentation_gap` when it is only minor missing documentation, never both. The script prints each category score with the deductions behind it, the overall score, the formula to write out, and the status. The overall score is the weighted sum below, rounded half up to a whole number. If the block prints `ERROR:` or `python3` is missing, score by hand from the lists below and say in the report that the scores were computed by hand. If the script prints an `error:` line, read it and correct the counts.
 
 #### **IAM Policy Security Score (0-100)**
 
@@ -235,7 +261,7 @@ Overall Score = (IAM Policy Score × 0.30) +
                 (Compliance Score × 0.20)
 ```
 
-Write the sum out in the report with each category score, for example `0.30×40 + 0.25×60 + 0.25×25 + 0.20×75 = 48`, and list the deductions behind each category score. Keep all four weights when the user names no compliance framework: score Compliance Readiness from the gaps this review found instead of dropping it and re-weighting the rest.
+Write the sum out in the report with each category score, for example `0.30x40 + 0.25x60 + 0.25x25 + 0.20x75 = 48`, and list the deductions behind each category score. Keep all four weights when the user names no compliance framework: score Compliance Readiness from the gaps this review found instead of dropping it and re-weighting the rest.
 
 **Interpretation**:
 
