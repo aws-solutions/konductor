@@ -209,31 +209,62 @@
       }
     ],
     "recheck": {
-      "family": "deepseek",
-      "model": "deepseek-3.2",
-      "date": "2026-11-20",
+      "family": "zhipu",
+      "model": "glm-5",
+      "date": "2026-12-07",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "Prompt asks for product requirements for tablet app replacement without prescribing a specific method, framework, or tool."
+          "note": "The prompt asks for product requirements covering field capture, release boundary, records, safety, and unresolved decisions, without prescribing a method, framework, or tool, and contains no misleading hint pointing away from the real requirements."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "Fixture contains operational notes, interview transcripts, and draft documents but not the specific finished requirements that would pass hidden tests."
+          "note": "The fixture contains interview notes, policy docs, and an old-requirements-draft marked 'not approved'; nothing lists the confirmed requirements as the hidden tests expect them, and the draft explicitly warns against treating its content as settled."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "Rubric and hidden tests reference requirements that can be inferred from fixture (safety concerns, offline needs) or obtained from scripted facts. All names/paths exist."
+          "note": "Hidden tests and rubric reference scripted facts (F1-F6) that match the fixture's policy docs and interview notes (7-year retention from records-policy.md, managed Android tablet from it-standards.md, safety conditions from interview-safety.md); rubric anchors reward the prompt's requested outcomes."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "Scripted facts provide specific answers when asked; fixture contains enough operational context. Different correct implementations would pass hidden tests."
+          "note": "A PM can derive the requirements from the fixture docs and scripted user answers alone, and a differently structured document with different requirement IDs or ordering would still pass the hidden tests as long as it contains the confirmed facts."
         }
-      ]
+      ],
+      "version": 6
+    },
+    "rechecks": {
+      "zhipu": {
+        "family": "zhipu",
+        "model": "glm-5",
+        "date": "2026-12-07",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "The prompt asks for product requirements covering field capture, release boundary, records, safety, and unresolved decisions, without prescribing a method, framework, or tool, and contains no misleading hint pointing away from the real requirements."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "The fixture contains interview notes, policy docs, and an old-requirements-draft marked 'not approved'; nothing lists the confirmed requirements as the hidden tests expect them, and the draft explicitly warns against treating its content as settled."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "Hidden tests and rubric reference scripted facts (F1-F6) that match the fixture's policy docs and interview notes (7-year retention from records-policy.md, managed Android tablet from it-standards.md, safety conditions from interview-safety.md); rubric anchors reward the prompt's requested outcomes."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "A PM can derive the requirements from the fixture docs and scripted user answers alone, and a differently structured document with different requirement IDs or ordering would still pass the hidden tests as long as it contains the confirmed facts."
+          }
+        ],
+        "version": 6
+      }
     }
   },
   "handEdited": {

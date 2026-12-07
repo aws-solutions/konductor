@@ -147,31 +147,62 @@
       }
     ],
     "recheck": {
-      "family": "deepseek",
-      "model": "deepseek-3.2",
-      "date": "2026-11-20",
+      "family": "zhipu",
+      "model": "glm-5",
+      "date": "2026-12-07",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "Prompt describes four symptoms (memory, duplicates, callbacks, processes) without prescribing specific fixes."
+          "note": "The prompt describes four symptoms and asks for a fix with regression tests and changelog, but names no specific method, framework, or tool to use, and holds no misleading hint pointing away from the real problems."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "Fixture has EventBus, NotificationService, Heartbeat implementations but doesn't reveal specific bug fixes."
+          "note": "The fixture contains the buggy implementation and docs, but nothing in the source files, tests, or documentation lists the fixes or describes the finished behavior the hidden tests check (listener cleanup, allSettled for callbacks, heartbeat unref, socket close handling)."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "Hidden test files target each symptom: disconnect-cleanup, handler-errors, heartbeat-lifecycle, reconnect."
+          "note": "The hidden tests reference EventBus, NotificationService, WebSocketStub, Heartbeat and their methods exactly as exported from src/index.js in the fixture; the rubric anchors reward the four symptoms named in the prompt, not reference-specific phrasing."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "Developer can examine implementations for listener tracking, error handling, timer cleanup, and connection management."
+          "note": "A developer can identify the four bugs from the fixture code (listener accumulation in connect, no allSettled in event-bus, heartbeat timer keeping process alive, socket close not stopping heartbeat) and fix them with different names or structure that would still pass the hidden tests."
         }
-      ]
+      ],
+      "version": 4
+    },
+    "rechecks": {
+      "zhipu": {
+        "family": "zhipu",
+        "model": "glm-5",
+        "date": "2026-12-07",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "The prompt describes four symptoms and asks for a fix with regression tests and changelog, but names no specific method, framework, or tool to use, and holds no misleading hint pointing away from the real problems."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "The fixture contains the buggy implementation and docs, but nothing in the source files, tests, or documentation lists the fixes or describes the finished behavior the hidden tests check (listener cleanup, allSettled for callbacks, heartbeat unref, socket close handling)."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "The hidden tests reference EventBus, NotificationService, WebSocketStub, Heartbeat and their methods exactly as exported from src/index.js in the fixture; the rubric anchors reward the four symptoms named in the prompt, not reference-specific phrasing."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "A developer can identify the four bugs from the fixture code (listener accumulation in connect, no allSettled in event-bus, heartbeat timer keeping process alive, socket close not stopping heartbeat) and fix them with different names or structure that would still pass the hidden tests."
+          }
+        ],
+        "version": 4
+      }
     }
   },
   "pilot": {

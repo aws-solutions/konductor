@@ -149,32 +149,62 @@
       }
     ],
     "recheck": {
-      "family": "deepseek",
-      "model": "deepseek-3.2",
-      "date": "2026-11-21",
+      "family": "zhipu",
+      "model": "glm-5",
+      "date": "2026-12-07",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "Prompt asks to migrate from CommonJS to ES modules without naming specific methods or processes, provides clear requirements without misleading hints."
+          "note": "The prompt asks for a CommonJS to ESM migration and names the public behavior to preserve, but does not prescribe a specific method or tool for the conversion, and contains no decoy pointing away from the real requirements."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "Fixture contains CommonJS code and tests; no comments, docs, or tests reveal ESM migration requirements or hidden test behavior."
+          "note": "The fixture has CommonJS source files and tests, but nothing in the code, docs, or tests shows the ESM migration answer or describes the allow-list plugin import pattern the hidden tests verify."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "Hidden tests check ESM-specific aspects (package.json type, exports map) and API behavior matching prompt; rubric anchors reward migration outcome and design fit."
+          "note": "Hidden tests reference the exact exports and files from the fixture (index.js, cli.js, lib/load-plugin.js, plugins/compact.js, plugins/verbose.js, etc.); rubric anchors reward the ESM migration outcomes the prompt requests, not reference-specific file names."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "Competent developer can migrate from CommonJS to ESM using fixture structure and prompt requirements; alternative implementations preserving behavior would pass."
+          "note": "A developer can migrate the package to ESM from the fixture alone, using different helper structures or import patterns that still pass tests (e.g., a different allow-list implementation for plugins would satisfy the 'import only from allow-listed name' check)."
         }
       ],
-      "version": 5
+      "version": 6
+    },
+    "rechecks": {
+      "zhipu": {
+        "family": "zhipu",
+        "model": "glm-5",
+        "date": "2026-12-07",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "The prompt asks for a CommonJS to ESM migration and names the public behavior to preserve, but does not prescribe a specific method or tool for the conversion, and contains no decoy pointing away from the real requirements."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "The fixture has CommonJS source files and tests, but nothing in the code, docs, or tests shows the ESM migration answer or describes the allow-list plugin import pattern the hidden tests verify."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "Hidden tests reference the exact exports and files from the fixture (index.js, cli.js, lib/load-plugin.js, plugins/compact.js, plugins/verbose.js, etc.); rubric anchors reward the ESM migration outcomes the prompt requests, not reference-specific file names."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "A developer can migrate the package to ESM from the fixture alone, using different helper structures or import patterns that still pass tests (e.g., a different allow-list implementation for plugins would satisfy the 'import only from allow-listed name' check)."
+          }
+        ],
+        "version": 6
+      }
     }
   },
   "pilot": {

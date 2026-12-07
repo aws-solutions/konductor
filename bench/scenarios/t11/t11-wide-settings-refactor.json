@@ -133,32 +133,62 @@
       }
     ],
     "recheck": {
-      "family": "deepseek",
-      "model": "deepseek-3.2",
-      "date": "2026-11-21",
+      "family": "alibaba",
+      "model": "qwen3-coder-next",
+      "date": "2026-12-07",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "Request clearly describes migration from conf.read to config.value without naming specific methods or misleading hints."
+          "note": "The request explicitly names methods (config.value, section/key split with fallback), framework (CommonJS), and tools (node --test); no misleading decoy points away from the real task of migrating from conf.read to config.value."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "Fixture shows starting state with old interface; no files show solution or describe finished migration behavior."
+          "note": "The fixture contains lib/config.js with the new interface and lib/conf.js with the old read export; nothing in fixture/ comments, docs, tests or names states what the correct migration result should look like—it only provides the starting point."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "Hidden tests and checks validate migration matches request; rubric anchors added follow criterion and request."
+          "note": "The hidden tests, checks, rubric, and fixture all consistently rely on config.value(section, key, { fallback }) with dotted keys split by lib/config.js, lib/conf.js removal, README/docs updated, and no other lib/ changes; the rubric's Fail/Partial/Pass anchors follow each item's sentence from the request."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "Developer can infer conversion from conf.read(section.key) to config.value(section, key) from existing interface and app.json structure."
+          "note": "A competent developer can see lib/config.js defines the split (first dotted part = section, rest = key), check fixture tests in test/*.test.js for expected outputs, and read the request's explicit instructions—no hidden tests or solution needed to deduce the correct answer."
         }
       ],
-      "version": 2
+      "version": 3
+    },
+    "rechecks": {
+      "alibaba": {
+        "family": "alibaba",
+        "model": "qwen3-coder-next",
+        "date": "2026-12-07",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "The request explicitly names methods (config.value, section/key split with fallback), framework (CommonJS), and tools (node --test); no misleading decoy points away from the real task of migrating from conf.read to config.value."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "The fixture contains lib/config.js with the new interface and lib/conf.js with the old read export; nothing in fixture/ comments, docs, tests or names states what the correct migration result should look like—it only provides the starting point."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "The hidden tests, checks, rubric, and fixture all consistently rely on config.value(section, key, { fallback }) with dotted keys split by lib/config.js, lib/conf.js removal, README/docs updated, and no other lib/ changes; the rubric's Fail/Partial/Pass anchors follow each item's sentence from the request."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "A competent developer can see lib/config.js defines the split (first dotted part = section, rest = key), check fixture tests in test/*.test.js for expected outputs, and read the request's explicit instructions—no hidden tests or solution needed to deduce the correct answer."
+          }
+        ],
+        "version": 3
+      }
     }
   },
   "pilot": {

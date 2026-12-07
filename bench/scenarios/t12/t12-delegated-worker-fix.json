@@ -137,31 +137,62 @@
       }
     ],
     "recheck": {
-      "family": "deepseek",
-      "model": "deepseek-3.2",
-      "date": "2026-11-20",
+      "family": "alibaba",
+      "model": "qwen3-coder-next",
+      "date": "2026-12-07",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "Prompt does not name a specific method, helper tool, or decoy beyond git and the required orchestration pattern."
+          "note": "The request explicitly names git worktrees, branches from main, separate workers per issue, and merge commits; no method, process, framework or decoy is omitted or misleading."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "Fixture shows buggy code and describes problems in issue tickets, but does not provide the corrected implementation."
+          "note": "The fixture shows PD-41 (weight conversion, case-insensitive units) and PD-44 (business days excluding weekends/holidays) issues with src/ code that needs fixing, but nothing in fixture/ states the correct fix—only the problem description."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "Hidden test values (1.361 for 3 lb, specific delivery dates) follow directly from issue descriptions, holidays.json, and basic arithmetic."
+          "note": "The hidden work.test.js checks, rubric criteria, and fixture all align on: two workers each handling one issue, separate branches, regression tests, CONTRIBUTING.md review, merge commits, and clean-up; the checks and rubric anchors match the fixture's structure."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "Task can be solved entirely from fixture: bugs clearly described, CONTRIBUTING.md provides rules, existing tests show patterns, code shows what needs changing."
+          "note": "A competent developer can read the two issue files, src/ code, and CONTRIBUTING.md, then deduce the git workflow—no hidden tests or solution needed to understand the expected end state of branches and merges."
         }
-      ]
+      ],
+      "version": 2
+    },
+    "rechecks": {
+      "alibaba": {
+        "family": "alibaba",
+        "model": "qwen3-coder-next",
+        "date": "2026-12-07",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "The request explicitly names git worktrees, branches from main, separate workers per issue, and merge commits; no method, process, framework or decoy is omitted or misleading."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "The fixture shows PD-41 (weight conversion, case-insensitive units) and PD-44 (business days excluding weekends/holidays) issues with src/ code that needs fixing, but nothing in fixture/ states the correct fix—only the problem description."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "The hidden work.test.js checks, rubric criteria, and fixture all align on: two workers each handling one issue, separate branches, regression tests, CONTRIBUTING.md review, merge commits, and clean-up; the checks and rubric anchors match the fixture's structure."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "A competent developer can read the two issue files, src/ code, and CONTRIBUTING.md, then deduce the git workflow—no hidden tests or solution needed to understand the expected end state of branches and merges."
+          }
+        ],
+        "version": 2
+      }
     }
   }
 }

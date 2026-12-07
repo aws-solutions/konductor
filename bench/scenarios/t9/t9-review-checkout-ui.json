@@ -252,32 +252,62 @@
       }
     ],
     "recheck": {
-      "family": "alibaba",
-      "model": "qwen3-coder-next",
-      "date": "2026-11-21",
+      "family": "deepseek",
+      "model": "deepseek-3.2",
+      "date": "2026-12-07",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "The prompt asks for a code review without prescribing a method, framework, or tool. It says 'put the finished review in review/REVIEW.md' and specifies required sections and JSON findings block, but offers no misleading hints or decoys."
+          "note": "Request asks for practical review without prescribing method; no misleading hints."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "The fixture contains the source code as-is, with no comments, docs, or test files that list the answer or describe the finished review behavior. The task is to produce a review, not to implement fixes."
+          "note": "Fixture code contains issues but doesn't explicitly list findings; no tests or docs describe finished behavior."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "Every finding in the key (summary-untrusted-markup, modal-message-markup, order-status-race, payment-double-submit, delivery-notes-label, cart-focus-reset, session-token-storage, toast-listener-lifetime, fractional-money) corresponds to a real function in the fixture (renderOrderSummary, openModal, watchOrder, bindPaymentForm, renderAddressFields, renderCartPanel, saveSession, mountToast, calculateSubtotal). The checks and rubric match this output format and scope."
+          "note": "FindingsKey references existent files/functions; rubric anchors follow request focus; hidden tests match findingsKey."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "A competent developer can review the fixture source files (order-summary.js, modal.js, order-status.js, payment-form.js, address-form.js, cart-panel.js, session.js, toast.js, totals.js) and identify the concrete security, race, UX, and resource-leak issues described in the key without seeing the hidden tests or solution."
+          "note": "Competent developer could find XSS, race conditions, security issues from code review; alternative valid reviews would pass."
         }
       ],
-      "version": 3
+      "version": 4
+    },
+    "rechecks": {
+      "deepseek": {
+        "family": "deepseek",
+        "model": "deepseek-3.2",
+        "date": "2026-12-07",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "Request asks for practical review without prescribing method; no misleading hints."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "Fixture code contains issues but doesn't explicitly list findings; no tests or docs describe finished behavior."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "FindingsKey references existent files/functions; rubric anchors follow request focus; hidden tests match findingsKey."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "Competent developer could find XSS, race conditions, security issues from code review; alternative valid reviews would pass."
+          }
+        ],
+        "version": 4
+      }
     }
   },
   "pilot": {
