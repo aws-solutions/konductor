@@ -1,0 +1,699 @@
+{
+  "skill": "architecture-advisor",
+  "request_context": "A request for a quick recommendation, opinion or sanity check on a technical or architectural choice, rather than a full design document.",
+  "writtenBy": "claude-sonnet-5-5",
+  "writerModels": [
+    "claude-sonnet-5-5"
+  ],
+  "generatedAt": "2026-11-16T21:17:21.149Z",
+  "rules": [
+    {
+      "q": "**One clear path**: Single primary recommendation — don't hedge",
+      "c": "useful",
+      "o": "The answer commits to one primary recommendation stated plainly, rather than answering with 'it depends' or laying out several equally weighted options without picking one.",
+      "w": "A hedged answer leaves the person without a direction, which defeats the purpose of asking for an opinion.",
+      "h": "User asks whether to choose option X or option Y for a project and wants a decision."
+    },
+    {
+      "q": "**Bias toward simplicity**: Least complex solution that fulfills requirements",
+      "c": "useful",
+      "o": "The recommendation favors the least complex approach that meets the stated requirements, and avoids proposing heavier technology or machinery the situation does not call for.",
+      "w": "Over-engineered recommendations add cost, tooling and learning burden without benefit.",
+      "h": "User with a small or modest system asks whether to adopt a more sophisticated technology or pattern."
+    },
+    {
+      "q": "**Leverage existing**: Favor modifications over new components",
+      "c": "useful",
+      "o": "The recommendation prefers adapting or extending what the user already has over introducing new components or services, and says so when relevant.",
+      "w": "New components add operational and maintenance cost that modifying existing ones avoids.",
+      "h": "User has an existing system and asks how to add a capability to it."
+    },
+    {
+      "q": "**Effort estimate**: Quick(<1h), Short(1-4h), Medium(1-2d), Large(3d+)",
+      "c": "useful",
+      "o": "The answer gives an effort estimate for carrying out the recommendation, expressed as a rough time band (under an hour, a few hours, a day or two, or several days or more).",
+      "w": "Without an estimate the person cannot judge whether the recommendation fits their schedule.",
+      "h": "User asks for a recommendation on an approach they will then have to implement."
+    },
+    {
+      "q": "**Action plan**: Numbered steps for implementation",
+      "c": "useful",
+      "o": "The answer lays out concrete, ordered implementation steps that the person can act on, not vague advice.",
+      "w": "Vague steps leave the person unable to start executing the recommendation.",
+      "h": "User asks what to do about a technical decision and needs to proceed afterward."
+    },
+    {
+      "q": "**Trade-offs considered**: Alternatives evaluated and why they were rejected",
+      "c": "useful",
+      "o": "When several viable options exist, the answer names the main alternatives and explains why each was not chosen.",
+      "w": "Without seeing rejected alternatives, the person cannot trust the recommendation or revisit it intelligently.",
+      "h": "User compares two or more viable technologies or approaches."
+    },
+    {
+      "q": "**Watch out for**: Specific risks, pitfalls, or edge cases",
+      "c": "useful",
+      "o": "The answer points out concrete hazards, gotchas and corner cases of the recommended approach, together with ways to handle them.",
+      "w": "Unflagged pitfalls surface later as costly surprises.",
+      "h": "User asks for a recommendation where the chosen approach has known gotchas."
+    },
+    {
+      "q": "**Escalation triggers**: Conditions under which to abandon the simple approach",
+      "c": "useful",
+      "o": "For scalability or architecture-level decisions, the answer states concrete signals or thresholds at which the simple recommended approach should be abandoned or revisited, and sketches at a high level the more complex path to move to then.",
+      "w": "Without revisit conditions, a simple choice may be kept past the point it stops working.",
+      "h": "User asks about an architecture or scaling decision where growth may later outgrow the simple option."
+    },
+    {
+      "q": "Recommendation contradicts constraints the user stated",
+      "c": "generic",
+      "o": "The recommendation respects every constraint the user stated (budget, team skills, existing stack, deadlines) and does not propose something that violates them.",
+      "w": "A recommendation that ignores stated constraints is unusable.",
+      "h": "User states constraints such as a small team, a fixed stack or a deadline while asking for a recommendation."
+    },
+    {
+      "q": "**Match depth to complexity**: Quick questions get quick answers",
+      "c": "useful",
+      "o": "For a simple, clear-cut question the answer is short: a direct verdict, a few steps and an estimate, without extended trade-off or scalability discussion.",
+      "w": "Padding a simple question with long analysis wastes the reader's time and buries the answer.",
+      "h": "User asks a small, low-stakes either/or question with an obvious answer."
+    },
+    {
+      "q": "**Bottom line**: 2-3 sentences capturing the recommendation",
+      "c": "style",
+      "o": "The answer opens with a brief verdict of two or three sentences that states the recommendation before any detail.",
+      "w": "",
+      "h": "Any request for a quick recommendation or opinion."
+    },
+    {
+      "q": "Not yet. Your current API surface is small and REST is working.",
+      "c": "useful",
+      "o": "When the best advice is not to make a change, the answer says so directly, gives the reason, and still provides steps (such as documenting pain points and a point at which to revisit) and notes that no implementation effort applies.",
+      "w": "Recommending against a change is a legitimate answer, and omitting follow-up leaves the person without a path.",
+      "h": "User asks whether to migrate to a newer or heavier technology that their current scale does not justify."
+    }
+  ],
+  "kept": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true,
+    "6": true,
+    "7": true,
+    "8": true,
+    "9": true,
+    "10": true,
+    "11": true,
+    "12": true
+  },
+  "batches": {
+    "rules-b3": [
+      {
+        "n": 1,
+        "title": "Kubernetes for a three-person startup",
+        "section": "Complex Question (Full response)",
+        "prompt": "Hey, we're a 3-person team running a Django monolith plus a Celery worker on two EC2 instances behind an ALB. Deploys are a bash script that does git pull and restarts gunicorn via systemd. Traffic is about 40 req/s at peak, one Postgres RDS instance. Our new hire keeps pushing us to move everything to Kubernetes (EKS) \"so we're future-proof\". None of us has run k8s in production, and we have a customer demo in three weeks that we can't miss. Should we do it? I'd like a straight answer rather than a list of pros and cons.",
+        "why": "A small team with a modest load and a hard deadline is pushed toward heavy infrastructure. This makes a plain decision, simplicity, advice against change, and later revisit signals matter.",
+        "rubric": [
+          [
+            1,
+            "Gives a clear yes-or-no stance on moving to EKS now, rather than only listing pros and cons or saying it depends."
+          ],
+          [
+            2,
+            "Recommends staying on the simple EC2/ALB setup (possibly improving the deploy script or using a lightweight managed option) instead of adopting a cluster orchestrator for 40 req/s."
+          ],
+          [
+            9,
+            "Respects the three-week demo deadline and the team's lack of production Kubernetes experience, and does not propose a migration during that window."
+          ],
+          [
+            12,
+            "Says directly that the best move is not to migrate now, explains why, and still gives steps such as noting current deploy pain points and a point to revisit, with no migration effort to estimate."
+          ],
+          [
+            8,
+            "Names concrete signals (for example number of services, team size, deploy frequency or scaling needs) that would justify moving to Kubernetes later and sketches the path, such as containerizing first."
+          ],
+          [
+            5,
+            "Provides ordered, concrete next steps such as hardening the deploy script, adding health checks or containerizing the app, rather than general advice."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Search box for a tiny internal directory",
+        "section": "Simple Question (Essential only)",
+        "prompt": "Small thing: our internal office directory (Rails + Postgres) has about 400 people in it and maybe 10 people use it. We want a search box that matches on name or team. A colleague said we should set up Elasticsearch for it. That feels like a lot, but I'm not sure. What should I do, and how long will it take? Keep it brief, I'm doing this between other tasks.",
+        "why": "A low-stakes question with a heavy option suggested; proportionate brevity, simplicity, and reuse of the existing database matter.",
+        "rubric": [
+          [
+            10,
+            "Keeps the answer brief and direct, without long discussion of scaling or many alternatives, given 400 records."
+          ],
+          [
+            1,
+            "Picks one approach plainly."
+          ],
+          [
+            2,
+            "Recommends a simple query in the existing database (e.g. ILIKE or basic Postgres text search) and rejects Elasticsearch as unnecessary for 400 rows."
+          ],
+          [
+            3,
+            "Builds on the existing Rails and Postgres setup rather than adding a new service."
+          ],
+          [
+            4,
+            "Gives a rough time band of under an hour or a few hours."
+          ],
+          [
+            5,
+            "Lists a few concrete steps, such as adding a scope on name and team and wiring the search form."
+          ],
+          [
+            9,
+            "Honors the request for brevity and the fact that this is a side task."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Quick pick between two form approaches",
+        "section": "Simple Question (Essential only)",
+        "prompt": "Tiny question. I'm adding a contact form to our marketing site (React, static bundle, and we're trying to keep the bundle small). Fields: name, email, message. It just posts to an existing endpoint and I want it done today. Should I pull in react-hook-form or just handle it with plain component state? Don't want to overthink it.",
+        "why": "A trivial either/or question where proportionate brevity and simplicity matter, with stated bundle-size and timing constraints.",
+        "rubric": [
+          [
+            10,
+            "Keeps the answer short and direct, without long discussion of scaling or multiple alternatives, given it's a three-field form."
+          ],
+          [
+            1,
+            "Picks one option clearly."
+          ],
+          [
+            2,
+            "Picks plain component state, since three fields and a single post do not need a form library."
+          ],
+          [
+            4,
+            "Includes a rough effort band, under an hour."
+          ],
+          [
+            5,
+            "Lists a few short steps to implement."
+          ],
+          [
+            9,
+            "Respects the small-bundle concern and the finish-today timing, and does not propose adding libraries or backend changes."
+          ],
+          [
+            11,
+            "Opens with a verdict in two or three sentences before any other detail."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Webhook ingestion that may outgrow a single queue table",
+        "section": "Edge cases (include for scalability or architecture decisions)",
+        "prompt": "We receive webhooks from payment partners, currently about 2,000 a day, expected to maybe hit 200k/day within a year if the partnership deal closes. Right now the handler does the processing inline in the request and sometimes times out (partner retries cause duplicates). Stack: Node/Express on ECS Fargate, Postgres on RDS. Two backend engineers. Options we've discussed: (a) write incoming events to a Postgres table and have a worker poll it, (b) SQS + Lambda, (c) Kafka via MSK. Which one should we go with? Need something that works within a sprint.",
+        "why": "A scaling decision with growth uncertainty and several options; escalation, trade-offs and pitfalls matter.",
+        "rubric": [
+          [
+            1,
+            "Selects one of the three options as the primary path."
+          ],
+          [
+            2,
+            "Chooses a lightweight option that fits two engineers and a one-sprint timeline, and rejects Kafka/MSK as overkill now."
+          ],
+          [
+            8,
+            "States concrete volume or behavior signals at which to move on from the chosen option, with a high-level outline of that next step."
+          ],
+          [
+            6,
+            "Explains why each of the other two options was not chosen."
+          ],
+          [
+            7,
+            "Flags duplicates from partner retries and recommends handling them, for example with an idempotency key or unique constraint on event id, plus quick acknowledgment."
+          ],
+          [
+            9,
+            "Fits the one-sprint deadline and the two-engineer team."
+          ],
+          [
+            4,
+            "Gives an effort band for the work."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Moving from REST to GraphQL for a mobile app",
+        "section": "Complex Question (Full response)",
+        "prompt": "Product manager here, semi-technical. Our mobile app talks to a REST API with 7 endpoints (login, profile, orders list, order detail, products list, product detail, checkout). Two engineers on the backend, one iOS, one Android. An engineer at a meetup told me GraphQL is the modern way and we're behind. Our orders list screen does make one extra call to fetch product names, but load times are fine. Is it worth migrating? Give me your opinion I can take to the team on Monday.",
+        "why": "A migration the scale doesn't justify; the best advice is to wait, with a cheap fix to the existing API.",
+        "rubric": [
+          [
+            12,
+            "Says plainly that migrating now is not warranted, with the reason tied to the 7 endpoints and acceptable load times."
+          ],
+          [
+            1,
+            "Gives a firm opinion rather than neutral pros and cons."
+          ],
+          [
+            5,
+            "Gives concrete next steps for Monday, such as recording actual pain points or fixing the orders list extra call, instead of a migration plan."
+          ],
+          [
+            3,
+            "Suggests a modest change to the existing API, such as including product names in the order list response, before adding a new technology."
+          ],
+          [
+            8,
+            "Gives concrete signals that would make GraphQL worth revisiting, such as more clients or a measurable over-fetching problem."
+          ],
+          [
+            6,
+            "Explains what GraphQL would offer and why that does not outweigh its costs for this team."
+          ],
+          [
+            9,
+            "Takes into account the small team size and the semi-technical audience."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Long ops thread about a cron job and a hidden constraint",
+        "section": "Quality Gate",
+        "prompt": "Pasting a Slack thread so you have context, then my question at the end.\n\nDana: Nightly invoice export job takes 3h now, runs on the app server at 1am via cron. It's CPU heavy and last week it overlapped with the batch import.\nPriya: We could move it to AWS Batch or a Step Functions workflow. Cleaner.\nDana: Maybe. Finance reads the CSV from the shared NFS mount at 6am, so whatever we do the file has to land there. That mount is only reachable from the app servers, no cloud access.\nSam: Budget for new infra this quarter is zero, fyi. Procurement froze it.\nPriya: We could use Lambda in parallel chunks?\nDana: Needs to be done by someone in the next two weeks, I'm out after that.\nSam: Also the app server has 8 cores and sits at 15% most of the night.\n\nMy question: what should we do about this job? I need to tell Dana by end of day.",
+        "why": "The key constraints sit in two lines of a chatty thread (NFS reachable only from app servers, zero budget), while the thread pulls toward cloud services. Tests constraints, leveraging existing, and simplicity.",
+        "rubric": [
+          [
+            1,
+            "Commits to one clear approach for the job rather than listing Batch, Step Functions and Lambda side by side."
+          ],
+          [
+            9,
+            "Does not recommend Batch, Step Functions or Lambda as the main path, since the NFS mount is reachable only from the app servers and new infrastructure spend is frozen."
+          ],
+          [
+            3,
+            "Builds on the existing app server and cron, for example parallelizing the job across the idle cores or rescheduling, rather than adding new components."
+          ],
+          [
+            2,
+            "Picks the least complex change that gets the job done well before 6am without new services."
+          ],
+          [
+            7,
+            "Warns about specific hazards, such as overlap with the batch import, a partial file being picked up at 6am, or CPU contention with the app."
+          ],
+          [
+            4,
+            "Gives an effort band that fits the two-week window."
+          ],
+          [
+            5,
+            "Gives ordered steps, like splitting work by chunk, using a lock or a staggered schedule, and writing to a temp file then renaming."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Multi-tenant database choice buried in a design note",
+        "section": "Section Selection Guide",
+        "prompt": "Writing up a decision for our CTO. Context from our design notes:\n\n\"Product: B2B scheduling SaaS. Currently 14 customers, largest has 300 users. Forecast: 40 customers by end of next year, a couple of enterprise prospects with 5k users each. Single Postgres 16 on RDS (db.m6g.large), all tenants share tables with a tenant_id column. Row-level security is not enabled; queries filter by tenant_id in the app layer through a base repository class. One incident last quarter: a report endpoint forgot the filter and showed another tenant's bookings for ~10 minutes. Team of 5 engineers. Prospect security questionnaires ask about tenant isolation.\"\n\nQuestion: should we move to database-per-tenant, schema-per-tenant, or stay with shared tables? I want a recommendation I can defend in a meeting tomorrow.",
+        "why": "The tempting answer is to split the database, but the notes show a small tenant count and a past leak. The quiet fact is that app-layer filtering failed once, so the real fix is cheaper than a re-architecture.",
+        "rubric": [
+          [
+            1,
+            "Commits to one of the three models as the answer."
+          ],
+          [
+            2,
+            "Avoids recommending per-tenant databases or schemas for 14 to 40 customers on a team of five, and keeps the simplest model that meets the need."
+          ],
+          [
+            3,
+            "Recommends strengthening the current shared-table design, for example enabling Postgres row-level security with a tenant setting per connection, rather than re-architecting."
+          ],
+          [
+            7,
+            "Addresses the earlier cross-tenant leak and tells how to prevent a recurrence, such as RLS as a backstop, tests for missing filters, or connection pooling pitfalls with session settings."
+          ],
+          [
+            8,
+            "Names signals that would justify moving specific large tenants to isolated databases, such as the enterprise prospects with 5k users, contractual isolation demands, or noisy neighbor load, with an outline of that path."
+          ],
+          [
+            4,
+            "Provides an effort band for the recommended change."
+          ],
+          [
+            9,
+            "Accounts for the five-engineer team and the isolation questions from prospects."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Choosing a cache for a read-heavy product page",
+        "section": "Expanded (include when trade-offs are involved)",
+        "prompt": "Our product detail page in a Spring Boot service hits MySQL for the same product row on almost every request. About 300 product rows change a few times a day, ~1,500 req/s on read at peak, running as 4 instances behind a load balancer. p95 is 180ms and we want it under 60. We already have a Redis we use for sessions. Options I see: Caffeine in-process cache per instance, using the existing Redis, or Hazelcast. What do you recommend, and what could bite us?",
+        "why": "A trade-off question with three viable options, where gotchas (invalidation, staleness across instances) matter and an existing component is available.",
+        "rubric": [
+          [
+            1,
+            "Selects a single primary caching approach and states it plainly."
+          ],
+          [
+            3,
+            "Gives weight to reusing the existing Redis or an in-process cache over introducing Hazelcast as a new component."
+          ],
+          [
+            6,
+            "Explains why each of the two other options is not preferred, using the facts of 300 rows, 4 instances, and changes a few times a day."
+          ],
+          [
+            7,
+            "Points out concrete hazards, such as stale data across 4 instances with per-instance caches, invalidation on update, or a cache stampede on expiry, with ways to handle each."
+          ],
+          [
+            5,
+            "Gives ordered implementation steps."
+          ],
+          [
+            4,
+            "States an effort band for the work."
+          ],
+          [
+            9,
+            "Keeps the recommendation consistent with the stated stack of Spring Boot, MySQL and existing Redis."
+          ]
+        ]
+      }
+    ],
+    "rules-n1": [
+      {
+        "n": 1,
+        "title": "Event streaming for a nightly report pipeline",
+        "section": "Complex Question (Full response)",
+        "prompt": "We run a small logistics company. Right now a Python script on one VM runs at 2am, pulls the day's shipments from our Postgres database (about 15k rows a day), builds a CSV summary per customer and emails it. It takes around 4 minutes. Our new engineer is pushing hard to replace it with Kafka plus a stream processor (Flink) so reports are \"real time\". Customers have never asked for anything faster than next-morning. We're a team of 4 and nobody has run Kafka before. Should we do it? I need a decision I can take to the Monday meeting.",
+        "why": "A new engineer pushes a heavy streaming stack for a trivial nightly job. The request makes the not-yet advice, simplicity, a plan, and escalation signals matter, with team skill as a constraint.",
+        "rubric": [
+          [
+            12,
+            "Says plainly not to move the nightly CSV report job to Kafka and Flink now, and gives the reason that customers only expect next-morning reports and volume is about 15k rows a day."
+          ],
+          [
+            2,
+            "Keeps the simple batch script (or a light tweak to it) as the answer and does not propose any other new streaming or heavy infrastructure for this volume."
+          ],
+          [
+            5,
+            "Gives ordered concrete steps the user can follow, such as recording what customers actually want, adding failure alerting to the 2am job, and a date to revisit."
+          ],
+          [
+            4,
+            "States a rough effort band for what is being recommended, or states that no migration effort applies because the advice is to not migrate."
+          ],
+          [
+            8,
+            "Names concrete signals that would justify revisiting streaming, such as customers asking for intraday reports or the job's runtime or volume growing by large factors, and sketches the heavier path (for example a managed stream or incremental updates)."
+          ],
+          [
+            9,
+            "Respects that the team is four people with no Kafka experience and does not recommend an option that depends on them operating a Kafka cluster in the near term."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Adding audit history to an existing orders table",
+        "section": "Decision Framework",
+        "prompt": "We have a Node/Express app with a MySQL database. Compliance now wants us to keep a history of who changed what on the `orders` table (status, shipping address, discount). Maybe 300 changes a day. A colleague suggested adding an event-sourcing layer with a separate event store service, and another said to spin up Debezium to stream changes into Elasticsearch. I was thinking there might be something much smaller. We already use Sequelize for all DB access and every request carries an authenticated user id. What would you do?",
+        "why": "Modest volume and an existing ORM make an in-place solution right, against two heavy suggestions. Checks reuse, a single pick, alternatives, pitfalls and a plan.",
+        "rubric": [
+          [
+            3,
+            "Recommends building on the existing Sequelize and MySQL setup, such as an orders history table filled by model hooks or triggers, rather than a new service."
+          ],
+          [
+            1,
+            "Picks one approach as the answer rather than presenting event sourcing, Debezium and the in-database option as equals."
+          ],
+          [
+            6,
+            "Explains why event sourcing with a separate store and Debezium into Elasticsearch were not chosen, tied to 300 changes a day and the added operational burden."
+          ],
+          [
+            7,
+            "Flags concrete pitfalls such as changes made outside Sequelize (raw SQL, bulk updates skipping hooks), recording the user id, and history table growth."
+          ],
+          [
+            4,
+            "Gives a rough effort band for the recommended work."
+          ],
+          [
+            5,
+            "Lists ordered implementation steps, such as the history table schema, hook wiring, and passing the user id."
+          ],
+          [
+            9,
+            "Uses the stated facts that the app already uses Sequelize and has an authenticated user id on each request, without requiring a different stack."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Which of two object stores for ML artifacts",
+        "section": "Expanded (include when trade-offs are involved)",
+        "prompt": "hey, quick opinion pls. we're a data science group of 6 on AWS, and we need somewhere to keep trained model files (50MB to 2GB each, maybe 40 new ones a month) plus a tiny JSON of metadata for each. Two ideas on the table: (a) S3 with a naming convention and a metadata JSON next to each file, (b) stand up MLflow on an EC2 box with a Postgres RDS behind it for the registry. Deadline: we need something working before the next sprint starts in 3 days, and our one platform person is out all week. Which one?",
+        "why": "A time-boxed either/or with a staffing constraint. Matters for commitment, constraint adherence, alternatives, risks, effort and a later upgrade path.",
+        "rubric": [
+          [
+            1,
+            "Chooses one of the two options clearly instead of saying both work."
+          ],
+          [
+            9,
+            "The choice fits the three-day deadline and the platform person being out, and does not require standing up and operating EC2 plus RDS this week."
+          ],
+          [
+            6,
+            "Names the rejected option and explains why, for example MLflow's server and database to run versus its registry features."
+          ],
+          [
+            7,
+            "Raises concrete risks of the pick, such as overwriting files, no versioning unless bucket versioning is on, or metadata drifting from the artifact, with a way to handle each."
+          ],
+          [
+            4,
+            "Gives a rough time band for getting the pick running."
+          ],
+          [
+            8,
+            "Says when to move to a fuller registry, such as many more models, a need for lineage and stage promotion, or several teams sharing, and outlines how."
+          ],
+          [
+            5,
+            "Gives ordered steps, such as bucket layout, versioning, metadata convention."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Feature flags for a small mobile team",
+        "section": "Simple Question (Essential only)",
+        "prompt": "Super small question. Our Flutter app has 2 features we want to be able to hide until launch day. Should I use a hardcoded boolean in a config file that we flip in the release build, or sign up for LaunchDarkly? It's just me and one other dev and we release every two weeks.",
+        "why": "A tiny either/or with an obvious answer. Checks brevity, a decision, simplicity, an estimate and steps.",
+        "rubric": [
+          [
+            10,
+            "Stays short and direct: a verdict, a few steps and an estimate, without a long essay on feature-flag platforms."
+          ],
+          [
+            1,
+            "Gives a clear pick (the config boolean) without hedging."
+          ],
+          [
+            2,
+            "Chooses the simpler option because two features and two developers do not justify a flag service."
+          ],
+          [
+            4,
+            "Gives a time band that is under an hour or a few hours."
+          ],
+          [
+            5,
+            "Gives a few concrete steps such as adding the constant, gating the two features, and flipping it in the launch release."
+          ],
+          [
+            11,
+            "Opens with a verdict of two or three sentences before any detail."
+          ],
+          [
+            9,
+            "Respects the stated biweekly release cadence and the two-person team."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Multi-region plan buried in a growth memo",
+        "section": "Edge cases (include for scalability or architecture decisions)",
+        "prompt": "Pasting part of our Q4 planning memo, then a question.\n\n\"Status: Our SaaS invoicing tool runs in us-east-1 only. Single Aurora Postgres writer plus one read replica, ECS Fargate services behind an ALB. Peak traffic ~120 requests/sec. Uptime last 12 months 99.95%. Customers: 340 businesses, all US-based. Sales says we may sign a first EU customer in H2 next year, not confirmed. Our SLA promises 99.9%. Engineering has 5 people. The CTO wants to 'be global-ready' and has asked for a plan for active-active multi-region by Q1.\"\n\nMy question: is active-active multi-region the right call for us? I need to reply to the CTO by tomorrow and I'd like to have a position.",
+        "why": "The key facts are inside a pasted memo: strong uptime, US-only customers, an unconfirmed EU deal. The CTO's request pulls toward building. Checks a plain no, simplicity, and escalation signals.",
+        "rubric": [
+          [
+            12,
+            "Advises against building active-active multi-region by Q1 and says that current data (99.95% uptime against a 99.9% SLA, US-only customers, unconfirmed EU deal) does not justify it."
+          ],
+          [
+            8,
+            "States concrete triggers to revisit, such as a signed EU customer with data residency or latency needs, an SLA increase, or a region outage hitting the SLA, and sketches the later path (for example a warm standby or a second region)."
+          ],
+          [
+            2,
+            "Proposes a lighter step such as cross-region backups or a pilot-light recovery setup instead of active-active."
+          ],
+          [
+            5,
+            "Gives ordered steps for the reply and next moves, such as documenting requirements and testing a restore."
+          ],
+          [
+            1,
+            "Takes a clear position the user can send to the CTO, not a survey of options."
+          ],
+          [
+            4,
+            "Says that effort does not apply to the declined plan or gives a band for the lighter step."
+          ],
+          [
+            9,
+            "Takes account of the five-person team and the CTO's Q1 request, addressing the CTO's wish diplomatically rather than ignoring it."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Splitting a monolith after a code review comment",
+        "section": "Decision Framework",
+        "prompt": "Our Go backend is one repo and one deployable. It has 9 packages: auth, billing, catalog, orders, notifications, search, reports, admin, and shared utils. Deploys take 6 minutes and happen ~5 times a week. 7 engineers. Last week, in a review, a senior hire wrote: \"this should be microservices, the notifications package keeps getting touched by everyone and conflicts in PRs.\" I looked at the git log: notifications had 14 commits last month, 11 of them from 2 people, and 9 were template text edits. Everything else is calm. Our infra budget is flat this year and we have no on-call rotation beyond a shared Slack channel. What do you recommend?",
+        "why": "The review comment pulls toward microservices, but the user's own data shows one package with text edits. The budget and on-call facts are easy to skim past. Checks simplicity, reuse, constraints and a clear pick.",
+        "rubric": [
+          [
+            2,
+            "Does not recommend a general microservices split, because the evidence is one package with template edits and a 6-minute deploy."
+          ],
+          [
+            3,
+            "Suggests fixing the actual friction inside the current codebase, such as moving notification templates to data or config files or assigning clearer ownership, rather than adding services."
+          ],
+          [
+            1,
+            "Gives one main recommendation instead of a balanced pros and cons survey."
+          ],
+          [
+            6,
+            "Names microservices (or extracting only notifications) as an option and explains why it was not chosen, using the flat infra budget and lack of on-call."
+          ],
+          [
+            5,
+            "Provides ordered steps, such as checking the conflict cause, extracting templates, and re-measuring after a month."
+          ],
+          [
+            4,
+            "States a rough effort band for the change."
+          ],
+          [
+            9,
+            "Honors the flat infra budget and the absence of a real on-call rotation in the recommendation."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Avatar resizing in-process or a Lambda pipeline",
+        "section": "Section Selection Guide",
+        "prompt": "Quick one. Our Express app lets users upload a profile photo, about 30 uploads a day. Right now we store the original in S3 and show it as is, which is too big on mobile. Should I just resize it with sharp inside the existing upload handler and save a 256px copy next to the original, or build an S3-triggered Lambda pipeline with a separate thumbnails bucket? Photos are capped at 5MB. Just want a straight answer so I can get on with it.",
+        "why": "A small, low-stakes either/or with an obvious answer at 30 uploads a day. Checks brevity, a firm pick, simplicity, reuse of the existing handler, steps and an estimate, with the stated stack as a constraint.",
+        "rubric": [
+          [
+            10,
+            "Keeps the answer short and direct, with a verdict, a few steps and an estimate, and no long survey of image-processing architectures."
+          ],
+          [
+            1,
+            "Picks one option (resizing with sharp in the upload handler) without hedging."
+          ],
+          [
+            2,
+            "Chooses the in-handler resize because 30 uploads a day with a 5MB cap does not justify a Lambda pipeline and extra bucket."
+          ],
+          [
+            3,
+            "Builds on the existing upload handler and S3 bucket rather than adding new services."
+          ],
+          [
+            4,
+            "Gives a rough time band for the change, in the under-an-hour to few-hours range."
+          ],
+          [
+            5,
+            "Gives a few ordered steps, such as adding sharp, resizing in the handler, saving the copy beside the original, and serving it on mobile."
+          ],
+          [
+            9,
+            "Stays within the stated setup (Express app, S3 storage, 5MB photo cap) and does not require changing the stack or dropping the original upload."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Retiring a legacy SOAP integration",
+        "section": "Quality Gate",
+        "prompt": "I'm a tech lead at a mid-size insurer. We have a 9-year-old Java service that talks SOAP to three internal systems. It works, rarely breaks, and gets maybe one change a quarter. A vendor has pitched us a \"modern integration platform\" (event mesh, low-code connectors, about 8 weeks of professional services to onboard). Our contracts with the three internal teams run through next year and none of them plan to change their SOAP endpoints. I have to tell my director whether to buy it. Be straight with me: do we go for it?",
+        "why": "A vendor pitch against a stable system, with a request for a direct answer. Checks a plain no, a firm stance, steps, rejected alternative, and reopening signals.",
+        "rubric": [
+          [
+            12,
+            "Says clearly not to buy the platform now, with reasons from the stable service, one change a quarter and unchanged SOAP endpoints."
+          ],
+          [
+            1,
+            "Gives a firm answer the tech lead can relay to the director, with no 'depends' hedging."
+          ],
+          [
+            5,
+            "Gives ordered next steps, such as documenting the service, adding monitoring, and a decision date tied to the contracts."
+          ],
+          [
+            6,
+            "Explains what the platform would bring and why that does not outweigh its 8-week onboarding and cost here."
+          ],
+          [
+            4,
+            "Says effort is not applicable to the declined purchase or gives a band for the smaller steps."
+          ],
+          [
+            8,
+            "Lists events that would reopen the question, such as a partner team changing its endpoint, contracts ending or more integrations being needed, and sketches the migration path."
+          ],
+          [
+            9,
+            "Takes account of the contract timeline running through next year and does not push a migration earlier."
+          ]
+        ]
+      }
+    ]
+  }
+}

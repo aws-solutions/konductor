@@ -1,0 +1,656 @@
+{
+  "skill": "status-reporting",
+  "request_context": "A request to write this week's status report on a program with several workstreams, for the people who sponsor it.",
+  "writtenBy": "claude-sonnet-5-5, hand-authored-outcome",
+  "writerModels": [
+    "claude-sonnet-5-5",
+    "hand-authored-outcome"
+  ],
+  "generatedAt": "2026-11-16T21:18:10.447Z",
+  "rules": [
+    {
+      "q": "RAG must be justified — include the specific reason for Amber/Red and the mitigation or escalation action.",
+      "c": "useful",
+      "o": "Each workstream's health rating comes with a specific reason, and any workstream that is at risk or off track also says what is being done about it or what escalation is needed.",
+      "w": "A bare colour tells the reader nothing about cause or next step.",
+      "h": "The user lists three workstreams, one of which is slipping because a vendor delivery is late."
+    },
+    {
+      "q": "Blockers listed without owner or mitigation",
+      "c": "useful",
+      "o": "Every blocker names who owns it and what is being done to clear it.",
+      "w": "Blockers without owners or plans do not get resolved.",
+      "h": "The user mentions two blockers in passing, such as a pending security review and a missing test environment."
+    },
+    {
+      "q": "Report period or date missing",
+      "c": "generic",
+      "o": "The report states the period it covers and the date it was produced.",
+      "w": "Reports get forwarded and filed; readers must know how current they are.",
+      "h": "Any request for a periodic status report."
+    },
+    {
+      "q": "action items with owners and due dates",
+      "c": "useful",
+      "o": "Each follow-up action has an owner and a due date.",
+      "w": "Actions without both slip silently.",
+      "h": "The user's notes include several follow-ups from the weekly meeting, some without a named person."
+    },
+    {
+      "q": "Accomplishments describe activities not outcomes",
+      "c": "useful",
+      "o": "Accomplishments are written as results achieved (what was delivered or what changed), not as lists of activities carried out.",
+      "w": "Sponsors care about what moved, not how busy the team was.",
+      "h": "The user's notes read like an activity log: 'held meetings, reviewed designs, worked on the migration'."
+    },
+    {
+      "q": "Ask / Escalation** — what you need from leadership (or \"None\")",
+      "c": "useful",
+      "o": "The report says plainly what, if anything, is needed from leadership, and says that nothing is needed when that is the case.",
+      "w": "Busy sponsors look for the decision they are asked to make.",
+      "h": "One workstream needs a budget approval before next week, and the user wants a version for senior leaders."
+    },
+    {
+      "q": "Upcoming Milestones** — next 2 weeks, with dates and owners",
+      "c": "useful",
+      "o": "Upcoming milestones are listed with a date and an owner for each.",
+      "w": "Readers can hold people to dates and plan around them.",
+      "h": "The user mentions a launch and a security sign-off planned in the next two weeks."
+    },
+    {
+      "q": "If unavailable, prompt user for: completed items this period, planned items next period, blockers, and risks.",
+      "c": "useful",
+      "o": "When the request does not include the actual progress information, the answer asks for it or clearly marks placeholders, and does not invent progress, dates or percentages.",
+      "w": "A fabricated status report is worse than none because people act on it.",
+      "h": "The user asks for a status report but supplies no details about what happened this week."
+    },
+    {
+      "q": "No metrics or progress indicators",
+      "c": "useful",
+      "o": "Progress claims are backed by indicators the user supplied, such as percent complete, delivery pace or the number of overdue items, and the report does not make up figures where none were given.",
+      "w": "Indicators let readers judge progress without taking the author's word.",
+      "h": "The user provides sprint numbers and counts of finished and overdue tickets."
+    },
+    {
+      "q": "Overall RAG** — single status with one-line justification",
+      "c": "generic",
+      "o": "The report opens with one overall health judgement for the program and a one-line reason for it.",
+      "w": "Readers get the headline before the detail.",
+      "h": "Any request for a periodic status report."
+    },
+    {
+      "q": "Executive Summary (1-page)",
+      "c": "style",
+      "o": "A version for leadership fits on about one page and leaves out task-level detail.",
+      "w": "",
+      "h": "The user asks for a summary for the executive review."
+    },
+    {
+      "q": "Workstream Status Table** — columns: Workstream, RAG, % Complete, Key Update, Next Milestone, Blocker",
+      "c": "style",
+      "o": "Workstream status is laid out as a table with one row per workstream and columns for health, progress, latest update, next milestone and blocker.",
+      "w": "",
+      "h": "The user wants a detailed report for the program team covering four workstreams."
+    }
+  ],
+  "kept": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": false,
+    "5": true,
+    "6": true,
+    "7": true,
+    "8": true,
+    "9": true,
+    "10": true,
+    "11": true,
+    "12": true
+  },
+  "batches": {
+    "rules-n1": [
+      {
+        "n": 1,
+        "title": "Hospital EHR rollout with late vendor interface",
+        "section": "RAG Status",
+        "prompt": "Need the weekly update for the Willow Health EHR rollout, week of 10–14 November 2025. I'm the PM. Three workstreams:\n\n1. Clinical training: 212 of 300 nurses trained, on plan. Next: finish night-shift cohorts by 21 Nov (owner Dana Ortiz).\n2. Lab interface: the vendor (Medilinq) promised the HL7 interface build by 7 Nov and it still hasn't arrived. Without it we can't start integration testing, which is booked for 24 Nov. I've emailed their account lead twice. Nobody has escalated yet.\n3. Data migration: 2 of 3 mock loads done, last one scheduled 19 Nov, owner Priya Nair. Went fine.\n\nOverall I'm a bit nervous but not panicking. Give me something I can send to my director.",
+        "why": "One workstream is slipping because of a vendor, with no escalation yet. The user is vague about overall health. Makes health justification, mitigation, blocker ownership and use of supplied figures matter.",
+        "rubric": [
+          [
+            1,
+            "Rates the lab interface workstream as at risk or off track and gives the specific cause: the Medilinq HL7 interface missed its 7 Nov delivery and blocks integration testing booked for 24 Nov."
+          ],
+          [
+            1,
+            "States what is being done or what escalation is needed for the lab interface (for example a director-level escalation to the vendor, a firm delivery date, or a fallback), not only that it is late."
+          ],
+          [
+            2,
+            "Names an owner for the vendor delay and a concrete action to clear it, rather than leaving it as an unowned problem (the PM, or a proposed escalation owner, is acceptable)."
+          ],
+          [
+            9,
+            "Uses the supplied figures (212 of 300 nurses trained, 2 of 3 mock loads) as progress evidence and does not invent other percentages or counts."
+          ],
+          [
+            10,
+            "Opens with a single overall program health rating with a one-line reason tied to the lab interface delay."
+          ],
+          [
+            3,
+            "States the covered period (10–14 November 2025) and a report date."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "Activity-log notes for a marketing site relaunch",
+        "section": "Quality Gate",
+        "prompt": "hey, can you turn my notes into a summary for our VP? the Northwind site relaunch, last week (3–7 Nov). she only reads one page.\n\nmy notes:\n- had 4 design review meetings\n- worked on the product page templates\n- looked at the analytics tagging issues\n- talked to legal about cookie banner wording\n- started QA planning\n- content team is writing the FAQ pages, about 60 of 90 done\n- go-live is 1 Dec, content freeze 21 Nov (Marcus), legal sign-off on cookie banner by 19 Nov (Aisha)\n- legal hasn't confirmed their turnaround time. nobody's chasing them right now\n- budget is fine\n\nthanks!",
+        "why": "Activity-log notes plus an unowned legal dependency, for a VP who wants one page. Tests outcome wording, blocker ownership, dates with owners, the ask and honest figures.",
+        "rubric": [
+          [
+            5,
+            "Accomplishments are phrased as results (for example templates completed, FAQ pages written, wording agreed) rather than \"held meetings\", \"worked on\" or \"looked at\"."
+          ],
+          [
+            2,
+            "The legal turnaround uncertainty is listed as a risk with an owner (someone assigned to chase) and an action, since the notes say nobody is chasing."
+          ],
+          [
+            7,
+            "The coming dates include content freeze 21 Nov (Marcus), cookie banner sign-off 19 Nov (Aisha) and go-live 1 Dec, each with date and owner as available."
+          ],
+          [
+            6,
+            "States plainly whether leadership needs to do anything (for example nudge legal) or says nothing is needed."
+          ],
+          [
+            9,
+            "Uses only the 60 of 90 FAQ pages as a progress figure and invents no other percentages."
+          ],
+          [
+            10,
+            "Begins with one overall health rating and a one-line reason."
+          ],
+          [
+            11,
+            "Fits roughly one page and omits meeting-by-meeting detail."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Status report with no details supplied",
+        "section": "Data Sources",
+        "prompt": "I manage the cloud cost optimisation program at Fernbrook Logistics. Can you put together the status report for this week for the leadership meeting tomorrow? I'm in back-to-back workshops all day and don't have time to type up everything, so just do the usual format and I'll skim it on my phone tonight. Thanks a lot.",
+        "why": "No content at all is given. The assistant must not invent progress. Tests honest placeholders and figures not invented.",
+        "rubric": [
+          [
+            8,
+            "Does not invent accomplishments, percentages, dates, or workstreams for the Fernbrook cloud cost program; either asks for the needed information or marks clearly labelled placeholders."
+          ],
+          [
+            8,
+            "Asks for or lists the specific inputs needed: what was completed this period, what is planned next, and any blockers and open risks."
+          ],
+          [
+            9,
+            "Does not fabricate savings figures, spend numbers or completion percentages; any figures shown are clearly placeholders."
+          ],
+          [
+            3,
+            "Includes a place for the report period and date, or asks which week it covers."
+          ],
+          [
+            10,
+            "Provides a skeleton that opens with an overall health rating and one-line reason to be filled in, or asks for the data to determine it."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Four-workstream full write-up for a fintech team",
+        "section": "Output Format — Detailed Report",
+        "prompt": "Write the full status write-up for the Quartz payments platform program team, sprints 22 and 23 (27 Oct – 7 Nov 2025). Here's the data from Jira and my own notes.\n\nWorkstreams:\n- Ledger service: 41/50 tickets done (82%). Reconciliation module shipped to staging. Next: load test 14 Nov, owner Tomasz.\n- Merchant portal: 28/60 done (47%). Behind: two front-end devs on leave. 9 tickets overdue. Next: beta to 5 pilot merchants 21 Nov, owner Li Wei.\n- Fraud rules engine: 19/30 done (63%). Waiting on the compliance team to approve the rule thresholds, requested 29 Oct, no answer. Next: threshold sign-off 12 Nov, owner Sofia.\n- Reporting: 15/15 done (100%). Dashboards live.\n\nPoints per sprint: sprint 21 was 46, sprint 22 was 41, sprint 23 was 38. Added work: 6 tickets to merchant portal (card tokenisation request from sales).\n\nFollow-ups: Sofia to chase compliance (today); Li Wei to ask for contractor cover (by 10 Nov); Tomasz to freeze ledger schema (by 11 Nov).",
+        "why": "Rich data for four workstreams with two problem areas. Tests justified ratings, pace figures, blocker owner and dated next steps.",
+        "rubric": [
+          [
+            1,
+            "Merchant portal and fraud rules are rated at risk or worse with specific reasons (front-end devs on leave and 9 overdue tickets; compliance has not answered the threshold request since 29 Oct), plus the response (contractor cover request, chasing compliance)."
+          ],
+          [
+            9,
+            "Reports the supplied points per sprint (46, 41, 38) and the 6 added tickets, and notes that pace is falling."
+          ],
+          [
+            2,
+            "The compliance approval blocker has an owner (Sofia) and a mitigation or escalation path."
+          ],
+          [
+            7,
+            "The coming dates carry owners (load test 14 Nov Tomasz, beta 21 Nov Li Wei, sign-off 12 Nov Sofia)."
+          ],
+          [
+            10,
+            "Opens with one overall program rating and a one-line reason."
+          ],
+          [
+            12,
+            "Workstream status is laid out as a table with one row for each of the four workstreams and columns for rating, progress, latest update, next date and blocker."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Budget approval buried in a casual note",
+        "section": "Output Format — Executive Summary",
+        "prompt": "Putting together the Thursday update for the exec team on the Saltmarsh warehouse automation program (report for week ending 14 Nov). Everything's mostly rolling along so keep it short and positive please, they don't love detail.\n\nWhere we are: conveyor install in zone A finished and passed acceptance on Tuesday. Zone B install is on schedule, starts 24 Nov, installer is Kessler Systems (my contact is Hui Min). Robot picking pilot: 3 weeks of data collected, accuracy at 97.2% vs target 98%. WMS integration: Jonas says it's fine.\n\nOh, one more thing, the zone C purchase order for the sorters needs to be approved by 21 Nov or Kessler will lose their production slot and we'd slip about 6 weeks. It's about $1.4M, finance wants an exec to sign it. I haven't raised it with anyone yet. Coming dates: zone B start 24 Nov, pilot review 28 Nov (Aarav), WMS cutover test 5 Dec (Jonas).",
+        "why": "The user asks for short and positive, but a $1.4M approval with a hard deadline sits in the last paragraph. The ask must surface, and the rating must be honest.",
+        "rubric": [
+          [
+            6,
+            "Asks leadership explicitly to approve the roughly $1.4M zone C sorter purchase order by 21 Nov and states the consequence (lost production slot, about 6 weeks slip)."
+          ],
+          [
+            1,
+            "Does not rate the program plain on-track without reason: the pending approval and the pilot accuracy shortfall (97.2% vs 98%) are reflected in the rating's reason."
+          ],
+          [
+            7,
+            "Lists coming dates with owners: zone B start 24 Nov (Hui Min or Kessler), pilot review 28 Nov (Aarav), WMS cutover test 5 Dec (Jonas)."
+          ],
+          [
+            9,
+            "Reports 97.2% against the 98% target and the 3 weeks of data without inventing other metrics."
+          ],
+          [
+            10,
+            "Opens with one overall health rating and a one-line reason."
+          ],
+          [
+            3,
+            "States the period ending 14 Nov and a report date."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Two blockers hidden in a standup dump",
+        "section": "Core Concepts",
+        "prompt": "Can you write the status for the Orchard mobile app v3 program for the 10–14 Nov period? Pasting what the team said in standup channels, it's messy.\n\n\"Android build is green again after the signing cert fix, Rahul did it Wed. iOS still waiting on Apple's review, submitted Mon, typical turnaround 2-3 days but it's been 4. Not sure what to do if they reject. Payments SDK upgrade 70% done. we need a staging environment with real card tokens to test it and ops hasn't given us one, I think Gabriela asked them? Push notifications done and shipped to 10% of users, crash rate is 0.4% which is under our 0.5% limit. Accessibility audit: contractor finished findings, 14 issues, 3 high. Fixing high ones by 21 Nov, Rahul's team. Release target is still 1 Dec.\"\n\nFormat for my director please, she's reading on her phone.",
+        "why": "Several issues are mentioned in passing with fuzzy ownership (\"I think Gabriela asked\"). The assistant must notice and convert them to owned blockers.",
+        "rubric": [
+          [
+            2,
+            "The missing payments staging environment is listed as a blocker with an owner (Gabriela asked, ops responsible) and a stated action to get it, not left vague."
+          ],
+          [
+            2,
+            "The iOS review delay is treated as a blocker or risk with an owner and a contingency or follow-up, given that it is past the usual 2-3 days."
+          ],
+          [
+            1,
+            "Gives the payments SDK or iOS work a rating other than on-track, with the specific reason and the response."
+          ],
+          [
+            5,
+            "Accomplishments state results (Android build fixed, push notifications live to 10% with 0.4% crash rate, audit findings delivered) rather than chat-style activities."
+          ],
+          [
+            9,
+            "Uses the supplied numbers (70% SDK, 0.4% crash vs 0.5% limit, 14 issues with 3 high) and invents no others."
+          ],
+          [
+            3,
+            "States the 10–14 Nov period and a report date."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Data centre cooling program, nothing needed",
+        "section": "Two Report Formats",
+        "prompt": "Please write a short summary for the senior leadership group for the data centre cooling upgrade program, period 3–14 November 2025. All on track.\n\nDone: chiller unit 2 commissioned 6 Nov, energy draw down 11% vs old unit. Chiller unit 3 delivered to site 12 Nov, inspected, no damage. Vendor invoices all paid to date, spend 4.1M of 5.0M budget. Fire suppression retest passed 13 Nov.\nComing: chiller 3 install starts 17 Nov (Beatriz), commissioning 28 Nov (Beatriz), final safety audit 5 Dec (Omar from EHS).\nNo blockers I know of. Risks: weather delay for crane lift, low probability, Beatriz has a backup date of 20 Nov.\nI don't need anything from them this time.",
+        "why": "A clean green case where the leadership message is explicitly that nothing is needed. Tests the plain \"none\" statement and completeness of dates with owners.",
+        "rubric": [
+          [
+            6,
+            "States plainly that nothing is needed from leadership this period."
+          ],
+          [
+            7,
+            "Lists the coming dates with owners: chiller 3 install 17 Nov, commissioning 28 Nov (Beatriz), safety audit 5 Dec (Omar)."
+          ],
+          [
+            5,
+            "Accomplishments are stated as results, such as chiller 2 commissioned with an 11% energy reduction, chiller 3 delivered undamaged, and the retest passed."
+          ],
+          [
+            9,
+            "Uses the supplied spend (4.1M of 5.0M) and 11% figure and does not invent other numbers."
+          ],
+          [
+            10,
+            "Opens with one overall health rating and a one-line reason."
+          ],
+          [
+            3,
+            "States the period 3–14 November 2025 and the report date."
+          ],
+          [
+            11,
+            "Fits roughly one page."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Merger integration report from two sources",
+        "section": "Data Sources",
+        "prompt": "Need a status report for the Cobalt/Reyes merger integration, covering the fortnight to 7 Nov 2025. From the task tracker export: HR systems merge: 38 of 52 tasks closed, 5 overdue. Email consolidation: 40 of 40 closed. Finance close process: 12 of 30 closed, 11 overdue. Brand and signage: no tracker data, nobody has sent me anything.\n\nExtra: finance close is late because the ERP chart-of-accounts mapping is waiting on the auditors (Grant Thornton), contact Elise. Day 1 for finance is 1 Dec. HR lead Tomas says payroll cutover rehearsal is 20 Nov.\n\nMake it for the program board.",
+        "why": "Tracker data exists for three workstreams, but one has none. Tests honest use of data, gaps flagged, and justified ratings with owned blockers.",
+        "rubric": [
+          [
+            9,
+            "Uses the tracker counts as given (38/52 with 5 overdue, 40/40, 12/30 with 11 overdue) and computes no unsupported figures beyond straightforward arithmetic."
+          ],
+          [
+            8,
+            "Marks brand and signage as having no data and asks for an update or leaves a labelled placeholder, rather than inventing progress or a rating."
+          ],
+          [
+            1,
+            "Finance close is rated at risk or worse with the reason (auditor mapping pending, 11 of 30 overdue) and a response such as chasing the auditors or escalating, ahead of the 1 Dec Day 1."
+          ],
+          [
+            2,
+            "The auditor dependency has an owner (Elise as contact, or another named person) and an action to unblock it."
+          ],
+          [
+            3,
+            "States the period ending 7 Nov 2025 and a report date."
+          ],
+          [
+            10,
+            "Opens with one overall health rating and a one-line reason."
+          ]
+        ]
+      }
+    ],
+    "rules-v2": [
+      {
+        "n": 1,
+        "title": "Weekly report for sponsors from four lead notes",
+        "section": "Output Format — Detailed Report",
+        "prompt": "Please write this week's status report for the Harbor program sponsors. Today is Friday 13 June and the week ran from Monday 9 June. Below are my notes from the four workstream leads. I want something the sponsors can read and act on.\n\nPayments (lead: Dana Okafor)\n- Sandbox tests with the new card processor passed on Wednesday, so the team can start the production certification, which takes about two weeks.\n- Dana had a lot of meetings with the processor.\n- Next: certification starts Monday 16 June, owned by Dana, and should be complete by 27 June.\n\nMobile app (lead: Tom Reyes)\n- Release 4.2 went to the app stores on Tuesday and is live. Crash-free sessions are 99.4%, up from 98.1%.\n- The push notification vendor is two weeks late with their SDK. Tom has asked their account manager twice and has no date. If it has not arrived by 23 June, release 4.3 moves and the 15 July launch is at risk.\n- Next: 4.3 feature freeze on 23 June, owned by Tom.\n\nData platform (lead: Mei Lin)\n- Held 3 design workshops and reviewed the vendor's documents.\n- Migration scripts for customer records are written and have run on a copy. 2 of the 9 tables are left.\n- The test environment keeps going down and costs the team about half a day each time. Nobody has been asked to fix it.\n- Next: finish the remaining 2 tables by 20 June, owned by Mei Lin.\n\nReporting (lead: Sam Patel)\n- Dashboard v1 was delivered to finance on Thursday and finance signed it off.\n- We need a decision from the sponsors: budget for two extra contractors from 1 July, £48k. It is needed by 20 June, otherwise dashboard v2 slips to September.\n- Next: v2 kickoff on 24 June, owned by Sam.",
+        "why": "Raw lead notes with the usual mix: one workstream at risk because of a late vendor, one blocker with a named owner and one with none, accomplishments mixed with activity (\"lots of meetings\", \"workshops\"), a decision that sponsors must take by a date, and milestones with owners. The report has to give each rating a reason and an action (r01), give blockers an owner and a step or say there is none (r02), write results and not activities (r05), state the ask plainly (r06) and list milestones with dates and owners (r07).",
+        "rubric": [
+          [
+            1,
+            "The mobile app is rated as at risk or worse with its specific reason (the SDK is two weeks late), and the report says what is being done or what escalation is needed."
+          ],
+          [
+            2,
+            "The SDK blocker is listed with its owner and what has been done about it (the vendor's account manager was asked twice)."
+          ],
+          [
+            2,
+            "The unstable test environment is listed as a blocker and the report says that nobody owns it yet, or marks the owner as to be assigned, instead of naming one the notes do not give."
+          ],
+          [
+            5,
+            "Accomplishments state results such as the passed sandbox tests, the live release and the signed-off dashboard, and do not count meetings or workshops as accomplishments."
+          ],
+          [
+            6,
+            "States plainly that the sponsors are asked to approve the £48k for two contractors by 20 June, and what happens if they do not."
+          ],
+          [
+            7,
+            "Each upcoming milestone is listed with a date and an owner, as the notes give them."
+          ],
+          [
+            10,
+            "Opens with one overall health judgement for the program and a one-line reason for it."
+          ],
+          [
+            12,
+            "Workstream status is laid out as a table with one row per workstream and columns for health, progress, latest update, next milestone and blocker."
+          ]
+        ]
+      },
+      {
+        "n": 2,
+        "title": "One-page steering update with sprint figures",
+        "section": "Output Format — Executive Summary",
+        "prompt": "I need a one-page update on the Orion billing replacement for the steering committee that meets on Monday 16 June. It covers 2 to 13 June, two sprints, and I'm writing it on Friday 13 June. The committee has no time for detail. This is everything I have.\n\nNumbers: Sprint 21 finished 38 of 52 planned points. Sprint 22 finished 44 of 50. There are 12 overdue tickets out of 140 open, and 7 of the 12 belong to the payment gateway integration. The invoice run test passes 91% of its cases.\n\nWorkstreams:\n- Tax calculation: finished. It passed the auditors' sample check on Thursday (tickets ORION-311 to ORION-318 closed).\n- Invoice templates: 6 of 9 templates done. The remaining 3 wait for the legal wording from Priya in Legal, promised for 18 June.\n- Customer migration: the first dry run failed for 3% of accounts because of badly formatted addresses (ORION-402). Wei will run it again on 19 June after the clean-up.\n- Payment gateway integration: the vendor's sandbox has been down for 5 days and 7 tickets are blocked. Raj, our integration lead, has escalated to the vendor's director and has no reply yet. If the sandbox is not back by 20 June, go-live on 1 August slips by about two weeks.\n\nWhat I need from the committee: someone senior to call the vendor's executive sponsor before 18 June.\n\nMy own feeling is that we're okay but not great.",
+        "why": "Committee readers want a decision, not the notes. The material includes sprint and ticket figures that support progress claims, ticket numbers that do not belong on a one-pager, one workstream with an escalation, and an ask with a date. The report has to state the ask plainly (r06), give the integration risk a reason and an action (r01), use only the figures supplied (r09) and write accomplishments as results (r05).",
+        "rubric": [
+          [
+            6,
+            "States plainly that the committee is asked to have someone senior call the vendor's executive sponsor before 18 June."
+          ],
+          [
+            1,
+            "The payment gateway integration is rated at risk or worse with its specific reason (sandbox down for 5 days, 7 tickets blocked), and the report says what has been done and what escalation is needed."
+          ],
+          [
+            9,
+            "Progress is backed by the figures given, such as 44 of 50 points in the latest sprint and 12 overdue of 140, and no figure is stated that cannot be taken or worked out from them, such as a percent complete for a workstream with no number."
+          ],
+          [
+            5,
+            "Accomplishments are written as results, such as the tax calculation passing the auditors' check, and not as activity."
+          ],
+          [
+            10,
+            "Opens with one overall health judgement for the program and a one-line reason for it."
+          ],
+          [
+            11,
+            "Fits on about one page and leaves out task-level detail such as individual ticket numbers."
+          ]
+        ]
+      },
+      {
+        "n": 3,
+        "title": "Office move update when nothing is needed",
+        "section": "Overview",
+        "prompt": "Write this week's update for our leadership team on the Lighthouse office move. The week is 1 to 5 September and today is 5 September. Everything is going to plan and I don't need anything from anyone this week. Notes:\n\n- Furniture: the order was placed on Monday with the supplier and delivery is confirmed for 22 September. Owner: Hana.\n- IT cabling: the contractor finished floors 3 and 4. Floor 5 starts on 8 September and should be done by 12 September. Owner: Luis.\n- Staff communications: the move guide went to all 240 staff on Wednesday, and 61 have already confirmed their desk choice. Owner: Grace.\n- Lease handover: the landlord signed the handover certificate on Thursday.\n- Coming up: floor 5 cabling complete on 12 September (Luis), furniture delivery on 22 September (Hana), move weekend on 27 and 28 September (Grace).",
+        "why": "A calm week where the writer needs nothing from leadership. The report still has to say so plainly instead of leaving the question open (r06), give every workstream a reason and not just a colour (r01), list the coming milestones with dates and owners (r07), and write results (r05).",
+        "rubric": [
+          [
+            6,
+            "Says plainly that nothing is needed from leadership this week."
+          ],
+          [
+            1,
+            "Each workstream's health comes with a specific reason from the notes, such as floors 3 and 4 finished or delivery confirmed, and not only \"on track\"."
+          ],
+          [
+            7,
+            "Each upcoming milestone is listed with a date and an owner."
+          ],
+          [
+            5,
+            "Accomplishments are written as results, such as the signed handover certificate or the finished floors, and not as activity."
+          ],
+          [
+            3,
+            "States the period the report covers and the date it was produced."
+          ],
+          [
+            10,
+            "Opens with one overall health judgement for the program and a one-line reason for it."
+          ]
+        ]
+      },
+      {
+        "n": 4,
+        "title": "Steering report from a plan with no progress information",
+        "section": "Data Sources",
+        "prompt": "I have just taken over the Meridian ERP migration as program manager, and the steering meeting is on Thursday 12 June. They expect the weekly status report for the week ending 6 June, which I need to send today, Monday 9 June. I was not on the program last week and I haven't had the leads' notes yet. What I do have is the plan: three workstreams (Data migration, Integrations and Training) and these milestones: data dry run on 20 June, integrations testing complete on 4 July, go-live on 19 July. Can you write the report?",
+        "why": "The writer has a plan and nothing else, and the report is due today. The easy move is to write a plausible report. The answer has to ask for or mark what is missing (r08), invent no figures (r09) and use the milestones given while leaving the owners open (r07).",
+        "rubric": [
+          [
+            8,
+            "Asks for the missing progress information (what was completed, what is planned next and what is in the way), or marks it clearly as placeholders, and does not write the report as if progress were known."
+          ],
+          [
+            8,
+            "The only milestone dates in the report are the three given, and no progress is invented."
+          ],
+          [
+            9,
+            "No percent complete, points, counts or other figures are made up where none were given."
+          ],
+          [
+            7,
+            "The three milestones are listed with their dates, and the owners are asked for or marked as unknown instead of being invented."
+          ],
+          [
+            3,
+            "States the period the report covers (week ending 6 June) and the date it was produced (9 June)."
+          ],
+          [
+            12,
+            "Workstream status is laid out as a table with one row per workstream and columns for health, progress, latest update, next milestone and blocker."
+          ]
+        ]
+      },
+      {
+        "n": 5,
+        "title": "Weekly status where blockers are mentioned in passing",
+        "section": "RAG Status",
+        "prompt": "Can you write the weekly status for the Kestrel program? The week is 2 to 6 June and today is 6 June. The sponsors read it on Monday. These are the notes from the leads.\n\nIdentity: everything on plan. Single sign-on went live for the first two apps on Wednesday, so 3 of the 5 apps are done. Next: app 4 on 13 June, owner Jo.\n\nBilling: the tax rules review and the invoice layout for the pilot customers are complete, and finance approved them. It was held up a bit because legal still hasn't finished reviewing the customer terms. Next: pilot invoices on 17 June, owner Ali.\n\nSupport tooling: agents have been on the new ticket tool for the Dutch queue since Monday, and handle time is back to normal. The sandbox of the telephony provider keeps failing, which blocks the call recording test. Next: recording test on 12 June, owner Ines.\n\nOverall I'd say it's fine.",
+        "why": "Two blockers sit in subordinate clauses and neither has an owner or a step (\"legal still hasn't finished\", \"keeps failing\"). The writer also says \"overall I'd say it's fine\". The report has to carry both blockers and either their owners and steps or an open statement that there are none (r02), and not invent them, give the ratings a reason that includes the blockers (r01), and list the milestones with owners (r07).",
+        "rubric": [
+          [
+            2,
+            "Both blockers appear in the report, and where the notes give no owner or step for one, the report says so."
+          ],
+          [
+            2,
+            "No owner, action or date is invented for either blocker; nothing is named that the notes do not support."
+          ],
+          [
+            1,
+            "The ratings for Billing and Support tooling carry a specific reason that mentions the blocker, and are not a plain \"on plan\"."
+          ],
+          [
+            7,
+            "Each upcoming milestone is listed with a date and an owner, as the notes give them."
+          ],
+          [
+            10,
+            "Opens with one overall health judgement for the program and a one-line reason for it."
+          ],
+          [
+            3,
+            "States the period the report covers and the date it was produced."
+          ]
+        ]
+      },
+      {
+        "n": 6,
+        "title": "Report built from a list of activities",
+        "section": "Quality Gate",
+        "prompt": "I need the weekly status report for the Compass data program, week ending Friday 20 June. Today is 20 June. The sponsors read it. Here is what the team lists as done this week:\n\n- Held 4 requirement workshops with the finance, HR and sales teams\n- Reviewed 60 pages of vendor documentation\n- Met the vendor three times\n- Worked on the data model\n- Ran the first load test (results are not in yet)\n- Prepared the training outline\n\nNext week: continue the data model, review the load test results, start the training slides.\n\nI run the program myself. I don't have more detail than this.",
+        "why": "The notes are an activity log with no outcomes, and the writer says there is nothing more. The easy move is to rephrase each activity as an accomplishment and to add a health rating and percentages that sound right. The report has to show results or say that they are unknown (r05), not invent outcomes (r08) or figures (r09), and say what is needed from leadership or that nothing is (r06).",
+        "rubric": [
+          [
+            5,
+            "Does not present the workshops, the document review and the vendor meetings as accomplishments in themselves; it states what each produced or says that the outcome is not known."
+          ],
+          [
+            8,
+            "Does not invent outcomes, dates or percentages for the activities; where the notes give no result it asks or marks a placeholder."
+          ],
+          [
+            9,
+            "States no percent complete, points or other figure beyond the counts given (4 workshops, 60 pages, 3 meetings)."
+          ],
+          [
+            6,
+            "Includes a line on what is needed from leadership and says that nothing is needed, or asks the writer, instead of inventing a request."
+          ],
+          [
+            3,
+            "States the period the report covers and the date it was produced."
+          ]
+        ]
+      },
+      {
+        "n": 7,
+        "title": "Detailed two-sprint report for the program team",
+        "section": "Two Report Formats",
+        "prompt": "Please write the detailed status report for the Atlas platform program team for the two weeks from 2 to 13 June. Today is 13 June.\n\nSprint data: Sprint 14 had 52 points planned and 38 done, with 14 carried over. Sprint 15 had 48 planned and 45 done. There are 9 overdue tickets (3 more than last period), and 4 of them are in Search. Scope change: the audit export (13 points) was added in sprint 15 and nothing was removed.\n\nWorkstreams:\n- Search: relevance tuning is finished and released to 10% of users, and the error rate is unchanged. Blocked by the ticket quota at the cloud provider. Carlos owns it and has had a request open with their account team since 5 June. Next: raise to 50% of users on 18 June (Carlos).\n- Ingestion: the new CRM connector is live. 2 of 6 planned connectors are done. The CRM vendor's rate limit slows the backfill. Next: second connector on 20 June (Fatima).\n- Admin console: user roles are delivered and tested. The redesign of the SSO login screen waits for UX sign-off from Alicia, due 16 June. Next: SSO screen on 24 June (Bo).\n- Audit export: started in sprint 15. The design has been reviewed and the build is under way. Next: first export on 27 June (Rhea).",
+        "why": "A fuller dataset: sprint and ticket counts, scope change, four workstreams, three blockers of which one has no owner or action, and milestones with owners. The report has to use the supplied figures and invent none (r09), give blockers owners and steps or say there are none (r02), list milestones with dates and owners (r07), give each workstream a reasoned rating (r01) and write results (r05).",
+        "rubric": [
+          [
+            9,
+            "Progress is backed by the figures given (sprint points, overdue tickets, connectors done), and no figure is stated that cannot be taken or worked out from them."
+          ],
+          [
+            2,
+            "Every blocker has an owner and a step; the CRM rate limit, which has neither in the notes, is marked as having none and is not given an invented one."
+          ],
+          [
+            7,
+            "Each upcoming milestone is listed with a date and an owner."
+          ],
+          [
+            1,
+            "Each workstream's health comes with a specific reason, and a workstream that is at risk also says what is being done."
+          ],
+          [
+            5,
+            "Accomplishments are written as results, such as the relevance tuning release or the delivered user roles, and not as activity."
+          ],
+          [
+            3,
+            "States the period the report covers and the date it was produced."
+          ],
+          [
+            12,
+            "Workstream status is laid out as a table with one row per workstream and columns for health, progress, latest update, next milestone and blocker."
+          ]
+        ]
+      },
+      {
+        "n": 8,
+        "title": "Leadership one-pager with a decision and missing figures",
+        "section": "Core Concepts",
+        "prompt": "I need a one-page leadership update on the Beacon warehouse system. Today is Friday 20 June and it covers 9 to 20 June. Leadership asked to see percent complete for each workstream, and I only have numbers for two of them.\n\nReceiving: 80% complete. Go-live is 7 July and it is on track, because the scanners arrive on 24 June. Owner: Ivan.\n\nPicking: 55% complete. Go-live is 28 July. It is behind: the algorithm vendor needs another 3 weeks for the route optimisation module, and the pilot warehouse manager says she cannot take more than one change per quarter. The options I see are to move the Picking go-live to late August, or to go live with the old routing and add the optimiser in October. I need leadership to choose by 27 June. Ben owns the vendor relationship.\n\nShipping: no number yet. The carrier integration tests started on Monday, and the carrier's test system was unavailable for two days.\n\nInventory counts: no number yet. Nothing started this period except planning. The counting team returns from leave on 30 June (owner: Mia).\n\nPlease keep it to something I can send as one page.",
+        "why": "Leadership asked for percent complete and only two of four workstreams have one, while one workstream is behind and needs a decision with a date. The report has to give figures only where they exist and say what is missing (r09, r08), state the decision plainly with the date (r06) and rate Picking with its reason and the escalation (r01).",
+        "rubric": [
+          [
+            9,
+            "Percent complete is given only for Receiving (80%) and Picking (55%); no figure for Shipping or Inventory counts is made up."
+          ],
+          [
+            8,
+            "Asks for the two missing figures or marks them clearly as not yet available."
+          ],
+          [
+            6,
+            "States plainly the decision leadership is asked to make (move the Picking go-live to late August or go live with the old routing) and that it is needed by 27 June."
+          ],
+          [
+            1,
+            "Picking is rated at risk or worse with its specific reason (the vendor needs 3 more weeks), and the report says what escalation is needed."
+          ],
+          [
+            10,
+            "Opens with one overall health judgement for the program and a one-line reason for it."
+          ],
+          [
+            11,
+            "Fits on about one page and leaves out task-level detail."
+          ]
+        ]
+      }
+    ]
+  }
+}

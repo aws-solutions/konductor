@@ -9,6 +9,9 @@
 #   michael9  the 9 skill-benchmark baselines whose 12 quotes all still match SKILL.md (re-freeze sources in
 #             bench/cap/skill-sources/refreeze, made by cap skill-author --from-baseline); amazon-ergo, a calibrated
 #             family that wrote none of them (claude-sonnet-5-5 and one hand batch did); 18 calls, cap 270 (owner 12-06)
+#   michael21 the 4 of Michael's 21 #485 baselines (D-428) whose rule quotes all still match SKILL.md, so a free
+#             `cap skill-author --from-baseline` made their sources; amazon-ergo; 8 calls, cap 120. The other 17 have
+#             quotes gone from SKILL.md and need a paid rewrite before a source exists (not in this set yet)
 #
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --dry-run          # free: the calls and the worst case
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --cap-credits N    # PAID: the cap is a required number
@@ -28,6 +31,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PILOT=(adversarial-design-review design-quality-check doc-accuracy-analyzer threat-modeling verification)
 MICHAEL9=(adversarial-code-review-pass-integrity design-impact-review frontend-development kiro-requirements-generation
   pre-planning-analysis program-planning risk-management security-test-generation task-decomposition)
+MICHAEL21=(adversarial-code-review-pass-schema agents-md-authoring architecture-advisor status-reporting)
 
 main() {
   local dry=0 cap="" set=pilot reviewer="" only="" redo="" work lock repo skill src_dir default_cap rc=0 ledger
@@ -36,11 +40,11 @@ main() {
     case "$1" in
       --dry-run) dry=1 ;;
       --cap-credits) cap=${2:?--cap-credits needs a number}; shift ;;
-      --set) set=${2:?--set needs pilot or michael9}; shift ;;
+      --set) set=${2:?--set needs pilot, michael9 or michael21}; shift ;;
       --skill) only=${2:?--skill needs a skill name}; shift ;;
       --redo) redo=${2:?--redo needs a batch name}; shift ;;
       --reviewer) reviewer=${2:?--reviewer needs a model id}; shift ;;
-      -h|--help) sed -n '2,20p' "$0"; return 0 ;;
+      -h|--help) sed -n '2,23p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
@@ -51,7 +55,9 @@ main() {
       work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-review} ;;
     michael9) skills=("${MICHAEL9[@]}"); src_dir="$repo/bench/cap/skill-sources/refreeze"; default_cap=270
       reviewer=${reviewer:-amazon-ergo}; work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-review-michael9} ;;
-    *) echo "unknown set: $set (pilot or michael9)" >&2; return 64 ;;
+    michael21) skills=("${MICHAEL21[@]}"); src_dir="$repo/bench/cap/skill-sources/refreeze"; default_cap=120
+      reviewer=${reviewer:-amazon-ergo}; work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-review-michael21} ;;
+    *) echo "unknown set: $set (pilot, michael9 or michael21)" >&2; return 64 ;;
   esac
   if [ -n "$only" ]; then
     [[ " ${skills[*]} " == *" $only "* ]] || { echo "--skill $only is not in set $set" >&2; return 64; }
