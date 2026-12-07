@@ -104,15 +104,16 @@ BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
 KBIN=${KBIN:-$KIRO_PIN_BIN}
 KBIN_PIN=${KBIN_PIN:-$KIRO_PIN_SHA}
 # A plan with "harness": "claude" runs Claude Code on Bedrock (cc- arms, the numbers of the plan are USD) instead of the pinned kiro-cli:
-# the pinned claude binary, and short-lived keys per run (bedrock-keys.sh; no key is stored): --cc-auth enterprise (default) takes them from this host's
-# Claude Code auth helper (settings awsCredentialExport), --cc-auth bedrock-role mints them from QH_BEDROCK_ROLE.
+# the pinned claude binary, and a Bedrock gateway per run (bedrock-gateway.sh): the agent holds no AWS key, only the gateway's address and token. The gateway's keys:
+# --cc-auth enterprise (default) takes them from this host's Claude Code auth helper (settings awsCredentialExport), --cc-auth bedrock-role
+# mints them from QH_BEDROCK_ROLE.
 HARNESS=$(node -p "require('$CTX_PLAN').harness || 'kiro'")
 case "$HARNESS" in kiro) UW=credits ;; claude) UW=USD ;; *) echo "plan $CTX_PLAN: unknown harness $HARNESS" >&2; exit 64 ;; esac
 CC_BIN=${CC_BIN:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
 CC_PIN=${CC_PIN:-e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282}
 AWS=${QH_AWS:-aws}
 PIN_SHA=$KBIN_PIN; [ "$HARNESS" = claude ] && PIN_SHA=$CC_PIN
-. "$HERE/../bedrock-keys.sh"
+. "$HERE/../bedrock-gateway.sh"
 CACHE=${CACHE:-/tmp/b-cache}
 HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}
 POLL_S=${POLL_S:-300}; QWAIT_MAX=${QWAIT_MAX:-0}
@@ -243,23 +244,27 @@ ctx_checks() {
 ctx_spent_of() { if [ "$HARNESS" = claude ]; then echo "$(node "$STUDY" usd-spent "$RUNS") 0"; else node "$STUDY" spent "$RUNS"; fi; }
 largest_of() { if [ "$HARNESS" = claude ]; then echo 0; else node "$STUDY" largest "$RUNS"; fi; }
 
-# ctx_keys: the Bedrock keys of the next Claude Code run, in a mode-600 file under a private dir (tmpfs when there is one), minted again
-# when fewer than 45 minutes are left; the dir goes when the script ends. Stops without QH_BEDROCK_ROLE or on any key that is not temporary.
-ctx_keys() {
+# ctx_gateway_start LEFT_USD: the Bedrock gateway of the next Claude Code run (bedrock-gateway.sh). The agent gets its address and token and
+# no AWS key; the keys live in the gateway only, which counts spend at the pinned price and refuses every request past LEFT_USD. The gateway
+# and its fifo go with the run (ctx_gateway_stop) or, on any exit, with the script (the trap). Stops without QH_BEDROCK_ROLE (bedrock-role)
+# or when the first keys do not come.
+ctx_gateway_start() {
   [ "$CC_AUTH" = enterprise ] || [ -n "${QH_BEDROCK_ROLE:-}" ] || stop "--cc-auth bedrock-role needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (the keys are narrowed to Bedrock InvokeModel, one hour); nothing started"
   if [ -z "${KEYS_DIR:-}" ]; then
     KEYS_DIR=$(mktemp -d "${KEYS_BASE:-/dev/shm}/ctx-keys.XXXXXX" 2> /dev/null || mktemp -d "${TMPDIR:-/tmp}/ctx-keys.XXXXXX")
     chmod 700 "$KEYS_DIR"
-    trap 'rm -rf -- "$KEYS_DIR"' EXIT
+    trap 'gateway_stop; rm -rf -- "$KEYS_DIR"' EXIT
   fi
-  [ -s "$KEYS_DIR/env" ] && [ "$(keys_minutes_left "$KEYS_DIR/env")" -ge 45 ] && return 0
-  if [ "$CC_AUTH" = enterprise ]; then
-    mint_keys enterprise "$KEYS_DIR/env" || stop "could not get the enterprise keys (the Claude Code auth helper, ${QH_CC_AUTH_CMD:-claude default-credential-export}, failed or gave no temporary key set); nothing started"
-    say "Enterprise keys: temporary, from the Claude Code auth helper (the helper's own role, not narrowed), expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to one run at a time, removed at the end"
-    return 0
-  fi
-  mint_keys bedrock-role "$KEYS_DIR/env" "$QH_BEDROCK_ROLE" "${QH_AWS_PROFILE:-}" || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $QH_BEDROCK_ROLE); nothing started"
-  say "Bedrock keys: temporary, InvokeModel only, expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to one run at a time, removed at the end"
+  gateway_feed_cmd "$CC_AUTH" "${QH_BEDROCK_ROLE:-}" "${QH_AWS_PROFILE:-}" || stop "bad --cc-auth; nothing started"
+  GW_SPEND_FILE=$KEYS_DIR/spend.json
+  say "gateway: cap USD $1 (what is left of the test's; the gateway refuses every request past it), 127.0.0.1 only, the agent gets no AWS key"
+  gateway_start "$KEYS_DIR" "$1" || stop "the Bedrock gateway did not get keys (the key helper failed or gave no temporary key set: ${QH_CC_AUTH_CMD:-claude default-credential-export}); nothing started"
+}
+# ctx_gateway_stop: ends the gateway; says what it counted. Its fifo and files go with $KEYS_DIR at the end of the script.
+ctx_gateway_stop() {
+  say "gateway spend (counted from the replies' usage at the pinned price): USD $(gateway_spent_usd "$KEYS_DIR/spend.json")"
+  gateway_stop
+  rm -f -- "$KEYS_DIR/keys" "$KEYS_DIR/info" "$KEYS_DIR/spend.json"
 }
 
 # ctx_run TASK ARM REP: one paid run into $RUNS/TASK/ARM/rREP after the checks and the spend check.
@@ -306,11 +311,12 @@ ctx_run() {
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $cap $UW, hard run limit $lim)"
   if [ "$HARNESS" = claude ]; then
-    # The keys reach this one bench call only: they are exported inside the subshell, never in this shell's environment.
-    ctx_keys
+    # The bench call gets the gateway's address and token, never a key; the gateway stops with the call (its cap is what is left of the test's).
+    ctx_gateway_start "$left"
     # TMPDIR must be outside HOME: Claude Code would load $HOME/.claude/skills as project skills (the runner refuses a scratch under HOME).
     mkdir -p "$CT/tmp"
-    ( export TMPDIR=$CT/tmp; while IFS== read -r k v; do export "$k=$v"; done < "$KEYS_DIR/env"; exec nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 ) || rc=$?
+    ( export TMPDIR=$CT/tmp BENCH_GATEWAY_URL=$GW_URL BENCH_GATEWAY_TOKEN=$GW_TOKEN; unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE AWS_DEFAULT_PROFILE AWS_CONFIG_FILE AWS_SHARED_CREDENTIALS_FILE AWS_BEARER_TOKEN_BEDROCK; exec nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 ) || rc=$?
+    ctx_gateway_stop
   else
     nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?
   fi

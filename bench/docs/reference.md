@@ -506,6 +506,12 @@ bash bench/scripts/claude-code-smoke.sh --profile NAME      # the checked first 
   `AWS_SHARED_CREDENTIALS_FILE` are never passed on: with a profile set, the SDK skips the exported keys and the run fails with
   `cloud_credential_error`. That failure is recorded as an infra error, not a model failure. Exact secret values are scrubbed
   from every output file; run-config and `env.json` list variable names only.
+- Paid runs of the ops scripts (`run-ctx-test.sh`, `quiet-host.sh wave`) use no keys in the agent at all: the bench process gets
+  `BENCH_GATEWAY_URL` (`http://127.0.0.1:PORT`) and `BENCH_GATEWAY_TOKEN` of a local Bedrock gateway instead
+  (`runner/lib/bedrock-gateway`, `ops/bedrock-gateway.sh`). With them the run ignores any AWS key in the bench environment and
+  gives claude `ANTHROPIC_BEDROCK_BASE_URL`, `CLAUDE_CODE_SKIP_BEDROCK_AUTH=1` and an `x-bench-token` header
+  (`ANTHROPIC_CUSTOM_HEADERS`); opencode gets the gateway as its provider endpoint and the token as its bearer token, and
+  needs no `--aws-creds-file`. The gateway counts spend from each reply's usage and refuses every request past its USD cap.
 - Isolation: per run, `HOME` and `CLAUDE_CONFIG_DIR=<HOME>/.claude` are scratch, `<config>/rules/empty.md` is the only rules `--strict-mcp-config` with no `--mcp-config` means no MCP server loads in either arm (konductor's Claude install declares none). Every run of every harness writes `startup.json` beside `result.json`: the effective agent and where it came from (`--agent`, a settings default, or the built-in default), the MCP servers it can load and the ones ignored, the steering and rules files, the skill count, whether the scratch HOME is apart from the invoking user's real `~/.kiro` and `~/.claude` (`homeIsolated`), and any link into them (`realHomeLinks`). See `runner/lib/startup.js`.
   file (the invoking user's rules never load), telemetry, auto-update and error reporting are off. Built-in agents (`Explore`,
   `general-purpose`, `Plan`, ...) and skills exist even in the vanilla arm, so vanilla is not empty; run-config says so.

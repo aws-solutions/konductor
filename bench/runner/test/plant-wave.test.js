@@ -389,34 +389,33 @@ test('--harness refusals: wave 1 only, no --resume or --budget-credits, --budget
   assert.match(r.stderr, /STOP: .* lacks the paired task plant-p1-overspeed\.v12/);
 });
 
-test('a paid --harness wave stops before any work on a binary that is not the pin, and on keys that are not short-lived', (t) => {
+test('a paid --harness wave stops before any work on a binary that is not the pin, with no gateway, and with an AWS key in its environment', (t) => {
   const { cs } = planCs(t, { open: P1 });
   const claude = stubBin(t, 'claude');
-  const soon = new Date(Date.now() + 10 * 60000).toISOString();
-  const later = new Date(Date.now() + 58 * 60000).toISOString();
   const base = { PLANT_CS: cs, PLANT_CLAUDE: claude.f, PLANT_CLAUDE_SHA: claude.sha, PLANT_KBIN: claude.f, PLANT_VENV: '/no/such/python' };
   const wrong = run(['1', '--harness', 'cc'], { ...base, PLANT_CLAUDE_SHA: 'a'.repeat(64) });
   assert.equal(wrong.status, 1);
   assert.match(wrong.stderr, /STOP: .*claude is not the pinned Claude Code 2\.1\.337\.1884 build \(sha256 a{64}\)/);
-  const keys = (k) => ({ AWS_ACCESS_KEY_ID: k, AWS_SECRET_ACCESS_KEY: 'secret-value-for-test', AWS_SESSION_TOKEN: 'token-value-for-test', PLANT_AWS_EXPIRES: later });
+  // The agent never holds a key: the wave takes the gateway's address and token, and stops when it finds any AWS key in its environment.
+  const gw = { BENCH_GATEWAY_URL: 'http://127.0.0.1:41234', BENCH_GATEWAY_TOKEN: 'ab'.repeat(24) };
+  const keys = { AWS_ACCESS_KEY_ID: 'ASIAEXAMPLEEXAMPLE', AWS_SECRET_ACCESS_KEY: 'secret-value-for-test', AWS_SESSION_TOKEN: 'token-value-for-test' };
   for (const [env, want] of [
-    [{}, /needs short-lived Bedrock keys in its environment: run it with quiet-host\.sh wave 1 --harness cc/],
-    [keys('AKIAEXAMPLEEXAMPLE'), /not a temporary key \(ASIA\.\.\.\): long-lived keys are refused/],
-    [{ ...keys('ASIAEXAMPLEEXAMPLE'), AWS_SESSION_TOKEN: '' }, /AWS_SESSION_TOKEN is not set/],
-    [{ ...keys('ASIAEXAMPLEEXAMPLE'), PLANT_AWS_EXPIRES: '' }, /PLANT_AWS_EXPIRES is not set/],
-    [{ ...keys('ASIAEXAMPLEEXAMPLE'), PLANT_AWS_EXPIRES: soon }, /the Bedrock keys expire in (9|10) minute\(s\).* needs 45/],
+    [{}, /needs the Bedrock gateway address and token \(BENCH_GATEWAY_URL, BENCH_GATEWAY_TOKEN\): run it with quiet-host\.sh wave 1 --harness cc/],
+    [{ BENCH_GATEWAY_URL: gw.BENCH_GATEWAY_URL }, /needs the Bedrock gateway address and token/],
+    [{ ...gw, ...keys }, /AWS keys are set in this environment: a harness wave takes none/],
+    [{ ...gw, AWS_SESSION_TOKEN: 'token-value-for-test' }, /AWS keys are set in this environment/],
   ]) {
     const r = run(['1', '--harness', 'cc'], { ...base, ...env });
-    assert.equal(r.status, 1, JSON.stringify(env));
-    assert.match(r.stderr, want, JSON.stringify(env));
-    assert.doesNotMatch(r.stdout + r.stderr, /secret-value-for-test|token-value-for-test/);
+    assert.equal(r.status, 1, JSON.stringify(Object.keys(env)));
+    assert.match(r.stderr, want);
+    assert.doesNotMatch(r.stdout + r.stderr, /secret-value-for-test|token-value-for-test|ab{24}/);
   }
-  // with good keys the script goes past the key check to the next one (the venv), so the keys were accepted
-  const ok = run(['1', '--harness', 'cc'], { ...base, ...keys('ASIAEXAMPLEEXAMPLE') });
+  // with the gateway named and no key the script goes past the key check to the next one (the venv)
+  const ok = run(['1', '--harness', 'cc'], { ...base, ...gw });
   assert.match(ok.stderr, /STOP: set PLANT_VENV/);
   // opencode needs ripgrep too
   const oc = stubBin(t, 'opencode');
-  const nrg = run(['1', '--harness', 'oc'], { PLANT_CS: cs, PLANT_OPENCODE: oc.f, PLANT_OPENCODE_SHA: oc.sha, PLANT_RG: '/no/such/rg', ...keys('ASIAEXAMPLEEXAMPLE') });
+  const nrg = run(['1', '--harness', 'oc'], { PLANT_CS: cs, PLANT_OPENCODE: oc.f, PLANT_OPENCODE_SHA: oc.sha, PLANT_RG: '/no/such/rg', ...gw });
   assert.equal(nrg.status, 1);
   assert.match(nrg.stderr, /STOP: no ripgrep at \/no\/such\/rg/);
 });

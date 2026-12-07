@@ -38,6 +38,8 @@ module.exports = Object.freeze({
   armConfig: part('runner/lib/arm-config.js', ['writeArmConfig']),
   armOpts: part('runner/lib/arm-opts.js', ['promptFor']),
   autonomy: part('runner/lib/autonomy.js', ['turnStreamTexts']),
+  /** The Bedrock gateway a run goes through instead of holding keys: the address and token the bench shell names in the env. */
+  bedrockGateway: part('runner/lib/bedrock-gateway/agent-env.js', ['gatewayOf']),
   awsCreds: part('runner/lib/aws-creds.js', ['awsExport', 'isProfileName', 'makeExportedCredentials', 'profileCredentials', 'writeCredentials']),
   env: part('runner/lib/env.js', ['ALLOW', 'buildChildEnv']),
   hygiene: part('runner/lib/hygiene.js', ['redactHostPaths', 'scrubTreeDetailed']),

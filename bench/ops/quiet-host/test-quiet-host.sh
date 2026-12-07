@@ -199,76 +199,89 @@ grep -q 'install -D -m 0755 /harness/opencode "/opt/opencode/${OPENCODE_VERSION}
 grep -Eiq 'AWS_(ACCESS|SECRET)|aws_access_key' "$D" && fail "the Dockerfile names an AWS key"
 echo "case 10 ok: build stages the pinned harness binaries in a temp context"
 
-# 11. a paid --harness wave (D-386): the owner's profile assumes QH_BEDROCK_ROLE for one hour with a Bedrock-InvokeModel-only
-# session policy; the temporary keys reach the one exec through a mode-600 --env-file that is gone afterwards. --plan and
-# --prepare-only mint nothing; no role, or a long-lived key from aws, stops before docker; no value is printed
+# 11. a paid --harness wave (D-386) goes through the Bedrock gateway: the agent gets no AWS key. The gateway starts inside the container (the stub runs
+# the real one from this checkout); the keys (QH_BEDROCK_ROLE for one hour under an InvokeModel-only session policy) reach it on stdin through a fifo, never
+# an env file, an argument or a mounted file. The wave exec gets the gateway's address and token only. --plan and --prepare-only start nothing; no role, no
+# --budget-usd or a long-lived key stops before the wave; the gateway and the key dir are gone afterwards; no value is printed
+mkdir -p "$T/co/bench/runner/lib"; ln -s "$HERE/../../runner/lib/bedrock-gateway" "$T/co/bench/runner/lib/bedrock-gateway"
 cat > "$T/aws" <<S
 #!/bin/sh
 printf '%s\n' "\$*" >> "$T/aws.log"
-printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"sekret-test-value","SessionToken":"tok-test-value","Expiration":"2026-12-06T12:00:00Z"}}\n' "\${KEY_ID:-ASIATESTTESTTEST}"
+printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"sekret-test-value","SessionToken":"tok-test-value","Expiration":"2099-12-06T12:00:00Z"}}\n' "\${KEY_ID:-ASIATESTTESTTEST}"
 S
 cat > "$T/docker4" <<S
 #!/bin/sh
 printf '%s\n' "\$*" >> "$T/docker4.log"
-prev=""; for a in "\$@"; do [ "\$prev" = --env-file ] && { stat -c 'mode %a' "\$a"; cat "\$a"; echo "file \$a"; } >> "$T/docker4.log"; prev=\$a; done
+case "\$*" in
+  *"cli.js serve"*)
+    rest=\$(printf '%s' "\$*" | sed 's#.*cli.js serve ##; s#/work/konductor#$T/co#g')
+    set -- \$rest
+    exec node "$T/co/bench/runner/lib/bedrock-gateway/cli.js" serve "\$@" ;;
+  *plant-wave.sh*)
+    for a in "\$@"; do case "\$a" in BENCH_GATEWAY_URL=*) u=\${a#BENCH_GATEWAY_URL=} ;; esac; done
+    [ -z "\${u:-}" ] || { curl -s -o /dev/null -w '%{http_code}\n' -X POST "\$u/x" >> "$T/docker4.live"; printf '%s\n' "\$u" >> "$T/docker4.url"; } ;;
+esac
 exit 0
 S
 chmod +x "$T/aws" "$T/docker4"
 hw() { QH_DOCKER="$T/docker4" QH_AWS="$T/aws" bash "$HERE/quiet-host.sh" wave "$@"; }
-: > "$T/docker4.log"; : > "$T/aws.log"
+shm_dirs() { find /dev/shm -maxdepth 1 -name 'qh-keys.*' 2> /dev/null | wc -l; }
+SHM0=$(shm_dirs)
+: > "$T/docker4.log"; : > "$T/aws.log"; : > "$T/docker4.live"; : > "$T/docker4.url"
 QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness cc --plan > /dev/null
 QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness oc --prepare-only > /dev/null
 [ ! -s "$T/aws.log" ] || fail "--plan or --prepare-only minted keys: $(cat "$T/aws.log")"
-grep -q -- '--env-file' "$T/docker4.log" && fail "--plan or --prepare-only passed an env file"
+grep -q 'cli.js serve' "$T/docker4.log" && fail "--plan or --prepare-only started the gateway"
 hw 1 --harness cc --budget-usd 4.2 --cc-auth bedrock-role > "$T/out" 2>&1 && fail "a paid harness wave without QH_BEDROCK_ROLE must stop"
 grep -q 'needs QH_BEDROCK_ROLE' "$T/out" || fail "no-role refusal: $(cat "$T/out")"
+QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness cc --cc-auth bedrock-role > "$T/out" 2>&1 && fail "a paid wave without --budget-usd must stop"
+grep -q 'needs --budget-usd' "$T/out" || fail "no-cap refusal: $(cat "$T/out")"
 : > "$T/docker4.log"
-KEY_ID=AKIATESTTESTTEST QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness cc --cc-auth bedrock-role > "$T/out" 2>&1 && fail "a long-lived key must stop"
+KEY_ID=AKIATESTTESTTEST QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --harness cc --budget-usd 4.2 --cc-auth bedrock-role > "$T/out" 2>&1 && fail "a long-lived key must stop"
 grep -q 'gave no temporary key set' "$T/out" || fail "long-lived refusal: $(cat "$T/out")"
-[ ! -s "$T/docker4.log" ] || fail "docker ran after a long-lived key"
-: > "$T/aws.log"
+grep -q 'plant-wave.sh' "$T/docker4.log" && fail "the wave started after a long-lived key"
+: > "$T/aws.log"; : > "$T/docker4.log"
 QH_AWS_PROFILE=owner QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/bench-bedrock hw 1 --cc-auth bedrock-role --harness oc --budget-usd 3.4 > "$T/out" 2>&1 || fail "paid harness wave: $(cat "$T/out")"
 grep -q 'sts assume-role --role-arn arn:aws:iam::123456789012:role/bench-bedrock .*--duration-seconds 3600 --policy .*--output json --profile owner' "$T/aws.log" || fail "assume-role args: $(cat "$T/aws.log")"
 pol=$(sed -n 's/.*--policy \({.*}\) --output.*/\1/p' "$T/aws.log")
 [ "$(printf '%s' "$pol" | node -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{const p=JSON.parse(s);process.stdout.write([...new Set(p.Statement.flatMap((x)=>[x.Effect,...x.Action]))].sort().join(","));});')" = 'Allow,bedrock:InvokeModel,bedrock:InvokeModelWithResponseStream' ] \
   || fail "the session policy allows more than Bedrock InvokeModel: $pol"
-grep -q '^exec -it --env-file .* konductor-quiet bash /work/konductor/bench/scripts/plant-wave.sh 1 --harness oc --budget-usd 3.4$' "$T/docker4.log" || fail "exec: $(cat "$T/docker4.log")"
-grep -qx 'mode 600' "$T/docker4.log" || fail "the env file is not mode 600: $(cat "$T/docker4.log")"
-for k in AWS_ACCESS_KEY_ID=ASIATESTTESTTEST AWS_SECRET_ACCESS_KEY=sekret-test-value AWS_SESSION_TOKEN=tok-test-value PLANT_AWS_EXPIRES=2026-12-06T12:00:00Z; do
-  grep -qx "$k" "$T/docker4.log" || fail "the env file lacks $k"
-done
-envf=$(sed -n 's/^file //p' "$T/docker4.log")
-[ ! -e "$envf" ] && [ ! -e "$(dirname "$envf")" ] || fail "the env file $envf is still there"
-grep -q 'sekret-test-value\|tok-test-value' "$T/out" && fail "a key value was printed: $(cat "$T/out")"
-grep -q 'Bedrock keys: temporary, InvokeModel only, expire 2026-12-06T12:00:00Z' "$T/out" || fail "no key line: $(cat "$T/out")"
-echo "case 11 ok: a paid harness wave gets one-hour InvokeModel-only keys for one exec"
+grep -q '^exec -i konductor-quiet node /work/konductor/bench/runner/lib/bedrock-gateway/cli.js serve --prices /work/konductor/bench/runner/lib/bedrock-gateway/prices.json --cap-usd 3.4 ' "$T/docker4.log" || fail "gateway start: $(cat "$T/docker4.log")"
+grep -Eq '^exec -it -e BENCH_GATEWAY_URL=http://127\.0\.0\.1:[0-9]+ -e BENCH_GATEWAY_TOKEN=[0-9a-f]{48} konductor-quiet bash /work/konductor/bench/scripts/plant-wave.sh 1 --harness oc --budget-usd 3.4$' "$T/docker4.log" || fail "wave exec: $(cat "$T/docker4.log")"
+grep -q -- '--env-file' "$T/docker4.log" && fail "keys went through an env file"
+grep -q 'ASIA\|sekret-test-value\|tok-test-value\|AWS_' "$T/docker4.log" "$T/out" && fail "a key or an AWS variable reached docker or the output: $(cat "$T/docker4.log")"
+[ "$(cat "$T/docker4.live")" = 401 ] || fail "the gateway must be up (401 without a token) while the wave runs: $(cat "$T/docker4.live")"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$(cat "$T/docker4.url")/x")" = 000 ] || fail "the gateway still answers after the script ended"
+[ "$(shm_dirs)" = "$SHM0" ] || fail "a key dir was left in /dev/shm"
+grep -q 'Bedrock gateway: http://127.0.0.1:' "$T/out" && grep -q 'cap USD 3.4' "$T/out" || fail "no gateway line: $(cat "$T/out")"
+echo "case 11 ok: a paid harness wave runs through the gateway; the agent gets no key"
 
-# 12. --cc-auth enterprise (the default): the keys come from the Claude Code auth helper (QH_CC_AUTH_CMD stands in), with no role and no aws call;
-#     --cc-auth is not passed on to plant-wave.sh; a long-lived key or a failing helper stops before docker; no value is printed or left behind
+# 12. --cc-auth enterprise (the default): the gateway's keys come from the Claude Code auth helper (QH_CC_AUTH_CMD stands in), no role and no aws call;
+#     --cc-auth is not passed on to plant-wave.sh; a long-lived key or a failing helper stops before the wave; no value is printed or left behind
 cat > "$T/ccauth" <<S
 #!/bin/sh
 echo called >> "$T/ccauth.log"
 [ -z "\$FAKE_AUTH_FAIL" ] || exit 1
-printf '{"Credentials":{"Version":1,"AccessKeyId":"%s","SecretAccessKey":"ent-secret-value","SessionToken":"ent-token-value","Expiration":"2026-12-06T12:00:00Z"}}' "\${KEY_ID:-ASIAENTENTENT}"
+printf '{"Credentials":{"Version":1,"AccessKeyId":"%s","SecretAccessKey":"ent-secret-value","SessionToken":"ent-token-value","Expiration":"2099-12-06T12:00:00Z"}}' "\${KEY_ID:-ASIAENTENTENT}"
 S
 chmod +x "$T/ccauth"
 he() { QH_DOCKER="$T/docker4" QH_AWS="$T/aws" QH_CC_AUTH_CMD="$T/ccauth" bash "$HERE/quiet-host.sh" wave "$@"; }
-: > "$T/docker4.log"; : > "$T/aws.log"; : > "$T/ccauth.log"
+: > "$T/docker4.log"; : > "$T/aws.log"; : > "$T/ccauth.log"; : > "$T/docker4.live"; : > "$T/docker4.url"
 he 1 --harness cc --plan > /dev/null
 [ ! -s "$T/ccauth.log" ] || fail "--plan called the auth helper"
 : > "$T/docker4.log"
 he 1 --harness cc --cc-auth nope > "$T/out" 2>&1 && fail "an unknown --cc-auth must stop"
-KEY_ID=AKIATESTTESTTEST he 1 --harness cc > "$T/out" 2>&1 && fail "a long-lived enterprise key must stop"
-FAKE_AUTH_FAIL=1 he 1 --harness cc > "$T/out" 2>&1 && fail "a failing auth helper must stop"
-grep -q 'could not get the enterprise keys' "$T/out" || fail "helper refusal: $(cat "$T/out")"
-[ ! -s "$T/docker4.log" ] || fail "docker ran after an auth failure"
+KEY_ID=AKIATESTTESTTEST he 1 --harness cc --budget-usd 4.2 > "$T/out" 2>&1 && fail "a long-lived enterprise key must stop"
+FAKE_AUTH_FAIL=1 he 1 --harness cc --budget-usd 4.2 > "$T/out" 2>&1 && fail "a failing auth helper must stop"
+grep -q 'the Bedrock gateway did not get keys' "$T/out" || fail "helper refusal: $(cat "$T/out")"
+grep -q 'plant-wave.sh' "$T/docker4.log" && fail "the wave started after an auth failure"
 he 1 --harness cc --budget-usd 4.2 > "$T/out" 2>&1 || fail "enterprise wave: $(cat "$T/out")"
 [ ! -s "$T/aws.log" ] || fail "enterprise auth called aws: $(cat "$T/aws.log")"
-grep -q '^exec -it --env-file .* konductor-quiet bash /work/konductor/bench/scripts/plant-wave.sh 1 --harness cc --budget-usd 4.2$' "$T/docker4.log" || fail "enterprise exec: $(cat "$T/docker4.log")"
-grep -qx 'mode 600' "$T/docker4.log" && grep -qx 'AWS_ACCESS_KEY_ID=ASIAENTENTENT' "$T/docker4.log" || fail "enterprise env file: $(cat "$T/docker4.log")"
-envf=$(sed -n 's/^file //p' "$T/docker4.log" | tail -1)
-[ ! -e "$envf" ] && [ ! -e "$(dirname "$envf")" ] || fail "the env file $envf is still there"
-grep -q 'ent-secret-value\|ent-token-value' "$T/out" && fail "a key value was printed"
-grep -q 'Enterprise keys: temporary' "$T/out" || fail "no enterprise key line: $(cat "$T/out")"
-echo "case 12 ok: a paid harness wave takes enterprise keys from the auth helper, no role"
+grep -Eq '^exec -it -e BENCH_GATEWAY_URL=http://127\.0\.0\.1:[0-9]+ -e BENCH_GATEWAY_TOKEN=[0-9a-f]{48} konductor-quiet bash /work/konductor/bench/scripts/plant-wave.sh 1 --harness cc --budget-usd 4.2$' "$T/docker4.log" || fail "enterprise exec: $(cat "$T/docker4.log")"
+grep -q 'ASIA\|ent-secret-value\|ent-token-value\|--env-file' "$T/docker4.log" "$T/out" && fail "a key reached docker or the output"
+[ "$(cat "$T/docker4.live")" = 401 ] || fail "enterprise gateway not up during the wave: $(cat "$T/docker4.live")"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$(cat "$T/docker4.url")/x")" = 000 ] || fail "the enterprise gateway still answers after the script"
+[ "$(shm_dirs)" = "$SHM0" ] || fail "a key dir was left in /dev/shm"
+grep -q 'enterprise keys, the helper' "$T/out" || fail "no enterprise gateway line: $(cat "$T/out")"
+echo "case 12 ok: a paid harness wave takes the gateway's keys from the auth helper, no role"
 echo "all quiet-host cases passed"

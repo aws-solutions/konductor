@@ -64,6 +64,7 @@ const canonicalModel = (model) => parse.canonicalModelOf(model);
 
 // The credential variables and checks live in creds.js (D-192).
 const { CREDENTIAL_VARS, PROFILE_VARS, credentialNames, checkCredentials } = require('./creds.js');
+const { gatewayOf } = require('../../sdk').bedrockGateway;
 
 // ---- Environment ----
 
@@ -88,8 +89,14 @@ function envSetup({ arm, ctx, home, tmpdir, baseEnv = process.env }) {
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
   };
   if (!arm.vanilla) set.KONDUCTOR_TELEMETRY = 'off';
-  // Credentials pass through from the caller's environment only; they are never written to a file.
-  for (const k of CREDENTIAL_VARS) if (baseEnv[k]) set[k] = baseEnv[k];
+  // With a gateway (BENCH_GATEWAY_URL/TOKEN) the agent gets its address and token and no key, whatever keys baseEnv holds.
+  // Otherwise credentials pass through from the caller's environment only; they are never written to a file.
+  const gateway = gatewayOf(baseEnv);
+  if (gateway) {
+    Object.assign(set, { ANTHROPIC_BEDROCK_BASE_URL: gateway.url, CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1', ANTHROPIC_CUSTOM_HEADERS: `x-bench-token: ${gateway.token}` });
+  } else {
+    for (const k of CREDENTIAL_VARS) if (baseEnv[k]) set[k] = baseEnv[k];
+  }
   Object.assign(env, set);
   return { env, set, unset: PROFILE_VARS.filter((k) => baseEnv[k] !== undefined), keys: Object.keys(env).sort() };
 }
@@ -469,7 +476,7 @@ function runCredentials({ opts, deps = {}, env: baseEnv = process.env }) {
   const { profileCredentials } = require('../../sdk').awsCreds;
   const creds = opts['aws-profile'] !== undefined ? profileCredentials(opts['aws-profile'] === true ? '' : String(opts['aws-profile']), deps.readAwsProfile ? { read: deps.readAwsProfile } : {}) : null;
   const control = typeof opts['claude-bin'] === 'string' && isPlantControl(path.resolve(opts['claude-bin']));
-  if (!control) checkCredentials(creds ? { ...baseEnv, ...creds.current() } : baseEnv);
+  if (!control && !gatewayOf(baseEnv)) checkCredentials(creds ? { ...baseEnv, ...creds.current() } : baseEnv);
   return { creds };
 }
 

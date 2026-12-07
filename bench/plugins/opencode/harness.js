@@ -20,6 +20,7 @@ const { scrubTreeDetailed } = require('../../sdk').hygiene;
 const { secretLiterals } = require('../../sdk').scrub;
 const skills = require('../../sdk').skills;
 const { promptFor } = require('../../sdk').armOpts;
+const { gatewayOf } = require('../../sdk').bedrockGateway;
 const { OPENCODE_CONFIG_REL: PLANT_CONFIG_REL, AGENT_NAME: PLANT_AGENT } = require('../../sdk').plant.agentFile;
 
 const id = 'opencode';
@@ -92,6 +93,9 @@ function resolveRipgrep(override, pathEnv = process.env.PATH) {
 function configJson({ konductor }) {
   const cfg = { $schema: 'https://opencode.ai/config.json', share: 'disabled', snapshot: false, autoupdate: false, enabled_providers: [PROVIDER] };
   if (konductor) cfg.agent = Object.fromEntries(BUILTIN_AGENTS.map((n) => [n, { disable: true }]));
+  // With a gateway the provider's endpoint is the gateway; the token goes in as the provider's bearer token (see envSetup).
+  const gateway = gatewayOf(process.env);
+  if (gateway) cfg.provider = { [PROVIDER]: { options: { endpoint: gateway.url } } };
   return cfg;
 }
 
@@ -118,7 +122,7 @@ function installInto(home, { arm, prepared, ctx, config, outDir, credentials = t
     fs.copyFileSync(ctx.rgBin, rg);
     fs.chmodSync(rg, 0o755);
   }
-  if (credentials) installCredentials({ credsFile: ctx.awsCredsFile, profile: ctx.awsProfile, home, region: REGION });
+  if (credentials && !gatewayOf(process.env)) installCredentials({ credsFile: ctx.awsCredsFile, profile: ctx.awsProfile, home, region: REGION });
   if (outDir) fs.writeFileSync(path.join(outDir, 'install.log'), `${log.join('\n')}\n`);
   return meta;
 }
@@ -134,11 +138,8 @@ function envSetup({ arm, config, ctx, home, tmpdir }) {
     XDG_DATA_HOME: path.join(home, '.local', 'share'),
     XDG_CACHE_HOME: path.join(home, '.cache'),
     XDG_STATE_HOME: path.join(home, '.local', 'state'),
-    AWS_PROFILE: ctx.awsProfile,
     AWS_REGION: REGION,
     AWS_DEFAULT_REGION: REGION,
-    AWS_SHARED_CREDENTIALS_FILE: path.join(home, '.aws', 'credentials'),
-    AWS_CONFIG_FILE: path.join(home, '.aws', 'config'),
     AWS_EC2_METADATA_DISABLED: 'true',
     OPENCODE_DISABLE_MODELS_FETCH: '1',
     OPENCODE_DISABLE_AUTOUPDATE: '1',
@@ -148,6 +149,11 @@ function envSetup({ arm, config, ctx, home, tmpdir }) {
     OPENCODE_PURE: '1',
   };
   if (!arm.vanilla) set.KONDUCTOR_TELEMETRY = 'off';
+  // The agent holds no key with a gateway: only its bearer token (the variable opencode reads for Bedrock). Otherwise it reads the
+  // profile of the credentials file copied into its HOME.
+  const gateway = gatewayOf(process.env);
+  if (gateway) set.AWS_BEARER_TOKEN_BEDROCK = gateway.token;
+  else Object.assign(set, { AWS_PROFILE: ctx.awsProfile, AWS_SHARED_CREDENTIALS_FILE: path.join(home, '.aws', 'credentials'), AWS_CONFIG_FILE: path.join(home, '.aws', 'config') });
   // A plant arm (oc-plant-*) reads the plant config the plant mount writes (the shim as its only MCP server, the plant
   // agent). Code Mode stays off, so each plant call is its own tool_use event the stream reader can pair.
   if (arm.plant) Object.assign(set, { OPENCODE_CONFIG: path.join(home, PLANT_CONFIG_REL), OPENCODE_EXPERIMENTAL_CODE_MODE: '0' });
@@ -336,6 +342,7 @@ const flagValueOf = (opts, name) => (opts[name] && opts[name] !== true ? opts[na
  * and --aws-profile (default `bench`). Throws when the file is not given or has no such profile.
  */
 function credentialsFile({ opts }) {
+  if (gatewayOf(process.env)) return { awsCredsFile: null, awsProfile: null };
   const file = opts['aws-creds-file'];
   if (!file || file === true) throw new Error('--aws-creds-file is required for opencode arms');
   const awsCredsFile = require('node:path').resolve(file);

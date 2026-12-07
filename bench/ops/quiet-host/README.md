@@ -69,12 +69,19 @@ by `--cc-auth` (env `QH_CC_AUTH`). `enterprise` (the default) runs this host's C
 `awsCredentialExport` in `~/.claude/settings.json` (`claude default-credential-export`; `QH_CC_AUTH_CMD` overrides it); the keys
 carry that helper's own role and cannot be narrowed. `bedrock-role` has your profile (`QH_AWS_PROFILE`, or the default)
 assume `QH_BEDROCK_ROLE` for one hour, with a session policy that allows only
-`bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` whatever the role allows. The temporary keys go to that
-one `docker exec` through a mode-600 `--env-file` in a private dir under `/dev/shm`, which is removed when the command
-ends. `plant-wave.sh` refuses long-lived keys (not `ASIA...`), and keys that expire within 45 minutes. `--plan` and
-`--prepare-only` need no keys: `--prepare-only` runs the do-nothing control as the harness binary on one task, both arms.
-Risk line: the agent under test can read the keys of its own run (Claude Code reads them from its environment, opencode
-from its HOME), so the session policy is the limit on what a leaked key can do, for at most one hour.
+`bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` whatever the role allows. The agent under test never
+holds a key (security fix of 2026-12-07): the keys go from this host through a fifo to the stdin of a Bedrock gateway
+process inside the container (`bench/runner/lib/bedrock-gateway`: 127.0.0.1 only, random port, per-run token, the pinned
+models and the InvokeModel and Converse paths only, a request size cap, spend counted from each reply's usage at the
+pinned price, every request refused past the cap). The keys are refreshed every 20 minutes, so a wave may run past an
+hour. The wave's `docker exec` gets `BENCH_GATEWAY_URL` and `BENCH_GATEWAY_TOKEN` and no AWS variable; Claude Code gets
+`ANTHROPIC_BEDROCK_BASE_URL` with `CLAUDE_CODE_SKIP_BEDROCK_AUTH`, OpenCode gets the gateway as its provider endpoint.
+A paid wave needs `--budget-usd X`, which is the gateway's cap. The checkout mounted at `/work/konductor` must hold the
+gateway (commit `feat/bench-pilot-nk` from 2026-12-07). `plant-wave.sh` stops when an AWS key is in its environment.
+`--plan` and `--prepare-only` need no keys: `--prepare-only` runs the do-nothing control as the harness binary on one
+task, both arms. Risk line: the gateway signs for anything the keys allow on the pinned models, within the cap; with
+`enterprise` keys (not narrowed) a process that can read the gateway's memory, or run the auth helper itself, could still
+get the owner's role, which is why the wave isolates the agent (`--isolate unshare`, its own pid namespace).
 
 ## B. A fresh EC2 instance (fallback)
 

@@ -50,7 +50,8 @@ RID=${QH_RID:-$(basename "$R")}
 CLAUDE=${QH_CLAUDE:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
 OPENCODE=${QH_OPENCODE:-$HOME/.local/share/mise/installs/node/24.21.0/lib/node_modules/opencode-ai/bin/opencode.exe}
 CC_AUTH=${QH_CC_AUTH:-enterprise}; ROLE=${QH_BEDROCK_ROLE:-}; AWS=${QH_AWS:-aws}; BUILD_CTX=""; KEYS_DIR=""
-trap 'rm -rf -- ${BUILD_CTX:+"$BUILD_CTX"} ${KEYS_DIR:+"$KEYS_DIR"}' EXIT
+. "$HERE/../bedrock-gateway.sh"  # BEDROCK_POLICY, gateway_feed_cmd, gateway_start, gateway_stop
+trap 'gateway_stop; rm -rf -- ${BUILD_CTX:+"$BUILD_CTX"} ${KEYS_DIR:+"$KEYS_DIR"}' EXIT
 
 # build: the image needs the two harness binaries in its build context (Dockerfile, D-386). They are checked against the
 # Dockerfile's own pins first (one source), copied with the Dockerfile into a private temp context, built, and the
@@ -71,12 +72,11 @@ build_image() {
   "$DOCKER" build --build-arg "UID=$UID_" -t "$IMAGE" "$BUILD_CTX"
 }
 
-# A paid CC or OC wave (plant-wave.sh --harness, D-386) needs Bedrock keys inside. None is in the image or a mount: the
-# owner's profile assumes QH_BEDROCK_ROLE for one hour with a session policy that allows only bedrock:InvokeModel and its
-# streaming form (whatever the role itself allows), the temporary keys go into a mode-600 env file in a private dir
-# (tmpfs /dev/shm when there is one), docker exec --env-file hands them to that one exec (they are not stored in the
-# container's config), and the dir is removed when the script ends. Key values are never printed.
-. "$HERE/../bedrock-keys.sh"  # BEDROCK_POLICY, KEYS_JS, mint_bedrock_keys
+# A paid CC or OC wave (plant-wave.sh --harness, D-386) reaches Bedrock through a gateway (bedrock-gateway.sh), so the agent holds no AWS
+# key. None is in the image, a mount, an env file or the container's config: the keys (the Claude Code auth helper's, or QH_BEDROCK_ROLE
+# for one hour under a session policy that allows only bedrock:InvokeModel and its streaming form) go from this host through a fifo to the
+# stdin of the gateway process inside the container. The wave gets the gateway's address and token only. The gateway ends with this
+# script. Key values are never printed.
 
 # 0 when the wave arguments ask for a paid --harness cc|oc run (no --plan, no --prepare-only).
 paid_harness() {
@@ -89,19 +89,21 @@ paid_harness() {
 }
 
 bedrock_wave() {
+  local cap="" a prev=""
   [ "$CC_AUTH" = enterprise ] || [ -n "$ROLE" ] || stop "--cc-auth bedrock-role needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (this script narrows it to Bedrock InvokeModel); nothing started"
+  for a in "$@"; do [ "$prev" = --budget-usd ] && cap=$a; prev=$a; done
+  case "$cap" in '' | *[!0-9.]* | *.*.*) stop "a paid --harness wave needs --budget-usd X: the gateway refuses every request past that many USD; nothing started" ;; esac
+  [ -f "$CHECKOUT/bench/runner/lib/bedrock-gateway/cli.js" ] || stop "the checkout $CHECKOUT has no bench/runner/lib/bedrock-gateway (it predates the gateway); nothing started"
   KEYS_DIR=$(mktemp -d /dev/shm/qh-keys.XXXXXX 2>/dev/null || mktemp -d "${TMPDIR:-/tmp}/qh-keys.XXXXXX")
   chmod 700 "$KEYS_DIR"
-  if [ "$CC_AUTH" = enterprise ]; then
-    mint_keys enterprise "$KEYS_DIR/env" \
-      || stop "could not get the enterprise keys (the Claude Code auth helper, ${QH_CC_AUTH_CMD:-claude default-credential-export}, failed or gave no temporary key set); nothing started"
-    echo "Enterprise keys: temporary, from the Claude Code auth helper (its own role, not narrowed), expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to this exec only, removed at the end"
-  else
-    mint_keys bedrock-role "$KEYS_DIR/env" "$ROLE" "${QH_AWS_PROFILE:-}" \
-      || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $ROLE); nothing started"
-    echo "Bedrock keys: temporary, InvokeModel only, expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to this exec only, removed at the end"
-  fi
-  "$DOCKER" exec -it --env-file "$KEYS_DIR/env" "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@"
+  gateway_feed_cmd "$CC_AUTH" "$ROLE" "${QH_AWS_PROFILE:-}" || stop "bad --cc-auth; nothing started"
+  # The gateway runs inside the container (its own network namespace, so the agent reaches 127.0.0.1 there); the keys reach it on stdin.
+  GW_SERVE=("$DOCKER" exec -i "$NAME" node /work/konductor/bench/runner/lib/bedrock-gateway/cli.js)
+  GW_PRICES=/work/konductor/bench/runner/lib/bedrock-gateway/prices.json
+  gateway_start "$KEYS_DIR" "$cap" \
+    || stop "the Bedrock gateway did not get keys (the key helper failed or gave no temporary key set: ${QH_CC_AUTH_CMD:-claude default-credential-export}, or aws sts assume-role --role-arn ${ROLE:-none}); nothing started"
+  echo "Bedrock gateway: $GW_URL inside the container, cap USD $cap, pinned models only; the agent gets no AWS key, the gateway's keys are not stored ($CC_AUTH keys$([ "$CC_AUTH" = enterprise ] && echo ", the helper's own role, not narrowed"))"
+  "$DOCKER" exec -it -e "BENCH_GATEWAY_URL=$GW_URL" -e "BENCH_GATEWAY_TOKEN=$GW_TOKEN" "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@"
 }
 
 inputs_ok() {

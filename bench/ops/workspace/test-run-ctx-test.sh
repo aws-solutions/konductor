@@ -38,7 +38,7 @@ const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 const held = (f) => !!f && require('child_process').spawnSync('flock', ['-n', f, 'true']).status !== 0;
-fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} floor=${opt('censored-floor')} skill=${opt('skill')} resume=${rest.includes('--resume') ? 'yes' : 'no'} rerr=${rest.includes('--resume-errors') ? 'yes' : 'no'} claude=${opt('claude-bin')} busd=${opt('budget-usd')} rbusd=${opt('run-budget-usd')} keys=${process.env.AWS_ACCESS_KEY_ID ? 'yes' : 'no'}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} qheld=${held(process.env.QLOCK) ? 'yes' : 'no'} oheld=${held(process.env.OLOCK) ? 'yes' : 'no'} suite=${opt('suite')} tasks=${opt('tasks')} arms=${opt('arms')} off=${opt('replicate-offset')} seed=${opt('seed')} timeout=${opt('timeout-sec')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} kiro=${opt('kiro-bin')} extra=${opt('extra-tasks')} stopon=${opt('stop-on')} mtc=${opt('max-tool-calls')} floor=${opt('censored-floor')} gw=${/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.BENCH_GATEWAY_URL || '') && /^[0-9a-f]{48}$/.test(process.env.BENCH_GATEWAY_TOKEN || '') ? 'yes' : 'no'} leak=${Object.entries(process.env).filter(([k, v]) => /^AWS_(ACCESS|SECRET|SESSION|PROFILE|CONFIG|SHARED|BEARER)/.test(k) || /ASIA|hosttok|ent-secret|ent-token|^sk$|^tok$/.test(v)).length} gwlive=${process.env.BENCH_GATEWAY_URL ? require('child_process').spawnSync('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '-X', 'POST', process.env.BENCH_GATEWAY_URL + '/x']).stdout : 'none'} skill=${opt('skill')} resume=${rest.includes('--resume') ? 'yes' : 'no'} rerr=${rest.includes('--resume-errors') ? 'yes' : 'no'} claude=${opt('claude-bin')} busd=${opt('budget-usd')} rbusd=${opt('run-budget-usd')} keys=${process.env.AWS_ACCESS_KEY_ID ? 'yes' : 'no'}\n`);
 if (cmd === 'cap' && rest[0] === 'select') {
   // cap select --write-tasks DIR: one task file per id in FAKE_SEL_TASKS
   const dir = opt('write-tasks'); fs.mkdirSync(dir, { recursive: true });
@@ -53,6 +53,7 @@ if (cmd === 'cap' && rest[0] === 'variant') {
 }
 if (cmd === 'run' && rest.includes('--prepare-only')) { console.log('prepare-only: ' + String(opt('arms')).split(',').length + ' arm(s) built and trial-installed, 0 failed; no agent was started'); process.exit(Number(process.env.FAKE_PREP_EXIT || 0)); }
 if (cmd === 'run') {
+  if (process.env.BENCH_GATEWAY_URL) fs.appendFileSync(process.env.CALLS + '.gw', `${process.env.BENCH_GATEWAY_URL}\n`);
   if (opt('claude-bin')) fs.appendFileSync(process.env.CALLS + '.tmp', `${process.env.TMPDIR || ''}\n`); // the TMPDIR a Claude Code run gets
   const out = opt('out'); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'run-config.json'), '{}');
@@ -393,7 +394,8 @@ printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"sk","SessionToken"
 EOF
 chmod +x "$T/aws"
 node -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); Object.assign(m, { study: "stub-cc", harness: "claude", cap: 1, runLimit: 0.5, runFloor: 0.3 }); m.cells.forEach((c) => { c.mean = 0.4; }); require("fs").writeFileSync(process.argv[2], JSON.stringify(m))' "$T/manifest-live.json" "$T/manifest-cc.json"
-ccrun() { HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-cc.json CC_BIN=$T/claude CC_PIN=$CPIN QH_AWS=$T/aws KEYS_BASE=$T/keys "$@"; }
+# The host shell of the test holds keys of its own (ASIAHOSTLEAK, hosttok): none may reach the bench call, so none reaches the agent.
+ccrun() { AWS_ACCESS_KEY_ID=ASIAHOSTLEAK AWS_SESSION_TOKEN=hosttok AWS_PROFILE=hostprofile HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-cc.json CC_BIN=$T/claude CC_PIN=$CPIN QH_AWS=$T/aws KEYS_BASE=$T/keys "$@"; }
 mkdir -p "$T/keys"
 fresh; rm -rf "$S4"; : > "$CALLS.variant"; : > "$T/aws.log"
 ccrun run --plan; rc=$?
@@ -406,13 +408,14 @@ ccrun run --plan; rc=$?
 ccrun run --cc-auth bedrock-role --foreground; rc=$?
 [ "$rc" = 1 ] && grep -q 'needs QH_BEDROCK_ROLE' "$T/out" && [ "$(nruns)" = 0 ] || fail "no role: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 FAKE_KEYID=AKIALONGLIVED QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r ccrun run --cc-auth bedrock-role --foreground; rc=$?
-[ "$rc" = 1 ] && grep -q 'could not mint the Bedrock keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "long-lived key: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+[ "$rc" = 1 ] && grep -q 'the Bedrock gateway did not get keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "long-lived key: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 : > "$T/aws.log"; : > "$CALLS.tmp"
 QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.4 ccrun run --cc-auth bedrock-role --foreground; rc=$?
-[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c "off=0 .* claude=$T/claude busd=[0-9]" "$CALLS")" = 2 ] && [ "$(grep -c ' keys=yes' "$CALLS")" = 2 ] && ! grep -q 'kiro=/' "$CALLS" \
+[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c "off=0 .* claude=$T/claude busd=[0-9]" "$CALLS")" = 2 ] && [ "$(grep -c ' gw=yes leak=0 gwlive=401 ' "$CALLS")" = 2 ] && [ "$(grep -c ' keys=no$' "$CALLS")" = 2 ] && ! grep -q 'kiro=/' "$CALLS" \
   && grep -q 'rbusd=0.5' "$CALLS" || fail "claude paid: rc $rc, $(nruns) runs; $(tail -3 "$T/out"); $(head -2 "$CALLS")"
 [ "$(sort -u "$CALLS.tmp")" = "$CT/tmp" ] || fail "a Claude Code run's TMPDIR must be outside HOME ($CT/tmp): $(sort -u "$CALLS.tmp")"
-[ "$(wc -l < "$T/aws.log")" = 1 ] && grep -q -- '--role-arn arn:aws:iam::123456789012:role/r .*--duration-seconds 3600 --policy .*bedrock:InvokeModel' "$T/aws.log" || fail "keys: $(cat "$T/aws.log")"
+grep -q 'gateway: cap USD 1 ' "$T/out" || fail "the gateway cap must be what is left of the test's (USD 1 at the first run): $(grep 'gateway' "$T/out" | head -2)"
+[ "$(wc -l < "$T/aws.log")" = 2 ] && grep -q -- '--role-arn arn:aws:iam::123456789012:role/r .*--duration-seconds 3600 --policy .*bedrock:InvokeModel' "$T/aws.log" || fail "keys: $(cat "$T/aws.log")"
 [ -z "$(ls -A "$T/keys")" ] || fail "the key file was left in $T/keys"
 fresh; rm -rf "$S4"; ccrun run --plan || fail "claude plan, second folder: $(tail -2 "$T/out")"; : > "$CALLS"
 QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.7 ccrun run --cc-auth bedrock-role --foreground; rc=$?
@@ -436,15 +439,18 @@ entrun run --plan; rc=$?
 entrun run --cc-auth nope --plan; [ $? = 64 ] || fail "an unknown --cc-auth must exit 64"
 entrun run --cc-auth bedrock-role --plan; [ $? = 0 ] && grep -q 'cc-auth: bedrock-role' "$T/out" && grep -q 'QH_BEDROCK_ROLE not set' "$T/out" || fail "bedrock-role plan: $(tail -3 "$T/out")"
 FAKE_KEYID=AKIALONGLIVED entrun run --foreground; rc=$?
-[ "$rc" = 1 ] && grep -q 'could not get the enterprise keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "enterprise long-lived key: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+[ "$rc" = 1 ] && grep -q 'the Bedrock gateway did not get keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "enterprise long-lived key: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 FAKE_AUTH_FAIL=1 entrun run --foreground; rc=$?
-[ "$rc" = 1 ] && grep -q 'could not get the enterprise keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "failing helper: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+[ "$rc" = 1 ] && grep -q 'the Bedrock gateway did not get keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "failing helper: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 QH_CC_AUTH_CMD=$T/no-such-helper ccrun run --foreground; rc=$?
-[ "$rc" = 1 ] && grep -q 'could not get the enterprise keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "missing helper: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+[ "$rc" = 1 ] && grep -q 'the Bedrock gateway did not get keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "missing helper: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 : > "$T/aws.log"; : > "$T/ccauth.log"; : > "$CALLS.tmp"
 FAKE_CREDITS=0.4 entrun run --foreground; rc=$?
-[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c ' keys=yes' "$CALLS")" = 2 ] && [ "$(wc -l < "$T/ccauth.log")" = 1 ] && [ ! -s "$T/aws.log" ] || fail "enterprise paid: rc $rc, $(nruns) runs; $(tail -3 "$T/out")"
-[ -z "$(ls -A "$T/keys")" ] || fail "the enterprise key file was left in $T/keys"
+[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c ' gw=yes leak=0 gwlive=401 ' "$CALLS")" = 2 ] && [ "$(wc -l < "$T/ccauth.log")" = 2 ] && [ ! -s "$T/aws.log" ] || fail "enterprise paid: rc $rc, $(nruns) runs; $(tail -3 "$T/out")"
+[ -z "$(ls -A "$T/keys")" ] || fail "the enterprise gateway files were left in $T/keys"
+# The gateway and its feed are gone after the script (no leftover process of this test's key helper or gateway).
+[ -s "$CALLS.gw" ] || fail "no gateway address was recorded"
+while read -r u; do [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$u/x")" = 000 ] || fail "the gateway at $u still answers after the script"; done < "$CALLS.gw"
 grep -q 'ent-secret-value\|ent-token-value' "$T/out" "$CALLS" && fail "an enterprise key value was printed or logged"
 ok
 

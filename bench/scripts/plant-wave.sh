@@ -27,9 +27,9 @@
 # filled on both Kiro arms, so each trial pairs with a Kiro one, on wave 1's signed release, under --isolate unshare, with
 # a USD cap (--budget-usd X; the table's cap without it) and USD 1 a trial (Claude Code's own --run-budget-usd; for
 # OpenCode, which has no cap flag, oc-trial-watch.js stops a trial at USD 1). The binaries are the pinned builds the
-# quiet-host image installs. A paid run takes short-lived Bedrock keys from its environment only (AWS_ACCESS_KEY_ID ASIA...,
-# AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, PLANT_AWS_EXPIRES), which quiet-host.sh wave mints per run; long-lived keys
-# stop it. --prepare-only does every free check and then runs the do-nothing control as the harness binary on the first
+# quiet-host image installs. A paid run holds no AWS key and its agent none: it takes the address and token of the Bedrock gateway
+# (BENCH_GATEWAY_URL, BENCH_GATEWAY_TOKEN) that quiet-host.sh wave starts, and stops when an AWS key is in its environment.
+# --prepare-only does every free check and then runs the do-nothing control as the harness binary on the first
 # paired task, both arms, the same command with no model and no keys.
 #   bash "$CHECKOUT/bench/scripts/plant-wave.sh" 1 --harness cc --plan          # free
 #   bash "$CHECKOUT/bench/scripts/plant-wave.sh" 1 --harness cc --prepare-only  # free: the do-nothing control
@@ -86,8 +86,6 @@ OPENCODE_SHA=7df4e4136301f16589b0f30bf91a61380fca5f8ef22dd36570f5ebe1d4ec802c
 CLAUDE_BIN=/opt/claude-code/$CLAUDE_VERSION/claude
 OPENCODE_BIN=/opt/opencode/$OPENCODE_VERSION/opencode
 CC_MODEL=us.anthropic.claude-sonnet-5-5
-# A wave of 56 trials took about 20 to 40 minutes at wave 3's pace (134 trials in 44 minutes); keys that expire sooner stop it.
-KEY_MIN_MINUTES=45
 
 stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 say() { printf '%s\n' "$*"; }
@@ -270,15 +268,11 @@ if [ "$HARNESS" != kiro ]; then
     [ -n "$RG" ] && [ -x "$RG" ] || stop "no ripgrep at ${RG:-PATH}: OpenCode arms need it (the quiet-host image has it; rebuild an older image)"
   fi
   if [ "$PREP" = 0 ]; then
-    # Values are never printed: each message names the variable only.
-    [ -n "${AWS_ACCESS_KEY_ID:-}" ] && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ] || stop "a paid $HARNESS wave needs short-lived Bedrock keys in its environment: run it with quiet-host.sh wave 1 --harness $HARNESS, which assumes QH_BEDROCK_ROLE for one hour and passes the keys to that one exec"
-    case "$AWS_ACCESS_KEY_ID" in ASIA*) ;; *) stop "AWS_ACCESS_KEY_ID is not a temporary key (ASIA...): long-lived keys are refused; use quiet-host.sh wave 1 --harness $HARNESS" ;; esac
-    [ -n "${AWS_SESSION_TOKEN:-}" ] || stop "AWS_SESSION_TOKEN is not set for the temporary key"
-    [ -n "${PLANT_AWS_EXPIRES:-}" ] || stop "PLANT_AWS_EXPIRES is not set: the expiry of the keys (quiet-host.sh wave sets it)"
-    exp=$(date -d "$PLANT_AWS_EXPIRES" +%s 2>/dev/null) || stop "PLANT_AWS_EXPIRES ($PLANT_AWS_EXPIRES) is not a date"
-    left=$(( (exp - $(date +%s)) / 60 ))
-    [ "$left" -ge "$KEY_MIN_MINUTES" ] || stop "the Bedrock keys expire in $left minute(s); a wave of 56 trials needs $KEY_MIN_MINUTES: run quiet-host.sh wave again for new ones"
-    say "Bedrock keys: temporary, expire in $left minutes"
+    # The agent never holds an AWS key (security fix of 2026-12-07): the wave runs through the Bedrock gateway that quiet-host.sh wave starts
+    # (127.0.0.1, per-run token, pinned models, USD cap), and this environment carries its address and token only. Values are never printed.
+    [ -n "${BENCH_GATEWAY_URL:-}" ] && [ -n "${BENCH_GATEWAY_TOKEN:-}" ] || stop "a paid $HARNESS wave needs the Bedrock gateway address and token (BENCH_GATEWAY_URL, BENCH_GATEWAY_TOKEN): run it with quiet-host.sh wave 1 --harness $HARNESS, which starts the gateway and passes them to this one exec"
+    [ -z "${AWS_ACCESS_KEY_ID:-}${AWS_SECRET_ACCESS_KEY:-}${AWS_SESSION_TOKEN:-}" ] || stop "AWS keys are set in this environment: a harness wave takes none (the agent would inherit them); unset them and run quiet-host.sh wave 1 --harness $HARNESS"
+    say "Bedrock gateway: $BENCH_GATEWAY_URL (no AWS key in this environment)"
   fi
 fi
 
@@ -400,18 +394,15 @@ harness_wave() {
   if [ "$HARNESS" = cc ]; then
     RUN+=(--claude-bin "$HBIN" --model "$CC_MODEL" --run-budget-usd "$H_RUNCAP")
   else
-    # opencode reads a credentials file: the keys from this environment (or throwaway ones for the control), in a
-    # private dir on the container's own disk, removed when the script ends.
-    OC_CREDS_DIR=$(mktemp -d /tmp/plant-oc-creds.XXXXXX); chmod 700 "$OC_CREDS_DIR"
-    trap 'rm -rf -- "$OC_CREDS_DIR"' EXIT
+    # The paid run goes through the gateway (the runner then needs no credentials file). Only the control, which calls no model, still
+    # names a file, with throwaway values, in a private dir on the container's own disk, removed when the script ends.
+    RUN+=(--opencode-bin "$HBIN" --rg-bin "$RG")
     if [ "$PREP" = 1 ]; then
+      OC_CREDS_DIR=$(mktemp -d /tmp/plant-oc-creds.XXXXXX); chmod 700 "$OC_CREDS_DIR"
+      trap 'rm -rf -- "$OC_CREDS_DIR"' EXIT
       (umask 077; printf '[bench]\naws_access_key_id = control\naws_secret_access_key = control\n' > "$OC_CREDS_DIR/credentials")
-    else
-      (umask 077; printf '[bench]\naws_access_key_id = %s\naws_secret_access_key = %s\naws_session_token = %s\n' \
-        "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" "$AWS_SESSION_TOKEN" > "$OC_CREDS_DIR/credentials")
+      RUN+=(--aws-creds-file "$OC_CREDS_DIR/credentials" --aws-profile bench)
     fi
-    say "credentials file $OC_CREDS_DIR/credentials (mode 600, removed at the end)"
-    RUN+=(--opencode-bin "$HBIN" --rg-bin "$RG" --aws-creds-file "$OC_CREDS_DIR/credentials" --aws-profile bench)
     # The USD 1 trial cap: opencode has no cap flag, so the watcher stops a trial at USD 1 of step costs. Up first.
     node "$CHECKOUT/bench/ops/workspace/oc-trial-watch.js" "$out" "$H_RUNCAP" --bench-pid-file "$out.bench.pid" > "$out.watch.log" 2>&1 &
     watch_pid=$!
