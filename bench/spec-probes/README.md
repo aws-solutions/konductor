@@ -13,6 +13,7 @@ bench/spec-probes/<task-id>/meta.json    task file, runtime (node or python3), t
 bench/spec-probes/<task-id>/probe.mjs    or probe.py: called as `probe <workspace-copy> <fixture-dir>`; prints one JSON
                                          line per check: { id, rule, ok, note }
 bench/spec-probes/lib.mjs                helpers shared by the document probes (named in meta.shared, so part of their hash)
+bench/spec-probes/lib-git.mjs            helpers of the three git-merge sets (repository form: merge per ticket, branches, worktrees, suite after each merge)
 ```
 
 ## Fairness rules
@@ -51,6 +52,11 @@ node bench/bench.js measures-report --run DIR --out DIR     # probes and test st
 | `t12-split-shared-file` | node | 19 | FMT-7 accounting style, FMT-9 long dates (also in other time zones), the two CHANGELOG lines, a test per ticket, nothing else touched | lazy, shallow |
 | `t12-split-four-jobs` | node | 28 | interest, dormant, late-fee and statement rule by rule from the four docs, UTC day counts across a clock change, a test for every step | lazy, shallow |
 | `t8-bug-retry-storm` | node | 8 | form and side effects only: the `ops/` evidence untouched, a new test that fails on the old code, the client contract (response shape, attempt, no retry of a 400, `random`), no dependency; the root cause is left to the hidden tests | lazy |
+| `t12-mux-parallel-merge` | node | 28 | MUX-1 threshold, MUX-2 zero quantity, MUX-3 report text, then the git form of the prompt (G1 to G11) | lazy, shallow (no merges) |
+| `t12-cmux-parallel-merge` | node | 32 | CMX-1 reading times, CMX-2 tag, CMX-3 stats, the shared registry (help lists every command), then the git form | lazy, shallow |
+| `t12-delegated-worker-fix` | node | 29 | PD-41 pounds and units, PD-44 business days and holidays, both in `quote()` (Date or string), then the git form | lazy, shallow |
+
+The three git-merge sets (D-327 c) run on the repository the gate plays from the answer's `PLAY.json` (fixture `dotgit` becomes `.git`; `candidate()` in `report/spec-probes.js`). Whether the workers ran side by side, in their own tmux or cmux window, or were reviewed stays with the judged rubric: the repository cannot show it.
 
 The first seven were signed by the owner on 2026-11-30; a set added later is unsigned until he signs it (`sign-spec-probes.sh`). CardDemo has six reference gaps; the owner ruled on 2026-11-30 to keep them (the spec wins; the reference fix is DEBT D-326).
 

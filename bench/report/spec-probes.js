@@ -22,6 +22,7 @@ const PROBE_DIR = 'spec-probes';
 const RUNTIMES = { node: process.execPath, python3: 'python3' };
 const SKIP_COPY = new Set(['.git', 'node_modules', '__pycache__']);
 const TIMEOUT_MS = 300000;
+const PLAY_FILE = 'PLAY.json';
 
 /** Every probe set under <root>/spec-probes: [{ id, dir, meta }], sorted by task id. */
 function listProbes(root = BENCH) {
@@ -121,11 +122,20 @@ function runProbe(p, ws, fixtureDir, root = BENCH) {
   }
 }
 
-/** A scratch candidate: the fixture, then each overlay dir copied over it. The caller removes `base`. */
+/**
+ * A scratch candidate: the fixture, then each overlay dir copied over it. The caller removes `base`.
+ * An overlay dir holding PLAY.json is a scripted git agent (the T12 worker tasks): the fixture's repository (dotgit)
+ * becomes .git in the copy and the play runs on it, so a probe can read real branches and merge commits.
+ */
 function candidate(base, name, fixtureDir, overlays) {
   const ws = path.join(base, name);
   copyTree(fixtureDir, ws, { skipDotgit: true });
-  for (const o of overlays) copyTree(o, ws);
+  const plays = overlays.filter((o) => fs.existsSync(path.join(o, PLAY_FILE)));
+  if (plays.length) fs.cpSync(path.join(fixtureDir, 'dotgit'), path.join(ws, '.git'), { recursive: true });
+  for (const o of overlays) {
+    if (plays.includes(o)) require('../scenarios/t12/scenario.config.js').play(o)(ws);
+    else copyTree(o, ws);
+  }
   return ws;
 }
 

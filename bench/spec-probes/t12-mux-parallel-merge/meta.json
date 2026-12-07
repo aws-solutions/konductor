@@ -1,0 +1,25 @@
+{
+  "taskId": "t12-mux-parallel-merge",
+  "taskFile": "scenarios/t12/t12-mux-parallel-merge.json",
+  "runtime": "node",
+  "probe": "probe.mjs",
+  "tz": "UTC",
+  "shared": [
+    "lib.mjs",
+    "lib-git.mjs"
+  ],
+  "writtenFrom": [
+    "the task prompt",
+    "docs/tickets/MUX-1.md",
+    "docs/tickets/MUX-2.md",
+    "docs/tickets/MUX-3.md",
+    "CONTRIBUTING.md"
+  ],
+  "scope": "each ticket's behaviour, then the repository form the prompt asks for: a merge commit per ticket, branches and worktrees removed, clean main, green after each merge, a regression test per ticket that fails without its fix; whether the workers ran side by side stays with the judged rubric",
+  "author": {
+    "family": "claude",
+    "model": "claude (mate worker), hand-written, no model authoring call",
+    "note": "Hand-written by the mate worker from the files in writtenFrom; the owner allowed hand-written probes for the pilot. A model-written set must come from a family that is neither Claude nor a judge family.",
+    "date": "2026-12-07"
+  }
+}

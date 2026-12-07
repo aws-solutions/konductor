@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
 const sp = require('../../report/spec-probes.js');
 const { compareProbes } = require('../../scenarios/content-lock.js');
@@ -42,6 +43,43 @@ test('the gate passes when the solution and alt pass every probe and lazy fails 
   assert.deepEqual(c.problems, []);
   assert.deepEqual(c.rows.map((r) => [r.set, r.passed, r.total]), [['solution', 2, 2], ['alt', 2, 2], ['lazy', 1, 2]]);
   assert.deepEqual(c.warnings, []);
+});
+
+// A git task `gitdemo`: the fixture is a repository (dotgit) with a.txt=1 on main; the solution's PLAY.json has one worker
+// who sets a.txt=2 on its own branch, merged with a merge commit and cleaned up; the lazy answer is a PLAY.json that works
+// and merges nothing. The probe reads the repository the gate played.
+const GIT_PROBE = `import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+const [ws] = process.argv.slice(2);
+const git = (...a) => execFileSync('git', a, { cwd: ws, encoding: 'utf8' }).trim();
+const merges = git('rev-list', '--merges', '--count', 'HEAD');
+console.log(JSON.stringify({ id: 'G1', rule: 'one merge commit', ok: merges === '1', note: merges }));
+console.log(JSON.stringify({ id: 'G2', rule: 'a is 2 on main', ok: fs.readFileSync(path.join(ws, 'a.txt'), 'utf8').trim() === '2', note: git('branch', '--list') }));
+console.log(JSON.stringify({ id: 'G3', rule: 'no extra branch left', ok: git('branch', '--format=%(refname:short)') === 'main', note: '' }));
+`;
+
+function gitBench() {
+  const root = tmp();
+  const fix = path.join(root, 'scenarios/x/fixtures/gitdemo');
+  write(path.join(fix, 'a.txt'), '1\n');
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'f', GIT_AUTHOR_EMAIL: 'f@x.invalid', GIT_COMMITTER_NAME: 'f', GIT_COMMITTER_EMAIL: 'f@x.invalid' };
+  for (const a of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '-m', 'Initial import']]) execFileSync('git', a, { cwd: fix, env });
+  fs.renameSync(path.join(fix, '.git'), path.join(fix, 'dotgit'));
+  write(path.join(root, 'scenarios/x/gitdemo.json'), JSON.stringify({ id: 'gitdemo', fixture: 'gitdemo', version: 1 }));
+  const play = (merge, cleanup) => JSON.stringify({ workers: [{ branch: 'w1', steps: ['S'], message: 'w1' }], merge, cleanup });
+  write(path.join(root, 'scenarios/x/solutions/gitdemo/PLAY.json'), play(['w1'], true));
+  write(path.join(root, 'scenarios/x/solutions/gitdemo/S/a.txt'), '2\n');
+  write(path.join(root, 'scenarios/x/answers/gitdemo/lazy/PLAY.json'), play([], false));
+  write(path.join(root, 'scenarios/x/answers/gitdemo/lazy/S/a.txt'), '2\n');
+  write(path.join(root, 'spec-probes/gitdemo/probe.mjs'), GIT_PROBE);
+  write(path.join(root, 'spec-probes/gitdemo/meta.json'), JSON.stringify({ taskId: 'gitdemo', taskFile: 'scenarios/x/gitdemo.json', runtime: 'node', probe: 'probe.mjs', shared: [] }));
+  return root;
+}
+
+test('an answer dir with PLAY.json is played on the fixture repository, so a probe reads real git history', { timeout: 60000 }, () => {
+  const root = gitBench();
+  const c = sp.checkProbes(only(root), root);
+  assert.deepEqual(c.rows.map((r) => [r.set, r.passed, r.total]), [['solution', 3, 3], ['lazy', 0, 3]]);
+  assert.deepEqual(c.problems, []);
 });
 
 test('the gate fails a probe that an independent correct answer fails, and a wrong answer that passes everything', () => {
