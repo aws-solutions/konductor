@@ -411,3 +411,16 @@ Version bump in place for a key change that kept version 1. 3164be5c0 (Fable 202
 hidden tests are unchanged. The base id stays, since the s1-power plan reads this task by id and its report
 (`ctxtest.js`) counts story lines with the same helper. Gates after (`--record`): reference 100, stub 0, lazy 37.5, alt 100, as at v1. Non-Claude
 recheck: pending in D-378 (none had run at v1, so none is lost; `handEdited.version` 2).
+
+## t6-req-clinic-reminders-v7 and t6-req-data-export-v7 (2026-12-07, mate D-427, claude)
+
+Two new versioned tasks (`t6-req-clinic-reminders-v7.json`, `t6-req-data-export-v7.json`, hidden dirs `hidden/<id>-v7/`);
+the v6 tasks and keys stay as the studies ran them. Only three fact patterns in `requirements.test.js` changed, so a
+correct paraphrase of a fact the user unlocked passes (D-143 read, 2026-12-07). Clinic F3: `/clinic name/` is now
+`/clinic(?:'s)?\s+(?:\w+\s+){0,2}name/` ("the clinic's familiar name"). Clinic F6: also takes "inbound message ... not an
+opt-out keyword" beside "ordinary reply" and "non-opt-out reply". Export F1: also takes "Owner role" ("a user with the
+Owner role"). Prompt, fixture, facts and the other tests are unchanged. Tests first:
+`bench/runner/test/t6-paraphrase-keys.test.js` (the three phrasings pass, a document without the fact or with the wrong
+time still fails, the v6 phrasing still passes). Gates (`--record`): clinic reference 100, stub 0, lazy 11.4, alt 100;
+export reference 100, stub 0, lazy 17.1, alt 100. Non-Claude recheck of both: pending, paid, owner's cap
+(`handEdited.version` 7). `t6-twin-data-export-stories` carries the same F1 pattern and is not changed here.

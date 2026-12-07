@@ -1,9 +1,9 @@
 {
- "contentHash": "508c28ce13d8a1e3ddaf512d7e69c3c67e98bc8e475ab60c57b4aee31cea84e5",
+ "contentHash": "8e4186f816eea06b3d9e3b00cd2bacfc03e4e91dd9642212e857f02920c4cc74",
  "dirHashes": {
   "tasks": "5e018ce46d5b6359c3e118a2fc8f6a0f887c34eab2dd1beec1b2b26838f40a03",
   "fixtures": "e9ce4681eb8fec8e78fdb6cdd2f8ed6fe37226c6dd7daaafa4b4c5ef6d683c08",
-  "suites": "e6dc70ec22f86c31ef1052211cd82cb7669968783ac27a825cb332528d553793",
+  "suites": "a59710fc0c6b86b744118b048672c9b6018890ab9d5cc6c0734b927b5a929f2b",
   "real": "7b02b6092f0961fda2175eadf4d3bb70d02d0b384585eb6dc489c91b23c50428"
  },
  "taskHashes": {
@@ -157,7 +157,9 @@
   "t6-neg-release-notes-csv": "4eea21d7a7d4e5cc77c77d1f1b0bce0f64d9a52f270c81eaba60c0d8b5646357",
   "t6-req-arch-webhooks": "37ac9cbff5ed94e4039e513f5268e0ae8e7a1fcdf5da4005b636853945e65dde",
   "t6-req-clinic-reminders": "4273b46c9ba7c48af6bc6083dcf514572a623097c7b595feb6292efba63de56a",
+  "t6-req-clinic-reminders-v7": "2d72a9aaa308dbdb3d408f04f671e03e0e6ce1f76317268e09da24d1f8c10bd0",
   "t6-req-data-export": "464f04c70a57b9afbf1fec0f7c783c88cafa5d08278615c62a96c6bba59ed95a",
+  "t6-req-data-export-v7": "a06eadca1bb466da2540837a5727f65a7739fbb9a82e1b3f21765b56c277bfad",
   "t6-req-expense-approvals": "20c68f0835f5edf26a23ee421b3f03d1c76ac8e81ea07b6b0c3f8f6c0abe6415",
   "t6-req-fe-address-form": "76f84d7018ba5cac8d86c368459181dc937b758407dfc7ed3a56244b9b4a7dc3",
   "t6-req-field-inspections": "a50695e9ce3c0d0c6f10f9d37f87ebf448ee3b1ca3f5045e4f8df24cf51d7b9d",
@@ -903,10 +905,18 @@
    "sha256": "4273b46c9ba7c48af6bc6083dcf514572a623097c7b595feb6292efba63de56a",
    "legacyRecheckVersion": 5
   },
+  "t6-req-clinic-reminders-v7": {
+   "version": 7,
+   "sha256": "2d72a9aaa308dbdb3d408f04f671e03e0e6ce1f76317268e09da24d1f8c10bd0"
+  },
   "t6-req-data-export": {
    "version": 6,
    "sha256": "464f04c70a57b9afbf1fec0f7c783c88cafa5d08278615c62a96c6bba59ed95a",
    "legacyRecheckVersion": 6
+  },
+  "t6-req-data-export-v7": {
+   "version": 7,
+   "sha256": "a06eadca1bb466da2540837a5727f65a7739fbb9a82e1b3f21765b56c277bfad"
   },
   "t6-req-expense-approvals": {
    "version": 4,
@@ -2370,9 +2380,19 @@
    "hidden": "9d3b8d382812ca5941b125738ba106348c9e6e338974992ea51849ce70b11c5b",
    "hiddenLib": "1b2eef265a40fdeb39934d95c81cfda5f6e6404097f1a3872d6c2cc820fda167"
   },
+  "t6-req-clinic-reminders-v7": {
+   "fixture": "8462394e3e5be0ff81f36696f7eca5b0ddba610e80ba045a3daeb147a3560179",
+   "hidden": "b530e1eef95ff420e09c20ba865e36f5c05c07a9559a7daa4f44b0a660631836",
+   "hiddenLib": "1b2eef265a40fdeb39934d95c81cfda5f6e6404097f1a3872d6c2cc820fda167"
+  },
   "t6-req-data-export": {
    "fixture": "a34f2be3a949084c7e5e0fb210c18a186e2de59aee4b4eec2b2b7ce5c564793f",
    "hidden": "c471114ca3bf720dc2927e3c2a739a0078056117f01b935a71b6a9e13fb55509",
+   "hiddenLib": "1b2eef265a40fdeb39934d95c81cfda5f6e6404097f1a3872d6c2cc820fda167"
+  },
+  "t6-req-data-export-v7": {
+   "fixture": "a34f2be3a949084c7e5e0fb210c18a186e2de59aee4b4eec2b2b7ce5c564793f",
+   "hidden": "78d6b980ccf89c9b78301d45380fb1910e42972e33d19b556d9da55d902606f1",
    "hiddenLib": "1b2eef265a40fdeb39934d95c81cfda5f6e6404097f1a3872d6c2cc820fda167"
   },
   "t6-req-expense-approvals": {

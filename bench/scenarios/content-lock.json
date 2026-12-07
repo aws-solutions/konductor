@@ -692,10 +692,18 @@
       "sha256": "4273b46c9ba7c48af6bc6083dcf514572a623097c7b595feb6292efba63de56a",
       "legacyRecheckVersion": 5
     },
+    "t6-req-clinic-reminders-v7": {
+      "version": 7,
+      "sha256": "2d72a9aaa308dbdb3d408f04f671e03e0e6ce1f76317268e09da24d1f8c10bd0"
+    },
     "t6-req-data-export": {
       "version": 6,
       "sha256": "464f04c70a57b9afbf1fec0f7c783c88cafa5d08278615c62a96c6bba59ed95a",
       "legacyRecheckVersion": 6
+    },
+    "t6-req-data-export-v7": {
+      "version": 7,
+      "sha256": "a06eadca1bb466da2540837a5727f65a7739fbb9a82e1b3f21765b56c277bfad"
     },
     "t6-req-expense-approvals": {
       "version": 4,

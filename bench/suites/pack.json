@@ -168,7 +168,9 @@
     "t6-neg-release-notes-csv",
     "t6-req-arch-webhooks",
     "t6-req-clinic-reminders",
+    "t6-req-clinic-reminders-v7",
     "t6-req-data-export",
+    "t6-req-data-export-v7",
     "t6-req-expense-approvals",
     "t6-req-fe-address-form",
     "t6-req-field-inspections",
@@ -225,7 +227,7 @@
   "listHashes": {
     "lite": "2fc6018c16cd263157c2fa86cffac714d0a768b29825fecbff90c85497d30ad2",
     "standard": "c7faf8039651e4fa78ce7cf5f9c0c85dbe60ce7d9182a43444e9aa09f55e776e",
-    "full": "229343c541b084725911b75ddf7271909acdd116962ebcbc13237794117b68f9"
+    "full": "adafd9b7efed9e8a8f728b41beaa138ee6cc85215374d530ed0e482220ab9737"
   },
   "levels": {
     "plan-only-export-limit": ["full"],
@@ -378,7 +380,9 @@
     "t6-neg-release-notes-csv": ["full"],
     "t6-req-arch-webhooks": ["full"],
     "t6-req-clinic-reminders": ["standard","full"],
+    "t6-req-clinic-reminders-v7": ["full"],
     "t6-req-data-export": ["lite","standard","full"],
+    "t6-req-data-export-v7": ["full"],
     "t6-req-expense-approvals": ["full"],
     "t6-req-fe-address-form": ["full"],
     "t6-req-field-inspections": ["full"],

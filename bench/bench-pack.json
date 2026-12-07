@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "name": "konductor",
-  "version": "1.1.1",
-  "packSha256": "d8d569e508dd1f859b760450e26dd55a1a79d60292d5a126cc5fc72a15cfdfa2",
+  "version": "1.2.1",
+  "packSha256": "efbd538ea7b32fbfebe7b678e05d29071ba78dae458483cd08d1f50bee21c9da",
   "include": [
     "tasks",
     "fixtures",
@@ -172,7 +172,9 @@
     "t6-neg-release-notes-csv": 4,
     "t6-req-arch-webhooks": 3,
     "t6-req-clinic-reminders": 6,
+    "t6-req-clinic-reminders-v7": 7,
     "t6-req-data-export": 6,
+    "t6-req-data-export-v7": 7,
     "t6-req-expense-approvals": 4,
     "t6-req-fe-address-form": 3,
     "t6-req-field-inspections": 6,
