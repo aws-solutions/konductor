@@ -33,21 +33,21 @@ function fakePlugin(root) {
 }
 
 test('kiro (built-in) counts credits, opencode (plugin part) USD; the wrong budget flag and an unknown backend are refused by one check', () => {
-  assert.deepEqual(backendRegistry([]).ids(), ['kiro'], 'kiro is the one built-in');
+  assert.deepEqual(backendRegistry([]).ids(), ['kiro', 'panel'], 'kiro and the routed panel are the built-ins');
   const reg = backendRegistry([PLUGINS]);
-  assert.deepEqual(reg.ids(), ['kiro', 'opencode']);
+  assert.deepEqual(reg.ids(), ['kiro', 'panel', 'opencode']);
   assert.deepEqual(checkBackend({}, reg), { backend: 'kiro', usdMode: false, unit: 'credits', part: reg.part('kiro') });
   assert.equal(checkBackend({ backend: 'opencode', budgetUsd: 1 }, reg).usdMode, true);
   assert.throws(() => checkBackend({ backend: 'opencode', budgetCredits: 5 }, reg), /--budget-credits does not apply to the opencode backend; use --budget-usd/);
   assert.throws(() => checkBackend({ backend: 'kiro', budgetUsd: 1 }, reg), /--budget-usd applies to the opencode backend only; use --budget-credits/);
-  assert.throws(() => checkBackend({ backend: 'nope' }, reg), /unknown judge backend "nope": --judge-backend takes kiro or opencode/);
+  assert.throws(() => checkBackend({ backend: 'nope' }, reg), /unknown judge backend "nope": --judge-backend takes kiro or panel or opencode/);
 });
 
 test('a fake backend plugin loads, passes the check and judges a run with its USD spend on the ledger', async () => {
   const root = tmp();
   try {
     const reg = backendRegistry([PLUGINS, fakePlugin(path.join(root, 'plugins'))]);
-    assert.deepEqual(reg.ids(), ['kiro', 'opencode', 'fake-be']);
+    assert.deepEqual(reg.ids(), ['kiro', 'panel', 'opencode', 'fake-be']);
     assert.equal(reg.part('fake-be').source, 'plugin');
     const b = checkBackend({ backend: 'fake-be', budgetUsd: 1 }, reg);
     assert.equal(b.unit, 'usd');

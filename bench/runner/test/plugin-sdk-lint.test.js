@@ -149,7 +149,7 @@ test('the SDK exports what the opencode judge needs to move into its plugin: run
 test('the opencode judge is a judge-backend part of plugins/opencode, with its prompt cap, cache salt and panel check (B-014 step 2)', () => {
   const { backendRegistry, BUILTIN_BACKENDS } = require('../../judge/backends.js');
   const { maxPromptBytes } = require('../../judge/config.js');
-  assert.deepEqual(BUILTIN_BACKENDS.map((b) => b.id), ['kiro'], 'kiro is the one built-in backend');
+  assert.deepEqual(BUILTIN_BACKENDS.map((b) => b.id), ['kiro', 'panel'], 'kiro and the routed panel are the built-in backends');
   const part = backendRegistry().part('opencode');
   assert.equal(part.source, 'plugin');
   assert.equal(part.entry, path.join(BENCH, 'plugins', 'opencode', 'judge.js'));
