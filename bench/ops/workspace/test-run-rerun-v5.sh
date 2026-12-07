@@ -65,7 +65,7 @@ run() {
     PY312=$T/py ARM_SPEC=${ARM_SPEC_T-$ARMSPEC} ARM_FROM=${ARM_FROM_T:-} GATE_LITE=${GATE_LITE_T:-$T/gate-full.json} GATE_STD=$T/gate-full.json STAGE_JS=$T/stage.js \
     HEAVY_LOCK=$T/heavy WAIT_MAX=0 WAIT_STEP=0 QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest QW_RR=$T/rr QW_RT=$T/rt DBROOT=$T/db TEST_DIRS=${TD_T:-$T/none} POLL_S=0 QWAIT_MAX=1 \
     FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_USD=${FAKE_USD:-0.5} FAKE_STAGE_BAD=${FAKE_STAGE_BAD:-} FAKE_REFUSE=${FAKE_REFUSE:-} \
-    CAP=${CAP_T:-} JUDGE_CAP=${JUDGE_CAP_T:-} TMPDIR=$T/tmp bash "$SUT" "$@" > "$T/out" 2>&1
+    PANEL=${PANEL_T:-} CAP=${CAP_T:-} JUDGE_CAP=${JUDGE_CAP_T:-} TMPDIR=$T/tmp bash "$SUT" "$@" > "$T/out" 2>&1
 }
 mkdir -p "$T/tmp"
 cruns() { grep -c '^run .*prep=false' "$CALLS"; }
@@ -183,6 +183,17 @@ ok
 ARM_SPEC=x OWN_LOCK= bash "$SUT" lite --plan > "$T/out" 2>&1; [ $? = 2 ] || fail "ARM_SPEC without OWN_LOCK was not refused"
 S=$T/S bash "$SUT" lite --plan > "$T/out" 2>&1; [ $? = 2 ] || fail "S without OWN_LOCK was not refused"
 S=/var/tmp/konductor-standard-v2 OWN_LOCK=$T/lock bash "$SUT" lite --plan > "$T/out" 2>&1; grep -q 'must not be an old study folder' "$T/out" || fail "old folder not refused"
+ok
+# 12b. PANEL sets the judge panel: one to three judges of one family each (none Claude) are accepted (luna alone is marked "second judge pending"); a Claude judge, two judges of one family,
+#      and a judge parked on opencode (amazon-ergo, judge-models.json) are each refused with their own reason
+fresh; PANEL_T=gpt-5.6-luna,glm-5 run full --plan || fail "PANEL two judges: exit"
+grep -q 'panel gpt-5.6-luna,glm-5, 16 runs' "$T/out" && ! grep -q 'judge panel' "$T/out" || fail "PANEL two judges: shown or refused"
+fresh; PANEL_T=gpt-5.6-luna,claude-x run full --plan; grep -q 'has a Claude judge' "$T/out" || fail "PANEL with Claude not refused"
+fresh; PANEL_T=gpt-5.6-luna,gpt-6-luna run full --plan; grep -q 'is not one to three families' "$T/out" || fail "PANEL of one family not refused"
+fresh; PANEL_T=gpt-5.6-luna run full --plan; grep -q 'second judge pending' "$T/out" && ! grep -q 'judge panel' "$T/out" || fail "luna alone refused or not marked pending"
+fresh; PANEL_T=gpt-5.6-luna CAP_T=2000 JUDGE_CAP_T=20 run full --foreground || fail "luna-alone full exit"
+[ -s "$T/S/rerun/report-lite/SECOND-JUDGE-PENDING.txt" ] || fail "no second-judge-pending note in the report folder"
+fresh; PANEL_T=gpt-5.6-luna,amazon-ergo run full --plan; grep -q 'amazon-ergo is parked on opencode' "$T/out" || fail "PANEL with a parked judge not refused"
 ok
 # 13. no temp file is left behind (the gates made in subshells included)
 [ -z "$(ls -A "$T/tmp")" ] || fail "temp files left: $(ls "$T/tmp" | head -3)"

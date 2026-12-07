@@ -263,8 +263,18 @@ fixes_why() {
   [ "$GIT_CHECK" = 0 ] && return 0
   git -C "$R" merge-base --is-ancestor "$RETRY_FIX" HEAD 2> /dev/null || echo "$R does not hold the service-error retry ($RETRY_FIX)"
 }
-# panel_why: empty when the panel is three judges of three families, none Claude (the agent's family).
-panel_why() { case ",$PANEL," in *claude*) echo "the judge panel $PANEL has a Claude judge (the agent's family)" ;; esac; [ "$(echo "$PANEL" | tr ',' '\n' | sed 's/-.*//' | sort -u | wc -l)" = 3 ] || echo "the judge panel $PANEL is not three families"; }
+# panel_why: empty when PANEL (env, default in run-v4-followups.sh) is one to three judges (fewer than three: the rest is "second
+# judge pending", see run-ergo-rejudge.sh), one family each, none Claude (the agent's
+# family), and none parked in judge-models.json (the judge step runs on opencode only).
+panel_why() {
+  local n j
+  case ",$PANEL," in *claude*) echo "the judge panel $PANEL has a Claude judge (the agent's family)" ;; esac
+  n=$(echo "$PANEL" | tr ',' '\n' | wc -l)
+  { [ "$n" -le 3 ] && [ "$(echo "$PANEL" | tr ',' '\n' | sed 's/-.*//' | sort -u | wc -l)" = "$n" ]; } || echo "the judge panel $PANEL is not one to three families"
+  for j in ${PANEL//,/ }; do
+    [ "$(node -p "Boolean((require('$R/bench/plugins/opencode/judge-models.json')['$j'] || {}).disabled)")" = false ] || echo "$j is parked on opencode (bench/plugins/opencode/judge-models.json); the judge step runs on opencode only"
+  done
+}
 
 # expected_total MODE: the forecast credits of the mode's run steps on the current gates.
 expected_total() {
@@ -328,6 +338,7 @@ rerun_plan_mode() {
   echo "forecast against the cap: expected $exp, high $high, every run at its hard limit $ceil credits; CAP ${CAP:-not set} (the runs stop at it)"
   if [ "$MODE_ARG" = full ]; then
     echo "judges (after both runs): panel $PANEL, $runs runs, USD $(calc "$runs * 0.0204") mean to $(calc "$runs * 0.0297") at p90; proposed JUDGE_CAP USD $(node -p "Math.ceil($runs * 0.0297 * 1.3)"); JUDGE_CAP ${JUDGE_CAP:-not set}"
+    [ "$(echo "$PANEL" | tr ',' '\n' | wc -l)" -ge 2 ] || echo "second judge pending: the panel is $PANEL alone; Ergo judges the same stored runs later with run-ergo-rejudge.sh under its own credit cap (owner approval pending)"
     echo "paid order: lite, standard, judge lite, judge standard, reports (each resumes where it stopped)"
   fi
   print_refusals
@@ -426,6 +437,7 @@ report_for() {
   runs=$(finished_in "$root" | sed "s#^#$RR/$root/#" | paste -sd, -)
   [ -n "$runs" ] || return 0
   mkdir -p "$out"
+  [ "$(echo "$PANEL" | tr ',' '\n' | wc -l)" -ge 2 ] || echo "second judge pending: judged by $PANEL alone; Ergo rejudge later (run-ergo-rejudge.sh)" > "$out/SECOND-JUDGE-PENDING.txt"
   node "$BENCH_JS" report --run "$runs" --baseline vanilla --extra-tasks "$(extra_of x)" --criteria-pack quality --out "$out/kiro" > "$out/kiro.log" 2>&1 || stop "report failed (see $out/kiro.log)"
   say "report: $out/kiro"
 }
