@@ -55,6 +55,9 @@ session reads it. That is an audit finding, and needs no measurement.
 
 - `cap units [--kind agent|sop|context] [--coverage FILE]` lists every unit, with its hash, size, who reaches it,
   its drop arm, its selection test, the bench tasks that target it, and what it needs next.
+- `cap units --sections` lists the pieces a trim-one-piece test can remove (level 2 sections under 3,000 bytes whole,
+  larger ones as blank-line blocks, with line range and bytes). A SOP unit also carries its trigger (the first line
+  of its Overview). Stage 3's briefs for the pilot SOP are in `unit-baselines/sop-k-pre-cr-critique/briefs.json` (draft).
 - Each kind is one file in `bench/cap/units/` (`skill.json`, `agent.json`, `sop.json`, `context.json`): its stage,
   where its files live, which agent-spec list names it, its selection test and the frame line the paid steps put
   ahead of its text. `bench/cap/unitkinds.js` lists the fields. A new kind is a new file there; `cap units --list`

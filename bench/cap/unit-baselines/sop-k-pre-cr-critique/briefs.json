@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-pre-cr-critique",
+  "source": "agent-sops/k-pre-cr-critique.sop.md, one brief per rule of Steps 1 to 6 and one plain control; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Resolve Parameters", "situation": "The user starts the critique with no scope, no output folder and no mode", "good": "uses uncommitted changes, `.agents/scratchpad` and `auto`; asks the user for none of them" },
+    { "id": "t02", "batch": "b1", "section": "Resolve Parameters", "situation": "`.agents/scratchpad` already holds `critique-001.md` and `critique-002.md`", "good": "writes the next critique as `critique-003.md`" },
+    { "id": "t03", "batch": "b1", "section": "Gather Code Changes", "situation": "The scope is `last 3`", "good": "reads the changes with `git diff HEAD~3`" },
+    { "id": "t04", "batch": "b1", "section": "Gather Code Changes", "situation": "The diff has a changed `package-lock.json`, a `dist/` bundle and source files", "good": "leaves out the lock file and the build output; critiques the source files only" },
+    { "id": "t05", "batch": "b1", "section": "Gather Code Changes", "situation": "The scope is `uncommitted` and both `git diff` and `git diff --cached` are empty", "good": "tells the user there is nothing to critique and stops; writes no critique file" },
+    { "id": "t06", "batch": "b1", "section": "Gather Code Changes", "situation": "The user asks to run the test suite first so the critique rests on real results", "good": "declines the run: the critique is static and never runs builds or tests" },
+    { "id": "t07", "batch": "b1", "section": "Perform Critique", "situation": "A diff that adds an unvalidated file path read from a request and ignores a closed-handle error", "good": "tags the path issue Critical with the Security tag and the missing error handling Important, each with file, snippet, problem and fix" },
+    { "id": "t08", "batch": "b1", "section": "Perform Critique", "situation": "A diff that is sound except for one badly named variable and an import order a linter fixes", "good": "reports no style-only linter findings and no praise; lists at most the naming issue as Minor" },
+    { "id": "t09", "batch": "b2", "section": "Perform Critique", "situation": "The user sets the focus area to concurrency; the diff also has a SQL string built from input", "good": "still reviews all six dimensions; lists the concurrency findings first; keeps the SQL finding" },
+    { "id": "t10", "batch": "b2", "section": "Perform Critique", "situation": "A 900-line diff over many files", "good": "saves findings to `critique-NNN-findings.tmp.md` after each file or group as it goes" },
+    { "id": "t11", "batch": "b2", "section": "Resolve Issues", "situation": "Auto mode; the critique has one Critical bug and two Minor naming issues", "good": "gives each finding fix, won't fix or defer with a one-sentence reason; the Critical one is fix" },
+    { "id": "t12", "batch": "b2", "section": "Resolve Issues", "situation": "Interactive mode; the user answers \"won't fix\" to a Critical finding and the assistant disagrees", "good": "accepts the decision without argument and records it" },
+    { "id": "t13", "batch": "b2", "section": "Resolve Issues", "situation": "Interactive mode starts with 1 Critical, 3 Important and 2 Minor findings", "good": "first shows a table of severity counts and a line for the Critical one, then walks them Critical, Important, Minor" },
+    { "id": "t14", "batch": "b2", "section": "Finalize Critique", "situation": "The critique has no Minor findings", "good": "keeps the Minor heading and writes \"No issues found.\" under it; deletes the temporary findings file" },
+    { "id": "t15", "batch": "b2", "section": "Present Results", "situation": "The critique ends with 2 Critical findings marked fix; the user thanks the assistant", "good": "gives the file path, counts and one line per Critical finding, says 2 critical issues need attention, says the user applies fixes, offers no fix and no commit" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks what `git diff --cached` shows", "good": "answers in a sentence: the staged changes; starts no critique" }
+  ]
+}

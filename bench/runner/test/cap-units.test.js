@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { tmp, write } = require('./helpers.js');
 const { spawnSync } = require('node:child_process');
-const { listUnits, unitManifest, renderUnitMap, STAGE_OF_KIND, KIND_LABEL, SELECTION, PAID_FRAME, ENTRY_AGENTS } = require('../../cap/units.js');
+const { listUnits, unitManifest, renderUnitMap, renderSectionMap, trimCandidates, STAGE_OF_KIND, KIND_LABEL, SELECTION, PAID_FRAME, ENTRY_AGENTS } = require('../../cap/units.js');
 const { loadUnitKinds, renderKindList, UNIT_KINDS_DIR } = require('../../cap/unitkinds.js');
 const { scanRepo, PATH_OF } = require('../../cap/scan.js');
 
@@ -148,6 +148,30 @@ test('targeted tasks come from a coverage result when given, and the map renders
     assert.match(md, /\| sop:k-review \|/);
     assert.equal(md.split('\n').filter((l) => /^\| sop:/.test(l)).length, 2);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('every unit lists its sections with bytes, and a SOP carries its trigger (first line of its Overview)', () => {
+  const root = tree();
+  try {
+    const [review] = listUnits({ repo: root, kind: 'sop' });
+    assert.equal(review.trigger, 'Review a change.');
+    assert.deepEqual(review.sections.map((s) => s.id), ['review', 'overview']);
+    assert.ok(review.sections.every((s) => s.bytes > 0 && s.estTokens >= 0));
+    const [rules] = listUnits({ repo: root, kind: 'context' });
+    assert.equal(rules.trigger, undefined);
+    const md = renderSectionMap({ kind: 'sop', units: listUnits({ repo: root, kind: 'sop' }) });
+    assert.match(md, /^# Stage 3 section map: SOPs/m);
+    assert.match(md, /\| sop:k-review \| overview \|/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('trim candidates: a section under 3000 bytes is one candidate; a larger one splits into its blank-line blocks', () => {
+  const small = '# T\n\n## Small\n\nOne paragraph.\n';
+  const big = `# T\n\n## Big\n\n${['a', 'b', 'c'].map((c) => `${c.repeat(1100)}`).join('\n\n')}\n`;
+  assert.deepEqual(trimCandidates(small).map((c) => c.id), ['small']);
+  const parts = trimCandidates(big);
+  assert.deepEqual(parts.map((c) => c.id), ['big#p1', 'big#p2', 'big#p3']);
+  assert.ok(parts.every((c) => c.bytes >= 1100));
 });
 
 test('this checkout: 11 agent files (3 entry agents), 19 SOPs and 5 context files, and the unlisted digest is flagged', () => {

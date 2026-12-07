@@ -20,7 +20,7 @@ const { buildPairs } = require('./doseladder.js');
 const { checkDepth, judgePanel, judgmentStore, DEFAULT_REPLICATES, JUDGE_FAMILIES, CLAIM } = require('./keepprune.js');
 const { blockFromCheck } = require('./kprecord.js');
 const { createStubProvider, assertStubRun, isStubRun, STUB_SUBJECT_MODEL, STUB_JUDGES } = require('./stubprovider.js');
-const { UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, UNIT_BASELINES_DIR, PAID_FRAME, listUnits, unitManifest, renderUnitMap } = require('./units.js');
+const { UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, UNIT_BASELINES_DIR, PAID_FRAME, listUnits, unitManifest, renderUnitMap, renderSectionMap } = require('./units.js');
 const { UNIT_KINDS, renderKindList } = require('./unitkinds.js');
 const { readJsonFile } = require('./checkedjson.js');
 const { UNIT_SCHEMA_ID, writeUnitRecord, readUnitRecord, renderUnitRecord, readTaskGrades } = require('./unitrecord.js');
@@ -408,7 +408,8 @@ function cmdUnits(opts) {
   const kinds = val(opts.kind) ? [val(opts.kind)] : Object.keys(STAGE_OF_KIND);
   const coverage = val(opts.coverage) ? readJsonFile(path.resolve(val(opts.coverage))) : null;
   const maps = kinds.map((kind) => ({ kind, units: listUnits({ repo, kind, coverage }) }));
-  const text = opts.json ? `${JSON.stringify(maps, null, 2)}\n` : maps.map(renderUnitMap).join('\n');
+  const render = opts.sections ? renderSectionMap : renderUnitMap;
+  const text = opts.json ? `${JSON.stringify(maps, null, 2)}\n` : maps.map(render).join('\n');
   if (val(opts.out)) { fs.writeFileSync(path.resolve(val(opts.out)), text); console.log(`wrote ${path.resolve(val(opts.out))}`); } else process.stdout.write(text);
 }
 

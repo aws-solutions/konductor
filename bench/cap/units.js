@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { scanRepo, loadAgentSpecs, PATH_OF } = require('./scan.js');
 const { UNIT_KINDS, orList } = require('./unitkinds.js');
-const { estTokens } = require('./sections.js');
+const { estTokens, parseSkill } = require('./sections.js');
 const { sha256 } = require('../runner/lib/util.js');
 
 // The unit kinds (stage 2 and up) from cap/units/*.json, by id. The tables below are views of those files.
@@ -83,6 +83,42 @@ function tasksOf(id, coverage) {
   return { targeted: [...row.targeted.dev, ...row.targeted.heldOut], heldOut: [...row.targeted.heldOut], controls: [...row.controls] };
 }
 
+const TRIM_SPLIT_BYTES = 3000;
+
+/**
+ * The pieces a trim-one-piece test can remove from a unit's text: each level 2 section under TRIM_SPLIT_BYTES whole,
+ * a larger one as its blank-line blocks (`id#p1`, `id#p2`, ...). A file with no level 2 heading counts as one section.
+ * shortcut: a fenced block with a blank line inside splits in two; upgrade to the fence scan in sections.js if one matters.
+ */
+function trimCandidates(text) {
+  const parsed = parseSkill(text);
+  const lines = text.split('\n');
+  const tops = parsed.sections.filter((s) => s.level === 2);
+  const secs = tops.length ? tops : [{ id: 'file', startLine: 1, endLine: lines.length, bytes: parsed.bytes }];
+  const piece = (id, from, to) => {
+    const bytes = Buffer.byteLength(`${lines.slice(from - 1, to).join('\n')}\n`);
+    return { id, startLine: from, endLine: to, bytes, estTokens: estTokens(bytes) };
+  };
+  return secs.flatMap((s) => {
+    if (s.bytes < TRIM_SPLIT_BYTES) return [piece(s.id, s.startLine, s.endLine)];
+    const out = [];
+    let from = null;
+    for (let n = s.startLine + 1; n <= s.endLine + 1; n++) {
+      const blank = n > s.endLine || !lines[n - 1].trim();
+      if (!blank && from === null) from = n;
+      if (blank && from !== null) { out.push(piece(`${s.id}#p${out.length + 1}`, from, n - 1)); from = null; }
+    }
+    return out;
+  });
+}
+
+/** When a SOP is run: the first non-empty line under its Overview heading, or '' when it has none. */
+function triggerOf(text) {
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => /^##\s+Overview\s*$/.test(l));
+  return at < 0 ? '' : (lines.slice(at + 1).find((l) => l.trim() && !l.startsWith('#')) ?? '').trim();
+}
+
 /**
  * The units of one stage's kind in `repo`, sorted by id. `coverage` (optional) adds each unit's targeted tasks;
  * `baselinesDir` is where frozen unit baselines are looked for. Each unit: { id, kind, name, stage, files, sha256,
@@ -104,6 +140,9 @@ function listUnits({ repo, kind, coverage = null, baselinesDir = UNIT_BASELINES_
       selection: { ...k.selection, built: false },
       perSession: k.perSession ? { estTokens: estTokens(m.bytes), agents: listed.length } : null,
       baseline, tasks: tasksOf(m.id, coverage), status: statusOf({ kind, name: c.name, listed, baseline }),
+      sections: parseSkill(m.text).sections.map(({ id, title, level, bytes, estTokens: t }) => ({ id, title, level, bytes, estTokens: t })),
+      trim: trimCandidates(m.text),
+      ...(kind === 'sop' ? { trigger: triggerOf(m.text) } : {}),
     };
   }).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
@@ -124,4 +163,10 @@ function renderUnitMap({ kind, units }) {
   ].join('\n');
 }
 
-module.exports = { UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, ENTRY_AGENTS, UNIT_BASELINES_DIR, SELECTION, PAID_FRAME, unitManifest, listUnits, renderUnitMap };
+/** One row per section of every unit (id, bytes, tokens): the list a trim-one-section test picks from. */
+function renderSectionMap({ kind, units }) {
+  const rows = units.flatMap((u) => u.trim.map((s) => `| ${[u.id, s.id, `${s.startLine}-${s.endLine}`, s.bytes, s.estTokens].map(esc).join(' | ')} |`));
+  return [`# Stage ${STAGE_OF_KIND[kind]} section map: ${KIND_LABEL[kind]}`, '', '| unit | piece | lines | bytes | est. tokens |', '| --- | --- | --- | --- | --- |', ...rows, ''].join('\n');
+}
+
+module.exports = { renderSectionMap, trimCandidates, UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, ENTRY_AGENTS, UNIT_BASELINES_DIR, SELECTION, PAID_FRAME, unitManifest, listUnits, renderUnitMap };
