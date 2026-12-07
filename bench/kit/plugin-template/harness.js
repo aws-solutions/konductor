@@ -84,4 +84,22 @@ function parseResult(outDir, { acc, arm, ctx }) {
 
 const collectArtifacts = () => {};
 
-module.exports = { id, meta, streams, prepareArm, trialInstall, installInto, buildCommand, env, removeCredentials, keepPaths, turnSummary, parseResult, collectArtifacts };
+// The four run-level members `bench run` calls once per run (CONTRACT.md, "Required members"). `run` stops with
+// "... is not a function" when one is missing (D-410).
+
+/** The run's model config from --model and --effort: the model as given, or "fake"; this agent takes no effort level. */
+const modelConfig = ({ opts }) => ({ model: opts.model || 'fake', effort: 'default' });
+
+/** The environment facts a run records: no CLI, no model list; a version string for the report. */
+const runEnvInfo = () => ({ kiroCliVersion: null, harnessVersion: meta.id, modelListSnapshotPath: null });
+
+/** The harness part of the run config: the version and the env policy (which host variables the agent could see). */
+const harnessRunConfig = () => ({ harnessVersion: meta.id, env: require('../../sdk').runconfig.envPolicy(process.env, []) });
+
+/** The agent env that env.json describes: every key env() sets, nothing passed through from the host. */
+function envOfArm() {
+  const set = env({ home: '<run-home>', tmpdir: '<run>/tmp' });
+  return { keys: Object.keys(set).sort(), set, unset: [] };
+}
+
+module.exports = { id, meta, streams, modelConfig, runEnvInfo, harnessRunConfig, envOfArm, prepareArm, trialInstall, installInto, buildCommand, env, removeCredentials, keepPaths, turnSummary, parseResult, collectArtifacts };

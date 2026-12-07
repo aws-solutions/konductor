@@ -39,6 +39,21 @@ test('fail closed: an arm whose runs disagree on the prefix, or carry one withou
   assert.deepEqual(aaGroups(input(['frc', 'frc-b'], unhashed), 'x'), []);
 });
 
+// D-410: a `name=vanilla` repeat has no commit or tree hash, so it paired with nothing and the verdict had no noise floor.
+test('a name=vanilla repeat pairs with the vanilla arm of its runtime and prefix (D-410)', () => {
+  const v = (armId, extra = {}) => row(armId, { commitSha: null, ...extra });
+  const rec = (id, repeatOf) => ({ id, ...(repeatOf ? { repeatOf } : {}) });
+  const kiro = { config: { armIds: ['vanilla', 'vanilla-b'], arms: [rec('vanilla'), rec('vanilla-b', 'vanilla')] } };
+  assert.deepEqual(aaGroups({ run: kiro, rows: [v('vanilla'), v('vanilla-b')] }, 'vanilla'), [['vanilla', 'vanilla-b']]);
+  // A plugin or Claude Code runtime: the vanilla arm carries the runtime's arm prefix, the repeat is named freely.
+  const cc = { harness: 'claude-code', config: { armIds: ['cc-vanilla', 'cc-b'], arms: [rec('cc-vanilla'), rec('cc-b', 'vanilla')] } };
+  assert.deepEqual(aaGroups({ run: cc, rows: [v('cc-vanilla'), v('cc-b')] }, 'cc-vanilla'), [['cc-vanilla', 'cc-b']]);
+  // The repeat of another runtime's vanilla, a prefixed repeat of an unprefixed arm, or a run with no record: no pair.
+  assert.deepEqual(aaGroups({ run: cc, rows: [v('cc-vanilla'), v('cc-b')] }, 'vanilla'), []);
+  assert.deepEqual(aaGroups({ run: kiro, rows: [v('vanilla'), v('vanilla-b', { armPrefix: P1 })] }, 'vanilla'), []);
+  assert.deepEqual(aaGroups(input(['vanilla', 'vanilla-b'], [v('vanilla'), v('vanilla-b')]), 'vanilla'), []);
+});
+
 test('the A/A arm picker sees a prefixed arm as a new condition, and keeps the old identity for arms without one', () => {
   const ctl = { id: 'ctl', commitSha: SHA, runtime: 'kiro-cli' };
   assert.equal(aaArmFor([ctl, { ...ctl, id: 'ctl-b' }]).spec, null, 'two plain arms of one ref are already a pair');

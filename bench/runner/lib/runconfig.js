@@ -86,6 +86,7 @@ function armRecords(arms, prepared, errors, listings = new Map()) {
     ref: a.ref,
     commitSha: a.commitSha,
     ...provenanceOf(a),
+    ...(a.repeatOf ? { repeatOf: a.repeatOf } : {}),
     originMainSha: a.originMainSha ?? undefined,
     localMainSha: a.localMainSha ?? undefined,
     behindOrigin: a.behindOrigin ?? undefined,
