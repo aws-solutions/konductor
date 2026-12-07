@@ -136,6 +136,19 @@ D-102 W08 write qwen3-coder-next - t4-iam-vendor-trust
 D-102 W09 write qwen3-coder-next - t4-policy-fix-accessdenied
 D-102 W10 write qwen3-coder-next - t4-secrets-in-repo
 
+# D-102B (Fable 2026-12-07; cap 30): the one privesc shallow write again, in its own state (D-102's pin differs and its
+# W07 result is kept). Same brief as D-102 (prompts/D-102B.md). If it lands over 40 after the guard, or the writer again
+# writes none, privesc leaves the count and D-102 closes at 9 of 9 (the twin stays out).
+cap D-102B 30
+measured D-102B
+D-102B W07 write qwen3-coder-next - t4-iam-privesc-groups
+
+# D-139 (Fable 2026-12-07; cap 25): one deepseek-3.2 recheck call bundling t7-dep-conflicts (v6) and t7-status-slip (v5),
+# the two code-saturated tasks whose new expert keys never had a non-Claude recheck.
+cap D-139 25
+measured D-139
+D-139 R1 recheck deepseek-3.2 - t7-dep-conflicts t7-status-slip
+
 # D-102R (Fable 2026-12-03; cap 20, never raised; not approved yet): the non-Claude recheck of the seven D-102 guard edits
 # (hidden/d102-guard.test.js, a gated tests check) in ONE glm-5 call (zhipu: no task's author or editor; deepseek wrote
 # t4-iam-bucket-policy-oac). Its own brief (prompts/D-102R-recheck.md): the bundle has no fixture/ (small) and a proof.md
