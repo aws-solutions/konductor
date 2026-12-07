@@ -73,3 +73,17 @@ test('a staged stub agent prints template events for the prompt it is given', (t
   assert.ok(cmd.args.includes('m1'));
   assert.ok(cmd.args.at(-1).includes('say hi'));
 });
+
+test('manifest env: a listed host variable reaches the agent and an unlisted one does not (D-417)', (t) => {
+  const dir = mkScratch('outside-arm-');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ ...GOOD, env: ['MATE_D417_LISTED'] }));
+  const staged = stageOutsideArms([`mine=agent:${path.join(dir, 'agent.json')}`], { benchDir: BENCH, stageDir: path.join(dir, 'stage') });
+  const harness = require(path.join(staged.pluginRoot, 'their-agent', 'harness.js'));
+  process.env.MATE_D417_LISTED = 'seen';
+  process.env.MATE_D417_SECRET = 'hidden';
+  t.after(() => { delete process.env.MATE_D417_LISTED; delete process.env.MATE_D417_SECRET; });
+  const set = harness.env({ home: path.join(dir, 'home'), tmpdir: path.join(dir, 'tmp') });
+  assert.equal(set.MATE_D417_LISTED, 'seen');
+  assert.equal(set.MATE_D417_SECRET, undefined);
+});
