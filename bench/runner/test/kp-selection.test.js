@@ -143,6 +143,25 @@ test('the selection tasks for a later approved run carry each request and its ex
   assert.deepEqual([task.prompt, task.triggerQuery.expect, task.triggerQuery.capId], [SET.requests[0].prompt, 'load', `skill:${PILOT}`]);
 });
 
+test('a run that loads only a listed neighbour first is scored apart: neither a hit nor a miss (D-382)', (t) => {
+  const pick = (request) => (request.id === 'load-1' ? 'plan-checker' : request.expect === 'load');
+  const results = sel.runStub({ name: PILOT, set: SET, runId: 'stub-t', dir: tmp(t), behaviour: pick });
+  const plain = sel.scoreRun(results, PILOT);
+  assert.ok(plain.score.recall.value < 1, 'without a neighbour list the neighbour-first runs are misses');
+  assert.equal(plain.neighbourFirst, 0);
+  const scored = sel.scoreRun(results, PILOT, { 'load-1': ['plan-checker'] });
+  assert.equal(scored.score.recall.value, 1);
+  assert.equal(scored.neighbourFirst, 3, 'the 3 runs of load-1');
+  assert.equal(scored.rows.length, plain.rows.length - 3, 'they are left out of the scored rows');
+  // a neighbour not listed for that request, or listed for another one, stays a miss
+  assert.ok(sel.scoreRun(results, PILOT, { 'load-2': ['plan-checker'] }).score.recall.value < 1);
+  assert.ok(sel.scoreRun(results, PILOT, { 'load-1': ['something-else'] }).score.recall.value < 1);
+  // the keep-or-prune record's selection fields are frozen, so the count stays on the scored run and the result carries only the corrected rates
+  const result = sel.selectionResult({ scored, set: SET, setSha256: 'x'.repeat(64), frozen: false, unitSha256: 'y', source: 'stub-t' });
+  assert.equal(result.triggerRecall, 1);
+  assert.equal(result.runs, scored.rows.length);
+});
+
 test('the fake model picks the skill whose description shares the most words, or none', () => {
   const { createFakePicker, wordsOf } = require('../../cap/fakepicker.js');
   const pick = createFakePicker({ catalog: [{ name: 'b-poems', description: 'Write short poems and haiku for the team channel.' }, { name: 'a-plans', description: 'Review work plans before execution.' }] });

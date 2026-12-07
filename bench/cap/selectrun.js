@@ -64,7 +64,7 @@ function stubBehaviour(behaviour, repo) {
  * @param {string} [o.measuredAt] the date to record
  * @returns {{ result, file, scored }}
  */
-function runSelect({ name, repo, outDir, runId = null, fromRun = null, reps = 3, behaviour = 'correct', requestsFile = null, baselinesDir = BASELINES_DIR, draft = false, measuredAt, usageRuns = [] }) {
+function runSelect({ name, repo, outDir, runId = null, fromRun = null, reps = 3, behaviour = 'correct', requestsFile = null, baselinesDir = BASELINES_DIR, draft = false, measuredAt, usageRuns = [], neighbours = {} }) {
   // As in kprun.js: a name with a baseline but no skill folder is checked by its identity entry in the loader.
   if (!fs.existsSync(path.join(baselinesDir, name)) || fs.existsSync(path.join(repo, 'skills', name))) assertSkillSubject({ repo, name });
   const req = requestsOf({ name, repo, baselinesDir, requestsFile, draft });
@@ -81,7 +81,7 @@ function runSelect({ name, repo, outDir, runId = null, fromRun = null, reps = 3,
     results = sel.runStub({ name, set: req.set, runId, dir: path.join(folder, 'selection', name, 'streams'), reps, behaviour: stubBehaviour(behaviour, repo) });
     source = runId;
   }
-  const scored = sel.scoreRun(results, name);
+  const scored = sel.scoreRun(results, name, neighbours);
   const sessionUse = usageRuns.length ? sessionUseOf(scanRunDirs(usageRuns), name, usageRuns.join(',')) : null;
   const result = sel.selectionResult({ scored, set: req.set, setSha256: req.sha256, frozen: req.frozen, unitSha256: req.unitSha256, source, measuredAt, sessionUse });
   const file = path.join(folder, 'selection', `${name}.json`);
@@ -117,6 +117,7 @@ function cmdSelect(opts) {
     runId: val(opts.run) ?? null, fromRun: val(opts['from-run']) ? path.resolve(val(opts['from-run'])) : null,
     outDir: path.resolve(val(opts.out) ?? path.join(BENCH_DIR, 'out', 'keep-prune')),
     usageRuns: val(opts['usage-runs']) ? String(val(opts['usage-runs'])).split(',').filter(Boolean).map((d) => path.resolve(d)) : [],
+    neighbours: val(opts.neighbours) ? JSON.parse(fs.readFileSync(path.resolve(val(opts.neighbours)), 'utf8')) : {},
   });
   if (opts.json) { console.log(JSON.stringify(r.result, null, 2)); return; }
   const x = r.result;

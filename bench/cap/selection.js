@@ -125,16 +125,22 @@ function runStub({ name, set, runId, dir, reps = 3, behaviour = 'correct', extra
  * @param {object[]} results result.json objects (a finished bench run's, or runStub's)
  * @param {string} name the skill
  */
-function scoreRun(results, name) {
+function scoreRun(results, name, neighbours = {}) {
   const key = name.toLowerCase();
   const loadedIn = (r) => (r.skillsLoaded ?? []).some((x) => String(x.name).toLowerCase() === key);
   const askedIn = (r) => (r.capInvocation?.requested ?? []).some((x) => String(x).toLowerCase() === key);
   // liveRow counts a request as a hit; here only a load that returned text does, so requests are left out.
   const loadsOnly = results.map((r) => (r.capInvocation ? { ...r, capInvocation: { ...r.capInvocation, requested: [] } } : r));
-  const { rows, dropped } = liveRows(loadsOnly, { id: `skill:${name}`, kind: 'skill', name });
+  const { rows: all, dropped } = liveRows(loadsOnly, { id: `skill:${name}`, kind: 'skill', name });
+  // A load-request run that missed the skill and fired only skills listed as reasonable first loads for that request
+  // (`neighbours`: request id -> skill names) is a neighbour-first run: neither a hit nor a miss, so left out of the score (D-382).
+  const isNeighbourFirst = (row) => row.expect === 'load' && !row.hit && row.fired.length > 0
+    && row.fired.every((n) => (neighbours[row.queryId] ?? []).some((x) => String(x).toLowerCase() === String(n).toLowerCase()));
+  const rows = all.filter((row) => !isNeighbourFirst(row));
+  const neighbourFirst = all.length - rows.length;
   if (!rows.length) throw new Error(`no selection run of ${name} could be read (${JSON.stringify(dropped)})`);
   const failedLoads = results.filter((r) => r.triggerQuery && askedIn(r) && !loadedIn(r)).length;
-  return { score: scoreTrigger(rows), rows, dropped, failedLoads };
+  return { score: scoreTrigger(rows), rows, dropped, failedLoads, neighbourFirst };
 }
 
 /**
