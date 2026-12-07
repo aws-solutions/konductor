@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "name": "konductor",
-  "version": "1.0.1",
-  "packSha256": "6c3c7f2aa53b6bf42f51865c05c339dd2a9da32740bcf677e94ac27ab2b1feec",
+  "version": "1.0.2",
+  "packSha256": "fd6729fe8e1e0faf9a03016784b1225c5f31c8d0dc9f672ab381cc3ee507611c",
   "include": [
     "tasks",
     "fixtures",

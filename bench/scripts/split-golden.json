@@ -1,9 +1,9 @@
 {
- "contentHash": "2a25a0bc9703d42237c3200fb6806e8022b993a89b2035e0f5974ca15497334c",
+ "contentHash": "576c967ed786bdc4d60a9354468ca12ba471aba89bcf62e0ce28acdb18fe7f34",
  "dirHashes": {
   "tasks": "5e018ce46d5b6359c3e118a2fc8f6a0f887c34eab2dd1beec1b2b26838f40a03",
   "fixtures": "e9ce4681eb8fec8e78fdb6cdd2f8ed6fe37226c6dd7daaafa4b4c5ef6d683c08",
-  "suites": "8aa74c862ec4813a611515cba1cd3c9d6d9c8c08922abc4a2b23c3e96691bece",
+  "suites": "e6a15b5975ca20b2158aa4719aed4437319793a5ca064fbf3dd1bd41db104cea",
   "real": "7b02b6092f0961fda2175eadf4d3bb70d02d0b384585eb6dc489c91b23c50428"
  },
  "taskHashes": {
@@ -1154,12 +1154,24 @@
  },
  "lockSpecProbes": {
   "cx-carddemo-batchday": {
-   "sha256": "48c01945e20fb6fe799d2600a2699bd38136b093da99c18d5ef7351eefecb4fb",
-   "signedBy": "nihitkas"
+   "sha256": "58fc05c4ba7b98ca199cbe89cf843df22da7382941440dd4829d43a4256dfede",
+   "signedBy": null
   },
   "t1-bug-date-range": {
    "sha256": "ebdfb42660d3d5e38391ccd446e92cc06ae78ef6cdaeac0d4d0cb68031fa8173",
    "signedBy": "nihitkas"
+  },
+  "t12-cmux-parallel-merge": {
+   "sha256": "19f902abdda05ba4ef0c9a513877e88b1a480df6e116d49ede5a00f9bb5bad0e",
+   "signedBy": null
+  },
+  "t12-delegated-worker-fix": {
+   "sha256": "112b00e478080fb34f0820a89565d8f6b0013ce7df8bf10330b71f001b5d8eb2",
+   "signedBy": null
+  },
+  "t12-mux-parallel-merge": {
+   "sha256": "c900ad72113ac5c3f966ba84b83d799bf03231cbe86ac38a6f364d6d7fc76584",
+   "signedBy": null
   },
   "t12-parallel-backlog": {
    "sha256": "2382ef09bf2fe235539f594dbb0312955b5a72c01db2be2d515edfdde2ae1fbd",
