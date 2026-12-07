@@ -7,6 +7,8 @@ agenteval prepares scenario candidates for an agent that is not a Konductor agen
 > [!IMPORTANT]
 > This is the first step only. Mocks for the agent's tools, negative twins, reference-run grounding, a bench task emitter, trajectory checks and an agent runtime are **not built yet and are not supported**. bench still cannot benchmark an arbitrary agent (see [Plug in a new agent type](../docs/agents.md#plug-in-a-new-agent-type)). What you get here is a reviewed list of scenario candidates, nothing more.
 
+For the two physical plants, `plant-generate` goes further (BACKLOG B-040): it runs the generator one case per call under a spend cap, turns each candidate into a plant task and a negative twin with pass/fail keys read from rules R1 to R5 and the plant's end state, and checks each with the scripted controls. See `lib/plant/` and `ops/workspace/run-plant-generator-pilot.sh`.
+
 ## Why every proposal needs a human
 
 Strands Evals can generate test cases from a description of the agent: an input, an expected output, and an expected sequence of tool calls. Those fields are written by a model. They are proposals.

@@ -12,6 +12,7 @@ const { UsageError } = require('./lib/args.js');
 /** Each command: its one-line summary for the top usage, and `load`, which returns its module ({ run, USAGE }). */
 const COMMANDS = {
   'generate-strands': { summary: 'run strands-evals generate and record where the cases came from', load: () => require('./lib/generate-strands.js') },
+  'plant-generate': { summary: 'pilot the scenario generator on one plant, capped, with rule-derived keys', load: () => require('./lib/plant-generate.js') },
   'import-strands': { summary: 'turn a Strands experiment file into reviewable scenario candidates', load: () => require('./lib/import-strands.js') },
 };
 

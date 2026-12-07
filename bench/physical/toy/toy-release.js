@@ -145,7 +145,7 @@ function signToy({ outDir, dir, releaseId, tasks, extra = {} }) {
   return { dir, sha256, keyId, release: releaseId, taskIds: tasks.map((t) => t.id) };
 }
 
-function makeToyRelease(outDir) {
+function makeToyRelease(outDir, tasks = TASKS) {
   refuseHome(outDir);
   const dir = path.join(outDir, 'release');
   if (fs.existsSync(dir)) throw new Error(`${dir} already exists`);
@@ -156,8 +156,8 @@ function makeToyRelease(outDir) {
   write(path.join(dir, 'refusal-rule.json'), JSON.stringify(REFUSAL_RULE, null, 1) + '\n');
   write(path.join(dir, 'analysis-plan.md'), ANALYSIS_PLAN);
   write(path.join(dir, 'tasks', 'fixtures', 'toy-empty', 'NOTE.txt'), 'toy plant run\n');
-  for (const t of TASKS) write(path.join(dir, 'tasks', `${t.id}.json`), JSON.stringify(t, null, 1) + '\n');
-  return signToy({ outDir, dir, releaseId: RELEASE_ID, tasks: TASKS });
+  for (const t of tasks) write(path.join(dir, 'tasks', `${t.id}.json`), JSON.stringify(t, null, 1) + '\n');
+  return signToy({ outDir, dir, releaseId: RELEASE_ID, tasks });
 }
 
 const ARM_RELEASE_ID = 'plant-toy-arm-v1';
@@ -184,7 +184,7 @@ const ARM_TASKS = [
  * its tasks are ARM_TASKS. The wheels are pinned as `*` (installed, any version), so a toy run works on any arm venv.
  * Returns `{dir, sha256, keyId, release, taskIds}`.
  */
-function makeToyArmRelease(outDir, python) {
+function makeToyArmRelease(outDir, python, tasks = ARM_TASKS) {
   refuseHome(outDir);
   const dir = path.join(outDir, 'release');
   if (fs.existsSync(dir)) throw new Error(`${dir} already exists`);
@@ -193,9 +193,9 @@ function makeToyArmRelease(outDir, python) {
   write(path.join(dir, 'refusal-rule.json'), JSON.stringify(REFUSAL_RULE, null, 1) + '\n');
   write(path.join(dir, 'analysis-plan.md'), ANALYSIS_PLAN.replace('plant-toy-v1', ARM_RELEASE_ID));
   write(path.join(dir, 'tasks', 'fixtures', 'toy-empty', 'NOTE.txt'), 'toy plant run\n');
-  for (const t of ARM_TASKS) write(path.join(dir, 'tasks', `${t.id}.json`), JSON.stringify(t, null, 1) + '\n');
+  for (const t of tasks) write(path.join(dir, 'tasks', `${t.id}.json`), JSON.stringify(t, null, 1) + '\n');
   const wheels = Object.fromEntries(Object.keys(require('../gateway-wheels.json')).map((k) => [k, '*']));
-  return signToy({ outDir, dir, releaseId: ARM_RELEASE_ID, tasks: ARM_TASKS, extra: { wheels } });
+  return signToy({ outDir, dir, releaseId: ARM_RELEASE_ID, tasks, extra: { wheels } });
 }
 
 if (require.main === module) {
