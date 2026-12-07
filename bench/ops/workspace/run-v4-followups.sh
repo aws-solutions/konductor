@@ -105,7 +105,8 @@ PAIRS=$R/bench/ops/prompt-fixes/pairwise.js
 STUDY=$R/bench/ops/prompt-fixes/study.js
 CACHE=${CACHE:-/tmp/b-cache}
 PROFILE=${AWS_PROFILE_NAME:-default}
-PANEL=${PANEL:-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next}
+# One panel list: the pack suite's `judges` (bench/scenarios/pack-suite.js, D-354); PANEL in the environment still wins.
+PANEL=${PANEL:-$(node -p "require('$R/bench/suites/pack.json').judges.join(',')")}
 BLIND_FIX=29a4d449b
 D315_FIX=52602f523
 BLIND_CAP=${BLIND_CAP:-6}

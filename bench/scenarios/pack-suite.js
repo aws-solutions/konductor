@@ -41,7 +41,8 @@ function packSuite(packDir = PACK_DIR, benchDir = BENCH_DIR) {
     arms: ['vanilla', 'main'],
     replicates: 1,
     parallel: 1,
-    judges: ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'],
+    // The ops panel: ops/workspace/run-v4-followups.sh reads its PANEL from here (D-354), so there is one list.
+    judges: ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'],
   };
 }
 
