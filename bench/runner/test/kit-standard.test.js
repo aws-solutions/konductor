@@ -37,6 +37,25 @@ test('kit standard: no local read after the branch that binds it (D-157)', () =>
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
+test('kit standard: helper spent and judge-spent are runner/lib/credit-ledger.js sumLedgers, not a copy of the walk (D-302)', (t) => {
+  const repo = path.join(__dirname, '..', '..', '..');
+  const root = mkScratch('kit-std-spent-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const put = (dir, lines) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'credit-ledger.jsonl'), lines.map((l) => `${JSON.stringify(l)}\n`).join('')); };
+  put(path.join(root, 'a'), [{ kind: 'run', credits: 3.5 }, { kind: 'run', credits: 1.25 }, { kind: 'judge', unit: 'usd', usd: 0.125 }, { kind: 'judge', unit: 'usd' }]);
+  put(path.join(root, 'b', 'c'), [{ kind: 'run', credits: 2 }]);
+  put(path.join(root, 'a', 'workspace'), [{ kind: 'run', credits: 999 }]); // an agent's own folder is not this study's spend
+  const { sumLedgers } = require('../lib/credit-ledger.js');
+  const want = sumLedgers(root);
+  const helper = (cmd) => spawnSync(process.execPath, [path.join(KIT, 'helper.js'), cmd, repo, root], { cwd: repo, encoding: 'utf8' });
+  const spent = JSON.parse(helper('spent').stdout);
+  assert.deepEqual(spent, { credits: want.credits, unknown: want.unknown });
+  assert.equal(spent.credits, 6.75);
+  assert.equal(Number(helper('judge-spent').stdout), want.usd);
+  const src = fs.readFileSync(path.join(KIT, 'helper.js'), 'utf8');
+  assert.doesNotMatch(src, /function ledgers\(/, 'the ledger-directory walk lives in credit-ledger.js only');
+});
+
 test('kit standard: helper plan places every DEV task in run or skipped, a probe task under its own dir', () => {
   const repo = path.join(__dirname, '..', '..', '..');
   // R given as '.', relative to the cwd: the helper must resolve it, not hand require() a bare "bench/..." name.

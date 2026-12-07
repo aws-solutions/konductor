@@ -210,35 +210,13 @@ function usdSpent(dir) {
 }
 
 // Every directory under `dir` that holds a credit-ledger.jsonl (run workspaces and node_modules are skipped).
-function ledgers(dir) {
-  const out = [];
-  const walk = (d) => {
-    let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
-    for (const e of es) {
-      if (e.isDirectory() && e.name !== 'workspace' && e.name !== 'node_modules') walk(path.join(d, e.name));
-      else if (e.name === 'credit-ledger.jsonl') out.push(d);
-    }
-  };
-  walk(dir);
-  return out;
-}
-
+// The ledger walk and the sums are runner/lib/credit-ledger.js sumLedgers, the one definition (D-302); R must hold it.
 function spent(dir) {
-  const { readLedger } = need('bench/runner/lib/credit-ledger.js');
-  let total = 0; let unknown = 0;
-  for (const d of ledgers(dir)) { const t = readLedger(d).totals; total += t.run; unknown += t.unknown; }
-  return { credits: Math.round(total * 100) / 100, unknown };
+  const { credits, unknown } = need('bench/runner/lib/credit-ledger.js').sumLedgers(dir);
+  return { credits, unknown };
 }
 
-function judgeSpent(dir) {
-  let usd = 0;
-  for (const d of ledgers(dir)) {
-    for (const line of fs.readFileSync(path.join(d, 'credit-ledger.jsonl'), 'utf8').split('\n')) {
-      try { const e = JSON.parse(line); if (e.unit === 'usd' && Number.isFinite(e.usd)) usd += e.usd; } catch { /* partial line */ }
-    }
-  }
-  return Math.round(usd * 10000) / 10000;
-}
+const judgeSpent = (dir) => need('bench/runner/lib/credit-ledger.js').sumLedgers(dir).usd;
 
 // Task ids in PACK whose judged rubric is empty (no rubric and no expertKey): a judge can only fail them.
 function codeOnly(pack) {
