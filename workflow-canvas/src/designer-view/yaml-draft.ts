@@ -2,8 +2,8 @@
 
 /*
  * The shapes of `POST /api/validate` (`checkWorkflow`) in `api/openapi.yaml`,
- * narrowed to what the draft keeps. They are local until the API client is
- * reworked to give them.
+ * narrowed to what the draft keeps, as `validate` of `createNextPorts` sends
+ * and reads them.
  */
 
 /**

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * One run of `GET /api/runs`, the `RunSummary` of `api/openapi.yaml`. It is
- * local until the API client parses the run history.
+ * One run of `GET /api/runs`, the `RunSummary` of `api/openapi.yaml`, as
+ * `listRuns` of `createNextPorts` reads it.
  */
 export interface RunSummaryRow {
   readonly run_id: string;

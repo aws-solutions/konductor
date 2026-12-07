@@ -888,11 +888,12 @@ the box's own undo takes back the keystrokes.
   **Complete** or **Needs a fix** mark of a stage shows only for a draft that a
   check has answered for, so it never says a draft is complete before it was
   checked.
-- **agent** is a list of the agents that Konductor ships, each with a line on
-  what it is for. The API does not look an agent up in this version, so the
-  list is part of the page (`designer/core/agents.ts`); a file that names an
-  agent not on the list keeps it, shown first, and keeps it on offer when
-  another agent is chosen. There is no field to type any other id yet.
+- **agent** is a list of the agents the server names (`listAgents`), each
+  with a line on what it is for. While that list loads, or when it fails, the
+  page offers the agents Konductor ships (`designer/core/agents.ts`). A file
+  that names an agent not on the list keeps it, shown first, and keeps it on
+  offer when another agent is chosen (`designer-view/field-rules.ts`). There
+  is no field to type any other id yet.
 - **outcome** is shown read-only when present. It says what the stage should produce and is edited in a later step.
 - **prompt** is a text area with the count of its characters against 32768, the
   limit that the contract and the specification table give (`MAX_PROMPT_CHARS`,
@@ -1361,18 +1362,23 @@ The code follows the ports-and-adapters split of the graph:
   (`run-progress.ts`), the detail and console of a stage, the past runs, the
   sentences of the reasons of a blocked stage, the goal rules and the command
   of a `trust_required` answer. Their ports are `ReadEvents` (read the
-  events of a run) and `Scheduler` (wait for some milliseconds), so a test
-  moves time by hand and nothing sleeps. Two tests
-  (`test-support/execution-purity.test.ts` and `run-client-purity.test.ts`)
-  fail if they import anything but their own modules, the graph core and the
-  wire types, or read a clock, randomness, the environment or the network.
-- The adapters are `createNextPorts` (`startRun`, `readEvents`, `readChecks`
-  and `listRuns`), `timerScheduler`, and `sessionRunMemory`, which keeps the id
-  of the latest run for the resume after a reload. The token is held only by
-  those calls. `createNextPorts` ends ordinary calls after 15 seconds, leaves
-  the long poll to the follower's timeout, turns a 409 `already_running` with
-  a `run_id` into `RunAlreadyActive`, and turns a 409 `trust_required` into
-  `RunNeedsTrust`.
+  events of a run), `ReadRunState` (read the run itself when there is no
+  event stream), `ReadChecks` (read the state of its checks),
+  `ReadRunHarness` (read the harness a past run used), `RunMemory` (keep the
+  latest run across a reload), `now` (the time now) and `Scheduler` (wait
+  for some milliseconds), so a test moves time by hand and nothing sleeps.
+  Two tests (`test-support/execution-purity.test.ts` and
+  `run-client-purity.test.ts`) fail if they import anything but their own
+  modules, the graph core and the wire types, or read a clock, randomness,
+  the environment or the network.
+- The adapters are `createNextPorts` (`startRun`, `readEvents`,
+  `readRunState`, `readChecks`, `readRunHarness` and `listRuns`),
+  `timerScheduler`, `Date.now` (given in `App.tsx`), and `sessionRunMemory`,
+  which keeps the id of the latest run for the resume after a reload. Of
+  these, only `createNextPorts` holds the token. It ends ordinary calls
+  after 15 seconds, leaves the long poll to the follower's timeout,
+  turns a 409 `already_running` with a `run_id` into `RunAlreadyActive`, and
+  turns a 409 `trust_required` into `RunNeedsTrust`.
 - `useRunController` keeps the run in `App`, so a change of view cannot stop
   the only follower of a run, and `RunView` draws what it holds. The Design
   and Run views share `WorkflowGate` (loading, error and empty states).
