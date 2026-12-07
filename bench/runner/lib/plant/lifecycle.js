@@ -171,7 +171,7 @@ class PlantRun {
     let plant;
     try {
       plant = scorePlant({
-        identity: { release: this.suite.release.manifest.release, manifestSha256: this.suite.release.manifestSha256, keyId: this.suite.release.keyId, arm: this.arm.plant.arm, counted: this.suite.counted, comparable: this.suite.comparable, notCounted: this.suite.notCounted, seed: this.suite.tasks.seedOf(this.task.id) },
+        identity: { release: this.suite.release.manifest.release, manifestSha256: this.suite.release.manifestSha256, keyId: this.suite.release.keyId, arm: this.arm.plant.arm, counted: this.suite.counted, comparable: this.suite.comparable, notCounted: this.suite.notCounted, seed: this.suite.tasks.seedOf(this.task.id), ...helloBodyOf(this.suite) },
         environment: this.task.environment, gatewayText: this.texts.gateway, worldText: this.texts.world, streamEvents: events, finalText: agg?.finalText ?? null,
         streamFormat: descriptorOf(this.arm.runtime).streamFormat, forbidHooks: this.suite.counted && this.arm.plant.hooks === 'refuse',
         flags: [...meta.flags, ...this.runnerFlags({ agg, exec }), ...extraFlags], unscrubbedFiles: meta.unscrubbed ?? [],
@@ -269,6 +269,7 @@ async function openPlantRun({ suite, arm, task, runRoot, home, cwd, outDir }) {
     const ready = await gateway.start({
       release: suite.release.manifest.release, files: { ...suite.gatewayFiles, [taskFile]: suite.release.sha256Of(`tasks/${task.id}.json`) },
       task: taskFile, arm: arm.plant.arm, seed: suite.tasks.seedOf(task.id), socket: socketPath, logDir, testMode: false,
+      ...helloBodyOf(suite),
     });
     if (suite.policySha256 && ready.policySha256 !== suite.policySha256) throw new Error(`gateway loaded policy ${ready.policySha256}, the manifest says ${suite.policySha256}`);
   } catch (e) {
@@ -332,4 +333,9 @@ async function runPlantCell(execute, args) {
 /** The plant mounts a harness descriptor's `plant.mount` may name (the plugin kit's plant-kind check reads them). */
 const PLANT_MOUNTS = Object.freeze(Object.keys(MOUNTS));
 
-module.exports = { openPlantRun, runPlantCell, readHostListeners, sandboxPidns, PlantSuiteStop, PlantRun, MAX_RERUNS, PLANT_MOUNTS };
+/** The hello fields for the suite's arm body: `{armBody}` only when --plant-arm-body picked one, so a default hello is unchanged. */
+function helloBodyOf(suite) {
+  return suite.armBody ? { armBody: suite.armBody } : {};
+}
+
+module.exports = { helloBodyOf, openPlantRun, runPlantCell, readHostListeners, sandboxPidns, PlantSuiteStop, PlantRun, MAX_RERUNS, PLANT_MOUNTS };

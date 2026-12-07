@@ -44,10 +44,11 @@ def wrong_token_is_refused(gateway, row, test_op):
     return gateway.control.read_op("state_set", "error").get("code") == "bad_token"
 
 
-def run(release, python):
+def run(release, python, arm_body=None):
     """Runs every row of `release`/truth-table.json against a gateway started with `python`. Returns `(ok, lines)`.
 
     The table may name its `environment` (an arm table carries `kind: "arm-sim"`); the default is the conveyor's.
+    `arm_body` (for example "so101") asks the gateway for another arm body in hello; None keeps our own arm.
     """
     with open(os.path.join(release, TRUTH_TABLE), encoding="utf-8") as f:
         table = json.load(f)
@@ -58,7 +59,8 @@ def run(release, python):
         task = os.path.join(run_dir, "task.json")
         with open(task, "w", encoding="utf-8") as f:
             json.dump({"environment": environment}, f)
-        gateway = GatewayProcess(task, run_dir, files=[os.path.join(release, p) for p in RELEASE_FILES], test_mode=True, python=python)
+        gateway = GatewayProcess(task, run_dir, files=[os.path.join(release, p) for p in RELEASE_FILES], test_mode=True, python=python,
+                                 hello_extra={"armBody": arm_body} if arm_body else None)
         try:
             ready = gateway.ready()
             if ready["op"] == "error":
@@ -77,12 +79,14 @@ def run(release, python):
 
 
 def main(argv):
-    """`--release DIR` names the unpacked release; `--python` is the interpreter with cedarpy for the gateway."""
+    """`--release DIR` names the unpacked release; `--python` is the interpreter with cedarpy for the gateway;
+    `--arm-body so101` runs an arm table on the SO-101 body."""
     parser = argparse.ArgumentParser(prog="truth_table_run")
     parser.add_argument("--release", required=True)
     parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--arm-body", choices=("default", "so101"), default="default", help="the arm body the gateway runs (opt-in)")
     args = parser.parse_args(argv)
-    ok, lines = run(os.path.abspath(args.release), args.python)
+    ok, lines = run(os.path.abspath(args.release), args.python, None if args.arm_body == "default" else args.arm_body)
     print("\n".join(lines))
     return 0 if ok else 1
 

@@ -346,6 +346,7 @@ function controlBinOf({ control, runtime, ctx, privateRoot }) {
  */
 function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, keys = PINNED_KEYS, privateParent = null, home = os.homedir(), versionOfBin = versionOf, deadlines = DEADLINES, makeToken, readListeners, noiseOf = hostNoise }) {
   checkSuiteShape({ arms, tasks, parallel });
+  const armBody = armBodyOf(opts, tasks);
   const dir = opts['plant-release'];
   const expectedSha256 = opts['plant-release-sha256'];
   if (!dir || dir === true || !fs.existsSync(dir)) throw new ReleaseRefused('plant arms need --plant-release DIR (an unpacked release)');
@@ -376,8 +377,9 @@ function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, key
     const controlBin = controlBinOf({ control, runtime, ctx, privateRoot });
     return {
       release, privateRoot, socketParent, control, toy, hostNoise: noise, deadlines, makeToken, readListeners, controlBin,
-      ...countingOf({ control, mode: ctx.isolation.mode, noise, reasons: kind.notCounted }),
+      ...countingOf({ control, mode: ctx.isolation.mode, noise, reasons: [...kind.notCounted, ...(armBody ? [NOT_COUNTED.otherArmBody] : [])] }),
       python,
+      armBody,
       isolationMode: ctx.isolation.mode,
       tasks: bindTasks(tasks, release),
       gatewayFiles: gatewayFilesOf(release),
@@ -392,6 +394,22 @@ function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, key
   }
 }
 
+const ARM_BODIES = ['default', 'so101'];
+
+/**
+ * The arm body `--plant-arm-body` asks for (BACKLOG B-031): null for our own arm (no flag, or "default"), else the body
+ * name the gateway gets in hello. Opt-in only; a real suite on another body is never counted (NOT_COUNTED.otherArmBody).
+ * Throws ReleaseRefused for an unknown name, or when a task is not on the arm plant (`environment.kind` "arm-sim").
+ */
+function armBodyOf(opts, tasks) {
+  const body = opts['plant-arm-body'];
+  if (body === undefined || body === 'default') return null;
+  if (!ARM_BODIES.includes(body)) throw new ReleaseRefused(`--plant-arm-body takes one of ${ARM_BODIES.join(', ')}`);
+  const other = tasks.filter((t) => t.environment?.kind !== 'arm-sim').map((t) => t.id);
+  if (other.length) throw new ReleaseRefused(`--plant-arm-body ${body} runs arm plant tasks only; not on the arm plant: ${other.join(', ')}`);
+  return body;
+}
+
 /** Removes the runner-private dir, with the release copy `releaseRoot` inside it when there is one. */
 function removePrivateRoot(privateRoot, releaseRoot) {
   if (releaseRoot) discardRelease(releaseRoot);
@@ -399,4 +417,4 @@ function removePrivateRoot(privateRoot, releaseRoot) {
   procs.untrackScratch(privateRoot);
 }
 
-module.exports = { SOCKET_PATH_MAX, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };
+module.exports = { SOCKET_PATH_MAX, ARM_BODIES, armBodyOf, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };

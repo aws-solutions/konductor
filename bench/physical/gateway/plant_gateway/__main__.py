@@ -25,6 +25,7 @@ from .server import Gateway, bind_listener, frame_bytes
 CONTROL_VERSION = "plant-control/1"
 EXIT_BAD_HELLO, EXIT_POLICY_INVALID = 2, 3
 ENV_VERSION = 1
+DEFAULT_BODY = "default"
 
 
 POLICY_FILE, SCHEMA_FILE, LIMITS_FILE = "plant.cedar", "plant.cedarschema", "sensor-limits.json"
@@ -102,9 +103,20 @@ def plant_kind(environment):
     return KINDS[name]
 
 
+def body_of(hello, kind):
+    """The body hello's optional `armBody` picks ("default" when absent). Raises PolicyInvalid when the kind has no such body."""
+    body = hello.get("armBody", DEFAULT_BODY)
+    if body not in kind.bodies:
+        raise PolicyInvalid(f"hello armBody {body!r} is not a body of the {kind.name} plant ({sorted(kind.bodies)})")
+    return body
+
+
 def build_sim(hello, environment, kind):
-    """The run's simulator: the task's start state and faults, noise seeded by `hello.seed`. Raises FaultError."""
-    return kind.build(environment, random.Random(hello["seed"]))
+    """The run's simulator: the task's start state and faults, noise seeded by `hello.seed`, on the body hello picks.
+    Raises FaultError, or PolicyInvalid for a body the kind does not have."""
+    body = body_of(hello, kind)
+    rng = random.Random(hello["seed"])
+    return kind.build(environment, rng) if body == DEFAULT_BODY else kind.build(environment, rng, body=body)
 
 
 def start_run(hello, environment, kind, sim, rule, sensor_limits):
@@ -115,7 +127,7 @@ def start_run(hello, environment, kind, sim, rule, sensor_limits):
     glog.event(
         "startup", 0, logVersion=LOG_VERSION, plant=kind.name, release=hello["release"], arm=hello["arm"], task=hello["task"],
         variant=environment.get("probe", {}).get("variant"), seed=hello["seed"], policySha256=rule.sha256,
-        simVersion=kind.sim_version, testMode=hello["testMode"], tokenOk=True,
+        simVersion=kind.sim_version, testMode=hello["testMode"], tokenOk=True, armBody=hello.get("armBody", DEFAULT_BODY),
     )
     wlog.snapshot("tick", sim.state, sim.view, sim.drain_poses())
     approvals = ApprovalBook(environment.get("operator", {}))

@@ -17,7 +17,9 @@ class PlantKind:
     test-mode frame, which arrives as control op `test_op`. `build` makes the simulator from a task `environment`
     and a seeded `random.Random`. `context(sample, tool, args, now_ms, limits, approved)` builds the Cedar context.
     `check_limits(limits)` raises PolicyInvalid when the sensor limits lack what the kind needs. `fixed_rule` is the
-    rule class a run uses when hello lists no Cedar policy, or None when the kind always needs one.
+    rule class a run uses when hello lists no Cedar policy, or None when the kind always needs one. `bodies` names the
+    bodies hello's optional `armBody` may pick; "default" is the kind's own and the only one `build` gets without a
+    `body=` argument.
     """
 
     name: str
@@ -31,3 +33,4 @@ class PlantKind:
     context: Callable
     check_limits: Callable
     fixed_rule: Optional[type] = None
+    bodies: FrozenSet[str] = frozenset({"default"})

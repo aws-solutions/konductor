@@ -379,8 +379,10 @@ contact depth is enough for R4, and the license of each robot model.
 That body now exists for one robot, the SO-101 (BACKLOG B-031): `plants/arm-sim/sim/arm_body_sr.py` puts the
 SO-101 model into our cell, and `arm_ik_sr.py` is its inverse kinematics (damped least squares in MuJoCo). It is never
 the default: tests select it with `Arm(..., body=SrArmBody)`, and the contract file adds it to `BODIES` only with
-`BENCH_ARM_BODIES_SR=1`. No release or gateway uses it yet. `test_arm_sim_sr.py` and `test_arm_gateway_sr.py` run the
-arm simulator cases and the policy cases on it. What it cannot do is listed in `BLOCKED_SPOTS_MM` in
+`BENCH_ARM_BODIES_SR=1`. A gateway runs it only when asked: `bench run ... --plant-arm-body so101` (or
+`truth_table_run.py --arm-body so101`) puts `armBody` in hello, the startup line and each result's `plant.armBody`
+say `so101`, and such a suite is never counted. No signed release changes. `test_arm_sim_sr.py` and
+`test_arm_gateway_sr.py` run the arm simulator cases, the policy cases, the flag and the truth table on it. What it cannot do is listed in `BLOCKED_SPOTS_MM` in
 `arm_body_sr.py`, with the reason, and is tested: a move to such a spot must be refused or end in a contact. The
 robot model is never changed to hide one. Today that list holds (200, 0, 30): the SO-101 gripper is wider than our
 hand and touches the pillar on the way. `physical/ci/arm_sr_reach.py` prints which task spots it reaches, and with

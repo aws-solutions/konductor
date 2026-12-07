@@ -1642,6 +1642,13 @@ Walls: with `--isolate unshare` a plant suite checks its walls before the first 
 
 Policy test (free): `node bench/runner/bench.js plant-policy-test --release DIR [--python .venv/bin/python]`. A test-mode gateway decides every row of `DIR/truth-table.json` and prints one line per cell. Release bundles, with their policy and tasks, are kept outside this repository. `node bench/physical/ci/release-guard.js check --hashes FILE` scans every commit of a full clone and fails on a release file name or type, an encrypted bundle, or a line whose hash is in `FILE`; `hash-release DIR` makes that file from a release, to keep outside the repository.
 
+Another arm body (opt-in): `--plant-arm-body so101` runs arm plant tasks on the SO-101 body from Strands Robots
+(`bench/plants/arm-sim/sim/arm_body_sr.py`, BACKLOG B-031) in place of our own arm. The runner sends `armBody` in hello,
+the gateway's startup line records it, and each result's `plant.armBody` says `so101`. Without the flag, or with
+`default`, hello and results are as before. The plant Python needs `strands-robots[mujoco]==0.6.0` and the SO-101
+model in its cache (fetched on first use). A real suite on it is never counted (`notCounted`: the arm body is not the
+release's own). The flag is refused when any task is not on the arm plant. The signed release is not changed.
+
 Host check (free): `node bench/runner/bench.js plant-host-check --release DIR --release-sha256 HEX [--kiro-bin PATH] [--plant-python PATH] [--out DIR] [--json]` asks, with no model and no agent, whether this host can make a counted Kiro CLI plant run: Linux with user namespaces, the release signature and hashes (not the toy key), no listener outside the release allowlist, the pinned Kiro CLI build, the pinned wheels, an out dir (default `/var/tmp`) on a filesystem of its own, and a one-minute load under 4. It prints one PASS or FAIL line per gate with the fix and the release's strands-agents pin as INFO; exit 0 when every gate passes, 1 otherwise. The runner repeats each check at run time, so a PASS never makes a run counted. Code: `bench/runner/lib/plant/host-check.js`.
 
 Release signing (custodian): `node bench/physical/ci/plant-release.js` has these subcommands. The runner trusts a release only when it is signed with a key whose public half is listed in `bench/runner/lib/plant/pinned-keys.json`. The private half never goes near the repo.

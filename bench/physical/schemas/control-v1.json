@@ -58,6 +58,13 @@
         "seed": {
           "type": "integer"
         },
+        "armBody": {
+          "$comment": "Optional, opt-in: the arm body a run of the arm plant uses (B-031). Absent means default, our own arm. A run on any other body is never counted.",
+          "enum": [
+            "default",
+            "so101"
+          ]
+        },
         "socket": {
           "type": "string",
           "maxLength": 107

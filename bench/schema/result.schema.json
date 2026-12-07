@@ -1586,6 +1586,10 @@
             "type": "string"
           }
         },
+        "armBody": {
+          "description": "The arm body the gateway ran, present only when --plant-arm-body picked one other than our own arm (B-031); such a run is never counted",
+          "enum": ["so101"]
+        },
         "hostListenerNotes": {
           "type": "array",
           "items": {

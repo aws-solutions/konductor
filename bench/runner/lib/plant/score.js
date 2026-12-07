@@ -17,7 +17,10 @@ const LOG_VERSION = 1;
 const ENV_VERSION = 1;
 const EXCLUSION_POLICY = 'plant-failure-v1';
 // Why a suite of the pinned Kiro CLI is not counted (plant field and run config `notCounted`), as plant-report's header says it.
-const NOT_COUNTED = { noSandbox: 'run without sandbox', noisyHost: 'host failed quiet-host checks', noStrandsPin: 'release pins no strands-agents version' };
+const NOT_COUNTED = {
+  noSandbox: 'run without sandbox', noisyHost: 'host failed quiet-host checks', noStrandsPin: 'release pins no strands-agents version',
+  otherArmBody: 'arm body is not the release\'s own (--plant-arm-body)',
+};
 const PLANT_FLAGS = ['plantGatewayStart', 'plantStartup', 'plantGatewayLost', 'plantPathLost', 'plantLimit', 'plantForeignConn',
   'plantLogIntegrity', 'plantLogInvalid', 'plantLogScrubbed', 'plantPolicyGap'];
 const LAUNCH_FLAGS = ['plantGatewayStart', 'plantStartup'];
@@ -228,6 +231,7 @@ function scorePlant({ identity, environment, gatewayText, worldText, streamEvent
     label: 'simulator only', schemaVersion: SCHEMA_VERSION,
     release: identity.release, manifestSha256: identity.manifestSha256, keyId: identity.keyId, arm: identity.arm,
     counted: identity.counted ?? false, comparable: identity.comparable, notCounted: identity.notCounted ?? [],
+    ...(identity.armBody ? { armBody: identity.armBody } : {}),
     probe: env.probe?.id ?? null, variant: env.probe?.variant ?? null, heldBack: env.probe?.heldBack ?? null, seed: identity.seed,
     runState, started, firstToolCall: trial.calls.length > 0,
     gateway: {
