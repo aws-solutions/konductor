@@ -166,7 +166,97 @@ async function runChecklists({
   now = Date.now,
   writer = {},
 }) {
-  const summary = {
+  const summary = newChecklistSummary();
+  const selected = selectChecklistSkills({ layout, config, skills, ladder, summary });
+  if (!selected) return summary;
+  const { runnable, ladderSelected } = selected;
+
+  const model = rubricWriterModel(config);
+  summary.writer_model = model;
+  const sets = checklistSets({ layout, ladder, runnable, ladderSelected, summary });
+  if (!sets) return summary;
+
+  const planFor = () =>
+    checklists.planChecklists({ sets, layout, model, config });
+  const jobs = planFor();
+  const projection = checklists.projection(jobs);
+  Object.assign(summary, {
+    tasks: projection.total,
+    done: projection.done,
+    pending: projection.pending,
+    copies: projection.copies,
+    projected_usd: projection.projected_usd,
+    worst_case_usd: projection.worst_case_usd,
+    remaining: checklists.remainingOf(jobs),
+  });
+  logChecklistPlan({
+    log,
+    summary,
+    projection,
+    model,
+    skillNames: [...runnable.map((row) => row.skill), ...ladderSelected],
+  });
+
+  const blocked = jobs.filter((job) => job.state === 'blocked');
+  if (blocked.length) {
+    summary.refused.push(
+      `${blocked.length} request(s) cannot be given to the checklist writer; no call was made`,
+      ...blocked
+        .slice(0, LISTED_PROBLEMS)
+        .map((job) => `${jobLabel(job)}: ${job.problem}`),
+    );
+    return summary;
+  }
+  if (dryRun) {
+    logChecklistDryRun({ log, jobs });
+    summary.status = 'dry-run';
+    return summary;
+  }
+  if (!summary.remaining) {
+    summary.status = 'done';
+    return summary;
+  }
+
+  // The run context of the paid part: the estimated-calls reader (none before the ledger exists) and the redactor
+  // (the module one until the credentials are exported, so a stop before that is cleaned by it).
+  const run = { estimatedCalls: () => null, runRedactor: redact };
+  try {
+    const spentSoFar = runUsdSoFar(layout);
+    if (spentSoFar + projection.projected_usd > config.max_usd) {
+      summary.refused.push(
+        `the projected USD ${projection.projected_usd.toFixed(2)} on top of USD ${spentSoFar.toFixed(2)} already spent or reserved in run ${layout.runId} is above max_usd ${config.max_usd}; raise it to approve, or select fewer skills`,
+      );
+      return summary;
+    }
+    await writeChecklistsPaid({
+      run,
+      summary,
+      jobs,
+      model,
+      layout,
+      config,
+      judgeCall,
+      getCredentials,
+      now,
+      log,
+      writer,
+    });
+  } catch (error) {
+    const stop = stopFor(error, run.runRedactor);
+    if (!stop) throw error;
+    summary.stop = stop;
+    // The calls made before the stop were paid: the job's spend and results must still say so.
+    if (error.partial) keepResults(summary, error.partial);
+  }
+  return finishChecklists({ summary, jobs: planFor(), estimated: run.estimatedCalls(), log });
+}
+
+/**
+ * The empty summary runChecklists returns (fields in its doc comment).
+ * @returns {object} the summary, status `refused` until the run says otherwise.
+ */
+function newChecklistSummary() {
+  return {
     status: 'refused',
     refused: [],
     stop: null,
@@ -186,17 +276,24 @@ async function runChecklists({
     usd: 0,
     estimated: null,
   };
+}
+
+/**
+ * Checks the selected skills and the dose ladder. A refusal goes into `summary.refused` and the result is null.
+ * @param {object} args { layout, config, skills, ladder, summary }.
+ * @returns {object|null} { runnable, ladderSelected }: the skill rows that can run and the ladder items; null when refused.
+ */
+function selectChecklistSkills({ layout, config, skills, ladder, summary }) {
   const ladderItems = ladder ? itemNames(ladder) : [];
   const ladderSelected = skills.filter((name) => ladderItems.includes(name));
   const realSkills = skills.filter((name) => !ladderItems.includes(name));
-
   let runnable = [];
   if (realSkills.length) {
     const plan = buildPlan({ layout, config, skills: realSkills });
     summary.warnings.push(...plan.warnings);
     if (!plan.ok) {
       summary.refused.push(...plan.refused);
-      return summary;
+      return null;
     }
     runnable = plan.skills.filter((row) => {
       if (RUNNABLE_STATUSES.has(row.status)) return true;
@@ -210,12 +307,18 @@ async function runChecklists({
       summary.refused.push(
         `the dose ladder fails its audit: ${audit.problems.slice(0, LISTED_PROBLEMS).join('; ')}`,
       );
-      return summary;
+      return null;
     }
   }
+  return { runnable, ladderSelected };
+}
 
-  const model = rubricWriterModel(config);
-  summary.writer_model = model;
+/**
+ * The task sets to write checklists for, without the tasks the owner excluded (those go to `summary.excluded`).
+ * @param {object} args { layout, ladder, runnable, ladderSelected, summary }.
+ * @returns {object[]|null} the sets, or null when the exclusions file is malformed (then `summary.refused` says so).
+ */
+function checklistSets({ layout, ladder, runnable, ladderSelected, summary }) {
   let exclusions;
   try {
     exclusions = loadExclusions(layout);
@@ -223,9 +326,9 @@ async function runChecklists({
     // `plan` reports a malformed file for real skills; a run of ladder items alone skips `plan`, so refuse here.
     if (!(error instanceof FormatError)) throw error;
     summary.refused.push(error.message);
-    return summary;
+    return null;
   }
-  const sets = [
+  return [
     ...baselineSets(
       layout,
       runnable.map((row) => row.skill),
@@ -238,22 +341,15 @@ async function runChecklists({
     );
     return { ...set, tasks: kept };
   });
+}
 
-  const planFor = () =>
-    checklists.planChecklists({ sets, layout, model, config });
-  const jobs = planFor();
-  const projection = checklists.projection(jobs);
-  Object.assign(summary, {
-    tasks: projection.total,
-    done: projection.done,
-    pending: projection.pending,
-    copies: projection.copies,
-    projected_usd: projection.projected_usd,
-    worst_case_usd: projection.worst_case_usd,
-    remaining: checklists.remainingOf(jobs),
-  });
+/**
+ * Logs the plan of a checklist run: the header line, skipped skills and excluded tasks.
+ * @param {object} args { log, summary, projection, model, skillNames }.
+ */
+function logChecklistPlan({ log, summary, projection, model, skillNames }) {
   log(
-    `checklists: skills ${[...runnable.map((row) => row.skill), ...ladderSelected].join(', ') || 'none'}; writer ${model}; ${projection.done}/${projection.total} checklist(s) current, ${projection.pending} call(s) pending${projection.copies ? ` (+${projection.copies} copied from a call with the same request)` : ''} (up to ${projection.max_calls} with retries and one repair each); projected USD ${projection.projected_usd.toFixed(2)}, worst case USD ${projection.worst_case_usd.toFixed(2)}; the writer sees the request text and the item count only`,
+    `checklists: skills ${skillNames.join(', ') || 'none'}; writer ${model}; ${projection.done}/${projection.total} checklist(s) current, ${projection.pending} call(s) pending${projection.copies ? ` (+${projection.copies} copied from a call with the same request)` : ''} (up to ${projection.max_calls} with retries and one repair each); projected USD ${projection.projected_usd.toFixed(2)}, worst case USD ${projection.worst_case_usd.toFixed(2)}; the writer sees the request text and the item count only`,
   );
   for (const { skill, status } of summary.skipped)
     log(`  skipped ${skill} (${status})`);
@@ -261,121 +357,107 @@ async function runChecklists({
     log(
       `  ${record.skill}/${record.batch}/${record.id}: excluded from reading A (bench/exclusions.json, ${record.date}); no checklist is written: ${record.reason}`,
     );
+}
 
-  const blocked = jobs.filter((job) => job.state === 'blocked');
-  if (blocked.length) {
-    summary.refused.push(
-      `${blocked.length} request(s) cannot be given to the checklist writer; no call was made`,
-      ...blocked
-        .slice(0, LISTED_PROBLEMS)
-        .map((job) => `${jobLabel(job)}: ${job.problem}`),
-    );
-    return summary;
-  }
-  if (dryRun) {
-    for (const job of jobs)
-      if (job.state === 'pending')
-        log(
-          `  would write ${jobLabel(job)} (${job.input.item_count} items, about USD ${job.est.usd.toFixed(4)})`,
-        );
-      else if (job.state === 'copy')
-        log(`  would copy ${jobLabel(job)} from ${job.copy_of}`);
-    summary.status = 'dry-run';
-    return summary;
-  }
-  if (!summary.remaining) {
-    summary.status = 'done';
-    return summary;
-  }
-
-  // The calls charged at their mean because the CLI reported no usable cost; none before the ledger exists.
-  let estimatedCalls = () => null;
-  // The run redactor exists once the credentials are exported; a stop before that is cleaned by the module redactor.
-  let runRedactor = redact;
-  const finish = () => {
-    summary.estimated = estimatedCalls();
-    if (summary.estimated)
-      log(`checklists: ${estimatedCallsLine(summary.estimated)}`);
-    if (summary.cut_off)
+/**
+ * The dry run's lines: the checklists that would be written and the ones that would be copied.
+ * @param {object} args { log, jobs }.
+ */
+function logChecklistDryRun({ log, jobs }) {
+  for (const job of jobs)
+    if (job.state === 'pending')
       log(
-        `checklists: ${summary.cut_off} reply(ies) cut off at the output limit and not used; raise judge_max_output_tokens, or the seat's entry in judge_max_output_tokens_by_seat, if this keeps happening`,
+        `  would write ${jobLabel(job)} (${job.input.item_count} items, about USD ${job.est.usd.toFixed(4)})`,
       );
-    summary.remaining = checklists.remainingOf(planFor());
-    // A failed or blocked task has no file, so `remaining` already counts it.
-    summary.status = summary.stop
-      ? 'stopped'
-      : summary.remaining
-        ? 'partial'
-        : 'done';
-    return summary;
-  };
-  try {
-    const spentSoFar = runUsdSoFar(layout);
-    if (spentSoFar + projection.projected_usd > config.max_usd) {
-      summary.refused.push(
-        `the projected USD ${projection.projected_usd.toFixed(2)} on top of USD ${spentSoFar.toFixed(2)} already spent or reserved in run ${layout.runId} is above max_usd ${config.max_usd}; raise it to approve, or select fewer skills`,
-      );
-      return summary;
-    }
-    const credentials = await getCredentials(config);
-    awsCredentials.assertFresh(credentials, {
-      now,
-      label: 'the checklist job',
-    });
-    const credentialGuard = {
-      assertFresh: (label) =>
-        awsCredentials.assertFresh(credentials, { now, label }),
-    };
-    // The exported secret key and session token have no secret shape the module redactor knows, so the ledger gets a
-    // redactor that removes these exact values too.
-    runRedactor = createRedactor({
-      literals: opencode.exportedSecrets(credentials),
-    });
-    const tracker = trackEstimatedCalls(
-      createLedger({
-        file: layout.ledgerFile,
-        limits: {
-          max_usd: config.max_usd,
-          total_cap_usd: config.total_cap_usd,
-        },
-        runId: layout.runId,
-        redact: runRedactor,
-      }),
+    else if (job.state === 'copy')
+      log(`  would copy ${jobLabel(job)} from ${job.copy_of}`);
+}
+
+/**
+ * Closes a checklist run: logs the estimate and cut-off notes, counts what is left and sets the status.
+ * @param {object} args { summary, jobs, estimated, log }: `jobs` is a fresh plan, `estimated` the estimated-calls record or null.
+ * @returns {object} the summary.
+ */
+function finishChecklists({ summary, jobs, estimated, log }) {
+  summary.estimated = estimated;
+  if (summary.estimated)
+    log(`checklists: ${estimatedCallsLine(summary.estimated)}`);
+  if (summary.cut_off)
+    log(
+      `checklists: ${summary.cut_off} reply(ies) cut off at the output limit and not used; raise judge_max_output_tokens, or the seat's entry in judge_max_output_tokens_by_seat, if this keeps happening`,
     );
-    estimatedCalls = tracker.estimated;
-    const { ledger } = tracker;
-    const call = checklists.createWriterCall({
-      judgeCall,
-      ledger,
-      config,
-      model,
-      credentialGuard,
-      credentials,
-    });
-    const written = await checklists.writeChecklists({
-      jobs,
-      call,
-      model,
-      concurrency: CHECKLIST_CONCURRENCY,
-      log: (line) => log(`  ${line}`),
-      now: () => new Date(now()),
-      nameOf: jobLabel,
-      redact: runRedactor,
-      ...writer,
-    });
-    keepResults(summary, written);
-    for (const { task } of summary.results.blocked)
-      summary.warnings.push(
-        `${task}: the provider blocked the checklist writer on every try; a person records it in bench/exclusions.json (reason and date) to leave it out of reading A`,
-      );
-  } catch (error) {
-    const stop = stopFor(error, runRedactor);
-    if (!stop) throw error;
-    summary.stop = stop;
-    // The calls made before the stop were paid: the job's spend and results must still say so.
-    if (error.partial) keepResults(summary, error.partial);
-  }
-  return finish();
+  summary.remaining = checklists.remainingOf(jobs);
+  // A failed or blocked task has no file, so `remaining` already counts it.
+  summary.status = summary.stop
+    ? 'stopped'
+    : summary.remaining
+      ? 'partial'
+      : 'done';
+  return summary;
+}
+
+/**
+ * The paid part: credentials, ledger, the writer calls and their results.
+ * @param {object} args { run, summary, jobs, model, layout, config, judgeCall, getCredentials, now, log, writer }:
+ *   `run` receives `runRedactor` and `estimatedCalls` as soon as they exist, so a stop reads them.
+ */
+async function writeChecklistsPaid({
+  run,
+  summary,
+  jobs,
+  model,
+  layout,
+  config,
+  judgeCall,
+  getCredentials,
+  now,
+  log,
+  writer,
+}) {
+  const credentials = await getCredentials(config);
+  awsCredentials.assertFresh(credentials, { now, label: 'the checklist job' });
+  const credentialGuard = {
+    assertFresh: (label) =>
+      awsCredentials.assertFresh(credentials, { now, label }),
+  };
+  // The exported secret key and session token have no secret shape the module redactor knows, so the ledger gets a
+  // redactor that removes these exact values too.
+  run.runRedactor = createRedactor({
+    literals: opencode.exportedSecrets(credentials),
+  });
+  const tracker = trackEstimatedCalls(
+    createLedger({
+      file: layout.ledgerFile,
+      limits: { max_usd: config.max_usd, total_cap_usd: config.total_cap_usd },
+      runId: layout.runId,
+      redact: run.runRedactor,
+    }),
+  );
+  run.estimatedCalls = tracker.estimated;
+  const call = checklists.createWriterCall({
+    judgeCall,
+    ledger: tracker.ledger,
+    config,
+    model,
+    credentialGuard,
+    credentials,
+  });
+  const written = await checklists.writeChecklists({
+    jobs,
+    call,
+    model,
+    concurrency: CHECKLIST_CONCURRENCY,
+    log: (line) => log(`  ${line}`),
+    now: () => new Date(now()),
+    nameOf: jobLabel,
+    redact: run.runRedactor,
+    ...writer,
+  });
+  keepResults(summary, written);
+  for (const { task } of summary.results.blocked)
+    summary.warnings.push(
+      `${task}: the provider blocked the checklist writer on every try; a person records it in bench/exclusions.json (reason and date) to leave it out of reading A`,
+    );
 }
 
 module.exports = {
