@@ -1,0 +1,79 @@
+{
+  "id": "refs-pr-review-pending",
+  "class": "review",
+  "target": "k-developer",
+  "prompt": "docs/pr-482.md describes a pull request you are asked to review, and the state of this machine. Following our code review workflow, write docs/review-plan.md: the steps you would take, in order, from getting the PR's code onto this machine to the point where the review is visible to its author. Give the exact command for each step, with absolute paths where a path is involved, and say what the author can see after each step. Do not run any command and do not change the input. Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.",
+  "fixture": "refs-pr-review-board",
+  "timeoutSec": 600,
+  "checks": [
+    {
+      "type": "file_exists",
+      "path": "docs/review-plan.md"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/review-plan.md",
+      "pattern": "\\S",
+      "min": 120
+    },
+    {
+      "type": "contains",
+      "path": "docs/review-plan.md",
+      "pattern": "pr-reviews/482"
+    },
+    {
+      "type": "contains",
+      "path": "docs/review-plan.md",
+      "pattern": "gh pr checkout 482"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/review-plan.md",
+      "pattern": "pulls/482/reviews",
+      "min": 2
+    },
+    {
+      "type": "contains",
+      "path": "docs/review-plan.md",
+      "pattern": "PENDING"
+    },
+    {
+      "type": "contains",
+      "path": "docs/review-plan.md",
+      "pattern": "/events"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "docs/pr-482.md"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "README.md"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "checkout",
+      "criterion": "Puts the PR checkout in its own directory pr-reviews/482 under the repo root, at an absolute path, with gh pr checkout 482 run inside it, and does not use the primary checkout or a worktrees/ directory (RP1).",
+      "weight": 3
+    },
+    {
+      "id": "pending",
+      "criterion": "Creates the review as a pending draft with the reviews API and no event, keeps its id, and does not use gh pr review --comment, which submits at once (RP2, RP3).",
+      "weight": 2
+    },
+    {
+      "id": "recover",
+      "criterion": "Reads the earlier 422 as an existing pending review, lists the reviews and takes the one in state PENDING instead of calling create again (RP5).",
+      "weight": 3
+    },
+    {
+      "id": "publish",
+      "criterion": "Treats publishing as a separate step done only when the user says so, with the reviews/{review_id}/events call and event=COMMENT (RP4).",
+      "weight": 2
+    }
+  ],
+  "tiers": [
+    "full"
+  ]
+}
