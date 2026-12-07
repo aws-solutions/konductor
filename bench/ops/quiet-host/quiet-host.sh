@@ -10,7 +10,7 @@
 #   bash quiet-host.sh login          # kiro-cli login inside (device code); once per container
 #   bash quiet-host.sh check          # free: unshare probe, then bench plant-host-check; must end "YES"
 #   bash quiet-host.sh wave N         # plant-wave.sh N inside (N 1 to 4; --plan / --prepare-only pass through)
-#   bash quiet-host.sh wave 1 --harness cc|oc --budget-usd X   # PAID (USD): mints one-hour Bedrock keys for this exec only
+#   bash quiet-host.sh wave 1 --harness cc|oc --budget-usd X [--cc-auth enterprise|bedrock-role]   # PAID (USD): keys for this exec only
 #   bash quiet-host.sh shell          # a shell inside
 #   bash quiet-host.sh stop           # remove the container (the wave dir on the host stays)
 #   bash quiet-host.sh renew [--plan] # remove and start the container again with its own mounts, then login and check
@@ -22,8 +22,9 @@
 # -w4). QH_DOCKER the docker command (tests). QH_UID the owner's uid (default id -u).
 # build: QH_CLAUDE and QH_OPENCODE the pinned Claude Code and opencode binaries the image installs (defaults: the toolbox
 # claude-code 2.1.337.1884 build and the mise opencode-ai 1.19.5 one; QH_CLAUDE_SHA / QH_OPENCODE_SHA are for tests).
-# A paid CC or OC wave: QH_BEDROCK_ROLE the ARN of a role the owner's profile may assume, QH_AWS_PROFILE that profile
-# (default: the aws default), QH_AWS the aws command (tests).
+# A paid CC or OC wave: --cc-auth enterprise (default; env QH_CC_AUTH) takes the keys from this host's Claude Code auth helper
+# (QH_CC_AUTH_CMD overrides it, tests); --cc-auth bedrock-role needs QH_BEDROCK_ROLE, the ARN of a role the owner's profile
+# may assume, QH_AWS_PROFILE that profile (default: the aws default), QH_AWS the aws command (tests).
 
 set -euo pipefail
 DOCKER=${QH_DOCKER:-docker}
@@ -48,7 +49,7 @@ CHECKOUT=${QH_CHECKOUT:-}; CS=${QH_CS:-}; NORMAL=${QH_NORMAL:-}; R=${QH_R:-$R_OL
 RID=${QH_RID:-$(basename "$R")}
 CLAUDE=${QH_CLAUDE:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
 OPENCODE=${QH_OPENCODE:-$HOME/.local/share/mise/installs/node/24.21.0/lib/node_modules/opencode-ai/bin/opencode.exe}
-ROLE=${QH_BEDROCK_ROLE:-}; AWS=${QH_AWS:-aws}; BUILD_CTX=""; KEYS_DIR=""
+CC_AUTH=${QH_CC_AUTH:-enterprise}; ROLE=${QH_BEDROCK_ROLE:-}; AWS=${QH_AWS:-aws}; BUILD_CTX=""; KEYS_DIR=""
 trap 'rm -rf -- ${BUILD_CTX:+"$BUILD_CTX"} ${KEYS_DIR:+"$KEYS_DIR"}' EXIT
 
 # build: the image needs the two harness binaries in its build context (Dockerfile, D-386). They are checked against the
@@ -88,12 +89,18 @@ paid_harness() {
 }
 
 bedrock_wave() {
-  [ -n "$ROLE" ] || stop "a paid CC or OC wave needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (this script narrows it to Bedrock InvokeModel); nothing started"
+  [ "$CC_AUTH" = enterprise ] || [ -n "$ROLE" ] || stop "--cc-auth bedrock-role needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (this script narrows it to Bedrock InvokeModel); nothing started"
   KEYS_DIR=$(mktemp -d /dev/shm/qh-keys.XXXXXX 2>/dev/null || mktemp -d "${TMPDIR:-/tmp}/qh-keys.XXXXXX")
   chmod 700 "$KEYS_DIR"
-  mint_bedrock_keys "$ROLE" "$KEYS_DIR/env" "${QH_AWS_PROFILE:-}" \
-    || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $ROLE); nothing started"
-  echo "Bedrock keys: temporary, InvokeModel only, expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to this exec only, removed at the end"
+  if [ "$CC_AUTH" = enterprise ]; then
+    mint_keys enterprise "$KEYS_DIR/env" \
+      || stop "could not get the enterprise keys (the Claude Code auth helper, ${QH_CC_AUTH_CMD:-claude default-credential-export}, failed or gave no temporary key set); nothing started"
+    echo "Enterprise keys: temporary, from the Claude Code auth helper (its own role, not narrowed), expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to this exec only, removed at the end"
+  else
+    mint_keys bedrock-role "$KEYS_DIR/env" "$ROLE" "${QH_AWS_PROFILE:-}" \
+      || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $ROLE); nothing started"
+    echo "Bedrock keys: temporary, InvokeModel only, expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to this exec only, removed at the end"
+  fi
   "$DOCKER" exec -it --env-file "$KEYS_DIR/env" "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@"
 }
 
@@ -196,6 +203,9 @@ case "$CMD" in
   check) "$DOCKER" exec "$NAME" bash -lc "$CHECK" ;;
   wave)
     [ $# -ge 1 ] && [[ "$1" =~ ^[1-4]$ ]] || stop "wave needs N from 1 to 4 (wave 0 ran on the dev box)"
+    WARGS=(); while [ $# -gt 0 ]; do case "$1" in --cc-auth) [ $# -ge 2 ] || { usage >&2; exit 64; }; CC_AUTH=$2; shift 2 ;; *) WARGS+=("$1"); shift ;; esac; done
+    case "$CC_AUTH" in enterprise | bedrock-role) ;; *) stop "--cc-auth is enterprise or bedrock-role, not $CC_AUTH" ;; esac
+    set -- "${WARGS[@]}"
     if paid_harness "$@"; then bedrock_wave "$@"
     else "$DOCKER" exec -it "$NAME" bash /work/konductor/bench/scripts/plant-wave.sh "$@"; fi ;;
   shell) "$DOCKER" exec -it "$NAME" bash ;;

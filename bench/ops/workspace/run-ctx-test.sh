@@ -60,18 +60,21 @@ TEST_SET=0
 MODE=paid
 CAP_FLAG=
 OPTIONAL=0
-ctx_usage() { echo "usage: bash $0 [--test NAME] [--cap CREDITS] [--optional] [--plan | --foreground]  (without --cap the cap is the plan file's; a plan with capAtStart needs --cap; --optional adds the plan's optional arms)"; exit 64; }
+CC_AUTH=${QH_CC_AUTH:-enterprise}
+ctx_usage() { echo "usage: bash $0 [--test NAME] [--cap CREDITS] [--optional] [--cc-auth enterprise|bedrock-role] [--plan | --foreground]  (without --cap the cap is the plan file's; a plan with capAtStart needs --cap; --optional adds the plan's optional arms; --cc-auth only matters for a Claude Code plan: enterprise (default) uses this host's Claude Code auth helper, bedrock-role mints keys from QH_BEDROCK_ROLE)"; exit 64; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) [ $# -ge 2 ] || ctx_usage; TEST=$2; TEST_SET=1; shift 2 ;;
     --cap) [ $# -ge 2 ] || ctx_usage; CAP_FLAG=$2; shift 2; case "$CAP_FLAG" in '' | *[!0-9.]* | *.*.*) ctx_usage ;; esac ;;
     --optional) OPTIONAL=1; shift ;;
+    --cc-auth) [ $# -ge 2 ] || ctx_usage; CC_AUTH=$2; shift 2 ;;
     --plan) MODE=plan; shift ;;
     --foreground) MODE=fg; shift ;;
     *) ctx_usage ;;
   esac
 done
 case "$TEST" in *[!a-z0-9-]* | '') ctx_usage ;; esac
+case "$CC_AUTH" in enterprise | bedrock-role) ;; *) ctx_usage ;; esac
 . "$HERE/../lib.sh"
 . "$HERE/refs-study-lib.sh"
 . "$HERE/../arm-build.sh"
@@ -101,7 +104,8 @@ BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
 KBIN=${KBIN:-$KIRO_PIN_BIN}
 KBIN_PIN=${KBIN_PIN:-$KIRO_PIN_SHA}
 # A plan with "harness": "claude" runs Claude Code on Bedrock (cc- arms, the numbers of the plan are USD) instead of the pinned kiro-cli:
-# the pinned claude binary, and short-lived Bedrock keys minted per run from QH_BEDROCK_ROLE (bedrock-keys.sh; no key is stored).
+# the pinned claude binary, and short-lived keys per run (bedrock-keys.sh; no key is stored): --cc-auth enterprise (default) takes them from this host's
+# Claude Code auth helper (settings awsCredentialExport), --cc-auth bedrock-role mints them from QH_BEDROCK_ROLE.
 HARNESS=$(node -p "require('$CTX_PLAN').harness || 'kiro'")
 case "$HARNESS" in kiro) UW=credits ;; claude) UW=USD ;; *) echo "plan $CTX_PLAN: unknown harness $HARNESS" >&2; exit 64 ;; esac
 CC_BIN=${CC_BIN:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
@@ -242,14 +246,19 @@ largest_of() { if [ "$HARNESS" = claude ]; then echo 0; else node "$STUDY" large
 # ctx_keys: the Bedrock keys of the next Claude Code run, in a mode-600 file under a private dir (tmpfs when there is one), minted again
 # when fewer than 45 minutes are left; the dir goes when the script ends. Stops without QH_BEDROCK_ROLE or on any key that is not temporary.
 ctx_keys() {
-  [ -n "${QH_BEDROCK_ROLE:-}" ] || stop "a paid Claude Code run needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (the keys are narrowed to Bedrock InvokeModel, one hour); nothing started"
+  [ "$CC_AUTH" = enterprise ] || [ -n "${QH_BEDROCK_ROLE:-}" ] || stop "--cc-auth bedrock-role needs QH_BEDROCK_ROLE: the ARN of a role your profile may assume (the keys are narrowed to Bedrock InvokeModel, one hour); nothing started"
   if [ -z "${KEYS_DIR:-}" ]; then
     KEYS_DIR=$(mktemp -d "${KEYS_BASE:-/dev/shm}/ctx-keys.XXXXXX" 2> /dev/null || mktemp -d "${TMPDIR:-/tmp}/ctx-keys.XXXXXX")
     chmod 700 "$KEYS_DIR"
     trap 'rm -rf -- "$KEYS_DIR"' EXIT
   fi
   [ -s "$KEYS_DIR/env" ] && [ "$(keys_minutes_left "$KEYS_DIR/env")" -ge 45 ] && return 0
-  mint_bedrock_keys "$QH_BEDROCK_ROLE" "$KEYS_DIR/env" "${QH_AWS_PROFILE:-}" || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $QH_BEDROCK_ROLE); nothing started"
+  if [ "$CC_AUTH" = enterprise ]; then
+    mint_keys enterprise "$KEYS_DIR/env" || stop "could not get the enterprise keys (the Claude Code auth helper, ${QH_CC_AUTH_CMD:-claude default-credential-export}, failed or gave no temporary key set); nothing started"
+    say "Enterprise keys: temporary, from the Claude Code auth helper (the helper's own role, not narrowed), expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to one run at a time, removed at the end"
+    return 0
+  fi
+  mint_keys bedrock-role "$KEYS_DIR/env" "$QH_BEDROCK_ROLE" "${QH_AWS_PROFILE:-}" || stop "could not mint the Bedrock keys (aws sts assume-role --role-arn $QH_BEDROCK_ROLE); nothing started"
   say "Bedrock keys: temporary, InvokeModel only, expire $(sed -n 's/^PLANT_AWS_EXPIRES=//p' "$KEYS_DIR/env"); passed to one run at a time, removed at the end"
 }
 
@@ -364,7 +373,7 @@ run_test() {
   # -w: a waiter behind this test checks this lock by taking it for an instant (lib.sh held_lock).
   exec 7> "$CT/wait.lock"; flock -w 10 7 || stop "another run-ctx-test.sh is waiting or running ($CT/wait.lock)"
   ctx_checks
-  aws_fine || stop "AWS profile $PROFILE is missing or expired: run mwinit, then this script again (it resumes)"
+  [ "$HARNESS $CC_AUTH" = "claude enterprise" ] || aws_fine || stop "AWS profile $PROFILE is missing or expired: run mwinit, then this script again (it resumes)"
   ctx_take_locks
   ctx_checks
   ctx_selection_tasks
@@ -407,7 +416,7 @@ ctx_plan() {
   echo "order: $(node "$H" order)"
   echo "cells (task arm runs):"
   node "$H" cells | awk '{n[$1" "$2]++; if (!s[$1" "$2]++) o[++k]=$1" "$2} END {for (i=1;i<=k;i++) print "  " o[i] " x" n[o[i]]}'
-  [ "$HARNESS" = claude ] && echo "harness claude: Claude Code on Bedrock, cc- arms, numbers in USD; pinned claude $CC_BIN (sha256 ${CC_PIN:0:12}); keys minted per run from QH_BEDROCK_ROLE (one hour, InvokeModel only)"
+  [ "$HARNESS" = claude ] && echo "harness claude: Claude Code on Bedrock, cc- arms, numbers in USD; pinned claude $CC_BIN (sha256 ${CC_PIN:0:12}); cc-auth: $CC_AUTH ($([ "$CC_AUTH" = enterprise ] && echo "keys from the Claude Code auth helper, read again when under 45 minutes are left" || echo "keys minted per run from QH_BEDROCK_ROLE, one hour, InvokeModel only"))"
   echo "runs: $(node "$H" cells | wc -l), one bench call each, parallel 1; $([ "$HARNESS" = claude ] && echo "claude-code $CC_BIN" || echo "pinned kiro-cli $KBIN") (sha256 ${PIN_SHA:0:12}); model claude-sonnet-5.5, effort high, seed $SEED; t6 --timeout-sec $(node "$H" timeout t6-req-data-export)"
   echo "forecast at the v5q means: $(node "$H" forecast)"
   if [ -n "$CAP_FLAG" ]; then echo "cap: $CAP_FLAG $UW (--cap; at most $CAP_MAX)"; elif [ "$CAP_AT_START" = 1 ]; then echo "cap: a start needs --cap CREDITS, at most $CAP_MAX (the cap the owner approves)"; fi
@@ -430,7 +439,8 @@ ctx_plan() {
   if [ -e "$REFS_REFUSED_FILE" ]; then echo "check: $REFS_REFUSED_FILE: PRESENT (a start would stop)"; else echo "check: no refused read recorded: ok"; fi
   if [ "$HARNESS" = claude ]; then
     if [ -f "$CC_BIN" ] && [ "$(sha256sum "$CC_BIN" | cut -d' ' -f1)" = "$CC_PIN" ]; then echo "check: claude-code pin: ok"; else echo "check: claude-code pin: NO (a paid start would stop)"; fi
-    if [ -n "${QH_BEDROCK_ROLE:-}" ]; then echo "check: QH_BEDROCK_ROLE set (keys minted at the start, one hour each)"; else echo "check: QH_BEDROCK_ROLE not set (a paid start needs it)"; fi
+    if [ "$CC_AUTH" = enterprise ]; then echo "check: cc-auth enterprise (no role needed; the auth helper is called at the start of a paid run, never in --plan)"
+    elif [ -n "${QH_BEDROCK_ROLE:-}" ]; then echo "check: QH_BEDROCK_ROLE set (keys minted at the start, one hour each)"; else echo "check: QH_BEDROCK_ROLE not set (a paid start needs it)"; fi
   else
     if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
   fi
@@ -443,7 +453,7 @@ ctx_plan() {
   fi
   [ "$HOST_CHECK" = 0 ] && return 0
   if [ "$HARNESS" = claude ]; then :; elif "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
-  if aws_fine; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit)"; fi
+  if [ "$HARNESS $CC_AUTH" = "claude enterprise" ]; then :; elif aws_fine; then echo "check: AWS profile $PROFILE: ok"; else echo "check: AWS profile $PROFILE: NO (run mwinit)"; fi
 }
 
 case "$MODE" in

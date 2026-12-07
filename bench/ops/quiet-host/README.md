@@ -64,8 +64,11 @@ and 3.4 for OC) and USD 1 a trial. The image carries the two pinned binaries: `b
 (`QH_CLAUDE`, default the toolbox build) and opencode 1.19.5 (`QH_OPENCODE`, default the mise build) into a temp build
 context, checks each against the Dockerfile's sha256, and builds from there. Rebuild after a pin moves.
 
-No AWS key is in the image, a mount or the container's config. A paid `quiet-host.sh wave 1 --harness cc|oc` has your
-profile (`QH_AWS_PROFILE`, or the default) assume `QH_BEDROCK_ROLE` for one hour, with a session policy that allows only
+No AWS key is in the image, a mount or the container's config. A paid `quiet-host.sh wave 1 --harness cc|oc` takes its keys
+by `--cc-auth` (env `QH_CC_AUTH`). `enterprise` (the default) runs this host's Claude Code auth helper, the command of
+`awsCredentialExport` in `~/.claude/settings.json` (`claude default-credential-export`; `QH_CC_AUTH_CMD` overrides it); the keys
+carry that helper's own role and cannot be narrowed. `bedrock-role` has your profile (`QH_AWS_PROFILE`, or the default)
+assume `QH_BEDROCK_ROLE` for one hour, with a session policy that allows only
 `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` whatever the role allows. The temporary keys go to that
 one `docker exec` through a mode-600 `--env-file` in a private dir under `/dev/shm`, which is removed when the command
 ends. `plant-wave.sh` refuses long-lived keys (not `ASIA...`), and keys that expire within 45 minutes. `--plan` and

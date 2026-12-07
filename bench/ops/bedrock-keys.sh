@@ -19,6 +19,25 @@ mint_bedrock_keys() {
     --policy "$BEDROCK_POLICY" --output json "${prof[@]}" | (umask 077; node -e "$KEYS_JS" > "$out")
 }
 
+# mint_enterprise_keys ENV_FILE: the enterprise Claude Code setup (settings awsCredentialExport). Runs the auth helper (default
+# `$HOME/.toolbox/bin/claude default-credential-export`; QH_CC_AUTH_CMD overrides, split on spaces), which prints assume-role-shaped JSON, and writes the
+# same mode-600 env file as mint_bedrock_keys. Nothing is stored and no value is printed. These keys carry the helper's own role: they cannot be narrowed
+# to InvokeModel. Returns 1 on any failure.
+mint_enterprise_keys() {
+  local -a cmd
+  read -r -a cmd <<< "${QH_CC_AUTH_CMD:-$HOME/.toolbox/bin/claude default-credential-export}"
+  "${cmd[@]}" 2> /dev/null | (umask 077; node -e "$KEYS_JS" > "$1")
+}
+
+# mint_keys MODE ENV_FILE [ROLE_ARN] [PROFILE]: MODE enterprise (mint_enterprise_keys) or bedrock-role (mint_bedrock_keys, needs ROLE_ARN).
+mint_keys() {
+  case "$1" in
+    enterprise) mint_enterprise_keys "$2" ;;
+    bedrock-role) mint_bedrock_keys "${3:?bedrock-role needs a role ARN}" "$2" "${4:-}" ;;
+    *) echo "unknown --cc-auth $1 (enterprise or bedrock-role)" >&2; return 1 ;;
+  esac
+}
+
 # keys_minutes_left ENV_FILE: whole minutes until the keys in ENV_FILE expire (0 when unreadable or expired).
 keys_minutes_left() {
   local exp

@@ -403,20 +403,49 @@ ccrun run --plan; rc=$?
   && [ -f "$CT/arms/s-b/build/tree/skills/code-review/references/r.md" ] && [ ! -f "$CT/arms/s-a/build/tree/skills/code-review/references/r.md" ] \
   || fail "claude plan: rc $rc; $(tail -4 "$T/out")"
 [ ! -s "$T/aws.log" ] || fail "--plan minted keys"
-ccrun run --foreground; rc=$?
+ccrun run --cc-auth bedrock-role --foreground; rc=$?
 [ "$rc" = 1 ] && grep -q 'needs QH_BEDROCK_ROLE' "$T/out" && [ "$(nruns)" = 0 ] || fail "no role: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
-FAKE_KEYID=AKIALONGLIVED QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r ccrun run --foreground; rc=$?
+FAKE_KEYID=AKIALONGLIVED QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r ccrun run --cc-auth bedrock-role --foreground; rc=$?
 [ "$rc" = 1 ] && grep -q 'could not mint the Bedrock keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "long-lived key: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
 : > "$T/aws.log"; : > "$CALLS.tmp"
-QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.4 ccrun run --foreground; rc=$?
+QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.4 ccrun run --cc-auth bedrock-role --foreground; rc=$?
 [ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c "off=0 .* claude=$T/claude busd=[0-9]" "$CALLS")" = 2 ] && [ "$(grep -c ' keys=yes' "$CALLS")" = 2 ] && ! grep -q 'kiro=/' "$CALLS" \
   && grep -q 'rbusd=0.5' "$CALLS" || fail "claude paid: rc $rc, $(nruns) runs; $(tail -3 "$T/out"); $(head -2 "$CALLS")"
 [ "$(sort -u "$CALLS.tmp")" = "$CT/tmp" ] || fail "a Claude Code run's TMPDIR must be outside HOME ($CT/tmp): $(sort -u "$CALLS.tmp")"
 [ "$(wc -l < "$T/aws.log")" = 1 ] && grep -q -- '--role-arn arn:aws:iam::123456789012:role/r .*--duration-seconds 3600 --policy .*bedrock:InvokeModel' "$T/aws.log" || fail "keys: $(cat "$T/aws.log")"
 [ -z "$(ls -A "$T/keys")" ] || fail "the key file was left in $T/keys"
 fresh; rm -rf "$S4"; ccrun run --plan || fail "claude plan, second folder: $(tail -2 "$T/out")"; : > "$CALLS"
-QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.7 ccrun run --foreground; rc=$?
+QH_BEDROCK_ROLE=arn:aws:iam::123456789012:role/r FAKE_CREDITS=0.7 ccrun run --cc-auth bedrock-role --foreground; rc=$?
 [ "$rc" = 4 ] && [ "$(nruns)" = 1 ] && grep -q 'spent 0.7 of 1 USD; not run' "$T/out" || fail "usd cap: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+ok
+
+# 20. --cc-auth enterprise (the default): the keys come from the enterprise auth helper (QH_CC_AUTH_CMD stands in for `claude default-credential-export`),
+#     with no role, no aws call and no key stored: a mode-600 file in a private dir that is gone at the end; a long-lived key or a failing helper
+#     stops before any run; an unknown mode exits 64; the plan names the mode and does not call the helper; no key value is printed
+cat > "$T/ccauth" <<EOF
+#!/bin/sh
+echo called >> "$T/ccauth.log"
+[ -z "\$FAKE_AUTH_FAIL" ] || exit 1
+printf '{"Credentials":{"Version":1,"AccessKeyId":"%s","SecretAccessKey":"ent-secret-value","SessionToken":"ent-token-value","Expiration":"$EXPIRES"}}' "\${FAKE_KEYID:-ASIAENTKEY}"
+EOF
+chmod +x "$T/ccauth"
+entrun() { QH_CC_AUTH_CMD=$T/ccauth ccrun "$@"; }
+fresh; rm -rf "$S4"; : > "$T/aws.log"; : > "$T/ccauth.log"
+entrun run --plan; rc=$?
+[ "$rc" = 0 ] && grep -q 'cc-auth: enterprise' "$T/out" && ! grep -q 'QH_BEDROCK_ROLE\|AWS profile' "$T/out" && [ ! -s "$T/ccauth.log" ] || fail "enterprise plan: rc $rc; $(tail -3 "$T/out")"
+entrun run --cc-auth nope --plan; [ $? = 64 ] || fail "an unknown --cc-auth must exit 64"
+entrun run --cc-auth bedrock-role --plan; [ $? = 0 ] && grep -q 'cc-auth: bedrock-role' "$T/out" && grep -q 'QH_BEDROCK_ROLE not set' "$T/out" || fail "bedrock-role plan: $(tail -3 "$T/out")"
+FAKE_KEYID=AKIALONGLIVED entrun run --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q 'could not get the enterprise keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "enterprise long-lived key: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+FAKE_AUTH_FAIL=1 entrun run --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q 'could not get the enterprise keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "failing helper: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+QH_CC_AUTH_CMD=$T/no-such-helper ccrun run --foreground; rc=$?
+[ "$rc" = 1 ] && grep -q 'could not get the enterprise keys' "$T/out" && [ "$(nruns)" = 0 ] || fail "missing helper: rc $rc, $(nruns) runs; $(tail -2 "$T/out")"
+: > "$T/aws.log"; : > "$T/ccauth.log"; : > "$CALLS.tmp"
+FAKE_CREDITS=0.4 entrun run --foreground; rc=$?
+[ "$rc" = 0 ] && [ "$(nruns)" = 2 ] && [ "$(grep -c ' keys=yes' "$CALLS")" = 2 ] && [ "$(wc -l < "$T/ccauth.log")" = 1 ] && [ ! -s "$T/aws.log" ] || fail "enterprise paid: rc $rc, $(nruns) runs; $(tail -3 "$T/out")"
+[ -z "$(ls -A "$T/keys")" ] || fail "the enterprise key file was left in $T/keys"
+grep -q 'ent-secret-value\|ent-token-value' "$T/out" "$CALLS" && fail "an enterprise key value was printed or logged"
 ok
 
 echo "ALL PASS ($pass groups)"
