@@ -94,7 +94,8 @@ export class ArmPoseCloudStack extends cdk.Stack {
       userData,
       requireImdsv2: true,
       httpPutResponseHopLimit: 1,
-      associatePublicIpAddress: false,
+      // No associatePublicIpAddress: false here. It makes CDK emit LaunchTemplate NetworkInterfaces, and EC2 refuses those
+      // together with the instance-level SubnetId. The isolated subnet (MapPublicIpOnLaunch false) already gives no public IP.
       instanceInitiatedShutdownBehavior: ec2.InstanceInitiatedShutdownBehavior.TERMINATE,
       blockDevices: [{ deviceName: "/dev/xvda", volume: ec2.BlockDeviceVolume.ebs(10, { encrypted: true, volumeType: ec2.EbsDeviceVolumeType.GP3, deleteOnTermination: true }) }],
     });

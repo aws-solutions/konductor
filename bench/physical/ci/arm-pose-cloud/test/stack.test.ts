@@ -44,9 +44,21 @@ test("the instance group allows egress only to the endpoint group and the S3 pre
 test("no internet path: no gateway, no NAT, no public IP, no public subnet", () => {
   for (const type of ["AWS::EC2::InternetGateway", "AWS::EC2::NatGateway", "AWS::EC2::EIP", "AWS::EC2::KeyPair"]) template.resourceCountIs(type, 0);
   template.allResourcesProperties("AWS::EC2::Subnet", { MapPublicIpOnLaunch: false });
-  template.hasResourceProperties("AWS::EC2::LaunchTemplate", {
-    LaunchTemplateData: Match.objectLike({ NetworkInterfaces: Match.arrayWith([Match.objectLike({ AssociatePublicIpAddress: false })]) }),
-  });
+  expect(json).not.toContain('"AssociatePublicIpAddress":true');
+});
+
+test("instance sets a subnet id, so neither it nor its launch template may carry NetworkInterfaces", () => {
+  const instances = Object.values(template.findResources("AWS::EC2::Instance")) as any[];
+  expect(instances).toHaveLength(1);
+  expect(instances[0].Properties.SubnetId).toBeDefined();
+  expect(instances[0].Properties.NetworkInterfaces).toBeUndefined();
+  for (const lt of Object.values(template.findResources("AWS::EC2::LaunchTemplate")) as any[]) {
+    expect(lt.Properties.LaunchTemplateData.NetworkInterfaces).toBeUndefined();
+    expect(lt.Properties.LaunchTemplateData.SecurityGroupIds).toBeDefined();
+  }
+  const subnets = Object.values(template.findResources("AWS::EC2::Subnet")) as any[];
+  expect(subnets.length).toBeGreaterThan(0);
+  for (const s of subnets) expect(s.Properties.MapPublicIpOnLaunch).toBe(false);
 });
 
 test("IMDSv2 required with hop limit 1, no key pair, terminate on shutdown, c6a.large, encrypted gp3 root", () => {

@@ -20,6 +20,7 @@ case "$args" in
   *"describe-stacks --stack-name ArmPoseCloud"*)
     [ -f "$STUB_DIR/up" ] || exit 255
     case "$args" in *LogGroupName*) echo grp ;; *InstanceId*) echo i-1 ;; esac ;;
+  *"ssm get-parameter"*) [ -n "\${STUB_BOOTVER:-}" ] && echo "$STUB_BOOTVER" || exit 255 ;;
   *describe-prefix-lists*) echo pl-123 ;;
   *filter-log-events*) echo 1 ;;
   *describe-instances*) echo terminated ;;
@@ -35,6 +36,7 @@ case "$1" in
   bootstrap) ;;
 esac
 `;
+
 
 function fingerprint(pose: number) {
   return { format: 1, host: { python: "3.12.15", wheels: { mujoco: "3.13.0" }, machine: "x86_64", cpu: "x", system: "s" },
@@ -101,6 +103,20 @@ test("missing bootstrap asks first and a no stops without deploying", () => {
   expect(r.stdout).toMatch(/DIFF: case free-moves: DIFFERS/);
   expect(r.status).toBe(1);
   expect(calls).toMatch(/cdk destroy/);
+});
+
+test("an old bootstrap prints the notice with the exact command once and a no does not bootstrap", () => {
+  const { r, calls } = run("oldboot", { STUB_BOOTVER: "20" }, "n\n");
+  const out = r.stdout + r.stderr;
+  expect(out.split("cdk bootstrap aws://145494715079/us-east-2").length - 1).toBe(1);
+  expect(out).toContain("[y/N]");
+  expect(calls).not.toContain("cdk bootstrap");
+  expect(calls).toContain("cdk deploy");
+});
+
+test("a current bootstrap prints no notice", () => {
+  const { r } = run("newboot", { STUB_BOOTVER: "30" }, "n\n");
+  expect(r.stdout + r.stderr).not.toContain("older than 21");
 });
 
 test("--keep style failure: a failed deploy still destroys", () => {

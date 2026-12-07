@@ -92,6 +92,23 @@ if ! aws_ cloudformation describe-stacks --stack-name CDKToolkit >/dev/null 2>&1
   read -r yn || yn=n
   [ "$yn" = y ] || [ "$yn" = Y ] || die "bootstrap declined"
   "${CDK[@]}" bootstrap "aws://$ACCOUNT/$REGION" "${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"}"
+else
+  # Present but maybe old: this stack's assets need bootstrap version 21 or newer. Ask once; never bootstrap unasked.
+  ver=$(aws_ ssm get-parameter --name /cdk-bootstrap/hnb659fds/version --query Parameter.Value --output text 2>/dev/null || echo "")
+  case "$ver" in
+    ''|*[!0-9]*) ;;
+    *) if [ "$ver" -lt 21 ]; then
+         echo "NOTICE: the CDK bootstrap stack in $REGION is version $ver, older than 21. To update it (adds or updates the bootstrap roles and bucket):"
+         echo "  cdk bootstrap aws://$ACCOUNT/$REGION"
+         printf "Run it now? [y/N] "
+         read -r yn || yn=n
+         if [ "$yn" = y ] || [ "$yn" = Y ]; then
+           "${CDK[@]}" bootstrap "aws://$ACCOUNT/$REGION" "${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"}"
+         else
+           echo "continuing without updating bootstrap"
+         fi
+       fi ;;
+  esac
 fi
 
 # 3. Deploy the one stack, pinned to the account and region.
