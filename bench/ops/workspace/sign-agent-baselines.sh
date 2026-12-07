@@ -12,28 +12,72 @@
 # Afterwards commit the copied baseline.json files and bench/cap/baseline-signoffs.json from a branch checkout.
 # Overrides (env): SIGN_CHECKOUT (default $KONDUCTOR_WS/worktrees/kp-blocks), BASELINES (default
 # /var/tmp/konductor-debt/KP/baselines-v2), AUTHOR_WORK (default /var/tmp/konductor-debt/KP/author/work), BENCH_JS (test).
+#
+# --kind skill (default agent): UNIT is a skill name with a reviewed draft folder in SKILL_DRAFTS (default
+# /var/tmp/konductor-skill-review-michael9/reviewed: skill folders plus MANIFEST.json). Per skill, in order:
+#   1. bench.js cap baseline-sign --from <staged folder> --skill U --by NAME --yes   (pins the draft's bytes)
+#   2. bench.js cap baseline-freeze --from <staged folder> --skill U                 (copies it into bench/baselines/)
+# The staged folder holds only that skill and its MANIFEST.json entries, so another skill's stale draft cannot fail
+# the verifier. The skill text must match <CHECKOUT>/skills (the verifier checks it). Afterwards commit
+# bench/baselines/<skill>/, bench/baselines/MANIFEST.json and bench/cap/baseline-signoffs.json from a branch checkout.
 set -u -o pipefail
 
-usage() { echo "usage: bash $0 --by NAME UNIT [UNIT...]" >&2; exit 64; }
+usage() { echo "usage: bash $0 [--kind agent|skill] --by NAME UNIT [UNIT...]" >&2; exit 64; }
 
 BY=
+KIND=agent
 UNITS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --by) [ $# -ge 2 ] || usage; BY=$2; shift 2 ;;
-    -h|--help) sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --kind) [ $# -ge 2 ] || usage; KIND=$2; shift 2 ;;
+    -h|--help) sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) usage ;;
     *) UNITS+=("$1"); shift ;;
   esac
 done
 [ -n "$BY" ] && [ "${#UNITS[@]}" -gt 0 ] || usage
+case "$KIND" in agent|skill) ;; *) usage ;; esac
 
 : "${KONDUCTOR_WS:=}"
 CHECKOUT=${SIGN_CHECKOUT:-$KONDUCTOR_WS/worktrees/kp-blocks}
 BASELINES=${BASELINES:-/var/tmp/konductor-debt/KP/baselines-v2}
 AUTHOR_WORK=${AUTHOR_WORK:-/var/tmp/konductor-debt/KP/author/work}
+SKILL_DRAFTS=${SKILL_DRAFTS:-/var/tmp/konductor-skill-review-michael9/reviewed}
 BENCH_JS=${BENCH_JS:-$CHECKOUT/bench/runner/bench.js}
 [ -f "$BENCH_JS" ] || { echo "STOP: no bench.js at $BENCH_JS (set SIGN_CHECKOUT or KONDUCTOR_WS)"; exit 1; }
+
+# Skill mode: copy skill $1 and its manifest entries into the staged folder $2 (prints nothing; non-zero on failure).
+stage_skill() {
+  rm -rf "$2" && mkdir -p "$2" && cp -r "$SKILL_DRAFTS/$1" "$2/$1" || return 1
+  node -e '
+    const fs = require("fs"), path = require("path");
+    const [src, dst, skill] = process.argv.slice(1);
+    const m = JSON.parse(fs.readFileSync(path.join(src, "MANIFEST.json")));
+    const mine = (k) => k.split("/")[0] === skill;
+    const out = { ...m, files: Object.fromEntries(Object.entries(m.files).filter(([k]) => mine(k))) };
+    if (m.sources) out.sources = Object.fromEntries(Object.entries(m.sources).filter(([k]) => k === skill));
+    fs.writeFileSync(path.join(dst, "MANIFEST.json"), JSON.stringify(out, null, 2) + "\n");
+  ' "$SKILL_DRAFTS" "$2" "$1"
+}
+
+if [ "$KIND" = skill ]; then
+  for u in "${UNITS[@]}"; do
+    case "$u" in *[!a-z0-9-]*|-*|'') echo "STOP: not a skill name: $u"; exit 64 ;; esac
+    [ -f "$SKILL_DRAFTS/$u/rules.json" ] || { echo "STOP: no reviewed draft $SKILL_DRAFTS/$u/rules.json"; exit 1; }
+  done
+  STAGE=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/sign-skill.XXXX") || exit 1
+  trap 'rm -rf "$STAGE"' EXIT
+  for u in "${UNITS[@]}"; do
+    echo "== $u"
+    stage_skill "$u" "$STAGE/$u" || { echo "STOP: staging $u failed"; exit 1; }
+    node "$BENCH_JS" cap baseline-sign --from "$STAGE/$u" --skill "$u" --by "$BY" --yes --repo-root "$CHECKOUT" || { echo "STOP: sign-off of $u failed; later skills not signed"; exit 1; }
+    node "$BENCH_JS" cap baseline-freeze --from "$STAGE/$u" --skill "$u" --repo-root "$CHECKOUT" || { echo "STOP: freeze of $u failed; it is signed but not frozen"; exit 1; }
+  done
+  echo "done: ${UNITS[*]}"
+  echo "Next: commit bench/baselines/<skill>/, bench/baselines/MANIFEST.json and bench/cap/baseline-signoffs.json from a branch checkout."
+  exit 0
+fi
 
 for u in "${UNITS[@]}"; do
   case "$u" in *[!a-z0-9-]*|-*|'') echo "STOP: not an agent name: $u"; exit 64 ;; esac
