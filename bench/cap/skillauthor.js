@@ -182,14 +182,45 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false }) {
   return { status: dropped.length ? 'dropped' : 'written', plan, dropped, problems };
 }
 
+/** Throws unless `batch` is a batch of the source. */
+function assertBatch(source, batch) {
+  if (!Object.hasOwn(source.batches, batch)) throw new Error(`the source has no batch ${batch} (it has ${Object.keys(source.batches).join(', ')})`);
+}
+
+/**
+ * Moves the saved review reply of `batch` (all files `review-only.<batch>.*`) into steps/superseded, so the next call is
+ * made again; the old reply is kept, never deleted. For a batch whose tasks were fixed in the source after the review.
+ */
+function setReviewAside(workDir, source, batch) {
+  assertBatch(source, batch);
+  const steps = path.join(workDir, 'steps');
+  if (!fs.existsSync(steps)) return;
+  const old = fs.readdirSync(steps).filter((f) => f.startsWith(`review-only.${batch}.`));
+  if (old.length) fs.mkdirSync(path.join(steps, 'superseded'), { recursive: true });
+  for (const f of old) {
+    let to = path.join(steps, 'superseded', f);
+    for (let n = 2; fs.existsSync(to); n += 1) to = path.join(steps, 'superseded', `${n}.${f}`);
+    fs.renameSync(path.join(steps, f), to);
+  }
+}
+
+/** The calls a review-only run would make: the batches with no saved reply, plus `redo`. Free; touches nothing. */
+function reviewPlan({ sourceFile, paid, redo }) {
+  const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
+  if (redo) assertBatch(source, redo);
+  const batches = Object.keys(source.batches).filter((b) => b === redo || !fs.existsSync(path.join(paid.workDir, 'steps', `review-only.${b}.json`)));
+  return { calls: batches.length, batches };
+}
+
 /**
  * The second-family check of a hand-written source: one review call per batch by `reviewer`, which must not be the
  * writer's family; a task that fails the review or the format is dropped and recorded, with no fix. Writes the draft.
  * Returns { dropped, problems }.
  */
-function reviewDraft({ sourceFile, repo, out = DRAFTS_DIR, paid, reviewer: named }) {
+function reviewDraft({ sourceFile, repo, out = DRAFTS_DIR, paid, reviewer: named, redo }) {
   const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
   const reviewer = reviewerFor(source, named);
+  if (redo) setReviewAside(paid.workDir, source, redo);
   const { skill } = source;
   const skillMd = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
   const call = callerOf(paid, skill);
@@ -242,9 +273,10 @@ function cmdSkillAuthor(opts) {
     if (!sourceFile) throw new Error('--review-only needs --from-source FILE');
     const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
     const reviewer = reviewerFor(source, val(opts.reviewer));
-    const calls = Object.keys(source.batches).length;
-    if (opts['dry-run']) { console.log(`review-only ${skill}: ${calls} call(s) by ${reviewer}, worst ${calls * WORST_PER_CALL} counted credits`); return; }
-    const r = reviewDraft({ sourceFile, repo, out, paid, reviewer: val(opts.reviewer) });
+    const redo = val(opts.redo);
+    const { calls, batches } = reviewPlan({ sourceFile, paid, redo });
+    if (opts['dry-run']) { console.log(`review-only ${skill}: ${calls} call(s) by ${reviewer}, worst ${calls * WORST_PER_CALL} counted credits${calls ? `: ${batches.join(', ')}` : ''}`); return; }
+    const r = reviewDraft({ sourceFile, repo, out, paid, reviewer: val(opts.reviewer), redo });
     console.log(`reviewed ${skill}: ${r.dropped.length} task(s) dropped; verifier problems: ${r.problems.length}`);
     if (r.dropped.length || r.problems.length) process.exitCode = 2;
     return;
@@ -259,4 +291,4 @@ function cmdSkillAuthor(opts) {
   if (r.status === 'dropped' || r.problems.length) process.exitCode = 2;
 }
 
-module.exports = { BATCHES, REVIEW_FAMILIES, reviewerFor, planOf, readRules, readTasks, formatNotes, authorSkill, reviewDraft, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };
+module.exports = { BATCHES, REVIEW_FAMILIES, reviewerFor, planOf, readRules, readTasks, formatNotes, authorSkill, reviewDraft, reviewPlan, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };

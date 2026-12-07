@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { writeDraft, defaultSelection } = require('../../cap/skillsource.js');
-const { authorSkill, reviewDraft, planOf } = require('../../cap/skillauthor.js');
+const { authorSkill, reviewDraft, reviewPlan, planOf } = require('../../cap/skillauthor.js');
 const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
@@ -146,6 +146,21 @@ test('review-only checks a hand draft with one other family: 2 calls, a failed t
   const tasks = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-b.json'), 'utf8'));
   assert.equal(tasks.scenarios.length, 7);
   assert.match(tasks.model, /reviewed by deepseek-3\.2/);
+});
+
+test('review-only --redo BATCH makes one new call, sets the old reply aside, and the plan counts only the calls left', (t) => {
+  const r = rig(t);
+  const file = path.join(r.root, 'source.json');
+  write(file, JSON.stringify(source()));
+  withEnv({ FAKE_KP_LOG: r.log }, () => reviewDraft({ sourceFile: file, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(r.calls().length, 2);
+  assert.deepEqual(reviewPlan({ sourceFile: file, paid: r.paid }), { calls: 0, batches: [] }, 'both replies are on disk');
+  assert.deepEqual(reviewPlan({ sourceFile: file, paid: r.paid, redo: 'b' }), { calls: 1, batches: ['b'] });
+  withEnv({ FAKE_KP_LOG: r.log }, () => reviewDraft({ sourceFile: file, repo: r.repo, out: r.out, paid: r.paid, redo: 'b' }));
+  assert.equal(r.calls().length, 3, 'one new call');
+  const steps = path.join(r.paid.workDir, 'steps');
+  assert.ok(fs.readdirSync(path.join(steps, 'superseded')).some((f) => f.startsWith('review-only.b.')), 'the old reply is kept, not deleted');
+  assert.throws(() => reviewPlan({ sourceFile: file, paid: r.paid, redo: 'zz' }), /no batch zz/);
 });
 
 test('review-only keeps the source kept map: a task scoring a kept style rule is not dropped as a format fail', (t) => {
