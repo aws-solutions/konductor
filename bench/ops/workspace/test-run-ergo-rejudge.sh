@@ -25,6 +25,7 @@ fs.appendFileSync(process.env.CALLS, `${cmd} out=${opt('out')} judges=${opt('jud
 if (cmd === 'report') process.exit(0);
 const d = path.join(opt('run'), 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
 for (let i = 0; i < Number(process.env.FAKE_ROWS || 1); i++) fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), JSON.stringify({ kind: 'judge', unit: 'credits', judge: 'amazon-ergo', credits: Number(process.env.FAKE_CREDITS || 2) }) + '\n');
+if (process.env.FAKE_LUNA_LIVE) fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), JSON.stringify({ kind: 'judge', unit: 'credits', judge: 'gpt-5.6-luna', credits: 1, cached: false }) + '\n');
 if (process.env.FAKE_FAIL) process.exit(1);
 EOF
 printf '#!/bin/sh\nexit 0\n' > "$T/kiro"; chmod +x "$T/kiro"
@@ -36,7 +37,7 @@ fresh() {
     mkdir -p "$T/study/$rel/judge"; : > "$T/study/$rel.done"; echo x > "$T/study/$rel/result.json"; echo luna > "$T/study/$rel/judge/keep.txt"
   done
 }
-run() { STUDY=$T/study R=$T/R BENCH_JS=$T/bench.js KBIN=${KBIN_T:-$T/kiro} KBIN_PIN=$KSHA SEED_JS=$T/seed.js ERGO_CAP=${CAP_T:-} CALLS=$CALLS FAKE_CREDITS=${FAKE_T:-2} FAKE_ROWS=${ROWS_T:-1} FAKE_FAIL=${FAIL_T:-} bash "$SUT" "$@" > "$T/out" 2>&1; }
+run() { STUDY=$T/study R=$T/R BENCH_JS=$T/bench.js KBIN=${KBIN_T:-$T/kiro} KBIN_PIN=$KSHA SEED_JS=$T/seed.js ERGO_CAP=${CAP_T:-} CALLS=$CALLS FAKE_CREDITS=${FAKE_T:-2} FAKE_ROWS=${ROWS_T:-1} FAKE_FAIL=${FAIL_T:-} FAKE_LUNA_LIVE=${LUNA_LIVE_T:-} bash "$SUT" "$@" > "$T/out" 2>&1; }
 mkdir -p "$T/R/bench/suites"; echo '{"extraTasks":["tasks-a"]}' > "$T/R/bench/suites/pack.json"
 
 # 1. --plan: 3 runs, expected 9.6 credits (3.2 a run), high 17.7, low 2.82; no cap and no wrong sha; writes nothing
@@ -66,6 +67,9 @@ ok
 : > "$CALLS"; CAP_T=100 run --foreground || fail "rerun exit"
 [ ! -s "$CALLS" ] || fail "rerun called"
 run --plan; grep -q '3 judged, 0 to judge' "$T/out" || fail "plan after judging"
+ok
+# 3c. luna must come from the cache: a live luna call (the seeding missed) stops the job after that run
+fresh; CAP_T=100 LUNA_LIVE_T=1 run --foreground; grep -q 'luna was called live' "$T/out" && [ "$(grep -c '^judge ' "$CALLS")" = 1 ] || fail "live luna call not stopped"
 ok
 # 5. cap: before a call, settled spend plus the 11 reserve must fit the cap (2 credits a run here): cap 12 allows one run, cap 15 three
 fresh; CAP_T=12 run --foreground

@@ -105,6 +105,7 @@ for rel in $(study_runs); do
   real=$(settle "$rel" "$work")
   [ "$rc" = 0 ] || stop "judge exit $rc on $rel, settled at $real credits (see $OUT/judge.log); rerun to resume"
   mkdir -p "$(dirname "$dst")"; mv "$work" "$dst"; : > "$dst/.ergo-judged"
+  ! grep -h '"judge":"gpt-5.6-luna"' "$dst"/judge/*/credit-ledger.jsonl 2> /dev/null | grep -q '"cached":false' || stop "luna was called live on $rel (the seeded replies missed the cache), at credits no cap counts; nothing more started"
   node -e "process.exit($real > $RESERVE ? 1 : 0)" || stop "the call on $rel cost $real credits, more than its reserve $RESERVE; settled; nothing more started"
 done
 say "ergo rejudge done: $(study_runs | wc -l) runs, $(ergo_spent) credits settled"
