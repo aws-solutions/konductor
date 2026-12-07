@@ -101,6 +101,8 @@ main() {
     --rewrite "$rewrite" --from "$from" --out "$KP_BASELINE" --work "$KP_WORK/author" --ledger "$KP_WORK/author-ledger.jsonl"
     --kiro-bin "$KP_BIN" --repo-root "$KP_WT" --cap "$cap")
   [ -n "${KP_AUTH_DB:-}" ] && cmd+=(--auth-db "$KP_AUTH_DB")
+  # KP_KIRO_SHA: only a test sets it (the fake kiro-cli's sha256); unset, cap unit-author checks the lib.sh pin (D-312).
+  [ -n "${KP_KIRO_SHA:-}" ] && cmd+=(--kiro-sha "$KP_KIRO_SHA")
   if [ "$dry" = 1 ]; then
     "${cmd[@]}" --dry-run < /dev/null
     echo "dry run done; the paid command is: bash $KONDUCTOR_WS/scripts/run-pilot-v2-rewrite.sh${redo:+ --redo $redo}"

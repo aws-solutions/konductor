@@ -24,10 +24,11 @@ fail=0; ok() { printf 'PASS: %s\n' "$*"; }; bad() { printf 'FAIL: %s\n' "$*"; fa
 : > "$T/auth.sqlite3"
 printf '%s\n' "$REF" > "$T/pinned-commit"
 FAKE="$WT/bench/runner/test/fake-kp-kiro.js"
+FAKE_SHA=$(sha256sum "$SELF/../../runner/test/fake-kp-kiro.js" | cut -d" " -f1)   # the fake is the pin: paid calls refuse any other sha256 (D-312)
 V1="$T/v1/context-k-orchestrator-shared/baseline.json"
 V2="$T/baselines/context-k-orchestrator-shared/baseline.json"
 run() {  # run [args]: the wrapper with every path pointed at the scratch dir and the fake kiro-cli
-  env KP_PIN_FILE="$T/pinned-commit" KP_WT_NAME="$WT_NAME" KP_KIRO_BIN="$FAKE" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="$T/work" \
+  env KP_PIN_FILE="$T/pinned-commit" KP_WT_NAME="$WT_NAME" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="$T/work" \
     KP_BASELINES="$T/baselines" KP_LOG_ROOT="$T/logs" V2_LOCK="$T/v2.lock" KP_HEAVY_LOCK="$T/heavy.lock" V2_FROM="$V1" \
     FAKE_KP_LOG="$T/calls" BENCH_PAID_ENV_KEEP=FAKE_KP_LOG,FAKE_KP_FAIL,FAKE_KP_NOFIX "$@" > "$T/out" 2>&1
 }
@@ -39,7 +40,7 @@ run bash "$SELF/run-pilot-v2-rewrite.sh" --dry-run; rc=$?
 # A 15-task signed-off v1 on the fake: t14 fails review and its fix, so it is dropped, then the draft is frozen.
 author() { env FAKE_KP_LOG="$T/v1calls" FAKE_KP_FAIL=t14 FAKE_KP_NOFIX=t14 BENCH_PAID_ENV_KEEP=FAKE_KP_LOG,FAKE_KP_FAIL,FAKE_KP_NOFIX \
   node "$WT/bench/runner/bench.js" cap unit-author --kind context --unit k-orchestrator-shared --work "$T/v1work" --ledger "$T/v1ledger.jsonl" \
-  --cap 120 --out "$V1" --kiro-bin "$FAKE" --auth-db "$T/auth.sqlite3" --repo-root "$WT" "$@" > "$T/v1out" 2>&1; }
+  --cap 120 --out "$V1" --kiro-bin "$FAKE" --kiro-sha "$FAKE_SHA" --auth-db "$T/auth.sqlite3" --repo-root "$WT" "$@" > "$T/v1out" 2>&1; }
 mkdir -p "$(dirname "$V1")"
 author; author --sign-off "stub owner"
 [ -f "$V1" ] && ok "a 15-task signed-off v1 on the fake" || { bad "no v1"; cat "$T/v1out"; }
@@ -68,8 +69,8 @@ run bash "$SELF/run-pilot-v2-rewrite.sh"; rc=$?
 # --- the redo of one task (t09): one last try, no fix; here it fails, so t09 is dropped and v2 has 14 tasks ---
 DIR2=$(dirname "$V2")
 run env KP_REF="$REF" bash "$SELF/run-pilot-v2-rewrite.sh" --redo t09 --dry-run; rc=$?
-[ "$rc" = 0 ] && grep -q "^redo-t09 write   deepseek-3.2" "$T/out" && grep -q "dry run, no call made: at most 2 calls, worst case 30 credits at 15 per call; ledger spent 60; cap 120; fits under reserve-settle" "$T/out" \
-  && [ -f "$V2" ] && ok "--redo t09 --dry-run: 2 calls, worst 30, spent 60 of 120, v2 not moved" || { bad "redo dry rc $rc"; tail -n 12 "$T/out"; }
+[ "$rc" = 0 ] && grep -q "^redo-t09 write   deepseek-3.2" "$T/out" && grep -q "dry run, no call made: at most 2 calls, worst case 30 credits at 15 per call; ledger spent 2; cap 120; fits under reserve-settle" "$T/out" \
+  && [ -f "$V2" ] && ok "--redo t09 --dry-run: 2 calls, worst 30, spent 2 of 120 (the 4 fake calls settle at 0.5), v2 not moved" || { bad "redo dry rc $rc"; tail -n 12 "$T/out"; }
 run env KP_REF="$REF" FAKE_KP_FAIL=t09 bash "$SELF/run-pilot-v2-rewrite.sh" --redo t09; rc=$?
 [ "$rc" = 2 ] && [ -f "${V2%.json}.draft.json" ] && [ ! -f "$V2" ] && [ -f "$DIR2/baseline.before-redo-t09.json" ] && grep -q "t09 failed its last try and is dropped" "$T/out" \
   && ok "redo fails: t09 dropped, a 14-task draft, the old v2 kept aside" || { bad "redo rc $rc"; tail -n 15 "$T/out"; }
