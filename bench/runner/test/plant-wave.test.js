@@ -356,7 +356,7 @@ test('--harness cc|oc --plan: wave 1\'s 28 paired p1 tasks, 56 trials, the USD c
   const { cs } = planCs(t, { open: P1 });
   const cc = run(['1', '--harness', 'cc', '--plan'], { PLANT_CS: cs, PLANT_RID: 'plant-counted-r3' });
   assert.equal(cc.status, 0, cc.stderr);
-  assert.match(cc.stdout, /harness cc \(Claude Code 2\.1\.337\.1884\): 28 tasks x 2 arms x 1 replicate = 56 trials; cap USD 4\.2 \(USD 1 a trial\); expected about USD 3\.07/);
+  assert.match(cc.stdout, /harness cc \(Claude Code 2\.1\.337\.1887\): 28 tasks x 2 arms x 1 replicate = 56 trials; cap USD 4\.2 \(USD 1 a trial\); expected about USD 3\.07/);
   assert.match(cc.stdout, /release id plant-counted-r3 /);
   assert.match(cc.stdout, /free checks first: bash .*plant-wave\.sh 1 --harness cc --prepare-only$/m);
   assert.match(cc.stdout, /paid run \(owner\): bash .*quiet-host\.sh wave 1 --harness cc --budget-usd 4\.2$/m);
@@ -395,7 +395,7 @@ test('a paid --harness wave stops before any work on a binary that is not the pi
   const base = { PLANT_CS: cs, PLANT_CLAUDE: claude.f, PLANT_CLAUDE_SHA: claude.sha, PLANT_KBIN: claude.f, PLANT_VENV: '/no/such/python' };
   const wrong = run(['1', '--harness', 'cc'], { ...base, PLANT_CLAUDE_SHA: 'a'.repeat(64) });
   assert.equal(wrong.status, 1);
-  assert.match(wrong.stderr, /STOP: .*claude is not the pinned Claude Code 2\.1\.337\.1884 build \(sha256 a{64}\)/);
+  assert.match(wrong.stderr, /STOP: .*claude is not the pinned Claude Code 2\.1\.337\.1887 build \(sha256 a{64}\)/);
   // The agent never holds a key: the wave takes the gateway's address and token, and stops when it finds any AWS key in its environment.
   const gw = { BENCH_GATEWAY_URL: 'http://127.0.0.1:41234', BENCH_GATEWAY_TOKEN: 'ab'.repeat(24) };
   const keys = { AWS_ACCESS_KEY_ID: 'ASIAEXAMPLEEXAMPLE', AWS_SECRET_ACCESS_KEY: 'secret-value-for-test', AWS_SESSION_TOKEN: 'token-value-for-test' };

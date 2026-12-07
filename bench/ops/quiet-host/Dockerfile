@@ -42,8 +42,10 @@ RUN curl -fsSL -o /tmp/sc.tar.xz "https://github.com/koalaman/shellcheck/release
 # builds). Neither has a public pinned download for this build, so quiet-host.sh build puts the owner's two binaries in
 # the build context's harness/ folder and they are bind-mounted into this one step (not copied into a layer twice);
 # sha256sum -c stops the build on another build. They land root-owned, so a run cannot update them in place (D-305).
-# Claude Code 2.1.337.1884 replaced 2.1.330.1791 on 2026-12-06: the toolbox holds only that build now.
-ARG CLAUDE_VERSION=2.1.337.1884
+# Claude Code 2.1.337.1884 replaced 2.1.330.1791 on 2026-12-06: the toolbox holds only that build now. On 2026-12-07 the toolbox renamed the same
+# binary 2.1.337.1887 (same sha256), and 1884 is gone from it: the version is the toolbox folder's name, the sha256 is the pin (D-413).
+# This file is the one place of the pin: quiet-host.sh and run-ctx-test.sh read both ARGs from here; plant-wave.sh keeps a copy that plant-wave.test.js holds equal.
+ARG CLAUDE_VERSION=2.1.337.1887
 ARG CLAUDE_SHA256=e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282
 ARG OPENCODE_VERSION=1.19.5
 ARG OPENCODE_SHA256=7df4e4136301f16589b0f30bf91a61380fca5f8ef22dd36570f5ebe1d4ec802c

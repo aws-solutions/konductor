@@ -503,4 +503,12 @@ FAKE_CREDITS=0.4 entrun run --foreground; rc=$?
 [ "$rc" = 0 ] && grep -q 'RISK: --cc-host-sandbox' "$T/out" && grep -q 'helper' "$T/out" || fail "--cc-host-sandbox must print the risk line: rc $rc; $(head -3 "$T/out")"
 ok
 
+# 22. the pinned claude (version and sha256) is read from the quiet-host Dockerfile, the one place that holds it: with no CC_BIN or CC_PIN override the plan names that version and sha
+DF=$BENCH_REAL/ops/quiet-host/Dockerfile
+DF_VER=$(sed -n 's/^ARG CLAUDE_VERSION=//p' "$DF"); DF_SHA=$(sed -n 's/^ARG CLAUDE_SHA256=//p' "$DF")
+fresh; rm -rf "$S4"
+HOME=$T/fakehome R_T=$LREPO MAN_T=$T/manifest-cc.json QH_AWS=$T/aws KEYS_BASE=$T/keys run --cc-host-sandbox --plan
+grep -q "claude-code/$DF_VER/claude (sha256 ${DF_SHA:0:12})" "$T/out" || fail "the plan does not name the Dockerfile's claude $DF_VER: $(grep 'harness claude' "$T/out")"
+ok
+
 echo "ALL PASS ($pass groups)"

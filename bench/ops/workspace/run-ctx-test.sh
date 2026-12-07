@@ -113,8 +113,10 @@ KBIN_PIN=${KBIN_PIN:-$KIRO_PIN_SHA}
 # mints them from QH_BEDROCK_ROLE.
 HARNESS=$(node -p "require('$CTX_PLAN').harness || 'kiro'")
 case "$HARNESS" in kiro) UW=credits ;; claude) UW=USD ;; *) echo "plan $CTX_PLAN: unknown harness $HARNESS" >&2; exit 64 ;; esac
-CC_BIN=${CC_BIN:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
-CC_PIN=${CC_PIN:-e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282}
+# The pinned claude (version and sha256) is read from the quiet-host Dockerfile, the one place that holds it.
+QH_DOCKERFILE=$HERE/../quiet-host/Dockerfile
+CC_BIN=${CC_BIN:-$HOME/.toolbox/tools/claude-code/$(sed -n 's/^ARG CLAUDE_VERSION=//p' "$QH_DOCKERFILE")/claude}
+CC_PIN=${CC_PIN:-$(sed -n 's/^ARG CLAUDE_SHA256=//p' "$QH_DOCKERFILE")}
 AWS=${QH_AWS:-aws}
 # A Claude Code plan runs each bench call inside the quiet-host container (quiet-host.sh ctx): no host HOME, no auth helper, no key in the agent's reach
 # (D-413). Its mounts sit outside /tmp, /var/tmp and the homes (SR-12), so the call's paths are translated (ctx_in). --cc-host-sandbox keeps the host sandbox.

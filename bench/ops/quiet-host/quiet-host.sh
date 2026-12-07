@@ -28,7 +28,7 @@
 # native pinned kiro-cli binary (read-only). QH_RID the release id for a cut (default the name of QH_R; wave 4 adds
 # -w4). QH_DOCKER the docker command (tests). QH_UID the owner's uid (default id -u).
 # build: QH_CLAUDE and QH_OPENCODE the pinned Claude Code and opencode binaries the image installs (defaults: the toolbox
-# claude-code 2.1.337.1884 build and the mise opencode-ai 1.19.5 one; QH_CLAUDE_SHA / QH_OPENCODE_SHA are for tests).
+# claude-code build named by the Dockerfile's CLAUDE_VERSION and the mise opencode-ai 1.19.5 one; QH_CLAUDE_SHA / QH_OPENCODE_SHA are for tests).
 # A paid CC or OC wave: --cc-auth enterprise (default; env QH_CC_AUTH) takes the keys from this host's Claude Code auth helper
 # (QH_CC_AUTH_CMD overrides it, tests); --cc-auth bedrock-role needs QH_BEDROCK_ROLE, the ARN of a role the owner's profile
 # may assume, QH_AWS_PROFILE that profile (default: the aws default), QH_AWS the aws command (tests).
@@ -54,7 +54,7 @@ CMD=$1; shift
 CHECKOUT=${QH_CHECKOUT:-}; CS=${QH_CS:-}; NORMAL=${QH_NORMAL:-}; R=${QH_R:-$R_OLD}; KIRO=${QH_KIRO:-}; UID_=${QH_UID:-$(id -u)}
 # The release id a cut inside is signed with: the wave dir's own name (plant-counted-r2), not the r1 mount point (D-319).
 RID=${QH_RID:-$(basename "$R")}
-CLAUDE=${QH_CLAUDE:-$HOME/.toolbox/tools/claude-code/2.1.337.1884/claude}
+CLAUDE=${QH_CLAUDE:-$HOME/.toolbox/tools/claude-code/$(sed -n 's/^ARG CLAUDE_VERSION=//p' "$HERE/Dockerfile")/claude}
 OPENCODE=${QH_OPENCODE:-$HOME/.local/share/mise/installs/node/24.21.0/lib/node_modules/opencode-ai/bin/opencode.exe}
 CC_AUTH=${QH_CC_AUTH:-enterprise}; ROLE=${QH_BEDROCK_ROLE:-}; AWS=${QH_AWS:-aws}; BUILD_CTX=""; KEYS_DIR=""
 . "$HERE/../bedrock-gateway.sh"  # BEDROCK_POLICY, gateway_feed_cmd, gateway_start, gateway_stop

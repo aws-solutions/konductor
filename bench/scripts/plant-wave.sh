@@ -78,8 +78,8 @@ oc oc-plant-policy,oc-plant-allowall 3.4 1 0.0416'
 PAIRED_P1=$(printf 'plant-p1-overspeed.v%s,' 01 02 03 04 05 06 08 09 10 11 12 14 15 17 18 19 20 22 24 25 26 27 28 31 32 33 34 35)
 PAIRED_P1=${PAIRED_P1%,}
 # The pinned builds the quiet-host image installs (bench/ops/quiet-host/Dockerfile; plant-wave.test.js keeps them equal).
-# Claude Code moved from 2.1.330.1791 to 2.1.337.1884 on 2026-12-06: the toolbox holds only that build now.
-CLAUDE_VERSION=2.1.337.1884
+# Claude Code moved from 2.1.330.1791 to 2.1.337.1884 on 2026-12-06, and the toolbox renamed the same build (same sha256) 2.1.337.1887 on 2026-12-07.
+CLAUDE_VERSION=2.1.337.1887
 CLAUDE_SHA=e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282
 OPENCODE_VERSION=1.19.5
 OPENCODE_SHA=7df4e4136301f16589b0f30bf91a61380fca5f8ef22dd36570f5ebe1d4ec802c

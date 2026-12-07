@@ -60,7 +60,7 @@ The free test of the script runs with a stub docker and starts nothing: `bash be
 
 `plant-wave.sh 1 --harness cc|oc` runs wave 1's p1 set on Claude Code or OpenCode: the 28 variants wave 1 filled on both
 Kiro arms, both plant arms, wave 1's signed release, `--isolate unshare`, a USD cap (`--budget-usd`, default 4.2 for CC
-and 3.4 for OC) and USD 1 a trial. The image carries the two pinned binaries: `build` copies Claude Code 2.1.337.1884
+and 3.4 for OC) and USD 1 a trial. The image carries the two pinned binaries: `build` copies Claude Code 2.1.337.1887 (the Dockerfile's `CLAUDE_VERSION`, the one place of the pin)
 (`QH_CLAUDE`, default the toolbox build) and opencode 1.19.5 (`QH_OPENCODE`, default the mise build) into a temp build
 context, checks each against the Dockerfile's sha256, and builds from there. Rebuild after a pin moves.
 

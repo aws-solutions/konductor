@@ -340,6 +340,8 @@ grep -q 'gateway spend: USD 0.5' "$T/out" || fail "ctx should print the gateway'
 grep -q 'ASIA\|ent-secret-value\|ent-token-value' "$T/docker5.log" "$T/out" && fail "a key reached docker or the output"
 [ "$(shm_dirs)" = "$SHM0" ] || fail "a key dir was left in /dev/shm"
 rc=0; FAKE_RC=7 hc "${CTXA[@]}" -- true > "$T/out" 2>&1 || rc=$?; [ "$rc" = 7 ] || fail "ctx must exit with the command's status"
+qh print > "$T/print.out" 2>&1 || true
+grep -q "claude-code/$(sed -n 's/^ARG CLAUDE_VERSION=//p' "$HERE/Dockerfile")/claude" "$T/print.out" || fail "print should name the Dockerfile's claude version as the default QH_CLAUDE: $(cat "$T/print.out")"
 [ "$(bash "$HERE/quiet-host.sh" claude-path)" = "/opt/claude-code/$(sed -n 's/^ARG CLAUDE_VERSION=//p' "$HERE/Dockerfile")/claude" ] || fail "claude-path"
 echo "case 13 ok: ctx runs one command in a throwaway container with the gateway beside it, no host HOME, no key"
 echo "all quiet-host cases passed"
