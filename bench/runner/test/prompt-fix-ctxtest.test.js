@@ -9,7 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report } = require('../../ops/prompt-fixes/ctxtest.js');
 
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
 // cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
@@ -123,4 +123,29 @@ test('the s3-skill-refs-cc pilot: the same live arms on Claude Code, 6 runs pric
   assert.equal(cells(m).length, 6);
   assert.ok(m.cap <= 22 && m.runLimit <= 8);
   assert.ok(forecast(m).withFactor <= m.cap, 'the forecast fits the cap');
+});
+
+/** A live plan with an A/A cell (b2 repeats b) and a run in each of its cells, so the report has rows to label. */
+function liveReport(live) {
+  const runs = mkScratch('mate-ctx-label-');
+  for (const arm of ['a', 'b', 'b2']) {
+    const d = path.join(runs, 't', arm, 'r1', 'x');
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ credits: 10, hiddenTests: { passed: 9, total: 10 } }));
+  }
+  const m = { study: 's', live, base: { arm: 'a', vanilla: 'v' }, arms: liveArms, cells: [{ task: 't', arm: 'a', runs: 1, mean: 1 }, { task: 't', arm: 'b', runs: 1, mean: 1 }, { task: 't', arm: 'b2', runs: 1, mean: 1, aa: true }] };
+  return report(runs, mkScratch('mate-ctx-label-base-'), mkScratch('mate-ctx-label-r-'), m);
+}
+
+test('report, live plan: an A/A cell is named by its arm, with no pass 9 or v5q wording', () => {
+  const r = liveReport(true);
+  assert.match(r, /\| t \| b2 \| 1 \|/);
+  assert.doesNotMatch(r, /pass 9|v5q/);
+});
+
+test('report, pass 9 plan: the A/A cell keeps its "pass 9 A/A" label and the v5q baseline sentence', () => {
+  const r = liveReport(false);
+  assert.match(r, /\| t \| pass 9 A\/A \| 1 \|/);
+  assert.match(r, /t has no v5q baseline runs/);
+  assert.match(r, /the A\/A row is pass 9 run again/);
 });

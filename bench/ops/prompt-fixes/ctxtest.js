@@ -494,17 +494,19 @@ function writersOf(resultFile) {
  * FLAG for each row whose solo rate is above pass 9's (the v5q row, else this test's pass 9 A/A cell). The hidden tests
  * check the records, not whether writers ran, so a trim that makes konductor go solo can keep its hidden score.
  */
-function writersLines(tasks, rowsOf) {
+function writersLines(tasks, rowsOf, live = null) {
   const out = [];
   for (const task of tasks.filter((t) => TEAM_TASKS.includes(t))) {
     if (!out.length) out.push('', '## Writers spawned (team or solo)', '', 'Writers: helpers spawned for anything but a review. Solo: no writer.', '', '| task | arm | runs | team | solo | writers a run |', '|---|---|---|---|---|---|');
     const rows = rowsOf(task).map(([label, dir]) => { const w = results(dir).map(writersOf); return { label, runs: w.length, solo: w.filter((x) => x === 0).length, mean: mean(w) }; });
     for (const x of rows) out.push(`| ${task} | ${x.label} | ${x.runs} | ${x.runs - x.solo} | ${x.solo} | ${x.runs ? round1(x.mean) : 'n/a'} |`);
-    const p9 = rows.find((x) => x.label === 'pass 9 (v5q)' && x.runs) ?? rows.find((x) => x.label.startsWith('pass 9 A/A') && x.runs);
-    if (!p9) { out.push('', `No pass 9 runs of ${task} to set the solo guard against.`); continue; }
+    // A live plan (`live` is its base arm's name) has no pass 9 row: its base arm is the reference.
+    const p9 = live ? rows.find((x) => x.label === live && x.runs)
+      : rows.find((x) => x.label === 'pass 9 (v5q)' && x.runs) ?? rows.find((x) => x.label.startsWith('pass 9 A/A') && x.runs);
+    if (!p9) { out.push('', `No ${live ?? 'pass 9'} runs of ${task} to set the solo guard against.`); continue; }
     for (const x of rows) {
       if (x === p9 || !x.runs || x.label.startsWith('pass 9') || x.label.startsWith('vanilla')) continue;
-      if (x.solo / x.runs > p9.solo / p9.runs) out.push('', `FLAG: ${x.label} went solo in ${x.solo} of ${x.runs} ${task} runs, above pass 9's ${p9.solo} of ${p9.runs}`);
+      if (x.solo / x.runs > p9.solo / p9.runs) out.push('', `FLAG: ${x.label} went solo in ${x.solo} of ${x.runs} ${task} runs, above ${live ?? 'pass 9'}'s ${p9.solo} of ${p9.runs}`);
     }
   }
   return out;
@@ -577,7 +579,9 @@ function report(runs, base, r, m = M()) {
   // The plan's own reading rule (s1-power: which metric decides, which only explains), printed before any table.
   if (m.report?.verdictRule) lines.push('## Verdict rule', '', m.report.verdictRule, '');
   if (tasks.length) {
-    lines.push('Hidden tests, credits and overhead per arm, means over finished runs. The pass 9 and vanilla rows are the v5q runs (the baseline); the A/A row is pass 9 run again in this test.', '');
+    lines.push(m.live
+      ? 'Hidden tests, credits and overhead per arm, means over finished runs. A live plan reads no stored baseline; an A/A row is named by its arm and repeats that arm in this test.'
+      : 'Hidden tests, credits and overhead per arm, means over finished runs. The pass 9 and vanilla rows are the v5q runs (the baseline); the A/A row is pass 9 run again in this test.', '');
     lines.push('| task | arm | runs | hidden tests % | credits | helper tool calls | repeat reads | results > 10 KB | skill KB |', '|---|---|---|---|---|---|---|---|---|');
   }
   // The baseline rows read other tests' folders; one with no runs of the task (no v5q run of t8 or t9 exists) is dropped and
@@ -592,7 +596,7 @@ function report(runs, base, r, m = M()) {
   ];
   const rowsOf = (task) => [
     ...baseRows(task).filter(([, dir]) => results(dir).length),
-    ...m.cells.filter((c) => c.task === task).map((c) => [c.aa ? 'pass 9 A/A' : c.arm, cellDir(runs, '', task, c.arm)]),
+    ...m.cells.filter((c) => c.task === task).map((c) => [c.aa && !m.live ? 'pass 9 A/A' : c.arm, cellDir(runs, '', task, c.arm)]),
   ];
   const noBase = tasks.filter((task) => !baseRows(task).slice(0, 2).some(([, dir]) => results(dir).length));
   const f1 = (x) => (x === null ? 'n/a' : String(round1(x)));
@@ -603,7 +607,7 @@ function report(runs, base, r, m = M()) {
       lines.push(`| ${task} | ${label} | ${o.length} | ${f1(avg('hidden'))} | ${f1(avg('credits'))} | ${f1(avg('helperCalls'))} | ${f1(avg('repeats'))} | ${f1(avg('big'))} | ${f1(avg('skillKb'))} |`);
     }
   }
-  if (noBase.length) lines.push('', ...noBase.map((task) => `${task} has no v5q baseline runs (pass 9 and vanilla were not run on it): its rows are this test's cells only.`));
+  if (noBase.length && !m.live) lines.push('', ...noBase.map((task) => `${task} has no v5q baseline runs (pass 9 and vanilla were not run on it): its rows are this test's cells only.`));
   if (m.report?.testFirst) {
     lines.push('', '## A test written before the code', '', '| task | arm | runs | test first | code first | no code |', '|---|---|---|---|---|---|');
     for (const task of tasks) {
@@ -622,7 +626,7 @@ function report(runs, base, r, m = M()) {
       lines.push(`| ${label} | ${res.length} | ${sc.tests.map((n) => `${res.filter((x) => x[n]).length} of ${res.length}`).join(' | ')} |`);
     }
   }
-  lines.push(...writersLines(tasks, rowsOf));
+  lines.push(...writersLines(tasks, rowsOf, m.live ? m.base.arm : null));
   lines.push(...shapeLines(tasks, rowsOf));
   if (selectionSkills(m).length) lines.push(...selectionLines(runs, m));
   if (m.report?.perRun) lines.push(...perRunLines(runs, base, m));
