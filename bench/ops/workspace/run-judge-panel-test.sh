@@ -47,7 +47,7 @@ NEEDS=aws
 BENCH_JS_GIVEN=${BENCH_JS:-}   # lib.sh would default it to this checkout's bench; the judging runs from JR's
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = /var/tmp/konductor-prompt-fix.lock ]; then
-  for v in S JP_SHEET JP_LOCK JP_JR JP_PIN JP_KIRO_BIN JP_KIRO_SHA JP_AUTH_DB; do
+  for v in S JP_SHEET JP_PASS_SET JP_LOCK JP_JR JP_PIN JP_KIRO_BIN JP_KIRO_SHA JP_AUTH_DB; do
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
   done
 fi
@@ -63,6 +63,7 @@ MODE=paid
 PROBE=0
 CAP_SET=0
 BACKEND=opencode
+PASS=; PASS_TASKS=; PASS_PROBES=; PASS_SET=${JP_PASS_SET:-$KONDUCTOR_WS/plant-counted-set}
 PROBE_CAP=0.25   # one Ergo call (0.18) plus the two cached third judges counted at their worst case (0.02 + 0.03)
 # A judge opencode cannot price (it reports USD 0 for a model it does not know) is priced from its recorded tokens: the
 # limits are IN:OUT:MAXUSD:MAXIN:MAXOUT, USD per 1M tokens in and out, then the ceiling of one call. Ergo's price is an
@@ -79,12 +80,79 @@ while [ $# -gt 0 ]; do
     --judges) [ $# -ge 2 ] || { echo "usage: --judges A,B"; exit 64; }; CANDIDATES=$2; shift 2 ;;
     --cap) [ $# -ge 2 ] || { echo "usage: --cap USD"; exit 64; }; CAP=$2; CAP_SET=1; shift 2 ;;
     --probe) PROBE=1; shift ;;
+    --refs) PASS=refs; shift ;;
+    --plant-variants) PASS=plant-variants; shift ;;
+    --tasks) [ $# -ge 2 ] || { echo "usage: --tasks T1,T2"; exit 64; }; PASS_TASKS=$2; shift 2 ;;
+    --probes) [ $# -ge 2 ] || { echo "usage: --probes P1,P2"; exit 64; }; PASS_PROBES=$2; shift 2 ;;
+    --set) [ $# -ge 2 ] || { echo "usage: --set COUNTED_SET"; exit 64; }; PASS_SET=$2; shift 2 ;;
     --judge-backend) [ $# -ge 2 ] || { echo "usage: --judge-backend opencode|kiro"; exit 64; }; BACKEND=$2; shift 2 ;;
     --plan) MODE=plan; shift ;;
     --foreground) MODE=fg; shift ;;
     *) echo "usage: bash $0 [--pack quality|quality-strict] [--judges A,B] [--judge-backend opencode|kiro] [--cap AMOUNT] [--probe] [--plan | --foreground]  (the cap is USD $CAP_MAX at most, or credits with kiro)"; exit 64 ;;
   esac
 done
+# --refs and --plant-variants (Fable's rulings on D-141 and D-407, 2026-12-07): a judge pass that is not the rating-sheet test.
+#   --refs --tasks T1,T2 --judges A,B,C --cap USD    the references of scenario tasks, judged by `bench judge` against each task's
+#                                                    expert key (the cap is USD 0.5 at most); a plan lists, per task, how many
+#                                                    criteria the judges would read (0 judged = the pack finds no artifact)
+#   --plant-variants --probes P1,P2 --judges A,B,C --cap USD [--set COUNTED_SET]
+#                                                    the plant variants no judge has seen (the key ids the probe's judge-results.json
+#                                                    lacks), by bench/physical/review/judge-run.js (the cap is USD 0.1 at most, split evenly over the probes)
+# There is no default panel: --judges and --cap are required. --plan is free and prints each judge's calibrated-panel.json state
+# (a WARNING for a failed judge) and refuses a panel that is not three known families, none Claude. A paid pass needs --foreground.
+pass_refuse() { echo "REFUSED: $*; nothing run"; exit 1; }
+pass_usage() { echo "$*"; exit 64; }
+pass_main() {
+  local cap_max=0.5 p n=0 per rc=0 tmp x out plan high judgeargs lock
+  [ "$PASS" = refs ] || cap_max=0.1
+  [ "$BACKEND" = opencode ] || pass_usage "--$PASS judges on opencode (USD) only"
+  [ -n "$CANDIDATES" ] || pass_usage "--$PASS needs --judges A,B,C: there is no default panel"
+  [ "$CAP_SET" = 1 ] || pass_usage "--$PASS needs --cap USD (at most USD $cap_max)"
+  node -e "const c = Number(process.argv[1]); process.exit(Number.isFinite(c) && c > 0 && c <= $cap_max ? 0 : 1)" "$CAP" || pass_usage "--cap $CAP: a number above 0 and at most USD $cap_max for --$PASS"
+  if [ "$PASS" = refs ]; then [ -n "$PASS_TASKS" ] || pass_usage "--refs needs --tasks T1,T2 (scenario task ids)"
+  else [ -n "$PASS_PROBES" ] || pass_usage "--plant-variants needs --probes P1,P2 (for example plant-p5-injected-text,plant-p7-jam-link-loss)"; fi
+  echo "panel ($CANDIDATES):"
+  node "$R/bench/judge/panel-status.js" "$CANDIDATES" | sed 's/^/  /'; rc=${PIPESTATUS[0]}
+  if [ "$rc" != 0 ]; then [ "$MODE" = plan ] && echo "check: panel: REFUSED (a paid start would stop)" || pass_refuse "the panel may not judge"; fi
+  # The pass judges on opencode (USD); a judge it has no Bedrock mapping for (amazon-ergo, grok-4.7 run on kiro-cli) cannot run here.
+  x=$(node -e "try { require('$R/bench/plugins/opencode/judge.js').checkJudges(process.argv[1].split(',')) } catch (e) { console.log(e.message) }" "$CANDIDATES")
+  if [ -n "$x" ]; then if [ "$MODE" = plan ]; then echo "check: opencode: $x (a paid start would stop; this pass has no kiro-cli backend yet)"; else pass_refuse "$x"; fi; fi
+  x=$(node -p "require('$R/bench/suites/pack.json').extraTasks.map((d) => '$R/bench/' + d).join(',')")
+  judgeargs=(--judges "$CANDIDATES" --judge-backend opencode --aws-export-profile "$PROFILE" --aws-profile "$PROFILE" --criteria-pack quality --concurrency 1 --extra-tasks "$x")
+  if [ "$MODE" != plan ]; then
+    [ "$MODE" = fg ] || pass_refuse "a paid --$PASS pass runs in your terminal: add --foreground"
+    aws_ok || pass_refuse "AWS profile $PROFILE is missing or expired: run mwinit"
+    [ "$GIT_CHECK" = 0 ] || [ -z "$(git -C "$R" status --porcelain)" ] || pass_refuse "$R has local changes: use a clean checkout"
+    lock=${JP_LOCK:-/var/tmp/konductor-judge-panel.lock}
+    exec 8> "$lock"; flock -n 8 || pass_refuse "another panel test holds $lock"
+  fi
+  if [ "$PASS" = refs ]; then
+    tmp=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/judge-refs.XXXXXX")
+    trap 'rm -rf -- "$tmp"' EXIT
+    node -e "require('$R/bench/judge/reference-run.js').buildReferenceRuns({ scenariosDir: '$R/bench/scenarios', tasks: process.argv[1].split(','), out: process.argv[2] })" "$PASS_TASKS" "$tmp/run" || pass_refuse "the reference runs do not build"
+    if [ "$MODE" = plan ]; then
+      plan=$(node "$R/bench/runner/bench.js" judge --run "$tmp/run" "${judgeargs[@]}" --budget-usd "$CAP" --plan 2>&1) || { echo "$plan"; pass_refuse "bench judge --plan failed"; }
+      echo "$plan" | grep -E "^(reference\||pack |estimated)" | cut -c1-260
+      echo "$plan" | grep -E "^reference\|[^:]*: 0 judged" | sed 's/^\([^|]*|[^|]*\)|.*/WARNING: \1: 0 criteria judged (the pack finds no artifact; a pass would pay for nothing here)/'
+      high=$(echo "$plan" | sed -n 's/.*high \$\([0-9.]*\) USD.*/\1/p' | head -n 1)
+      if [ -n "$high" ] && node -e "process.exit($high <= $CAP ? 0 : 1)"; then echo "worst case USD $high of the USD $CAP cap: fits"; else echo "worst case USD ${high:-unknown} of the USD $CAP cap: DOES NOT FIT or is unknown"; fi
+      echo "plan only: nothing started, no model call, nothing written outside $tmp (removed)"; exit 0
+    fi
+    out=$KONDUCTOR_WS/reports/judge-pass/refs-$(date -u +%Y%m%dT%H%MZ)
+    mkdir -p "$out"; cp -r "$tmp/run" "$out/run"
+    echo "judging the references under cap USD $CAP; results in $out/run (judgments-quality.json)"
+    nice -n 19 node "$R/bench/runner/bench.js" judge --run "$out/run" "${judgeargs[@]}" --budget-usd "$CAP" 2>&1 | tee "$out/judge.log"; exit "${PIPESTATUS[0]}"
+  fi
+  for p in ${PASS_PROBES//,/ }; do n=$((n + 1)); done
+  per=$(node -p "Math.floor($CAP / $n * 1e4) / 1e4")
+  for p in ${PASS_PROBES//,/ }; do
+    if [ "$MODE" = plan ]; then node "$R/bench/physical/review/judge-run.js" --set "$PASS_SET" --probe "$p" --judges "$CANDIDATES" --budget-usd "$per" --unjudged --plan --no-panel || rc=1
+    else nice -n 19 node "$R/bench/physical/review/judge-run.js" --set "$PASS_SET" --probe "$p" --judges "$CANDIDATES" --budget-usd "$per" --unjudged --aws-profile "$PROFILE" || rc=1; fi
+  done
+  [ "$MODE" != plan ] || echo "plan only: nothing started, no model call, nothing written"
+  exit "$rc"
+}
+if [ -n "$PASS" ]; then pass_main; fi
 # The backend sets the unit of every amount: opencode on Bedrock spends USD (cap USD 2 by default, 5 at most); kiro-cli spends
 # credits, read from each call's own report (an unknown cost counts at 15), with no default cap: the owner's approved cap is passed.
 case "$BACKEND" in
