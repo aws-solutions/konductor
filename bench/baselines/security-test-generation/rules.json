@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "security-test-generation",
-  "skill_md_sha256": "f5b935eb57ab07f324bbd64df382a8cada64d1ade061f77fddf199870157be14",
+  "skill_md_sha256": "9db0108dbf52738267ee181350539e8471eaa37774b958e4927d3028aaa97dcd",
   "request_context": "A request to produce a security test plan for a software service, organized by security area and application layer, so a team can implement security tests.",
   "rules": [
     {
@@ -100,5 +100,18 @@
       "why": "",
       "scenario_hint": "Any request to generate a security test plan."
     }
-  ]
+  ],
+  "source": {
+    "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
+    "tree": "0178ae0c52b670a4c75940218fe898debb01760f",
+    "subject": {
+      "sha256": "2cd24dcad81cba959a9fc9b5e8f134a2711aafd8a33ed3847b580f7a5e8d3524",
+      "paths": [
+        "security-test-generation/SKILL.md",
+        "security-test-generation/references/output-generic.md",
+        "security-test-generation/references/output-kiro.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

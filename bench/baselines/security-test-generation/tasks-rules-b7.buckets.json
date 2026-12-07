@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "security-test-generation-rules-1": {
+    "security-test-generation-rules-b7-1": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r01"
@@ -91,7 +91,7 @@
         "rule_id": "security-test-generation-r06"
       }
     },
-    "security-test-generation-rules-2": {
+    "security-test-generation-rules-b7-2": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r09"
@@ -117,7 +117,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-3": {
+    "security-test-generation-rules-b7-3": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r02"
@@ -139,7 +139,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-4": {
+    "security-test-generation-rules-b7-4": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r08"
@@ -165,7 +165,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-5": {
+    "security-test-generation-rules-b7-5": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r09"
@@ -187,29 +187,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-6": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r05"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r08"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r04"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "security-test-generation-r11"
-      }
-    },
-    "security-test-generation-rules-7": {
+    "security-test-generation-rules-b7-7": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r07"
@@ -235,7 +213,7 @@
         "rule_id": "security-test-generation-r06"
       }
     },
-    "security-test-generation-rules-8": {
+    "security-test-generation-rules-b7-8": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r02"

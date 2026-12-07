@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "kiro-requirements-generation-rules-1": {
+    "kiro-requirements-generation-rules-c1-1": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r01"
@@ -91,7 +91,7 @@
         "rule_id": "kiro-requirements-generation-r12"
       }
     },
-    "kiro-requirements-generation-rules-2": {
+    "kiro-requirements-generation-rules-c1-2": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r02"
@@ -113,7 +113,7 @@
         "rule_id": "kiro-requirements-generation-r08"
       }
     },
-    "kiro-requirements-generation-rules-3": {
+    "kiro-requirements-generation-rules-c1-3": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r03"
@@ -135,7 +135,7 @@
         "rule_id": "kiro-requirements-generation-r08"
       }
     },
-    "kiro-requirements-generation-rules-4": {
+    "kiro-requirements-generation-rules-c1-4": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r06"
@@ -157,7 +157,7 @@
         "rule_id": "kiro-requirements-generation-r11"
       }
     },
-    "kiro-requirements-generation-rules-5": {
+    "kiro-requirements-generation-rules-c1-5": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r01"
@@ -179,7 +179,7 @@
         "rule_id": "kiro-requirements-generation-r08"
       }
     },
-    "kiro-requirements-generation-rules-6": {
+    "kiro-requirements-generation-rules-c1-6": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r02"
@@ -201,7 +201,7 @@
         "rule_id": "kiro-requirements-generation-r08"
       }
     },
-    "kiro-requirements-generation-rules-7": {
+    "kiro-requirements-generation-rules-c1-7": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r07"
@@ -223,7 +223,7 @@
         "rule_id": "kiro-requirements-generation-r08"
       }
     },
-    "kiro-requirements-generation-rules-8": {
+    "kiro-requirements-generation-rules-c1-8": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r06"

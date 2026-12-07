@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "pre-planning-analysis-rules-1": {
+    "pre-planning-analysis-rules-c5-1": {
       "1": {
         "bucket": "value",
         "rule_id": "pre-planning-analysis-r02"
@@ -95,7 +95,7 @@
         "rule_id": "pre-planning-analysis-r12"
       }
     },
-    "pre-planning-analysis-rules-2": {
+    "pre-planning-analysis-rules-c5-2": {
       "1": {
         "bucket": "value",
         "rule_id": "pre-planning-analysis-r03"
@@ -125,7 +125,7 @@
         "rule_id": "pre-planning-analysis-r12"
       }
     },
-    "pre-planning-analysis-rules-3": {
+    "pre-planning-analysis-rules-c5-3": {
       "1": {
         "bucket": "value",
         "rule_id": "pre-planning-analysis-r05"
@@ -151,7 +151,7 @@
         "rule_id": "pre-planning-analysis-r09"
       }
     },
-    "pre-planning-analysis-rules-4": {
+    "pre-planning-analysis-rules-c5-4": {
       "1": {
         "bucket": "value",
         "rule_id": "pre-planning-analysis-r06"
@@ -185,7 +185,7 @@
         "rule_id": "pre-planning-analysis-r12"
       }
     },
-    "pre-planning-analysis-rules-5": {
+    "pre-planning-analysis-rules-c5-5": {
       "1": {
         "bucket": "value",
         "rule_id": "pre-planning-analysis-r07"
@@ -215,7 +215,7 @@
         "rule_id": "pre-planning-analysis-r09"
       }
     },
-    "pre-planning-analysis-rules-6": {
+    "pre-planning-analysis-rules-c5-6": {
       "1": {
         "bucket": "value",
         "rule_id": "pre-planning-analysis-r04"
@@ -249,7 +249,7 @@
         "rule_id": "pre-planning-analysis-r12"
       }
     },
-    "pre-planning-analysis-rules-7": {
+    "pre-planning-analysis-rules-c5-7": {
       "1": {
         "bucket": "value",
         "rule_id": "pre-planning-analysis-r01"
@@ -279,7 +279,7 @@
         "rule_id": "pre-planning-analysis-r12"
       }
     },
-    "pre-planning-analysis-rules-8": {
+    "pre-planning-analysis-rules-c5-8": {
       "1": {
         "bucket": "value",
         "rule_id": "pre-planning-analysis-r10"

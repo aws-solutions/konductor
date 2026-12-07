@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "program-planning",
-  "skill_md_sha256": "cdbbf2ed3ab24192807b542d70ce58380595274e7bda03844dbfaf786e0444e0",
+  "skill_md_sha256": "04c844673b9c51bf8adf5cc47f7bf12882aae2f9d65972dbe081bd8f13cd82bf",
   "request_context": "A request to build a program plan for a new or existing multi-team initiative, covering schedule, milestones, dependencies, staffing and risks.",
   "rules": [
     {
@@ -100,5 +100,16 @@
       "why": "",
       "scenario_hint": "Any request to produce a program plan."
     }
-  ]
+  ],
+  "source": {
+    "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
+    "tree": "efbed72af32eca975e76420b67ad2440899fb956",
+    "subject": {
+      "sha256": "e1b1a006422dd8bf83f8034af102af560e7d324ca09318289fdec883d141ecda",
+      "paths": [
+        "program-planning/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-integrity",
+  "requests": [
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-load-0",
+      "prompt": "look at the diff on feature/transfer-funds: debitAccount and creditAccount are two separate UpdateItem calls. tell me every way this can corrupt balances (partial writes, lost updates, retries) with file:line and fixes",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-load-1",
+      "prompt": "Review this PR purely for data integrity failure modes: atomicity, missing condition expressions, non-idempotent retries, ordering races. Ignore style and security.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-load-2",
+      "prompt": "our SQS consumer in src/workers/applyCredit.ts retries on failure. is there any way the same credit gets applied twice? go through the write paths in the diff",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-load-3",
+      "prompt": "second pass on git diff main...HEAD - I only care about whether any write can be lost or half-applied. concurrent requests hit updateInventory a lot",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-load-4",
+      "prompt": "can you check if the error path in services/order.py deletes the reservation without rolling back the payment hold? also any put that should be a conditional update",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-none-10",
+      "prompt": "review the diff on feature/transfer-funds for security: anything logging account numbers, unvalidated pagination tokens, stack traces returned to callers",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-none-11",
+      "prompt": "Does this PR break existing API clients? It renames customer_id to customerId and adds a required header.",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-none-12",
+      "prompt": "write a TransactWriteItems implementation for transferring funds between two accounts with condition checks on balance",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-none-13",
+      "prompt": "general code review of my PR please, readability, naming, test quality, whatever you see",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-sel-none-14",
+      "prompt": "design a DynamoDB schema for a ledger with accounts and transactions, with access patterns by account and date",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

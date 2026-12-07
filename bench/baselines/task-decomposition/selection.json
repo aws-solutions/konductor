@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "task-decomposition",
+  "requests": [
+    {
+      "id": "task-decomposition-sel-load-0",
+      "prompt": "The HLD for the expense-reporting app is approved (docs/hld.md) and we have 11 user stories in docs/stories.md. I have 4 engineers. Break it down so each can work in parallel without stepping on each other.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "task-decomposition-sel-load-1",
+      "prompt": "break down the notifications feature into tasks for the team. email, SMS, push, the preferences UI and the template service are all in the design",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "task-decomposition-sel-load-2",
+      "prompt": "how should I split this project across three devs so they don't block each other? stories US-1..US-9 are attached, design has an API layer, a DynamoDB model and a React admin",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "task-decomposition-sel-load-3",
+      "prompt": "decompose the multi-tenant onboarding epic into independent feature tracks that map back to user stories, and tell me which shared interfaces have to be defined first",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "task-decomposition-sel-load-4",
+      "prompt": "we're about to start writing specs for each piece. first I need the work split into features owned by one engineer each. design + stories are in planning/",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "task-decomposition-sel-none-10",
+      "prompt": "generate tasks.md for the bulk-export feature from requirements.md and design.md in .kiro/specs/bulk-export",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "task-decomposition-sel-none-11",
+      "prompt": "Write requirements.md for the expense-reporting app in EARS format",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "task-decomposition-sel-none-12",
+      "prompt": "Plan sprint 14: 42 points of capacity, backlog ordered by priority is attached",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "task-decomposition-sel-none-13",
+      "prompt": "this 900-line process_order() in orders.py is a mess. decompose it into smaller functions without changing behavior",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "task-decomposition-sel-none-14",
+      "prompt": "Check progress on our feature plan: which tasks in tasks.md are done and which are blocked?",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

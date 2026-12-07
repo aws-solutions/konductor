@@ -3,12 +3,12 @@
   "skill": "security-test-generation",
   "batch": "rules-c3",
   "generated_at": "2026-11-10T09:23:58.813Z",
-  "model": "claude-sonnet-5-5",
-  "skills_version": "konductor-v1.2.0",
-  "rules_sha256": "24c02f333f5f1500961dc0352ba00e0101cd4188f051382111e12d856958d66e",
+  "model": "claude-sonnet-5-5; reviewed by amazon-ergo",
+  "skills_version": "konductor@1c7e0d1f",
+  "rules_sha256": "0971595f929f7fb64eb5262b4e6db17d0983f72576c56b279a0611daeb63ebb6",
   "scenarios": [
     {
-      "id": "security-test-generation-rules-1",
+      "id": "security-test-generation-rules-c3-1",
       "title": "Vet clinic booking API with three roles",
       "target_section": "Error Handling Principles",
       "prompt": "We're about to put a booking API for a chain of vet clinics into pilot. It's Python (FastAPI) on Postgres. Login returns a JWT that clients send in the Authorization header. There are three roles: receptionist, vet, and admin.\n\nEndpoints right now:\n- POST /auth/login\n- GET /appointments?clinic_id=&owner_name=\n- POST /appointments (owner name, pet name, notes, time slot)\n- GET /pets/{pet_id}/records (medical history, vets only)\n- PUT /pets/{pet_id}/records\n- GET /owners/{owner_id}\n- POST /admin/clinics and DELETE /admin/users/{user_id}\n\nOwners' phone numbers and addresses are stored, and vets write free-text notes. Nobody has written a threat model, and there's no API spec either. The code is the only truth. Can you put together a security test plan the QA person can work through? Each test should say what to do and what result we expect.",
@@ -22,7 +22,7 @@
       "why_skill_matters": "A small API with roles, per-clinic data and several inputs that reach the database. It makes authentication bypass, horizontal and vertical escalation, injection across every input, and ordered test cases matter. No design documents exist, so the missing-docs guard applies."
     },
     {
-      "id": "security-test-generation-rules-2",
+      "id": "security-test-generation-rules-c3-2",
       "title": "Pipeline-drafted plan for an e-book lending service",
       "target_section": "Unattended and Parallel Callers",
       "prompt": "Automated run 4411. No person is watching this and nobody can answer questions, so the output goes straight into the release review report.\n\nService: e-book lending for public libraries. Java Spring Boot behind an API Gateway, Cognito for patron sign-in, RDS Postgres for loans and holds, an S3 bucket for cover images and sample chapters, and an EC2 admin host reached over SSH. Terraform defines the security groups and the IAM roles. Patrons borrow and return titles, librarians manage the catalogue, and a system admin manages libraries.\n\nProduce the security test plan for this service for the release review. Use whatever the description and the stack imply. Cover this release's scope: loans, holds, catalogue management, cover image delivery, and the admin host.",
@@ -36,7 +36,7 @@
       "why_skill_matters": "An unattended caller with a clear scope but no one to ask. The assistant must not ask questions, must state assumptions, and should cover infrastructure and the OWASP categories. The self-review should be reported rather than put as a question. No design docs exist."
     },
     {
-      "id": "security-test-generation-rules-3",
+      "id": "security-test-generation-rules-c3-3",
       "title": "Payroll list endpoint with log lines in the handler",
       "target_section": "Quality Gate",
       "prompt": "Our payroll service is in Go. My teammate is going to write the tests for the employee list endpoint and wants to know what to test. Here is the handler. We have nothing written beyond this code, no design notes at all.\n\n```go\nfunc ListEmployees(w http.ResponseWriter, r *http.Request) {\n    user := auth.FromContext(r.Context())\n    dept := r.URL.Query().Get(\"dept\")\n    sortBy := r.URL.Query().Get(\"sort\")\n    q := \"SELECT id, name, ssn, salary FROM employees WHERE dept = '\" + dept +\n        \"' ORDER BY \" + sortBy\n    rows, err := db.Query(q)\n    if err != nil {\n        log.Printf(\"list failed q=%s user=%s auth=%s\", q, user.Email, r.Header.Get(\"Authorization\"))\n        http.Error(w, err.Error(), http.StatusInternalServerError)\n        return\n    }\n    defer rows.Close()\n    var out []Employee\n    for rows.Next() {\n        var e Employee\n        rows.Scan(&e.ID, &e.Name, &e.SSN, &e.Salary)\n        out = append(out, e)\n    }\n    json.NewEncoder(w).Encode(out)\n}\n```\n\nIt's behind a middleware that checks a bearer token. The sort and dept filters are what product keeps changing, so I want those tested well. Write up the test plan for this endpoint.",
@@ -50,7 +50,7 @@
       "why_skill_matters": "The user asks mainly about filter and sort. The handler also logs the Authorization header and returns err.Error(), and returns SSN. Those leak points are easy to overlook. The injection points are plain, and ordering and auth matter too. Missing docs trigger the guard."
     },
     {
-      "id": "security-test-generation-rules-4",
+      "id": "security-test-generation-rules-c3-4",
       "title": "Photo-sharing infrastructure in Terraform",
       "target_section": "Stage 5: Security Test Category Extraction",
       "prompt": "Devops wants security test cases for this stack before we go to prod. It's a photo-sharing app, and I don't have a threat model for it, just the Terraform and what I know.\n\n```hcl\nresource \"aws_s3_bucket\" \"photos\" {\n  bucket = \"snapshare-photos-prod\"\n  acl    = \"public-read\"\n}\n\nresource \"aws_security_group\" \"db\" {\n  name = \"snapshare-db\"\n  ingress {\n    from_port   = 5432\n    to_port     = 5432\n    protocol    = \"tcp\"\n    cidr_blocks = [\"0.0.0.0/0\"]\n  }\n}\n\nresource \"aws_iam_policy\" \"api_role\" {\n  name   = \"snapshare-api\"\n  policy = jsonencode({\n    Version = \"2012-10-17\"\n    Statement = [{\n      Effect   = \"Allow\"\n      Action   = \"s3:*\"\n      Resource = \"*\"\n    }]\n  })\n}\n```\n\nAlso, the API writes the full request body to CloudWatch for debugging, and uploads can include user captions with email addresses and sometimes phone numbers in them. The web app is a normal login-plus-feed site. Please write the plan so my team can check this thoroughly. I'd like to make sure we haven't missed anything.",
@@ -64,7 +64,7 @@
       "why_skill_matters": "A Terraform sample with three clear infra faults plus a logging habit that stores PII. The user wants completeness, so OWASP mapping and a self-review of gaps matter. No threat model, so the guard applies."
     },
     {
-      "id": "security-test-generation-rules-5",
+      "id": "security-test-generation-rules-c3-5",
       "title": "Express and Mongo community app, focus on login",
       "target_section": "Stage 4: Source Code Analysis",
       "prompt": "We run a neighbourhood marketplace app, Express with MongoDB. I need the test plan for authentication, mainly login and password reset, because that's what the auditors asked about. No design documents exist for it.\n\nRoutes as they are today:\n\n```js\napp.post('/login', async (req, res) => {\n  const u = await users.findOne({ email: req.body.email, password: hash(req.body.password) });\n  if (!u) return res.status(401).json({ error: 'bad login' });\n  res.json({ token: sign({ id: u._id, role: u.role }) });\n});\napp.post('/reset/request', ...)   // emails a link with a token, token valid 24h\napp.post('/reset/confirm', ...)   // token + new password\napp.get('/listings/search', async (req, res) => {\n  res.json(await listings.find(req.query).limit(50).toArray());\n});\napp.post('/listings/:id/comments', ...)  // stores req.body.text and req.body.author\napp.put('/profile', ...)                  // updates fields from req.body\n```\n\nTokens from /login go in a header on everything except search. I want the plan to be usable by a junior tester, so please make it clear what to run first and what comes after.",
@@ -78,7 +78,7 @@
       "why_skill_matters": "The user scopes the request to authentication, but the unauthenticated search route and the other writes make injection and access issues matter beyond login. The login also takes an object from the body, so operator payloads matter. Ordering is requested for a junior tester."
     },
     {
-      "id": "security-test-generation-rules-6",
+      "id": "security-test-generation-rules-c3-6",
       "title": "Nightly job drafting a plan for a school grades app",
       "target_section": "Unattended and Parallel Callers",
       "prompt": "This request is sent by a nightly cron job that posts whatever it gets back to our team wiki. Nobody is at the keyboard and there's no way to reply, so please don't wait on answers.\n\nService: school grades portal, Django with a Postgres database, session cookies for sign-in. Roles:\n- student: sees only their own grades and attendance\n- parent: sees the grades of their linked children only\n- teacher: enters and edits grades only for classes they teach\n- admin: creates accounts, runs the yearly grade export to CSV\n\nTeachers can attach comments to a grade, which the student and parent can read. Failed requests currently show the Django debug page in the staging environment, and we plan to copy the config to production. Nothing has been written down about threats, and there is no endpoint documentation.\n\nDraft the security test plan for this service.",
@@ -92,7 +92,7 @@
       "why_skill_matters": "An unattended caller with a role-based service and a debug page that may reach production. Makes no-questions behaviour, both escalation directions, error leakage, and a reported self-review matter. Missing docs trigger the guard."
     },
     {
-      "id": "security-test-generation-rules-7",
+      "id": "security-test-generation-rules-c3-7",
       "title": "Gym check-in backend handed to a contractor",
       "target_section": "Stage 7: Task List Generation",
       "prompt": "gym app backend, Rails + Postgres. members open the mobile app and show a QR code that rotates every 60 seconds, front desk scans it. the app keeps a refresh token on the phone for 30 days. staff use a web dashboard (sign in with email + password, can freeze memberships and refund payments). payments go through a third party, we only store the last 4 digits and a customer id.\n\nno threat model, nothing written down really.\n\nI'm hiring a contractor to run security testing on this next month and I want to hand them something concrete so they don't wander, and so nothing important is left out. they'll go in a sensible order. can you write that up? for each area give the actual test cases. also the rails logs currently print params for every request, not sure if that matters",
@@ -106,7 +106,7 @@
       "why_skill_matters": "A terse, informal request with concrete flows (rotating QR, long-lived refresh token, staff dashboard with refunds) and a passing mention of param logging. Authentication tests, ordered cases, log leakage and OWASP coverage matter. No design docs."
     },
     {
-      "id": "security-test-generation-rules-8",
+      "id": "security-test-generation-rules-c3-8",
       "title": "Multi-tenant invoicing SaaS pasted from a design chat",
       "target_section": "Stage 5: Security Test Category Extraction",
       "prompt": "Pasting our design chat from this morning, then I need a security test plan out of it.\n\n> Dana: every request carries a JWT with tenant_id and role (member / accountant / owner)\n> Lee: GET /invoices/{id} loads by id, then the service checks nothing else, the DB row has tenant_id though\n> Dana: /tenants/{id}/users lets owners invite and remove people\n> Lee: coupon lookup is GET /coupons?code= and it builds a LIKE query by hand, I know, I know\n> Priya: invoice PDFs live in an S3 bucket, we hand out presigned URLs good for 7 days\n> Priya: bucket policy was copied from a tutorial, nobody has re-read it\n> Dana: no threat model yet, we'll do one after launch\n\nWe launch in three weeks. Please produce the plan, and when you're done look it over and tell me whether anything important is still missing.",

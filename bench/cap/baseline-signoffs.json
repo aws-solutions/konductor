@@ -1,6 +1,12 @@
 {
   "format_version": 1,
   "signoffs": {
+    "adversarial-code-review-pass-integrity": {
+      "sha256": "ffb90a6df55d77d07b0954c53b3dde25189b27cae2e74cb2d2128c61b4ed63fd",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "../../../../../../../../../../tmp/sign-skill.yRUF/adversarial-code-review-pass-integrity"
+    },
     "adversarial-design-review": {
       "sha256": "0a48b99fb225ebec0858de6e02d15c614eaddee422de5dfdf4f5480ec365fe6c",
       "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
@@ -48,6 +54,36 @@
       "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
       "date": "2026-11-30",
       "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
+    },
+    "kiro-requirements-generation": {
+      "sha256": "9075009757771056957b754fa0bd1713108d47ba493a32aa39fa97a87d58739c",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "../../../../../../../../../../tmp/sign-skill.yRUF/kiro-requirements-generation"
+    },
+    "pre-planning-analysis": {
+      "sha256": "6e921f0a2092b85bc2abb572ba767b7a0c12d40bc0b32c6b0f09fd0defbb536f",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "../../../../../../../../../../tmp/sign-skill.yRUF/pre-planning-analysis"
+    },
+    "program-planning": {
+      "sha256": "914c5d983f85ae4eceb977bb18bbaa4a02cd736fd6ca97a461ffccb0e17f80ef",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "../../../../../../../../../../tmp/sign-skill.yRUF/program-planning"
+    },
+    "security-test-generation": {
+      "sha256": "e5fd5acd8279c2ab41daeb6403170777f8c2148ead27b897d78e555d7e28046e",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "../../../../../../../../../../tmp/sign-skill.yRUF/security-test-generation"
+    },
+    "task-decomposition": {
+      "sha256": "b222c49832e497ad13b6d44b396e2e75b0649127d13a768db209313ec238bc62",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "../../../../../../../../../../tmp/sign-skill.yRUF/task-decomposition"
     },
     "threat-modeling": {
       "sha256": "0156c88642eee478cf30fb6fe65f1620b8b3240ba995a7e40831edc0a688a450",

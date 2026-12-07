@@ -10,7 +10,8 @@
 #   3. bench.js cap unit-baselines --sign --kind agent --unit U --by NAME --yes
 #      (prints "sign-off recorded in ...baseline-signoffs.json: agent:U ...")
 # Afterwards commit the copied baseline.json files and bench/cap/baseline-signoffs.json from a branch checkout.
-# Overrides (env): SIGN_CHECKOUT (default $KONDUCTOR_WS/worktrees/kp-blocks), BASELINES (default
+# Overrides (env): SIGN_CHECKOUT (agent default $KONDUCTOR_WS/worktrees/kp-blocks; skill default the tree this script
+# is in), BASELINES (default
 # /var/tmp/konductor-debt/KP/baselines-v2), AUTHOR_WORK (default /var/tmp/konductor-debt/KP/author/work), BENCH_JS (test).
 #
 # --kind skill (default agent): UNIT is a skill name with a reviewed draft folder in SKILL_DRAFTS (default
@@ -31,7 +32,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --by) [ $# -ge 2 ] || usage; BY=$2; shift 2 ;;
     --kind) [ $# -ge 2 ] || usage; KIND=$2; shift 2 ;;
-    -h|--help) sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) usage ;;
     *) UNITS+=("$1"); shift ;;
   esac
@@ -40,7 +41,14 @@ done
 case "$KIND" in agent|skill) ;; *) usage ;; esac
 
 : "${KONDUCTOR_WS:=}"
-CHECKOUT=${SIGN_CHECKOUT:-$KONDUCTOR_WS/worktrees/kp-blocks}
+if [ "$KIND" = skill ]; then
+  # A skill sign-off writes bench/baselines and the sign-off file, so it defaults to the tree this script runs from
+  # (never to a worktree that may sit on an old commit, which lost a sign run on 2026-12-07).
+  DEFAULT_CHECKOUT=$(cd "$(dirname "$0")/../../.." && pwd)
+else
+  DEFAULT_CHECKOUT=$KONDUCTOR_WS/worktrees/kp-blocks
+fi
+CHECKOUT=${SIGN_CHECKOUT:-$DEFAULT_CHECKOUT}
 BASELINES=${BASELINES:-/var/tmp/konductor-debt/KP/baselines-v2}
 AUTHOR_WORK=${AUTHOR_WORK:-/var/tmp/konductor-debt/KP/author/work}
 SKILL_DRAFTS=${SKILL_DRAFTS:-/var/tmp/konductor-skill-review-michael9/reviewed}

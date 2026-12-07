@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "task-decomposition-rules-1": {
+    "task-decomposition-rules-b5-1": {
       "1": {
         "bucket": "value",
         "rule_id": "task-decomposition-r01"
@@ -91,7 +91,7 @@
         "rule_id": "task-decomposition-r10"
       }
     },
-    "task-decomposition-rules-2": {
+    "task-decomposition-rules-b5-2": {
       "1": {
         "bucket": "value",
         "rule_id": "task-decomposition-r03"
@@ -117,7 +117,7 @@
         "rule_id": "task-decomposition-r12"
       }
     },
-    "task-decomposition-rules-3": {
+    "task-decomposition-rules-b5-3": {
       "1": {
         "bucket": "value",
         "rule_id": "task-decomposition-r07"
@@ -147,7 +147,7 @@
         "rule_id": "task-decomposition-r10"
       }
     },
-    "task-decomposition-rules-4": {
+    "task-decomposition-rules-b5-4": {
       "1": {
         "bucket": "value",
         "rule_id": "task-decomposition-r08"
@@ -173,7 +173,7 @@
         "rule_id": "task-decomposition-r09"
       }
     },
-    "task-decomposition-rules-5": {
+    "task-decomposition-rules-b5-5": {
       "1": {
         "bucket": "value",
         "rule_id": "task-decomposition-r04"
@@ -199,7 +199,7 @@
         "rule_id": "task-decomposition-r09"
       }
     },
-    "task-decomposition-rules-6": {
+    "task-decomposition-rules-b5-6": {
       "1": {
         "bucket": "value",
         "rule_id": "task-decomposition-r07"
@@ -225,7 +225,7 @@
         "rule_id": "task-decomposition-r10"
       }
     },
-    "task-decomposition-rules-7": {
+    "task-decomposition-rules-b5-7": {
       "1": {
         "bucket": "value",
         "rule_id": "task-decomposition-r11"
@@ -255,7 +255,7 @@
         "rule_id": "task-decomposition-r12"
       }
     },
-    "task-decomposition-rules-8": {
+    "task-decomposition-rules-b5-8": {
       "1": {
         "bucket": "value",
         "rule_id": "task-decomposition-r08"

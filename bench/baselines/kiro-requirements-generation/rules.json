@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "kiro-requirements-generation",
-  "skill_md_sha256": "e341c301c8eb0367e5ae976387f50c855c17b559ddaa547d076fb3073a68015d",
+  "skill_md_sha256": "023e5352b065f45e61ff9217a802bf930fa4c70ab51a187ef56ce21be216da73",
   "request_context": "A request to turn approved user stories for one feature into a requirements document that a design and build team can work from, with testable acceptance criteria.",
   "rules": [
     {
@@ -100,5 +100,16 @@
       "why": "",
       "scenario_hint": "Any request to write requirements from user stories."
     }
-  ]
+  ],
+  "source": {
+    "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
+    "tree": "a85c146f7a221ad6a2ad4ecfe0b49bf215e169fb",
+    "subject": {
+      "sha256": "02d602f886fb83fdfee513350f05b471fada5009e87e97424e5eceea5836fa98",
+      "paths": [
+        "kiro-requirements-generation/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

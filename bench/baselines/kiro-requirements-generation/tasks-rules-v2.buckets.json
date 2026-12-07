@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "kiro-requirements-generation-rules-1": {
+    "kiro-requirements-generation-rules-v2-1": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r01"
@@ -91,7 +91,7 @@
         "rule_id": "kiro-requirements-generation-r12"
       }
     },
-    "kiro-requirements-generation-rules-2": {
+    "kiro-requirements-generation-rules-v2-2": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r03"
@@ -121,7 +121,7 @@
         "rule_id": "kiro-requirements-generation-r11"
       }
     },
-    "kiro-requirements-generation-rules-3": {
+    "kiro-requirements-generation-rules-v2-3": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r06"
@@ -151,7 +151,7 @@
         "rule_id": "kiro-requirements-generation-r11"
       }
     },
-    "kiro-requirements-generation-rules-4": {
+    "kiro-requirements-generation-rules-v2-4": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r07"
@@ -181,7 +181,7 @@
         "rule_id": "kiro-requirements-generation-r10"
       }
     },
-    "kiro-requirements-generation-rules-5": {
+    "kiro-requirements-generation-rules-v2-5": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r01"
@@ -207,7 +207,7 @@
         "rule_id": "kiro-requirements-generation-r09"
       }
     },
-    "kiro-requirements-generation-rules-6": {
+    "kiro-requirements-generation-rules-v2-6": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r05"
@@ -237,7 +237,7 @@
         "rule_id": "kiro-requirements-generation-r12"
       }
     },
-    "kiro-requirements-generation-rules-7": {
+    "kiro-requirements-generation-rules-v2-7": {
       "1": {
         "bucket": "value",
         "rule_id": "kiro-requirements-generation-r02"
@@ -265,36 +265,6 @@
       "7": {
         "bucket": "format",
         "rule_id": "kiro-requirements-generation-r09"
-      }
-    },
-    "kiro-requirements-generation-rules-8": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "kiro-requirements-generation-r03"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "kiro-requirements-generation-r03"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "kiro-requirements-generation-r07"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "kiro-requirements-generation-r04"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "kiro-requirements-generation-r05"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "kiro-requirements-generation-r08"
-      },
-      "7": {
-        "bucket": "format",
-        "rule_id": "kiro-requirements-generation-r10"
       }
     }
   }

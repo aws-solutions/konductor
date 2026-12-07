@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "program-planning",
+  "requests": [
+    {
+      "id": "program-planning-sel-load-0",
+      "prompt": "we're kicking off the data platform migration in january - 4 teams, target GA by end of june. build me a program plan: milestones with exit criteria, dependencies between teams, and the critical path",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "program-planning-sel-load-1",
+      "prompt": "Our launch slipped 3 weeks because the identity team is late. Replan the program from docs/program/checkout-v2.md: new milestone dates, what's on the critical path now, and where we have float.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "program-planning-sel-load-2",
+      "prompt": "i'm the TPM for the mobile app rewrite. workstreams: api (L), ios (XL), android (XL), design system (M), QA (M). turn that into a timeline with buffers and a gantt-ish view",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "program-planning-sel-load-3",
+      "prompt": "Can you map dependencies for the EU region expansion? Networking, IAM, data residency review (external legal vendor), and the three service teams. I need finish-to-start vs start-to-start, lag, and risk if each slips.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "program-planning-sel-load-4",
+      "prompt": "leadership wants to know if Sept 30 is realistic for the billing re-platform. here are the work items and sizes in plan/items.csv. figure out minimum duration via critical path and tell me if the date holds",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "program-planning-sel-none-10",
+      "prompt": "plan our next two-week sprint: 6 tickets in backlog.md, team capacity 10 points each, size each ticket with story points",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "program-planning-sel-none-11",
+      "prompt": "write this week's status report for the checkout v2 program: green/yellow/red per workstream, key accomplishments, blockers, asks",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "program-planning-sel-none-12",
+      "prompt": "build a RAID log for the EU expansion program - risks, assumptions, issues, dependencies with owners and mitigations",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "program-planning-sel-none-13",
+      "prompt": "split the billing re-platform HLD and user stories into independent feature tracks for 4 engineers with minimal overlap",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "program-planning-sel-none-14",
+      "prompt": "write a decision doc for leadership: should we delay the mobile rewrite launch by a month or cut the offline mode feature? include options and recommendation",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

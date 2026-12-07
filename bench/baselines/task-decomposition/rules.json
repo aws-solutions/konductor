@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "task-decomposition",
-  "skill_md_sha256": "a4977318d440962f755b4ccc56dedd6fe553a5fa111736d2eae3da9af2512bbd",
+  "skill_md_sha256": "81f2180776c9291a68db9ec29693ecde2c30f1371ba65ff046bbdfa7099bbf90",
   "request_context": "A request to split a project's user stories and high-level design into separate work streams that individual engineers can build largely independently.",
   "rules": [
     {
@@ -100,5 +100,16 @@
       "why": "",
       "scenario_hint": "Any request to split a project into engineer-sized features."
     }
-  ]
+  ],
+  "source": {
+    "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
+    "tree": "f46d3631f9b9292010becde93791e47021f2c829",
+    "subject": {
+      "sha256": "71b735274ba271065f6b5cd901e490b29c466834c089ae4a35b71e23dada7602",
+      "paths": [
+        "task-decomposition/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

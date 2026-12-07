@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "security-test-generation-rules-1": {
+    "security-test-generation-rules-c3-1": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r01"
@@ -87,7 +87,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-2": {
+    "security-test-generation-rules-c3-2": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r09"
@@ -109,7 +109,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-3": {
+    "security-test-generation-rules-c3-3": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r02"
@@ -131,7 +131,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-4": {
+    "security-test-generation-rules-c3-4": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r05"
@@ -153,7 +153,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-5": {
+    "security-test-generation-rules-c3-5": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r01"
@@ -175,7 +175,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-6": {
+    "security-test-generation-rules-c3-6": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r09"
@@ -197,7 +197,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-7": {
+    "security-test-generation-rules-c3-7": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r01"
@@ -219,7 +219,7 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-8": {
+    "security-test-generation-rules-c3-8": {
       "1": {
         "bucket": "value",
         "rule_id": "security-test-generation-r03"

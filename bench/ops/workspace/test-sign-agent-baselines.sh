@@ -69,4 +69,15 @@ grep -q 'baseline-freeze\|s-b' "$CALLS" && fail "ran past the sign error"
 : > "$CALLS"; runs --by Ana s-a s-nope && fail "missing skill draft accepted"
 CALLS=$CALLS BENCH_JS=$T/bench-skill.js SIGN_CHECKOUT=$T/co SKILL_DRAFTS=$T/drafts bash "$SUT" --kind other --by Ana s-a > "$T/out" 2>&1 && fail "bad kind accepted"
 [ ! -s "$CALLS" ] || fail "a call ran before a refusal (skill)"
-echo "ok: 5 cases"
+
+# 6. --kind skill with no SIGN_CHECKOUT writes into the tree the script runs from, not into $KONDUCTOR_WS/worktrees/kp-blocks
+mkdir -p "$T/tree/bench/ops/workspace" "$T/tree/bench/runner" "$T/decoy/worktrees/kp-blocks/bench/runner"
+cp "$SUT" "$T/tree/bench/ops/workspace/"
+cat > "$T/tree/bench/runner/bench.js" <<'EOF'
+const a = process.argv.slice(3);
+require('fs').appendFileSync(process.env.CALLS, `${a[0]} root=${a[a.indexOf('--repo-root') + 1]}\n`);
+EOF
+: > "$CALLS"; CALLS=$CALLS KONDUCTOR_WS=$T/decoy SKILL_DRAFTS=$T/drafts bash "$T/tree/bench/ops/workspace/sign-agent-baselines.sh" --kind skill --by Ana s-a > "$T/out" 2>&1 || fail "default-checkout run exit $?"
+printf 'baseline-sign root=%s\nbaseline-freeze root=%s\n' "$T/tree" "$T/tree" > "$T/want"
+cmp -s "$CALLS" "$T/want" || fail "skill mode did not default to the script's own tree"
+echo "ok: 6 cases"

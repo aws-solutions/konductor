@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "security-test-generation",
+  "requests": [
+    {
+      "id": "security-test-generation-sel-load-0",
+      "prompt": "we're prepping for an appsec review of our express API (src/routes). generate a security test plan covering auth, injection, authz, the works",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "security-test-generation-sel-load-1",
+      "prompt": "from threat-model.md and openapi.yaml, produce security test cases organized by domain and by frontend/backend/infra layer",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "security-test-generation-sel-load-2",
+      "prompt": "what security tests should we write for our serverless app: lambda handlers in lambda/, cognito auth, dynamo tables, s3 uploads",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "security-test-generation-sel-load-3",
+      "prompt": "need negative tests for IDOR on GET /users/:id and privilege escalation on the admin endpoints, plus whatever OWASP top 10 says we're missing",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "security-test-generation-sel-load-4",
+      "prompt": "kiro project. create the security testing task list so we can hit 'start task' on each security domain",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "security-test-generation-sel-none-10",
+      "prompt": "fix the SQL injection in src/routes/search.js that the scanner flagged",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "security-test-generation-sel-none-11",
+      "prompt": "build a STRIDE threat model for our new payments API",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "security-test-generation-sel-none-12",
+      "prompt": "review this IAM policy for least privilege, it has s3:* on *",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "security-test-generation-sel-none-13",
+      "prompt": "run npm audit and upgrade the vulnerable packages without breaking the build",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "security-test-generation-sel-none-14",
+      "prompt": "do an adversarial security review of my diff before I submit it",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

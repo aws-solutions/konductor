@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "program-planning-rules-1": {
+    "program-planning-rules-b4-1": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r08"
@@ -91,7 +91,7 @@
         "rule_id": "program-planning-r04"
       }
     },
-    "program-planning-rules-2": {
+    "program-planning-rules-b4-2": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r02"
@@ -117,7 +117,7 @@
         "rule_id": "program-planning-r01"
       }
     },
-    "program-planning-rules-3": {
+    "program-planning-rules-b4-3": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r05"
@@ -143,7 +143,7 @@
         "rule_id": "program-planning-r03"
       }
     },
-    "program-planning-rules-4": {
+    "program-planning-rules-b4-4": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r10"
@@ -169,7 +169,7 @@
         "rule_id": "program-planning-r11"
       }
     },
-    "program-planning-rules-5": {
+    "program-planning-rules-b4-5": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r03"
@@ -195,7 +195,7 @@
         "rule_id": "program-planning-r04"
       }
     },
-    "program-planning-rules-6": {
+    "program-planning-rules-b4-6": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r05"
@@ -221,7 +221,7 @@
         "rule_id": "program-planning-r03"
       }
     },
-    "program-planning-rules-7": {
+    "program-planning-rules-b4-7": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r05"
@@ -251,7 +251,7 @@
         "rule_id": "program-planning-r11"
       }
     },
-    "program-planning-rules-8": {
+    "program-planning-rules-b4-8": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r10"

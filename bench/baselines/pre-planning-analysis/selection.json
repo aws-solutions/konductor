@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "pre-planning-analysis",
+  "requests": [
+    {
+      "id": "pre-planning-analysis-sel-load-0",
+      "prompt": "we need to 'modernize the notifications thing' before re:Invent. I honestly don't know if that means rewriting it, adding SMS, or just fixing the flaky retries. figure out what this actually is and who should work on it before anyone starts coding",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "pre-planning-analysis-sel-load-1",
+      "prompt": "My manager said 'make onboarding better' for our SaaS. Could be product, could be eng, could be docs. Help me pin down what kind of work this is, what's in and out of scope, and which specialist should pick it up first.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "pre-planning-analysis-sel-load-2",
+      "prompt": "not sure where to even start: we want to 'add AI' to our support portal. is this a research spike, an architecture question, or a feature build? break down the ambiguity and recommend a sequence of who does what",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "pre-planning-analysis-sel-load-3",
+      "prompt": "Request from the VP: 'clean up the billing service and also add usage-based pricing'. That feels like two different things mashed together. Classify it, flag the risks, and bound the scope before we route it",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "pre-planning-analysis-sel-load-4",
+      "prompt": "i have a vague ask: 'look into why the data pipeline is slow and maybe redesign it'. before we burn a week, can you scope it, set exit criteria, and say which agents/roles should be involved in what order",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "pre-planning-analysis-sel-none-10",
+      "prompt": "Write a PRD for adding SMS notifications to the notifications service. Target users are field technicians.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "pre-planning-analysis-sel-none-11",
+      "prompt": "Our HLD for the billing rewrite is approved (docs/design/billing-hld.md). Split it into independent feature tracks for 4 engineers with minimal overlap.",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "pre-planning-analysis-sel-none-12",
+      "prompt": "ask me questions one at a time to gather requirements for offline mode before you draft anything",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "pre-planning-analysis-sel-none-13",
+      "prompt": "plan next sprint: we have 6 engineers, 42 points of capacity, here's the backlog in backlog.csv, prioritize and assign",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "pre-planning-analysis-sel-none-14",
+      "prompt": "rename the getUserById function to findUserById across the repo and update the tests",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

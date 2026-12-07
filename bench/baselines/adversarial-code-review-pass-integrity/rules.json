@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "adversarial-code-review-pass-integrity",
-  "skill_md_sha256": "352d74bf5964dee23eacf370dddfe96e67056f53923aad62f5244f4a7a873a8e",
+  "skill_md_sha256": "8ba2c9cfe6672eeb648d20773c9408842edf29982ed56d880ac6b2bb3bd0c9b8",
   "request_context": "A request to review a code diff for data integrity problems such as partial writes, lost updates, ordering races and unsafe retries before the change is merged.",
   "rules": [
     {
@@ -100,5 +100,16 @@
       "why": "Vague findings cannot be verified or acted on by the author.",
       "scenario_hint": "Any request to review a diff for data integrity problems."
     }
-  ]
+  ],
+  "source": {
+    "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
+    "tree": "677a184acd140aff707cea83e016513e23371a05",
+    "subject": {
+      "sha256": "417d521d6db98f27c4f824b46551a8a1d6d5989920b83920dddf4819d6a8fe37",
+      "paths": [
+        "adversarial-code-review-pass-integrity/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

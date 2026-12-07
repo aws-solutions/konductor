@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "program-planning-rules-1": {
+    "program-planning-rules-c3-1": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r08"
@@ -91,7 +91,7 @@
         "rule_id": "program-planning-r11"
       }
     },
-    "program-planning-rules-2": {
+    "program-planning-rules-c3-2": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r02"
@@ -117,7 +117,7 @@
         "rule_id": "program-planning-r10"
       }
     },
-    "program-planning-rules-3": {
+    "program-planning-rules-c3-3": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r03"
@@ -143,33 +143,7 @@
         "rule_id": "program-planning-r04"
       }
     },
-    "program-planning-rules-4": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "program-planning-r05"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "program-planning-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "program-planning-r07"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "program-planning-r09"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "program-planning-r04"
-      },
-      "6": {
-        "bucket": "value",
-        "rule_id": "program-planning-r03"
-      }
-    },
-    "program-planning-rules-5": {
+    "program-planning-rules-c3-5": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r01"
@@ -199,7 +173,7 @@
         "rule_id": "program-planning-r08"
       }
     },
-    "program-planning-rules-6": {
+    "program-planning-rules-c3-6": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r10"
@@ -225,7 +199,7 @@
         "rule_id": "program-planning-r04"
       }
     },
-    "program-planning-rules-7": {
+    "program-planning-rules-c3-7": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r03"
@@ -251,7 +225,7 @@
         "rule_id": "program-planning-r04"
       }
     },
-    "program-planning-rules-8": {
+    "program-planning-rules-c3-8": {
       "1": {
         "bucket": "value",
         "rule_id": "program-planning-r05"

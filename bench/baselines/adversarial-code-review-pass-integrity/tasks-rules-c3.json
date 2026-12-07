@@ -3,12 +3,12 @@
   "skill": "adversarial-code-review-pass-integrity",
   "batch": "rules-c3",
   "generated_at": "2026-11-10T09:25:02.558Z",
-  "model": "claude-sonnet-5-5",
-  "skills_version": "konductor-v1.2.0",
-  "rules_sha256": "30611f956736151c71889bc29f67a40f22e90477c5377c44b4d7a75b21ff0d75",
+  "model": "claude-sonnet-5-5; reviewed by amazon-ergo",
+  "skills_version": "konductor@1c7e0d1f",
+  "rules_sha256": "923e4fc47a54d4c268f909130f3cbfff220115ca942706ec65ad2f485729165d",
   "scenarios": [
     {
-      "id": "adversarial-code-review-pass-integrity-rules-1",
+      "id": "adversarial-code-review-pass-integrity-rules-c3-1",
       "title": "Gift card redemption shared by a family",
       "target_section": "What to look for",
       "prompt": "hey, can you sanity check this before I push it? we're adding gift card redemption to checkout. cards can be shared across a household so two people could easily be paying at the same time from different phones. no tests yet, I'll add them \"later\" lol\n\n```js\n// giftcards/redeem.js\nasync function redeem(cardId, amount) {\n  const { Item: card } = await ddb.get({ TableName: 'GiftCards', Key: { cardId } });\n  if (!card || card.balance < amount) throw new Error('insufficient_balance');\n  card.balance -= amount;\n  card.lastRedeemedAt = Date.now();\n  await ddb.put({ TableName: 'GiftCards', Item: card });\n  return card.balance;\n}\n\n// routes/checkout.js\nrouter.post('/checkout/giftcard', async (req, res) => {\n  const remaining = await redeem(req.body.cardId, req.body.amount);\n  res.json({ remaining });\n});\n```\n\nThe GiftCards table has a `version` number attribute that the admin tool bumps on every edit, if that matters.",
@@ -22,7 +22,7 @@
       "why_skill_matters": "A read-modify-write on a shared gift card record with a blind put, the user stating concurrent use, a version attribute available, and no tests. This makes the lost-update, the guard, and the missing-test rules matter, and the single-record write checks that the answer does not over-ask for a transaction."
     },
     {
-      "id": "adversarial-code-review-pass-integrity-rules-2",
+      "id": "adversarial-code-review-pass-integrity-rules-c3-2",
       "title": "SMS reminder sender with retries",
       "target_section": "Output format",
       "prompt": "Need a review of this Python worker for appointment reminders. Our SMS provider bills per message and does not dedupe anything. Timeouts from them are common, and sometimes the text actually went out even though we got a timeout.\n\n```python\ndef send_reminder(reminder_id):\n    r = db.reminders.get(reminder_id)\n    sent = False\n    for attempt in range(4):\n        try:\n            sms.send(to=r.phone, body=r.text)\n            sent = True\n            break\n        except TimeoutError:\n            time.sleep(2 ** attempt)\n    if sent:\n        db.reminders.update(reminder_id, status=\"sent\", sent_at=now())\n    else:\n        # give up, clean it out so the queue doesn't clog\n        db.reminders.delete(reminder_id)\n        log.warning(\"reminder %s dropped\", reminder_id)\n```\n\nThe status update on success is a normal single row update, nothing else is touched there.",
@@ -36,7 +36,7 @@
       "why_skill_matters": "The request contains retry around a non-repeatable send, a failure branch that deletes state, and an explicitly single-row update that tempts an over-eager transaction demand."
     },
     {
-      "id": "adversarial-code-review-pass-integrity-rules-3",
+      "id": "adversarial-code-review-pass-integrity-rules-c3-3",
       "title": "Ride dispatch event handlers",
       "target_section": "Usage",
       "prompt": "We're moving ride dispatch to events (SNS fanning into one standard SQS queue, consumers scaled to ~12 instances). Please review the handlers below. Product says RideRequested always happens first, then DriverAccepted, and a rider can cancel at any time.\n\n```ts\n// handlers/rideEvents.ts\nexport async function onDriverAccepted(e: DriverAccepted) {\n  await rides.update(e.rideId, { status: 'ASSIGNED', driverId: e.driverId });\n}\n\nexport async function onRideCancelled(e: RideCancelled) {\n  await rides.update(e.rideId, { status: 'CANCELLED', cancelledAt: e.at });\n}\n\nexport async function onRideRequested(e: RideRequested) {\n  await rides.put({ rideId: e.rideId, status: 'REQUESTED', riderId: e.riderId, version: 1 });\n}\n```\n\n`rides` is a thin wrapper over the table client. Each ride item already has a numeric `version` field that nobody increments yet, and the wrapper's `update` takes an optional `ifVersion` argument.",
@@ -50,7 +50,7 @@
       "why_skill_matters": "Three event handlers that depend on arrival order, blind status writes, and an unused version field with an ifVersion option available."
     },
     {
-      "id": "adversarial-code-review-pass-integrity-rules-4",
+      "id": "adversarial-code-review-pass-integrity-rules-c3-4",
       "title": "Project archive with test fixtures",
       "target_section": "Out of scope",
       "prompt": "PR review please, TypeScript. This adds `archiveProject` and a test for it. Context: we already have `db/tx.ts` which exports `runInTransaction(fn)` and the billing code uses it for everything multi-write.\n\n```ts\n// projects/archive.ts\nexport async function archiveProject(projectId: string, actor: string) {\n  await db.projects.update(projectId, { status: 'ARCHIVED' });\n  await db.auditLog.put({ id: uuid(), projectId, actor, action: 'ARCHIVE', at: Date.now() });\n  await db.memberships.deleteByProject(projectId);\n}\n```\n\n```ts\n// projects/archive.test.ts\nbeforeEach(async () => {\n  await db.projects.batchPut(range(50).map(i => ({ id: `p${i}`, status: 'ACTIVE' })));\n  await db.memberships.batchPut(fixtureMemberships);\n});\n\nafterEach(async () => {\n  await db.projects.deleteAll();\n  await db.memberships.deleteAll();\n  await db.auditLog.deleteAll();\n});\n\nit('archives a project and removes memberships', async () => {\n  await archiveProject('p7', 'user-1');\n  expect((await db.projects.get('p7')).status).toBe('ARCHIVED');\n  expect(await db.memberships.listByProject('p7')).toHaveLength(0);\n});\n```",
@@ -64,7 +64,7 @@
       "why_skill_matters": "A test file with heavy fixture seeding and teardown sits next to a production function that does three non-atomic writes, and a transaction helper exists in the repo. The test scaffolding tempts the reviewer to flag or to skip the whole file."
     },
     {
-      "id": "adversarial-code-review-pass-integrity-rules-5",
+      "id": "adversarial-code-review-pass-integrity-rules-c3-5",
       "title": "Account merge in a layered codebase",
       "target_section": "Codebase awareness",
       "prompt": "Hi, this is a review of PR #482 \"Account tidy-ups\" from a new hire on our TS backend. Description from the PR: \"Adds `touchLastLogin` for the session refresh and `mergeAccounts` for the support tool's duplicate-account merge. Used the db client directly since I couldn't find examples.\" For context, our data access normally goes through `AccountRepo` (src/repos/accountRepo.ts) and it exposes `withTransaction(fn)`, which `AccountRepo.closeAccount` uses. Nobody else calls `dynamo` directly outside the repo folder.\n\n```ts\n// src/services/accountMaintenance.ts\nimport { dynamo } from '../clients/dynamo';\n\nexport async function touchLastLogin(accountId: string) {\n  await dynamo.update({\n    TableName: 'Accounts',\n    Key: { accountId },\n    UpdateExpression: 'SET lastLoginAt = :now',\n    ExpressionAttributeValues: { ':now': Date.now() },\n  });\n}\n\nexport async function mergeAccounts(keepId: string, dropId: string) {\n  const drop = await dynamo.get({ TableName: 'Accounts', Key: { accountId: dropId } });\n  await dynamo.update({\n    TableName: 'Accounts',\n    Key: { accountId: keepId },\n    UpdateExpression: 'ADD loyaltyPoints :p',\n    ExpressionAttributeValues: { ':p': drop.Item.loyaltyPoints },\n  });\n  await dynamo.update({\n    TableName: 'Accounts',\n    Key: { accountId: dropId },\n    UpdateExpression: 'SET #s = :closed, loyaltyPoints = :zero',\n    ExpressionAttributeNames: { '#s': 'status' },\n    ExpressionAttributeValues: { ':closed': 'MERGED', ':zero': 0 },\n  });\n}\n```\n\nTests are in the next PR, per the author.",
@@ -78,7 +78,7 @@
       "why_skill_matters": "Contains a lone single-item update that must not be flagged, a multi-write merge that bypasses a repo with a transaction helper, and an easily overlooked line saying tests will come later."
     },
     {
-      "id": "adversarial-code-review-pass-integrity-rules-6",
+      "id": "adversarial-code-review-pass-integrity-rules-c3-6",
       "title": "Legacy customer import cleanup",
       "target_section": "Overview",
       "prompt": "Python + Postgres. This is a one-off-ish import job that copies rows from `legacy_customers` into `customers`, run nightly. I added the failure handling and a `requeue_failed` helper. Please review.\n\n```python\ndef import_batch(conn, batch_id):\n    cur = conn.cursor()\n    try:\n        cur.execute(\"INSERT INTO customers (id, email, balance) \"\n                    \"SELECT id, email, balance FROM legacy_customers WHERE batch_id=%s\", (batch_id,))\n        cur.execute(\"UPDATE import_batches SET state='done' WHERE id=%s\", (batch_id,))\n        conn.commit()\n    except Exception:\n        conn.rollback()\n        # clear out so tomorrow's run starts clean\n        cur.execute(\"DELETE FROM legacy_customers WHERE batch_id=%s\", (batch_id,))\n        cur.execute(\"UPDATE customers SET balance = 0 WHERE id IN \"\n                    \"(SELECT id FROM legacy_customers WHERE batch_id=%s)\", (batch_id,))\n        conn.commit()\n        raise\n\ndef requeue_failed(conn):\n    cur = conn.cursor()\n    cur.execute(\"UPDATE import_batches SET state='pending' WHERE state='failed'\")\n    conn.commit()\n```\n\ntests/conftest.py has a fixture that bulk-inserts 1000 fake legacy rows before each test and TRUNCATEs customers, legacy_customers and import_batches afterwards. The only test file so far is `test_parse_row.py`.",
@@ -92,7 +92,7 @@
       "why_skill_matters": "A failure branch that deletes source rows and zeroes balances, new write functions with no covering tests, and test fixtures with bulk seeding and truncation that should be left alone."
     },
     {
-      "id": "adversarial-code-review-pass-integrity-rules-7",
+      "id": "adversarial-code-review-pass-integrity-rules-c3-7",
       "title": "Wiki page save with a half-guard",
       "target_section": "Severity guidance",
       "prompt": "Quick one. Our internal wiki lets several people edit the same page, and last week two folks lost edits. I \"fixed\" it in this Go change and want a review. Pages have a `version` int column that the loader already returns to the editor.\n\n```go\nfunc (s *PageStore) Save(ctx context.Context, id string, body string) error {\n    res, err := s.db.ExecContext(ctx,\n        `UPDATE pages SET body = $1, updated_at = now()\n         WHERE id = $2 AND deleted_at IS NULL`, body, id)\n    if err != nil {\n        return err\n    }\n    n, _ := res.RowsAffected()\n    if n == 0 {\n        return ErrPageNotFound\n    }\n    return nil\n}\n```\n\nThe handler passes the editor's body straight to Save. I haven't added a test for Save since it's \"just an update\".",
@@ -106,7 +106,7 @@
       "why_skill_matters": "The change has a partial guard (deleted_at check) on a contested record, an unused version column, and no test. It makes the lost-update, stronger guard, and test-coverage rules matter."
     },
     {
-      "id": "adversarial-code-review-pass-integrity-rules-8",
+      "id": "adversarial-code-review-pass-integrity-rules-c3-8",
       "title": "Subscription charge route and payment webhooks",
       "target_section": "Codebase awareness",
       "prompt": "Reviewing a PR for our Express payments service. Background: `middleware/idempotency.js` stores the response keyed by the client's Idempotency-Key header and replays it on duplicates. `POST /orders` and `POST /refunds` both use it via `router.post('/orders', idempotency(), ...)`.\n\nNew in this PR:\n\n```js\n// routes/subscriptions.js\nrouter.post('/subscriptions/:id/charge', async (req, res) => {\n  const sub = await subs.get(req.params.id);\n  let charge;\n  for (let i = 0; i < 3; i++) {\n    try {\n      charge = await gateway.charges.create({ amount: sub.amount, customer: sub.customerId });\n      break;\n    } catch (err) {\n      if (err.status < 500) throw err;\n    }\n  }\n  await subs.update(sub.id, { lastChargeId: charge.id, status: 'PAID' });\n  res.json(charge);\n});\n\n// webhooks/payments.js\nexport async function onPaymentEvent(evt) {\n  if (evt.type === 'payment.authorized') {\n    await payments.update(evt.paymentId, { state: 'AUTHORIZED' });\n  } else if (evt.type === 'payment.captured') {\n    // authorized always arrives first\n    await payments.update(evt.paymentId, { state: 'CAPTURED', capturedAt: evt.at });\n  }\n}\n```\n\nThe gateway has been returning 502s now and then, sometimes after it already took the money.",

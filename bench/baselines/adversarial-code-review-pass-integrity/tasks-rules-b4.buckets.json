@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "adversarial-code-review-pass-integrity-rules-1": {
+    "adversarial-code-review-pass-integrity-rules-b4-1": {
       "1": {
         "bucket": "value",
         "rule_id": "adversarial-code-review-pass-integrity-r02"
@@ -87,7 +87,7 @@
         "rule_id": "adversarial-code-review-pass-integrity-r12"
       }
     },
-    "adversarial-code-review-pass-integrity-rules-2": {
+    "adversarial-code-review-pass-integrity-rules-b4-2": {
       "1": {
         "bucket": "value",
         "rule_id": "adversarial-code-review-pass-integrity-r05"
@@ -109,7 +109,7 @@
         "rule_id": "adversarial-code-review-pass-integrity-r05"
       }
     },
-    "adversarial-code-review-pass-integrity-rules-3": {
+    "adversarial-code-review-pass-integrity-rules-b4-3": {
       "1": {
         "bucket": "value",
         "rule_id": "adversarial-code-review-pass-integrity-r06"
@@ -131,7 +131,7 @@
         "rule_id": "adversarial-code-review-pass-integrity-r12"
       }
     },
-    "adversarial-code-review-pass-integrity-rules-4": {
+    "adversarial-code-review-pass-integrity-rules-b4-4": {
       "1": {
         "bucket": "value",
         "rule_id": "adversarial-code-review-pass-integrity-r07"
@@ -153,7 +153,7 @@
         "rule_id": "adversarial-code-review-pass-integrity-r12"
       }
     },
-    "adversarial-code-review-pass-integrity-rules-5": {
+    "adversarial-code-review-pass-integrity-rules-b4-5": {
       "1": {
         "bucket": "value",
         "rule_id": "adversarial-code-review-pass-integrity-r10"
@@ -175,7 +175,7 @@
         "rule_id": "adversarial-code-review-pass-integrity-r12"
       }
     },
-    "adversarial-code-review-pass-integrity-rules-6": {
+    "adversarial-code-review-pass-integrity-rules-b4-6": {
       "1": {
         "bucket": "value",
         "rule_id": "adversarial-code-review-pass-integrity-r09"
@@ -197,7 +197,7 @@
         "rule_id": "adversarial-code-review-pass-integrity-r12"
       }
     },
-    "adversarial-code-review-pass-integrity-rules-7": {
+    "adversarial-code-review-pass-integrity-rules-b4-7": {
       "1": {
         "bucket": "value",
         "rule_id": "adversarial-code-review-pass-integrity-r11"
@@ -219,7 +219,7 @@
         "rule_id": "adversarial-code-review-pass-integrity-r12"
       }
     },
-    "adversarial-code-review-pass-integrity-rules-8": {
+    "adversarial-code-review-pass-integrity-rules-b4-8": {
       "1": {
         "bucket": "value",
         "rule_id": "adversarial-code-review-pass-integrity-r05"

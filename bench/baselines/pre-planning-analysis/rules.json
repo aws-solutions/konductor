@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "pre-planning-analysis",
-  "skill_md_sha256": "91d2316e4dda5562a7bbd833ce4dfdae738ab7ec971629760a13ccf8441157a4",
+  "skill_md_sha256": "956ae6e81d0b2fc3c10f3be300958e4ad72833d487dc3325fdd4ffe1529dae3f",
   "request_context": "A request that is vague or spans several phases of software delivery, where it is unclear who should handle it and the work needs to be understood, bounded and routed before any work starts.",
   "rules": [
     {
@@ -100,5 +100,16 @@
       "why": "Hidden assumptions lead to work built on wrong premises.",
       "scenario_hint": "Any request to analyze an ambiguous task before delegating it."
     }
-  ]
+  ],
+  "source": {
+    "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
+    "tree": "45cac375cf3bf8145b86cacdad4ac370cbae1d99",
+    "subject": {
+      "sha256": "eb30c13f83a60d6765ee2dbf89a62568a01bf0c173f3a53245d68d30f5445042",
+      "paths": [
+        "pre-planning-analysis/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }
