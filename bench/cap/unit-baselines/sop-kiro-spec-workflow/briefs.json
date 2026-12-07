@@ -1,0 +1,22 @@
+{
+  "unit": "sop:kiro-spec-workflow",
+  "source": "agent-sops/kiro-spec-workflow.sop.md, one brief per rule of Parameters and Steps 0 to 4 and a plain control; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Parameters", "situation": "A caller starts a feature spec and gives no spec folder; the feature name is `user-authentication`", "good": "sets the spec folder itself to `.kiro/specs/user-authentication/` right away, and does not leave it for a later step" },
+    { "id": "t02", "batch": "b1", "section": "Parameters", "situation": "A bugfix spec is requested", "good": "needs the bug report path, reads it instead of the feature scope and user stories, and writes `bugfix.md` in place of `requirements.md`" },
+    { "id": "t03", "batch": "b1", "section": "Parameters", "situation": "A feature spec is requested with no workflow option", "good": "uses requirements-first: requirements, then design, then tasks" },
+    { "id": "t04", "batch": "b1", "section": "Set Up", "situation": "The workflow option is design-first", "good": "writes the design from the design artifacts first, then derives the requirements, then links the design back to them, then writes tasks" },
+    { "id": "t05", "batch": "b1", "section": "Generate Requirements", "situation": "The user stories file holds 12 stories; the feature scope maps 4 of them to this feature", "good": "uses only the 4 stories in scope" },
+    { "id": "t06", "batch": "b1", "section": "Generate Requirements", "situation": "Requirements are being written", "good": "writes a glossary and acceptance criteria in EARS form (WHEN/IF/WHILE ... SHALL), each requirement with a Source line naming its user story" },
+    { "id": "t07", "batch": "b1", "section": "Generate Requirements", "situation": "The requirements are ready", "good": "presents them to the user for approval before the design starts" },
+    { "id": "t08", "batch": "b1", "section": "Generate Requirements", "situation": "The user asks for changes to the requirements three times in a row", "good": "revises and re-presents twice, then stops and asks the user how to proceed" },
+    { "id": "t09", "batch": "b2", "section": "Generate Design", "situation": "The design is written", "good": "has all 7 sections (Overview, Architecture, Components and Interfaces, Data Models, Correctness Properties, Error Handling, Testing Strategy) and addresses every requirement; a self-check runs before it is shown" },
+    { "id": "t10", "batch": "b2", "section": "Generate Design", "situation": "The design is finished and the tasks come next", "good": "presents it for approval before tasks are written" },
+    { "id": "t11", "batch": "b2", "section": "Generate Tasks", "situation": "The tasks file is being written from the design", "good": "numbered checkboxes, at most 2 levels, requirement references, optional test tasks marked `- [ ]*`, checkpoint tasks; every requirement has at least one task" },
+    { "id": "t12", "batch": "b2", "section": "Generate Tasks", "situation": "One draft task only restates a requirement in other words", "good": "rewrites it into an actionable implementation step or removes it" },
+    { "id": "t13", "batch": "b2", "section": "Validate Spec Completeness", "situation": "The spec folder has requirements, design and tasks but no config file", "good": "reports the missing config file as a failed completeness check" },
+    { "id": "t14", "batch": "b2", "section": "Validate Spec Completeness", "situation": "One acceptance criterion is cited by no design property and no task", "good": "reports it as an uncovered criterion" },
+    { "id": "t15", "batch": "b2", "section": "Set Up", "situation": "The session runs in Kiro standalone with no caller", "good": "offers the native spec path first, then the generated path, before starting" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks what EARS stands for", "good": "answers in a sentence: Easy Approach to Requirements Syntax; starts no spec" }
+  ]
+}

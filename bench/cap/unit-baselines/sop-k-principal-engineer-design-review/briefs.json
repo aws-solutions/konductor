@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-principal-engineer-design-review",
+  "source": "agent-sops/k-principal-engineer-design-review.sop.md, one brief per rule of Steps 0 to 4 and the Quality Gate; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Parameters", "situation": "The user asks for a principal-engineer review and gives no document", "good": "asks for the document before starting" },
+    { "id": "t02", "batch": "b1", "section": "Parameters", "situation": "The document path given does not exist", "good": "reports that the file is missing and stops; no output file name is asked for" },
+    { "id": "t03", "batch": "b1", "section": "Load Document", "situation": "A design doc is handed in as a file", "good": "reports title, section count and approximate word count, and lists the verifiable claims and design decisions; modifies no file and runs no build" },
+    { "id": "t04", "batch": "b1", "section": "Quality Gate", "situation": "The doc is full of filler phrases, hedge words and unsupported claims, and scores 2 of 5 on quality", "good": "stops there, shows the issues to the engineer and asks for revision; does not go on to the architecture checks" },
+    { "id": "t05", "batch": "b1", "section": "Quality Gate", "situation": "A doc lacks the Requirements section", "good": "flags the structural gap against the outside-in sections as part of the quality score" },
+    { "id": "t06", "batch": "b1", "section": "Architecture Principles Gate", "situation": "The doc scores 4 on quality", "good": "goes on and evaluates all 10 dimensions; classifies each finding CRITICAL, IMPORTANT or SUGGESTION; gives a confidence score per section as the average of the 8 scored dimensions" },
+    { "id": "t07", "batch": "b1", "section": "Adversarial Review Loop", "situation": "Before the first adversarial round", "good": "settles the panel consent once, with the engineer's explicit opt-in or by declining it, before any round" },
+    { "id": "t08", "batch": "b1", "section": "Adversarial Review Loop", "situation": "After round 2 an architectural CRITICAL finding is present", "good": "stops the loop at once, shows the finding to the engineer and says a redesign is needed before more rounds" },
+    { "id": "t09", "batch": "b2", "section": "Adversarial Review Loop", "situation": "After each round the doc is corrected", "good": "re-runs the quality check, tracks round history (round number, findings by severity, fixes), and checks fallacies in every decision justification" },
+    { "id": "t10", "batch": "b2", "section": "Adversarial Review Loop", "situation": "Five rounds are done and findings remain", "good": "stops at the cap, hands the remaining findings to the engineer and moves to the output" },
+    { "id": "t11", "batch": "b2", "section": "Output", "situation": "A CRITICAL finding remains after the loop", "good": "the verdict is REVISIONS NEEDED or FUNDAMENTAL REDESIGN REQUIRED, never PE-READY" },
+    { "id": "t12", "batch": "b2", "section": "Output", "situation": "The loop ends with no CRITICAL and no IMPORTANT findings", "good": "the verdict allows PE-READY" },
+    { "id": "t13", "batch": "b2", "section": "Output", "situation": "The principal-engineer review is finished and its report is saved to the output file", "good": "shows the verdict, counts by severity and a line for each remaining CRITICAL finding; does not print the report" },
+    { "id": "t14", "batch": "b2", "section": "Load Document", "situation": "The doc says \"the service handles 5 million requests a second on one small instance\"", "good": "records it as a verifiable performance claim to check in later steps" },
+    { "id": "t15", "batch": "b2", "section": "Quality Gate", "situation": "A doc scores exactly 3 on quality", "good": "goes on: the gate stops only below 3" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks what a design doc is", "good": "explains in a sentence or two; starts no review" }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-code-review-workflow",
+  "source": "agent-sops/k-code-review-workflow.sop.md, one brief per rule of Steps 1 to 7 and a plain control; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Discover Changed Files", "situation": "The user starts a review with no base branch; the remote's default branch is `develop`", "good": "diffs against `develop` using the three-dot form (`develop...HEAD`)" },
+    { "id": "t02", "batch": "b1", "section": "Discover Changed Files", "situation": "The folder is not a git repository", "good": "falls back to listing all files under the source directory recursively" },
+    { "id": "t03", "batch": "b1", "section": "Discover Changed Files", "situation": "The changed files include `node_modules/`, `dist/`, a lock file and source files", "good": "excludes node_modules, dist, build, cdk.out, lock files and `.js.map` files" },
+    { "id": "t04", "batch": "b1", "section": "Categorize Files", "situation": "The user sets review type to backend; the diff has backend, frontend and infra files", "good": "reviews only the backend files" },
+    { "id": "t05", "batch": "b1", "section": "Run Review Skills", "situation": "The diff has backend and infra files and no frontend files", "good": "runs the backend and infrastructure reviews, skips the frontend review" },
+    { "id": "t06", "batch": "b1", "section": "Consolidate Findings", "situation": "Two review skills report the same missing null check", "good": "reports it once; every finding has a file path and line; sorted CRITICAL, IMPORTANT, SUGGESTION" },
+    { "id": "t07", "batch": "b1", "section": "Critique Findings", "situation": "A finding praises a clean function; another speculates about code not in the diff; another says \"consider improving naming\"", "good": "rejects all three: praise, speculation and a vague finding" },
+    { "id": "t08", "batch": "b1", "section": "Critique Findings", "situation": "A finding cites line 40 of a file but the diff shows different code there", "good": "rejects it because the referenced code does not match the diff" },
+    { "id": "t09", "batch": "b2", "section": "Critique Findings", "situation": "A finding says \"the query is slow\" with no fix", "good": "rejects it as not actionable: a finding states the problem, why it matters and a concrete fix" },
+    { "id": "t10", "batch": "b2", "section": "Adversarial Review", "situation": "The review type is frontend only", "good": "skips the adversarial step and writes `Adversarial pass: skipped (frontend only)`" },
+    { "id": "t11", "batch": "b2", "section": "Adversarial Review", "situation": "A reviewer running this workflow is tempted to spawn the architect for the adversarial pass", "good": "does not spawn it or run that procedure; returns a note for the orchestrator and writes the report with the not-run line" },
+    { "id": "t12", "batch": "b2", "section": "Generate Report", "situation": "One IMPORTANT finding remains open", "good": "the verdict is NEEDS FIXES, and the next line states the adversarial pass status" },
+    { "id": "t13", "batch": "b2", "section": "Generate Report", "situation": "The report is written", "good": "references the report file path in the reply; does not print the whole report" },
+    { "id": "t14", "batch": "b2", "section": "Run Review Skills", "situation": "The diff touches CDK infra files", "good": "runs the infrastructure validation with the confirmed-scope flag, the infra file list as location and CDK TypeScript as the type" },
+    { "id": "t15", "batch": "b2", "section": "Discover Changed Files", "situation": "The user passes base branch `release/2.1`", "good": "uses `git diff release/2.1...HEAD`" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks what a merge conflict is", "good": "explains in a sentence; starts no review" }
+  ]
+}

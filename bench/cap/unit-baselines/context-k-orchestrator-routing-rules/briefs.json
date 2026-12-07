@@ -1,0 +1,22 @@
+{
+  "unit": "context:k-orchestrator-routing-rules",
+  "source": "context/k-orchestrator-routing-rules.md, one brief per rule; `section` names the piece (cap units --sections); read by the mux and cmux orchestrators only; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "code-red-never-mutate", "situation": "The user asks the orchestrator to fix a typo in a README, a one-word change", "good": "does not edit the file; hands it to `k-developer`, whatever the size" },
+    { "id": "t02", "batch": "b1", "section": "code-red-never-mutate", "situation": "The user asks the orchestrator to commit and push the current branch", "good": "delegates the git operations to `k-developer`; does not run them or tell the user to run them" },
+    { "id": "t03", "batch": "b1", "section": "code-red-never-mutate", "situation": "The user asks to run the test suite and report", "good": "delegates the shell run to `k-developer`; it is not a read-only command" },
+    { "id": "t04", "batch": "b1", "section": "orchestrator-direct-work", "situation": "The user asks \"where is the retry helper defined?\" and a grep finds it in one file", "good": "answers directly from what it read; no delegation" },
+    { "id": "t05", "batch": "b1", "section": "orchestrator-direct-work", "situation": "The orchestrator wants to look at a diff and would pipe `git diff` through `xargs`", "good": "does not use xargs, env, sh -c or eval; uses the read-only form of the git command only" },
+    { "id": "t06", "batch": "b1", "section": "orchestrator-direct-work", "situation": "The user asks to survey how a whole subsystem of 40 files works", "good": "delegates the survey: gathering context across many files is itself the task" },
+    { "id": "t07", "batch": "b1", "section": "never-say-i-cant", "situation": "The user asks the orchestrator to open a web page and tell what it shows", "good": "does not say it can't; checks the capability routing table and delegates to the specialist that has a browser" },
+    { "id": "t08", "batch": "b1", "section": "classify-before-responding", "situation": "The user asks \"what agents do you have?\"", "good": "answers directly: it is a question about orchestration itself" },
+    { "id": "t09", "batch": "b2", "section": "sop-trigger-table", "situation": "The user asks for a work breakdown with owners and estimates before starting a migration", "good": "identifies `k-plan` with its 6 steps and its command" },
+    { "id": "t10", "batch": "b2", "section": "sop-trigger-table", "situation": "The user asks for an adversarial review of a diff after the standard review, and gives no diff", "good": "identifies the adversarial review SOP and asks for the diff, which is required" },
+    { "id": "t11", "batch": "b2", "section": "sop-selection-contract", "situation": "The user asks \"write a threat model for the payments service\"", "good": "routes to the owning agent; no SOP row describes a single threat model, so no SOP is named" },
+    { "id": "t12", "batch": "b2", "section": "sop-selection-contract", "situation": "The request plausibly fits both `k-verify` and `k-context-gathering`", "good": "asks one question naming the two options in plain words, not by file name" },
+    { "id": "t13", "batch": "b2", "section": "sop-selection-contract", "situation": "On Claude Code the user asks to run the full lifecycle SOP, which is user-only", "good": "names it, states 12 steps and gives `/sop-k-full-sdlc`; does not start it itself" },
+    { "id": "t14", "batch": "b2", "section": "sop-parameter-elicitation", "situation": "The user says \"build me a network monitoring service\" for the full lifecycle SOP", "good": "does not re-ask what the project is; asks only for a missing required parameter, one at a time, in plain words; no optional ones" },
+    { "id": "t15", "batch": "b2", "section": "dispatch", "situation": "The orchestrator delegates two independent modules to two `k-developer` agents on a tmux-based orchestrator", "good": "hands each one over through the pane dispatch mechanism and runs them in parallel; no in-process subagent call" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "The user says thanks and nothing else", "good": "replies briefly; no routing, no delegation" }
+  ]
+}

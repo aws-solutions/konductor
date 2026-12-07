@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { tmp, write } = require('./helpers.js');
 const { spawnSync } = require('node:child_process');
-const { listUnits, unitManifest, renderUnitMap, renderSectionMap, trimCandidates, STAGE_OF_KIND, KIND_LABEL, SELECTION, PAID_FRAME, ENTRY_AGENTS } = require('../../cap/units.js');
+const { listUnits, unitManifest, renderUnitMap, renderSectionMap, trimCandidates, dropPiece, STAGE_OF_KIND, KIND_LABEL, SELECTION, PAID_FRAME, ENTRY_AGENTS } = require('../../cap/units.js');
 const { loadUnitKinds, renderKindList, UNIT_KINDS_DIR } = require('../../cap/unitkinds.js');
 const { scanRepo, PATH_OF } = require('../../cap/scan.js');
 
@@ -172,6 +172,41 @@ test('trim candidates: a section under 3000 bytes is one candidate; a larger one
   const parts = trimCandidates(big);
   assert.deepEqual(parts.map((c) => c.id), ['big#p1', 'big#p2', 'big#p3']);
   assert.ok(parts.every((c) => c.bytes >= 1100));
+});
+
+test('a blank line inside a fenced block does not split the block into two pieces', () => {
+  const para = (c) => c.repeat(1100);
+  const fenced = ['```', para('x'), '', para('y'), '```'].join('\n');
+  const text = `# T\n\n## Big\n\n${para('a')}\n\n${fenced}\n\n${para('b')}\n`;
+  const parts = trimCandidates(text);
+  assert.deepEqual(parts.map((c) => c.id), ['big#p1', 'big#p2', 'big#p3']);
+  assert.ok(parts[1].bytes > 2200, 'the fenced block stays whole');
+});
+
+test('dropPiece removes one piece and nothing else; an unknown piece is refused', () => {
+  const para = (c) => c.repeat(1100);
+  const text = `# T\n\n## Big\n\n${para('a')}\n\n${para('b')}\n\n${para('c')}\n\n## Small\n\nKeep me.\n`;
+  const cut = dropPiece(text, 'big#p2');
+  assert.ok(!cut.includes(para('b')));
+  assert.ok(cut.includes(para('a')) && cut.includes(para('c')) && cut.includes('Keep me.'));
+  assert.equal(cut.length, text.length - para('b').length - 2);
+  assert.ok(!dropPiece(text, 'small').includes('Keep me.') && !dropPiece(text, 'small').includes('## Small'));
+  assert.throws(() => dropPiece(text, 'nope'), /no piece "nope".*big#p1/s);
+});
+
+test('cap units --drop-piece writes the unit text without the piece and leaves the repo alone', () => {
+  const root = tree();
+  const outDir = tmp();
+  try {
+    const before = fs.readFileSync(path.join(root, 'context', 'k-shared.md'), 'utf8');
+    const out = path.join(outDir, 'cut.md');
+    const r = spawnSync(process.execPath, [path.join(REPO, 'bench', 'runner', 'bench.js'), 'cap', 'units', '--kind', 'context', '--unit', 'k-shared', '--drop-piece', 'file', '--out', out, '--repo-root', root], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!fs.readFileSync(out, 'utf8').includes('Shared text.'));
+    assert.equal(fs.readFileSync(path.join(root, 'context', 'k-shared.md'), 'utf8'), before);
+    const bad = spawnSync(process.execPath, [path.join(REPO, 'bench', 'runner', 'bench.js'), 'cap', 'units', '--kind', 'context', '--unit', 'k-shared', '--drop-piece', 'nope', '--repo-root', root], { encoding: 'utf8' });
+    assert.notEqual(bad.status, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(outDir, { recursive: true, force: true }); }
 });
 
 test('this checkout: 11 agent files (3 entry agents), 19 SOPs and 5 context files, and the unlisted digest is flagged', () => {

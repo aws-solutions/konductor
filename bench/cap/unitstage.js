@@ -20,7 +20,7 @@ const { buildPairs } = require('./doseladder.js');
 const { checkDepth, judgePanel, judgmentStore, DEFAULT_REPLICATES, JUDGE_FAMILIES, CLAIM } = require('./keepprune.js');
 const { blockFromCheck } = require('./kprecord.js');
 const { createStubProvider, assertStubRun, isStubRun, STUB_SUBJECT_MODEL, STUB_JUDGES } = require('./stubprovider.js');
-const { UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, UNIT_BASELINES_DIR, PAID_FRAME, listUnits, unitManifest, renderUnitMap, renderSectionMap } = require('./units.js');
+const { UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, UNIT_BASELINES_DIR, PAID_FRAME, listUnits, unitManifest, renderUnitMap, renderSectionMap, dropPiece } = require('./units.js');
 const { UNIT_KINDS, renderKindList } = require('./unitkinds.js');
 const { readJsonFile } = require('./checkedjson.js');
 const { UNIT_SCHEMA_ID, writeUnitRecord, readUnitRecord, renderUnitRecord, readTaskGrades } = require('./unitrecord.js');
@@ -397,6 +397,13 @@ const signedOffBy = (b) => (typeof b?.source?.signedOffBy === 'string' && b.sour
 /** The reason a paid run of `unit` may not use `baseline` yet: a frozen baseline no person has signed off. */
 const unsignedWhy = (unit, baseline) => (baseline && !signedOffBy(baseline) ? [`the baseline of ${unit.id} is not signed off: a person who did not write its tasks reads them and sets source.signedOffBy`] : []);
 
+/** `cap units --kind K --unit NAME --drop-piece ID [--out FILE]`: the unit's text without one piece (the trim arm), printed or written; the repo is not touched. */
+function dropPieceOut(opts, repo) {
+  if (!val(opts.kind) || !val(opts.unit)) throw new Error('--drop-piece needs --kind and --unit');
+  const text = dropPiece(unitManifest({ repo, kind: val(opts.kind), name: val(opts.unit) }).text, val(opts['drop-piece']));
+  if (val(opts.out)) { fs.writeFileSync(path.resolve(val(opts.out)), text); console.log(`wrote ${path.resolve(val(opts.out))}`); } else process.stdout.write(text);
+}
+
 /**
  * `cap units`: the unit map of one stage's kind (or all of them), as markdown or --json, printed or written to --out.
  * `--coverage FILE` (from `bench.js scenarios coverage`) adds each unit's targeted tasks. `--list` prints the kinds
@@ -405,6 +412,7 @@ const unsignedWhy = (unit, baseline) => (baseline && !signedOffBy(baseline) ? [`
 function cmdUnits(opts) {
   if (opts.list) { process.stdout.write(opts.json ? `${JSON.stringify(UNIT_KINDS, null, 2)}\n` : renderKindList(UNIT_KINDS)); return; }
   const repo = repoRootOf(opts);
+  if (val(opts['drop-piece'])) { dropPieceOut(opts, repo); return; }
   const kinds = val(opts.kind) ? [val(opts.kind)] : Object.keys(STAGE_OF_KIND);
   const coverage = val(opts.coverage) ? readJsonFile(path.resolve(val(opts.coverage))) : null;
   const maps = kinds.map((kind) => ({ kind, units: listUnits({ repo, kind, coverage }) }));

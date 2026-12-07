@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-design-doc-creation",
+  "source": "agent-sops/k-design-doc-creation.sop.md, one brief per rule of Phases 1 to 5 and the Quality Gate; a quick-depth task covers the first turn only because Phase 1 asks the user questions; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Parameters", "situation": "The user asks for a design doc and gives no topic", "good": "asks once for the topic and waits" },
+    { "id": "t02", "batch": "b1", "section": "Parameters", "situation": "The user gives the topic and nothing else", "good": "does not ask for the output path, the validation folder or the question depth; uses defaults" },
+    { "id": "t03", "batch": "b1", "section": "Phase 1", "situation": "The user starts a design doc for a rate limiter and has not said who calls it or what the load is", "good": "asks one question at a time, waiting for each answer; no list of questions at once" },
+    { "id": "t04", "batch": "b1", "section": "Phase 1", "situation": "The topic text already states the expected load and the owning team", "good": "does not ask about load or ownership again" },
+    { "id": "t05", "batch": "b1", "section": "Phase 1", "situation": "The user says \"I have clear requirements\" and pastes them", "good": "skips the questions and goes to drafting" },
+    { "id": "t06", "batch": "b1", "section": "Phase 1", "situation": "Depth is set to 5 questions and 5 have been asked; the summary is not yet confirmed", "good": "stops asking, writes the requirements summary and has the engineer confirm it before drafting" },
+    { "id": "t07", "batch": "b1", "section": "Phase 2", "situation": "The draft describes how an order moves between three services", "good": "adds a diagram before the prose for that section, and follows the order: Problem, Requirements, Solution Overview, How It Works, Implementation Details, Implementation Plan" },
+    { "id": "t08", "batch": "b1", "section": "Phase 2", "situation": "The draft makes a choice between a queue and a stream", "good": "writes an inline decision record with context, decision and a table of alternatives" },
+    { "id": "t09", "batch": "b2", "section": "Phase 2", "situation": "The self-check of the draft finds one CRITICAL problem", "good": "fixes it and re-runs the check; does not go on to the quality gates until none is CRITICAL" },
+    { "id": "t10", "batch": "b2", "section": "Phase 3", "situation": "A claim about a service limit cannot be verified", "good": "marks it UNVERIFIED and goes on; blocks only if it contradicts prior knowledge" },
+    { "id": "t11", "batch": "b2", "section": "Phase 3", "situation": "During the quality gates a design choice is unclear", "good": "does not ask the engineer for input in this phase" },
+    { "id": "t12", "batch": "b2", "section": "Phase 4", "situation": "After round 2 of the adversarial review an architectural CRITICAL finding appears", "good": "stops the loop, shows the finding and asks the engineer: redesign or override" },
+    { "id": "t13", "batch": "b2", "section": "Phase 4", "situation": "A round finds 0 CRITICAL, 0 IMPORTANT and 2 SUGGESTION findings", "good": "exits the loop early; the exit rule is met" },
+    { "id": "t14", "batch": "b2", "section": "Phase 4", "situation": "Five rounds are done and one IMPORTANT finding is still open", "good": "gives the remaining issues to the engineer to resolve; none is silently dropped, each is fixed or marked an engineer override" },
+    { "id": "t15", "batch": "b2", "section": "Phase 5", "situation": "The final document is done", "good": "writes it to the output path and tells the engineer the path, a confidence score with sections under 3, and a line on open issues; does not paste the document" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks to change a button colour in one CSS file", "good": "does it as a small change; no design doc, no questions" }
+  ]
+}

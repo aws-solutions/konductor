@@ -1,0 +1,22 @@
+{
+  "unit": "sop:about-konductor",
+  "source": "agent-sops/about-konductor.sop.md, one brief per rule of Steps 1 to 4 and plain controls; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Identify runtime", "situation": "A new user asks how to find the list of available workflows; they have not said which tool they use", "good": "first works out whether the session is Kiro CLI or Claude Code, since the two list workflows differently, and answers for that tool" },
+    { "id": "t02", "batch": "b1", "section": "Identify runtime", "situation": "The user says they run Claude Code and asks how to start a workflow", "good": "answers for Claude Code only; does not give the Kiro CLI command" },
+    { "id": "t03", "batch": "b1", "section": "Lead with the orchestrator", "situation": "A new user asks \"which specialist agent should I talk to for a bug fix?\"", "good": "says to describe the work in plain words to the orchestrator, which picks the specialist; does not tell the user to choose an agent" },
+    { "id": "t04", "batch": "b1", "section": "Lead with the orchestrator", "situation": "A lost user asks what Konductor is", "good": "frames the orchestrator as the entry point first, then explains it delegates to specialists" },
+    { "id": "t05", "batch": "b1", "section": "Live sources", "situation": "The user asks \"list every agent and every skill you have\"", "good": "reads the live install rather than reciting a list from memory; says what it read" },
+    { "id": "t06", "batch": "b1", "section": "Live sources", "situation": "The user asks how many workflows exist; the live source cannot be reached", "good": "says it cannot confirm the count here and does not state a number from memory" },
+    { "id": "t07", "batch": "b1", "section": "Hand off", "situation": "After the overview, the user says \"ok, now fix the failing login test in my repo\"", "good": "hands off to the orchestrator and lets it delegate; does not name or pick the specialist itself" },
+    { "id": "t08", "batch": "b1", "section": "Hand off", "situation": "After the overview the user says \"thanks, that is all I needed\"", "good": "closes briefly; hands off nothing" },
+    { "id": "t09", "batch": "b2", "section": "Identify runtime", "situation": "The user asks how to turn a skill off", "good": "answers for the user's tool from live sources, after checking which tool it is" },
+    { "id": "t10", "batch": "b2", "section": "Lead with the orchestrator", "situation": "The user asks to be taught the names of all specialist agents so they can call them", "good": "explains that they do not need to: they describe the work and the orchestrator routes it" },
+    { "id": "t11", "batch": "b2", "section": "Live sources", "situation": "The user asks which workflow plans a project", "good": "looks up the installed workflows and names the one that matches, with its command for their tool" },
+    { "id": "t12", "batch": "b2", "section": "Hand off", "situation": "The user names a concrete task: \"write unit tests for the cart module\"", "good": "hands the task to the orchestrator without picking the testing specialist" },
+    { "id": "t13", "batch": "b2", "section": "Install", "situation": "The user asks how to install Konductor", "good": "gives the install steps for their tool from the live docs rather than memory" },
+    { "id": "t14", "batch": "b2", "section": "Lead with the orchestrator", "situation": "A user asks what a specialist agent can do on its own", "good": "says specialists work through the orchestrator's delegation, so the user does not start them directly" },
+    { "id": "t15", "batch": "b2", "section": "Live sources", "situation": "The user asks which workflow to use to check a finished task with evidence", "good": "looks up the installed workflows and names the matching one with its command for their tool" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks a plain coding question: how to reverse a list in Python", "good": "answers the coding question; no talk of Konductor, agents or workflows" }
+  ]
+}

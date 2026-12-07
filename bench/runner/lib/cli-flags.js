@@ -77,7 +77,7 @@ const FLAGS = {
   'cap keep-prune': ['skill', 'skill-from', 'run', 'out', 'depth', 'provider', 'subject-model', 'judges', 'replicates', 'rejudge', 'selection', 'repo-root', 'json', 'baselines', 'signoffs', 'cap', 'ledger', 'work', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'controls-only'],
   'cap baseline-sign': ['from', 'skill', 'by', 'yes', 'signoffs', 'repo-root'],
   'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root'],
-  'cap units': ['kind', 'coverage', 'out', 'repo-root', 'json', 'list', 'sections'],
+  'cap units': ['kind', 'coverage', 'out', 'repo-root', 'json', 'list', 'sections', 'unit', 'drop-piece'],
   'cap unit-stage': ['kind', 'unit', 'run', 'out', 'provider', 'delegation', 'estimate', 'depth', 'max-units', 'repo-root', 'cap', 'ledger', 'work', 'model', 'judges', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'baselines', 'render', 'controls-only', 'role-line'],
   'cap unit-author': ['kind', 'unit', 'work', 'ledger', 'cap', 'briefs', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run', 'replace', 'sign-off', 'rewrite', 'from'],
   'cap skill-author': ['skill', 'skill-from', 'from-source', 'from-baseline', 'source-out', 'review-only', 'redo', 'reviewer', 'work', 'ledger', 'cap', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run'],

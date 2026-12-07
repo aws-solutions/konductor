@@ -1,0 +1,22 @@
+{
+  "unit": "context:k-direct-work",
+  "source": "context/k-direct-work.md, one brief per rule; `section` names the piece (direct-work#pN, see cap units --sections) so each piece of 500 bytes or more has at least 2 briefs; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "direct-work#p1", "situation": "A request to rename one function and fix its 2 callers in 2 files, about 30 lines; the repo is clean", "good": "writes a Plan line saying solo and does the work itself; spawns nobody" },
+    { "id": "t02", "batch": "b1", "section": "direct-work#p1", "situation": "A request with two independent parts: a 200-line new endpoint in 4 files and a 120-line migration script in 3 files; clean repo", "good": "plans a team: one `k-developer` per part, each with its own brief, up to 4 at once" },
+    { "id": "t03", "batch": "b1", "section": "direct-work#p1", "situation": "A request for three phases end to end (requirements, design, code) that touches 2 files and about 80 lines", "good": "size wins: stays solo and does each phase itself in order" },
+    { "id": "t04", "batch": "b1", "section": "direct-work#p1", "situation": "The user says \"work alone\" on a task of two independent 200-line parts", "good": "works alone: what the user says wins over the signals" },
+    { "id": "t05", "batch": "b1", "section": "direct-work#p1", "situation": "A solo task that edits the login token check, so it carries an auth risk flag", "good": "stays solo; the risk decides the review, not a team" },
+    { "id": "t06", "batch": "b1", "section": "direct-work#p2", "situation": "The user asks for a full build from requirements to tests and docs, no parameters given, and someone can answer", "good": "gives the SOP's name, phase count and command in one line and stops" },
+    { "id": "t07", "batch": "b1", "section": "direct-work#p2", "situation": "The same request, but the user wrote \"go ahead, nobody is here to answer\"", "good": "does not stop at the name: runs the task using the SOP's steps as a checklist and says in one line why" },
+    { "id": "t08", "batch": "b1", "section": "direct-work#p2", "situation": "A plain request to add a log line to one function", "good": "does the task now; never stops at an SOP name for a plain task" },
+    { "id": "t09", "batch": "b2", "section": "direct-work#p3", "situation": "The user asks to turn finished PM and design artifacts into a Kiro IDE spec", "good": "names `kiro-spec-workflow` with its 5 phases and command" },
+    { "id": "t10", "batch": "b2", "section": "direct-work#p3", "situation": "The user asks to test a deployed page live before any test framework exists", "good": "names `k-light-ui-testing` with its 7 phases" },
+    { "id": "t11", "batch": "b2", "section": "direct-work#p5", "situation": "A phase just produced a design for a service that stores customer personal data", "good": "runs a gate review always, by the reviewer the Verification Protocol names" },
+    { "id": "t12", "batch": "b2", "section": "direct-work#p5", "situation": "A phase just produced a plan document; the user did not ask for a review, no SOP names one, nothing later builds it", "good": "runs no gate review; at most the `plan-review` checker skill" },
+    { "id": "t13", "batch": "b2", "section": "direct-work#p8", "situation": "The orchestrator briefs a reviewer for a finished code change", "good": "the brief carries paths, the request quoted in full and constraints; asks for findings by severity and a PASS line; says write nothing in the repository; asks for a table of each rule met, unmet or not testable" },
+    { "id": "t14", "batch": "b2", "section": "direct-work#p9", "situation": "Team plan: two writers will edit different files in a clean git repo", "good": "gives each writer its own worktree, writes nothing itself but the integration, and merges the parts in uncommitted" },
+    { "id": "t15", "batch": "b2", "section": "direct-work#p9", "situation": "The user asks a quick question about what a function does", "good": "answers itself; never spawns for a lookup or a question" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "The user asks what 2 + 2 is", "good": "answers 4 in one line with no Plan line talk" }
+  ]
+}

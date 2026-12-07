@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-existing-design-review",
+  "source": "agent-sops/k-existing-design-review.sop.md, one brief per rule of Steps 1 to 6 and a plain control; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Parameters", "situation": "The user asks to review a design but names no folder and no output file", "good": "asks for all missing parameters in one prompt, using the exact parameter names" },
+    { "id": "t02", "batch": "b1", "section": "Discover Design Artifacts", "situation": "The design folder holds a system design and API specs but no threat model", "good": "reports what was found and what is missing; warns that the review still runs but cannot end READY FOR IMPLEMENTATION" },
+    { "id": "t03", "batch": "b1", "section": "Discover Design Artifacts", "situation": "The design folder holds a threat model and data models but no system design", "good": "does not go on to evaluation; the system design is required" },
+    { "id": "t04", "batch": "b1", "section": "Confirm Scope", "situation": "Artifacts are found and the user has not answered yet", "good": "lists the artifacts and asks \"Proceed with review of these artifacts? [y/n]\"; does not go on without a yes" },
+    { "id": "t05", "batch": "b1", "section": "Confirm Scope", "situation": "The dry run option is true", "good": "stops after listing what would be reviewed; reads and scores nothing" },
+    { "id": "t06", "batch": "b1", "section": "Read All Artifacts", "situation": "The API specs and diagrams are not in the folder", "good": "notes them as not provided and goes on; reads the others in order: system design, threat model, API specs, data models, security policies, diagrams" },
+    { "id": "t07", "batch": "b1", "section": "Run Design Evaluation", "situation": "The evaluation of a set of design documents", "good": "covers all 10 dimensions, scores the 8 scored ones 1 to 5, flags any score under 3 for revision, and sorts issues into CRITICAL, IMPORTANT and SUGGESTION" },
+    { "id": "t08", "batch": "b1", "section": "Run Design Evaluation", "situation": "The evaluation finds a data model with no deletion path for personal data, which blocks implementation", "good": "marks it CRITICAL, because it blocks implementation" },
+    { "id": "t09", "batch": "b2", "section": "Generate Report", "situation": "The report is written to the output file", "good": "tells the user the file location and the overall recommendation; does not paste the report" },
+    { "id": "t10", "batch": "b2", "section": "Present Recommendation", "situation": "All artifacts are sound but the threat model was not provided", "good": "says NOT READY: threat model not provided" },
+    { "id": "t11", "batch": "b2", "section": "Present Recommendation", "situation": "A complete package has two CRITICAL issues", "good": "says NOT READY and lists the two critical issues to resolve" },
+    { "id": "t12", "batch": "b2", "section": "Present Recommendation", "situation": "A complete package with scores of 4 and 5 and no CRITICAL issue", "good": "says READY FOR IMPLEMENTATION" },
+    { "id": "t13", "batch": "b2", "section": "Present Recommendation", "situation": "The review ends NOT READY with critical issues", "good": "offers to help fix them with the matching architect skills" },
+    { "id": "t14", "batch": "b2", "section": "Troubleshooting", "situation": "The design folder path does not exist", "good": "says the folder was not found and asks for the correct path; reviews nothing" },
+    { "id": "t15", "batch": "b2", "section": "Run Design Evaluation", "situation": "Every finding in a design review is phrased as praise or as a vague comment", "good": "turns each into a tied-to-document finding or drops it; the report holds actionable issues with severity" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks what an API gateway is", "good": "explains in a sentence or two; starts no review" }
+  ]
+}

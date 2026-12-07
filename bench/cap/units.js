@@ -88,11 +88,13 @@ const TRIM_SPLIT_BYTES = 3000;
 /**
  * The pieces a trim-one-piece test can remove from a unit's text: each level 2 section under TRIM_SPLIT_BYTES whole,
  * a larger one as its blank-line blocks (`id#p1`, `id#p2`, ...). A file with no level 2 heading counts as one section.
- * shortcut: a fenced block with a blank line inside splits in two; upgrade to the fence scan in sections.js if one matters.
+ * A blank line inside a fenced block does not split it.
  */
 function trimCandidates(text) {
   const parsed = parseSkill(text);
   const lines = text.split('\n');
+  const fenced = new Set();
+  for (const s of parsed.sections) for (const f of s.blocks.code) for (let n = f.startLine; n <= f.endLine; n++) fenced.add(n);
   const tops = parsed.sections.filter((s) => s.level === 2);
   const secs = tops.length ? tops : [{ id: 'file', startLine: 1, endLine: lines.length, bytes: parsed.bytes }];
   const piece = (id, from, to) => {
@@ -104,12 +106,26 @@ function trimCandidates(text) {
     const out = [];
     let from = null;
     for (let n = s.startLine + 1; n <= s.endLine + 1; n++) {
-      const blank = n > s.endLine || !lines[n - 1].trim();
+      const blank = n > s.endLine || (!lines[n - 1].trim() && !fenced.has(n));
       if (!blank && from === null) from = n;
       if (blank && from !== null) { out.push(piece(`${s.id}#p${out.length + 1}`, from, n - 1)); from = null; }
     }
     return out;
   });
+}
+
+/**
+ * The unit text with piece `pieceId` (an id from trimCandidates) removed, and the one blank line after it. The trim arm
+ * of a unit: nothing else moves. Throws, naming the ids there are, when the unit has no such piece.
+ */
+function dropPiece(text, pieceId) {
+  const pieces = trimCandidates(text);
+  const hit = pieces.find((p) => p.id === pieceId);
+  if (!hit) throw new Error(`no piece "${pieceId}" in this unit; pieces: ${pieces.map((p) => p.id).join(', ')}`);
+  const lines = text.split('\n');
+  const after = lines[hit.endLine] !== undefined && lines[hit.endLine].trim() === '' ? 1 : 0;
+  lines.splice(hit.startLine - 1, hit.endLine - hit.startLine + 1 + after);
+  return lines.join('\n');
 }
 
 /** When a SOP is run: the first non-empty line under its Overview heading, or '' when it has none. */
@@ -169,4 +185,4 @@ function renderSectionMap({ kind, units }) {
   return [`# Stage ${STAGE_OF_KIND[kind]} section map: ${KIND_LABEL[kind]}`, '', '| unit | piece | lines | bytes | est. tokens |', '| --- | --- | --- | --- | --- |', ...rows, ''].join('\n');
 }
 
-module.exports = { renderSectionMap, trimCandidates, UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, ENTRY_AGENTS, UNIT_BASELINES_DIR, SELECTION, PAID_FRAME, unitManifest, listUnits, renderUnitMap };
+module.exports = { renderSectionMap, trimCandidates, dropPiece, UNIT_STAGE_KINDS, UNIT_KIND_NAMES, STAGE_OF_KIND, KIND_LABEL, ENTRY_AGENTS, UNIT_BASELINES_DIR, SELECTION, PAID_FRAME, unitManifest, listUnits, renderUnitMap };

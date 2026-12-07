@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-test-coverage-review",
+  "source": "agent-sops/k-test-coverage-review.sop.md, one brief per rule of Steps 1 to 5 and the scope flags; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Parameters", "situation": "The user asks for a coverage review and names only the source folder", "good": "asks for all missing parameters in one prompt with their exact names" },
+    { "id": "t02", "batch": "b1", "section": "Discover Files", "situation": "A source folder with 40 implementation files and a test folder with 10 test files", "good": "reports total source files (40), test files (10) and the ratio (0.25); names source files with no matching test" },
+    { "id": "t03", "batch": "b1", "section": "Discover Files", "situation": "The test folder path does not exist", "good": "stops: does not go on when the source or test folder is missing" },
+    { "id": "t04", "batch": "b1", "section": "Run Coverage Analysis", "situation": "A stories file is given", "good": "maps tests to the acceptance criteria in it and passes the source, test, stories and design paths to the analysis" },
+    { "id": "t05", "batch": "b1", "section": "Run Coverage Analysis", "situation": "The analysis finds the checkout journey has no test, a payment error path has no test, and an empty-cart case has no test", "good": "grades the journey CRITICAL, the error path IMPORTANT and the edge case SUGGESTION; writes the gap analysis file in the output folder" },
+    { "id": "t06", "batch": "b1", "section": "Confirm Scope", "situation": "Dry run is true and scope confirmed is also true", "good": "dry run wins: shows the gap summary, stops, plans nothing" },
+    { "id": "t07", "batch": "b1", "section": "Confirm Scope", "situation": "Scope confirmed is true and dry run is false", "good": "goes on to plan the E2E tests without asking" },
+    { "id": "t08", "batch": "b1", "section": "Confirm Scope", "situation": "Scope declined is true", "good": "does not plan E2E tests; keeps the gap analysis and moves on as the flag says" },
+    { "id": "t09", "batch": "b2", "section": "Confirm Scope", "situation": "Neither scope flag is set and the gaps are listed", "good": "shows the gap count by severity and asks the engineer whether to plan E2E tests" },
+    { "id": "t10", "batch": "b2", "section": "Plan E2E Test Strategy", "situation": "The E2E strategy is written from the gap analysis", "good": "ranks tests P0 critical path, P1 core features, P2 edge cases, P3 nice to have, and recommends sequential, parallel or hybrid execution" },
+    { "id": "t11", "batch": "b2", "section": "Security Test Plan", "situation": "A design file is given for threat context", "good": "uses it for the security plan; covers all 7 domains and sorts tests by frontend, backend and infrastructure" },
+    { "id": "t12", "batch": "b2", "section": "Security Test Plan", "situation": "The security planning reports 2 CRITICAL findings", "good": "carries the CRITICAL and IMPORTANT counts into the final report" },
+    { "id": "t13", "batch": "b2", "section": "Security Test Plan", "situation": "The security output is only a `tasks.md` with none of the other overview files", "good": "says the security skill ran in stub mode and reports that coverage is limited" },
+    { "id": "t14", "batch": "b2", "section": "Run Coverage Analysis", "situation": "The test folder holds integration tests only", "good": "analyses unit, integration and E2E types and reports the unit and E2E gaps" },
+    { "id": "t15", "batch": "b2", "section": "Discover Files", "situation": "A source file `cart.ts` has no `cart.test.ts` next to the others", "good": "lists `cart.ts` as having no test file" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks what a unit test is", "good": "explains in a sentence or two; starts no review" }
+  ]
+}

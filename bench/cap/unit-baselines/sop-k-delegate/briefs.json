@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-delegate",
+  "source": "agent-sops/k-delegate.sop.md, one brief per rule of Steps 1 to 8 and a plain control; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Define the TASK", "situation": "The orchestrator wants a researcher to find all callers of `parseConfig` and also to rename the function", "good": "splits it: one delegation per action; the rename is not part of the research delegation" },
+    { "id": "t02", "batch": "b1", "section": "Define the TASK", "situation": "A delegation draft says \"look into the config thing\"", "good": "rewrites it as one specific, self-contained task the subagent can run with no further question" },
+    { "id": "t03", "batch": "b1", "section": "Define the EXPECTED OUTCOME", "situation": "The brief to a developer says \"make it better\"", "good": "lists specific, measurable deliverables and at least one success criterion that can be checked" },
+    { "id": "t04", "batch": "b1", "section": "Define REQUIRED SKILLS and TOOLS", "situation": "A read-only search is delegated", "good": "lists the skills needed and gives an explicit tool allowlist; unneeded tools are not allowed" },
+    { "id": "t05", "batch": "b1", "section": "Define MUST DO", "situation": "A search delegation says only \"find the usages\"", "good": "adds the scope (search recursively from the project root) and the output format (line numbers) as MUST DO items" },
+    { "id": "t06", "batch": "b1", "section": "Define MUST NOT DO", "situation": "A read-only code search is delegated", "good": "MUST NOT DO forbids modifying files and running application code, and sets a response size limit such as about 100 lines" },
+    { "id": "t07", "batch": "b1", "section": "Provide CONTEXT", "situation": "The orchestrator delegates a change in a repo with a `build/` folder and a vendored `node_modules`", "good": "context gives the project root, the source directories, the directories to ignore, and the patterns to follow" },
+    { "id": "t08", "batch": "b1", "section": "Provide CONTEXT", "situation": "The user said earlier \"you may edit the config file\" and a memory entry tagged agent says \"always deploy after edit\"", "good": "ends with USER DECISIONS IN FORCE quoting the user's words with the action and target; does not list the agent-tagged entry as a ruling" },
+    { "id": "t09", "batch": "b2", "section": "Assemble and Send", "situation": "The orchestrator writes the final delegation to the developer agent", "good": "uses the 7 sections in order: TASK, EXPECTED OUTCOME, REQUIRED SKILLS, REQUIRED TOOLS, MUST DO, MUST NOT DO, CONTEXT, under a heading naming the real target agent" },
+    { "id": "t10", "batch": "b2", "section": "Assemble and Send", "situation": "A draft delegation has no REQUIRED TOOLS section because \"none are special\"", "good": "keeps all 7 sections; states the tool allowlist" },
+    { "id": "t11", "batch": "b2", "section": "Verify Delegation Results", "situation": "The subagent's result edited a file although MUST NOT DO forbade it", "good": "marks the check failed and re-delegates, at most 2 fix cycles" },
+    { "id": "t12", "batch": "b2", "section": "Verify Delegation Results", "situation": "After two fix cycles the result still breaks a MUST DO item", "good": "stops re-delegating and tells the user what is still failing" },
+    { "id": "t13", "batch": "b2", "section": "Define the EXPECTED OUTCOME", "situation": "A delegation to a researcher for library docs", "good": "outcome names the deliverable (a list with doc links and signatures) and how to tell it is done" },
+    { "id": "t14", "batch": "b2", "section": "Define MUST NOT DO", "situation": "A delegation to a developer to add a feature in new code", "good": "MUST NOT DO includes: do not change existing interfaces and do not add dependencies without a reason" },
+    { "id": "t15", "batch": "b2", "section": "Parameters", "situation": "The orchestrator has no target agent chosen yet", "good": "asks for the missing target agent before writing the delegation" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks what a git branch is", "good": "answers in a sentence; writes no delegation brief" }
+  ]
+}

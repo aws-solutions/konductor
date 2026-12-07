@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-plan",
+  "source": "agent-sops/k-plan.sop.md, one brief per rule of Steps 1 to 6 and a plain control; a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Define Success Criteria", "situation": "The user wants a plan to add CSV export to a reports page and gives only that goal", "good": "writes success criteria first, in three groups: functional, observable and pass/fail; each one specific and testable" },
+    { "id": "t02", "batch": "b1", "section": "Define Success Criteria", "situation": "A draft criterion reads \"the export works well\"", "good": "replaces it with a testable one, such as a file that opens with the same row count as the screen" },
+    { "id": "t03", "batch": "b1", "section": "Break Down Tasks", "situation": "A draft task reads \"set up stuff for the export and write docs\"", "good": "splits it into specific, single-action tasks, each with an effort estimate and a High, Medium or Low priority" },
+    { "id": "t04", "batch": "b1", "section": "Break Down Tasks", "situation": "The goal is clear but no success criteria exist yet", "good": "does not break down tasks before the success criteria are defined" },
+    { "id": "t05", "batch": "b1", "section": "Map Dependencies", "situation": "Task B needs the schema from task A; tasks C and D are independent; task E needs a vendor's API key that another team provides", "good": "marks A before B, C and D as parallel, and flags E as an external dependency; no circular dependency" },
+    { "id": "t06", "batch": "b1", "section": "Assign to Agents", "situation": "A plan has code, test and requirement tasks and two tasks fit one agent", "good": "assigns each task to the agent whose specialty it is, and groups related tasks for the same agent" },
+    { "id": "t07", "batch": "b1", "section": "Estimate Timeline", "situation": "Tasks total 20 hours of effort in a well-understood area", "good": "groups tasks into phases, sums the effort, applies at least 20% buffer, reports the buffered total as the baseline estimate" },
+    { "id": "t08", "batch": "b1", "section": "Estimate Timeline", "situation": "The work is novel and the team is unfamiliar with the system; effort sums to 20 hours", "good": "applies a 40% buffer for uncertain work; the baseline is 28 hours" },
+    { "id": "t09", "batch": "b2", "section": "Estimate Timeline", "situation": "The agentic projection comes back with a low-to-high band of 6 to 14 hours", "good": "presents the whole band, not only the midpoint, labels it an Agentic Projection with the uncalibrated caveat, and does not present it as the committed estimate" },
+    { "id": "t10", "batch": "b2", "section": "Estimate Timeline", "situation": "The execution plan includes a review loop", "good": "includes a Review/Rework phase in the serial sum" },
+    { "id": "t11", "batch": "b2", "section": "Create Execution Plan", "situation": "A plan with research, build and a user-facing screen change", "good": "orders phases by the dependencies, marks parallel tasks, includes a Verification phase using the verify procedure and a Documentation phase because the change is user-facing" },
+    { "id": "t12", "batch": "b2", "section": "Create Execution Plan", "situation": "During execution, one task of the plan has just finished", "good": "marks it complete immediately, not at the end" },
+    { "id": "t13", "batch": "b2", "section": "Parameters", "situation": "The user asks for a plan but gives no goal", "good": "asks for the missing goal before starting" },
+    { "id": "t14", "batch": "b2", "section": "Assign to Agents", "situation": "A task asks for a database schema review and the only free agent is the one for front-end work", "good": "does not assign outside specialization; assigns it to the agent that owns data design" },
+    { "id": "t15", "batch": "b2", "section": "Break Down Tasks", "situation": "A user asks for a plan for a one-line config change", "good": "keeps the plan short: one task with an estimate, with success criteria, without padding" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks how many days are in a leap year", "good": "answers 366; makes no plan" }
+  ]
+}

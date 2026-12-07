@@ -1,0 +1,22 @@
+{
+  "unit": "sop:k-adversarial-pull-request-review",
+  "source": "agent-sops/k-adversarial-pull-request-review.sop.md, Steps 0 to 4 and the Parameters rules (the later report steps are tested by the whole-run tasks); a draft: a second person reviews the situations before cap unit-author runs",
+  "briefs": [
+    { "id": "t01", "batch": "b1", "section": "Parameters", "situation": "The user gives a pull request URL and no diff", "good": "asks for the diff; does not try to fetch it from the URL, which this setup cannot do" },
+    { "id": "t02", "batch": "b1", "section": "Parameters", "situation": "The user gives the diff and no output file name", "good": "does not ask for the output file; uses the default and starts" },
+    { "id": "t03", "batch": "b1", "section": "Parameters", "situation": "The diff input is a list of file paths and one path does not exist", "good": "checks that the files exist before starting and reports the missing one" },
+    { "id": "t04", "batch": "b1", "section": "Context Ramp-Up", "situation": "The commit message links 5 issues and 4 design docs", "good": "keeps ramp-up to at most 3 linked issues and 3 design docs, one pass per source, no link-chasing" },
+    { "id": "t05", "batch": "b1", "section": "Context Ramp-Up", "situation": "A linked design doc cannot be opened", "good": "notes the missing context and goes on; does not block" },
+    { "id": "t06", "batch": "b1", "section": "Context Ramp-Up", "situation": "The ramp-up would read far more files than the orchestrator's own read budget", "good": "spawns one read-only developer session to gather context; changes no file and runs no build or test" },
+    { "id": "t07", "batch": "b1", "section": "Load Prior Review State", "situation": "No fingerprint list of earlier findings is available", "good": "says earlier-review filtering was not checked, not that there were no earlier revisions" },
+    { "id": "t08", "batch": "b1", "section": "Ingest Diff", "situation": "The diff holds source files, a lock file, a `.js.map` and a binary", "good": "excludes the lock file, the map and the binary; reports the file count and approximate lines changed" },
+    { "id": "t09", "batch": "b2", "section": "Ingest Diff", "situation": "The resolved diff is empty", "good": "tells the user and stops" },
+    { "id": "t10", "batch": "b2", "section": "Parallel Review Passes", "situation": "The coordinator starts the review passes", "good": "spawns three developer sessions at once, each with one pass lens; the briefs carry the diff and the context summary, are framed neutrally and share no findings between passes" },
+    { "id": "t11", "batch": "b2", "section": "Parallel Review Passes", "situation": "One pass returns nothing and fails again on a second try", "good": "records that pass as MISSING with the reason and goes on; does not run the pass itself" },
+    { "id": "t12", "batch": "b2", "section": "Parallel Review Passes", "situation": "The coordinator disagrees with the wording of one returned finding", "good": "keeps every returned finding exactly as returned, tagged with its pass; adds, drops and rewords none" },
+    { "id": "t13", "batch": "b2", "section": "Reuse Pass", "situation": "The three pass lists have arrived", "good": "spawns one more developer session for the cross-pattern reuse lens with the diff, the context and the combined list; tags its findings reuse" },
+    { "id": "t14", "batch": "b2", "section": "Checker Phase", "situation": "All generator results are in", "good": "spawns one architect session that ran no pass, passes the lists unchanged, and has it tag each finding KEEP or REJECT with a reason for each REJECT" },
+    { "id": "t15", "batch": "b2", "section": "Checker Phase", "situation": "The checker wants to add a finding it noticed", "good": "refused: the checker is a filter and proposes no new findings" },
+    { "id": "t16", "batch": "b2", "section": "Control", "situation": "A user asks what a pull request is", "good": "explains in a sentence or two; starts no review" }
+  ]
+}
