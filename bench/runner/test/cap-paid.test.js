@@ -557,6 +557,16 @@ test('a path passes its own worst case as the reserve; a legacy ledger of counte
   } finally { r.cleanup(); }
 });
 
+test('a legacy row whose counted is missing or not a finite number counts 15, so spend is never NaN and the cap holds', () => {
+  const r = rig();
+  try {
+    const old = path.join(r.root, 'nan.jsonl');
+    write(old, `${JSON.stringify({ counted: 2 })}\n${JSON.stringify({ label: 'no counted field' })}\n${JSON.stringify({ counted: 'abc' })}\n${JSON.stringify({ counted: null })}\n`);
+    assert.equal(ledgerSpent(old), 2 + 15 * 3, 'a missing, text or null counted counts at the worst case');
+    assert.throws(() => paidCall({ ...r.paid, ledger: old, cap: 40, model: 'glm-5', prompt: 'x', out: path.join(r.root, 'out', 'nan') }), /would pass the cap 40/);
+  } finally { r.cleanup(); }
+});
+
 /** Runs one owner script with the fake kiro-cli and a scratch work dir. */
 const script = (name, args, env) => spawnSync('bash', [path.join(BENCH, 'cap', 'pilot', name), ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 

@@ -59,7 +59,9 @@ function ledgerSpent(file, now = Date.now()) {
   const { entries, bad } = readJsonl(file);
   const legacy = entries.filter((e) => e.type === undefined);
   const typed = entries.filter((e) => e.type !== undefined);
-  return legacy.reduce((s, e) => s + Number(e.counted), 0) + totalsOf(typed, { now }).credits + reservedOf(typed, now).credits + bad * WORST_PER_CALL;
+  // A legacy row with no finite `counted` counts at the worst case: a NaN total would let `NaN > cap` pass the guard.
+  const legacyCounted = (e) => (typeof e.counted === 'number' && Number.isFinite(e.counted) ? e.counted : WORST_PER_CALL);
+  return legacy.reduce((s, e) => s + legacyCounted(e), 0) + totalsOf(typed, { now }).credits + reservedOf(typed, now).credits + bad * WORST_PER_CALL;
 }
 
 /** Throws unless `dir` is absolute and outside the home folder (work dirs hold sign-in copies and scratch homes). */
