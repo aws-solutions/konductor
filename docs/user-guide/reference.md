@@ -344,7 +344,8 @@ konductor/
 │   ├── k-core-rules.md
 │   ├── k-direct-work.md
 │   ├── k-orchestrator-routing-rules.md
-│   └── k-orchestrator-shared.md
+│   ├── k-orchestrator-shared.md
+│   └── k-specialist-rules.md
 ├── cli/                          The Konductor CLI
 │   ├── README.md                 CLI-specific docs
 │   └── gate-config/              Declarative policy; the CLI embeds config.yml only
@@ -423,7 +424,8 @@ agent, and every agent on Kiro CLI, loads skills on demand. `konductor` addition
 `claude-teams-behavior`, which is not in its `skillNames`. Every skill is catalogued in the
 [Skills catalog](skills.md).
 
-Every agent declares `context/k-core-rules.md`. The three orchestrators also declare
+Every agent declares `context/k-core-rules.md`. The eight `k-*` specialists also declare
+`context/k-specialist-rules.md`, which holds the specialist handoff rules. The three orchestrators also declare
 `context/k-orchestrator-shared.md`. Only the mux and cmux orchestrators also declare
 `context/k-orchestrator-routing-rules.md`; `konductor` declares `context/k-direct-work.md`.
 

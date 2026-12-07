@@ -56,11 +56,23 @@ reference.
 
 ### Changed
 
+- 21 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
+  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
+  `design-quality-check`, `infra-validation` and `policy-validation`, and `smithy-validation` and
+  `smithy-modeling`, so the text a model chooses from says where each skill stops.
 - `verification` now names the tasks a user types in its description and has an evidence table by change type.
 - `verification` runs the same tests before and after a refactor instead of RED and GREEN. It runs the checker
   the Verification Protocol names: an orchestrator that lacks it spawns the reviewer, and a specialist says
   which checker still has to run. Its "When You Cannot Verify" rule says: with no tests, or tests that cannot
   run, say so and never write "tests pass" without output from the session.
+- Review loops in `adversarial-design-review`, `design-quality-check`, `plan-review` and the maker-checker loop
+  in `verification` get one fix and one re-review, as the review ceiling says, and list what is left open under
+  `UNRESOLVED:`; an SOP's own round limit still wins. Steps in
+  `design-impact-review`, `trade-off-evaluator`, `docx-conversion`, `external-research` and
+  `agents-md-authoring` now say what to do when a step fails.
+- `design-quality-check` and `policy-validation` ship a `scripts/score.py` that turns finding counts into
+  the score. `iam-policy-design`, `policy-validation` and `infra-validation` gain a table of wrong and
+  right examples.
 - `user-story-writing` keeps a requirements document in the shape the request asks for, unless the
   request asks for stories, and applies only the Quality Gate checks that fit requirements. The document
   opens with one sentence naming everything in scope and one naming everything out of scope, marking
@@ -99,6 +111,9 @@ reference.
 - Before reviewing, checking or writing a design doc, konductor loads the skill the request's
   words point to: `adversarial-design-review`, `design-quality-check`, `doc-accuracy-analyzer` or
   `system-design-patterns`.
+- The Specialist handoffs rules move from `context/k-core-rules.md` to a new
+  `context/k-specialist-rules.md`, which only the eight `k-*` specialists load. konductor's prompt
+  drops the `k-light-ui-testing` direct-execution exception.
 - konductor's 50-line review exemption counts the whole request (one file, at most 50 lines, no
   branch or merge, no other writer, nothing touching auth, secrets, data or infrastructure, checks
   passed); a team plan is never exempt. Every final reply after a file change carries one gate line,
@@ -134,6 +149,10 @@ reference.
   rule, and it is skipped when the files leave nothing open.
 - konductor's reviewer brief asks for a table of every rule or requirement in the request and its
   documents, each marked met, unmet or not testable with the file and line.
+- konductor's solo rule says the `verification` skill's RED phase comes before the first code write
+  (a failing test shown, for a bug the one that reproduces it), and under a team plan each writer's
+  brief asks for the same RED phase first, one failing test per rule of its part. Both skip it when
+  the request rules out new tests or new files.
 - After a document fix and before the re-review, whoever made the fix checks each sentence it
   changed against a source line or the user's own words (also when quoted in its fix brief), or
   marks it as an assumption, and corrects one with neither; the orchestrator confirms each and gives
