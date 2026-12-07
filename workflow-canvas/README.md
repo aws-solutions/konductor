@@ -1365,13 +1365,14 @@ The code follows the ports-and-adapters split of the graph:
   events of a run), `ReadRunState` (read the run itself when there is no
   event stream), `ReadChecks` (read the state of its checks),
   `ReadRunHarness` (read the harness a past run used), `RunMemory` (keep the
-  latest run across a reload) and `Scheduler` (wait for some milliseconds),
-  so a test moves time by hand and nothing sleeps. Two tests
+  latest run across a reload), `now` (the time now) and `Scheduler` (wait
+  for some milliseconds), so a test moves time by hand and nothing sleeps. Two tests
   (`test-support/execution-purity.test.ts` and `run-client-purity.test.ts`)
   fail if they import anything but their own modules, the graph core and the
   wire types, or read a clock, randomness, the environment or the network.
-- The adapters are `createNextPorts` (`startRun`, `readEvents`, `readChecks`
-  and `listRuns`), `timerScheduler`, and `sessionRunMemory`, which keeps the id
+- The adapters are `createNextPorts` (`startRun`, `readEvents`,
+  `readRunState`, `readChecks`, `readRunHarness` and `listRuns`),
+  `timerScheduler`, and `sessionRunMemory`, which keeps the id
   of the latest run for the resume after a reload. The token is held only by
   those calls. `createNextPorts` ends ordinary calls after 15 seconds, leaves
   the long poll to the follower's timeout, turns a 409 `already_running` with
