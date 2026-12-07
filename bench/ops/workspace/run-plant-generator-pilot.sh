@@ -8,16 +8,19 @@
 #   bash run-plant-generator-pilot.sh --plant arm --cap 90 [--count 20]
 #
 # Each generator call is one case; the strands-evals generator makes one model call per case. Before every call the spend
-# in OUT/ledger.jsonl plus 15 credits (every model call counts at 15) must stay within --cap, else the run stops there
-# and goes on with the cases it has (exit 0). The free steps need no model: import and filter, a task and a negative twin
+# in OUT/ledger.jsonl plus the call's reserve must stay within --cap, else the run stops there and goes on with the cases it
+# has (exit 0). The reserve is 15 credits for the first call, then 1.5 x the highest real cost settled so far, at least 3;
+# each call then settles to its real cost, read from the Bedrock token usage the metered wrapper
+# (agenteval/python/strands-evals-metered) writes, priced at the list price and USD 0.04 a credit; a call with no reading
+# settles at its reserve. The free steps need no model: import and filter, a task and a negative twin
 # per case with keys from rules R1 to R5 and the plant end state, and the scripted controls on both arms. Proposals and
 # summary.md land in OUT; nothing is added to a release. A rerun resumes: finished calls are read back and cost nothing.
 #
 # Credentials: the generator calls Bedrock through the AWS profile GEN_PROFILE (default bench-strands, the profile of the
 # Strands counted trial). This script only runs `aws sts get-caller-identity --profile` on it and never opens a credential
 # file. The scripted controls need no keys.
-# Overrides: GEN_OUT (default $KONDUCTOR_WS/reports/plant-generator-pilot/<plant>), GEN_BIN (the strands-evals binary,
-# default ~/strands-evals-venv/bin/strands-evals), GEN_MODEL (default qwen.qwen3-coder-next), GEN_PROFILE, GEN_REGION
+# Overrides: GEN_OUT (default $KONDUCTOR_WS/reports/plant-generator-pilot/<plant>), GEN_BIN (the generator command, default the
+# metered wrapper), GEN_PY (Python with strands-agents-evals, default ~/strands-evals-venv/bin/python), GEN_MODEL (default qwen.qwen3-coder-next), GEN_PROFILE, GEN_REGION
 # (default us-east-1), PLANT_PY (Python with cedarpy and mujoco), GEN_AWS (stand-in for aws), GEN_LOADAVG (tests).
 set -u -o pipefail
 
@@ -44,7 +47,9 @@ case "$COUNT" in '' | *[!0-9]* | 0) usage ;; esac
 WS=${KONDUCTOR_WS:-}
 OUT=${GEN_OUT:-${WS:+$WS/reports/plant-generator-pilot/$PLANT}}
 [ -n "$OUT" ] || stop "set KONDUCTOR_WS (the workspace) or GEN_OUT"
-BIN=${GEN_BIN:-$HOME/strands-evals-venv/bin/strands-evals}
+BIN=${GEN_BIN:-$R/bench/agenteval/python/strands-evals-metered}
+GENPY=${GEN_PY:-$HOME/strands-evals-venv/bin/python}
+export STRANDS_EVALS_PYTHON=$GENPY
 MODEL=${GEN_MODEL:-qwen.qwen3-coder-next}
 PROFILE=${GEN_PROFILE:-bench-strands}
 PY=${PLANT_PY:-$HOME/.cache/konductor-arm/venv/bin/python}
@@ -55,7 +60,8 @@ gate "generator binary $BIN" test -x "$BIN"
 gate "plant Python $PY has cedarpy and mujoco" "$PY" -c 'import cedarpy, mujoco'
 gate "host load under 4" awk -v l="$(cut -d' ' -f1 "${GEN_LOADAVG:-/proc/loadavg}")" 'BEGIN{exit !(l<4)}'
 if [ "$DRY" = 0 ]; then gate "AWS profile $PROFILE valid (sts get-caller-identity)" "${GEN_AWS:-aws}" sts get-caller-identity --profile "$PROFILE"; fi
-if [ ! -x "$BIN" ]; then echo "      install: python3.12 -m venv ~/strands-evals-venv && ~/strands-evals-venv/bin/pip install strands-agents-evals==1.13.2"; fi
+gate "strands_evals importable in $GENPY" "$GENPY" -c 'import strands_evals'
+if ! "$GENPY" -c 'import strands_evals' > /dev/null 2>&1; then echo "      install: python3.12 -m venv ~/strands-evals-venv && ~/strands-evals-venv/bin/pip install strands-agents-evals==1.13.2"; fi
 
 args=(plant-generate --plant "$PLANT" --cap "$CAP" --count "$COUNT" --out "$OUT" --strands-bin "$BIN" --model "$MODEL" --plant-python "$PY")
 if [ "$DRY" = 1 ]; then

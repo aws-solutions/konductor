@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# The strands-evals command with its Bedrock usage written to $GEN_USAGE_FILE (metered_strands_evals.py). Pass it to
+# `agenteval.js generate-strands --strands-bin`. STRANDS_EVALS_PYTHON is the Python of the virtualenv that holds
+# strands-agents-evals (default: ~/strands-evals-venv/bin/python).
+exec "${STRANDS_EVALS_PYTHON:-$HOME/strands-evals-venv/bin/python}" "$(dirname "$0")/metered_strands_evals.py" "$@"

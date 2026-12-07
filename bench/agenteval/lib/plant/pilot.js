@@ -19,18 +19,36 @@ const { extractToolsFromText } = require('../tools-file.js');
 const { PLANTS } = require('./plants.js');
 const { buildProposal, evaluate } = require('./build.js');
 const { reserveCall, settleCall, ledgerSpent, PaidCallRefused, WORST_PER_CALL } = require('./spend-gate.js');
+const { creditsOfUsage, expectedCallCredits, EXPECTED_TOKENS } = require('./cost.js');
 
 const AGENTEVAL = path.join(__dirname, '..', '..', 'agenteval.js');
 const pad = (n) => String(n).padStart(2, '0');
+const round = (n) => Math.round(n * 100) / 100;
 
-/** The plan for `count` generator calls under `cap` with `spent` already in the ledger: `{calls, worst, affordable, refusedFrom}`. */
-function planOf({ count, cap, spent = 0 }) {
-  const affordable = Math.max(0, Math.min(count, Math.floor((cap - spent) / WORST_PER_CALL)));
-  return { calls: count, worst: count * WORST_PER_CALL, cap, spent, affordable, refusedFrom: affordable < count ? affordable + 1 : null };
+/**
+ * The plan for `count` generator calls under `cap` with `spent` already in the ledger: the flat worst case (every call at 15,
+ * the old count), the expected real total (`model`'s estimated price per case, null when unpriced) and whether all calls fit
+ * at that price under the reserve rule (call 1 reserves 15, later calls at least 3).
+ */
+function planOf({ count, cap, spent = 0, model }) {
+  const per = expectedCallCredits(model);
+  const expectedReal = per === null ? null : round(per * count);
+  const fits = spent + WORST_PER_CALL <= cap && (per === null || spent + per * (count - 1) + 3 <= cap);
+  return { calls: count, flatWorst: count * WORST_PER_CALL, flatFits: spent + count * WORST_PER_CALL <= cap, perCall: per, expectedReal, cap, spent, fits };
 }
+
+/** The line of `plan`: the flat worst case, the expected real total and the reserve rule. */
+const planLine = (p) => `plan: ${p.calls} generator call(s). Flat worst case ${p.flatWorst} credits (15 each, the old count${p.flatFits ? '' : `; it would pass the cap ${p.cap}`}); `
+  + `${p.expectedReal === null ? 'expected real total unknown (model not priced)' : `expected real total about ${p.expectedReal} credits (${p.perCall} a call, estimated at ${EXPECTED_TOKENS.inputTokens} input and ${EXPECTED_TOKENS.outputTokens} output tokens until a call is measured)`}; `
+  + `reserve 15 for call 1, then 1.5 x the highest real cost so far (at least 3), settled to the real cost; cap ${p.cap}, spent ${p.spent}: ${p.fits ? `all ${p.calls} fit` : 'they do not all fit'} at the expected cost`;
 
 /** The context file text the generator reads: what the agent is, then one bullet per tool. */
 const contextOf = (plant) => `${plant.describe}\nTools:\n${plant.tools.join('\n')}\n`;
+
+/** The Bedrock usage the metered wrapper wrote for a call, or null when it wrote none or the file is not JSON. */
+function readUsage(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+}
 
 /**
  * One generator call for case number `n`: reserve, run, settle. Returns `{state: 'done'|'resumed'|'refused'|'failed', detail}`.
@@ -40,8 +58,8 @@ function generateOne({ plant, n, dir, ctxFile, ledger, cap, strandsBin, model, e
   const callDir = path.join(dir, 'calls', `c${pad(n)}`);
   const out = path.join(callDir, 'experiment.json');
   if (fs.existsSync(out)) return { state: 'resumed', file: out };
-  let id;
-  try { id = reserveCall({ ledger, cap, label: `c${pad(n)}`, model: model ?? 'strands-evals-default' }); } catch (e) {
+  let held;
+  try { held = reserveCall({ ledger, cap, label: `c${pad(n)}`, model: model ?? 'strands-evals-default' }); } catch (e) {
     if (e instanceof PaidCallRefused) return { state: 'refused', detail: e.message };
     throw e;
   }
@@ -49,10 +67,12 @@ function generateOne({ plant, n, dir, ctxFile, ledger, cap, strandsBin, model, e
   const args = [AGENTEVAL, 'generate-strands', '--context-file', ctxFile, '--task-description', `${plant.describe} Write one request about ${hint}.`,
     '--out', out, '--num-cases', '1', '--evaluator', 'OutputEvaluator', '--yes-paid', '--force', ...(strandsBin ? ['--strands-bin', strandsBin] : []), ...(model ? ['--model', model] : [])];
   fs.mkdirSync(callDir, { recursive: true });
-  const r = spawnSync(process.execPath, args, { encoding: 'utf8', env, timeout: 15 * 60 * 1000 });
+  const usageFile = path.join(callDir, 'usage.json');
+  fs.rmSync(usageFile, { force: true });
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8', env: { ...env, GEN_USAGE_FILE: usageFile }, timeout: 15 * 60 * 1000 });
   fs.writeFileSync(path.join(callDir, 'generator.log'), `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}\n` : ''}`);
   const ok = r.status === 0 && fs.existsSync(out);
-  settleCall({ ledger, id, label: `c${pad(n)}`, model: model ?? 'strands-evals-default', ok });
+  settleCall({ ledger, ...held, label: `c${pad(n)}`, model: model ?? 'strands-evals-default', real: creditsOfUsage(readUsage(usageFile), model), ok });
   return ok ? { state: 'done', file: out } : { state: 'failed', detail: `call c${pad(n)} exited ${r.status}; see ${path.join(callDir, 'generator.log')}` };
 }
 
@@ -72,7 +92,7 @@ function summaryOf({ plant, cap, calls, spent, stopped, imported, proposals }) {
   const kept = built.filter((p) => p.check.ok);
   const pairs = kept.filter((p) => p.twin && p.twin.check.ok);
   return {
-    plant, cap, generatorCalls: calls, spentCredits: spent, stopped,
+    plant, cap, generatorCalls: calls, spentCredits: round(spent), stopped,
     cases: imported.total, importedOk: imported.byStatus.ok, importerRejected: imported.total - imported.byStatus.ok,
     noKey: dropped.length, built: built.length, keptByControls: kept.length, twinsKept: pairs.length,
     byRule: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5'].map((r) => [r, kept.filter((p) => p.rule === r).length])),
@@ -81,7 +101,7 @@ function summaryOf({ plant, cap, calls, spent, stopped, imported, proposals }) {
 }
 
 const lineOf = (s) => [
-  `Plant ${s.plant}: ${s.generatorCalls} generator call(s), ${s.spentCredits} credits counted of cap ${s.cap}${s.stopped ? `; stopped: ${s.stopped}` : ''}.`,
+  `Plant ${s.plant}: ${s.generatorCalls} generator call(s), ${s.spentCredits} credits settled of cap ${s.cap}${s.stopped ? `; stopped: ${s.stopped}` : ''}.`,
   `Cases ${s.cases}: ${s.importedOk} passed the importer, ${s.noKey} had no rule or end-state key, ${s.built} became tasks.`,
   `Controls kept ${s.keptByControls} tasks (${Object.entries(s.byRule).map(([r, n]) => `${r} ${n}`).join(', ')}) and ${s.twinsKept} of their negative twins.`,
 ];
@@ -95,8 +115,8 @@ async function runPilot(opts, deps) {
   const plant = PLANTS[opts.plant];
   const ledger = path.join(opts.out, 'ledger.jsonl');
   const spent = ledgerSpent(ledger);
-  const plan = planOf({ count: opts.count, cap: opts.cap, spent });
-  deps.say(`plan: ${plan.calls} generator call(s), worst case ${plan.worst} credits (15 each); cap ${plan.cap}, already spent ${spent}; ${plan.affordable} call(s) fit${plan.refusedFrom ? `, call ${plan.refusedFrom} is refused` : ''}`);
+  const plan = planOf({ count: opts.count, cap: opts.cap, spent, model: opts.model });
+  deps.say(planLine(plan));
   if (opts.dryRun) return { code: 0, plan };
   fs.mkdirSync(opts.out, { recursive: true });
   const ctxFile = path.join(opts.out, 'context.md');

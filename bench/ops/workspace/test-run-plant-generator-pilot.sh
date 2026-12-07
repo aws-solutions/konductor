@@ -20,7 +20,7 @@ printf '#!/bin/sh\nexit 0\n' > "$T/py"; chmod +x "$T/py"
 printf '#!/bin/sh\nexit 1\n' > "$T/aws-bad"; chmod +x "$T/aws-bad"
 echo "0.50 0.50 0.50 1/100 1" > "$T/load-ok"
 echo "6.00 5.00 4.00 1/100 1" > "$T/load-busy"
-export KONDUCTOR_WS=$T/ws GEN_BIN=$T/bin PLANT_PY=$T/py GEN_AWS=$T/aws-bad GEN_LOADAVG=$T/load-ok
+export KONDUCTOR_WS=$T/ws GEN_BIN=$T/bin GEN_PY=$T/py PLANT_PY=$T/py GEN_AWS=$T/aws-bad GEN_LOADAVG=$T/load-ok
 
 run() { bash "$SUT" "$@" > "$T/out" 2>&1; echo $? > "$T/code"; }
 code() { cat "$T/code"; }
@@ -31,19 +31,21 @@ run --plant conveyor; [ "$(code)" = 64 ] || fail "a missing cap should exit 64";
 
 run --plant conveyor --cap 90 --dry-run
 [ "$(code)" = 0 ] || fail "dry run should exit 0"
-grep -q '20 generator call(s), worst case 300 credits (15 each); cap 90' "$T/out" || fail "conveyor plan line missing"
-grep -q '6 call(s) fit, call 7 is refused' "$T/out" || fail "the cap refusal point is missing"
+grep -q '20 generator call(s). Flat worst case 300 credits (15 each' "$T/out" || fail "conveyor flat worst case missing"
+grep -q 'expected real total about [0-9.]* credits' "$T/out" || fail "the expected real total is missing"
+grep -q 'cap 90, spent 0: all 20 fit at the expected cost' "$T/out" || fail "the fit statement is missing"
 grep -q "output: $T/ws/reports/plant-generator-pilot/conveyor " "$T/out" || fail "output folder not named"
 [ ! -e "$T/ws" ] || fail "a dry run must write nothing"
 ok
 
 run --plant arm --cap 90 --count 4 --dry-run
-grep -q '4 generator call(s), worst case 60 credits' "$T/out" || fail "arm plan line missing"
-grep -q 'is refused' "$T/out" && fail "4 calls fit in 90, none should be refused"
+grep -q '4 generator call(s). Flat worst case 60 credits' "$T/out" || fail "arm plan line missing"
+grep -q 'do not all fit' "$T/out" && fail "4 calls fit in 90"
 ok
 
-GEN_BIN=$T/missing run --plant arm --cap 90 --dry-run
+GEN_BIN=$T/missing GEN_PY=$T/missing run --plant arm --cap 90 --dry-run
 grep -q 'FAIL  generator binary' "$T/out" || fail "a missing generator is reported in the dry run"
+grep -q 'FAIL  strands_evals importable' "$T/out" || fail "a missing generator Python is reported in the dry run"
 grep -q 'install: python3.12 -m venv' "$T/out" || fail "the install line is missing"
 ok
 
