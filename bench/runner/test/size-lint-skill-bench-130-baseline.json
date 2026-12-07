@@ -40,11 +40,6 @@
       "file": "../scripts/bench/lib/ledger.js",
       "name": "reserve",
       "lines": 173
-    },
-    {
-      "file": "../scripts/bench/bench.js",
-      "name": "main",
-      "lines": 147
     }
   ]
 }
