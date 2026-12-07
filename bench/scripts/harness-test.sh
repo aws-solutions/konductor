@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Runs the bench's node tests on the harness alone (B-035 step 4): a copy of the committed tree (git archive HEAD) without
-# the konductor corpus, so a test that needs the corpus and does not skip itself (runner/test/corpus.js) shows up as a failure.
+# the konductor corpus, so a test that needs the corpus and is not listed in runner/test/needs-corpus.txt shows up as a failure.
 # Free: no model call. One test file at a time, niced.
 #   bench/scripts/harness-test.sh [--with-toy] [FILE...]
 #     --with-toy  also put the toy packs of docs/examples/task-packs/ under bench/packs/ of the copy

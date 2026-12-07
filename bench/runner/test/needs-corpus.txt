@@ -41,7 +41,7 @@ runner/test/load-fairness.test.js # corpus
 runner/test/make-version.test.js # corpus
 runner/test/nudge-eval.test.js # corpus
 runner/test/ops-rescore-table.test.js # corpus
-runner/test/ops-suite-script.test.js # corpus
+runner/test/ops-suite-script.test.js # corpus (its stub scripts read suites/*.manifest.json and scenarios/konductor/prompt-fix/expect.json)
 runner/test/outside-arm-run.test.js # hidden helpers (toy packs name scenarios/lib/hidden/py_bridge.test.js; step 5 moves it to the harness)
 runner/test/outside-arm-text.test.js # hidden helpers (the toy pack word-count's .bench-lib.json names py_bridge.test.js in scenarios/lib/hidden)
 runner/test/pack-suite.test.js # corpus
@@ -63,6 +63,7 @@ runner/test/prompt-fix-refssplit.test.js # corpus
 runner/test/prompt-fix-refstail.test.js # corpus
 runner/test/prompt-fix-reply-check-cli.test.js # corpus (reply-check.js reads scenarios/konductor/prompt-fix/expect.json when it loads)
 runner/test/prompt-fix-reply-check.test.js # corpus
+runner/test/prompt-fix-reply-review.test.js # corpus (it loads reply-check.js, which reads scenarios/konductor/prompt-fix/expect.json)
 runner/test/prompt-fix-s46.test.js # corpus
 runner/test/prompt-fix-study.test.js # corpus
 runner/test/quality-pack-3b.test.js # corpus
