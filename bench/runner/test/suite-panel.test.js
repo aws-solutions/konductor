@@ -68,6 +68,18 @@ test('DEFAULT_JUDGES is the record\'s calibrated judges: no failed judge is a de
   for (const f of record.failed) assert.ok(!DEFAULT_JUDGES.includes(f.judge), f.judge);
 });
 
+test('the docs name no failed judge as a default or in an example judge command, and keep one failed-calibration line', () => {
+  const fs = require('node:fs');
+  const docs = ['how-to/judge-panel.md', 'reference.md'].map((f) => ({ f, text: fs.readFileSync(path.join(BENCH, 'docs', f), 'utf8') }));
+  for (const { f, text } of docs) {
+    for (const line of text.split('\n')) {
+      if (!/default panel|else the suite file|--judges gpt/.test(line)) continue;
+      for (const bad of record.failed) assert.ok(!line.includes(bad.judge) || /failed calibration/.test(line), `${f}: ${line.slice(0, 120)}`);
+    }
+  }
+  assert.match(docs[0].text, /deepseek-3\.2[^\n]*failed calibration[^\n]*0\.09/, 'judge-panel.md keeps the one failed-calibration line');
+});
+
 test('with no suite panel and no --judges the default is two judges: refused with the pending seat, allowed small on request', () => {
   const { resolveJudges } = require('../eval-commands.js');
   assert.throws(() => resolveJudges({ subjectModel: 'claude-sonnet-5.5' }), /SR-24[\s\S]*third judge family is pending: grok-4\.7 on kiro-cli/);

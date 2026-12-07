@@ -87,7 +87,7 @@ function explicitLimitsOf(opts) {
 const SUBSTITUTE_JUDGES = CALIBRATED;
 
 // A default or suite panel never keeps a judge from the subject's own family: it is dropped and replaced from SUBSTITUTE_JUDGES
-// (one per family, never Claude), so the default panel for a GPT subject becomes deepseek, ergo and glm. Judges named with --judges are not changed.
+// (one per family, never Claude), so the default panel for a GPT subject keeps ergo and is refused as too small until a third calibrated judge exists. Judges named with --judges are not changed.
 function adaptPanel(judges, subjectModel) {
   const subject = subjectModel ? familyOf(subjectModel) : null;
   if (!subject) return { judges };

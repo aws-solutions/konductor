@@ -28,11 +28,14 @@ bench reads each model's family from its id (`bench/judge/family.js`). This prin
 accepted for the agent model, else the reason it is refused:
 
 ```bash
-node -e "const f=require('./bench/judge/family.js');console.log(f.panelRefusal({subjectModel:'claude-sonnet-5.5',judges:['gpt-5.6-luna','deepseek-3.2','amazon-ergo']}))"
+node -e "const f=require('./bench/judge/family.js');console.log(f.panelRefusal({subjectModel:'claude-sonnet-5.5',judges:['gpt-5.6-luna','amazon-ergo']}))"
 ```
 
-The default panel is `gpt-5.6-luna`, `deepseek-3.2` and `amazon-ergo`. `glm-5`, `qwen3-coder-next` and
-`minimax-m2.5` also work. Claude models are never judges.
+The default panel is the calibrated judges in `bench/judge/calibrated-panel.json`: `gpt-5.6-luna` and `amazon-ergo`.
+The third seat is pending (grok-4.7 on kiro-cli), so a three-judge run stops until it is filled. Claude models are never judges.
+
+Callable, but `deepseek-3.2` failed calibration (kappa 0.09 against the 0.4 bar, 2026-12-05), as did `qwen3-coder-next`
+(0.06), `glm-5` (0.07) and `minimax-m2.5` (0.0). Do not seat them; old reports keep the panels they used.
 
 ### 2. Add a judge model, if yours is new (free)
 
@@ -49,7 +52,7 @@ A model neither backend can reach needs a judge-backend plugin: see [add a judge
 ### 3. Plan a judge pass (free)
 
 ```bash
-node bench/runner/bench.js judge --run <run-dir> --judges gpt-5.6-luna,deepseek-3.2,amazon-ergo --plan
+node bench/runner/bench.js judge --run <run-dir> --judges gpt-5.6-luna,amazon-ergo,<third-calibrated-judge> --plan
 ```
 
 The plan prints the backend, the panel, the calls per mode, how many are cached, whether any bundle still names the
@@ -58,7 +61,7 @@ arm (`arm cues: none` is what you want) and a low and high spend estimate. It ca
 ### 4. Judge (paid)
 
 ```bash
-node bench/runner/bench.js judge --run <run-dir> --judges gpt-5.6-luna,deepseek-3.2,amazon-ergo --budget-credits <cap>
+node bench/runner/bench.js judge --run <run-dir> --judges gpt-5.6-luna,amazon-ergo,<third-calibrated-judge> --budget-credits <cap>
 ```
 
 On Bedrock instead, add `--judge-backend opencode --aws-profile <profile> --aws-creds-file <creds-file>` and use
