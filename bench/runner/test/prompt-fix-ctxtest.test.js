@@ -9,7 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf } = require('../../ops/prompt-fixes/ctxtest.js');
 
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
 // cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
@@ -123,6 +123,26 @@ test('the s3-skill-refs-cc pilot: the same live arms on Claude Code, 6 runs pric
   assert.equal(cells(m).length, 6);
   assert.ok(m.cap <= 22 && m.runLimit <= 8);
   assert.ok(forecast(m).withFactor <= m.cap, 'the forecast fits the cap');
+});
+
+test('the s3-read-cue plan (D-424): the S3 live arms on refs-pr-review-pending, 3 runs a cell with an A/A, 9 runs priced at the highest similar measured run, cap 80', () => {
+  const s3 = require('../../suites/s3-skill-refs.manifest.json');
+  const m = require('../../suites/s3-read-cue.manifest.json');
+  assert.equal(m.live, true);
+  assert.equal(m.capAtStart, true);
+  assert.deepEqual(m.arms, s3.arms, 'the same A, B and B repeat as the S3 test: main against #560 head');
+  assert.deepEqual(m.extraTasks, ['refs'], 'the task lives in bench/refs, which the pack suite does not name');
+  assert.equal(cells(m).length, 9);
+  assert.ok(m.cells.every((c) => c.task === 'refs-pr-review-pending' && c.runs >= 3), 'one task, the 3 runs a cell the method asks for');
+  assert.ok(m.cells.some((c) => c.aa), 'an A/A cell measures the noise');
+  assert.ok(m.cells.every((c) => c.mean >= 6.61), 'priced at the highest measured similar run (refs-split, 6.61 credits)');
+  assert.ok(forecast(m).withFactor <= m.cap && lastRunCap(m).cap <= m.cap, 'the forecast and the last run fit the cap');
+  assert.ok(m.cap <= 80);
+});
+
+test('extraTasksOf: the manifest\'s extra task folders as absolute paths under the checkout, or "-" when it names none', () => {
+  assert.equal(extraTasksOf('/r', { }), '-');
+  assert.equal(extraTasksOf('/r', { extraTasks: ['refs', 'refs-tail'] }), '/r/bench/refs,/r/bench/refs-tail');
 });
 
 /** A live plan with an A/A cell (b2 repeats b) and a run in each of its cells, so the report has rows to label. */

@@ -1,0 +1,30 @@
+{
+  "_comment": "S3's read cue on the one task whose right answer needs a fact that lives only in a moved reference file (DEBT D-424). The S3 test (s3-skill-refs, 42 runs) read no references/ file in 26 runs, because none of its 5 tasks needs the moved text. refs-pr-review-pending needs the pr-reviews/<N> checkout and the pending-review calls of the code-review PR workflow, which main keeps in SKILL.md and S3 (#560, head 7632a7c48) moves to references/pr-workflow.md. Same live arms as s3-skill-refs: A is origin/main 9abd403f5, B is A with the 3 skills taken whole from #560 head, B2 is B again (the A/A repeat, bench/docs/method.md 3 Noise). Kiro, 3 runs a cell (the method's minimum), 9 runs. One task is a read test, not a verdict: a verdict needs 5 paired task cells (report/stats.js MIN_CELLS), so the question here is whether B fetches the file and passes the same hidden checks as A. Priced at the highest measured similar run: 6.61 credits, the largest document-task run of studies refs-split and refs-tail (/var/tmp/konductor-refs-split, 34 runs, mean 3.42, p90 4.89), as the mean of every cell; 9 x 6.61 = 59.5 expected, 71.4 with the 1.2 factor. Hard run limit 15 (more than twice the highest measured), floor 15. Cap 80 given at the start (capAtStart: run-ctx-test.sh --test s3-read-cue --cap 80, refused above 80; the last run needs 78.46 to start). Read by run-ctx-test.sh --test s3-read-cue and ops/prompt-fixes/ctxtest.js. extraTasks: the task is in bench/refs, which the pack suite does not name.",
+  "study": "s3-read-cue-2026-12-07",
+  "folder": "/var/tmp/konductor-s3-read-cue-test",
+  "after": [],
+  "live": true,
+  "capAtStart": true,
+  "cap": 80,
+  "runLimit": 15,
+  "runFloor": 15,
+  "forecastFactor": 1.2,
+  "stopAfter": 3,
+  "stopPoints": 10,
+  "driftPoints": 10,
+  "order": "interleave",
+  "extraTasks": ["refs"],
+  "base": { "arm": "s3-a" },
+  "arms": [
+    { "name": "s3-a", "base": "9abd403f5db7dc03ae8ef334886afc36031ab456", "fixes": "origin/main, no change" },
+    { "name": "s3-b", "base": "9abd403f5db7dc03ae8ef334886afc36031ab456", "overlayRef": "7632a7c4821475c6ea2cdf5ba7565c8571590e70", "overlay": ["code-review", "delegation-protocol", "user-story-writing"], "fixes": "S3: the 3 skills and their references/ files from crew/mate/s3-skill-refs-v2" },
+    { "name": "s3-b2", "base": "9abd403f5db7dc03ae8ef334886afc36031ab456", "overlayRef": "7632a7c4821475c6ea2cdf5ba7565c8571590e70", "overlay": ["code-review", "delegation-protocol", "user-story-writing"], "fixes": "the A/A repeat of s3-b" }
+  ],
+  "cells": [
+    { "arm": "s3-a", "task": "refs-pr-review-pending", "runs": 3, "mean": 6.61 },
+    { "arm": "s3-b", "task": "refs-pr-review-pending", "runs": 3, "mean": 6.61 },
+    { "arm": "s3-b2", "task": "refs-pr-review-pending", "runs": 3, "mean": 6.61, "aa": true }
+  ],
+  "timeouts": {},
+  "scopeTests": {}
+}

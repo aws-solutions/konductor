@@ -1,0 +1,19 @@
+{
+  "_comment": "The suite of the S3 read-cue test (DEBT D-424): the one task of bench/refs whose right answer needs the code-review PR workflow text, which S3 moves to references/pr-workflow.md. The plan is s3-read-cue.manifest.json (run-ctx-test.sh --test s3-read-cue); its arms are live, so this file names only the task, its folder and the judges. Not in full or pack.",
+  "extraTasks": [
+    "refs"
+  ],
+  "tasks": [
+    "refs-pr-review-pending"
+  ],
+  "arms": [
+    "main"
+  ],
+  "replicates": 3,
+  "parallel": 1,
+  "judges": [
+    "gpt-5.6-luna",
+    "deepseek-3.2",
+    "glm-5"
+  ]
+}

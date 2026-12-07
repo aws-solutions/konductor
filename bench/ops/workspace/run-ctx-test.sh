@@ -171,6 +171,8 @@ case "$TEST" in
   s3-skill-refs) CAP_MAX=1675 ;;
   # Its Claude Code pilot (harness claude: USD): 6 runs priced by guess, cap USD 22 (owner approval pending).
   s3-skill-refs-cc) CAP_MAX=22 ;;
+  # S3's read cue on one task whose fact lives only in references/pr-workflow.md (D-424): 9 runs, capAtStart (owner approval pending).
+  s3-read-cue) CAP_MAX=80 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f
@@ -338,6 +340,8 @@ ctx_run() {
   tmo=$(node "$H" timeout "$task"); [ "$tmo" = - ] || A+=(--timeout-sec "$tmo")
   sel=$(node "$H" selection "$task")
   [ "$sel" = - ] || A+=(--extra-tasks "$CT/selection-tasks/$sel" --stop-on first-load --max-tool-calls 4)
+  # A plan whose task is outside the pack suite (extraTasks, D-424: bench/refs) names its folders for the run.
+  xt=$(node "$H" extra-tasks "$R"); [ "$xt" = - ] || [ "$sel" != - ] || A+=(--extra-tasks "$xt")
   # A plan with earlyStopFloor: an early stop is charged at least that floor or the largest finished run (a lower bound for short runs).
   ef=$(node "$H" early-floor "$RUNS"); [ "$ef" = - ] || A+=(--censored-floor "$ef")
   # A run folder without .done is one a stop left (a failed run stops the test), so the rerun redoes an errored cell too (D-400).

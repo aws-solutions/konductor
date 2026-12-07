@@ -26,6 +26,7 @@
 //                                                its arm's installed text no longer holds (moved is fine, lost is listed)
 //   node ctxtest.js fit-gate                     the manifest's fitGate (the full skill PR tests): 'fits: ...' exit 0, or
 //                                                'refused: does not fit: ...' exit 1; 'no fit gate' exit 0 without one
+//   node ctxtest.js extra-tasks R                the plan's extraTasks as the --extra-tasks list under checkout R, or "-"
 //   node ctxtest.js selection TASK               the skill of a selection cell's task (its frozen selection request), or "-"
 //   node ctxtest.js selection-skills             the skills whose selection tasks the test writes (cap select --write-tasks)
 //   node ctxtest.js selection-args SKILL R       that skill's extra --write-tasks flags (selectionSets: --requests under the
@@ -164,6 +165,11 @@ const scenarioOf = (task) => `bench/scenarios/${task.split('-')[0]}`;
  * for a pack task, and the skills whose tasks the test writes.
  */
 const selectionOf = (task, m = M()) => m.cells.find((c) => c.task === task)?.selection ?? '-';
+/**
+ * The task folders a plan names outside the pack suite (`extraTasks`, bench-relative: "refs"), as the comma list of absolute paths
+ * under the checkout `root` that bench.js's --extra-tasks takes, or '-' when it names none (D-424: the S3 read-cue task is in bench/refs).
+ */
+const extraTasksOf = (root, m = M()) => (m.extraTasks?.length ? m.extraTasks.map((d) => path.join(root, 'bench', d)).join(',') : '-');
 const selectionSkills = (m = M()) => [...new Set(m.cells.map((c) => c.selection).filter(Boolean))];
 /**
  * The extra `cap select --write-tasks` flags of a skill whose plan names its own request set (`selectionSets.SKILL`: `requests`, a
@@ -818,15 +824,16 @@ function main(argv) {
   else if (cmd === 'rules-check' && a.length === 2) { const x = rulesCheck(a[0], a[1], m); if (x) console.log(x); }
   else if (cmd === 'fit-gate' && a.length === 0) { const g = fitGate(m); console.log(g.line); return g.fits ? 0 : 1; }
   else if (cmd === 'selection' && a.length === 1) console.log(selectionOf(a[0], m));
+  else if (cmd === 'extra-tasks' && a.length === 1) console.log(extraTasksOf(a[0], m));
   else if (cmd === 'early-floor' && a.length === 1) console.log(earlyFloor(a[0], m) ?? '-');
   else if (cmd === 'recheck-gate' && a.length === 1) { const g = recheckGate(a[0], m); console.log(g.line); return g.state === 'refused' ? 1 : g.state === 'wait' ? 3 : 0; }
   else if (cmd === 'selection-skills' && a.length === 0) for (const s of selectionSkills(m)) console.log(s);
   else if (cmd === 'selection-args' && a.length === 2) for (const x of selectionArgs(a[0], m, a[1])) console.log(x);
   else if (cmd === 'selection-cells' && a.length === 0) for (const t of new Set(m.cells.filter((c) => c.selection).map((c) => `${c.task} ${c.selection}`))) console.log(t);
-  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | last-run | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | selection TASK | selection-skills | selection-args SKILL R | selection-cells'); return 64; }
+  else { console.error('usage: ctxtest.js cells | limits | arms | forecast | remaining RUNS | last-run | timeout TASK | freeze DIR NAME ARM HASH BENCH KSHA DRAFT | spec CT BASE NAME | check CT BASE | baseline R | stop RUNS BASE TASK ARM | drift RUNS BASE | report RUNS BASE R | extra-tasks R | selection TASK | selection-skills | selection-args SKILL R | selection-cells'); return 64; }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
