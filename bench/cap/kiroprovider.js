@@ -52,9 +52,10 @@ const judgePrompt = (checklist, answer) => [
  * saved replies; `writerModel` writes the request-only checklists; `frame` is the line the keep arm reads ahead of the
  * unit (PAID_FRAME[kind].answer). `subjectModel` is reported by checkDepth itself.
  */
-function createKiroProvider({ paid, callsDir, writerModel, frame }) {
+function createKiroProvider({ paid, callsDir, writerModel, frame, repeat = 1 }) {
   if (!frame) throw new Error('the paid provider needs the frame line of the unit kind');
-  const call = (kind, model, prompt) => ({ model, prompt, out: path.join(callsDir, kind, sha256(`${model}\n${prompt}`).slice(0, 24)), label: kind, ...paid });
+  // `repeat` above 1 keys each answer apart from the first run's (same prompt, new reply); repeat 1 keeps the old keys, so saved replies still hit.
+  const call = (kind, model, prompt) => ({ model, prompt, out: path.join(callsDir, kind, sha256(`${model}\n${prompt}${kind === 'answer' ? repeatKey(repeat) : ''}`).slice(0, 24)), label: kind, ...paid });
 
   function answer({ request, skill, arm, replicate = 0, model }) {
     const { loaded, prompt } = answerPrompt(frame, skill, arm, request);
@@ -96,8 +97,11 @@ function createKiroProvider({ paid, callsDir, writerModel, frame }) {
   return { name: 'kiro', version: VERSION, answer, writeChecklist, judge, stats };
 }
 
+/** The text a repeat above 1 adds to the key of an answer call; nothing for the first run. */
+const repeatKey = (repeat) => (repeat > 1 ? `\n#repeat ${repeat}` : '');
+
 /** Where the paid provider saves the reply of one call (`<callsDir>/<kind>/<hash>.json`), so a plan can see it is cached. */
-const savedReply = (callsDir, kind, model, prompt) => path.join(callsDir, kind, `${sha256(`${model}\n${prompt}`).slice(0, 24)}.json`);
+const savedReply = (callsDir, kind, model, prompt, repeat = 1) => path.join(callsDir, kind, `${sha256(`${model}\n${prompt}${kind === 'answer' ? repeatKey(repeat) : ''}`).slice(0, 24)}.json`);
 
 /**
  * A free stand-in with the paid provider's prompts and cache keys, for a dry run: it makes no call, and counts each
@@ -105,7 +109,7 @@ const savedReply = (callsDir, kind, model, prompt) => path.join(callsDir, kind, 
  * unique stand-in text, so the judgments of it count as new too. `sectionOf({ request, taskId })` names the section
  * (convention, ladder, unit) a call belongs to. Returns { provider, tally }: tally[section] = { calls, cached, new }.
  */
-function createPlanProvider({ callsDir, writerModel, frame, sectionOf }) {
+function createPlanProvider({ callsDir, writerModel, frame, sectionOf, repeat = 1 }) {
   const tally = {};
   const count = (section, cached) => {
     const t = (tally[section] ??= { calls: 0, cached: 0, new: 0 });
@@ -123,7 +127,7 @@ function createPlanProvider({ callsDir, writerModel, frame, sectionOf }) {
   };
   function answer({ request, skill, arm, model }) {
     const { loaded, prompt } = answerPrompt(frame, skill, arm, request);
-    const file = savedReply(callsDir, 'answer', model, prompt);
+    const file = savedReply(callsDir, 'answer', model, prompt, repeat);
     const text = once(file, sectionOf({ request })) ? read(file) : `NEW ANSWER ${sha256(`${model}\n${prompt}`)}`;
     return { text, loaded, model, version: VERSION };
   }

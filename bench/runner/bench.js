@@ -406,6 +406,12 @@ const USAGE = `Usage:
        (source.signedOffBy); a rerun of the same --run resumes and pays only calls not saved yet. --controls-only runs the two controls and not the
        unit. --role-line starts both arms of each unit task with the kind's role line (context: "You orchestrate a team of specialist
        agents."), so the gap measures the file and not the role; control prompts do not change. --dry-run prints the calls by section (cached and new), the worst case and what would stop the run, free)
+  node bench/runner/bench.js cap unit-stage --whole RECORD[,REPEAT.json] --trim RECORD[,REPEAT.json] [--baselines DIR]
+       (free, D-419: the trim arm (--drop-piece) read against the whole-file arm of the same unit: the gap of each task whole and trimmed, the tasks whose baseline
+       entry names the dropped piece apart, the mean difference of each group, and the noise between an arm's two repeats. Written beside the trim record as .compare.md)
+  node bench/runner/bench.js cap unit-stage ... --repeat K
+       (the Kth set of quick answers to the same tasks, K a whole number of 1 or more; K above 1 is a new paid set of answers with its own judgments and
+       record file --rK, so run the whole-file arm and the trim arm of each K in one window; the comparison above reads them as repeats)
   node bench/runner/bench.js cap unit-stage --render RECORD.json [--baselines DIR]
        (free: redraws the .md of a finished stage record with the review grades written after the run; the JSON and its readings do not change)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --work DIR --ledger FILE --cap N [--briefs FILE] [--out FILE] [--replace ID] [--sign-off NAME] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]

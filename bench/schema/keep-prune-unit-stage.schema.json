@@ -10,6 +10,7 @@
     "kind": { "enum": ["agent", "sop", "context"] },
     "name": { "type": "string", "minLength": 1 },
     "claim": { "type": "string", "minLength": 1 },
+    "repeat": { "type": "integer", "minimum": 2 },
     "trim": {
       "type": "object",
       "required": ["piece", "removedBytes"],

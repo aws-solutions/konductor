@@ -372,6 +372,26 @@ test('the paid quick stage runs keep against drop through the real pipeline, sto
   } finally { r.cleanup(); }
 });
 
+test('--repeat 2 asks every answer again (same prompts, own keys and judgments), repeat 1 keeps its saved replies, and a rerun of the repeat is free', () => {
+  const r = rig();
+  try {
+    const base = { kind: 'context', name: 'k-rules', repo: r.repo, runId: 'kp-rep', outDir: path.join(r.root, 'runs'), provider: 'kiro', depths: ['quick'], subjectModel: 'claude-sonnet-5.5', judges: [...PILOT_JUDGES], baselinesDir: freeze(r), paid: { ...r.paid, cap: 100000 } };
+    const answersMade = () => r.calls().filter((l) => l.split(' ')[1] === 'answer').length;
+    withEnv({ FAKE_KP_LOG: r.log }, () => runUnitStage(base));
+    const first = answersMade();
+    assert.ok(first > 0);
+    withEnv({ FAKE_KP_LOG: r.log }, () => runUnitStage(base));
+    assert.equal(answersMade(), first, 'a rerun of repeat 1 reads its saved replies');
+    const { record, file } = withEnv({ FAKE_KP_LOG: r.log }, () => runUnitStage({ ...base, repeat: 2 }));
+    assert.equal(answersMade(), 2 * first, 'repeat 2 asks every answer again');
+    assert.equal(record.repeat, 2);
+    assert.match(file, /context-k-rules--r2\.json$/);
+    assert.equal(record.quick.coverage.tasksCounted, 16, 'its own judgments are read, not the first run\'s as stale');
+    withEnv({ FAKE_KP_LOG: r.log }, () => runUnitStage({ ...base, repeat: 2 }));
+    assert.equal(answersMade(), 2 * first, 'a rerun of repeat 2 makes no call');
+  } finally { r.cleanup(); }
+});
+
 /** One paid quick stage run of the rig's unit on the fake, with the fake's `env`. Returns { record, calls }. */
 function paidStage(r, env = {}) {
   const base = { kind: 'context', name: 'k-rules', repo: r.repo, runId: 'kp-test', outDir: path.join(r.root, 'runs'), provider: 'kiro', depths: ['quick'], subjectModel: 'claude-sonnet-5.5', judges: [...PILOT_JUDGES], baselinesDir: freeze(r), paid: { ...r.paid, cap: 100000 } };
