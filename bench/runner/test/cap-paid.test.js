@@ -620,6 +620,58 @@ test('the owner scripts: dry runs are free, a paid run needs --cap, and the paid
   } finally { r.cleanup(); }
 });
 
+test('the owner scripts take --kind and --unit: a SOP unit is written, signed by a person (free), then run; an unsigned one refuses the paid run', { timeout: 120000 }, () => {
+  const r = rig();
+  try {
+    const baselines = path.join(r.root, 'baselines');
+    const out = path.join(baselines, 'sop-k-pre-cr-critique', 'baseline.json');
+    const env = { KP_PILOT_WORK: path.join(r.root, 'kp-sop'), KP_KIRO_BIN: FAKE, KP_KIRO_SHA: FAKE_SHA, KP_AUTH_DB: r.paid.authDb, KP_PILOT_LOCK: path.join(r.root, 'kp-sop.lock'), FAKE_KP_LOG: r.log,
+      KP_BASELINE_OUT: out, KP_BASELINES: baselines };
+    const unit = ['--kind', 'sop', '--unit', 'k-pre-cr-critique'];
+    assert.equal(script('author-baseline.sh', [...unit], env).status, 64, 'a paid run needs --cap');
+    assert.equal(script('author-baseline.sh', ['--kind', 'sop'], env).status, 64, '--kind without --unit is a usage error');
+    const dry = script('author-baseline.sh', [...unit, '--dry-run', '--cap', '120'], env);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /at most 8 calls, worst case 120 credits at 15 per call; ledger spent 0; cap 120; the worst case fits/);
+    const paid = script('author-baseline.sh', [...unit, '--cap', '120'], env);
+    assert.equal(paid.status, 0, paid.stderr);
+    assert.equal(loadUnitBaseline(out).name, 'k-pre-cr-critique');
+    assert.equal(loadUnitBaseline(out).kind, 'sop');
+    const calls = r.calls().length;
+    assert.ok(calls > 0);
+    // Unsigned: the dry run names the blocker and the paid run stops before its first call.
+    const runDry = script('run-pilot.sh', [...unit, '--dry-run', '--cap', '1200'], env);
+    assert.equal(runDry.status, 0, runDry.stderr);
+    assert.match(runDry.stdout, /dry run, no call made: sop:k-pre-cr-critique at quick depth/);
+    assert.match(runDry.stdout, /would stop before the first call: the baseline of sop:k-pre-cr-critique is not signed off/);
+    const unsigned = script('run-pilot.sh', [...unit, '--cap', '1200'], env);
+    assert.notEqual(unsigned.status, 0);
+    assert.match(unsigned.stderr, /no paid call made.*not signed off/);
+    assert.equal(r.calls().length, calls, 'no call for an unsigned baseline');
+    // The sign step makes no call, needs a name, and writes the signer into the baseline.
+    assert.equal(script('author-baseline.sh', [...unit, '--sign-off'], env).status, 64, '--sign-off needs a name');
+    const sign = script('author-baseline.sh', [...unit, '--sign-off', 'test owner'], env);
+    assert.equal(sign.status, 0, sign.stderr);
+    assert.equal(r.calls().length, calls, 'signing makes no call');
+    assert.equal(JSON.parse(fs.readFileSync(out, 'utf8')).source.signedOffBy, 'test owner');
+    const run = script('run-pilot.sh', [...unit, '--cap', '1200'], env);
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /wrote .*sop-k-pre-cr-critique\.json/);
+    assert.ok(ledgerSpent(path.join(env.KP_PILOT_WORK, 'run-ledger.jsonl')) <= 1200);
+  } finally { r.cleanup(); }
+});
+
+test('the owner scripts keep their old defaults: with no --kind and --unit the work dir and the run id stay the pilot ones, and another unit gets its own', () => {
+  const dry = (name, args, env = {}) => spawnSync('bash', [path.join(BENCH, 'cap', 'pilot', name), '--dry-run', '--cap', '120', ...args], { encoding: 'utf8', env: { ...process.env, KP_PILOT_WORK: '', KP_PILOT_RUN: '', ...env } });
+  const old = dry('run-pilot.sh', []);
+  assert.match(old.stdout, /context:k-orchestrator-shared/);
+  assert.match(old.stdout, /\/var\/tmp\/konductor-kp-pilot\/run-ledger\.jsonl/);
+  const sop = dry('run-pilot.sh', ['--kind', 'sop', '--unit', 'k-pre-cr-critique']);
+  assert.match(sop.stdout, /\/var\/tmp\/konductor-kp-sop-k-pre-cr-critique\/run-ledger\.jsonl/);
+  assert.equal(dry('run-pilot.sh', ['--kind', 'bogus', '--unit', 'x']).status, 64, 'a kind must be agent, sop or context');
+  assert.equal(dry('author-baseline.sh', ['--unit', 'a b']).status, 64, 'a unit name is one plain word');
+});
+
 test('the pilot briefs file matches Appendix C: 16 briefs in two batches of 8 for the pilot unit', () => {
   const { loadBriefs } = require('../../cap/unitauthor.js');
   const b = loadBriefs(path.join(BENCH, 'cap', 'unit-baselines', 'context-k-orchestrator-shared', 'briefs.json'), 'context:k-orchestrator-shared');

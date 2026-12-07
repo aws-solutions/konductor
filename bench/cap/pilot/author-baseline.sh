@@ -5,6 +5,10 @@
 #
 #   bash bench/cap/pilot/author-baseline.sh --dry-run          # free: the steps, the worst case, the ledger
 #   bash bench/cap/pilot/author-baseline.sh --cap 120          # paid: at most 8 calls, 120 credits at 15 per call
+#   bash bench/cap/pilot/author-baseline.sh --kind sop --unit k-pre-cr-critique --cap 120   # another unit (default:
+#                                                    # context k-orchestrator-shared; its briefs.json must exist)
+#   bash bench/cap/pilot/author-baseline.sh --kind sop --unit k-pre-cr-critique --sign-off "NAME"   # free: a person
+#                                                    # who did not write the baseline signs it; run-pilot.sh needs it
 #
 # amazon-ergo writes the 16 tasks from the briefs (bench/cap/unit-baselines/context-k-orchestrator-shared/briefs.json),
 # gpt-5.6-luna reviews them, a failed task gets one fix by amazon-ergo and one recheck, and a task that still fails is
@@ -18,28 +22,40 @@
 set -euo pipefail
 
 main() {
-  local here repo dry cap work sha bin authdb out lock stale=""
+  local here repo dry cap work sha bin authdb out lock kind unit signer stale=""
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   repo=$(cd "$here/../../.." && pwd)
+  . "$here/pilot-unit.sh"
   dry=0
   cap=""
-  work=${KP_PILOT_WORK:-/var/tmp/konductor-kp-pilot}
-  . "$repo/bench/ops/lib.sh"   # the kiro-cli pin (D-312)
-  bin=${KP_KIRO_BIN:-$KIRO_PIN_BIN}
-  sha=${KP_KIRO_SHA:-$KIRO_PIN_SHA}
-  authdb=${KP_AUTH_DB:-}
-  out=${KP_BASELINE_OUT:-$repo/bench/cap/unit-baselines/context-k-orchestrator-shared/baseline.json}
-  lock=${KP_PILOT_LOCK:-/var/tmp/konductor-kp-pilot.lock}
+  signer=""
+  kind=""
+  unit=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --dry-run) dry=1 ;;
       --cap) cap=${2:?--cap needs a number}; shift ;;
-      -h|--help) sed -n '2,17p' "$0"; return 0 ;;
+      --kind) kind=${2:?--kind needs agent, sop or context}; shift ;;
+      --unit) unit=${2:?--unit needs a unit name}; shift ;;
+      --sign-off) signer=${2:-}; [ -n "$signer" ] || { echo "--sign-off needs the name of the person signing" >&2; return 64; }; shift ;;
+      -h|--help) sed -n '2,24p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
   done
-  local -a cmd=(node "$repo/bench/runner/bench.js" cap unit-author --kind context --unit k-orchestrator-shared
+  pilot_unit_pick || return 64
+  work=${KP_PILOT_WORK:-$(pilot_unit_work "$kind" "$unit")}
+  . "$repo/bench/ops/lib.sh"   # the kiro-cli pin (D-312)
+  bin=${KP_KIRO_BIN:-$KIRO_PIN_BIN}
+  sha=${KP_KIRO_SHA:-$KIRO_PIN_SHA}
+  authdb=${KP_AUTH_DB:-}
+  out=${KP_BASELINE_OUT:-$repo/bench/cap/unit-baselines/$kind-$unit/baseline.json}
+  lock=${KP_PILOT_LOCK:-/var/tmp/konductor-kp-pilot.lock}
+  if [ -n "$signer" ]; then   # free: no call, no cap; a person who did not write the baseline signs it
+    node "$repo/bench/runner/bench.js" cap unit-author --kind "$kind" --unit "$unit" --out "$out" --sign-off "$signer" --repo-root "$repo"
+    return
+  fi
+  local -a cmd=(node "$repo/bench/runner/bench.js" cap unit-author --kind "$kind" --unit "$unit"
     --work "$work/author" --ledger "$work/author-ledger.jsonl" --out "$out" --kiro-bin "$bin" --kiro-sha "$sha" --repo-root "$repo")
   [ -n "$cap" ] && cmd+=(--cap "$cap")
   [ -n "$authdb" ] && cmd+=(--auth-db "$authdb")

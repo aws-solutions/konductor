@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Runs the first keep-or-prune pilot: context:k-orchestrator-shared at quick depth, keep arm (the file loaded) against
+# Runs a keep-or-prune pilot (default: context:k-orchestrator-shared) at quick depth, keep arm (the file loaded) against
 # drop arm (no file), judged by qwen3-coder-next, gpt-5.6-luna and grok-4.7 (three families, none the agent's). PAID:
 # run it only with the owner's approved cap, after the baseline is written and signed off.
 #
+#   bash bench/cap/pilot/run-pilot.sh --kind sop --unit k-pre-cr-critique --cap 230   # another unit (default: context
+#                                                           # k-orchestrator-shared); its baseline must be signed off by a person
 #   bash bench/cap/pilot/run-pilot.sh --dry-run             # free: the calls, the worst case, the ledger, any blocker
 #   bash bench/cap/pilot/run-pilot.sh --cap 8760            # paid: 552 calls, at most 8,280 counted at 15 per call
 #                                                           # (about 305 real); stops at the cap, the same command resumes
@@ -12,16 +14,17 @@
 # is read before each one and a call whose reserve could pass the cap is refused. The run stops before its first call when the
 # unit has no fresh baseline or the panel is short of three families. Answers, checklists and judgments are saved
 # under the run folder, so rerunning after a stop (or with a larger cap) makes only the missing calls.
-# Env: KP_PILOT_WORK (work dir, outside the home folder; default /var/tmp/konductor-kp-pilot), KP_PILOT_RUN (run id,
-# default kp-pilot-1), KP_PILOT_MODEL (the agent, default claude-sonnet-5.5), KP_BASELINES (the unit baselines dir,
+# Env: KP_PILOT_WORK (work dir, outside the home folder; default /var/tmp/konductor-kp-pilot, or
+# /var/tmp/konductor-kp-<kind>-<unit> for another unit), KP_PILOT_RUN (run id, default kp-pilot-1, or kp-<kind>-<unit>-1), KP_PILOT_MODEL (the agent, default claude-sonnet-5.5), KP_BASELINES (the unit baselines dir,
 # default bench/cap/unit-baselines; the baseline must be signed off), KP_PILOT_LEDGER (default <work>/run-ledger.jsonl),
 # KP_CONTROLS_ONLY (any value: run the two controls only), KP_ROLE_LINE (any value: both arms of each unit task start
 # with the role line, FW-36), KP_KIRO_BIN and KP_KIRO_SHA (the bench/ops/lib.sh pin; D-312), KP_AUTH_DB, KP_PILOT_LOCK.
 set -euo pipefail
 
 main() {
-  local here repo dry cap work sha run model bin authdb lock baselines ledger only role stale=""
+  local here repo dry cap work sha run model bin authdb lock baselines ledger only role kind unit stale=""
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  . "$here/pilot-unit.sh"
   baselines=${KP_BASELINES:-}
   ledger=${KP_PILOT_LEDGER:-}
   only=${KP_CONTROLS_ONLY:-}
@@ -29,8 +32,8 @@ main() {
   repo=$(cd "$here/../../.." && pwd)
   dry=0
   cap=""
-  work=${KP_PILOT_WORK:-/var/tmp/konductor-kp-pilot}
-  run=${KP_PILOT_RUN:-kp-pilot-1}
+  kind=""
+  unit=""
   model=${KP_PILOT_MODEL:-claude-sonnet-5.5}
   . "$repo/bench/ops/lib.sh"   # the kiro-cli pin (D-312)
   bin=${KP_KIRO_BIN:-$KIRO_PIN_BIN}
@@ -41,12 +44,17 @@ main() {
     case "$1" in
       --dry-run) dry=1 ;;
       --cap) cap=${2:?--cap needs a number}; shift ;;
-      -h|--help) sed -n '2,19p' "$0"; return 0 ;;
+      --kind) kind=${2:?--kind needs agent, sop or context}; shift ;;
+      --unit) unit=${2:?--unit needs a unit name}; shift ;;
+      -h|--help) sed -n '2,24p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
   done
-  local -a cmd=(node "$repo/bench/runner/bench.js" cap unit-stage --kind context --unit k-orchestrator-shared
+  pilot_unit_pick || return 64
+  work=${KP_PILOT_WORK:-$(pilot_unit_work "$kind" "$unit")}
+  run=${KP_PILOT_RUN:-$(pilot_unit_run "$kind" "$unit")}
+  local -a cmd=(node "$repo/bench/runner/bench.js" cap unit-stage --kind "$kind" --unit "$unit"
     --provider kiro --run "$run" --depth quick --model "$model" --judges qwen3-coder-next,gpt-5.6-luna,grok-4.7
     --ledger "${ledger:-$work/run-ledger.jsonl}" --work "$work/scratch" --out "$work/runs" --kiro-bin "$bin" --kiro-sha "$sha" --repo-root "$repo")
   [ -n "$baselines" ] && cmd+=(--baselines "$baselines")
