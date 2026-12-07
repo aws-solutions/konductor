@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { resolveArm } = require('./arms.js');
+const { recordsFromEnv } = require('./outside-arm.js');
 const { applyArmOptions, attachVariant } = require('./arm-opts.js');
 const { applyOracle } = require('./oracle.js');
 const { applyForcedMustLoad } = require('./forced-must-load.js');
@@ -448,6 +449,7 @@ function buildRunConfig({ flags, built, paths }) {
   const { ctx, arms, variants, pythonPin, prepared, errors, armDrift, plantSuite, kiro, realPins, realCache, realTasks, interpreters, toolchainCheck } = built;
   const { REPO, benchDir, suitesDir } = paths;
   const mainArm = arms.find((a) => a.id === 'main' || a.id === 'oc-main' || a.id === 'cc-main');
+  const outsideArms = recordsFromEnv();
   return {
     suite: suite.name, harness: runtimes[0], armIds, taskIds: tasks.map((t) => t.id), replicates, parallel, maxAuthFailures, timeoutSecOverride: timeoutOverride, [isUsd ? 'budgetUsd' : 'budgetCredits']: budgetCredits, censoredFloor, seed,
     pairOrder, fillBudget,
@@ -457,6 +459,8 @@ function buildRunConfig({ flags, built, paths }) {
     variants: variants.map((v) => ({ ...v })),
     python: pythonPin,
     plugins: REGISTRY.record(),
+    // B-038: an outside agent arm. agentFamily is the family its plugin descriptor names (a judge of it never scores the run).
+    ...(outsideArms ? { outsideArms, agentFamily: descriptorOf(runtimes[0]).agentFamily ?? null } : {}),
     order: 'replicate-major, seeded shuffle of (task, arm) pairs per replicate',
     timeoutSecByTask: Object.fromEntries(tasks.map((t) => [t.id, t.timeoutSec])),
     level: levelPlan?.record ?? null,

@@ -15,10 +15,10 @@ const fin = (v) => typeof v === 'number' && Number.isFinite(v);
  * the run has no A/A pair) and `threeArm` the three-arm statistic (null without the three arms). A family the bench
  * cannot name is null; it never guesses (judge/family.js).
  */
-function verdictFields({ judges, model, aa, threeArm }) {
+function verdictFields({ judges, model, agentFamily = null, aa, threeArm }) {
   return {
     judgeFamilies: Object.fromEntries(judges.map((j) => [j, familyOf(j)])),
-    agentFamily: familyOf(model),
+    agentFamily: agentFamily ?? familyOf(model),
     aaNoise: {
       available: fin(aa?.qualitySpread), pair: aa?.pair ?? null,
       qualitySpread: fin(aa?.qualitySpread) ? aa.qualitySpread : null, costSpread: fin(aa?.costSpread) ? aa.costSpread : null,

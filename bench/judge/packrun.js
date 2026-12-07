@@ -118,7 +118,7 @@ async function runPackJudging(o) {
   if (earlier && earlier.pack.id !== thePack.id) throw new Error(`${FILE} holds pack "${earlier.pack.id}", not "${thePack.id}"`);
   const tasks = loadTasks(benchDir, { extraDirs });
   const subject = o.subjectModel ?? run.config.model ?? run.runs[0].result.model;
-  judges.forEach((j) => checkJudgeModel(j, subject));
+  judges.forEach((j) => checkJudgeModel(j, subject, run.config.agentFamily));
   checkPanel(judges);
   const salt = o.cacheSalt ?? (usdMode ? (model) => `${backend}\n${model}` : null);
   const cacheDir = path.join(run.dir, 'judge', 'cache');

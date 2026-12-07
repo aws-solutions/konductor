@@ -17,6 +17,17 @@
  */
 'use strict';
 
+// B-038: an outside agent arm (name=plugin:<dir> or name=agent:<manifest>) is staged as a plugin before the registry loads.
+try {
+  const outside = require('./lib/outside-arm.js');
+  const benchDir = require('node:path').join(__dirname, '..');
+  process.argv = outside.applyToArgv(process.argv, process.env, benchDir);
+  outside.restageFromRun(process.argv, process.env, benchDir);
+} catch (e) {
+  process.stderr.write(`error: ${e.message}\n`);
+  process.exit(64);
+}
+
 const { listArms, KNOWN_ARMS, resolveArms, formatArmRows, ARM_SYNTAX } = require('./lib/arms.js');
 const { cmdRun, repoRootOf } = require('./lib/run-cmd.js');
 const { planPr } = require('./lib/pr-plan.js');
@@ -103,6 +114,7 @@ const USAGE = `Usage:
        load them before anything else, worded as cap forced-prefix words it. Konductor arms on kiro-cli or opencode only; a task with no mustLoad or a unit the arm's ref does not
        have is refused and nothing runs. result.json records forcedLoad {units, bytes, sha256}. Name it apart, for example konductor-forced=<ref> beside konductor=<ref>)
        arms: vanilla, v1.0.0, v1.1.0, v1.2.0, main, name=<git ref>, name=dir:<path>, name=vanilla (a vanilla A/A repeat, for example vanilla-b=vanilla; see list-arms)
+       outside agent arms: name=agent:<manifest.json> or name=plugin:<folder> (the plugin's own vanilla arm; docs/how-to/test-your-own-agent.md)
        opencode arms (oc-vanilla, oc-v1.2.0, oc-main; one harness per run):
        --aws-creds-file FILE [--aws-profile bench] [--budget-usd X] [--opencode-bin PATH] [--rg-bin PATH]
        Claude Code arms (cc-vanilla, cc-main, cc-name=<git ref>; one harness per run; the real claude binary, never a launcher script):
@@ -378,7 +390,7 @@ const USAGE = `Usage:
        exit 1 when a hook arm ran without its hook text; a cell that never started, budget skipped or with no stream and no session, is "not run", never a miss;
        an error whose last interrupted shell call is a kill and whose kiro-cli exited on SIGTERM is "agent self-kill")
   node bench/runner/bench.js cap keep-prune --skill NAME --run stub-ID [--out DIR] [--depth quick|deep|both] [--provider stub] [--subject-model ID] [--judges A,B,C] [--replicates N] [--rejudge] [--selection FILE] [--baselines DIR] [--repo-root DIR] [--json]
-  node bench/runner/bench.js cap keep-prune --skill NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--subject-model ID] [--judges A,B,C] [--baselines DIR] [--signoffs FILE] [--selection FILE] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--controls-only] [--dry-run]
+  node bench/runner/bench.js cap keep-prune --skill NAME|--skill-from PATH|URL@COMMIT --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--subject-model ID] [--judges A,B,C] [--baselines DIR] [--signoffs FILE] [--selection FILE] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--controls-only] [--dry-run]
   node bench/runner/bench.js cap select --skill NAME (--run stub-ID [--reps N] [--stub-behaviour always|never|correct|fake] | --from-run DIR | --write-tasks DIR [--fixture NAME]) [--requests FILE] [--baselines DIR] [--usage-runs DIR,DIR] [--out DIR] [--repo-root DIR] [--json]
   node bench/runner/bench.js cap baseline-sign --from DIR --skill NAME [--by NAME --yes] [--signoffs FILE] [--repo-root DIR]
   node bench/runner/bench.js cap baseline-freeze --from DIR --skill NAME [--to DIR] [--signoffs FILE] [--repo-root DIR]

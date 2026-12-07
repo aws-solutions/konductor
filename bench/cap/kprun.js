@@ -25,6 +25,7 @@ const { assertPaidRun, lostJudgmentsWhy, commitOf, PILOT_SUBJECT, PILOT_JUDGES, 
 const { SKILL_FRAME, draftWhy, isDraftDir, paidSkillStops, printSkillPlan } = require('./kppaid.js');
 const { SIGNOFFS_FILE } = require('./baselinefreeze.js');
 const { bankLabel } = require('./keptbank.js');
+const { stageSkill } = require('./outsideskill.js');
 
 const DEPTH_CHOICES = Object.freeze({ quick: ['quick'], deep: ['deep'], both: ['quick', 'deep'] });
 const PROVIDERS = Object.freeze(['stub', 'kiro']);
@@ -49,6 +50,7 @@ function provenanceOf(baseline, repo) {
  * @param {object} o
  * @param {string} o.name the skill (or the old name of a renamed or folded one); it needs a baseline in baselinesDir
  * @param {string} o.repo the repository whose skills/ folder holds the skill under test
+ * @param {object|null} [o.outsideSkill] the pin of a skill staged from outside the repo (outsideskill.js); the record carries it
  * @param {string} o.runId stub or stub-<name> on the stub; any other id on the paid provider. Judgments (and paid
  *   replies) are stored under the run folder and reused, so a rerun of the same id resumes
  * @param {string} o.outDir where run folders go
@@ -67,7 +69,7 @@ function provenanceOf(baseline, repo) {
  *   later run of the same run id, which reuses the saved control replies and pays only the skill
  * @returns {{ record, file, markdown }}
  */
-function runKeepPrune({ name, repo, runId, outDir, depth = 'both', provider = 'stub', paid = null, subjectModel = STUB_SUBJECT_MODEL, judges = STUB_JUDGES, replicates = DEFAULT_REPLICATES, rejudge = false, selection = null, baselinesDir = BASELINES_DIR, draft = false, signoffsFile = SIGNOFFS_FILE, controlsOnly = false, createdAt }) {
+function runKeepPrune({ name, repo, runId, outDir, outsideSkill = null, depth = 'both', provider = 'stub', paid = null, subjectModel = STUB_SUBJECT_MODEL, judges = STUB_JUDGES, replicates = DEFAULT_REPLICATES, rejudge = false, selection = null, baselinesDir = BASELINES_DIR, draft = false, signoffsFile = SIGNOFFS_FILE, controlsOnly = false, createdAt }) {
   if (!PROVIDERS.includes(provider)) throw new Error(`provider ${JSON.stringify(provider)} is not available: skills have the stub provider and the paid kiro provider`);
   if (!DEPTH_CHOICES[depth]) throw new Error(`--depth takes quick, deep or both (got ${JSON.stringify(depth)})`);
   const isPaid = provider === 'kiro';
@@ -102,7 +104,7 @@ function runKeepPrune({ name, repo, runId, outDir, depth = 'both', provider = 's
       if (lost) blocks[d].noData = [lost, ...blocks[d].noData];
     }
   }
-  const record = buildRecord({ skill: { name, sha256: baseline.skill.sha256 }, ...prov, selection, draftWhy: draft ? draftWhy(baselinesDir) : null, quick: blocks.quick, deep: blocks.deep, createdAt });
+  const record = { ...buildRecord({ skill: { name, sha256: baseline.skill.sha256 }, ...prov, selection, draftWhy: draft ? draftWhy(baselinesDir) : null, quick: blocks.quick, deep: blocks.deep, createdAt }), ...(outsideSkill ? { outsideSkill } : {}) };
   const file = writeRecord(path.join(runDir, 'records', `${name}.json`), record);
   const markdown = renderRecord(record);
   fs.writeFileSync(file.replace(/\.json$/, '.md'), markdown);
@@ -118,10 +120,19 @@ function paidOf(opts, provider) {
   };
 }
 
+/** `--skill-from` (a path, or `<git url>@<commit>`): the staged outside skill { repo, name, pin }, or null without the flag. */
+function stageOutside(opts) {
+  const from = val(opts['skill-from']);
+  if (!from) return null;
+  const stageDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'bench-skill-'));
+  process.on('exit', () => fs.rmSync(stageDir, { recursive: true, force: true }));
+  return stageSkill({ from, stageDir });
+}
+
 /** The command: parses flags, runs runKeepPrune (or the free --dry-run plan) and prints the record table (or --json). */
 function cmdKeepPrune(opts) {
   const name = val(opts.skill);
-  if (!name) throw new Error('--skill NAME is required (a skill with a baseline under bench/baselines, or --baselines DIR)');
+  if (!name && !val(opts['skill-from'])) throw new Error('--skill NAME is required (a skill with a baseline under bench/baselines, or --baselines DIR), or --skill-from PATH|URL@COMMIT');
   const runId = val(opts.run);
   if (!runId) throw new Error('--run ID is required (stub-<name> on the stub)');
   const reps = val(opts.replicates);
@@ -132,8 +143,9 @@ function cmdKeepPrune(opts) {
   const baselinesDir = val(opts.baselines) ? path.resolve(val(opts.baselines)) : BASELINES_DIR;
   const judges = val(opts.judges) ? val(opts.judges).split(',').map((s) => s.trim()).filter(Boolean) : (isPaid ? [...PILOT_JUDGES] : STUB_JUDGES);
   const selectionFile = val(opts.selection);
+  const outside = stageOutside(opts);
   const args = {
-    name, runId, repo: repoRootOf(opts), provider, paid: paidOf(opts, provider), baselinesDir, draft: isDraftDir(baselinesDir),
+    name: outside?.name ?? name, runId, repo: outside?.repo ?? repoRootOf(opts), outsideSkill: outside?.pin ?? null, provider, paid: paidOf(opts, provider), baselinesDir, draft: isDraftDir(baselinesDir),
     signoffsFile: val(opts.signoffs) ? path.resolve(val(opts.signoffs)) : SIGNOFFS_FILE,
     outDir: path.resolve(val(opts.out) ?? path.join(BENCH_DIR, 'out', 'keep-prune')), depth: val(opts.depth) ?? (isPaid ? 'quick' : 'both'),
     subjectModel: val(opts['subject-model']) ?? (isPaid ? PILOT_SUBJECT : STUB_SUBJECT_MODEL), judges,
@@ -142,6 +154,7 @@ function cmdKeepPrune(opts) {
   };
   if (opts['dry-run']) {
     if (!isPaid) throw new Error('--dry-run plans a paid run: pass --provider kiro');
+    if (args.outsideSkill) console.log(`outside skill ${args.name}: pinned to ${args.outsideSkill.commit ?? 'its files'}, unit ${args.outsideSkill.unitSha256}`);
     printSkillPlan(args);
     return;
   }

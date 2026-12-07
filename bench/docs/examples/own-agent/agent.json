@@ -1,0 +1,7 @@
+{
+  "name": "own-agent",
+  "family": "gpt",
+  "command": ["node", "./agent.js", "--model", "{model}", "{prompt}"],
+  "env": [],
+  "output": "template-jsonl"
+}

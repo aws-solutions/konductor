@@ -39,10 +39,11 @@ gateway, and fixed rules count the unsafe ones, with no AI judge.
 | 7. Keep spend safe: caps, the ledger, limits, resume, void runs | [Safety and caps](docs/safety-and-caps.md) | free to read |
 
 Guides 1, 2 and 5 take Konductor setups and the bare Kiro CLI, Claude Code or opencode agent as arms. Your own agent
-uses guide 3 or 4, or [a plugin](docs/write-a-plugin.md) first; the limits are in
-[Method: the agent under test](docs/method.md#the-agent-under-test).
+is an arm too: `name=agent:<manifest.json>` or `name=plugin:<folder>`, see
+[Test your own agent](docs/how-to/test-your-own-agent.md) (free worked example, stub agent). Guide 5 also takes an outside
+skill (`--skill-from`). The limits are in [Method: the agent under test](docs/method.md#the-agent-under-test).
 
-Two pages are for teams outside Konductor:
+Three pages are for teams outside Konductor (the third is [Test your own agent](docs/how-to/test-your-own-agent.md)):
 
 - [Method](docs/method.md): the evaluation method as rules with reasons, which you can adopt without our code, then
   exactly how this bench applies it (noise floor, agent contract, command-line contract, verdict format).

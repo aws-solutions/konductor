@@ -34,8 +34,9 @@ person who did not write the skill signs it off.
 
 ## Before you start
 
-- **Skills in this repository only.** bench tests the Konductor skills under `skills/`, on Kiro CLI. A skill from
-  elsewhere is not supported yet ([BACKLOG.md](../BACKLOG.md) row B-038).
+- **Skills in this repository, or one from outside.** bench tests the Konductor skills under `skills/`, on Kiro CLI.
+  `cap keep-prune --skill-from <path or url@commit>` takes a skill from elsewhere, pinned by its files' hash; its
+  baseline is still written by hand ([Test your own agent](how-to/test-your-own-agent.md#a-skill-from-outside-this-repository)).
 - A clone of the bench branch, Node 22 or newer, and a shell at the repository root. Every command below runs from
   there. Replace `<out-dir>` with a folder of your own outside your home folder, for example under `/var/tmp`: the
   `cap` commands refuse an output folder under the home.

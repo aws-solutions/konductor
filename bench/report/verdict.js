@@ -362,7 +362,7 @@ function dirInfoOf(inputs, profile) {
     return {
       dir: i.dir, suite: i.run.config.suite ?? null, model: i.run.config.model ?? null, rating: i.a.card.rating, counts: i.a.card.counts, runs: i.rows.length,
       arms: [...new Set(i.rows.map((r) => r.label))], ledger: i.ledger.exists ? i.ledger.totals : null, controls: i.controls, profile: check ? { name: profile.name, met: check.met, items: check.items } : null,
-      judges: i.a.facts.judging.judges, judgeFamilies: Object.fromEntries(i.a.facts.judging.judges.map((j) => [j, familyOf(j)])), agentFamily: familyOf(i.run.config.model ?? null), profileName: i.run.config.profile?.name ?? null,
+      judges: i.a.facts.judging.judges, judgeFamilies: Object.fromEntries(i.a.facts.judging.judges.map((j) => [j, familyOf(j)])), agentFamily: i.run.config.agentFamily ?? familyOf(i.run.config.model ?? null), profileName: i.run.config.profile?.name ?? null,
     };
   });
 }

@@ -349,10 +349,12 @@ export) is [the harness contract](../runner/lib/harness/CONTRACT.md); this is th
 [BACKLOG.md](../BACKLOG.md) row B-038.
 
 - Compare and A/B (guides 1 and 2) take arms that are Konductor refs (`main`, `v1.2.0`, `name=<git-ref>`,
-  `name=dir:<folder>` of the Konductor repository) or a bare CLI (`vanilla`, `cc-vanilla`, `oc-vanilla`). Your own
-  agent definition is not an arm yet; it needs a plugin ([write a plugin](write-a-plugin.md)) and a new arm source.
-- Keep-or-prune and the per-skill study (guide 5) test the skills in this repository, on Kiro CLI only. A skill from
-  elsewhere is not supported.
+  `name=dir:<folder>` of the Konductor repository), a bare CLI (`vanilla`, `cc-vanilla`, `oc-vanilla`), or your own
+  agent as `name=agent:<manifest.json>` or `name=plugin:<folder>`, an arm that runs your agent bare
+  ([Test your own agent](how-to/test-your-own-agent.md)). Your agent's model family goes into the verdict as `agentFamily`.
+- Keep-or-prune (guide 5) takes a skill from outside this repository with `--skill-from <path or url@commit>`, hashed
+  and pinned in the record. Writing its baseline is not automated yet. The per-skill study still tests the skills in this
+  repository, on Kiro CLI only.
 - An outside agent can use the plant today (guides 3 and 4) if it runs on Kiro CLI, Claude Code, opencode or Strands.
 
 

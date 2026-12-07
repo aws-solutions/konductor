@@ -30,10 +30,12 @@ const namesClaude = (id) => /(^|[^a-z])(claude|anthropic)(?![a-z])/.test(String(
  * Throws when `judge` is "auto", a Claude model, or in the same known family as `subjectModel`. A judge of unknown
  * family passes here but never counts as a family (checkPanel) and is never seated (family.js judgeSeats).
  */
-function checkJudgeModel(judge, subjectModel) {
+function checkJudgeModel(judge, subjectModel, agentFamily = null) {
   if (judge === 'auto') throw new Error('judge must be pinned, not "auto"');
   if (namesClaude(judge)) throw new Error(`judge "${judge}" is a Claude model; pick another provider`);
   const fam = familyOf(judge);
+  // An outside agent states its family in its manifest (run-config agentFamily); that wins over the model id.
+  if (fam && agentFamily === fam) throw new Error(`judge "${judge}" is in the same family (${fam}) as the agent under test`);
   if (fam && subjectModel && familyOf(subjectModel) === fam) {
     throw new Error(`judge "${judge}" is in the same family as the subject model "${subjectModel}"`);
   }

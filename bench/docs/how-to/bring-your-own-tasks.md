@@ -95,7 +95,9 @@ node bench/scenarios/lib/dry-run.js --config bench/docs/examples/task-packs/word
 node -e "const t=require('./bench/runner/lib/tasks.js').loadTasks(undefined,{extraDirs:['<pack-dir>']});console.log([...t.values()].filter(x=>x.extraDir).map(x=>x.id))"
 ```
 
-6. **Plug in your agent and run it (paid).** The bench treats your agent as a black box: a command that takes the
+6. **Plug in your agent and run it (paid).** For a program that prints events you can skip the plugin folder:
+   [Test your own agent](test-your-own-agent.md) takes a small manifest as an arm (`--arms name=agent:<manifest.json>`),
+   with a free worked example. The plugin route below gives more control. The bench treats your agent as a black box: a command that takes the
    prompt, works in the current folder, prints one JSON event per line and exits. The contract is in
    [Method: the agent under test](../method.md#the-agent-under-test). To plug it in:
 

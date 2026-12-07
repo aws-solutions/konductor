@@ -114,7 +114,7 @@ function prepareJudging(o) {
   }
   const tasks = loadTasks(benchDir, { extraDirs });
   const subject = o.subjectModel ?? run.config.model ?? run.runs[0].result.model;
-  judges.forEach((j) => checkJudgeModel(j, subject));
+  judges.forEach((j) => checkJudgeModel(j, subject, run.config.agentFamily));
   checkPanel(judges);
 
   const candidates = run.runs.filter((r) => r.result.status !== 'budget_skipped');
