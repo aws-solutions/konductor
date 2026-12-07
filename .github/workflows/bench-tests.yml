@@ -25,8 +25,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: bench-tests-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to the bench branch lands every few minutes; cancelling the run for the one before it meant no run finished
+  # (D-423). A push run gets its own group (one per commit) and always completes; a pull request run is replaced by its next push.
+  group: bench-tests-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   bench-tests:
