@@ -5,6 +5,9 @@
 //! file in the repository and not a copy that can drift from it. A row is `ready` when its text checks clean in this
 //! build, and `planned` otherwise. The status is worked out when the table is made, so a build that learns to read more
 //! keys lists the same row as ready without an edit here.
+//!
+//! `the_builtin_table_lists_what_the_stub_lists` holds this table to the canvas stub's own, whose half of the check is
+//! `workflow-canvas/stub-api/core/library-parity.test.ts`, and `workflow-canvas/README.md` describes the scheme.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
@@ -257,10 +260,84 @@ fn builtin_rows() -> Vec<Row> {
             text: Some(VERIFY.to_string()),
         },
         Row {
+            stem: "k-code-cleanup".to_string(),
+            title: "Code cleanup".to_string(),
+            summary: "Remove the generated slop from a branch's changed files, then review what is left.".to_string(),
+            waits: Some(
+                "The recipe needs a way to hold a run to the files it may change (#543).".to_string(),
+            ),
+            text: None,
+        },
+        Row {
             stem: "k-design-doc-creation".to_string(),
             title: "Design document creation".to_string(),
             summary: "Turn requirements into a reviewed design document.".to_string(),
-            waits: Some("The workflow needs human gates.".to_string()),
+            waits: Some("The recipe needs human gates.".to_string()),
+            text: None,
+        },
+        Row {
+            stem: "k-e2e-test-generation".to_string(),
+            title: "End-to-end test generation".to_string(),
+            summary: "Crawl a deployed application and write end-to-end tests for what it found."
+                .to_string(),
+            waits: Some(
+                "The recipe needs a human gate to confirm the scope, and a way to pick one of its two kinds of output."
+                    .to_string(),
+            ),
+            text: None,
+        },
+        Row {
+            stem: "k-existing-design-review".to_string(),
+            title: "Existing design review".to_string(),
+            summary: "Review a finished set of design artifacts across ten dimensions.".to_string(),
+            waits: Some(
+                "The recipe needs a human gate to confirm which artifacts it reviews.".to_string(),
+            ),
+            text: None,
+        },
+        Row {
+            stem: "k-full-sdlc".to_string(),
+            title: "Full software lifecycle".to_string(),
+            summary:
+                "Take a feature from codebase analysis through design, implementation, review and tests."
+                    .to_string(),
+            waits: Some(
+                "The recipe needs to call other workflows, and it needs human gates and fix loops."
+                    .to_string(),
+            ),
+            text: None,
+        },
+        Row {
+            stem: "k-light-ui-testing".to_string(),
+            title: "Light UI testing".to_string(),
+            summary: "Discover a deployed page, write test prompts for it, and run them in a browser."
+                .to_string(),
+            waits: Some(
+                "The recipe needs human gates, including one to approve the prompts before they run against a live page."
+                    .to_string(),
+            ),
+            text: None,
+        },
+        Row {
+            stem: "k-principal-engineer-design-review".to_string(),
+            title: "Principal engineer design review".to_string(),
+            summary: "Check a design document against the comments a principal engineer would leave."
+                .to_string(),
+            waits: Some(
+                "The recipe needs a review loop that repeats until no serious finding is left."
+                    .to_string(),
+            ),
+            text: None,
+        },
+        Row {
+            stem: "kiro-spec-workflow".to_string(),
+            title: "Kiro spec workflow".to_string(),
+            summary: "Turn requirements and design notes into a spec: requirements, design and tasks."
+                .to_string(),
+            waits: Some(
+                "The recipe needs a human approval at each of its three steps, and a loop to revise what is rejected."
+                    .to_string(),
+            ),
             text: None,
         },
     ]
@@ -300,6 +377,7 @@ fn text_problem(stem: &str, text: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use workflow_core::json::{self, Json};
     use workflow_core::Code;
 
     /// A text that checks clean in this build, with no `name` key.
@@ -386,22 +464,29 @@ stages:
     #[test]
     fn the_builtin_table_follows_its_own_rules_and_is_in_name_order() {
         let table = Library::from_rows(builtin_rows()).expect("the builtin rows");
-        assert_eq!(table.entries().len(), 10);
-        assert!(Library::builtin().entries().len() == 10);
+        assert_eq!(table.entries().len(), 17);
+        assert_eq!(Library::builtin().entries().len(), 17);
         let stems: Vec<_> = table.entries().iter().map(|e| e.stem.as_str()).collect();
         assert_eq!(
             stems,
             [
                 "k-adversarial-pull-request-review",
+                "k-code-cleanup",
                 "k-code-review-workflow",
                 "k-codebase-analysis",
                 "k-comprehensive-search",
                 "k-context-gathering",
                 "k-design-doc-creation",
+                "k-e2e-test-generation",
+                "k-existing-design-review",
+                "k-full-sdlc",
+                "k-light-ui-testing",
                 "k-plan",
                 "k-pre-cr-critique",
+                "k-principal-engineer-design-review",
                 "k-test-coverage-review",
-                "k-verify"
+                "k-verify",
+                "kiro-spec-workflow"
             ]
         );
     }
@@ -595,7 +680,99 @@ stages:
         assert_eq!(entry.text, None);
         assert_eq!(
             entry.waits.as_deref(),
-            Some("The workflow needs human gates.")
+            Some("The recipe needs human gates.")
         );
+    }
+
+    /// The rows of `workflow-canvas/api/library.json`, which is the list the stub serves.
+    struct StubRow {
+        name: String,
+        title: String,
+        summary: String,
+        /// The status the stub declares. A built-in row's status is worked out per build, so the parity test reads the
+        /// presence of a text rather than comparing the two statuses.
+        ready: bool,
+        /// Set exactly when the stub calls the row planned.
+        waits: Option<String>,
+    }
+
+    /// The fixture rows, in the order of their names.
+    fn stub_rows() -> Vec<StubRow> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../workflow-canvas/api/library.json");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
+        let held = json::parse(&text).expect("the library list is JSON");
+        held.as_array()
+            .expect("the library list is an array")
+            .iter()
+            .enumerate()
+            .map(|(index, row)| {
+                let field = |key: &str| row.get(key).and_then(Json::as_str).map(str::to_string);
+                let need = |key: &str| {
+                    field(key).unwrap_or_else(|| panic!("row {} has no `{key}`", index + 1))
+                };
+                let name = need("name");
+                let status = need("status");
+                assert!(
+                    status == "ready" || status == "planned",
+                    "`{name}` has status `{status}`"
+                );
+                let waits = field("waits");
+                assert_eq!(
+                    status == "planned",
+                    waits.is_some(),
+                    "`{name}` is `{status}` and the fixture disagrees about its reason"
+                );
+                StubRow {
+                    title: need("title"),
+                    summary: need("summary"),
+                    ready: status == "ready",
+                    waits,
+                    name,
+                }
+            })
+            .collect()
+    }
+
+    /// The two Libraries list the same rows, and a planned row gives the same reason on each.
+    ///
+    /// Status itself is not compared, because a built-in row with a text is ready only once this build reads every key
+    /// of it, which `status_is_ready_exactly_when_the_text_checks_clean` covers. What crosses the two tables is that a
+    /// row the stub calls ready has a text here and a row it calls planned has none.
+    #[test]
+    fn the_builtin_table_lists_what_the_stub_lists() {
+        let stub = stub_rows();
+        let built = Library::builtin();
+        let names: Vec<String> = built
+            .entries()
+            .iter()
+            .map(|entry| format!("library/{}", entry.stem))
+            .collect();
+        let listed: Vec<&str> = stub.iter().map(|row| row.name.as_str()).collect();
+        assert_eq!(names, listed, "the two Libraries list different rows");
+
+        for row in &stub {
+            let stem = row.name.strip_prefix("library/").expect("a library name");
+            let entry = built.get(stem).expect("a row of both Libraries");
+            assert_eq!(entry.title, row.title, "the title of `{stem}`");
+            assert_eq!(entry.summary, row.summary, "the summary of `{stem}`");
+            if row.ready {
+                assert!(
+                    entry.text.is_some(),
+                    "`{stem}` is ready in the stub and has no text here"
+                );
+            } else {
+                assert!(
+                    entry.text.is_none(),
+                    "`{stem}` is planned in the stub and has a text here"
+                );
+                assert_eq!(
+                    entry.waits.as_deref(),
+                    row.waits.as_deref(),
+                    "the reason `{stem}` waits"
+                );
+            }
+        }
     }
 }
