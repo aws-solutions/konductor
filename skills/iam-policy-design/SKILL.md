@@ -1,7 +1,7 @@
 ---
 name: iam-policy-design
-description: 'Generates least-privilege IAM policies and security controls for AWS. Use when writing an IAM role, S3 bucket, or KMS key policy, a permission boundary, or an SCP, or when asked for least-privilege access for a service.'
-version: 1.0.1
+description: 'Generates least-privilege IAM policies and security controls for AWS. Use when writing an IAM role, S3 bucket, or KMS key policy, a permission boundary, or an SCP, or when asked for least-privilege access for a service. Not for reviewing a policy that already exists (use policy-validation).'
+version: 1.0.2
 tags: [skill, iam, security, policy, aws, least-privilege]
 ---
 
