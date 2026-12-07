@@ -61,14 +61,42 @@ function usdOf(entry) {
   return entry.usd;
 }
 
+/** The expiry of a reserve row in ms; a reserve row without a valid one is refused, so a crash cannot hold a budget for ever. */
+function expiryOf(entry) {
+  const at = Date.parse(entry.expires);
+  if (!Number.isFinite(at)) throw new Error(`reserve row ${entry.id} has no valid expiry: the ledger is refused`);
+  return at;
+}
+
+/** The ids that have a settle row: their reserve rows are closed. */
+const settledIds = (entries) => new Set(entries.filter((e) => e.type === 'settle').map((e) => e.id));
+
+/**
+ * The reserve rows still held at `now`: no settle row with their id and not yet past their expiry. A reserve row
+ * with no valid expiry throws.
+ */
+function openReservations(entries, now = Date.now()) {
+  const settled = settledIds(entries);
+  return entries.filter((e) => e.type === 'reserve' && !settled.has(e.id) && expiryOf(e) > now);
+}
+
 /**
  * The totals of a mixed ledger: { credits, usd }. One reader, two units that never add together. A credit line with
  * no known cost counts per creditsOf (UNKNOWN_FLOOR at least); a USD line with no cost throws (usdOf).
+ * Reservation rows: a settle row replaces the reserve row with the same id (a second settle row for one id, a
+ * retried write, counts once); a reserve row with no settle row is held, not spent, until its expiry and counts as
+ * spent after it (the call may have been paid for). A row with no `type` is a finished call, as in every older ledger.
  */
-function totalsOf(entries) {
+function totalsOf(entries, { now = Date.now() } = {}) {
   const totals = { credits: 0, usd: 0 };
+  const settled = settledIds(entries);
+  const counted = new Set();
   let maxSeen = 0;
   for (const entry of entries) {
+    if (entry.type === 'settle') {
+      if (counted.has(entry.id)) continue;
+      counted.add(entry.id);
+    } else if (entry.type === 'reserve' && (settled.has(entry.id) || expiryOf(entry) > now)) continue;
     if (unitOf(entry) === 'usd') { totals.usd += usdOf(entry); continue; }
     const known = knownCredits(entry);
     if (known !== null) maxSeen = Math.max(maxSeen, known);
@@ -77,4 +105,9 @@ function totalsOf(entries) {
   return totals;
 }
 
-module.exports = { UNKNOWN_FLOOR, readJsonl, knownCredits, creditsOf, unitOf, usdOf, totalsOf };
+/** What the open reservations hold at `now`: { credits, usd }, counted like finished calls so a guard sees the worst case. */
+function reservedOf(entries, now = Date.now()) {
+  return totalsOf(openReservations(entries, now).map((e) => ({ ...e, type: undefined })));
+}
+
+module.exports = { UNKNOWN_FLOOR, readJsonl, knownCredits, creditsOf, unitOf, usdOf, totalsOf, openReservations, reservedOf };

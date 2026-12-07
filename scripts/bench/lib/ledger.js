@@ -247,26 +247,12 @@ function readLedgerRows(file) {
  * with no settle row counts as reserved until `expires`, then as spent, like a USD reservation.
  */
 function creditTotals(allRows, nowMs) {
-  const credits = { total: 0, reserved: 0, calls: 0 };
-  const rows = allRows.filter((row) => rowUnit(row) === 'credits');
-  const settled = new Set(rows.filter((row) => row.type === 'settle').map((row) => row.id));
-  const counted = new Set();
-  let maxSeen = 0;
-  for (const row of rows) {
-    const known = spend.knownCredits(row);
-    if (known !== null) maxSeen = Math.max(maxSeen, known);
-    if (row.type === 'settle') {
-      if (counted.has(row.id)) continue;
-      counted.add(row.id);
-      credits.total += spend.creditsOf(asSpendRow(row), maxSeen);
-      credits.calls += 1;
-    } else if (!settled.has(row.id)) {
-      const amount = spend.creditsOf(asSpendRow(row), maxSeen);
-      if (Date.parse(row.expires) > nowMs) credits.reserved += amount;
-      else credits.total += amount;
-    }
-  }
-  return credits;
+  const rows = allRows.filter((row) => rowUnit(row) === 'credits').map(asSpendRow);
+  return {
+    total: spend.totalsOf(rows, { now: nowMs }).credits,
+    reserved: spend.reservedOf(rows, nowMs).credits,
+    calls: new Set(rows.filter((row) => row.type === 'settle').map((row) => row.id)).size,
+  };
 }
 
 /**

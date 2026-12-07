@@ -83,3 +83,37 @@ test('creditsOf is 0 for any USD row, even one that carries a stray credits or c
   assert.equal(spend.creditsOf({ unit: 'usd', usd: 0.5, charged: 7 }), 0);
   assert.deepEqual(spend.totalsOf([{ unit: 'usd', usd: 0.5, credits: 40 }]), { credits: 0, usd: 0.5 });
 });
+
+// Reservations (D-369 step 1, Fable 2026-12-07): a reserve row is written before a call, a settle row after it.
+const NOW = Date.parse('2026-12-07T12:00:00Z');
+const live = '2026-12-07T13:00:00Z';
+const past = '2026-12-07T11:00:00Z';
+
+test('a settle row replaces the reserve row with the same id', () => {
+  const rows = [{ type: 'reserve', id: 'a', credits: 20, expires: live }, { type: 'settle', id: 'a', credits: 3 }];
+  assert.deepEqual(spend.totalsOf(rows, { now: NOW }), { credits: 3, usd: 0 });
+  assert.deepEqual(spend.openReservations(rows, NOW), []);
+});
+
+test('a live reserve row is held, not spent; an expired open one counts as spent', () => {
+  const rows = [{ credits: 4 }, { type: 'reserve', id: 'a', credits: 20, expires: live }, { type: 'reserve', id: 'b', credits: 7, expires: past }];
+  assert.deepEqual(spend.totalsOf(rows, { now: NOW }), { credits: 11, usd: 0 });
+  assert.deepEqual(spend.openReservations(rows, NOW).map((r) => r.id), ['a']);
+  assert.deepEqual(spend.reservedOf(rows, NOW), { credits: 20, usd: 0 });
+});
+
+test('a reserve row with no valid expiry is refused', () => {
+  assert.throws(() => spend.totalsOf([{ type: 'reserve', id: 'a', credits: 5 }], { now: NOW }), /no valid expiry/);
+  assert.throws(() => spend.openReservations([{ type: 'reserve', id: 'a', credits: 5, expires: 'soon' }], NOW), /no valid expiry/);
+});
+
+test('a second settle row for one id (a retried write) counts once; rows with no type read as before', () => {
+  const rows = [{ type: 'settle', id: 'a', credits: 3 }, { type: 'settle', id: 'a', credits: 3 }, { credits: 2 }];
+  assert.deepEqual(spend.totalsOf(rows, { now: NOW }), { credits: 5, usd: 0 });
+});
+
+test('reservations hold USD and credits apart', () => {
+  const rows = [{ type: 'reserve', id: 'u', unit: 'usd', usd: 0.5, expires: live }, { type: 'reserve', id: 'c', credits: 9, expires: live }];
+  assert.deepEqual(spend.reservedOf(rows, NOW), { credits: 9, usd: 0.5 });
+  assert.deepEqual(spend.totalsOf(rows, { now: NOW }), { credits: 0, usd: 0 });
+});
