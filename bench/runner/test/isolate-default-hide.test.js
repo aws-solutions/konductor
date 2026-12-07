@@ -20,6 +20,8 @@ const skip = probe.ok ? false : `unshare namespace unavailable: ${probe.reason}`
 const join = (...p) => p.join('');
 const SSO_DIR = join('.mid', 'way');
 const SSO_DIR_2 = join('.mw', 'init');
+// The cache of the cloud credential helper: a Claude Code run on the host could ask the auth helper for keys through it (D-413).
+const CRED_CACHE_DIR = join('.a', 'da');
 
 // The fake home is made outside the real home. Under it (a session scratch dir in ~/.kiro, say) the real home's own
 // hide set already covers the fake home, so its paths get no mount line of their own and these checks fail (DEBT D-18).
@@ -32,7 +34,7 @@ function fakeHomeParent() {
 function fakeHome() {
   const home = fs.realpathSync(mkScratch('dh-home-', fakeHomeParent()));
   const put = (rel, text = 'SECRET') => { const f = path.join(home, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
-  put(`${SSO_DIR}/cookie`); put(`${SSO_DIR_2}/token`); put('.gitconfig'); put('.cargo/credentials.toml'); put('.cargo/bin/tool', 'TOOL');
+  put(`${SSO_DIR}/cookie`); put(`${SSO_DIR_2}/token`); put(`${CRED_CACHE_DIR}/cache`); put('.gitconfig'); put('.cargo/credentials.toml'); put('.cargo/bin/tool', 'TOOL');
   put('.rustup/settings.toml', 'x'); put('.kube/config'); put('.cache/pip/cache', 'x'); put('.local/share/mise/node', 'NODE'); put('.ssh/id', 'SECRET'); put('.extra-secret/f');
   return home;
 }
@@ -45,7 +47,7 @@ test('the default hide set adds credential paths: the SSO cookie dirs, git confi
   const home = fakeHome();
   try {
     const script = scriptFor(home);
-    for (const rel of [SSO_DIR, SSO_DIR_2, '.gitconfig', '.cargo/credentials.toml', '.kube', '.ssh']) assert.ok(hidesPath(script, path.join(home, rel)), `${rel} is hidden`);
+    for (const rel of [SSO_DIR, SSO_DIR_2, CRED_CACHE_DIR, '.gitconfig', '.cargo/credentials.toml', '.kube', '.ssh']) assert.ok(hidesPath(script, path.join(home, rel)), `${rel} is hidden`);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 

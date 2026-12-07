@@ -39,10 +39,10 @@ const HIDE_IN_HOME = [
 ];
 // Credential-bearing paths an agent has no use for, hidden on top of HIDE_IN_HOME unless BENCH_NO_DEFAULT_HIDE=1 or
 // `defaultHide: false`. Credential files inside a directory the build needs (.cargo) are masked one by one; .cargo/bin,
-// .rustup, .cache and the language toolchains stay readable. Two names are joined so no internal tool name sits in this file.
+// .rustup, .cache and the language toolchains stay readable. The credential-tool names are joined so no internal tool name sits in this file.
 const joinParts = (...p) => p.join('');
 const HIDE_CREDENTIALS_IN_HOME = [
-  joinParts('.mid', 'way'), joinParts('.mw', 'init'), '.gitconfig', '.cargo/credentials.toml', '.cargo/credentials',
+  joinParts('.mid', 'way'), joinParts('.mw', 'init'), joinParts('.a', 'da'), '.gitconfig', '.cargo/credentials.toml', '.cargo/credentials',
   '.kube', '.azure', '.oci', '.vault-token', '.pgpass', '.my.cnf', '.s3cfg', '.boto', '.password-store', '.gem/credentials',
   '.terraform.d/credentials.tfrc.json', '.local/share/keyrings',
 ];
