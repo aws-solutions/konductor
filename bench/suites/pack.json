@@ -440,7 +440,17 @@
   "parallel": 1,
   "judges": [
     "gpt-5.6-luna",
-    "deepseek-3.2",
-    "qwen3-coder-next"
+    "amazon-ergo"
+  ],
+  "judgeBackends": {
+    "gpt-5.6-luna": "opencode",
+    "amazon-ergo": "kiro"
+  },
+  "judgePending": [
+    {
+      "seat": 3,
+      "test": "grok-4.7 on kiro-cli",
+      "source": "owner run sheet row 5"
+    }
   ]
 }

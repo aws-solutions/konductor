@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// D-354: the pack suite's judge panel comes from the calibration record (judge/calibrated-panel.json), never from an old
+// ops list. Two judges pass the bar today; the third seat is pending, and a consumer that needs three judges stops with
+// that message instead of using an uncalibrated judge.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const BENCH = path.join(__dirname, '..', '..');
+const HELPER = path.join(BENCH, 'judge', 'suite-panel.js');
+const { panelOfSuite } = require('../../judge/suite-panel.js');
+const { packSuite } = require('../../scenarios/pack-suite.js');
+const { resolveJudges } = require('../eval-commands.js');
+const record = require('../../judge/calibrated-panel.json');
+
+const PENDING = [{ seat: 3, test: 'grok-4.7 on kiro-cli', source: 'owner run sheet row 5' }];
+
+test('the record lists only judges at or above its bar, and the failed ones below it', () => {
+  for (const j of record.calibrated) assert.ok(j.kappa >= record.bar, `${j.judge} kappa ${j.kappa}`);
+  for (const j of record.failed) assert.ok(j.kappa < record.bar, `${j.judge} kappa ${j.kappa}`);
+  assert.deepEqual(record.calibrated.map((j) => j.judge), ['gpt-5.6-luna', 'amazon-ergo']);
+});
+
+test('the pack suite carries the calibrated judges with their backends and the pending seat', () => {
+  const suite = packSuite();
+  assert.deepEqual(suite.judges, ['gpt-5.6-luna', 'amazon-ergo']);
+  assert.deepEqual(suite.judgeBackends, { 'gpt-5.6-luna': 'opencode', 'amazon-ergo': 'kiro' });
+  assert.deepEqual(suite.judgePending, PENDING);
+  for (const failed of ['deepseek-3.2', 'qwen3-coder-next', 'glm-5']) assert.ok(!suite.judges.includes(failed), failed);
+});
+
+test('panelOfSuite: three judges are returned as they are', () => {
+  const r = panelOfSuite({ judges: ['a', 'b', 'c'] });
+  assert.deepEqual(r, { judges: ['a', 'b', 'c'], stop: null });
+});
+
+test('panelOfSuite: two judges and a pending seat stop with the pending message', () => {
+  const r = panelOfSuite({ judges: ['gpt-5.6-luna', 'amazon-ergo'], judgePending: PENDING });
+  assert.deepEqual(r.judges, ['gpt-5.6-luna', 'amazon-ergo']);
+  assert.match(r.stop, /third judge family is pending: grok-4\.7 on kiro-cli \(owner run sheet row 5\)/);
+  assert.match(r.stop, /gpt-5\.6-luna, amazon-ergo/);
+});
+
+test('the helper prints the judges when there are three and stops with exit 3 and the message when one is pending', () => {
+  const run = (suite) => spawnSync(process.execPath, [HELPER, '-'], { input: JSON.stringify(suite), encoding: 'utf8' });
+  const ok = run({ judges: ['a', 'b', 'c'] });
+  assert.equal(ok.status, 0);
+  assert.equal(ok.stdout.trim(), 'a,b,c');
+  const stop = run({ judges: ['a', 'b'], judgePending: PENDING });
+  assert.equal(stop.status, 3);
+  assert.equal(stop.stdout, '');
+  assert.match(stop.stderr, /pending: grok-4\.7/);
+});
+
+test('the real pack.json stops the helper today, and says which test it waits for', () => {
+  const r = spawnSync(process.execPath, [HELPER, path.join(BENCH, 'suites', 'pack.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stderr, /grok-4\.7/);
+});
+
+test('bench judge with the pack suite panel refuses two judges and names the pending seat', () => {
+  assert.throws(() => resolveJudges({ cliJudges: null, suiteJudges: ['gpt-5.6-luna', 'amazon-ergo'], suitePending: PENDING, subjectModel: 'claude-sonnet-5.5' }),
+    /SR-24[\s\S]*third judge family is pending: grok-4\.7 on kiro-cli/);
+});

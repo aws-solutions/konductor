@@ -16,6 +16,7 @@ const { selectLevel, LEVELS } = require('./konductor/levels.js');
 const PACK_DIR = __dirname;
 const BENCH_DIR = path.join(__dirname, '..');
 const SUITE_FILE = path.join(BENCH_DIR, 'suites', 'pack.json');
+const CALIBRATION = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'judge', 'calibrated-panel.json'), 'utf8'));
 
 /** { listHashes: { level: hash }, levels: { id: [levels] } } for the task objects `tasks`, from levels.js. */
 function levelTags(tasks) {
@@ -41,8 +42,11 @@ function packSuite(packDir = PACK_DIR, benchDir = BENCH_DIR) {
     arms: ['vanilla', 'main'],
     replicates: 1,
     parallel: 1,
-    // The ops panel: ops/workspace/run-v4-followups.sh reads its PANEL from here (D-354), so there is one list.
-    judges: ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next'],
+    // The calibrated panel (D-354): only judges that passed the bar, each with its backend, and one `judgePending` entry per
+    // open seat. ops/workspace/run-v4-followups.sh reads its PANEL from here through judge/suite-panel.js.
+    judges: CALIBRATION.calibrated.map((j) => j.judge),
+    judgeBackends: Object.fromEntries(CALIBRATION.calibrated.map((j) => [j.judge, j.backend])),
+    judgePending: CALIBRATION.pending,
   };
 }
 

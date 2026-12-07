@@ -90,7 +90,7 @@ fresh() {
 snap() { (cd "$T/S" && find runs -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum); }
 run() {
   S=$T/S R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock LOCK_TRACE=$LOCKS CACHE=$T/cache CALLS=$CALLS \
-    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_NO_CUE_LINE=${FAKE_NO_CUE_LINE:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} FAKE_PO_BAD=${FAKE_PO_BAD:-} PO_CAP=${PO_CAP_T:-30} SP_CAP=${SP_CAP_T:-270} bash "$SUT" "$@" > "$T/out" 2>&1
+    PY312=$T/py V5Q_ARM=${V5Q_ARM_T:-} V5Q_CAP=${V5Q_CAP_T:-1200} BLIND_CAP=${BLIND_CAP_T:-6} PAIR_CAP=${PAIR_CAP_T:-5} ARMS_CAP=${ARMS_CAP_T:-550} FAKE_CUES=${FAKE_CUES:-} FAKE_NO_CUE_LINE=${FAKE_NO_CUE_LINE:-} FAKE_USD=${FAKE_USD:-0.5} FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_L1_MODEL=${FAKE_L1_MODEL:-} FAKE_PO_BAD=${FAKE_PO_BAD:-} PO_CAP=${PO_CAP_T:-30} SP_CAP=${SP_CAP_T:-270} PANEL=${PANEL_T-gpt-5.6-luna,deepseek-3.2,qwen3-coder-next} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
@@ -424,6 +424,18 @@ for ov in "S=$T/S" "R=$T/R" "BENCH_JS=$T/bench.js" "KBIN=$T/kiro" "HOST_CHECK=0"
   env "$ov" OWN_LOCK="$REAL_LOCK" CALLS=$CALLS bash "$SUT" no-such-step > "$T/out" 2>&1; rc=$?
   [ "$rc" = 2 ] && grep -q 'D-332' "$T/out" || fail "$ov with the real lock path did not refuse (exit $rc)"
 done
+ok
+# 35b. D-354: with no PANEL in the environment the panel is the pack suite's calibrated judges; two judges and a pending seat stop
+#      every step that judges (exit 3, the pending test named, no call made) and hold back no other step.
+fresh
+PANEL_T= run blind-rejudge --plan; rc=$?
+[ "$rc" = 3 ] && grep -q 'STOP: no three-judge panel: the third judge family is pending: grok-4.7 on kiro-cli' "$T/out" || fail "blind-rejudge --plan with no PANEL did not stop on the pending seat (exit $rc)"
+for step in pairwise v5q; do
+  PANEL_T= run "$step" --plan; rc=$?
+  [ "$rc" = 3 ] || fail "$step --plan with no PANEL did not stop (exit $rc)"
+done
+[ ! -s "$CALLS" ] || fail "a stopped step made a call"
+PANEL_T= run arms --plan || fail "arms --plan was held back by the pending judge seat"
 ok
 # 36. every lock any case opened was the test lock, never the owner's real one, and the trace saw opens at all
 [ -s "$LOCKS" ] || fail "no lock open was traced (LOCK_TRACE not wired)"

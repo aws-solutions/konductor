@@ -151,6 +151,7 @@ function loadSuite(name, tasks, benchDir = BENCH_DIR, suitesDir = null) {
     replicates: fromFile.replicates || defaults.replicates,
     parallel: fromFile.parallel || defaults.parallel,
     judges: fromFile.judges || [],
+    judgePending: fromFile.judgePending || [],
   };
 }
 

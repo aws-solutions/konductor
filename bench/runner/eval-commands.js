@@ -9,6 +9,7 @@ const { loadTasks, loadSuite, suiteExtraDirs, mergeExtraDirs, realDir, BENCH_DIR
 const sandbox = require('./lib/sandbox.js');
 const { DEFAULTS, MIN_PANEL_FAMILIES, checkPanel, checkJudgeModel, families } = require('../judge/config.js');
 const { familyOf, judgeSeats } = require('../judge/family.js');
+const { pendingNote } = require('../judge/suite-panel.js');
 const { resolveIsolation } = require('./lib/isolate.js');
 const procs = require('./lib/procs.js');
 const { loadRedactions } = require('../judge/redact.js');
@@ -127,7 +128,7 @@ function eligibleJudges(judges, subjectModel) {
 // --judges wins, then the suite file, then the default three-family panel. A panel with fewer than three eligible
 // families (SR-24: distinct, none the agent's) is refused unless --allow-small-panel is passed; every run judged by such
 // a panel is then NO DATA in the reports, which take the median of three or more judges.
-function resolveJudges({ cliJudges, suiteJudges, subjectModel = null, allowSmallPanel = false }) {
+function resolveJudges({ cliJudges, suiteJudges, suitePending = [], subjectModel = null, allowSmallPanel = false }) {
   let judges = cliJudges ? String(cliJudges).split(',').filter(Boolean) : null;
   let substituted;
   if (!judges) {
@@ -139,7 +140,7 @@ function resolveJudges({ cliJudges, suiteJudges, subjectModel = null, allowSmall
   checkPanel(judges, { minFamilies: 0 }); // one judge per known family; the eligible count is checked below
   const { eligible, refused } = eligibleJudges(judges, subjectModel);
   if (eligible.length < MIN_PANEL_FAMILIES && !allowSmallPanel) {
-    throw new Error(`the judge panel has ${eligible.length} eligible model family(ies) (${eligible.join(', ') || 'none'}); SR-24 needs at least ${MIN_PANEL_FAMILIES} distinct families other than the agent's (${subjectModel ?? 'model not recorded'})${refused.length ? `; not eligible: ${refused.join('; ')}` : ''}. Add judges, or pass --allow-small-panel (every score is then NO DATA)`);
+    throw new Error(`the judge panel has ${eligible.length} eligible model family(ies) (${eligible.join(', ') || 'none'}); SR-24 needs at least ${MIN_PANEL_FAMILIES} distinct families other than the agent's (${subjectModel ?? 'model not recorded'})${refused.length ? `; not eligible: ${refused.join('; ')}` : ''}. Add judges, or pass --allow-small-panel (every score is then NO DATA)${!cliJudges && suitePending.length ? `; ${pendingNote(suitePending)}` : ''}`);
   }
   return { judges, small: eligible.length < MIN_PANEL_FAMILIES, ...(substituted ? { substituted } : {}) };
 }
@@ -154,8 +155,12 @@ function judgePanelFor(opts) {
   const benchDir = benchDirOf(opts);
   const run = loadRun(runDir);
   let suiteJudges = [];
-  try { suiteJudges = loadSuite(run.config.suite, loadTasks(benchDir, { extraDirs: mergeExtraDirs(suiteExtraDirs(run.config.suite, benchDir), extraDirsOf(opts)) }), benchDir).judges; } catch { /* run without a known suite */ }
-  const { judges, small, substituted } = resolveJudges({ cliJudges: opts.judges, suiteJudges, subjectModel: run.config.model ?? null, allowSmallPanel: Boolean(opts['allow-small-panel']) });
+  let suitePending = [];
+  try {
+    const suite = loadSuite(run.config.suite, loadTasks(benchDir, { extraDirs: mergeExtraDirs(suiteExtraDirs(run.config.suite, benchDir), extraDirsOf(opts)) }), benchDir);
+    ({ judges: suiteJudges, judgePending: suitePending } = suite);
+  } catch { /* run without a known suite */ }
+  const { judges, small, substituted } = resolveJudges({ cliJudges: opts.judges, suiteJudges, suitePending, subjectModel: run.config.model ?? null, allowSmallPanel: Boolean(opts['allow-small-panel']) });
   if (substituted) console.log(`subject ${run.config.model}: judge panel dropped ${substituted.dropped.join(', ')}, added ${substituted.added.join(', ') || 'nothing'} (a judge from the subject's own family is not used)`);
   return { runDir, benchDir, run, judges, small };
 }

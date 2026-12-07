@@ -1,0 +1,20 @@
+{
+  "_comment": "The judge calibration record: which judges passed the bar against Fable's ratings, and which seat is still open. bench/scenarios/pack-suite.js writes the pack suite's judges from it; edit it only from a new calibration result.",
+  "calibrationPack": "e1daa0ab7c06",
+  "bar": 0.4,
+  "reference": "Fable's 225 ratings of the 23-item rating sheet (a Claude-family reader, not a person)",
+  "source": "reports/judge-panel-after-ergo-fable-2026-12-05.md in the mate workspace",
+  "calibrated": [
+    { "judge": "gpt-5.6-luna", "family": "gpt", "kappa": 0.44, "backend": "opencode", "testedOn": "2026-12-05" },
+    { "judge": "amazon-ergo", "family": "ergo", "kappa": 0.45, "backend": "kiro", "testedOn": "2026-12-05" }
+  ],
+  "failed": [
+    { "judge": "deepseek-3.2", "family": "deepseek", "kappa": 0.09, "testedOn": "2026-12-05" },
+    { "judge": "qwen3-coder-next", "family": "qwen", "kappa": 0.06, "testedOn": "2026-12-05" },
+    { "judge": "glm-5", "family": "glm", "kappa": 0.07, "testedOn": "2026-12-02" },
+    { "judge": "minimax-m2.5", "family": "minimax", "kappa": 0.0, "testedOn": "2026-12-02" }
+  ],
+  "pending": [
+    { "seat": 3, "test": "grok-4.7 on kiro-cli", "source": "owner run sheet row 5" }
+  ]
+}

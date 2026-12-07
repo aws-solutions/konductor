@@ -105,8 +105,14 @@ PAIRS=$R/bench/ops/prompt-fixes/pairwise.js
 STUDY=$R/bench/ops/prompt-fixes/study.js
 CACHE=${CACHE:-/tmp/b-cache}
 PROFILE=${AWS_PROFILE_NAME:-default}
-# One panel list: the pack suite's `judges` (bench/scenarios/pack-suite.js, D-354); PANEL in the environment still wins.
-PANEL=${PANEL:-$(node -p "require('$R/bench/suites/pack.json').judges.join(',')")}
+# One panel list: the calibrated judges of the pack suite (judge/calibrated-panel.json via pack-suite.js, D-354). PANEL in the
+# environment still wins. While a seat is pending, a step that judges stops at need_panel with the pending message; the
+# other steps are not held back.
+PANEL_STOP=
+if [ -z "${PANEL:-}" ]; then
+  if out=$(node "$HERE/../../judge/suite-panel.js" "$R/bench/suites/pack.json" 2>&1); then PANEL=$out; else PANEL=; PANEL_STOP=$out; fi
+fi
+need_panel() { [ -z "$PANEL_STOP" ] || { echo "STOP: no three-judge panel: $PANEL_STOP" >&2; exit 3; }; }
 BLIND_FIX=29a4d449b
 D315_FIX=52602f523
 BLIND_CAP=${BLIND_CAP:-6}
@@ -238,6 +244,7 @@ judge_one() {
 }
 
 blind_rejudge() {
+  need_panel
   local rel n runs
   STEP=blind
   git_checks "the blind-bundle fix D-323" "$BLIND_FIX"; host_checks
@@ -255,6 +262,7 @@ blind_rejudge() {
 }
 
 blind_plan() {
+  need_panel
   local rel n=0 live=0 high=0 out h l cued=
   STEP=blind
   mapfile -t RUNS < <(finished_runs)
@@ -282,6 +290,7 @@ pair_judge_args() {
 }
 
 pair_plan() {
+  need_panel
   local cell n=0 live=0 high=0 out l h cued= tmpd
   STEP=pairwise
   mapfile -t PCELLS < <(node "$PAIRS" pairs "$OLD")
@@ -323,6 +332,7 @@ pair_one() {
 }
 
 pairwise_run() {
+  need_panel
   local cell
   STEP=pairwise
   git_checks "the blind-bundle fix D-324" "$BLIND_FIX"; host_checks
@@ -629,6 +639,7 @@ v5q_judge() {
 }
 
 v5q_run() {
+  need_panel
   local why task arm rep
   STEP=v5q
   why=$(runner_why); [ -z "$why" ] || stop "$why"
@@ -641,6 +652,7 @@ v5q_run() {
 }
 
 v5q_plan() {
+  need_panel
   local task reps why n
   STEP=v5q
   why=$(runner_why)
