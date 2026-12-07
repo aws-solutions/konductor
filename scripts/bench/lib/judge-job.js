@@ -355,28 +355,20 @@ function planJudging({
 }) {
   resolveScale(scale);
   const exclusions = loadExclusions(layout);
-  const writer = scale === 'outcome' ? rubricWriterModel(config) : null;
   const ladderItems = ladder ? itemNames(ladder) : [];
-  const fromLadder = ladderItems.length
-    ? judgingSets(
-        ladder,
-        skills.filter((skill) => ladderItems.includes(skill)),
-      )
-    : null;
-  // The seats judge the same answer, so it goes through the judge-input step once.
-  const prepared = new Map();
-  const prepare = (job, record) => {
-    const key = `${job.skill}/${job.batch}/${job.task.id}:${job.arm}`;
-    if (!prepared.has(key))
-      prepared.set(
-        key,
-        judgeInput.prepare(record.text, {
-          skill: job.skill,
-          // Text the task's request holds is the user's own and stays in the answer (sanitize.js request guard).
-          request: judgeRequest(job.task).request,
-        }),
-      );
-    return prepared.get(key);
+  const env = {
+    layout,
+    scale,
+    judgeInput,
+    writer: scale === 'outcome' ? rubricWriterModel(config) : null,
+    fromLadder: ladderItems.length
+      ? judgingSets(
+          ladder,
+          skills.filter((skill) => ladderItems.includes(skill)),
+        )
+      : null,
+    // The seats judge the same answer, so it goes through the judge-input step once.
+    prepared: new Map(),
   };
   const jobs = [];
   const excluded = [];
@@ -385,25 +377,14 @@ function planJudging({
     const isItem = ladderItems.includes(skill);
     // A dose ladder item is read by A only: it has no rules checklist, so it has no `items` job.
     if (isItem && scale !== 'outcome') continue;
-    let taskSet;
-    let ruleIds = [];
-    let bucketsOf = new Map();
-    if (isItem) taskSet = fromLadder.taskSets[skill];
-    else {
-      ({ taskSet } = loadTaskSet({
-        layout,
-        config,
-        skill,
-        ...(armsTmpRoot ? { tmpRoot: armsTmpRoot } : {}),
-      }));
-      const baseline = loadBaseline(layout, skill);
-      ruleIds = baseline.rules
-        ? baseline.rules.rules.map((rule) => rule.id)
-        : [];
-      bucketsOf = new Map(
-        baseline.batches.map((entry) => [entry.batch, entry.buckets]),
-      );
-    }
+    const { taskSet, ruleIds, bucketsOf } = skillTaskSet({
+      layout,
+      config,
+      skill,
+      isItem,
+      fromLadder: env.fromLadder,
+      armsTmpRoot,
+    });
     if (scale === 'outcome')
       for (const { batch, tasks } of taskSet.batches)
         excluded.push(
@@ -417,118 +398,206 @@ function planJudging({
     );
     warnings.push(...taskSet.warnings.map((warning) => `${skill}: ${warning}`));
     for (const planJob of planned) {
-      const job = {
-        ...planJob,
-        file: layout.judgmentFile(
-          scale,
-          planJob.skill,
-          planJob.batch,
-          planJob.task.id,
-          planJob.seat,
-          planJob.arm,
-        ),
-        checklist: null,
-        buckets: null,
-        checklist_meta: null,
-        answer: null,
-        shown: null,
-        rendered: null,
-        inputs: null,
-        state: 'pending',
-        reason: null,
-      };
-      job.label = jobLabel(job);
+      const job = newJudgeJob(planJob, layout, scale);
       jobs.push(job);
-      if (scale === 'outcome') {
-        const view = viewOutcomeTask(planJob.task, {
-          skill,
-          batch: planJob.batch,
-          layout,
-          model: writer,
-          ruleIds,
-        });
-        if (view.status !== 'ok') {
-          job.state = 'waiting';
-          job.reason = `the request-only checklist is ${view.status}: ${view.reason}`;
-          continue;
-        }
-        job.checklist = judgeRequest(view.task).checklist;
-        job.checklist_meta = view.task.checklist;
-      } else {
-        job.checklist = judgeRequest(planJob.task).checklist;
-        job.buckets = itemBuckets(
-          bucketsOf.get(planJob.batch),
-          planJob.task.id,
-          job.checklist.length,
-        );
-      }
-      const stored = isItem
-        ? {
-            state: 'ok',
-            record: fromLadder.answer(skill, planJob.task.id, job.arm),
-          }
-        : readAnswer(layout, job, job.arm);
-      if (['missing', 'stale'].includes(stored.state)) {
-        job.state = 'waiting';
-        job.reason = `waits for the pairs job: the ${job.arm} answer is ${stored.state}`;
-        continue;
-      }
-      if (stored.state === 'not_loaded') {
-        job.state = 'not_loaded';
-        job.reason = `the ${job.arm} answer is stored as not loaded`;
-        continue;
-      }
-      job.answer = stored.record;
-      job.shown = prepare(job, stored.record);
-      job.inputs = judgmentProvenance({
-        scale,
-        arm: job.arm,
-        answerSha256: stored.record.answer_sha256,
-        answer: job.shown,
-        // The bucket of each item decides which items are guard items, so it is part of what the judgment was made
-        // from: a sidecar edit that moves an item to another bucket makes the stored judgments pending again.
-        checklist: job.buckets
-          ? job.checklist.map((item, index) => ({
-              item,
-              bucket: job.buckets[index],
-            }))
-          : job.checklist,
-        judgeModel: job.model,
-        input: judgeInput,
-        openCodeVersion: null,
-      });
-      const onDisk = readJudgment(job.file);
-      if (judgmentCurrent(onDisk, job)) {
-        job.state = 'done';
-        job.record_status = onDisk.status;
-        if (onDisk.status === STATUS_REFUSED)
-          job.reason = `the provider blocked the judge ${onDisk.refusals} time(s); not tried again until an input changes`;
-        continue;
-      }
-      if (!job.shown.eligible) {
-        job.state = 'ineligible';
-        job.reason = `the ${job.arm} answer is not eligible: ${job.shown.reason}`;
-        continue;
-      }
-      // The answer cap counts characters, but the prompt goes to the judge as one command-line argument, which is
-      // capped in bytes: a capped answer in a script of 3 or 4 bytes per character can still pass it. judgeCall
-      // refuses such a prompt, so it is recorded here, with no call, instead of stopping the whole job there.
-      // The prompt rendered here is the one the call sends (judgeOne), so the byte check measures what is sent.
-      job.rendered = renderJudgePrompt({
-        scale,
-        request: judgeRequest(job.task).request,
-        checklist: job.checklist,
-        answer: job.shown,
-      });
-      const promptBytes = Buffer.byteLength(job.rendered.prompt, 'utf8');
-      if (promptBytes > opencode.MAX_PROMPT_BYTES) {
-        job.state = 'ineligible';
-        job.reason = `the judge prompt is ${promptBytes} bytes, above the ${opencode.MAX_PROMPT_BYTES}-byte limit of one command-line argument`;
-      }
+      settleJob(job, planJob, { ...env, skill, isItem, ruleIds, bucketsOf });
     }
   }
   holdOtherArms(jobs);
   return { jobs, excluded, warnings };
+}
+
+/**
+ * The task set of one skill to judge, with its rule ids and item buckets. A dose ladder item has its set from the
+ * ladder, no rules and no buckets.
+ * @param {object} args { layout, config, skill, isItem, fromLadder, armsTmpRoot }.
+ * @returns {object} { taskSet, ruleIds, bucketsOf } where bucketsOf maps a batch to its item buckets.
+ */
+function skillTaskSet({ layout, config, skill, isItem, fromLadder, armsTmpRoot }) {
+  if (isItem) return { taskSet: fromLadder.taskSets[skill], ruleIds: [], bucketsOf: new Map() };
+  const { taskSet } = loadTaskSet({
+    layout,
+    config,
+    skill,
+    ...(armsTmpRoot ? { tmpRoot: armsTmpRoot } : {}),
+  });
+  const baseline = loadBaseline(layout, skill);
+  return {
+    taskSet,
+    ruleIds: baseline.rules ? baseline.rules.rules.map((rule) => rule.id) : [],
+    bucketsOf: new Map(baseline.batches.map((entry) => [entry.batch, entry.buckets])),
+  };
+}
+
+/**
+ * A judge job from a planned one: its file and label, and every field planJudging fills in later set to its start value.
+ * @param {object} planJob a jobs.js judge job.
+ * @param {object} layout the run layout.
+ * @param {string} scale 'items' or 'outcome'.
+ * @returns {object} the job, state `pending`.
+ */
+function newJudgeJob(planJob, layout, scale) {
+  const job = {
+    ...planJob,
+    file: layout.judgmentFile(
+      scale,
+      planJob.skill,
+      planJob.batch,
+      planJob.task.id,
+      planJob.seat,
+      planJob.arm,
+    ),
+    checklist: null,
+    buckets: null,
+    checklist_meta: null,
+    answer: null,
+    shown: null,
+    rendered: null,
+    inputs: null,
+    state: 'pending',
+    reason: null,
+  };
+  job.label = jobLabel(job);
+  return job;
+}
+
+/**
+ * Gives a job its checklist (and item buckets on `items`). On `outcome` the request-only checklist may be missing,
+ * stale or unsafe: the job then waits.
+ * @param {object} job the job; changed in place.
+ * @param {object} planJob the planned job it came from.
+ * @param {object} env { scale, layout, skill, writer, ruleIds, bucketsOf }.
+ * @returns {boolean} false when the job now waits.
+ */
+function loadJobChecklist(job, planJob, env) {
+  if (env.scale === 'outcome') {
+    const view = viewOutcomeTask(planJob.task, {
+      skill: env.skill,
+      batch: planJob.batch,
+      layout: env.layout,
+      model: env.writer,
+      ruleIds: env.ruleIds,
+    });
+    if (view.status !== 'ok') {
+      job.state = 'waiting';
+      job.reason = `the request-only checklist is ${view.status}: ${view.reason}`;
+      return false;
+    }
+    job.checklist = judgeRequest(view.task).checklist;
+    job.checklist_meta = view.task.checklist;
+    return true;
+  }
+  job.checklist = judgeRequest(planJob.task).checklist;
+  job.buckets = itemBuckets(
+    env.bucketsOf.get(planJob.batch),
+    planJob.task.id,
+    job.checklist.length,
+  );
+  return true;
+}
+
+/**
+ * The answer the job judges, through the judge-input step once for all seats.
+ * @param {object} job the job.
+ * @param {object} record the stored answer.
+ * @param {object} env { judgeInput, prepared }.
+ * @returns {object} the prepared answer.
+ */
+function prepareAnswer(job, record, env) {
+  const key = `${job.skill}/${job.batch}/${job.task.id}:${job.arm}`;
+  if (!env.prepared.has(key))
+    env.prepared.set(
+      key,
+      env.judgeInput.prepare(record.text, {
+        skill: job.skill,
+        // Text the task's request holds is the user's own and stays in the answer (sanitize.js request guard).
+        request: judgeRequest(job.task).request,
+      }),
+    );
+  return env.prepared.get(key);
+}
+
+/**
+ * Finds the state of one job: waiting, not loaded, done, ineligible or pending, with its prompt when it can be judged.
+ * @param {object} job the job; changed in place.
+ * @param {object} planJob the planned job it came from.
+ * @param {object} env { scale, layout, skill, isItem, writer, ruleIds, bucketsOf, fromLadder, judgeInput, prepared }.
+ */
+function settleJob(job, planJob, env) {
+  const { scale } = env;
+  if (!loadJobChecklist(job, planJob, env)) return;
+  const stored = env.isItem
+    ? {
+        state: 'ok',
+        record: env.fromLadder.answer(env.skill, planJob.task.id, job.arm),
+      }
+    : readAnswer(env.layout, job, job.arm);
+  if (['missing', 'stale'].includes(stored.state)) {
+    job.state = 'waiting';
+    job.reason = `waits for the pairs job: the ${job.arm} answer is ${stored.state}`;
+    return;
+  }
+  if (stored.state === 'not_loaded') {
+    job.state = 'not_loaded';
+    job.reason = `the ${job.arm} answer is stored as not loaded`;
+    return;
+  }
+  job.answer = stored.record;
+  job.shown = prepareAnswer(job, stored.record, env);
+  job.inputs = judgmentProvenance({
+    scale,
+    arm: job.arm,
+    answerSha256: stored.record.answer_sha256,
+    answer: job.shown,
+    // The bucket of each item decides which items are guard items, so it is part of what the judgment was made
+    // from: a sidecar edit that moves an item to another bucket makes the stored judgments pending again.
+    checklist: job.buckets
+      ? job.checklist.map((item, index) => ({
+          item,
+          bucket: job.buckets[index],
+        }))
+      : job.checklist,
+    judgeModel: job.model,
+    input: env.judgeInput,
+    openCodeVersion: null,
+  });
+  const onDisk = readJudgment(job.file);
+  if (judgmentCurrent(onDisk, job)) {
+    job.state = 'done';
+    job.record_status = onDisk.status;
+    if (onDisk.status === STATUS_REFUSED)
+      job.reason = `the provider blocked the judge ${onDisk.refusals} time(s); not tried again until an input changes`;
+    return;
+  }
+  if (!job.shown.eligible) {
+    job.state = 'ineligible';
+    job.reason = `the ${job.arm} answer is not eligible: ${job.shown.reason}`;
+    return;
+  }
+  renderOrRefuse(job, scale);
+}
+
+/**
+ * Renders the judge prompt of a job that can be judged, and marks it ineligible when the prompt is too long.
+ * The answer cap counts characters, but the prompt goes to the judge as one command-line argument, which is
+ * capped in bytes: a capped answer in a script of 3 or 4 bytes per character can still pass it. judgeCall
+ * refuses such a prompt, so it is recorded here, with no call, instead of stopping the whole job there.
+ * The prompt rendered here is the one the call sends (judgeOne), so the byte check measures what is sent.
+ * @param {object} job the job; changed in place.
+ * @param {string} scale 'items' or 'outcome'.
+ */
+function renderOrRefuse(job, scale) {
+  job.rendered = renderJudgePrompt({
+    scale,
+    request: judgeRequest(job.task).request,
+    checklist: job.checklist,
+    answer: job.shown,
+  });
+  const promptBytes = Buffer.byteLength(job.rendered.prompt, 'utf8');
+  if (promptBytes > opencode.MAX_PROMPT_BYTES) {
+    job.state = 'ineligible';
+    job.reason = `the judge prompt is ${promptBytes} bytes, above the ${opencode.MAX_PROMPT_BYTES}-byte limit of one command-line argument`;
+  }
 }
 
 /**
@@ -866,6 +935,415 @@ const readVersionForConfig = (config) =>
   opencode.readOpenCodeVersion({ region: config.aws_region });
 
 /**
+ * One try of one judgment: the call, its booked cost, and the scored reply. A try that fails throws, so withRetry
+ * decides whether to try again.
+ * @param {object} ctx the run context built by runJudging (config, scale, ledger, credentials, summary, usd, ...).
+ * @param {object} job the pending judgment.
+ * @param {object} state { attempts, refusalsNow, usd, last } of this judgment; changed in place.
+ * @returns {Promise<object>} { result, scored } of a reply that scored valid.
+ */
+async function judgeTry(ctx, job, state) {
+  const { config, summary } = ctx;
+  state.attempts += 1;
+  let result;
+  try {
+    result = await ctx.judgeCall({
+      ...ctx.callOptions,
+      ledger: ctx.ledger,
+      config,
+      modelId: job.model,
+      seat: job.seat,
+      prompt: job.rendered.prompt,
+      label: job.label,
+      timeoutMs: opencode.judgeTimeoutMs(config, job.seat),
+      credentialGuard: ctx.credentialGuard,
+      credentials: ctx.credentials,
+    });
+  } catch (error) {
+    // judgeCall reports a failed call in its result. What it throws is a stop (credentials, spend, the
+    // ledger), or a call it refused to start (an unsafe model id, a prompt too long), which is a bug here:
+    // neither may be retried as if the provider had failed.
+    if (error && error.fatal) throw error;
+    throw new JudgeCallBug(error);
+  }
+  const callUsd = bookedUsd(
+    result,
+    config,
+    'judge',
+    job.model,
+    ctx.callOptions.costProfile,
+  );
+  ctx.usd += callUsd;
+  state.usd += callUsd;
+  state.last = { result, scored: null };
+  // A try whose reply reached the output limit and could not be used (the model stopped for length, or the
+  // strict parser cannot read it) is counted apart from other failures: a limit set too low shows up here.
+  // A try that is retried and cut off again counts again.
+  const countCutOff = () => {
+    if (result.cutOff === true) summary.cut_off += 1;
+  };
+  if (!result.ok) {
+    countCutOff();
+    // A timeout, a throttle and any other failure are sorted by retry.js from the redacted error and stderr.
+    const error = opencode.judgeCallError(result);
+    if (classifyError(error) === 'refusal') state.refusalsNow += 1;
+    throw error;
+  }
+  state.last.scored = scoreJudgment({
+    scale: ctx.scale,
+    text: result.text,
+    arm: job.arm,
+    itemCount: job.checklist.length,
+    buckets: job.buckets,
+  });
+  // A reply the strict parser rejects is a failed try like any other: it is retried, never scored.
+  if (!state.last.scored.valid) {
+    countCutOff();
+    throw new InvalidReplyError(state.last.scored);
+  }
+  return state.last;
+}
+
+/**
+ * Stores a judgment that failed every try: refused (blocked for good) or failed (stays pending), and feeds the breaker.
+ * @param {object} ctx the run context.
+ * @param {object} job the judgment.
+ * @param {Error} error the CallError that ended the tries.
+ * @param {object} state { attempts, usd, last } of this judgment.
+ * @param {number} refusals the provider blocks counted so far, this run and earlier ones.
+ */
+function recordFailedJudgment(ctx, job, error, state, refusals) {
+  const { summary, log, now, runRedactor } = ctx;
+  const status = refusals >= MAX_REFUSALS ? STATUS_REFUSED : STATUS_FAILED;
+  const record = failedRecord(job, {
+    status,
+    error,
+    refusals,
+    attempts: state.attempts,
+    last: state.last,
+    usd: roundUsd(state.usd),
+    openCodeVersion: ctx.openCodeVersion,
+    now,
+    redactText: runRedactor,
+  });
+  // One line: a reply can steer the text of its own parse error, and a newline in it would forge a log line.
+  const reason = oneLine(runRedactor(error.message, { maxChars: REASON_CHARS }));
+  if (status === STATUS_REFUSED) {
+    storing(() => writeJudgment(job, record, now));
+    summary.results.refused.push({ judgment: job.label, reason });
+    log(
+      `  ${job.label}: blocked by the provider ${refusals} time(s); not tried again until an input changes`,
+    );
+  } else {
+    storing(() => keepFailed(job, record, now));
+    summary.results.failed.push({ judgment: job.label, kind: error.kind, reason });
+    log(`  ${job.label}: failed (${error.kind}), stays pending: ${reason}`);
+  }
+  // Counted after the record is stored, so the systemic stop that this may throw loses no paid judgment.
+  // A permanent failure or a provider block neither counts nor resets the streak.
+  if (error.kind === 'transient') ctx.breaker.recordFailure(reason);
+}
+
+/**
+ * Stores a judgment that scored valid and tells the breaker.
+ * @param {object} ctx the run context.
+ * @param {object} job the judgment.
+ * @param {object} outcome { scored, result } of the try that scored.
+ * @param {object} state { attempts, usd } of this judgment.
+ * @param {number} refusals the provider blocks counted before the success.
+ */
+function recordValidJudgment(ctx, job, outcome, state, refusals) {
+  const { now, log } = ctx;
+  ctx.breaker.recordSuccess();
+  const record = validRecord(job, {
+    scored: outcome.scored,
+    result: outcome.result,
+    openCodeVersion: ctx.openCodeVersion,
+    attempts: state.attempts,
+    refusals,
+    usd: roundUsd(state.usd),
+    now,
+    redactText: ctx.runRedactor,
+  });
+  const setAside = storing(() => writeJudgment(job, record, now));
+  ctx.summary.results.judged.push(job.label);
+  log(
+    `  ${job.label}: score ${record.score.toFixed(2)}${state.attempts > 1 ? ` after ${state.attempts} tries` : ''}${setAside ? ` (stale judgment kept as ${path.basename(setAside)})` : ''}`,
+  );
+}
+
+/**
+ * Judges one pending judgment: tries with retry, then stores the valid, refused or failed record.
+ * A stop (credentials, spend, ledger, systemic) or a bug is thrown on to the pool, which starts no new call.
+ * @param {object} ctx the run context.
+ * @param {object} job the pending judgment.
+ */
+async function judgeOne(ctx, job) {
+  const prior = priorRefusals(job);
+  const state = { attempts: 0, refusalsNow: 0, usd: 0, last: null };
+  let outcome;
+  try {
+    outcome = await withRetry(() => judgeTry(ctx, job, state), {
+      attempts: JUDGE_ATTEMPTS,
+      // A block counts across launches. A launch confirms a block once (retry.js), and never tries more blocks
+      // than the judgment has left.
+      maxRefusals: Math.max(1, Math.min(RETRY_MAX_REFUSALS, MAX_REFUSALS - prior)),
+      // The breaker is not passed to withRetry: it counts a failure only after the failed record is stored,
+      // so the stop that follows loses no paid judgment.
+      classify: classifyTry,
+      redact: ctx.runRedactor,
+      ...ctx.retry,
+    });
+  } catch (error) {
+    if (!(error instanceof CallError) || error.fatal) throw error;
+    recordFailedJudgment(ctx, job, error, state, prior + state.refusalsNow);
+    return;
+  }
+  recordValidJudgment(ctx, job, outcome, state, prior + state.refusalsNow);
+}
+
+/**
+ * Runs every pending judgment, one pool per seat. Whatever escapes judgeOne is a stop (already fatal), a failure to
+ * store a result (a full disk, a read-only folder) or a bug. All of them are fatal: a call whose result cannot be
+ * stored is paid for and lost, and so would be every call after it, so the pools start no new call and this throws
+ * the first error once the calls in flight end.
+ * @param {object} ctx the run context.
+ * @param {object[]} pending the pending judgments.
+ */
+async function judgePending(ctx, pending) {
+  const judgeGuarded = async (job) => {
+    try {
+      return await judgeOne(ctx, job);
+    } catch (error) {
+      const fatal = error instanceof Error ? error : new Error(String(error));
+      fatal.fatal = true;
+      throw fatal;
+    }
+  };
+  const pools = createPools({
+    widths: Object.fromEntries(
+      [...new Set(pending.map((job) => job.seat))].map((seat) => [
+        seat,
+        judgeConcurrency(ctx.config, seat),
+      ]),
+    ),
+  });
+  const bySeat = new Map();
+  for (const job of pending) {
+    if (!bySeat.has(job.seat)) bySeat.set(job.seat, []);
+    bySeat.get(job.seat).push(job);
+  }
+  const settled = await Promise.allSettled(
+    [...bySeat].map(([seat, list]) => pools.run(seat, list, judgeGuarded)),
+  );
+  // The first fatal error, thrown on once every seat's calls in flight have finished.
+  const rejected = settled.find((outcome) => outcome.status === 'rejected');
+  if (rejected) throw rejected.reason;
+}
+
+/**
+ * The empty summary runJudging returns (fields in its doc comment).
+ * @param {string} scale 'items' or 'outcome'.
+ * @returns {object} the summary, status `refused` until the run says otherwise.
+ */
+function newJudgingSummary(scale) {
+  return {
+    status: 'refused',
+    refused: [],
+    stop: null,
+    skipped: [],
+    scale,
+    excluded: [],
+    jobs: 0,
+    done: 0,
+    pending: 0,
+    waiting: [],
+    not_loaded: 0,
+    ineligible: 0,
+    other_arm_unusable: 0,
+    projected_usd: 0,
+    results: { judged: [], ineligible: [], failed: [], refused: [] },
+    cut_off: 0,
+    blocked: [],
+    remaining: 0,
+    tasks: [],
+    warnings: [],
+    usd: 0,
+    estimated: null,
+  };
+}
+
+/**
+ * Writes the counts of a job list into the summary.
+ * @param {object} summary the run summary; changed in place.
+ * @param {object[]} list the judgments with their state.
+ */
+function describeJobs(summary, list) {
+  summary.jobs = list.length;
+  summary.done = countState(list, 'done');
+  summary.not_loaded = countState(list, 'not_loaded');
+  summary.ineligible = countState(list, 'ineligible');
+  summary.other_arm_unusable = countState(list, 'other_arm_unusable');
+  summary.pending = countState(list, 'pending');
+  summary.waiting = list
+    .filter((job) => job.state === 'waiting')
+    .map((job) => ({ judgment: job.label, reason: job.reason }));
+  summary.remaining = list.filter(
+    (job) => !['done', 'not_loaded', 'other_arm_unusable'].includes(job.state),
+  ).length;
+  summary.blocked = list
+    .filter((job) => job.record_status === STATUS_REFUSED)
+    .map((job) => ({ judgment: job.label, reason: job.reason }));
+  summary.tasks = taskGaps(list);
+}
+
+/**
+ * Checks the selected skills and the dose ladder. A refusal goes into `summary.refused` and the result is null.
+ * @param {object} args { layout, config, skills, ladder, summary }.
+ * @returns {object|null} { judged, ladderSelected } (the names to judge), or null when the run is refused.
+ */
+function selectJudged({ layout, config, skills, ladder, summary }) {
+  const ladderItems = ladder ? itemNames(ladder) : [];
+  const ladderSelected = skills.filter((name) => ladderItems.includes(name));
+  const realSkills = skills.filter((name) => !ladderItems.includes(name));
+  let runnable = [];
+  // As in the checklist job: `plan` judges the skills, and the ladder is checked by its own audit.
+  if (realSkills.length) {
+    const plan = buildPlan({ layout, config, skills: realSkills });
+    summary.warnings.push(...plan.warnings);
+    if (!plan.ok) {
+      summary.refused.push(...plan.refused);
+      return null;
+    }
+    runnable = plan.skills.filter((row) => {
+      if (RUNNABLE_STATUSES.has(row.status)) return true;
+      summary.skipped.push({ skill: row.skill, status: row.status });
+      return false;
+    });
+  }
+  if (ladderSelected.length) {
+    const audit = validateLadder(ladder);
+    if (!audit.ok) {
+      summary.refused.push(
+        `the dose ladder fails its audit: ${audit.problems.slice(0, LISTED_WAITS).join('; ')}`,
+      );
+      return null;
+    }
+    // A run of ladder items alone skips `plan`, which would have refused a malformed exclusions file.
+    try {
+      loadExclusions(layout);
+    } catch (error) {
+      if (!(error instanceof FormatError)) throw error;
+      summary.refused.push(error.message);
+      return null;
+    }
+  }
+  return { judged: [...runnable.map((row) => row.skill), ...ladderSelected], ladderSelected };
+}
+
+/**
+ * Logs the plan of a judge run: the header line, skipped skills, excluded answers and the first waiting judgments.
+ * @param {object} args { log, summary, prompt, scale, judged }.
+ */
+function logJudgingPlan({ log, summary, prompt, scale, judged }) {
+  log(
+    `judge: reading ${prompt.reading} (scale ${scale}, prompt v${prompt.version}); skills ${judged.join(', ') || 'none'}; ${summary.done}/${summary.jobs} judgment(s) current, ${summary.pending} to make, ${summary.waiting.length} waiting, ${summary.not_loaded} not judged (an answer not loaded), ${summary.ineligible} with an answer not eligible, ${summary.other_arm_unusable} not judged because the other arm's answer cannot be used; projected USD ${summary.projected_usd.toFixed(2)}`,
+  );
+  for (const { skill, status } of summary.skipped)
+    log(`  skipped ${skill} (${status})`);
+  for (const record of summary.excluded)
+    log(
+      `  ${record.skill}/${record.batch}/${record.id}: excluded from reading A (bench/exclusions.json, ${record.date}); not judged: ${record.reason}`,
+    );
+  for (const { judgment, reason } of summary.waiting.slice(0, LISTED_WAITS))
+    log(`  ${judgment} waits: ${reason}`);
+  if (summary.waiting.length > LISTED_WAITS)
+    log(`  ... and ${summary.waiting.length - LISTED_WAITS} more waiting`);
+}
+
+/**
+ * The dry run's lines: what would be judged and what would be recorded as ineligible.
+ * @param {object} args { log, jobs, config }.
+ */
+function logDryRun({ log, jobs, config }) {
+  for (const job of jobs)
+    if (job.state === 'pending')
+      log(
+        `  would judge ${job.label} (${job.model}, ${job.checklist.length} items, up to USD ${judgeCallP90(config, job.model).toFixed(4)})`,
+      );
+    else if (job.state === 'ineligible')
+      log(`  would record ${job.label} as ineligible: ${job.reason}`);
+}
+
+/**
+ * Closes a judge run: counts again from a fresh plan, logs the estimate and cut-off notes, and sets the status.
+ * @param {object} args { summary, jobs, estimated, log }: `jobs` is a fresh plan's list, `estimated` the estimated-calls record or null.
+ * @returns {object} the summary.
+ */
+function finishJudging({ summary, jobs, estimated, log }) {
+  describeJobs(summary, jobs);
+  summary.estimated = estimated;
+  if (summary.estimated) log(`judge: ${estimatedCallsLine(summary.estimated)}`);
+  if (summary.cut_off)
+    log(
+      `judge: ${summary.cut_off} reply(ies) cut off at the output limit and not used; raise judge_max_output_tokens, or the seat's entry in judge_max_output_tokens_by_seat, if this keeps happening`,
+    );
+  for (const { judgment, reason } of summary.blocked)
+    summary.warnings.push(
+      `${judgment}: ${reason}; the task counts only if ${MIN_SEATS} other seats judged it`,
+    );
+  // A failed judgment has no file, so the replan above leaves it pending and counted in `remaining`. A judgment
+  // whose other arm is the blocked one is counted in `blocked`.
+  summary.status = summary.stop
+    ? 'stopped'
+    : summary.remaining || summary.blocked.length
+      ? 'partial'
+      : 'done';
+  return summary;
+}
+
+/**
+ * Opens the ledger, credentials, redactor and breaker of a paid judge run and puts them in the run context.
+ * @param {object} ctx the run context; filled in place.
+ * @param {object} args { layout, config, getCredentials, readVersion }.
+ * @returns {Promise<object>} the estimated-calls reader of the ledger tracker.
+ */
+async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion }) {
+  const { now, summary } = ctx;
+  // Fresh credentials once for the job, then the expiry check before every call: no call starts within 3 minutes
+  // of expiry. Every judge process gets these keys, so a call works without AWS_PROFILE in the shell.
+  const credentials = await getCredentials(config);
+  awsCredentials.assertFresh(credentials, { now, label: 'the judge job' });
+  ctx.credentials = credentials;
+  ctx.credentialGuard = {
+    assertFresh: (label) => awsCredentials.assertFresh(credentials, { now, label }),
+  };
+  // The exported secret key and session token have no secret shape the module redactor knows, so the ledger, the
+  // retry helper and the breaker get a redactor that removes these exact values too.
+  ctx.runRedactor = createRedactor({ literals: opencode.exportedSecrets(credentials) });
+  ctx.openCodeVersion = null;
+  try {
+    ctx.openCodeVersion = await readVersion(config);
+  } catch (error) {
+    summary.warnings.push(
+      `the OpenCode version could not be read, so the judgments record none: ${redact(String(error && error.message), { maxChars: STOP_MESSAGE_CHARS })}`,
+    );
+  }
+  const tracker = trackEstimatedCalls(
+    createLedger({
+      file: layout.ledgerFile,
+      limits: { max_usd: config.max_usd, total_cap_usd: config.total_cap_usd },
+      runId: layout.runId,
+      redact: ctx.runRedactor,
+    }),
+  );
+  ctx.ledger = tracker.ledger;
+  // Shared by every seat: 4 judgments in a row that fail every try stop the job, whichever seats they are on.
+  ctx.breaker = createBreaker({ after: JUDGE_SYSTEMIC_AFTER, redact: ctx.runRedactor });
+  return tracker.estimated;
+}
+
+/**
  * Runs the judge job for one reading. Options:
  *   layout, config   createLayout(...) and loadConfig(...)
  *   skills           the selected skill names (already checked to exist)
@@ -918,66 +1396,10 @@ async function runJudging({
     throw new TypeError(
       `runJudging: scale must be one of ${SCALES.join(', ')}, got ${JSON.stringify(scale)}`,
     );
-  const summary = {
-    status: 'refused',
-    refused: [],
-    stop: null,
-    skipped: [],
-    scale,
-    excluded: [],
-    jobs: 0,
-    done: 0,
-    pending: 0,
-    waiting: [],
-    not_loaded: 0,
-    ineligible: 0,
-    other_arm_unusable: 0,
-    projected_usd: 0,
-    results: { judged: [], ineligible: [], failed: [], refused: [] },
-    cut_off: 0,
-    blocked: [],
-    remaining: 0,
-    tasks: [],
-    warnings: [],
-    usd: 0,
-    estimated: null,
-  };
-  const ladderItems = ladder ? itemNames(ladder) : [];
-  const ladderSelected = skills.filter((name) => ladderItems.includes(name));
-  const realSkills = skills.filter((name) => !ladderItems.includes(name));
-  let runnable = [];
-  // As in the checklist job: `plan` judges the skills, and the ladder is checked by its own audit.
-  if (realSkills.length) {
-    const plan = buildPlan({ layout, config, skills: realSkills });
-    summary.warnings.push(...plan.warnings);
-    if (!plan.ok) {
-      summary.refused.push(...plan.refused);
-      return summary;
-    }
-    runnable = plan.skills.filter((row) => {
-      if (RUNNABLE_STATUSES.has(row.status)) return true;
-      summary.skipped.push({ skill: row.skill, status: row.status });
-      return false;
-    });
-  }
-  if (ladderSelected.length) {
-    const audit = validateLadder(ladder);
-    if (!audit.ok) {
-      summary.refused.push(
-        `the dose ladder fails its audit: ${audit.problems.slice(0, LISTED_WAITS).join('; ')}`,
-      );
-      return summary;
-    }
-    // A run of ladder items alone skips `plan`, which would have refused a malformed exclusions file.
-    try {
-      loadExclusions(layout);
-    } catch (error) {
-      if (!(error instanceof FormatError)) throw error;
-      summary.refused.push(error.message);
-      return summary;
-    }
-  }
-  const judged = [...runnable.map((row) => row.skill), ...ladderSelected];
+  const summary = newJudgingSummary(scale);
+  const selected = selectJudged({ layout, config, skills, ladder, summary });
+  if (!selected) return summary;
+  const { judged, ladderSelected } = selected;
 
   // The subject runner stores an answer as it is. A text that holds one of the run's credential values stops that run
   // (claude-run.js, sweepTrace), so no stored answer holds one and the judge job, which has none of those values, needs
@@ -997,27 +1419,7 @@ async function runJudging({
   const { jobs } = planned;
   summary.excluded = planned.excluded;
   summary.warnings.push(...planned.warnings);
-  const describe = (list) => {
-    summary.jobs = list.length;
-    summary.done = countState(list, 'done');
-    summary.not_loaded = countState(list, 'not_loaded');
-    summary.ineligible = countState(list, 'ineligible');
-    summary.other_arm_unusable = countState(list, 'other_arm_unusable');
-    summary.pending = countState(list, 'pending');
-    summary.waiting = list
-      .filter((job) => job.state === 'waiting')
-      .map((job) => ({ judgment: job.label, reason: job.reason }));
-    summary.remaining = list.filter(
-      (job) =>
-        !['done', 'not_loaded', 'other_arm_unusable'].includes(job.state),
-    ).length;
-    summary.blocked = list
-      .filter((job) => job.record_status === STATUS_REFUSED)
-      .map((job) => ({ judgment: job.label, reason: job.reason }));
-    summary.tasks = taskGaps(list);
-  };
-  describe(jobs);
-  const prompt = judgeFor(scale);
+  describeJobs(summary, jobs);
   // Each pending judgment at its seat model's upper estimate (p90). The ledger reserves more for each call, its ceiling
   // (opencode.js callCeiling), so a projection that fits can still meet a ledger refusal when max_usd is tight.
   summary.projected_usd = roundUsd(
@@ -1025,56 +1427,18 @@ async function runJudging({
       .filter((job) => job.state === 'pending')
       .reduce((total, job) => total + judgeCallP90(config, job.model), 0),
   );
-  log(
-    `judge: reading ${prompt.reading} (scale ${scale}, prompt v${prompt.version}); skills ${judged.join(', ') || 'none'}; ${summary.done}/${summary.jobs} judgment(s) current, ${summary.pending} to make, ${summary.waiting.length} waiting, ${summary.not_loaded} not judged (an answer not loaded), ${summary.ineligible} with an answer not eligible, ${summary.other_arm_unusable} not judged because the other arm's answer cannot be used; projected USD ${summary.projected_usd.toFixed(2)}`,
-  );
-  for (const { skill, status } of summary.skipped)
-    log(`  skipped ${skill} (${status})`);
-  for (const record of summary.excluded)
-    log(
-      `  ${record.skill}/${record.batch}/${record.id}: excluded from reading A (bench/exclusions.json, ${record.date}); not judged: ${record.reason}`,
-    );
-  for (const { judgment, reason } of summary.waiting.slice(0, LISTED_WAITS))
-    log(`  ${judgment} waits: ${reason}`);
-  if (summary.waiting.length > LISTED_WAITS)
-    log(`  ... and ${summary.waiting.length - LISTED_WAITS} more waiting`);
+  logJudgingPlan({ log, summary, prompt: judgeFor(scale), scale, judged });
 
   if (dryRun) {
-    for (const job of jobs)
-      if (job.state === 'pending')
-        log(
-          `  would judge ${job.label} (${job.model}, ${job.checklist.length} items, up to USD ${judgeCallP90(config, job.model).toFixed(4)})`,
-        );
-      else if (job.state === 'ineligible')
-        log(`  would record ${job.label} as ineligible: ${job.reason}`);
+    logDryRun({ log, jobs, config });
     summary.status = 'dry-run';
     return summary;
   }
 
   // The calls charged at their mean because the CLI reported no usable cost; none before the ledger exists.
   let estimatedCalls = () => null;
-  const finish = () => {
-    describe(planFor().jobs);
-    summary.estimated = estimatedCalls();
-    if (summary.estimated)
-      log(`judge: ${estimatedCallsLine(summary.estimated)}`);
-    if (summary.cut_off)
-      log(
-        `judge: ${summary.cut_off} reply(ies) cut off at the output limit and not used; raise judge_max_output_tokens, or the seat's entry in judge_max_output_tokens_by_seat, if this keeps happening`,
-      );
-    for (const { judgment, reason } of summary.blocked)
-      summary.warnings.push(
-        `${judgment}: ${reason}; the task counts only if ${MIN_SEATS} other seats judged it`,
-      );
-    // A failed judgment has no file, so the replan above leaves it pending and counted in `remaining`. A judgment
-    // whose other arm is the blocked one is counted in `blocked`.
-    summary.status = summary.stop
-      ? 'stopped'
-      : summary.remaining || summary.blocked.length
-        ? 'partial'
-        : 'done';
-    return summary;
-  };
+  const finish = () =>
+    finishJudging({ summary, jobs: planFor().jobs, estimated: estimatedCalls(), log });
 
   // An answer that is not eligible is recorded without a call: nothing is spent, so no projection applies.
   for (const job of jobs.filter((entry) => entry.state === 'ineligible')) {
@@ -1085,7 +1449,8 @@ async function runJudging({
   const pending = jobs.filter((job) => job.state === 'pending');
   if (!pending.length) return finish();
 
-  let usd = 0;
+  // The run context every judgment shares; `usd` is what the calls booked so far.
+  const ctx = { usd: 0, config, scale, summary, judgeCall, callOptions, now, retry, log };
   try {
     const spentSoFar = runUsdSoFar(layout);
     if (spentSoFar + summary.projected_usd > config.max_usd) {
@@ -1095,227 +1460,14 @@ async function runJudging({
       summary.status = 'refused';
       return summary;
     }
-    // Fresh credentials once for the job, then the expiry check before every call: no call starts within 3 minutes
-    // of expiry. Every judge process gets these keys, so a call works without AWS_PROFILE in the shell.
-    const credentials = await getCredentials(config);
-    awsCredentials.assertFresh(credentials, { now, label: 'the judge job' });
-    const credentialGuard = {
-      assertFresh: (label) =>
-        awsCredentials.assertFresh(credentials, { now, label }),
-    };
-    // The exported secret key and session token have no secret shape the module redactor knows, so the ledger, the
-    // retry helper and the breaker get a redactor that removes these exact values too.
-    const runRedactor = createRedactor({
-      literals: opencode.exportedSecrets(credentials),
-    });
-    let openCodeVersion = null;
-    try {
-      openCodeVersion = await readVersion(config);
-    } catch (error) {
-      summary.warnings.push(
-        `the OpenCode version could not be read, so the judgments record none: ${redact(String(error && error.message), { maxChars: STOP_MESSAGE_CHARS })}`,
-      );
-    }
-    const tracker = trackEstimatedCalls(
-      createLedger({
-        file: layout.ledgerFile,
-        limits: {
-          max_usd: config.max_usd,
-          total_cap_usd: config.total_cap_usd,
-        },
-        runId: layout.runId,
-        redact: runRedactor,
-      }),
-    );
-    estimatedCalls = tracker.estimated;
-    const { ledger } = tracker;
-    // Shared by every seat: 4 judgments in a row that fail every try stop the job, whichever seats they are on.
-    const breaker = createBreaker({
-      after: JUDGE_SYSTEMIC_AFTER,
-      redact: runRedactor,
-    });
-
-    const judgeOne = async (job) => {
-      const prior = priorRefusals(job);
-      let refusalsNow = 0;
-      let attempts = 0;
-      let judgmentUsd = 0;
-      let last = null;
-      const tryOnce = async () => {
-        attempts += 1;
-        let result;
-        try {
-          result = await judgeCall({
-            ...callOptions,
-            ledger,
-            config,
-            modelId: job.model,
-            seat: job.seat,
-            prompt: job.rendered.prompt,
-            label: job.label,
-            timeoutMs: opencode.judgeTimeoutMs(config, job.seat),
-            credentialGuard,
-            credentials,
-          });
-        } catch (error) {
-          // judgeCall reports a failed call in its result. What it throws is a stop (credentials, spend, the
-          // ledger), or a call it refused to start (an unsafe model id, a prompt too long), which is a bug here:
-          // neither may be retried as if the provider had failed.
-          if (error && error.fatal) throw error;
-          throw new JudgeCallBug(error);
-        }
-        const callUsd = bookedUsd(
-          result,
-          config,
-          'judge',
-          job.model,
-          callOptions.costProfile,
-        );
-        usd += callUsd;
-        judgmentUsd += callUsd;
-        last = { result, scored: null };
-        // A try whose reply reached the output limit and could not be used (the model stopped for length, or the
-        // strict parser cannot read it) is counted apart from other failures: a limit set too low shows up here.
-        // A try that is retried and cut off again counts again.
-        const countCutOff = () => {
-          if (result.cutOff === true) summary.cut_off += 1;
-        };
-        if (!result.ok) {
-          countCutOff();
-          // A timeout, a throttle and any other failure are sorted by retry.js from the redacted error and stderr.
-          const error = opencode.judgeCallError(result);
-          if (classifyError(error) === 'refusal') refusalsNow += 1;
-          throw error;
-        }
-        last.scored = scoreJudgment({
-          scale,
-          text: result.text,
-          arm: job.arm,
-          itemCount: job.checklist.length,
-          buckets: job.buckets,
-        });
-        // A reply the strict parser rejects is a failed try like any other: it is retried, never scored.
-        if (!last.scored.valid) {
-          countCutOff();
-          throw new InvalidReplyError(last.scored);
-        }
-        return last;
-      };
-      let outcome;
-      try {
-        outcome = await withRetry(tryOnce, {
-          attempts: JUDGE_ATTEMPTS,
-          // A block counts across launches. A launch confirms a block once (retry.js), and never tries more blocks
-          // than the judgment has left.
-          maxRefusals: Math.max(
-            1,
-            Math.min(RETRY_MAX_REFUSALS, MAX_REFUSALS - prior),
-          ),
-          // The breaker is not passed to withRetry: it counts a failure only after the failed record is stored (below),
-          // so the stop that follows loses no paid judgment.
-          classify: classifyTry,
-          redact: runRedactor,
-          ...retry,
-        });
-      } catch (error) {
-        // A stop (credentials, spend, ledger, systemic) or a bug goes on to the pool, which starts no new call.
-        if (!(error instanceof CallError) || error.fatal) throw error;
-        const refusals = prior + refusalsNow;
-        const status =
-          refusals >= MAX_REFUSALS ? STATUS_REFUSED : STATUS_FAILED;
-        const record = failedRecord(job, {
-          status,
-          error,
-          refusals,
-          attempts,
-          last,
-          usd: roundUsd(judgmentUsd),
-          openCodeVersion,
-          now,
-          redactText: runRedactor,
-        });
-        // One line: a reply can steer the text of its own parse error, and a newline in it would forge a log line.
-        const reason = oneLine(
-          runRedactor(error.message, { maxChars: REASON_CHARS }),
-        );
-        if (status === STATUS_REFUSED) {
-          storing(() => writeJudgment(job, record, now));
-          summary.results.refused.push({ judgment: job.label, reason });
-          log(
-            `  ${job.label}: blocked by the provider ${refusals} time(s); not tried again until an input changes`,
-          );
-        } else {
-          storing(() => keepFailed(job, record, now));
-          summary.results.failed.push({
-            judgment: job.label,
-            kind: error.kind,
-            reason,
-          });
-          log(
-            `  ${job.label}: failed (${error.kind}), stays pending: ${reason}`,
-          );
-        }
-        // Counted after the record is stored, so the systemic stop that this may throw loses no paid judgment.
-        // A permanent failure or a provider block neither counts nor resets the streak.
-        if (error.kind === 'transient') breaker.recordFailure(reason);
-        return;
-      }
-      breaker.recordSuccess();
-      const record = validRecord(job, {
-        scored: outcome.scored,
-        result: outcome.result,
-        openCodeVersion,
-        attempts,
-        refusals: prior + refusalsNow,
-        usd: roundUsd(judgmentUsd),
-        now,
-        redactText: runRedactor,
-      });
-      const setAside = storing(() => writeJudgment(job, record, now));
-      summary.results.judged.push(job.label);
-      log(
-        `  ${job.label}: score ${record.score.toFixed(2)}${attempts > 1 ? ` after ${attempts} tries` : ''}${setAside ? ` (stale judgment kept as ${path.basename(setAside)})` : ''}`,
-      );
-    };
-
-    // Whatever escapes judgeOne is a stop (already fatal), a failure to store a result (a full disk, a read-only
-    // folder) or a bug. All of them are fatal: a call whose result cannot be stored is paid for and lost, and so would
-    // be every call after it, so the pools start no new call and the job throws the error once the calls in flight end.
-    const judgeGuarded = async (job) => {
-      try {
-        return await judgeOne(job);
-      } catch (error) {
-        const fatal = error instanceof Error ? error : new Error(String(error));
-        fatal.fatal = true;
-        throw fatal;
-      }
-    };
-
-    const pools = createPools({
-      widths: Object.fromEntries(
-        [...new Set(pending.map((job) => job.seat))].map((seat) => [
-          seat,
-          judgeConcurrency(config, seat),
-        ]),
-      ),
-    });
-    const bySeat = new Map();
-    for (const job of pending) {
-      if (!bySeat.has(job.seat)) bySeat.set(job.seat, []);
-      bySeat.get(job.seat).push(job);
-    }
-    const settled = await Promise.allSettled(
-      [...bySeat].map(([seat, list]) => pools.run(seat, list, judgeGuarded)),
-    );
-    // The first fatal error, thrown on once every seat's calls in flight have finished.
-    const rejected = settled.find((outcome) => outcome.status === 'rejected');
-    if (rejected) throw rejected.reason;
+    estimatedCalls = await openJudgingRun(ctx, { layout, config, getCredentials, readVersion });
+    await judgePending(ctx, pending);
   } catch (error) {
     const stop = stopFor(error);
     if (!stop) throw error;
     summary.stop = stop;
   } finally {
-    summary.usd = roundUsd(usd);
+    summary.usd = roundUsd(ctx.usd);
   }
   return finish();
 }

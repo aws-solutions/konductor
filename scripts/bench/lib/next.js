@@ -210,6 +210,37 @@ function jobSpendStop({ layout, config, step, pending, usd }) {
 }
 
 /**
+ * Minutes left of the time limit, or null when there is no limit.
+ * @param {object} limit { maxMinutes, startedAtMs, now }: the limit, when the run started and the clock (ms).
+ * @returns {number|null} minutes left, negative once the limit is passed.
+ * @throws {UsageError} when the start time is ahead of the clock.
+ */
+function minutesLeftOf({ maxMinutes, startedAtMs, now }) {
+  if (maxMinutes === null) return null;
+  // A start time ahead of the clock would count as extra minutes left and switch the limit off without a message.
+  if (startedAtMs - now() > START_SKEW_MS)
+    throw new UsageError(
+      `--started-at ${new Date(startedAtMs).toISOString()} is in the future; give the time the run started`,
+    );
+  return maxMinutes - (now() - startedAtMs) / 60000;
+}
+
+/**
+ * The stop reason for a next job that needs more minutes than are left.
+ * @param {object} job { step, pending, minutes, minutesLeft, maxMinutes }: the step, its call count, its estimate
+ *   and the time left and allowed.
+ * @returns {string} the reason, redacted by the caller's stop.
+ */
+function tooLongReason({ step, pending, minutes, minutesLeft, maxMinutes }) {
+  // A job longer than the whole limit stops every rerun the same way, so rerunning is not the way on.
+  const advice =
+    minutes > maxMinutes
+      ? 'finished work is kept, and this job needs more than max_minutes on its own, so raise max_minutes'
+      : 'finished work is kept, rerun to continue';
+  return `the next job (${step.job}${step.scale ? ` ${step.scale}` : ''}, ${pending} call(s)) needs about ${minutes} minute(s) and ${Math.max(0, Math.floor(minutesLeft))} of max_minutes ${maxMinutes} are left; ${advice}`;
+}
+
+/**
  * Works out the next step of a run. Options:
  *   layout, config, skills   as for the jobs (skills already checked to exist)
  *   provider                 'live' or 'stub', passed on to the job's command
@@ -239,15 +270,7 @@ async function nextStep({
   });
   const selection = splitSelection(head.skills);
 
-  let minutesLeft = null;
-  if (maxMinutes !== null) {
-    // A start time ahead of the clock would count as extra minutes left and switch the limit off without a message.
-    if (startedAtMs - now() > START_SKEW_MS)
-      throw new UsageError(
-        `--started-at ${new Date(startedAtMs).toISOString()} is in the future; give the time the run started`,
-      );
-    minutesLeft = maxMinutes - (now() - startedAtMs) / 60000;
-  }
+  const minutesLeft = minutesLeftOf({ maxMinutes, startedAtMs, now });
 
   // A limit stops a job that has work to do. A run with nothing left is done, whatever it has spent or however long it
   // took, so a refusal for a limit waits until a job is pending, and the dry runs below ignore the limits.
@@ -316,12 +339,7 @@ async function nextStep({
     if (minutesLeft !== null && minutes > minutesLeft)
       return stop(
         'time',
-        `the next job (${step.job}${step.scale ? ` ${step.scale}` : ''}, ${pending} call(s)) needs about ${minutes} minute(s) and ${Math.max(0, Math.floor(minutesLeft))} of max_minutes ${maxMinutes} are left; ${
-          // A job longer than the whole limit stops every rerun the same way, so rerunning is not the way on.
-          minutes > maxMinutes
-            ? 'finished work is kept, and this job needs more than max_minutes on its own, so raise max_minutes'
-            : 'finished work is kept, rerun to continue'
-        }`,
+        tooLongReason({ step, pending, minutes, minutesLeft, maxMinutes }),
       );
     const request = {
       job: step.job,
