@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Stub test of sign-agent-baselines.sh: a fake bench.js stands in, so nothing is signed. Cases: two units run the sign,
+# copy and pin steps in order with the right arguments; the first error stops the run; a missing baseline, a bad name and
+# a missing --by are refused before any call.
+#   bash test-sign-agent-baselines.sh
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SUT=$HERE/sign-agent-baselines.sh
+T=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-sign-ab.XXXX")
+trap 'rm -rf "$T"' EXIT
+CALLS=$T/calls
+fail() { echo "FAIL: $*"; echo "--- out"; cat "$T/out" 2>/dev/null; echo "--- calls"; cat "$CALLS" 2>/dev/null; exit 1; }
+
+mkdir -p "$T/base/agent-k-a" "$T/base/agent-k-b" "$T/co/bench/cap/unit-baselines/agent-k-a" "$T/co/bench/cap/unit-baselines/agent-k-b"
+echo '{"u":"a"}' > "$T/base/agent-k-a/baseline.json"
+echo '{"u":"b"}' > "$T/base/agent-k-b/baseline.json"
+cat > "$T/bench.js" <<'EOF'
+const fs = require('fs');
+const a = process.argv.slice(3);
+const opt = (k) => { const i = a.indexOf('--' + k); return i < 0 ? null : a[i + 1]; };
+fs.appendFileSync(process.env.CALLS, `${process.argv[2]} ${a[0]} unit=${opt('unit')} by=${opt('by') || opt('sign-off')}\n`);
+if (process.env.FAIL_AT === `${a[0]}:${opt('unit')}`) { console.error('fake error'); process.exit(2); }
+if (a[0] === 'unit-author') console.log(`signed off ${opt('out')}: 16 tasks, by ${opt('sign-off')}`);
+else console.log(`sign-off recorded in x/baseline-signoffs.json: agent:${opt('unit')} abc by ${opt('by')} on 2026-12-07`);
+EOF
+run() { CALLS=$CALLS BENCH_JS=$T/bench.js SIGN_CHECKOUT=$T/co BASELINES=$T/base AUTHOR_WORK=$T/work bash "$SUT" "$@" > "$T/out" 2>&1; }
+
+# 1. two units: sign, copy, pin, in order per unit
+: > "$CALLS"; run --by Ana k-a k-b || fail "exit $?"
+printf 'cap unit-author unit=k-a by=Ana\ncap unit-baselines unit=k-a by=Ana\ncap unit-author unit=k-b by=Ana\ncap unit-baselines unit=k-b by=Ana\n' > "$T/want"
+cmp -s "$CALLS" "$T/want" || fail "call order"
+grep -q 'signed off .*agent-k-b/baseline.json: 16 tasks, by Ana' "$T/out" && grep -q 'sign-off recorded in .*agent:k-b' "$T/out" || fail "output lines"
+cmp -s "$T/base/agent-k-b/baseline.json" "$T/co/bench/cap/unit-baselines/agent-k-b/baseline.json" || fail "baseline not copied"
+
+# 2. first error stops: k-a pin fails, k-b is never called
+: > "$CALLS"; FAIL_AT=unit-baselines:k-a run --by Ana k-a k-b && fail "should exit nonzero"
+grep -q 'unit=k-b' "$CALLS" && fail "k-b ran after the error"
+grep -q 'STOP: pin of k-a failed' "$T/out" || fail "stop message"
+
+# 3. refusals happen before any call
+: > "$CALLS"; run --by Ana k-a k-missing && fail "missing baseline accepted"
+run --by Ana 'k-a;x' && fail "bad name accepted"
+run k-a && fail "no --by accepted"
+[ ! -s "$CALLS" ] || fail "a call ran before a refusal"
+echo "ok: 3 cases"
