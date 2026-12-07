@@ -11,7 +11,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { contentHash } = require('../../scenarios/content-lock.js');
+const { contentHash } = require('../../authoring/content-lock.js');
 
 /** Per task file in `dir`: `{id, sha256, problem}`, problem null, 'new' or 'same-id change', against `lock` (`{id: {sha256}}`). */
 function compareTasks(dir, lock) {

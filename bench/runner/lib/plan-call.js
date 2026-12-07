@@ -22,7 +22,9 @@ const { gitMoves } = require('./diff-facts.js');
 const { layout } = require('./paths.js');
 
 const EXPECT_FILE = path.join(layout().scenarios, 'konductor', 'prompt-fix', 'expect.json');
-const EXPECT = JSON.parse(fs.readFileSync(EXPECT_FILE, 'utf8'));
+// The expected plan call per task is konductor pack data, read when a run directory is analysed, not when this file loads.
+let expectCache = null;
+const expectOf = () => (expectCache ??= JSON.parse(fs.readFileSync(EXPECT_FILE, 'utf8')));
 
 /** Whether a session update is a subagent's rather than the root session's. */
 const isSubUpdate = (u) => u?._meta?.kiro?.kind === 'agent-subtask' || Boolean(u?._meta?.kiro?.agentSubtaskId);
@@ -166,13 +168,13 @@ function planCallOfRunDir(runDir, taskId, orch, diff = null) {
   const file = path.join(runDir, 'stream.jsonl');
   if (!fs.existsSync(file)) return null;
   const { events } = parseStream(fs.readFileSync(file, 'utf8'));
-  return planCall({ text: mainText(events), orch, expect: EXPECT.tasks[taskId] ?? null, facts: { ...diff, ...gitMoves(commandsOf(events)) }, developerWriters: developerWriterCount(events), reviewerAgents: reviewerAgents(events) });
+  return planCall({ text: mainText(events), orch, expect: expectOf().tasks[taskId] ?? null, facts: { ...diff, ...gitMoves(commandsOf(events)) }, developerWriters: developerWriterCount(events), reviewerAgents: reviewerAgents(events) });
 }
 
 /** The result.json fields: only for a pre-registered task or a run that wrote a Plan line, so other results keep their shape. */
 function planCallFields(pc, taskId) {
-  if (!pc || (!EXPECT.tasks[taskId] && pc.planLine === null)) return {};
+  if (!pc || (!expectOf().tasks[taskId] && pc.planLine === null)) return {};
   return { planCall: pc, planLine: pc.planLine, planRight: pc.planRight, writerSpawns: pc.writerSpawns, reviewGateLine: pc.reviewGateLine };
 }
 
-module.exports = { reviewGateCheck, developerWriterCount, reviewerAgents, rootReply, mainText, planCall, planCallOfRunDir, planCallFields, linesOf, planWord, firstPlanLine, EXPECT, EXPECT_FILE };
+module.exports = { reviewGateCheck, developerWriterCount, reviewerAgents, rootReply, mainText, planCall, planCallOfRunDir, planCallFields, linesOf, planWord, firstPlanLine, get EXPECT() { return expectOf(); }, EXPECT_FILE };

@@ -15,7 +15,7 @@ const { hashTrees } = require('../runner/lib/runconfig.js');
 const { layout } = require('../runner/lib/paths.js');
 const { loadTasks } = require('../runner/lib/tasks.js');
 const { snapshotTaskInputs } = require('../runner/lib/task-inputs.js');
-const contentLock = require('../scenarios/content-lock.js');
+const contentLock = require('../authoring/content-lock.js');
 
 const BENCH_DIR = path.join(__dirname, '..');
 const GOLDEN_FILE = path.join(__dirname, 'split-golden.json');

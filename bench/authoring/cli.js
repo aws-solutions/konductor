@@ -15,9 +15,7 @@ const packSuiteLib = require('./pack-suite.js');
 const contentLock = require('./content-lock.js');
 const { buildCoverage, renderCoverageMd } = require('./coverage.js');
 const prereg = require('./prereg.js');
-const { cmdPilotTable } = require('../scenarios/pilot-table.js');
 const { cmdReady } = require('./ready.js');
-const { cmdSpotReview } = require('../scenarios/spot-review.js');
 const { cmdEmit } = require('./emit.js');
 
 /** Runs `fn(scan, base)` on the konductor tree --base names, and removes the temporary export afterwards. */
@@ -137,7 +135,9 @@ function cmdPrereg(opts) {
 /** Subcommand name to handler; the one list `scenarios` accepts. `checkArgs` keeps its own copy, which a cli-args test pins to this one. */
 const SUB_DISPATCH = {
   lint: cmdLint, coverage: cmdCoverage, prereg: cmdPrereg,
-  'pilot-table': cmdPilotTable, ready: cmdReady, 'spot-review': cmdSpotReview, emit: cmdEmit,
+  // The pilot table and the spot review are konductor pack tools (they stay in scenarios/); they load when their command runs.
+  'pilot-table': (opts) => require('../scenarios/pilot-table.js').cmdPilotTable(opts), ready: cmdReady,
+  'spot-review': (opts) => require('../scenarios/spot-review.js').cmdSpotReview(opts), emit: cmdEmit,
 };
 const SUBCOMMANDS = Object.keys(SUB_DISPATCH);
 

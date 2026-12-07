@@ -10,9 +10,9 @@
 // apart, uncorrected, and are never a verdict. Pure over report rows ({ arm, task, quality }); nothing is read or written.
 // `bench.js report` shows it when a run holds all three arms (build.js threeArmsOf; the konductor arm may be "main").
 
-const { compare, compareRows } = require('../scenarios/bootstrap.js');
-const { splitOf } = require('../scenarios/split.js');
-const { BOOTSTRAP, MARGIN } = require('../scenarios/protocol.js');
+const { compare, compareRows } = require('../authoring/bootstrap.js');
+const { splitOf } = require('../core/stats/split.js');
+const { BOOTSTRAP, MARGIN } = require('../core/stats/protocol.js');
 const D = require('./doc.js');
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);

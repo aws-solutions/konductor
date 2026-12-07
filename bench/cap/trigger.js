@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { mulberry32, shuffle } = require('../runner/lib/orchestrate.js');
 const { wilson } = require('./score.js');
-const { splitOf } = require('../scenarios/split.js');
+const { splitOf } = require('../core/stats/split.js');
 const { layout } = require('../runner/lib/paths.js');
 
 const SPLITS = ['train', 'heldout', 'all'];

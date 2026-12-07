@@ -52,7 +52,7 @@ const COMMANDS = {
   psummary: ([V, RJ]) => report.pilotSummary(V, RJ),
   // <wave dir> <ceiling>: 'left tasks-csv' for the one throttled retry
   retry: ([dir, ceiling]) => {
-    const { throttledRetry } = require('../../scenarios/wave-retry.js');
+    const { throttledRetry } = require('../../authoring/wave-retry.js');
     const r = throttledRetry(dir, Number(ceiling));
     return `${r.left} ${r.tasks.join(',')}`;
   },

@@ -7,9 +7,10 @@
 //   node bench/scenarios/wave-retry.js OUT_DIR --ceiling N   prints {"tasks":[...],"charged":C,"left":L}
 
 const { loadRuns } = require('../report/load.js');
-const { throttled } = require('../scenarios/pilot-table.js');
 
 function throttledRetry(dir, ceiling) {
+  // The pilot table is a konductor pack tool (it stays in scenarios/), so it loads only when a wave is read.
+  const { throttled } = require('../scenarios/pilot-table.js');
   const tasks = new Set();
   let charged = 0;
   for (const e of loadRuns([dir]).runs) {

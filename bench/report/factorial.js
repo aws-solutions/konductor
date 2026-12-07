@@ -24,7 +24,6 @@ const { otherRule } = require('../judge/views.js');
 const { MIN_JUDGES } = require('../judge/score.js');
 const C = require('./charts.js');
 const { buildPaired, pairedBlocks } = require('./paired.js');
-const { levelHeader } = require('../scenarios/konductor/levels.js');
 const { DESCRIPTORS } = require('../runner/lib/harness/descriptors.js');
 const { descriptorOf } = require('../runner/lib/harness/runtime.js');
 
@@ -294,6 +293,8 @@ function buildFactorial({ dirs, arms = {}, benchDir, extraDirs = [], scoringFile
   // The SDLC view needs the pack's phase map, so it comes with --criteria-pack like the dimensions table.
   const sdlc = qualityPack ? require('./sdlc.js').summarizeSdlc({ cells: loaded, tasks, pack: qualityPack, taskIds }) : null;
   const quote = mergeQuote(loaded.map((c) => c.quote));
+  // The level header is a konductor pack tool (scenarios/konductor/levels.js); it loads when a 2x2 report is built.
+  const { levelHeader } = require('../scenarios/konductor/levels.js');
   const levelLine = levelHeader(loaded.map((c) => ({ cell: labelOf(c.spec), level: c.run.config?.level ?? null })));
   const result = {
     schemaVersion: 1, kind: 'factorial-2x2', quote, tasks: taskIds, replicates: { min: reps.min, perTask: reps.perTask },

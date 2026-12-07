@@ -11,7 +11,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadTaskFiles } = require('./files.js');
-const { selectLevel, LEVELS } = require('../scenarios/konductor/levels.js');
 const { layout, BENCH_DIR } = require('../runner/lib/paths.js');
 
 const PACK_DIR = layout().scenarios;
@@ -20,6 +19,8 @@ const CALIBRATION = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'judge', 'ca
 
 /** { listHashes: { level: hash }, levels: { id: [levels] } } for the task objects `tasks`, from levels.js. */
 function levelTags(tasks) {
+  // The levels belong to the konductor pack (scenarios/konductor), so they load when a suite is generated.
+  const { selectLevel, LEVELS } = require('../scenarios/konductor/levels.js');
   const levels = Object.fromEntries(tasks.map((t) => t.id).sort().map((id) => [id, []]));
   const listHashes = {};
   for (const level of LEVELS) {

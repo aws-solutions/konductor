@@ -6,10 +6,10 @@
 // apart and are never a verdict. Per-phase and per-role tables use the task's own `phase` and `role` (schema v3) with
 // Holm's correction. Pure over the cells' run rows; nothing is read or written here.
 
-const { compare, compareRows } = require('../scenarios/bootstrap.js');
-const { splitOf } = require('../scenarios/split.js');
-const { PHASE_LABEL, PHASES, ROLES } = require('../scenarios/coverage.js');
-const { BOOTSTRAP, MARGIN } = require('../scenarios/protocol.js');
+const { compare, compareRows } = require('../authoring/bootstrap.js');
+const { splitOf } = require('../core/stats/split.js');
+const { PHASE_LABEL, PHASES, ROLES } = require('../authoring/coverage.js');
+const { BOOTSTRAP, MARGIN } = require('../core/stats/protocol.js');
 const D = require('./doc.js');
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);

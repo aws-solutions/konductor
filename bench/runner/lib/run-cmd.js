@@ -49,8 +49,7 @@ const { writeRunConfig } = require('./run-configs.js');
 const { makeRunnerLog } = require('./log.js');
 const { preloadSchemas } = require('./schema.js');
 const { snapshotTaskInputs } = require('./task-inputs.js');
-const { requirePrereg } = require('../../scenarios/prereg.js');
-const { planLevel } = require('../../scenarios/konductor/levels.js');
+const { requirePrereg } = require('../../authoring/prereg.js');
 const { creditNotes, creditNoteLines } = require('./credit-notes.js');
 const { emitJson } = require('./json-out.js');
 const { runConfigRecord: introspectRunConfig } = require('./introspect/index.js');
@@ -294,7 +293,8 @@ function selectTasks(opts, benchDir, suitesDir) {
   const extraDirs = mergeExtraDirs(suiteExtraDirs(opts.suite, benchDir, suitesDir), list(opts['extra-tasks']));
   const tasksAll = loadTasks(benchDir, { extraDirs });
   const suite = loadSuite(opts.suite, tasksAll, benchDir, suitesDir);
-  const levelPlan = planLevel(opts, { candidates: suite.taskIds.map((id) => tasksAll.get(id)).filter(Boolean), extraDirs });
+  // --level belongs to the konductor pack (scenarios/konductor/levels.js), so a run without it never loads that file.
+  const levelPlan = opts.level === undefined ? null : require('../../scenarios/konductor/levels.js').planLevel(opts, { candidates: suite.taskIds.map((id) => tasksAll.get(id)).filter(Boolean), extraDirs });
   const taskIds = levelPlan ? levelPlan.sel.ids : opts.tasks ? list(opts.tasks) : suite.taskIds;
   const timeoutOverride = timeoutSecOpt(opts);
   const tasks = taskIds.map((id) => {

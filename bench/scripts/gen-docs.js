@@ -43,8 +43,8 @@ const GENERATORS = {
   },
 
   'verdict-words': () => {
-    const { PROTOCOL, MARGIN } = require('../scenarios/protocol.js');
-    const { verdictWord } = require('../scenarios/bootstrap.js');
+    const { PROTOCOL, MARGIN } = require('../core/stats/protocol.js');
+    const { verdictWord } = require('../authoring/bootstrap.js');
     const examples = [[6, 9], [1, 3], [-2, 4], [-3, -1], [-8, -6], [-7, 2]];
     const rule = table(['Word', 'Rule on the 95% interval [L, U]'],
       PROTOCOL.verdictOrder.map((w) => [`**${w}**`, PROTOCOL.verdictWords[w]]));
