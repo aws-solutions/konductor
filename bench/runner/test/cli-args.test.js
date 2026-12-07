@@ -66,7 +66,7 @@ test('runner/bench.js points a report-side command to the top entry and exits 2 
 
 test('cap and scenarios each run exactly the subcommands the flag table accepts, from one name-to-function table (B-016)', () => {
   const { SUBCOMMANDS } = require('../lib/cli-flags.js');
-  for (const [cmd, file] of [['cap', '../../cap/cli.js'], ['scenarios', '../../scenarios/cli.js']]) {
+  for (const [cmd, file] of [['cap', '../../cap/cli.js'], ['scenarios', '../../authoring/cli.js']]) {
     const { SUB_DISPATCH } = require(file);
     assert.deepEqual(Object.keys(SUB_DISPATCH).sort(), [...SUBCOMMANDS[cmd]].sort(), cmd);
     for (const [name, run] of Object.entries(SUB_DISPATCH)) assert.equal(typeof run, 'function', `${cmd} ${name}`);
@@ -77,7 +77,7 @@ test('every command and every cap and scenarios subcommand has a usage line and 
   const { USAGE } = require('../bench.js');
   const reference = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'reference.md'), 'utf8');
   const names = [...Object.keys(DISPATCH)];
-  for (const [cmd, file] of [['cap', '../../cap/cli.js'], ['scenarios', '../../scenarios/cli.js']]) {
+  for (const [cmd, file] of [['cap', '../../cap/cli.js'], ['scenarios', '../../authoring/cli.js']]) {
     for (const sub of Object.keys(require(file).SUB_DISPATCH)) names.push(`${cmd} ${sub}`);
   }
   for (const name of names) {

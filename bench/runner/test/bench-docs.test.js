@@ -196,7 +196,7 @@ test('method.md quotes the noise floor, margins and judge bars the code uses', (
   const { NOISE_FLOOR_PTS, MAX_NONSCORED_SHARE, COST_MAX } = require('../../report/verdict.js');
   const { MIN_CELLS } = require('../../report/stats.js');
   const { MIN_N } = require('../../report/scores.js');
-  const { MARGIN, BOOTSTRAP } = require('../../scenarios/protocol.js');
+  const { MARGIN, BOOTSTRAP } = require('../../core/stats/protocol.js');
   const { thresholds } = require('../../judge/config.js').DEFAULTS;
   assert.deepEqual([NOISE_FLOOR_PTS, MIN_CELLS, MIN_N, MAX_NONSCORED_SHARE, COST_MAX, MARGIN], [5, 5, 3, 0.2, 2, 5]);
   assert.deepEqual([BOOTSTRAP.draws, BOOTSTRAP.seed], [10000, 20261119]);

@@ -1,0 +1,99 @@
+# Test files that read the konductor corpus (its tasks, fixtures, suites, scenarios or hidden helpers) or its second pack.
+# bench/scripts/harness-test.sh (make bench-harness-test) skips them on a copy of the tree without the corpus; every other
+# test file must pass there. One path per line, relative to bench/, sorted; text after # says why.
+# A file leaves this list when it is rewritten to build its own toy pack (runner/test/helpers.js makeBench). The two that need
+# scenarios/lib/hidden (the shared hidden-test helpers, a harness folder that step 5 moves out of scenarios/) are marked so.
+runner/test/ask-channel.test.js # corpus
+runner/test/authoring-stubs.test.js # corpus (the stubs live in scenarios/)
+runner/test/autonomy-e2e.test.js # corpus
+runner/test/autonomy-validate-run.test.js # corpus
+runner/test/bench-docs.test.js # corpus (the docs link to files in the corpus)
+runner/test/canary-layers.test.js # corpus
+runner/test/cap-p2-trigger.test.js # corpus (tasks/validate-tasks.js)
+runner/test/cap-runner.test.js # corpus (tasks/validate-tasks.js)
+runner/test/catalog-descriptions.test.js # corpus
+runner/test/check-type-plugins.test.js # corpus (tasks/validate-tasks.js)
+runner/test/checks-negatives.test.js # corpus
+runner/test/claude-code-harness.test.js # corpus (the expected plan calls of scenarios/konductor)
+runner/test/complex-limits.test.js # corpus
+runner/test/complex-suite.test.js # corpus
+runner/test/constraints-probe-suite.test.js # corpus
+runner/test/content-lock.test.js # corpus
+runner/test/cx-carddemo-batchday-bundle.test.js # corpus
+runner/test/cx-carddemo-filler.test.js # corpus
+runner/test/cx-carddemo-relax.test.js # corpus
+runner/test/cx-carddemo-shared-lib.test.js # corpus
+runner/test/debt-apply-recheck.test.js # corpus
+runner/test/debt-batch-p1.test.js # corpus
+runner/test/debt-batch-scripts.test.js # corpus (the owner-workspace launchers of the konductor studies)
+runner/test/e2e-run-script.test.js # corpus
+runner/test/e2e-suite.test.js # corpus
+runner/test/factorial.test.js # corpus (scenarios/konductor/levels.js)
+runner/test/judge-fix3.test.js # corpus
+runner/test/kit-standard.test.js # corpus
+runner/test/kp-selection.test.js # corpus
+runner/test/load-cuts.test.js # corpus
+runner/test/load-fairness.test.js # corpus
+runner/test/make-version.test.js # corpus
+runner/test/nudge-eval.test.js # corpus
+runner/test/ops-rescore-table.test.js # corpus
+runner/test/ops-suite-script.test.js # corpus
+runner/test/outside-arm-run.test.js # hidden helpers (toy packs name scenarios/lib/hidden/py_bridge.test.js; step 5 moves it to the harness)
+runner/test/pack-suite.test.js # corpus
+runner/test/paired-fill.test.js # corpus
+runner/test/pilot-gaps.test.js # corpus
+runner/test/pilot-suite.test.js # corpus
+runner/test/pilot-table.test.js # corpus
+runner/test/plan-call.test.js # corpus
+runner/test/plugin-template-run.test.js # hidden helpers (same as outside-arm-run)
+runner/test/prompt-fix-carddemo-git.test.js # corpus
+runner/test/prompt-fix-planonly.test.js # corpus (scenarios/content-lock.json)
+runner/test/prompt-fix-pr-tests.test.js # corpus
+runner/test/prompt-fix-refstail.test.js # corpus
+runner/test/prompt-fix-reply-check.test.js # corpus
+runner/test/quality-pack-3b.test.js # corpus
+runner/test/quality-pack-code.test.js # corpus
+runner/test/quality-pack-fixes.test.js # corpus
+runner/test/quality-pack-sdlc.test.js # corpus
+runner/test/quality-pack.test.js # corpus
+runner/test/rating-sheet-fixes.test.js # corpus
+runner/test/references-read-split-suite.test.js # corpus
+runner/test/references-read-suite.test.js # corpus
+runner/test/references-tail-suite.test.js # corpus
+runner/test/refs-study.test.js # corpus
+runner/test/report-three-arm.test.js # corpus
+runner/test/rewrite-keyword-keys.test.js # corpus
+runner/test/rewrite-standard-keys.test.js # corpus
+runner/test/rootcause-suite.test.js # corpus
+runner/test/scenarios-bootstrap.test.js # corpus
+runner/test/scenarios-coverage.test.js # corpus
+runner/test/scenarios-emit.test.js # corpus
+runner/test/scenarios-git-work.test.js # corpus
+runner/test/scenarios-levels.test.js # corpus
+runner/test/scenarios-lib.test.js # corpus
+runner/test/scenarios-lint.test.js # corpus
+runner/test/scenarios-no-copies.test.js # corpus
+runner/test/scenarios-prereg.test.js # corpus
+runner/test/scenarios-ready.test.js # corpus
+runner/test/scenarios-rekey.test.js # corpus
+runner/test/scenarios-t13-run.test.js # corpus
+runner/test/scenarios-t13.test.js # corpus
+runner/test/scenarios-t6-tools.test.js # corpus
+runner/test/scenarios-t8-block-key.test.js # corpus
+runner/test/scenarios-t8-stage.test.js # corpus
+runner/test/scoring-repair-tasks.test.js # corpus
+runner/test/sdlc-report.test.js # corpus
+runner/test/service-cancelled.test.js # corpus
+runner/test/spec-probes.test.js # corpus
+runner/test/split-golden.test.js # corpus
+runner/test/stale-dates.test.js # corpus
+runner/test/t12-git-fixtures.test.js # corpus
+runner/test/t5-stability-in-place.test.js # corpus
+runner/test/t8-deploy-deterministic.test.js # corpus
+runner/test/task-pack-examples.test.js # hidden helpers (the toy packs name scenarios/lib/hidden/py_bridge.test.js; step 5 moves it to the harness)
+runner/test/task-v3.test.js # corpus
+runner/test/temp-leaks.test.js # corpus
+runner/test/toolchain-pins.test.js # corpus (tasks/toolchain/pins.json)
+runner/test/validate-controls.test.js # corpus
+runner/test/wave-entry-dups.test.js # corpus
+runner/test/wave-retry.test.js # corpus

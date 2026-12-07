@@ -12,8 +12,8 @@ const { mkScratch } = require('./scratch.js');
 const { loadTasks, BENCH_DIR } = require('../lib/tasks.js');
 const { runChecks } = require('../lib/checks.js');
 const { spawnSync } = require('node:child_process');
-const { dryRun, line } = require('../../scenarios/lib/dry-run.js');
-const { loadConfig } = require('../../scenarios/lib/config.js');
+const { dryRun, line } = require('../../authoring/lib/dry-run.js');
+const { loadConfig } = require('../../authoring/lib/config.js');
 
 const PACKS = path.join(BENCH_DIR, 'docs', 'examples', 'task-packs');
 const SOLVE = {

@@ -18,7 +18,7 @@ const DP = path.join(REPO, 'bench/ops/workspace/debt-paid');
 const ID = 't9-impl-cart-summary-v4';
 
 test('stage.js FAMILY reads amazon-ergo as the ergo family', () => {
-  assert.equal(require('../../scenarios/lib/stage.js').FAMILY['amazon-ergo'], 'ergo');
+  assert.equal(require('../../authoring/lib/stage.js').FAMILY['amazon-ergo'], 'ergo');
 });
 
 test('measured.txt has an amazon-ergo recheck small line at the 15 floor', () => {

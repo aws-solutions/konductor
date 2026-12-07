@@ -134,6 +134,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `backfill` | Adds credits or skill data to old results (`--write` to save) | free |
 | `skills` | The skills actually used in a run (`--json` allowed) | free |
 | `calibrate` | Judge calibration against a person's ratings; subcommands below | free |
+| `pack` | The task pack manifest (`bench-pack.json`); subcommands below | free |
 | `list-arms` | Lists the arms and the refs they resolve to | free |
 | `plugins` | Lists the plugins found (`--json` allowed) | free |
 | `gc` | Lists what the bench made; `--apply` removes it | free |

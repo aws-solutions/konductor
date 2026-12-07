@@ -75,7 +75,7 @@
 .PHONY: all build fmt lint install link synth claude-plugin claude-plugin-check version-check notice-check \
         test test-rust test-schema-dump test-py test-skills-sh clean help \
         guide guide-check guide-sync guide-html guide-record kiro-power-check \
-        sop-orchestration-check sop-gate-facts-check bench-check
+        sop-orchestration-check sop-gate-facts-check bench-check bench-harness-test
 
 all: build
 
@@ -283,6 +283,14 @@ test-skills-sh:
 # `npm test` also runs these through its glob.
 bench-check:
 	node --test tests/scripts/bench/*.test.js
+
+# ── bench-harness-test ────────────────────────────────────────────────────────
+# The bench's node tests on the harness alone: a copy of the committed tree
+# without the konductor corpus (B-035). Not in CI; run by hand, one file at a
+# time and niced: HARNESS_TEST_MAX_LOAD=3 waits for the 1-minute load to drop.
+bench-harness-test:
+	bench/scripts/harness-test.sh
+	bench/scripts/harness-test.sh --with-toy bench/runner/test/task-pack-examples.test.js
 
 # ── test ──────────────────────────────────────────────────────────────────────
 # Delegates to each subdirectory's own `test` target, which already encodes
