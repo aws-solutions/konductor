@@ -399,20 +399,13 @@ async function runPairs({
     const pending = pendingSubjectJobs(layout, subjectJobs);
     summary.jobs = subjectJobs.length;
     summary.pending = pending.length;
-    log(
-      `pairs: skills ${runnable.map((row) => row.skill).join(', ') || 'none'}; subject runs ${subjectJobs.length - pending.length}/${subjectJobs.length} current, ${pending.length} to run; plan projects $${plan.pending_usd.toFixed(2)} (mean) and $${plan.pending_usd_p90.toFixed(2)} (p90, checked against the limits) for every pending call of these skills`,
-    );
-    // Answers that exist but are out of date: plan counted them as done, so their runs are priced here.
-    const stale = pending.filter((job) =>
-      fs.existsSync(
-        layout.answerFile(job.skill, job.batch, job.task.id, job.arm),
-      ),
-    );
-    if (stale.length)
-      log(
-        `pairs: ${stale.length} of the ${pending.length} runs replace an answer that is out of date; plan counts those as done, so their cost is added for the limits`,
-      );
-    const staleRefusals = staleRerunRefusals({ layout, config, plan, stale });
+    logPairsPlan({ log, layout, runnable, subjectJobs, pending, plan });
+    const staleRefusals = staleRerunRefusals({
+      layout,
+      config,
+      plan,
+      stale: pending.filter((job) => hasAnswerFile(layout, job)),
+    });
     if (staleRefusals.length) {
       summary.refused = staleRefusals;
       return summary;
@@ -420,12 +413,7 @@ async function runPairs({
     for (const { skill, status } of summary.skipped)
       log(`  skipped ${skill} (${status})`);
     if (dryRun) {
-      for (const job of pending) {
-        const { runner, taskSet } = bySkill.get(job.skill);
-        log(
-          `  would run ${jobLabel(job)} (agent ${taskSet.agent}, load instruction ${job.arm === 'with' && runner.explicitInstruction ? 'yes' : 'no'}, tools ${runner.tools.join('+')})`,
-        );
-      }
+      logPairsDryRun({ log, pending, bySkill });
       summary.status = 'dry-run';
       return summary;
     }
@@ -444,153 +432,25 @@ async function runPairs({
         runId: layout.runId,
       }),
     );
-    const { ledger } = tracker;
-    const version =
-      skillsVersion === undefined
-        ? await readSkillsVersion(layout.root)
-        : skillsVersion;
-    const now = subject.now || Date.now;
-    // Runs in a row in which no try got a result. A lone failure is bad luck; a streak is a fault of the setup.
-    const breaker = createBreaker();
-
-    const runOne = async (job) => {
-      const entry = {
-        skill: job.skill,
-        batch: job.batch,
-        task_id: job.task.id,
-        arm: job.arm,
-        status: 'skipped',
-      };
-      summary.results.push(entry);
-      if (summary.stop) return entry;
-      const { runner, taskSet, arms } = bySkill.get(job.skill);
-      const answerFile = layout.answerFile(
-        job.skill,
-        job.batch,
-        job.task.id,
-        job.arm,
-      );
-      const runDir = layout.subjectRunDir(
-        job.skill,
-        job.batch,
-        job.task.id,
-        job.arm,
-      );
-      const setAside = supersede(answerFile, now);
-      if (setAside)
-        log(
-          `  ${jobLabel(job)}: stale answer kept as ${path.basename(setAside)}`,
-        );
-      fs.mkdirSync(runDir, { recursive: true, mode: 0o700 });
-      let outcome;
-      try {
-        outcome = await runTask({
-          ...subject,
-          ledger,
-          config,
-          arms,
-          arm: job.arm,
-          skill: job.skill,
-          runner,
-          prompt: subjectRequest(job.task),
-          label: jobLabel(job),
-          runDir,
-        });
-      } catch (error) {
-        const stop = stopFor(error);
-        if (!stop) throw error;
-        summary.stop = summary.stop || stop;
-        entry.status = 'failed';
-        log(`  ${jobLabel(job)}: STOP (${stop.kind}) ${stop.message}`);
-        return entry;
-      }
-      entry.status = outcome.status;
-      const { result } = outcome;
-      const failedOutright =
-        outcome.tries.length > 0 &&
-        outcome.tries.every((attempt) => attempt.ok === false);
-      if (failedOutright)
-        entry.failedOutright = `${outcome.tries.length} try(ies) failed outright, the last with: ${
-          outcome.tries[outcome.tries.length - 1].error || 'no error text'
-        }`;
-      const modelsUsed = Array.isArray(result.modelsUsed)
-        ? result.modelsUsed
-        : [];
-      // Only a model that did answer and is not the subject is a wrong model; a result that names no model is a
-      // setup problem of its own kind.
-      if (modelsUsed.length && !modelUsageOk(modelsUsed, config.models.subject))
-        entry.wrongModel = modelsUsed;
-      // Not loaded is a fact about the skill, and the report gives the skill NO DATA for it, so it is stored only
-      // when that is the sole problem of every try. Any other invalid run is a fault of the setup: nothing is stored
-      // and the task stays pending, to be answered again once the setup is right.
-      const setupProblems = setupProblemsOf(outcome);
-      if (setupProblems.length) {
-        entry.setupProblems = setupProblems;
-        if (outcome.status === STATUS_NOT_LOADED) entry.status = 'failed';
-      }
-      if (entry.status !== 'failed')
-        writeRecord(
-          answerFile,
-          answerRecord({
-            job,
-            taskSet,
-            runner,
-            config,
-            outcome,
-            runDir,
-            skillsVersion: version,
-          }),
-        );
-      log(
-        `  ${jobLabel(job)} ${entry.status} loaded=${result.skillLoad.loaded} model_ok=${modelUsageOk(result.modelsUsed, config.models.subject)} tries=${outcome.tries.length}${result.error ? ` error: ${result.error}` : ''}`,
-      );
-      if (!failedOutright) breaker.recordSuccess();
-      else
-        try {
-          breaker.recordFailure(entry.failedOutright);
-        } catch (error) {
-          if (!(error instanceof SystemicFailureError)) throw error;
-          const stop = stopOf('systemic', error.message);
-          summary.stop = summary.stop || stop;
-          log(`  ${jobLabel(job)}: STOP (${stop.kind}) ${stop.message}`);
-        }
-      return entry;
+    // The run context every task shares.
+    const ctx = {
+      layout,
+      config,
+      summary,
+      subject,
+      runTask,
+      log,
+      bySkill,
+      ledger: tracker.ledger,
+      version:
+        skillsVersion === undefined
+          ? await readSkillsVersion(layout.root)
+          : skillsVersion,
+      now: subject.now || Date.now,
+      // Runs in a row in which no try got a result. A lone failure is bad luck; a streak is a fault of the setup.
+      breaker: createBreaker(),
     };
-
-    // The first run goes alone: a wrong model or a credential problem shows here, before anything runs in parallel.
-    const [first, ...rest] = pending;
-    const firstEntry = await runOne(first);
-    if (!summary.stop && (firstEntry.wrongModel || firstEntry.setupProblems))
-      summary.stop = stopOf(
-        firstEntry.wrongModel ||
-          firstEntry.setupProblems.some(isWrongModelProblem)
-          ? 'model'
-          : 'setup',
-        firstEntry.wrongModel
-          ? `the first run was answered by ${JSON.stringify(firstEntry.wrongModel)}, not ${config.models.subject}`
-          : `the first run was invalid for a reason that is not the skill: ${firstEntry.setupProblems.join('; ')}`,
-      );
-    if (summary.stop) {
-      for (const job of rest)
-        summary.results.push({
-          skill: job.skill,
-          batch: job.batch,
-          task_id: job.task.id,
-          arm: job.arm,
-          status: 'skipped',
-        });
-    } else {
-      // A stop is caught inside runOne, so only a bug reaches the pool as an error; it is thrown on after the
-      // runs already going have finished.
-      const outcomes = await pool(rest, config.subject_concurrency, runOne);
-      const bug = outcomes.find((item) => item.error);
-      if (bug) throw bug.error;
-    }
-    for (const entry of summary.results) {
-      delete entry.wrongModel;
-      delete entry.setupProblems;
-      delete entry.failedOutright;
-    }
+    await runPendingPairs(ctx, pending);
     summary.estimated = tracker.estimated();
     if (summary.estimated)
       log(`pairs: ${estimatedCallsLine(summary.estimated)}`);
@@ -602,6 +462,215 @@ async function runPairs({
     return summary;
   } finally {
     for (const entry of loaded) if (entry.arms) removeArms(entry.arms);
+  }
+}
+
+/**
+ * True when an answer file of the job's task and arm already exists (it may be out of date).
+ * @param {object} layout the run layout.
+ * @param {object} job a subject job.
+ */
+function hasAnswerFile(layout, job) {
+  return fs.existsSync(
+    layout.answerFile(job.skill, job.batch, job.task.id, job.arm),
+  );
+}
+
+/**
+ * Logs the plan of a pairs run: the header line and the answers that are out of date.
+ * @param {object} args { log, layout, runnable, subjectJobs, pending, plan }.
+ */
+function logPairsPlan({ log, layout, runnable, subjectJobs, pending, plan }) {
+  log(
+    `pairs: skills ${runnable.map((row) => row.skill).join(', ') || 'none'}; subject runs ${subjectJobs.length - pending.length}/${subjectJobs.length} current, ${pending.length} to run; plan projects $${plan.pending_usd.toFixed(2)} (mean) and $${plan.pending_usd_p90.toFixed(2)} (p90, checked against the limits) for every pending call of these skills`,
+  );
+  // Answers that exist but are out of date: plan counted them as done, so their runs are priced here.
+  const stale = pending.filter((job) => hasAnswerFile(layout, job));
+  if (stale.length)
+    log(
+      `pairs: ${stale.length} of the ${pending.length} runs replace an answer that is out of date; plan counts those as done, so their cost is added for the limits`,
+    );
+}
+
+/**
+ * The dry run's lines: each run that would be made.
+ * @param {object} args { log, pending, bySkill }.
+ */
+function logPairsDryRun({ log, pending, bySkill }) {
+  for (const job of pending) {
+    const { runner, taskSet } = bySkill.get(job.skill);
+    log(
+      `  would run ${jobLabel(job)} (agent ${taskSet.agent}, load instruction ${job.arm === 'with' && runner.explicitInstruction ? 'yes' : 'no'}, tools ${runner.tools.join('+')})`,
+    );
+  }
+}
+
+/**
+ * Runs the pending tasks: the first alone, so a wrong model or a credential problem shows before anything runs in
+ * parallel, then the rest through the pool. After a stop the rest are listed as skipped.
+ * @param {object} ctx the run context.
+ * @param {object[]} pending the pending subject jobs.
+ */
+async function runPendingPairs(ctx, pending) {
+  const { summary, config } = ctx;
+  const [first, ...rest] = pending;
+  const firstEntry = await runPairJob(ctx, first);
+  if (!summary.stop) summary.stop = stopAfterFirstRun(config, firstEntry);
+  if (summary.stop) {
+    for (const job of rest)
+      summary.results.push({
+        skill: job.skill,
+        batch: job.batch,
+        task_id: job.task.id,
+        arm: job.arm,
+        status: 'skipped',
+      });
+  } else {
+    // A stop is caught inside runPairJob, so only a bug reaches the pool as an error; it is thrown on after the
+    // runs already going have finished.
+    const outcomes = await pool(rest, config.subject_concurrency, (job) => runPairJob(ctx, job));
+    const bug = outcomes.find((item) => item.error);
+    if (bug) throw bug.error;
+  }
+  for (const entry of summary.results) {
+    delete entry.wrongModel;
+    delete entry.setupProblems;
+    delete entry.failedOutright;
+  }
+}
+
+/**
+ * The stop the first run causes when it was answered by a wrong model or was invalid for a reason that is not the skill.
+ * @param {object} config the settings (models.subject).
+ * @param {object} firstEntry the first run's result entry.
+ * @returns {object|null} the stop, or null when the first run is fine.
+ */
+function stopAfterFirstRun(config, firstEntry) {
+  if (!(firstEntry.wrongModel || firstEntry.setupProblems)) return null;
+  return stopOf(
+    firstEntry.wrongModel || firstEntry.setupProblems.some(isWrongModelProblem)
+      ? 'model'
+      : 'setup',
+    firstEntry.wrongModel
+      ? `the first run was answered by ${JSON.stringify(firstEntry.wrongModel)}, not ${config.models.subject}`
+      : `the first run was invalid for a reason that is not the skill: ${firstEntry.setupProblems.join('; ')}`,
+  );
+}
+
+/**
+ * Runs one task and stores its answer. A stop is recorded in the summary and the entry is `failed`; a bug is thrown.
+ * @param {object} ctx the run context.
+ * @param {object} job the subject job.
+ * @returns {Promise<object>} the task's result entry.
+ */
+async function runPairJob(ctx, job) {
+  const { layout, config, summary, subject, log } = ctx;
+  const entry = {
+    skill: job.skill,
+    batch: job.batch,
+    task_id: job.task.id,
+    arm: job.arm,
+    status: 'skipped',
+  };
+  summary.results.push(entry);
+  if (summary.stop) return entry;
+  const { runner, arms } = ctx.bySkill.get(job.skill);
+  const answerFile = layout.answerFile(job.skill, job.batch, job.task.id, job.arm);
+  const runDir = layout.subjectRunDir(job.skill, job.batch, job.task.id, job.arm);
+  const setAside = supersede(answerFile, ctx.now);
+  if (setAside)
+    log(`  ${jobLabel(job)}: stale answer kept as ${path.basename(setAside)}`);
+  fs.mkdirSync(runDir, { recursive: true, mode: 0o700 });
+  let outcome;
+  try {
+    outcome = await ctx.runTask({
+      ...subject,
+      ledger: ctx.ledger,
+      config,
+      arms,
+      arm: job.arm,
+      skill: job.skill,
+      runner,
+      prompt: subjectRequest(job.task),
+      label: jobLabel(job),
+      runDir,
+    });
+  } catch (error) {
+    const stop = stopFor(error);
+    if (!stop) throw error;
+    summary.stop = summary.stop || stop;
+    entry.status = 'failed';
+    log(`  ${jobLabel(job)}: STOP (${stop.kind}) ${stop.message}`);
+    return entry;
+  }
+  noteOutcome(ctx, entry, outcome);
+  if (entry.status !== 'failed')
+    writeRecord(
+      answerFile,
+      answerRecord({
+        job,
+        taskSet: ctx.bySkill.get(job.skill).taskSet,
+        runner,
+        config,
+        outcome,
+        runDir,
+        skillsVersion: ctx.version,
+      }),
+    );
+  const { result } = outcome;
+  log(
+    `  ${jobLabel(job)} ${entry.status} loaded=${result.skillLoad.loaded} model_ok=${modelUsageOk(result.modelsUsed, config.models.subject)} tries=${outcome.tries.length}${result.error ? ` error: ${result.error}` : ''}`,
+  );
+  feedBreaker(ctx, job, entry);
+  return entry;
+}
+
+/**
+ * Copies what a finished run says into its entry: the status, a run that failed outright, a wrong model and
+ * setup problems. Not loaded is a fact about the skill, and the report gives the skill NO DATA for it, so it is
+ * stored only when that is the sole problem of every try. Any other invalid run is a fault of the setup: nothing is
+ * stored and the task stays pending, to be answered again once the setup is right.
+ * @param {object} ctx the run context.
+ * @param {object} entry the result entry; changed in place.
+ * @param {object} outcome the task runner's outcome.
+ */
+function noteOutcome(ctx, entry, outcome) {
+  entry.status = outcome.status;
+  const { result } = outcome;
+  if (outcome.tries.length > 0 && outcome.tries.every((attempt) => attempt.ok === false))
+    entry.failedOutright = `${outcome.tries.length} try(ies) failed outright, the last with: ${
+      outcome.tries[outcome.tries.length - 1].error || 'no error text'
+    }`;
+  const modelsUsed = Array.isArray(result.modelsUsed) ? result.modelsUsed : [];
+  // Only a model that did answer and is not the subject is a wrong model; a result that names no model is a
+  // setup problem of its own kind.
+  if (modelsUsed.length && !modelUsageOk(modelsUsed, ctx.config.models.subject))
+    entry.wrongModel = modelsUsed;
+  const setupProblems = setupProblemsOf(outcome);
+  if (setupProblems.length) {
+    entry.setupProblems = setupProblems;
+    if (outcome.status === STATUS_NOT_LOADED) entry.status = 'failed';
+  }
+}
+
+/**
+ * Tells the breaker how the run went; a streak of runs with no result stops the job.
+ * @param {object} ctx the run context.
+ * @param {object} job the subject job.
+ * @param {object} entry the result entry.
+ */
+function feedBreaker(ctx, job, entry) {
+  if (!entry.failedOutright) {
+    ctx.breaker.recordSuccess();
+    return;
+  }
+  try {
+    ctx.breaker.recordFailure(entry.failedOutright);
+  } catch (error) {
+    if (!(error instanceof SystemicFailureError)) throw error;
+    const stop = stopOf('systemic', error.message);
+    ctx.summary.stop = ctx.summary.stop || stop;
+    ctx.log(`  ${jobLabel(job)}: STOP (${stop.kind}) ${stop.message}`);
   }
 }
 
