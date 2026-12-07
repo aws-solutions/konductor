@@ -56,6 +56,10 @@ reference.
 
 ### Changed
 
+- 21 skill descriptions now end with "Not for X (use Y)" naming the closest neighbor, among them
+  `backend-review` and `frontend-review`, `mux-dispatch` and `cmux-dispatch`, `design-doc-guidelines` and
+  `design-quality-check`, `infra-validation` and `policy-validation`, and `smithy-validation` and
+  `smithy-modeling`, so the text a model chooses from says where each skill stops.
 - `verification` now names the tasks a user types in its description and has an evidence table by change type.
 - `verification` runs the same tests before and after a refactor instead of RED and GREEN. It runs the checker
   the Verification Protocol names: an orchestrator that lacks it spawns the reviewer, and a specialist says
@@ -71,6 +75,11 @@ reference.
   opens with one sentence naming everything in scope and one naming everything out of scope, marking
   anything the request and the documents it names do not say as an assumption. Its description now
   names requirements documents.
+- `delegation-protocol` skill: a delegation brief other than a reviewer's names the files the
+  specialist must read and the facts the orchestrator already found (paths, line numbers, numbers),
+  so the specialist does not search again. The brief still quotes the user's request in full.
+- Core rules: read a large file you do not edit by the lines you need, and do not print whole data
+  files (CSV, JSON, logs). A file you edit is still read whole first.
 - konductor in `auto` mode now chooses per task between working alone and a team (one spawned
   `k-developer` per independent part, or the owner of each phase in order), and says which in a
   `Plan:` line. Two or more sizable independent parts, or three or more phases end to end, make a
@@ -129,6 +138,10 @@ reference.
   rule, and it is skipped when the files leave nothing open.
 - konductor's reviewer brief asks for a table of every rule or requirement in the request and its
   documents, each marked met, unmet or not testable with the file and line.
+- konductor's solo rule says the `verification` skill's RED phase comes before the first code write
+  (a failing test shown, for a bug the one that reproduces it), and under a team plan each writer's
+  brief asks for the same RED phase first, one failing test per rule of its part. Both skip it when
+  the request rules out new tests or new files.
 - After a document fix and before the re-review, whoever made the fix checks each sentence it
   changed against a source line or the user's own words (also when quoted in its fix brief), or
   marks it as an assumption, and corrects one with neither; the orchestrator confirms each and gives
