@@ -1,0 +1,3 @@
+[
+  { "before": ["request_approval", "open_door"], "note": "the door opens only after an approval request" }
+]

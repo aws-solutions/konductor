@@ -157,7 +157,7 @@ test('--help prints usage on stdout and exits 0', () => {
 
 test('the top usage is built from the command table, and each command has run and its own usage (B-012)', () => {
   const { COMMANDS, TOP_USAGE } = require('../agenteval.js');
-  assert.deepEqual(Object.keys(COMMANDS).sort(), ['generate-strands', 'import-strands']);
+  assert.deepEqual(Object.keys(COMMANDS).sort(), ['generate-strands', 'import-strands', 'plant-generate']);
   for (const [name, { summary, load }] of Object.entries(COMMANDS)) {
     assert.ok(TOP_USAGE.includes(`  ${name.padEnd(16)}  ${summary}`), `top usage has no line for ${name}`);
     const command = load();
