@@ -42,7 +42,7 @@ two arms is the noise floor.
 | `family` | the model family your agent runs on (`claude`, `gpt`, `gemini`, `deepseek`, `glm`, `grok`, `llama`, `mistral`, `qwen`, `kimi`, `nova`, `minimax`, `ergo`). A judge of this family never scores the run. It goes into the verdict as `agentFamily` |
 | `command` | the program and its arguments. `{prompt}` becomes the task prompt, `{model}` the `--model` value. Without `{prompt}`, the prompt is added as the last argument. A path that starts with `./` is relative to the manifest. `node` means the Node that runs the bench |
 | `env` | host variables your agent may read, for example `["MY_API_KEY"]`. Nothing else passes through |
-| `output` | `template-jsonl`: one JSON event per line on stdout (`start`, `tool_use`, `usage`, `end`) |
+| `output` | `template-jsonl`: one JSON event per line on stdout (`start`, `tool_use`, `usage`, `end`). Or `text`: stdout is the final answer; cost, tool calls and reads are not measured (recorded as empty, never 0; the spend guard counts the call at its unknown-cost floor, and the report says so) |
 | `prefix` | optional arm prefix; it must end in `-` |
 
 The agent works in the current folder, which holds the task files, and exits when it is done. The contract is in

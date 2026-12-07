@@ -18,6 +18,8 @@ const SPEC_RE = /^([a-z0-9][a-z0-9._-]{0,40})=(plugin|agent):(.+)$/;
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,30}$/;
 const ENV_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FAMILY_NAMES = FAMILIES.map(([n]) => n);
+const OUTPUTS = ['template-jsonl', 'text'];
+const TEXT_NOTE = 'Cost, tool calls and reads are not measured for an agent that prints text (output "text"): it reports none of them, so those columns are empty, not zero.';
 
 /** `{name, kind, target}` for an outside arm spec, else null (every other spec is left to arms.js). */
 function parseOutsideSpec(spec) {
@@ -32,7 +34,7 @@ function manifestProblem(m) {
   if (!FAMILY_NAMES.includes(m.family)) return `"family" must be one of ${FAMILY_NAMES.join(', ')} (the model family the agent runs on; a judge of that family never scores it)`;
   if (!Array.isArray(m.command) || !m.command.length || !m.command.every((c) => typeof c === 'string' && c)) return '"command" must be a non-empty list of strings, the program first';
   if (m.env !== undefined && !(Array.isArray(m.env) && m.env.every((e) => typeof e === 'string' && ENV_RE.test(e)))) return '"env" must be a list of environment variable names the agent may read';
-  if (m.output !== undefined && m.output !== 'template-jsonl') return '"output" must be "template-jsonl": one JSON event per line on stdout (kit/plugin-template/agent.js shows the events)';
+  if (m.output !== undefined && !OUTPUTS.includes(m.output)) return '"output" must be "template-jsonl" (one JSON event per line on stdout; kit/plugin-template/agent.js shows the events) or "text" (stdout is the final answer; cost, tool calls and reads are not measured)';
   if (m.prefix !== undefined && !/^[a-z0-9][a-z0-9-]{0,30}-$/.test(m.prefix)) return '"prefix" must end in "-"';
   return null;
 }
@@ -48,13 +50,27 @@ const spec = require('./outside.json');
 
 const rel = (s) => (s.startsWith('./') ? path.join(spec.dir, s) : s);
 
-/** The manifest command with {model} and {prompt} filled in; without {prompt} the prompt is the last argument. */
+/**
+ * The manifest command with {model} and {prompt} filled in; without {prompt} the prompt is the last argument. A text
+ * agent runs under outside-text-wrap.js, which turns its stdout into the template events.
+ */
 function buildCommand({ arm, task, config }) {
   const prompt = promptFor(arm, task);
   const filled = spec.command.map((a) => rel(a).replaceAll('{model}', String(config.model)).replaceAll('{prompt}', prompt));
   if (!spec.command.some((a) => a.includes('{prompt}'))) filled.push(prompt);
   const [file, ...args] = filled;
-  return { file: file === 'node' ? process.execPath : file, args, display: spec.command.join(' ') };
+  const program = file === 'node' ? process.execPath : file;
+  if (spec.output !== 'text') return { file: program, args, display: spec.command.join(' ') };
+  return { file: process.execPath, args: [path.join(__dirname, 'outside-text-wrap.js'), '--', program, ...args], display: spec.command.join(' ') };
+}
+
+/** A text agent reports no tools or usage: they are recorded as not measured (null), never as 0. */
+function parseResult(outDir, o) {
+  base.parseResult(outDir, o);
+  if (spec.output !== 'text') return;
+  o.acc.agg.toolCalls = null;
+  o.acc.agg.workToolCalls = null;
+  delete o.acc.usage;
 }
 
 /** The template's allowlist plus the host variables the manifest names. */
@@ -66,7 +82,7 @@ function env(o) {
 
 const keepPaths = () => [process.execPath, __dirname, spec.dir];
 
-module.exports = { ...base, buildCommand, env, keepPaths };
+module.exports = { ...base, buildCommand, parseResult, env, keepPaths };
 `;
 
 const deepFreezeSource = 'const deepFreeze = (o) => { for (const v of Object.values(o)) if (v && typeof v === "object") deepFreeze(v); return Object.freeze(o); };';
@@ -77,11 +93,16 @@ function writeAgentPlugin(m, file, dir, benchDir) {
   const tpl = path.join(benchDir, 'kit', 'plugin-template');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(path.join(tpl, 'harness.js'), path.join(dir, 'template-harness.js'));
-  const meta = { ...require(path.join(tpl, 'meta.js')), id: m.name, label: m.name, proseName: m.name, armPrefix: prefix, agentFamily: m.family };
+  const tplMeta = require(path.join(tpl, 'meta.js'));
+  const meta = { ...tplMeta, id: m.name, label: m.name, proseName: m.name, armPrefix: prefix, agentFamily: m.family };
+  if (m.output === 'text') {
+    meta.report = { ...tplMeta.report, usdNote: TEXT_NOTE };
+    fs.copyFileSync(path.join(__dirname, 'outside-text-wrap.js'), path.join(dir, 'outside-text-wrap.js'));
+  }
   fs.writeFileSync(path.join(dir, 'meta.js'), `// SPDX-License-Identifier: Apache-2.0\n'use strict';\n${deepFreezeSource}\nmodule.exports = deepFreeze(${JSON.stringify(meta)});\n`);
   fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ benchApi: 1, kind: 'harness', name: m.name, version: '1.0.0', meta: 'meta.js', entry: 'harness.js' }));
   fs.writeFileSync(path.join(dir, 'harness.js'), HARNESS_SOURCE);
-  fs.writeFileSync(path.join(dir, 'outside.json'), JSON.stringify({ command: m.command, env: m.env ?? [], dir: path.dirname(file) }));
+  fs.writeFileSync(path.join(dir, 'outside.json'), JSON.stringify({ command: m.command, env: m.env ?? [], output: m.output ?? 'template-jsonl', dir: path.dirname(file) }));
   return prefix;
 }
 
@@ -94,7 +115,7 @@ function stageAgent(o, stageRoot, benchDir) {
   const why = manifestProblem(m);
   if (why) throw new Error(`arm "${o.name}": manifest ${file}: ${why}`);
   const prefix = writeAgentPlugin(m, file, path.join(stageRoot, m.name), benchDir);
-  return { plugin: m.name, prefix, source: file, sha256: crypto.createHash('sha256').update(text).digest('hex'), family: m.family };
+  return { plugin: m.name, prefix, source: file, sha256: crypto.createHash('sha256').update(text).digest('hex'), family: m.family, output: m.output ?? 'template-jsonl' };
 }
 
 function stagePlugin(o, stageRoot) {
