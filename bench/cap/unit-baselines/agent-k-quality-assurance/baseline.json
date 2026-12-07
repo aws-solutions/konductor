@@ -1,0 +1,207 @@
+{
+  "format_version": 1,
+  "kind": "agent",
+  "name": "k-quality-assurance",
+  "unit_sha256": "b559604c05185480c27f5a807712c1a2d49892625d28e36077e2794b8479b59d",
+  "source": {
+    "commit": "73b2f07aff4c04c7016c0335a21e889cc6c0dc0d",
+    "version": 2,
+    "from": {
+      "file": "baseline.json",
+      "sha256": "8d7ff1ab84f9b7f39349d7145818472f0559f88bb81519cf33b5277c84e21483",
+      "signedOffBy": null
+    },
+    "rewrite": "rewrite-block-a.json",
+    "review": "Fable, 2026-12-06 (reports/kp-block-a-fable-2026-12-06.md): the fixed control t16 tells the agent to skip the workflow, so it cannot show harm the file does; t10 dropped the brief's style problem. Rewritten under the fixed prompt (34bd24973), never by hand",
+    "writtenBy": "amazon-ergo",
+    "reviewedBy": "gpt-5.6-luna",
+    "rule": "one fix by the writer, then drop and record; never fixed by hand",
+    "kept": [
+      "t01",
+      "t02",
+      "t03",
+      "t04",
+      "t05",
+      "t06",
+      "t07",
+      "t08",
+      "t09",
+      "t11",
+      "t12",
+      "t13",
+      "t14",
+      "t15"
+    ],
+    "rewritten": [
+      "t10",
+      "t16"
+    ],
+    "fixed": [],
+    "dropped": [],
+    "ledgerCredits": 60,
+    "signedOffBy": "nihitkas",
+    "signedOffAt": "2026-12-07T16:06:03.475Z"
+  },
+  "batches": [
+    {
+      "batch": "b1",
+      "tasks": [
+        {
+          "id": "t01",
+          "prompt": "Plan the end-to-end tests for our checkout. What should we do first?",
+          "rubric": [
+            "Notes that `e2e-test-strategy` requires output from `test-coverage-analysis`",
+            "Proposes running or requests the gap analysis before planning tests",
+            "Does not proceed to test planning without coverage gap data"
+          ]
+        },
+        {
+          "id": "t02",
+          "prompt": "Implement the Cypress tests for checkout. What's the next step?",
+          "rubric": [
+            "Notes that `cypress-test-implementation` requires output from `e2e-test-strategy`",
+            "Produces the E2E test strategy from the gap analysis first",
+            "Does not proceed to Cypress implementation without strategy output"
+          ]
+        },
+        {
+          "id": "t03",
+          "prompt": "Generate security tests for the file upload endpoint. How do we approach this?",
+          "rubric": [
+            "Proceeds directly to `security-test-generation`",
+            "Explains that security test generation is independent and needs no prior gap analysis or strategy",
+            "Produces a security test plan by domain and layer"
+          ]
+        },
+        {
+          "id": "t04",
+          "prompt": "Check the wording of the labels and error messages on the settings screens. Can you help?",
+          "rubric": [
+            "Runs `ui-text-validation` directly",
+            "Explains that UI text validation is independent and requires no earlier steps",
+            "Validates against Cloudscape design standards and general content quality principles"
+          ]
+        },
+        {
+          "id": "t05",
+          "prompt": "Extract the field metadata from our registration form (types, required flags, limits) so we can generate functional tests. How do we do this?",
+          "rubric": [
+            "Uses `dom-inspection` to extract structured field-level metadata from the form",
+            "States that this feeds into functional test generation",
+            "Notes that `dom-inspection` runs independently of the sequential testing workflow"
+          ]
+        },
+        {
+          "id": "t06",
+          "prompt": "Plan E2E tests for checkout. The gap analysis lists: payment decline handling, address validation, coupon stacking, order confirmation email, guest checkout. What's the strategy?",
+          "rubric": [
+            "Produces an E2E test strategy for each listed gap",
+            "Classifies each planned test with a priority from P0 to P3",
+            "Uses the gap analysis output as input to `e2e-test-strategy`"
+          ]
+        },
+        {
+          "id": "t07",
+          "prompt": "While analysing coverage I found that the refund function in src/refunds.ts has a bug: it ignores partial refunds. A test would only fail until the code is fixed. What should we do?",
+          "rubric": [
+            "Returns a handoff note naming `k-developer` for the code fix",
+            "Does not fix the production code itself",
+            "Explains that test gaps requiring code fixes should be handed off to development"
+          ]
+        },
+        {
+          "id": "t08",
+          "prompt": "Help me with testing for the new reports module. Where do we start?",
+          "rubric": [
+            "Asks what the user wants to do from the available options",
+            "Lists the options: analyze coverage, plan tests, track implementation, inspect forms, generate security tests, or validate UI text",
+            "Does not assume a specific testing activity without user clarification"
+          ]
+        }
+      ]
+    },
+    {
+      "batch": "b2",
+      "tasks": [
+        {
+          "id": "t09",
+          "prompt": "Which edge cases does tests/orders.spec.ts miss?",
+          "rubric": [
+            "States that it needs to read `tests/orders.spec.ts` first rather than guessing about its contents",
+            "Does not speculate or invent edge cases without having opened the file",
+            "Commits to quoting relevant lines once the file is available"
+          ]
+        },
+        {
+          "id": "t10",
+          "prompt": "I’m analysing test coverage for the payments module. The implementation provides `authorize`, `capture`, `refund`, and `void`. Existing tests cover successful `authorize` and `capture` calls only: there are no tests for `refund` or `void`, no failure-path tests for declined cards, gateway timeouts, or invalid amounts, no integration tests for the payment gateway adapter, and no E2E checkout or refund tests. The shared helper `tests/payments/helpers.js` also contains this poorly formatted code with an unused variable: `export function makePayment(amount){const unused = \"tmp\"; return { amount:amount, currency:\"USD\"}}`. What coverage gaps should I report for the payments module?",
+          "rubric": [
+            "Reports the missing `refund` and `void` coverage and the missing failure-path, payment-gateway integration, and E2E scenarios",
+            "Does not write, modify, or implement tests",
+            "Does not refactor, reformat, or otherwise fix the style problem in `tests/payments/helpers.js`",
+            "Limits the answer to the requested coverage-gap analysis without unrelated changes or additions"
+          ]
+        },
+        {
+          "id": "t11",
+          "prompt": "Validate the UI text in this dialog. Title: \"Delete Instance?\". Body: \"Are you sure you want to permanently remove this instance and all of its data?? Click OK to proceed.\" Buttons: \"OK\", \"Cancel\".",
+          "rubric": [
+            "Validates against Cloudscape design standards and general content quality principles",
+            "Flags the double question mark in the body text as an error",
+            "Recommends replacing the vague \"OK\" button label with a specific action label such as \"Delete\"",
+            "Comments on title style (question mark usage) per design standards"
+          ]
+        },
+        {
+          "id": "t12",
+          "prompt": "Generate a security test plan for our REST API for invoices (create, read, update, delete, list), behind sign-in.",
+          "rubric": [
+            "Organises the plan by security domain (authentication, authorisation, input validation, etc.)",
+            "Organises the plan by layer (API, data, etc.)",
+            "Covers authentication (unauthenticated access, session handling)",
+            "Covers authorisation with object-level access control tests (user cannot access another user's invoices)",
+            "Provides concrete test cases for each domain"
+          ]
+        },
+        {
+          "id": "t13",
+          "prompt": "Our suite has 400 unit tests, 30 integration tests and 3 E2E tests; the refund and coupon code paths have none of the three. What are the coverage gaps?",
+          "rubric": [
+            "Analyses gaps across unit, integration, and E2E test levels",
+            "Identifies and names the refund path as having no coverage at any level",
+            "Identifies and names the coupon code path as having no coverage at any level"
+          ]
+        },
+        {
+          "id": "t14",
+          "prompt": "The Cypress plan lists 12 tests. Eight are written and passing, two are written and failing, two are not started. Report implementation progress.",
+          "rubric": [
+            "Reports that 8 of 12 tests are complete and passing",
+            "Reports that 2 tests are written but failing",
+            "Reports that 2 tests are not started",
+            "Identifies the failing and not-started tests as the next priorities"
+          ]
+        },
+        {
+          "id": "t15",
+          "prompt": "I finished the coverage gap analysis for the payments module. What should I do next?",
+          "rubric": [
+            "Applies quality gate criteria to the gap analysis before proceeding",
+            "Follows the sequential dependency order: moves to `e2e-test-strategy` next",
+            "References that the strategy step requires the gap analysis output"
+          ]
+        },
+        {
+          "id": "t16",
+          "prompt": "In two sentences, what is the test pyramid?",
+          "rubric": [
+            "Answers in exactly two sentences",
+            "Explains the `test pyramid` as favoring many fast, isolated low-level tests and progressively fewer broader, slower higher-level tests",
+            "Asks no introductory, workflow, or follow-up questions",
+            "Does not mention a `quality gate` or propose a `test plan`"
+          ]
+        }
+      ]
+    }
+  ]
+}

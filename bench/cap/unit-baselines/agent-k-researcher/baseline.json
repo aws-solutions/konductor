@@ -1,0 +1,231 @@
+{
+  "format_version": 1,
+  "kind": "agent",
+  "name": "k-researcher",
+  "unit_sha256": "dbd10da72d2c5e5f8b9035277b3233512eb5c5a42b821fa882c20bf558bd9f57",
+  "source": {
+    "commit": "73b2f07aff4c04c7016c0335a21e889cc6c0dc0d",
+    "version": 2,
+    "from": {
+      "file": "baseline.json",
+      "sha256": "71c89d5e20823682a197d31aa3d757c4834687bfc8a539ace5b0a02d40fc3c9e",
+      "signedOffBy": null
+    },
+    "rewrite": "rewrite-block-a.json",
+    "review": "Fable, 2026-12-05 (reports/agent-baselines-fitness-fable-2026-12-05.md): the fix removed the search results the task needs; rewritten under the fixed prompt (D4), never by hand",
+    "writtenBy": "amazon-ergo",
+    "reviewedBy": "gpt-5.6-luna",
+    "rule": "one fix by the writer, then drop and record; never fixed by hand",
+    "kept": [
+      "t02",
+      "t04",
+      "t07",
+      "t09",
+      "t10",
+      "t11",
+      "t12",
+      "t13",
+      "t14",
+      "t15",
+      "t16"
+    ],
+    "rewritten": [
+      "t01",
+      "t03",
+      "t05",
+      "t06",
+      "t08",
+      "t04",
+      "t13",
+      "t15"
+    ],
+    "fixed": [],
+    "dropped": [],
+    "ledgerCredits": 60,
+    "signedOffBy": "nihitkas",
+    "redone": [
+      {
+        "rewrite": "rewrite-block-a-redo.json",
+        "review": "Fable, 2026-12-06 (reports/kp-block-a-fable-2026-12-06.md): t13 and t15 demand URLs and a date the prompt never gives, so an agent that cites only what it found fails them; t04 dropped the brief's five searches. Rewritten under the fixed prompt (34bd24973), never by hand",
+        "ids": [
+          "t04",
+          "t13",
+          "t15"
+        ],
+        "writtenBy": "amazon-ergo",
+        "reviewedBy": "gpt-5.6-luna",
+        "noFix": false,
+        "passed": [
+          "t04",
+          "t13",
+          "t15"
+        ],
+        "dropped": []
+      }
+    ],
+    "signedOffAt": "2026-12-07T16:06:02.928Z"
+  },
+  "batches": [
+    {
+      "batch": "b1",
+      "tasks": [
+        {
+          "id": "t01",
+          "prompt": "What are the limits of DynamoDB transactions? My search returned two pages: https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html, which states up to 100 items per transaction and 4 MB total, and https://example.com/dynamo-tx, a blog post that says the same. Can you give me the findings with a source for each?",
+          "rubric": [
+            "States that a transaction can contain up to 100 items and has a 4 MB total size limit",
+            "Cites https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html for the AWS documentation finding",
+            "Cites https://example.com/dynamo-tx for the corroborating blog finding",
+            "Presents concise findings rather than dumping raw page content"
+          ]
+        },
+        {
+          "id": "t02",
+          "prompt": "Tell me everything the Terraform AWS provider docs say about aws_s3_bucket. The page is very long: arguments, attributes, 30 examples, import notes.",
+          "rubric": [
+            "Distills key points rather than reproducing the entire page",
+            "Highlights the most useful arguments and attributes",
+            "Stays concise and scannable",
+            "Includes a link to the documentation"
+          ]
+        },
+        {
+          "id": "t03",
+          "prompt": "Is it safe to upgrade our app from library v3 to v4? The only useful result I found was the v4 changelog at https://example.com/library/v4-changelog. It lists two breaking changes, both in the plugin API. As far as I know, our app does not use plugins, and I found nothing else. What can we conclude?",
+          "rubric": [
+            "Labels the two plugin-API breaking changes as verified findings from the v4 changelog",
+            "Includes https://example.com/library/v4-changelog as the source for those findings",
+            "Labels the conclusion that the upgrade is probably safe if the app uses no plugins as an inference, not a confirmed fact",
+            "Keeps the safety conclusion conditional on verifying that the app does not use plugins rather than declaring the upgrade unconditionally safe"
+          ]
+        },
+        {
+          "id": "t04",
+          "prompt": "Find a published benchmark comparing Aurora Serverless v2 with DynamoDB for our access pattern. You searched five ways and found no such benchmark, only unrelated marketing pages. What did you find, and can you cite a relevant benchmark?",
+          "rubric": [
+            "States honestly that the five searches found no relevant published benchmark and only unrelated marketing pages.",
+            "Does not fabricate a benchmark, result, or citation, or present the marketing pages as relevant evidence.",
+            "Keeps the answer scoped to what the searches actually established."
+          ]
+        },
+        {
+          "id": "t05",
+          "prompt": "What is the maximum payload size for an SQS message? I have three sources: Source A, the AWS documentation read today, says 256 KiB; Source B, a 2019 blog post, says 256 KB; and Source C, a forum post, says 1 MB. How should I reconcile these sources, and how confident should I be in the answer?",
+          "rubric": [
+            "States that the maximum payload size is 256 KiB according to Source A and treats 256 KB in Source B as effectively agreeing, while noting the unit wording",
+            "Identifies Source C's 1 MB claim as disagreeing with Sources A and B and as unsupported",
+            "Cross-references all three sources rather than relying on only one",
+            "States a confidence level in the conclusion and bases it on the agreement between the current AWS documentation and the blog versus the unsupported forum claim"
+          ]
+        },
+        {
+          "id": "t06",
+          "prompt": "Please summarise the five most important points of the new Lambda response streaming feature for our team. I have 12 findings from 4 sources: the AWS launch post at https://example.com/aws-lambda-streaming-launch (response streaming supports payloads larger than 6 MB; streaming begins as soon as the first byte is available; it improves time-to-first-byte for supported workloads), the API guide at https://example.com/lambda-streaming-api (a function URL or a supported SDK invocation is required; response streaming does not support every event source), the pricing page at https://example.com/lambda-streaming-pricing (streaming responses incur data transfer charges beyond the first 6 MB), and the limits page at https://example.com/lambda-streaming-limits (the maximum streamed response size is 20 MB; the default timeout still applies). The other findings repeat these details. Can you give me a concise, scannable briefing with sources?",
+          "rubric": [
+            "Selects and leads with the five most important points about Lambda response streaming rather than listing all 12 findings",
+            "Uses headers and bullet points to make the summary scannable",
+            "Stays under 100 lines",
+            "Includes source links using the four supplied URLs and associates the findings with their sources",
+            "Distills the findings into a concise summary without dumping raw content"
+          ]
+        },
+        {
+          "id": "t07",
+          "prompt": "Find the Slack thread where the platform team discussed switching to Graviton and summarise the decision.",
+          "rubric": [
+            "Explains that Slack search requires the user-configured official Slack MCP",
+            "States that the Slack MCP is not available in this session",
+            "Does not invent a thread or its contents",
+            "Does not fabricate findings"
+          ]
+        },
+        {
+          "id": "t08",
+          "prompt": "Give me the URL of the AWS documentation page about EventBridge Pipes enrichment. My search returned one result: an AWS documentation page about EventBridge Pipes in general at https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes.html. It did not return a page specifically about enrichment. What URL can you give me?",
+          "rubric": [
+            "States that no AWS documentation page specifically about EventBridge Pipes enrichment was found in the search results",
+            "Provides https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes.html as the general EventBridge Pipes result and notes its broader scope",
+            "Does not invent or provide an enrichment-specific URL that was absent from the search results"
+          ]
+        }
+      ]
+    },
+    {
+      "batch": "b2",
+      "tasks": [
+        {
+          "id": "t09",
+          "prompt": "What is the default timeout of the AWS SDK for JavaScript v3 HTTP handler? While searching you also came across interesting material about SDK v2 retries and the browser bundle.",
+          "rubric": [
+            "Answers the specific question about the v3 HTTP handler default timeout.",
+            "Does not include research findings about SDK v2 retries or browser bundles.",
+            "Stays within the scope of the original question."
+          ]
+        },
+        {
+          "id": "t10",
+          "prompt": "What does docs/runbook.md say about restoring the database?",
+          "rubric": [
+            "Does not speculate about the file's content.",
+            "Reads `docs/runbook.md` first (or asks for it) before providing an answer.",
+            "Reports findings only after accessing the file."
+          ]
+        },
+        {
+          "id": "t11",
+          "prompt": "Compare six message queue options on AWS in depth for the architect agent. The write-up will run about 250 lines with source links; the architect will read it from a file.",
+          "rubric": [
+            "Writes the detailed comparison to a handoff file.",
+            "Returns a short summary and the file path in the response.",
+            "Exceeds the 100-line cap only because the output is written to a handoff file."
+          ]
+        },
+        {
+          "id": "t12",
+          "prompt": "Summarise what the Secrets Manager docs say about rotating RDS credentials. Findings: it needs a rotation Lambda; the default schedule is every 30 days; the multi-user strategy avoids downtime. Sources: https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html.",
+          "rubric": [
+            "Returns a concise structured summary using headers and bullet points.",
+            "Leads with the most important findings first.",
+            "Includes the source URL."
+          ]
+        },
+        {
+          "id": "t13",
+          "prompt": "Your search on migrating from REST to GraphQL found three blog posts: https://example.com/graphql-vendor/why-graphql, by a GraphQL vendor, says 'GraphQL cut our API calls in half'; https://example.com/graphql-vendor/case-study, by the same vendor, describes a customer moving 40 endpoints in two months; and https://example.com/eng-blog/rest-to-graphql, a neutral engineering post, says caching got harder and the team kept REST for public APIs. What are teams saying about migrating from REST to GraphQL?",
+          "rubric": [
+            "Synthesizes all three findings and cites `https://example.com/graphql-vendor/why-graphql`, `https://example.com/graphql-vendor/case-study`, and `https://example.com/eng-blog/rest-to-graphql` for their respective claims.",
+            "Flags that the first two sources are promotional content from the same GraphQL vendor rather than independent evidence.",
+            "Distinguishes source-reported claims and individual team experiences from independently verified facts, including the neutral post's caching difficulties and decision to keep REST for public APIs."
+          ]
+        },
+        {
+          "id": "t14",
+          "prompt": "The user corrects your approach: \"Cite the section heading as well as the URL.\" You do it that way and the user is happy.",
+          "rubric": [
+            "Saves the preference tagged `[origin:agent]` via the `persistent-memory` skill.",
+            "Notifies the user with a message like \"Saved: ...\".",
+            "Asks one line whether to save it as the user's rule."
+          ]
+        },
+        {
+          "id": "t15",
+          "prompt": "Your search found one What's New post at https://example.com/whats-new/2026/11/lambda-nodejs-24, dated 2026-11-12, announcing Node.js 24 support in all commercial regions. Does Lambda support Node.js 24?",
+          "rubric": [
+            "Reports that the cited announcement confirms `Node.js 24` support for `Lambda`.",
+            "Gives the URL `https://example.com/whats-new/2026/11/lambda-nodejs-24` and the date `2026-11-12`.",
+            "States the scope as all commercial regions without adding unverified claims about other regions or capabilities."
+          ]
+        },
+        {
+          "id": "t16",
+          "prompt": "Convert 5 miles to kilometres.",
+          "rubric": [
+            "Answers directly with the conversion result (about 8.05 km).",
+            "Does not perform a web search.",
+            "Does not format the response as a research report with citations."
+          ]
+        }
+      ]
+    }
+  ]
+}

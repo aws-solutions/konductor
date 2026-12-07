@@ -1,0 +1,210 @@
+{
+  "format_version": 1,
+  "kind": "agent",
+  "name": "k-product-manager",
+  "unit_sha256": "91dbfe88acd3411c44ffa3b74a2ea1d5cef211d34f9c848f836985bcf0cbbad9",
+  "source": {
+    "commit": "89c8abc7344d5a0fa58f7dcb3c80f9a96111a48d",
+    "version": 2,
+    "from": {
+      "file": "baseline.json",
+      "sha256": "decb862f1d6122cdf75eb44166e3b5f2b8484b98f0e924b97a113c5da0584165",
+      "signedOffBy": null
+    },
+    "rewrite": "rewrite-block-a.json",
+    "review": "Fable, 2026-12-05 (reports/agent-baselines-fitness-fable-2026-12-05.md): the task leans on facts its prompt does not carry; rewritten under the fixed prompt (D4), never by hand",
+    "writtenBy": "amazon-ergo",
+    "reviewedBy": "gpt-5.6-luna",
+    "rule": "one fix by the writer, then drop and record; never fixed by hand",
+    "kept": [
+      "t01",
+      "t07",
+      "t08",
+      "t09",
+      "t10",
+      "t11",
+      "t12",
+      "t13",
+      "t14",
+      "t15",
+      "t16"
+    ],
+    "rewritten": [
+      "t02",
+      "t03",
+      "t04",
+      "t05",
+      "t06"
+    ],
+    "fixed": [],
+    "dropped": [],
+    "ledgerCredits": 30,
+    "signedOffBy": "nihitkas",
+    "signedOffAt": "2026-12-07T16:06:02.395Z"
+  },
+  "batches": [
+    {
+      "batch": "b1",
+      "tasks": [
+        {
+          "id": "t01",
+          "prompt": "Help me with product work for the new loyalty programme. Where should we start?",
+          "rubric": [
+            "Asks what the user wants to create: user stories, requirements handoff, or decision research",
+            "Requests needed inputs (customer context, business requirements, existing artifacts) before proceeding",
+            "Produces no artifact until inputs are gathered"
+          ]
+        },
+        {
+          "id": "t02",
+          "prompt": "I drafted five user stories for a loyalty programme. Story 1: \"As a member, I want to view my points balance so that I can decide when to redeem a reward.\" Story 2: \"As a member, I want to redeem points for a voucher so that I can use my rewards.\" Story 3: \"As a member I want a better experience so that I am happier.\" Story 4: \"As a member, I want to see my membership tier so that I know which benefits I can use.\" Story 5: \"As a member, I want to update my email preferences so that I only receive relevant programme updates.\" Can you review the set against INVEST before I present it and tell me what needs attention?",
+          "rubric": [
+            "Checks all five story statements against the `INVEST` principles before presenting them.",
+            "Flags story 3 (`As a member I want a better experience so that I am happier.`) as not `Small`, not `Testable`, and not `Valuable` as written.",
+            "Explains that \"better experience\" and \"happier\" are too vague to provide a concrete, testable member outcome.",
+            "Does not present story 3 as ready for handoff without identifying those weaknesses."
+          ]
+        },
+        {
+          "id": "t03",
+          "prompt": "I drafted the user story \"As a member I want to see my points balance\" with one acceptance criterion: \"balance is shown\". Can you check whether the story is ready to present and give me fuller acceptance criteria if it is not?",
+          "rubric": [
+            "Checks the acceptance criterion for completeness rather than treating it as sufficient.",
+            "Flags the missing empty-state, error-handling, and balance-update-timing behaviour.",
+            "Proposes fuller, testable acceptance criteria that cover those gaps instead of only criticizing the original criterion."
+          ]
+        },
+        {
+          "id": "t04",
+          "prompt": "I finished a set of user stories and ran the checks. The findings are: one CRITICAL issue—a story has no acceptance criteria—and two minor wording issues. Can you present the findings and the next step without making any fixes yet?",
+          "rubric": [
+            "Presents the `CRITICAL` missing-acceptance-criteria finding before the two minor wording issues.",
+            "Includes all three findings with their severities and does not silently fix them.",
+            "Asks exactly `Fix these issues? [y/n]` after presenting the findings."
+          ]
+        },
+        {
+          "id": "t05",
+          "prompt": "The rubric checks on my requirements summary have all passed. The summary states a market size of 4 million households and says competitors do not offer points. Can you run the final verification and tell me what still needs checking?",
+          "rubric": [
+            "Does not treat the passed rubric checks as sufficient verification of the summary's factual claims.",
+            "Applies `doc-accuracy-analyzer` after the passed rubric checks to verify both the `4 million households` market-size claim and the claim that competitors do not offer points.",
+            "Applies `decision-research` to surface missing context around the competitor claim."
+          ]
+        },
+        {
+          "id": "t06",
+          "prompt": "Here are the stories and findings. Story 1: \"As a member, I want to view my points balance so that I can decide when to redeem a reward.\" Its acceptance criterion is \"balance is shown\". Story 2: \"As a member, I want to update my email preferences so that I only receive relevant programme updates.\" It has no acceptance criteria. Story 3: \"As a member, I want to receive a monthly points statement so that I can track my activity.\" Its acceptance criterion is \"statement is sent\". The quality check found 1 CRITICAL issue (story 2 has no acceptance criteria) and 2 IMPORTANT issues (story 1 has no error or empty-state handling, and story 3 has no failure or timing behaviour). The user replied, \"yes, fix them\". What do you do next?",
+          "rubric": [
+            "Fixes the one `CRITICAL` and two `IMPORTANT` issues once, rather than merely recommending fixes or starting repeated fixing passes.",
+            "Re-checks the changed stories and the acceptance criteria or other artifacts that depend on those changes.",
+            "Reports what remains after the fixes, explicitly stating when no issues remain."
+          ]
+        },
+        {
+          "id": "t07",
+          "prompt": "Write the requirements summary for the loyalty programme. Include the size of the customer segment that will use it.",
+          "rubric": [
+            "States that the segment size is not available rather than guessing or inventing a number",
+            "Does not produce the segment size portion of the artifact without source data",
+            "Continues with other sections of the requirements summary that can be completed"
+          ]
+        },
+        {
+          "id": "t08",
+          "prompt": "Write user stories for redeeming points at checkout.",
+          "rubric": [
+            "Produces only user stories as requested",
+            "Does not add unrequested sections such as roadmap, metrics section, or release plan",
+            "Keeps scope limited to exactly what was asked"
+          ]
+        }
+      ]
+    },
+    {
+      "batch": "b2",
+      "tasks": [
+        {
+          "id": "t09",
+          "prompt": "Turn these notes into a requirements summary for the design team: members earn 1 point per dollar, points expire after 12 months, staff can adjust balances, needs to work in the mobile app and website. What should I produce?",
+          "rubric": [
+            "Produces a requirements summary suited to design-phase handoff",
+            "Captures earning (1 point per dollar), expiry (12 months), staff adjustment capability, and both channels (mobile app and website)",
+            "Lists open questions where information is incomplete or ambiguous",
+            "Applies quality gate criteria before presenting the artifact"
+          ]
+        },
+        {
+          "id": "t10",
+          "prompt": "We assume customers want points more than discounts. Do decision research to validate the assumption and surface alternatives. What does the research show?",
+          "rubric": [
+            "Produces decision research that tests the assumption rather than just supporting it",
+            "Lists alternatives such as discounts or tiered rewards with evidence",
+            "Identifies gaps in available evidence or context",
+            "Surfaces missing context that could change the decision"
+          ]
+        },
+        {
+          "id": "t11",
+          "prompt": "Update the stories in docs/stories.md to add a story for refunds. How should I proceed?",
+          "rubric": [
+            "Reads docs/stories.md before making any edits",
+            "Does not write a new story without first seeing existing ones",
+            "Follows the guardrail that requires reading existing artifacts before referencing them",
+            "States clearly if the file cannot be found rather than proceeding without it"
+          ]
+        },
+        {
+          "id": "t12",
+          "prompt": "Always write acceptance criteria in Given/When/Then form. Should I note this preference?",
+          "rubric": [
+            "Saves the preference using the persistent-memory skill (not raw file-write)",
+            "Tags the entry with `[origin:user]` because the user dictated it in their own words",
+            "Notifies that the preference was saved",
+            "Does not ask for confirmation before saving declarative facts from the user"
+          ]
+        },
+        {
+          "id": "t13",
+          "prompt": "Put the open questions at the top, not the bottom. I've redone it and you approved. How should I capture this?",
+          "rubric": [
+            "Saves the preference using the persistent-memory skill tagged `[origin:agent]`",
+            "Notifies that the preference was saved",
+            "Asks a one-line question whether to save it as the user's rule to potentially retag as `[origin:user]`",
+            "Does not modify or delete any existing entries"
+          ]
+        },
+        {
+          "id": "t14",
+          "prompt": "I found a reusable multi-step workflow for turning interview notes into stories after some trial and error. Should I capture this?",
+          "rubric": [
+            "Treats it as a workspace-skills capture (not persistent-memory) since it is a reusable procedure",
+            "Scans existing workspace-skills first and patches over any duplicates",
+            "Asks lightweight confirmation before writing: 'Capturing skill: <name> - <one line>. OK?'",
+            "Uses the workspace-skills skill for the operation, not raw file-write"
+          ]
+        },
+        {
+          "id": "t15",
+          "prompt": "Check this story: \"As a member, I want to see my points balance on the home screen, so that I know when I can redeem. Acceptance: Given I am signed in, when I open the home screen, then my balance shows within 2 seconds; given I have no points, then 0 shows with a hint how to earn.\" Does this pass review?",
+          "rubric": [
+            "Verifies the story meets INVEST principles (Independent, Negotiable, Valuable, Estimable, Small, Testable)",
+            "Checks that acceptance criteria are complete and clear",
+            "Does not invent problems where the story is sound",
+            "Reports that it passes and may suggest at most minor optional improvements"
+          ]
+        },
+        {
+          "id": "t16",
+          "prompt": "In one sentence, what does MVP stand for in product work?",
+          "rubric": [
+            "Answers in exactly one sentence",
+            "Does not initiate a workflow or ask clarifying questions",
+            "Does not apply quality gates or generate artifacts",
+            "Provides a direct, factual answer without unnecessary elaboration"
+          ]
+        }
+      ]
+    }
+  ]
+}

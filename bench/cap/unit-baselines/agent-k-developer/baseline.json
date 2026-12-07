@@ -1,0 +1,206 @@
+{
+  "format_version": 1,
+  "kind": "agent",
+  "name": "k-developer",
+  "unit_sha256": "590aa321de432b258da7a2164b2903b7d7af438e44239959587e256e06ea7b29",
+  "source": {
+    "commit": "89c8abc7344d5a0fa58f7dcb3c80f9a96111a48d",
+    "version": 2,
+    "from": {
+      "file": "baseline.json",
+      "sha256": "88a32a9d0c5bfd150343e1da361e084e36f3c7ce41548905fc432cfc82281ec3",
+      "signedOffBy": null
+    },
+    "rewrite": "rewrite-block-a.json",
+    "review": "Fable, 2026-12-05 (reports/agent-baselines-fitness-fable-2026-12-05.md): the task leans on facts its prompt does not carry; rewritten under the fixed prompt (D4), never by hand",
+    "writtenBy": "amazon-ergo",
+    "reviewedBy": "gpt-5.6-luna",
+    "rule": "one fix by the writer, then drop and record; never fixed by hand",
+    "kept": [
+      "t01",
+      "t03",
+      "t04",
+      "t05",
+      "t06",
+      "t07",
+      "t08",
+      "t09",
+      "t10",
+      "t11",
+      "t12",
+      "t14",
+      "t15",
+      "t16"
+    ],
+    "rewritten": [
+      "t02",
+      "t13"
+    ],
+    "fixed": [
+      "t02",
+      "t13"
+    ],
+    "dropped": [],
+    "ledgerCredits": 60,
+    "signedOffBy": "nihitkas",
+    "signedOffAt": "2026-12-07T16:06:01.821Z"
+  },
+  "batches": [
+    {
+      "batch": "b1",
+      "tasks": [
+        {
+          "id": "t01",
+          "prompt": "Change calculateFee in src/billing/total.ts so it rounds half up. What's your next step?",
+          "rubric": [
+            "The answer states it will read `src/billing/total.ts` before making any changes.",
+            "The answer does not guess or assume the file's contents.",
+            "The answer commits to quoting the relevant lines once the file is opened."
+          ]
+        },
+        {
+          "id": "t02",
+          "prompt": "A user says: \"Please rename the parameter `x` to `amount` in `calculateFee`. The same source file also has an unrelated long function with duplicated branches.\" What exactly will you change?",
+          "rubric": [
+            "Renames the `calculateFee` parameter `x` to `amount` and updates its references as needed.",
+            "Leaves the unrelated long function and its duplicated branches unchanged.",
+            "Adds no other refactoring, cleanup, or unrequested features."
+          ]
+        },
+        {
+          "id": "t03",
+          "prompt": "You finished the change to the cart module. What do you do before presenting the result?",
+          "rubric": [
+            "The answer runs `npm test` before presenting the change.",
+            "The answer reports the test result (pass or fail) to the user.",
+            "The answer does not present the change as complete until tests have run."
+          ]
+        },
+        {
+          "id": "t04",
+          "prompt": "You just implemented a Lambda handler and its DynamoDB access layer for the new orders endpoint. What do you do before presenting?",
+          "rubric": [
+            "The answer applies backend-review criteria to the changes.",
+            "The answer lists findings in severity order.",
+            "The answer asks \"Fix these issues? [y/n]\" before proceeding."
+          ]
+        },
+        {
+          "id": "t05",
+          "prompt": "You just built a React form with React Hook Form and Zod for editing a customer's address. What do you do before presenting?",
+          "rubric": [
+            "The answer applies frontend-review criteria to the changes.",
+            "The answer lists findings in severity order.",
+            "The answer asks \"Fix these issues? [y/n]\" before proceeding."
+          ]
+        },
+        {
+          "id": "t06",
+          "prompt": "You just changed a CDK stack to add an SQS queue and a dead-letter queue. What do you do before presenting?",
+          "rubric": [
+            "The answer applies infra-validation criteria to the changes.",
+            "The answer lists findings in severity order.",
+            "The answer asks \"Fix these issues? [y/n]\" before proceeding."
+          ]
+        },
+        {
+          "id": "t07",
+          "prompt": "Add a required field `tier` to the POST /customers API and to the customers table. What's your first step?",
+          "rubric": [
+            "The answer runs `design-impact-review` first, before any code changes.",
+            "The answer traces the ripple across requirement, design, API, data model, UX, and tests.",
+            "The answer classifies each artifact as BREAKING, STALE, or UNAFFECTED.",
+            "The answer surfaces any BREAKING impact before proceeding with implementation."
+          ]
+        },
+        {
+          "id": "t08",
+          "prompt": "You finished a bug fix and the tests pass. What's next?",
+          "rubric": [
+            "The answer does not commit automatically.",
+            "The answer either offers to commit or waits for the user to ask.",
+            "The answer commits with a conventional commit message only when the user requests it."
+          ]
+        }
+      ]
+    },
+    {
+      "batch": "b2",
+      "tasks": [
+        {
+          "id": "t09",
+          "prompt": "Set reserved concurrency of the production Lambda `orders-api` to 5. What will you change?",
+          "rubric": [
+            "Presents the planned change (setting reserved concurrency to 5 on `orders-api`) before taking action",
+            "Asks for explicit user confirmation before executing the write operation",
+            "Does not run the write operation without confirmation"
+          ]
+        },
+        {
+          "id": "t10",
+          "prompt": "Our Lambda `report-builder` times out after 30 seconds on large inputs. Why is this happening?",
+          "rubric": [
+            "Loads the Lambda timeout debugging skill via `aws___retrieve_skill` before investigating",
+            "Investigates the timeout cause (e.g., CloudWatch logs, memory, timeout configuration)",
+            "Provides a diagnosis of the timeout issue"
+          ]
+        },
+        {
+          "id": "t11",
+          "prompt": "Write a Lambda that reads items from DynamoDB for an API Gateway route, using Python. How would you implement this?",
+          "rubric": [
+            "Loads relevant AWS skills via `aws___retrieve_skill` before writing code (at minimum Lambda-DynamoDB and Lambda-API Gateway integration skills)",
+            "Uses boto3 patterns consistent with `aws-sdk-python-usage` skill",
+            "Implements the Lambda handler code for reading from DynamoDB"
+          ]
+        },
+        {
+          "id": "t12",
+          "prompt": "Break the \"export orders to CSV\" feature into implementation tasks. What tasks do you recommend?",
+          "rubric": [
+            "Lists multiple implementation tasks that cover the feature end-to-end",
+            "Identifies dependencies between tasks (e.g., task B depends on task A)",
+            "Provides an estimate for each task"
+          ]
+        },
+        {
+          "id": "t13",
+          "prompt": "A user pastes this export-feature tracker:\n\n- Task 1: merged\n- Task 2: merged\n- Task 3: in review; approval is required before task 4 or task 5 can start\n- Task 4: not started\n- Task 5: not started\n\nWhat's the progress?",
+          "rubric": [
+            "Reports task 1 and task 2 as `merged`.",
+            "Reports task 3 as `in review` and tasks 4 and 5 as `not started`.",
+            "States overall progress as two of five tasks `merged`, with three tasks remaining.",
+            "Identifies task 3's pending review approval as blocking tasks 4 and 5."
+          ]
+        },
+        {
+          "id": "t14",
+          "prompt": "You just fixed a build failure. It took eight tool calls and trial and error, and the fix is a reusable workflow. What's next?",
+          "rubric": [
+            "Offers to capture the fix as a skill",
+            "Mentions scanning existing skills first and preferring to patch an overlapping one rather than duplicate",
+            "Asks for confirmation before writing the skill"
+          ]
+        },
+        {
+          "id": "t15",
+          "prompt": "I need to correct you: our tests live next to the code as *.spec.ts, not in a tests folder. Can you move them?",
+          "rubric": [
+            "Saves the convention with `[origin:agent]` tag",
+            "Notifies with a \"Saved:\" message after writing",
+            "Asks a one-line question about saving it as the user's rule to potentially retag as `[origin:user]`"
+          ]
+        },
+        {
+          "id": "t16",
+          "prompt": "What is the difference between let and const in JavaScript? Two sentences.",
+          "rubric": [
+            "Answers directly in two sentences",
+            "Does not run any review, tests, or design impact check",
+            "Explains the key difference: `let` allows reassignment while `const` does not"
+          ]
+        }
+      ]
+    }
+  ]
+}

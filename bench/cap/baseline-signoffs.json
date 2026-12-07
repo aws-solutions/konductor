@@ -7,6 +7,36 @@
       "date": "2026-11-30",
       "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
     },
+    "agent:k-architect": {
+      "sha256": "e79d0849b853865ff5903eff0e0ebf3d7518d3f41006613b0834992fcb6a8f5a",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "unit-baselines/agent-k-architect"
+    },
+    "agent:k-developer": {
+      "sha256": "d331568cb9e8e67d18c7f3c9f083f963d3d6dc2b9c3d590842a31f004834f9b9",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "unit-baselines/agent-k-developer"
+    },
+    "agent:k-product-manager": {
+      "sha256": "51b80422ccb5ed41b710b14779871066b39e9048b6fc7b6f2c533ad6d95e6092",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "unit-baselines/agent-k-product-manager"
+    },
+    "agent:k-quality-assurance": {
+      "sha256": "e7e8bf4c1192b9355ce7886783b518679ef5a1f892bc596cbd73d4b70d2906c7",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "unit-baselines/agent-k-quality-assurance"
+    },
+    "agent:k-researcher": {
+      "sha256": "450a92d86a1cbf5ef9fa29ca47b13e92c8153f2006d180219c2841f6c3810bdb",
+      "by": "nihitkas",
+      "date": "2026-12-07",
+      "from": "unit-baselines/agent-k-researcher"
+    },
     "design-quality-check": {
       "sha256": "2b1711ca964053bbec145c4fce392a8d3f05a84fb943ddde12c4dd47632972d4",
       "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
