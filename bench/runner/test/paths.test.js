@@ -5,14 +5,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const cp = require('node:child_process');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { layout, mapRecordedPath, mapRecordedSettings, applyPackFlag, usePackRoot, CORPUS_DIRS, BENCH_DIR } = require('../lib/paths.js');
 const { hashTree, hashTrees } = require('../lib/runconfig.js');
 
-const scratch = () => fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'mate-paths-'));
+const scratch = () => mkScratch('paths-');
 const put = (file, text = 'x') => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
 
 test('layout: with no pack root, every corpus folder sits in the bench directory (the legacy layout)', () => {
@@ -122,12 +121,22 @@ test('CORPUS_DIRS names the folders step 5 moves into the pack, and none of the 
   for (const d of ['runner', 'report', 'cap', 'real', 'physical']) assert.ok(!CORPUS_DIRS.includes(d), d);
 });
 
+// The .js files of the harness (relative to the bench dir): no test folders, no ops, no corpus task folders, no paths.js itself.
+const SKIP_DIRS = new Set(['test', 'node_modules', 'ops', 'skill-evals', 'baselines', 'tasks', 'fixtures', 'complex', 'e2e', 'probes', 'rootcause', 'sdlc', 'variants', 'canary-layers', 'spec-probes', 'refs', 'refs-tail', 'refs-split', 'probe', 'plan-only']);
+function harnessJsFiles(dir, rel = '') {
+  return fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) => {
+    const r = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory()) return SKIP_DIRS.has(e.name) || (rel === 'scenarios' && /^t\d+$/.test(e.name)) ? [] : harnessJsFiles(dir, r);
+    return e.name.endsWith('.js') && r !== 'runner/lib/paths.js' ? [r] : [];
+  });
+}
+
 // The exact call-site guard: code builds a corpus path only through paths.js. The pattern catches path.join/resolve of a
 // bench-dir variable (or __dirname/'..') with a corpus folder name.
 test('no harness code joins a corpus folder onto the bench directory by hand', () => {
   const names = CORPUS_DIRS.join('|');
   const re = new RegExp(`(?:path\\.(?:join|resolve)\\(\\s*(?:benchDir|BENCH_DIR|BENCH|bench|BENCH_ROOT|root|__dirname\\s*,\\s*'\\.\\.'(?:\\s*,\\s*'\\.\\.')?)\\s*,\\s*['"](?:${names})['"/]|\\.\\./(?:${names})/)`);
-  const files = cp.execFileSync('git', ['-C', BENCH_DIR, 'ls-files', '--', '*.js', ':!*/test/*', ':!ops', ':!scenarios/t*', ':!scenarios/probe', ':!scenarios/plan-only', ':!tasks', ':!fixtures', ':!complex', ':!e2e', ':!refs*', ':!probes', ':!rootcause', ':!sdlc', ':!variants', ':!canary-layers', ':!skill-evals', ':!baselines', ':!spec-probes', ':!runner/lib/paths.js'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const files = harnessJsFiles(BENCH_DIR);
   // cap/controls.js writes a scratch --extra-tasks folder of its own under an output root; it is not the pack.
   // The standard helper reads another checkout R that may predate paths.js, so it keeps a legacy fallback (step 7 drops it).
   // real/*.js sit in the hashed real/ folder: an edit there moves every run's contentHash (golden check), so they keep their

@@ -6,11 +6,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { runPack } = require('../lib/pack-cmd.js');
+const { mkScratch } = require('./scratch.js');
 
-const scratch = () => fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'mate-packcmd-'));
+const scratch = () => mkScratch('packcmd-');
 const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
 
 test('write, check, hash and path on a small pack', () => {

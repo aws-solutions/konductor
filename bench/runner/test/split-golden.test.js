@@ -7,14 +7,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { mkScratch } = require('./scratch.js');
 const { snapshot, diffSnapshots, GOLDEN_FILE } = require('../../scripts/split-golden.js');
 
 const BENCH = path.join(__dirname, '..', '..');
 
 function toyBench() {
-  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'mate-golden-'));
+  const dir = mkScratch('golden-');
   for (const d of ['tasks', 'fixtures', 'suites', 'real', 'scenarios']) fs.mkdirSync(path.join(dir, d), { recursive: true });
   fs.mkdirSync(path.join(dir, 'fixtures', 'f1'));
   fs.writeFileSync(path.join(dir, 'fixtures', 'f1', 'a.txt'), 'one');

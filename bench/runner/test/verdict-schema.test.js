@@ -72,7 +72,7 @@ const EMITTERS = {
   'kpBlock.properties.verdict': 'cap/labels.js',
   'keepPruneRecord.properties.wholeSkill.properties.status': 'cap/kprecord.js',
   'keepPruneRecord.properties.schema': 'cap/kprecord.js',
-  'threeArmRow.properties.verdict': 'scenarios/protocol.js',
+  'threeArmRow.properties.verdict': 'core/stats/protocol.js',
 };
 
 test('every verdict word in the schema appears in the code that emits it', () => {

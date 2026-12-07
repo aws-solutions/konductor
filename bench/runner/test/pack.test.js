@@ -6,12 +6,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const pack = require('../lib/pack.js');
 const { layout } = require('../lib/paths.js');
+const { mkScratch } = require('./scratch.js');
 
-const scratch = () => fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'mate-pack-'));
+const scratch = () => mkScratch('pack-');
 const put = (file, text = 'x') => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
 const lock = (tasks) => JSON.stringify({ tasks });
 
