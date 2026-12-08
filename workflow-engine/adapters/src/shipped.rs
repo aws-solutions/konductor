@@ -218,7 +218,7 @@ fn builtin_rows() -> Vec<Row> {
         Row {
             stem: "k-context-gathering".to_string(),
             title: "Context gathering".to_string(),
-            summary: "Gather the context an implementation needs, and say how complex the work is."
+            summary: "Gather the context an implementation needs, and say how complex the work is. It stops on an unanswered question and writes no plan or success criteria."
                 .to_string(),
             waits: None,
             text: Some(CONTEXT_GATHERING.to_string()),
@@ -245,7 +245,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-test-coverage-review".to_string(),
             title: "Test coverage review".to_string(),
             summary:
-                "Find the gaps in the test coverage, plan the end-to-end and security tests for them, and say whether the work is ready for release."
+                "Find the gaps in the test coverage, plan the end-to-end and security tests for them when the scope is confirmed, and say whether the work is ready for release."
                     .to_string(),
             waits: None,
             text: Some(TEST_COVERAGE_REVIEW.to_string()),
@@ -254,7 +254,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-verify".to_string(),
             title: "Verification with evidence".to_string(),
             summary:
-                "Build, test, lint and manually verify a change, and collect the evidence for each into one report."
+                "Build, test, lint and manually verify a change, and collect the evidence for each into one report. It runs the checkout's own scripts, so use it only on code you trust."
                     .to_string(),
             waits: None,
             text: Some(VERIFY.to_string()),

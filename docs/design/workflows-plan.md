@@ -490,12 +490,11 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   file tells those apart from none of them, and the synthesis reads which answer it was off that line. The SOP's summary
   template heads its two source sections by agent, and the port heads them by search instead, because a heading naming
   `k-researcher` would say a run did something it did not.
-  `k-context-gathering` leaves out Step 5, "Proceed to Implementation", which is the SOP's handoff to the planning SOP
-  and produces no artifact; the port carries the two facts that step checks instead, so the synthesis ends the summary
-  with the count of unanswered questions and with the complexity stage's `Recommendation:` line, word for word. Step 2's
-  "MUST NOT proceed to synthesis without answering all questions" is relaxed rather than ported: there is no loop yet,
-  so a question the context cannot answer is recorded as unanswered and reaches the summary with the run. The port's
-  header says so and the parity test lists the step as relaxed, so a mapped step does not read as a step ported whole.
+  `k-context-gathering` leaves out Step 5, "Proceed to Implementation", and with it the implementation plan and the
+  success criteria that step makes; the run ends at the analysis summary, which carries the complexity stage's
+  `Recommendation:` line word for word. Step 2's "MUST NOT proceed to synthesis without answering all questions" is a
+  check: the questions stage writes a one-line status file that a `run` check reads, so an unanswered question halts
+  the run before the synthesis.
   Step 3's escalation is a recommendation the SOP asks to be written down, not a pause for a person, so no human gate is
   dropped. Gathering runs on `k-developer` and the three stages that judge what was gathered run on `k-architect`, which
   is the agent Step 3 escalates to. No stage of either port declares `outcome`, for the reason 11a gives.
@@ -514,9 +513,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   `library/k-pre-cr-critique` is written too, as `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve,
   gather, critique, resolve-issues, finalize, present). Every stage runs on `k-developer`: the SOP is its own, and it
   asks for no independent checker, so the port does not split the personas the way the review port does. The SOP stops
-  when nothing is in scope and the format has no key for ending a run early, so that stop becomes one `Scope status:`
-  line that one stage writes and every later stage carries, and a run with nothing to do writes a critique document that
-  says so rather than one whose zero counts read as a clean result. The port leaves out `mode: interactive` and declares
+  when nothing is in scope, and the gather stage's status line is read by a `run` check, so an empty scope halts the
+  run there and writes no critique document. The port leaves out `mode: interactive` and declares
   no `mode` param: that path needs a human-input stage and per-stage conditions, and its SOP's own parameter section
   defaults away from it, so no gate is dropped. Its critique document's shape is the SOP's own, pinned line for line,
   and because `critique-NNN.md` is numbered at run time the `finalize` stage declares a fixed path for the check and
@@ -553,14 +551,15 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   an existing `cdk.out/` template, or read the stacks and the constructs where there is none, and flag any unexpected
   stack change, with one line in the final checklist covering both. The step's "only on a project that holds CDK
   infrastructure code" condition stays in prose, because no key decides whether a stage runs. It is the first port with
-  `intent.accept[].run`: four argv checks, each reading with `grep` a one-line status file that its stage declares as an
+  `intent.accept[].run`: argv checks, each reading with `grep` a one-line status file that its stage declares as an
   output. The build, test and lint commands come from the project's own manifests and wrappers at run time, while an
   argv holds no reference and is fixed when the port is written, so the stage runs the command it detected and the check
   reads the line it wrote. Each of those stages keeps its log in a second output, so a failure quoted in a log cannot
   match the line a check tests. Each check greps a line the judged stage wrote about its own work, so the gates hold the
-  status the stage reports for itself and nothing in the port builds, tests or lints anything. The four are the SOP's
-  four "MUST NOT proceed" gates: a stage whose `done_when` check fails is blocked and halts the run, so a stage that
-  reports a failed build halts the run before the tests. A check in `intent.accept` has no freshness rule, and the
+  status the stage reports for itself and nothing in the port builds, tests or lints anything. The SOP's Step 1 gate
+  halts the run at the pre-check. Its Steps 2 to 4 gates are held by the evidence stage: a stage after a failed check
+  runs nothing and writes `not run`, the evidence stage writes `Failures found` with the failing command, and its
+  `done_when` then halts the run on the failed check, with the report on disk. A check in `intent.accept` has no freshness rule, and the
   runner's rule for an unchanged declared output is what stops a status line left by an earlier run from carrying a
   stage. The lint check passes on `lint: skipped` as well, because the SOP counts a project with no linter as skipped
   and not as failed. Step 6's manual verification has no gate between stages and no line the SOP fixes, so nothing
@@ -601,11 +600,9 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   unattended path and records which of the three sources the review worked from on a fixed `Diff source:` line the
   report reads.
   `workflow-engine/library/k-codebase-analysis.yml` runs ten `k-developer` stages, resolve, map, architecture, solid,
-  patterns, dependencies, quality, security, debt and report, one per step with nothing left out. `focus_areas` is not
-  declared: its whole purpose is to turn a section's step on or off, conditions are slice 12, and a declared param the
-  port then ignores would be a lie, so every section runs and the report's `Scope:` line reads `all`, the SOP's own
-  value for every section. What goes with the param is the SOP's own answer to a codebase too large for one pass,
-  which was to narrow the scope and run again. The SOP has each section append to `output_file` as it goes, and nine
+  patterns, dependencies, quality, security, debt and report, one per step with nothing left out. `focus_areas` is a
+  string param: the resolve stage validates it and halts on an unknown area, each section it leaves out writes one
+  `Section status: skipped` line, and the report omits those sections. The SOP has each section append to `output_file` as it goes, and nine
   stages cannot share one declared output, so each section writes its own file and the report stage assembles them
   under exactly the headings the SOP's own steps name, in its order; what that loses is the SOP's note that several
   runs accumulate in one `output_file`. Step 1's "MUST NOT proceed" is the port's one gate and is a check rather than
@@ -628,20 +625,12 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   files, including a review run with no backend files and an analysis run against a path that holds no source.
   The coverage port is written too. `workflow-engine/library/k-test-coverage-review.yml` runs seven stages,
   discover, coverage, confirm, e2e-strategy, security-tests, report and present, one per step of
-  `agent-sops/k-test-coverage-review.sop.md` with nothing left out. Step 3's scope confirmation reaches a stage
-  because the SOP gives an unattended caller its own path through it: a `scope_confirmed` the user set authorises
-  the planning for whatever gaps the analysis finds, and the SOP's own text requires a parallel or unattended
-  caller to set it, because the prompt has nobody to answer it. A run of this workflow is that caller, so the param
-  is required, its description says the value must be the user's own answer, and the confirm stage writes a status
-  line that an `intent.accept[].run` check reads, so a run nobody authorised halts before any planning rather than
-  carrying on past a sentence a later stage would have to believe. The human decision is kept as a precondition of
-  the run instead of a pause inside it. Two of Step 3's other paths are not taken and neither is a gate: `dry_run`
-  ends the run at that step, which needs a key for ending a run early, and the counts it would report are what the
-  discover stage writes anyway; `scope_declined` turns Step 4 off and nothing else, which needs conditions, and
-  because the SOP still runs Steps 5 to 7 on that path while `scope_confirmed` is required here, a caller who
-  declined the planning reaches neither the security test plan nor the report through this port. Neither param is
-  declared. Step 1's
-  "MUST NOT proceed" is the port's second check, on the same pattern. Three stages name the skill their step
+  `agent-sops/k-test-coverage-review.sop.md` with nothing left out. `scope_confirmed` is optional and defaults to
+  `false`. Only the literal `true` plans end-to-end and security tests; any other value takes the SOP's declined
+  path, where the planning stages write a not-planned status, the security findings read NOT EVALUATED, and the
+  report still runs. The run cannot tell who set the value, so it is the caller's claim, not a recorded human
+  decision. `dry_run` set to `true` halts the run at the confirm stage on a `run` check. `scope_declined` is not
+  declared. Step 1's "MUST NOT proceed" is the port's other check, on the same pattern. Three stages name the skill their step
   delegates to, `test-coverage-analysis`, `e2e-test-strategy` and `security-test-generation`, and each is told to
   pass the paths the SOP hands it so that none searches its own defaults or stops for a path it already has. The
   security skill can write a task list and defer the real test content to a person; the SOP will not have that
@@ -651,7 +640,7 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   declares no output, as the critique port's own presenting stage does. The discovery is a directory scan and goes
   to `k-developer`; everything after it goes to `k-quality-assurance`, whose own welcome list offers this
   procedure. `core/tests/library_coverage_port.rs` holds every step to a stage, holds the port to declaring no
-  param it reads nothing with, holds both refusals to a check whose status file its own stage declares, holds the
+  param it reads nothing with, holds both halts to a check whose status file its own stage declares, holds the
   authorisation to being read off the run rather than set by a stage, holds the unevaluated security pass to never
   reading as a clean one, reads each pinned report heading out of the SOP that writes it, and holds each stage
   prompt to a golden file. The canvas stub serves the port's text for one more ready Library row, held byte-identical

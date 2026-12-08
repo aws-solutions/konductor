@@ -296,7 +296,10 @@ embedded by `stub-api/core/library-plan.ts` and `stub-api/core/library-verify.ts
 and held to the file by their own drift tests. `library/k-verify` is the first
 shipped recipe with `run` checks. Each one greps a one-line status file the
 stage wrote about its own work, so the gate holds the build, test or lint status
-the stage reported, and halts the run on a reported failure. Nothing in the
+the stage reported. A reported failure skips the later checks and halts the run
+at the evidence stage, after the evidence report is written. It runs the
+checkout's own build, test and lint scripts, so it is for a checkout you trust.
+Nothing in the
 recipe runs a build, a test or a linter itself: re-running the command a stage
 recorded would mean executing a command that stage chose.
 
@@ -318,11 +321,12 @@ assembles them into one report at the end.
 `agent-sops/k-test-coverage-review.sop.md`, with its text in
 [`workflow-engine/library/k-test-coverage-review.yml`](../workflow-engine/library/k-test-coverage-review.yml),
 embedded by `stub-api/core/library-test-coverage-review.ts` and held to the file
-by `stub-api/core/library-coverage-port.test.ts`. It is the one shipped recipe
-with a required parameter that carries a decision rather than a path: it will not
-plan tests without the user's own `scope_confirmed`. A run that passes anything
-other than `true` stops at the confirm stage, and a run that omits the parameter
-is a usage error.
+by `stub-api/core/library-coverage-port.test.ts`. It plans end-to-end and
+security tests only when `scope_confirmed` is `true`. Any other value takes the
+SOP's declined path: no tests are planned, the security findings read NOT
+EVALUATED, and the report still runs. The run cannot tell who set the value, so
+it is the caller's claim that the user agreed. `dry_run` set to `true` stops the
+run at the confirm stage.
 
 The stub and the engine each hold their own table of the Library's rows.
 [`api/library.json`](api/library.json) is the stub's table written out in name

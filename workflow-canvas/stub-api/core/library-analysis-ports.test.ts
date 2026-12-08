@@ -214,13 +214,15 @@ describe('the shipped codebase analysis workflow', () => {
     (checked.view?.stages ?? []).map((stage) => [stage.name, stage]),
   );
 
-  it('declares only the params it reads, so focus_areas is absent', () => {
+  it('declares the SOP params, focus_areas included', () => {
     const params = checked.view?.params ?? {};
     expect(Object.keys(params)).toEqual([
       'goal',
       'codebase_path',
+      'focus_areas',
       'output_file',
     ]);
+    expect(params['focus_areas']?.default).toBe('all');
     expect(params['codebase_path']?.default).toBe('.');
     expect(params['output_file']?.default).toBe('codebase-analysis.md');
   });
@@ -246,9 +248,13 @@ describe('the shipped codebase analysis workflow', () => {
   });
 
   it('refuses to proceed past a path with no codebase, with a check', () => {
-    expect(byName.get('resolve')?.done_when).toEqual(['codebase-resolved']);
+    expect(byName.get('resolve')?.done_when).toEqual([
+      'codebase-resolved',
+      'focus-areas-valid',
+    ]);
     expect(byName.get('resolve')?.outputs).toEqual({
       status: 'analysis/resolve-status.txt',
+      focus: 'analysis/focus-status.txt',
       header: 'analysis/header.md',
     });
     expect(checked.view?.intent.accept).toEqual([
@@ -260,6 +266,16 @@ describe('the shipped codebase analysis workflow', () => {
           '-E',
           '^codebase: resolved$',
           'analysis/resolve-status.txt',
+        ],
+      },
+      {
+        id: 'focus-areas-valid',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^focus: (all|(architecture|solid|patterns|dependencies|security|performance|testing|debt)(, (architecture|solid|patterns|dependencies|security|performance|testing|debt))*)$',
+          'analysis/focus-status.txt',
         ],
       },
       { id: 'analysis-written', file: 'codebase-analysis.md' },

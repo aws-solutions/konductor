@@ -851,7 +851,10 @@ fn the_analysis_refuses_to_proceed_past_a_path_with_no_codebase() {
     let text = port_text(&ANALYSIS);
     let status = "analysis/resolve-status.txt";
 
-    assert_eq!(done_when_of(&text, "resolve"), vec!["codebase-resolved"]);
+    assert_eq!(
+        done_when_of(&text, "resolve"),
+        vec!["codebase-resolved", "focus-areas-valid"]
+    );
     let checks = accept_of(&text);
     let check = checks
         .iter()
@@ -871,9 +874,10 @@ fn the_analysis_refuses_to_proceed_past_a_path_with_no_codebase() {
         outputs_of(&text, "resolve"),
         vec![
             ("status".to_string(), status.to_string()),
+            ("focus".to_string(), "analysis/focus-status.txt".to_string()),
             ("header".to_string(), "analysis/header.md".to_string()),
         ],
-        "the resolve stage declares its status line and its header separately",
+        "the resolve stage declares its status lines and its header separately",
     );
     let prompt = prompt_of(&text, "resolve");
     for line in [
@@ -887,15 +891,50 @@ fn the_analysis_refuses_to_proceed_past_a_path_with_no_codebase() {
         );
     }
 
-    // `focus_areas` is the one param neither declared nor read: it decides whether a section's step runs, and no
-    // key does that yet, so the scope is every section on every run.
+    // `focus_areas` picks the sections. The resolve stage validates it against the SOP's list, an unknown value
+    // halts the run on its own check, and each section the selection leaves out writes one skipped line.
     assert!(
-        !text.lines().any(|line| line.trim() == "focus_areas:"),
-        "the port declares no param it then ignores",
+        text.lines().any(|line| line.trim() == "focus_areas:"),
+        "the port declares the SOP's focus_areas param",
     );
+    let focus = checks
+        .iter()
+        .find(|check| check.id == "focus-areas-valid")
+        .expect("the port declares the focus check");
+    assert_eq!(
+        focus.run.last().map(String::as_str),
+        Some("analysis/focus-status.txt")
+    );
+    for area in [
+        "architecture",
+        "solid",
+        "patterns",
+        "dependencies",
+        "security",
+        "performance",
+        "testing",
+        "debt",
+    ] {
+        assert!(
+            focus.run.iter().any(|word| word.contains(area)),
+            "the focus check accepts {area}",
+        );
+        assert!(
+            sop_text(&ANALYSIS).contains(&format!("| {area}")),
+            "the SOP lists {area}",
+        );
+    }
+    for (stage, _) in SECTIONS.iter().skip(1) {
+        let section = prompt_of(&text, stage);
+        assert!(
+            section.contains("{resolve.focus}")
+                && section.contains("`Section status: skipped (not in focus_areas)`"),
+            "the section {stage} reads the selection and writes the skipped line",
+        );
+    }
     assert!(
-        prompt.contains("`Scope: all`"),
-        "the resolve stage must write the SOP's own scope value for every section",
+        prompt_of(&text, "report").contains("`Section status: skipped (not in focus_areas)`"),
+        "the report leaves out a skipped section",
     );
     assert_eq!(
         fenced_headings(

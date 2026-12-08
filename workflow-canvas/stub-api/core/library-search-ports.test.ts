@@ -111,8 +111,28 @@ describe('the shipped comprehensive search workflow', () => {
     expect(synthesize?.name).toBe('synthesize');
     expect(synthesize?.outputs).toEqual({ results: 'search-results.md' });
     expect(checked.view?.intent.accept).toEqual([
+      {
+        id: 'scope-valid',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^scope: (codebase|documentation|both)$',
+          'search/scope-status.txt',
+        ],
+      },
       { id: 'results-written', file: 'search-results.md' },
     ]);
+  });
+
+  it('halts at the plan stage on a scope that is not one of the three', () => {
+    const plan = checked.view?.stages[0];
+    expect(plan?.name).toBe('plan');
+    expect(plan?.outputs).toEqual({
+      status: 'search/scope-status.txt',
+      patterns: 'search/plan.md',
+    });
+    expect(plan?.done_when).toEqual(['scope-valid']);
   });
 
   it('passes each search to the synthesis through a declared output', () => {
@@ -186,8 +206,29 @@ describe('the shipped context gathering workflow', () => {
     expect(synthesize?.outputs).toEqual({ summary: 'analysis-summary.md' });
     expect(synthesize?.done_when).toEqual(['analysis-written']);
     expect(checked.view?.intent.accept).toEqual([
+      {
+        id: 'questions-answered',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^questions: all answered$',
+          'context/questions-status.txt',
+        ],
+      },
       { id: 'analysis-written', file: 'analysis-summary.md' },
     ]);
+  });
+
+  it('halts at the questions stage on an unanswered question', () => {
+    const questions = checked.view?.stages.find(
+      (stage) => stage.name === 'questions',
+    );
+    expect(questions?.outputs).toEqual({
+      status: 'context/questions-status.txt',
+      answers: 'context/questions.md',
+    });
+    expect(questions?.done_when).toEqual(['questions-answered']);
   });
 
   it('carries what the left-out handoff step would have gated on', () => {
@@ -195,7 +236,8 @@ describe('the shipped context gathering workflow', () => {
       (stage) => stage.name === 'synthesize',
     );
 
-    expect(synthesize?.prompt).toContain('Questions unanswered:');
+    // A run that reaches the synthesis has answered every question.
+    expect(synthesize?.prompt).not.toContain('Questions unanswered:');
     expect(synthesize?.prompt).toContain('`Recommendation:`');
     expect(synthesize?.prompt).toContain('{complexity.assessment}');
   });

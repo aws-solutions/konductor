@@ -50,14 +50,15 @@ const SKILL_OF_STAGE: &[(&str, &str)] = &[
     ("security-tests", "security-test-generation"),
 ];
 
-/// The two gates of the SOP: the stage, its check, and the status file the check reads.
+/// The two halts of the port, Step 1's missing directory and Step 3's dry run: the stage, its check, and the status
+/// file the check reads.
 const GATES: &[(&str, &str, &str)] = &[
     (
         "discover",
         "directories-found",
         "coverage/discover-status.txt",
     ),
-    ("confirm", "scope-confirmed", "coverage/scope-status.txt"),
+    ("confirm", "scope-decided", "coverage/scope-status.txt"),
 ];
 
 /// The seven security domains the SOP will not let the port cover fewer of.
@@ -312,26 +313,63 @@ fn every_step_of_the_sop_reaches_a_stage() {
 }
 
 #[test]
-fn the_port_declares_no_param_it_then_ignores() {
-    // `dry_run` stops the run at step 3 and `scope_declined` turns step 4 off. No key ends a run early and none
-    // decides whether a stage runs, so neither param is declared rather than declared and read by nothing.
+fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
+    // `scope_confirmed` and `dry_run` are read by the confirm stage. `scope_declined` is not declared: with nobody to
+    // ask, a scope that is not confirmed already takes the declined path.
     let text = port_text();
-    for param in ["dry_run", "scope_declined"] {
+    assert!(
+        !text.lines().any(|line| line.trim() == "scope_declined:"),
+        "the port must not declare scope_declined",
+    );
+    let confirm = prompt_of(&text, "confirm");
+    for param in ["scope_confirmed", "dry_run"] {
         assert!(
-            !text.lines().any(|line| line.trim() == format!("{param}:")),
-            "the port must not declare {param}",
+            text.lines().any(|line| line.trim() == format!("{param}:")),
+            "the port declares {param}",
+        );
+        assert!(
+            confirm.contains(&format!("{{run.{param}}}")),
+            "the confirm stage reads {param}",
         );
     }
-
-    // `scope_confirmed` is the one the SOP requires of an unattended caller, so the port requires it.
-    assert!(
-        text.lines().any(|line| line.trim() == "scope_confirmed:"),
-        "the port declares the authorisation its SOP asks an unattended caller for",
-    );
+    // Neither is required, and both default to false: only a caller's explicit `true` counts.
+    for param in ["scope_confirmed", "dry_run"] {
+        let declared: Vec<&str> = text
+            .lines()
+            .skip_while(|line| line.trim() != format!("{param}:"))
+            .skip(1)
+            .take_while(|line| line.starts_with("    "))
+            .collect();
+        assert!(
+            declared.contains(&"    default: 'false'"),
+            "{param} defaults to false"
+        );
+        assert!(
+            !declared.iter().any(|line| line.contains("required")),
+            "{param} is optional"
+        );
+    }
     assert!(
         sop_text().contains("A parallel or unattended caller MUST set this"),
         "the SOP is what asks an unattended caller for it",
     );
+}
+
+#[test]
+fn a_scope_that_is_not_confirmed_still_reaches_the_report() {
+    // The SOP's decline path skips Step 4 and still runs Steps 5 to 7. The two planning stages read the confirm
+    // stage's line and write their own not-planned status instead of halting the run.
+    let text = port_text();
+    assert_eq!(done_when_of(&text, "e2e-strategy"), Vec::<String>::new());
+    assert_eq!(done_when_of(&text, "security-tests"), Vec::<String>::new());
+    for stage in ["e2e-strategy", "security-tests"] {
+        assert!(
+            prompt_of(&text, stage).contains("Where it is not `scope: confirmed`"),
+            "the stage {stage} reads the scope line and skips its planning",
+        );
+    }
+    assert!(prompt_of(&text, "security-tests")
+        .contains("`Security findings: NOT EVALUATED (scope not confirmed)`"));
 }
 
 #[test]
@@ -459,20 +497,24 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
         );
     }
 
-    // Step 3's gate is the user's own authorisation, read off the run rather than asked for inside it.
+    // Step 3 reads the scope off the run rather than asking inside it, and a dry run halts there.
     let confirm = prompt_of(&text, "confirm");
     assert!(
         confirm.contains("{run.scope_confirmed}"),
-        "the confirm stage reads the authorisation off the run",
+        "the confirm stage reads the scope off the run",
     );
-    for line in ["`scope: confirmed`", "`scope: not confirmed`"] {
+    for line in [
+        "`scope: confirmed`",
+        "`scope: not confirmed`",
+        "`scope: dry run`",
+    ] {
         assert!(
             confirm.contains(line),
             "the confirm stage must pin its status line: {line}",
         );
     }
     assert!(
-        confirm.contains("do not set it yourself"),
+        confirm.contains("do not set one yourself"),
         "the confirm stage must refuse to authorise the run on its own, as the SOP requires",
     );
 }

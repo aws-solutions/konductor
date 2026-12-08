@@ -1,5 +1,5 @@
 Goal: Verify that the work builds, passes its tests and lint, and behaves as its success criteria ask.
-Workflow outcome: The change is verified with a build, the tests, lint and a manual check, and the evidence for each is written down with its command and status
+Workflow outcome: The change is put through a build, the tests, lint and a manual check, and an evidence report records each command and status; the checks read the status line each stage wrote, not a fresh run
 
 You are stage 1 of 6: pre-check.
 Earlier stages: none.

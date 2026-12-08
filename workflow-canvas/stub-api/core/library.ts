@@ -74,7 +74,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     name: 'library/k-context-gathering',
     title: 'Context gathering',
     summary:
-      'Gather the context an implementation needs, and say how complex the work is.',
+      'Gather the context an implementation needs, and say how complex the work is. It stops on an unanswered question and writes no plan or success criteria.',
     status: 'ready',
     text: CONTEXT_GATHERING_TEXT,
   },
@@ -98,7 +98,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     name: 'library/k-test-coverage-review',
     title: 'Test coverage review',
     summary:
-      'Find the gaps in the test coverage, plan the end-to-end and security tests for them, and say whether the work is ready for release.',
+      'Find the gaps in the test coverage, plan the end-to-end and security tests for them when the scope is confirmed, and say whether the work is ready for release.',
     status: 'ready',
     text: TEST_COVERAGE_REVIEW_TEXT,
   },
@@ -106,7 +106,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     name: 'library/k-verify',
     title: 'Verification with evidence',
     summary:
-      'Build, test, lint and manually verify a change, and collect the evidence for each into one report.',
+      "Build, test, lint and manually verify a change, and collect the evidence for each into one report. It runs the checkout's own scripts, so use it only on code you trust.",
     status: 'ready',
     text: VERIFY_TEXT,
   },

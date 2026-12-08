@@ -2,11 +2,10 @@
 //! The two shipped search workflows, ported from `agent-sops/k-comprehensive-search.sop.md` and
 //! `agent-sops/k-context-gathering.sop.md`.
 //!
-//! Both ports use keys of slice 2 (`params.<name>`, `stages[].outputs`), and the context-gathering port also uses
-//! slice 3a (`stages[].done_when`), which this build does not know yet, so `check_text` reports each of them as
-//! `NOT_SUPPORTED_BY_THIS_BUILD` and gives back no workflow. These tests therefore read the files with the YAML
-//! loader and hold them to what can be held at slice 1: that each SOP's steps all reach a stage or are left out
-//! with a written reason, that a step whose rule the port gives up says so in the port's own header, that the
+//! Both ports use keys of slices 2 and 3a (`params.<name>`, `stages[].outputs`, `stages[].done_when` and
+//! `intent.accept[].run`). These tests read the files with the YAML loader and hold them to what a golden cannot:
+//! that each SOP's steps all reach a stage or are left out with a written reason, that each SOP stop the ports keep
+//! is a check, that the
 //! documentation stages read the AWS documentation and not the open web, that no stage goes to an agent that
 //! cannot leave a file behind, that each stage declares
 //! and references the outputs the next stage reads, that every stage marks what it reads as content it is working
@@ -18,6 +17,8 @@
 //! carry a fact from one stage to another, where a reworded line would leave the later stage reading nothing.
 
 mod common;
+
+use common::{accept_run_of, done_when_of};
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -40,8 +41,7 @@ const SEARCH_STAGE_OF_STEP: &[(&str, &str)] = &[
     ("3", "synthesize"),
 ];
 
-/// Each step of `k-context-gathering`, by its heading number, and the stage that does it. A step here reaches a
-/// stage; it is not thereby ported whole, and `CONTEXT_RELAXED` names the rule Step 2 gives up.
+/// Each step of `k-context-gathering`, by its heading number, and the stage that does it.
 const CONTEXT_STAGE_OF_STEP: &[(&str, &str)] = &[
     ("1", "gather"),
     ("2", "questions"),
@@ -49,24 +49,34 @@ const CONTEXT_STAGE_OF_STEP: &[(&str, &str)] = &[
     ("4", "synthesize"),
 ];
 
-/// A rule a step reaches a stage with, but in a weaker form than its SOP writes it: the step, the words the port's
-/// own header has to carry so the relaxation is written down rather than read off the file, and the rule as the SOP
-/// writes it, so a reworded SOP fails here instead of leaving the header quoting a rule nobody holds. A step is
-/// mapped, left out, or mapped and listed here.
-const CONTEXT_RELAXED: &[(&str, &str, &str)] = &[(
-    "2",
-    "Step 2's \"MUST NOT proceed to synthesis without answering all questions\" is relaxed here",
-    "You MUST NOT proceed to synthesis without answering all questions",
-)];
+/// The SOP stops each port keeps as a `run` check: the port, the stage, its check, the status file the check reads,
+/// and the rule as the SOP writes it, so a reworded SOP fails here instead of leaving a check for a rule nobody
+/// holds.
+const GATES: &[(&str, &str, &str, &str, &str)] = &[
+    (
+        CONTEXT,
+        "questions",
+        "questions-answered",
+        "context/questions-status.txt",
+        "You MUST NOT proceed to synthesis without answering all questions",
+    ),
+    (
+        SEARCH,
+        "plan",
+        "scope-valid",
+        "search/scope-status.txt",
+        "`codebase`, `documentation`, or `both`",
+    ),
+];
 
 /// Each step `k-context-gathering` leaves out, and why. A step is here or in `CONTEXT_STAGE_OF_STEP`, never in
 /// neither.
 const CONTEXT_LEFT_OUT: &[(&str, &str)] = &[(
     "5",
-    "Proceeding to implementation is the SOP's handoff: it produces no artifact of its own and starts the planning \
-     SOP instead, and this workflow ends at the analysis summary. The two conditions it checks before \
-     implementation may start are carried instead: the synthesis ends the summary with the count of unanswered \
-     questions and with the complexity stage's `Recommendation:` line, word for word.",
+    "Proceeding to implementation makes an implementation plan with the planning SOP and the success criteria, \
+     and this workflow makes neither: it ends at the analysis summary, because calling another workflow from a \
+     stage is a later slice. Its first condition is the Step 2 halt, and its second travels on the complexity \
+     stage's `Recommendation:` line, which the synthesis copies word for word.",
 )];
 
 /// What every stage of a port says about everything it reads. Each stage is a fresh session reading project files,
@@ -321,39 +331,39 @@ fn every_step_of_the_context_sop_reaches_a_stage_or_is_left_out_with_a_reason() 
 }
 
 #[test]
-fn a_step_the_context_port_relaxes_is_written_down_rather_than_read_as_fully_ported() {
-    let text = port_text(CONTEXT);
-    let header = header_prose(&text);
-    let sop = sop_text(CONTEXT);
+fn every_stop_the_ports_keep_is_a_check_on_the_stages_own_status_line() {
+    for (port, stage, id, status, rule) in GATES {
+        let text = port_text(port);
+        assert!(
+            sop_text(port).contains(rule),
+            "the SOP of {port} still writes the rule {id} holds: {rule}",
+        );
+        assert_eq!(
+            done_when_of(&text, stage),
+            vec![id.to_string()],
+            "the stage {stage} of {port} is judged by {id}",
+        );
+        let run = accept_run_of(&text, id);
+        assert_eq!(
+            run.first().map(String::as_str),
+            Some("grep"),
+            "{id} reads the status line with grep",
+        );
+        assert_eq!(
+            run.last().map(String::as_str),
+            Some(*status),
+            "{id} reads {status}"
+        );
 
-    for (step, said, rule) in CONTEXT_RELAXED {
+        // The status file is the stage's own declared output, so a line an earlier run left behind is unchanged and
+        // blocks the stage, which a check in `intent.accept` has no freshness rule for.
         assert!(
-            CONTEXT_STAGE_OF_STEP
+            outputs_of(&text, stage)
                 .iter()
-                .any(|(number, _)| number == step),
-            "step {step} of {CONTEXT} is relaxed, not left out, so it still maps to a stage",
-        );
-        assert!(
-            sop.contains(rule),
-            "the SOP still writes the rule step {step} relaxes: {rule}",
-        );
-        assert!(
-            header.contains(said),
-            "step {step} of {CONTEXT} gives a rule up, so the header must say so: {said}",
+                .any(|(_, path)| path == status),
+            "the stage {stage} of {port} declares {status} as its own output",
         );
     }
-
-    // The questions stage holds the relaxed rule, so it states Step 2's own rule rather than crediting it to the
-    // left-out implementation step, which forbids something else.
-    let questions = prompt_of(&stages_of(&text), "questions");
-    assert!(
-        questions.contains("Step 2 of the SOP would not let the run reach synthesis"),
-        "the questions stage names the rule it relaxes, which is Step 2's own",
-    );
-    assert!(
-        questions.contains("that rule is relaxed"),
-        "the questions stage says the rule is relaxed rather than enforced",
-    );
 }
 
 #[test]
@@ -530,11 +540,11 @@ fn the_context_summary_carries_what_the_left_out_step_would_have_gated_on() {
     let stages = stages_of(&text);
     let synthesize = prompt_of(&stages, "synthesize");
 
-    // Step 5 is left out, and its two conditions are the facts it checked. They leave the run on their own lines so
-    // that whatever plans the work can apply the SOP's rule without rerunning the analysis.
+    // Step 5 is left out. Its first condition is the Step 2 halt, so a summary is never written with a question
+    // open, and its second leaves the run on the recommendation line so that whatever plans the work can apply it.
     assert!(
-        synthesize.contains("`Questions unanswered:"),
-        "the summary must carry the count of unanswered questions",
+        !synthesize.contains("Questions unanswered"),
+        "a run that reaches the synthesis has answered every question",
     );
     assert!(
         synthesize.contains("`Recommendation:`"),
