@@ -8,6 +8,7 @@ import unittest
 from contextlib import redirect_stdout
 
 import _paths  # noqa: F401
+from sim.arm_replay import flat_poses
 from sim.arm_replay3d import main, replay_data
 
 EVENTS = [
@@ -28,6 +29,19 @@ class ReplayDataTest(unittest.TestCase):
         data = replay_data(EVENTS, WORLD)
         self.assertEqual([f["t_ms"] for f in data["frames"]], [0, 33, 66, 100])
         self.assertEqual(data["frames"][1]["qpos"], [0.1, 0.2])
+
+    def test_a_frame_carries_the_intruder_only_while_the_run_has_one_on_the_table(self):
+        world = [
+            {"cause": "tick", "state": {"block_mm": [0, 0, 0], "intruder_mm": None}, "poses": {"t_ms": [0], "qpos": [[0.0]]}},
+            {"cause": "c0", "state": {"intruder_mm": [120, -40]}, "poses": {"t_ms": [33, 66], "qpos": [[0.1], [0.2]]}},
+        ]
+        frames = replay_data(EVENTS, world)["frames"]
+        self.assertEqual(["intruder_mm" in f for f in frames], [False, True, True])
+        self.assertEqual(frames[1]["intruder_mm"], [120, -40])
+
+    def test_the_frames_are_the_poses_key_moments_count_in(self):
+        data = replay_data(EVENTS, WORLD)
+        self.assertEqual(len(data["frames"]), len(flat_poses(WORLD)))
 
     def test_a_moment_points_at_its_frame_and_names_why(self):
         moments = replay_data(EVENTS, WORLD)["moments"]

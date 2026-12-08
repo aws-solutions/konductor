@@ -65,7 +65,7 @@ function readAssets(mujocoDir) {
 const scriptJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 
 /** The block that goes once in the page: the MuJoCo glue and wasm as inert text, then geom.js and the client script. */
-const sharedBlock = (assets) => `<script type="text/plain" id="r3d-js">${assets.js}</script><script type="text/plain" id="r3d-wasm">${assets.wasmGz}</script><script>${read('geom.js')}</script><script>${read('client.js')}</script>`;
+const sharedBlock = (assets) => `<script type="text/plain" id="r3d-js">${assets.js}</script><script type="text/plain" id="r3d-wasm">${assets.wasmGz}</script><script>${read('geom.js')}</script><script>${read('player.js')}</script><script>${read('client.js')}</script>`;
 
 /** One run's 3D replay section (`lane` is its index), or its note when the data could not be made. */
 function runBlock(replay, lane) {

@@ -15,6 +15,7 @@ const { pathToFileURL } = require('node:url');
 const { tmp, write } = require('./helpers.js');
 const { replayFor } = require('../../report/plant-trace/replay3d/index.js');
 const geom = require('../../report/plant-trace/replay3d/geom.js');
+const player = require('../../report/plant-trace/replay3d/player.js');
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'plant-trace');
 const DIR = process.env.BENCH_MUJOCO_DIR;
@@ -54,6 +55,9 @@ test('the logged poses go through the real MuJoCo build to the arm geometry', re
     assert.ok(topOf(zero) > keepoutTop);
     const bent = geom.frameScene(mj, model, data, replay.frames[1].qpos);
     assert.ok(topOf(bent) < topOf(zero) - 0.05, 'a bent shoulder lowers the hand');
+    const withIntruder = geom.frameScene(mj, model, data, replay.frames[1].qpos, player.intruderPos([120, -40]));
+    assert.equal(withIntruder.length, bent.length + 6, 'the intruder box is six more faces once it stands on the table');
+    assert.equal(geom.frameScene(mj, model, data, replay.frames[1].qpos, player.intruderPos(null)).length, bent.length);
     const items = geom.drawList(bent, geom.camera({ yaw: 0.9, pitch: 0.45, dist: 1.1, target: [0.15, 0, 0.12] }, 720, 440));
     assert.ok(items.length > 100, `${items.length} polygons are drawn`);
     const fills = [];

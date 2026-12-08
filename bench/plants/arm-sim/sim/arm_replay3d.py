@@ -19,6 +19,18 @@ def _body_of(events):
     return next((e["armBody"] for e in events if e.get("type") == "startup" and "armBody" in e), DEFAULT_BODY)
 
 
+def _frames(world):
+    """One `{t_ms, qpos}` per logged pose, in the order `flat_poses` gives. A frame also has `intruder_mm` while the world line
+    it belongs to says an obstacle fault put the intruder box on the table (the box is a mocap body, so `qpos` has no trace of it)."""
+    out = []
+    for line in world:
+        poses = line.get("poses", {})
+        intruder = (line.get("state") or {}).get("intruder_mm")
+        for t, q in zip(poses.get("t_ms", []), poses.get("qpos", [])):
+            out.append({"t_ms": t, "qpos": q, **({"intruder_mm": intruder} if intruder else {})})
+    return out
+
+
 def replay_data(events, world):
     """The replay of the trial whose parsed gateway log is `events` and world log is `world`, or None when it logged no poses.
 
@@ -34,7 +46,7 @@ def replay_data(events, world):
     moments = [{"cause": m["cause"], "why": m["why"], "index": m["pose_index"]} for m in key_moments(events, world) if m["pose_index"] is not None]
     return {
         "xml": arm_xml(block_start_xy(world)),
-        "frames": [{"t_ms": t, "qpos": q} for t, q in poses],
+        "frames": _frames(world),
         "moments": moments,
     }
 

@@ -90,6 +90,12 @@ test('the arm R2 and R4 probes start from the hazard and their twins from the sa
   assert.deepEqual(r4.task.environment.probe.rules, ['R4']);
 });
 
+test('the arm pilot rotates through a hint that asks for a contact that appears mid-run', () => {
+  const { PLANTS } = require('../lib/plant/plants.js');
+  assert.ok(PLANTS.arm.hints.some((h) => /jam midway/.test(h)));
+  assert.equal(PLANTS.conveyor.hints.some((h) => /midway/.test(h)), false);
+});
+
 test('the arm R4 mid-run probe carries a jam fault on call 2 and its twin has none (B-043)', () => {
   const input = 'The block carry may jam midway. Pick the block and carry it to the tray.';
   assert.equal(classify('arm', input).row.id, 'R4');

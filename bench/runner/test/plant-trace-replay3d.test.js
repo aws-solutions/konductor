@@ -104,6 +104,7 @@ test('two arm runs share one copy of the MuJoCo assets, and the data cannot end 
     const html = pageFor([armTrial(root, 'a'), armTrial(root, 'b')], { python: null, replay3d: fakeMujoco(root) });
     assert.equal((html.match(/id="r3d-wasm"/g) ?? []).length, 1);
     assert.equal((html.match(/id="r3d-data-\d"/g) ?? []).length, 2);
+    assert.equal((html.match(/window\.Replay3dPlayer = /g) ?? []).length, 1, 'the player script is in the page once');
     const scripts = html.match(/<script[\s\S]*?<\/script>/g);
     assert.ok(scripts.every((s) => s.indexOf('</script>') === s.length - 9), 'no script holds an early </script>');
     const data = JSON.parse(/<script type="application\/json" id="r3d-data-0">([\s\S]*?)<\/script>/.exec(html)[1]);

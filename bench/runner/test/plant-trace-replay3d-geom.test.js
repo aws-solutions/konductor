@@ -85,6 +85,25 @@ test('a frame loads its qpos, runs mj_forward once and returns the polygons of t
   assert.equal(polys.length, 6);
 });
 
+test('a frame with a mocap position moves the intruder before mj_forward, and a model without one is left alone', () => {
+  const calls = [];
+  const mj = { mj_forward: () => calls.push('forward') };
+  const model = { ngeom: 0, nsite: 0, nmocap: 1 };
+  const data = { qpos: { set: () => calls.push('qpos') }, mocap_pos: { set: (v) => calls.push(['mocap', v]) } };
+  geom.frameScene(mj, model, data, [1], [0.12, -0.04, 0.04]);
+  assert.deepEqual(calls, ['qpos', ['mocap', [0.12, -0.04, 0.04]], 'forward']);
+  calls.length = 0;
+  geom.frameScene(mj, { ...model, nmocap: 0 }, data, [1], [0, 0, 0]);
+  assert.deepEqual(calls, ['qpos', 'forward']);
+});
+
+test('the intruder box is drawn where the mocap position puts it, and not when it is parked under the table', () => {
+  const model = { ngeom: 1, geom_type: [6], geom_size: [0.02, 0.02, 0.04], geom_rgba: [1, 0, 0, 1], nsite: 0 };
+  const at = (z) => ({ qpos: { set() {} }, geom_xpos: [0.1, 0, z], geom_xmat: I });
+  assert.equal(geom.frameScene({ mj_forward() {} }, model, at(0.04), [1]).length, 6);
+  assert.equal(geom.frameScene({ mj_forward() {} }, model, at(-0.5), [1]).length, 0);
+});
+
 test('paint clears the canvas and fills each polygon in the given order', () => {
   const log = [];
   const ctx = new Proxy({}, { get: (_, name) => (...args) => log.push([name, ...args]), set: (_, name, value) => { log.push([`set ${name}`, value]); return true; } });
