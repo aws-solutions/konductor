@@ -85,6 +85,61 @@ test('--skill picks one skill of the set, --redo needs it, and a dry run names t
   assert.equal(fs.existsSync(work), false);
 });
 
+// --against REF: the skill text is read from a detached worktree of REF that the launcher makes and removes. BENCH_JS
+// swaps in a stub that only records its arguments, so no model is called.
+const REPO = path.join(__dirname, '..', '..', '..');
+const git = (...a) => spawnSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).stdout.trim();
+const stubBench = (d) => {
+  const file = path.join(d, 'stub-bench.js');
+  fs.writeFileSync(file, [
+    "'use strict';", "const fs = require('node:fs');", "const a = process.argv.slice(2);",
+    "const root = a[a.indexOf('--repo-root') + 1];",
+    "const head = require('node:child_process').spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();",
+    "console.log(`STUB root=${root} head=${head} skills=${fs.existsSync(root + '/skills')}`);",
+    "if (process.env.STUB_FAIL) process.exit(3);", ''].join('\n'));
+  return file;
+};
+const stubRuns = (r) => r.stdout.split('\n').filter((l) => l.startsWith('STUB '));
+
+test('--against REF passes a worktree of REF as --repo-root, records its commit, and removes it after', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const sha = git('rev-parse', 'HEAD');
+  const r = run(['--set', 'michael21', '--skill', 'status-reporting', '--dry-run', '--against', 'HEAD'], { KP_REVIEW_WORK: path.join(d, 'w'), BENCH_JS: stubBench(d), TMPDIR: d });
+  if (/no kiro-cli file|not the pinned kiro-cli/.test(r.stdout)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [call] = stubRuns(r);
+  assert.match(call, new RegExp(`head=${sha} skills=true`));
+  assert.ok(!call.includes(`root=${REPO} `), 'the running checkout is not the root');
+  assert.match(r.stdout, new RegExp(`skills read from HEAD \\(${sha}\\)`));
+  assert.match(r.stdout, /--against HEAD --cap-credits/);
+  assert.equal(fs.existsSync(call.match(/root=(\S+)/)[1]), false);
+  assert.ok(!git('worktree', 'list').includes(d), 'the worktree is unregistered');
+});
+
+test('without --against the running checkout is the root, and a failing run still removes the worktree', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const env = { KP_REVIEW_WORK: path.join(d, 'w'), BENCH_JS: stubBench(d), TMPDIR: d };
+  const plain = run(['--set', 'michael21', '--skill', 'status-reporting', '--dry-run'], env);
+  if (/no kiro-cli file|not the pinned kiro-cli/.test(plain.stdout)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.ok(stubRuns(plain)[0].includes(`root=${REPO} `));
+  assert.doesNotMatch(plain.stdout, /skills read from/);
+  const bad = run(['--set', 'michael21', '--skill', 'status-reporting', '--dry-run', '--against', 'HEAD'], { ...env, STUB_FAIL: '1' });
+  assert.equal(bad.status, 3);
+  assert.equal(fs.readdirSync(d).filter((f) => f.startsWith('skill-review-against')).length, 0);
+});
+
+test('--against with a ref git does not know exits 64 and leaves no worktree', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const r = run(['--set', 'michael21', '--dry-run', '--against', 'no-such-ref-xyz'], { KP_REVIEW_WORK: path.join(d, 'w'), BENCH_JS: stubBench(d), TMPDIR: d });
+  if (/no kiro-cli file|not the pinned kiro-cli/.test(r.stdout)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 64);
+  assert.match(r.stderr, /--against no-such-ref-xyz/);
+  assert.equal(fs.readdirSync(d).filter((f) => f.startsWith('skill-review-against')).length, 0);
+});
+
 test('an unknown set, or a reviewer of the writers\' family, makes no call', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));

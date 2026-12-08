@@ -18,6 +18,10 @@
 #   ... --skill NAME [--redo BATCH]   one skill of the set; --redo sets that batch's old reply aside (steps/superseded) and
 #                                     reviews it again after its tasks were fixed in the source: 1 call, its own ledger
 #                                     ledger-redo-NAME-BATCH.jsonl, so the cap counts only the new call
+#   ... --against REF                 read the skill text from REF (a tag, branch or sha) instead of this checkout: the launcher
+#                                     makes a detached worktree at REF under $TMPDIR, the review reads SKILL.md there, the
+#                                     drafts record REF's commit as their source, and the worktree is removed on exit.
+#                                     The task sources still come from this checkout. Default: this checkout
 #
 # It calls only the pinned kiro-cli (bench/ops/lib.sh, SHA-256 checked), holds the heavy lock while it spends, and writes
 # the reviewed drafts to $KP_REVIEW_WORK/reviewed, never into bench/cap/baseline-drafts or bench/baselines, so the
@@ -33,8 +37,21 @@ MICHAEL9=(adversarial-code-review-pass-integrity design-impact-review frontend-d
   pre-planning-analysis program-planning risk-management security-test-generation task-decomposition)
 MICHAEL21=(adversarial-code-review-pass-schema agents-md-authoring architecture-advisor status-reporting)
 
+# against_worktree REPO REF: makes a detached worktree of REF under $TMPDIR and sets AGAINST_DIR to it. The EXIT trap
+# removes it. A ref git cannot resolve fails with nothing left behind. (Not called in $(...): a trap set there would
+# fire as soon as that subshell ended.)
+AGAINST_DIR=""
+against_worktree() {
+  git -C "$1" rev-parse --verify --quiet "$2^{commit}" > /dev/null || { echo "--against $2: not a commit in $1" >&2; return 1; }
+  AGAINST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/skill-review-against.XXXXXX")
+  trap 'git -C "$AGAINST_REPO" worktree remove --force "$AGAINST_DIR" > /dev/null 2>&1; rmdir "$AGAINST_DIR" 2> /dev/null || true' EXIT
+  AGAINST_REPO=$1
+  git -C "$1" worktree add --detach --quiet "$AGAINST_DIR" "$2" >&2 || { echo "--against $2: git worktree add failed" >&2; return 1; }
+}
+
 main() {
   local dry=0 cap="" set=pilot reviewer="" only="" redo="" work lock repo skill src_dir default_cap rc=0 ledger
+  local against="" root bjs
   local -a extra skills
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -44,7 +61,8 @@ main() {
       --skill) only=${2:?--skill needs a skill name}; shift ;;
       --redo) redo=${2:?--redo needs a batch name}; shift ;;
       --reviewer) reviewer=${2:?--reviewer needs a model id}; shift ;;
-      -h|--help) sed -n '2,23p' "$0"; return 0 ;;
+      --against) against=${2:?--against needs a git ref}; shift ;;
+      -h|--help) sed -n '2,27p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
@@ -71,7 +89,14 @@ main() {
   kiro_pinned "$KIRO_PIN_BIN" "$KIRO_PIN_SHA"
   ledger=$work/ledger.jsonl
   [ -z "$redo" ] || { ledger=$work/ledger-redo-$only-$redo.jsonl; }
-  extra=(--cap "$cap" --ledger "$ledger" --kiro-bin "$KIRO_PIN_BIN" --kiro-sha "$KIRO_PIN_SHA" --repo-root "$repo")
+  bjs=${BENCH_JS:-$repo/bench/runner/bench.js}
+  root=$repo
+  if [ -n "$against" ]; then
+    against_worktree "$repo" "$against" || return 64
+    root=$AGAINST_DIR
+    echo "skills read from $against ($(git -C "$root" rev-parse HEAD)), in $root"
+  fi
+  extra=(--cap "$cap" --ledger "$ledger" --kiro-bin "$KIRO_PIN_BIN" --kiro-sha "$KIRO_PIN_SHA" --repo-root "$root")
   [ -n "$reviewer" ] && extra+=(--reviewer "$reviewer")
   [ -z "$redo" ] || extra+=(--redo "$redo")
   if [ "$dry" = 1 ]; then extra+=(--dry-run); else
@@ -82,10 +107,10 @@ main() {
     echo "PAID: set $set, up to $((2 * ${#skills[@]})) calls (a saved reply is read back, not called) by ${reviewer:-deepseek-3.2}, cap $cap counted credits"
   fi
   for skill in "${skills[@]}"; do
-    node "$repo/bench/runner/bench.js" cap skill-author --skill "$skill" --from-source "$src_dir/$skill.json" \
+    node "$bjs" cap skill-author --skill "$skill" --from-source "$src_dir/$skill.json" \
       --review-only --work "$work/$skill" --out "$work/reviewed" "${extra[@]}" < /dev/null || rc=$?
   done
-  [ "$dry" = 1 ] && echo "dry run done; the paid command is: bash $here/run-skill-review.sh --set $set${only:+ --skill $only}${redo:+ --redo $redo} --cap-credits $cap"
+  [ "$dry" = 1 ] && echo "dry run done; the paid command is: bash $here/run-skill-review.sh --set $set${only:+ --skill $only}${redo:+ --redo $redo}${against:+ --against $against} --cap-credits $cap"
   echo "ledger: $ledger; reviewed drafts: $work/reviewed"
   return "$rc"
 }
