@@ -66,13 +66,14 @@ function assertVerified(dir, skillsDir, what) {
 
 /**
  * Records the owner's sign-off of `skill` in the draft folder `from`, for its current bytes. Returns the entry.
- * @param {object} o { from, skill, by, skillsDir, signoffsFile, date }
+ * @param {object} o { from, skill, by, skillsDir, signoffsFile, date, fromLabel } `fromLabel`, when given, is recorded as
+ *   the entry's `from` instead of the draft folder's relative path (use it when the folder is temporary).
  */
-function signBaseline({ from, skill, by, skillsDir, signoffsFile = SIGNOFFS_FILE, date = new Date().toISOString().slice(0, 10) }) {
+function signBaseline({ from, skill, by, skillsDir, signoffsFile = SIGNOFFS_FILE, date = new Date().toISOString().slice(0, 10), fromLabel }) {
   if (!by || !String(by).trim()) throw new Error('--by NAME is required: the person who read the baseline and signs it off');
   const v = assertVerified(from, skillsDir, 'the draft folder');
   if (!v.skills.has(skill)) throw new Error(`no baseline folder for ${skill} in ${from}`);
-  const entry = { sha256: folderDigest(from, skill).sha256, by: String(by).trim(), date, from: path.relative(path.dirname(signoffsFile), from) || '.' };
+  const entry = { sha256: folderDigest(from, skill).sha256, by: String(by).trim(), date, from: fromLabel || path.relative(path.dirname(signoffsFile), from) || '.' };
   writeSignoff({ signoffsFile, key: skill, entry });
   return entry;
 }
@@ -137,7 +138,7 @@ function cmdBaselineSign(opts) {
   const d = folderDigest(f.from, f.skill);
   console.log([`${f.skill} in ${f.from}: ${d.files.length} files, digest ${d.sha256}`, ...d.files.map((x) => `  ${x.sha256.slice(0, 12)}  ${x.file}`)].join('\n'));
   if (!opts.yes) { console.log(`read the baseline (rules, tasks, selection requests); to sign it off: cap baseline-sign --from ${val(opts.from)} --skill ${f.skill} --by NAME --yes`); return; }
-  const e = signBaseline({ from: f.from, skill: f.skill, by: val(opts.by), skillsDir: f.skillsDir, signoffsFile: f.signoffsFile });
+  const e = signBaseline({ from: f.from, skill: f.skill, by: val(opts.by), skillsDir: f.skillsDir, signoffsFile: f.signoffsFile, fromLabel: val(opts['from-label']) || undefined });
   console.log(`sign-off recorded in ${f.signoffsFile}: ${f.skill} ${e.sha256.slice(0, 12)} by ${e.by} on ${e.date}; cap baseline-freeze may move it`);
 }
 

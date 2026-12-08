@@ -16,7 +16,8 @@
 #
 # --kind skill (default agent): UNIT is a skill name with a reviewed draft folder in SKILL_DRAFTS (default
 # /var/tmp/konductor-skill-review-michael9/reviewed: skill folders plus MANIFEST.json). Per skill, in order:
-#   1. bench.js cap baseline-sign --from <staged folder> --skill U --by NAME --yes   (pins the draft's bytes)
+#   1. bench.js cap baseline-sign --from <staged folder> --skill U --by NAME --yes --from-label <commit>:bench/baselines/U
+#      (pins the draft's bytes; the label, not the deleted staging path, goes into baseline-signoffs.json `from`)
 #   2. bench.js cap baseline-freeze --from <staged folder> --skill U                 (copies it into bench/baselines/)
 # The staged folder holds only that skill and its MANIFEST.json entries, so another skill's stale draft cannot fail
 # the verifier. The skill text must match <CHECKOUT>/skills (the verifier checks it). Afterwards commit
@@ -32,7 +33,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --by) [ $# -ge 2 ] || usage; BY=$2; shift 2 ;;
     --kind) [ $# -ge 2 ] || usage; KIND=$2; shift 2 ;;
-    -h|--help) sed -n '3,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) usage ;;
     *) UNITS+=("$1"); shift ;;
   esac
@@ -76,10 +77,12 @@ if [ "$KIND" = skill ]; then
   done
   STAGE=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/sign-skill.XXXX") || exit 1
   trap 'rm -rf "$STAGE"' EXIT
+  # The sign-off's `from` records this commit and the frozen folder: the staging folder above is deleted at exit.
+  COMMIT=$(git -C "$CHECKOUT" rev-parse --short=12 HEAD 2>/dev/null) || COMMIT=unknown
   for u in "${UNITS[@]}"; do
     echo "== $u"
     stage_skill "$u" "$STAGE/$u" || { echo "STOP: staging $u failed"; exit 1; }
-    node "$BENCH_JS" cap baseline-sign --from "$STAGE/$u" --skill "$u" --by "$BY" --yes --repo-root "$CHECKOUT" || { echo "STOP: sign-off of $u failed; later skills not signed"; exit 1; }
+    node "$BENCH_JS" cap baseline-sign --from "$STAGE/$u" --skill "$u" --by "$BY" --yes --from-label "$COMMIT:bench/baselines/$u" --repo-root "$CHECKOUT" || { echo "STOP: sign-off of $u failed; later skills not signed"; exit 1; }
     node "$BENCH_JS" cap baseline-freeze --from "$STAGE/$u" --skill "$u" --repo-root "$CHECKOUT" || { echo "STOP: freeze of $u failed; it is signed but not frozen"; exit 1; }
   done
   echo "done: ${UNITS[*]}"

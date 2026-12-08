@@ -54,14 +54,15 @@ const a = process.argv.slice(3);
 const opt = (k) => { const i = a.indexOf('--' + k); return i < 0 ? null : a[i + 1]; };
 const from = opt('from');
 const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(from, 'MANIFEST.json'))).files).join(',');
-fs.appendFileSync(process.env.CALLS, `${a[0]} skill=${opt('skill')} by=${opt('by') || '-'} yes=${a.includes('--yes')} files=${keys} has=${fs.existsSync(path.join(from, opt('skill'), 'rules.json'))}\n`);
+fs.appendFileSync(process.env.CALLS, `${a[0]} skill=${opt('skill')} by=${opt('by') || '-'} yes=${a.includes('--yes')} label=${opt('from-label') || '-'} files=${keys} has=${fs.existsSync(path.join(from, opt('skill'), 'rules.json'))}\n`);
 if (process.env.FAIL_AT === `${a[0]}:${opt('skill')}`) { console.error('fake error'); process.exit(2); }
 console.log(`${a[0]} ok ${opt('skill')}`);
 EOF
 runs() { CALLS=$CALLS BENCH_JS=$T/bench-skill.js SIGN_CHECKOUT=$T/co SKILL_DRAFTS=$T/drafts bash "$SUT" --kind skill "$@" > "$T/out" 2>&1; }
 : > "$CALLS"; runs --by Ana s-a s-b || fail "skill run exit $?"
-printf 'baseline-sign skill=s-a by=Ana yes=true files=s-a/rules.json has=true\nbaseline-freeze skill=s-a by=- yes=false files=s-a/rules.json has=true\nbaseline-sign skill=s-b by=Ana yes=true files=s-b/rules.json has=true\nbaseline-freeze skill=s-b by=- yes=false files=s-b/rules.json has=true\n' > "$T/want"
-cmp -s "$CALLS" "$T/want" || fail "skill call order or staged folder"
+# The sign call carries a lasting --from-label (checkout commit and the frozen folder), not the deleted staging folder
+printf 'baseline-sign skill=s-a by=Ana yes=true label=unknown:bench/baselines/s-a files=s-a/rules.json has=true\nbaseline-freeze skill=s-a by=- yes=false label=- files=s-a/rules.json has=true\nbaseline-sign skill=s-b by=Ana yes=true label=unknown:bench/baselines/s-b files=s-b/rules.json has=true\nbaseline-freeze skill=s-b by=- yes=false label=- files=s-b/rules.json has=true\n' > "$T/want"
+cmp -s "$CALLS" "$T/want" || fail "skill call order, staged folder or from-label"
 
 # 5. skill mode: a failed sign stops before the freeze and later skills; a missing draft and a bad kind are refused first
 : > "$CALLS"; FAIL_AT=baseline-sign:s-a runs --by Ana s-a s-b && fail "skill sign error accepted"

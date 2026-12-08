@@ -111,6 +111,13 @@ test('cap baseline-sign shows the digest without --yes, needs --by, and records 
   assert.match(signoffWhy({ dir: r.drafts, skill: 'verification', signoffsFile: r.signoffs }), /not signed off/);
 });
 
+test('cap baseline-sign --from-label records the label as `from`, not the (temporary) draft folder path', (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  printed(() => cmdBaselineSign({ from: r.drafts, skill: SKILL, 'repo-root': REPO, signoffs: r.signoffs, yes: true, by: 'owner', 'from-label': `abc123:bench/baselines/${SKILL}` }));
+  assert.equal(readSignoffs(r.signoffs)[SKILL].from, `abc123:bench/baselines/${SKILL}`);
+});
+
 test('cap baseline-freeze refuses with no sign-off, or a sign-off of other bytes, and changes nothing', (t) => {
   const r = rig();
   t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
