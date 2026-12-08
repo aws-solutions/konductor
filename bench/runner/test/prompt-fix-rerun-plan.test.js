@@ -6,13 +6,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
-const { cells, perTask, limit, plan, remaining, mayStart, extract, judgeHeadWhy, STEPS, VANILLA, V5 } = require('../../ops/prompt-fixes/rerun-plan.js');
+const { cells, perTask, limit, plan, remaining, mayStart, extract, judgeHead, STEPS, VANILLA, V5 } = require('../../ops/prompt-fixes/rerun-plan.js');
 
-test('judgeHeadWhy: a judge-only checkout may differ from the pin in report, ops, docs and report tests only', () => {
-  assert.equal(judgeHeadWhy(['bench/report/pairs.js', 'bench/ops/README.md', 'bench/docs/reference.md', 'bench/runner/bench.js', 'bench/runner/lib/cli-flags.js', 'bench/runner/test/report-pairs.test.js']), null);
-  assert.equal(judgeHeadWhy([]), null);
-  assert.match(judgeHeadWhy(['bench/report/pairs.js', 'bench/judge/run.js']), /bench\/judge\/run\.js/);
-  assert.match(judgeHeadWhy(['bench/scenarios/t1/task.json']), /scenarios/);
+test('judgeHead: a judge-only checkout must hold the commit the study was frozen at', () => {
+  const repo = mkScratch('judgehead-');
+  const git = (...a) => require('node:child_process').execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  git('commit', '-q', '--allow-empty', '-m', 'pin');
+  const pin = git('rev-parse', 'HEAD');
+  git('commit', '-q', '--allow-empty', '-m', 'later');
+  assert.equal(judgeHead(repo, pin), null, 'a later commit on the pin is allowed');
+  git('checkout', '-q', '--orphan', 'other');
+  git('commit', '-q', '--allow-empty', '-m', 'unrelated');
+  assert.match(judgeHead(repo, pin), /does not hold the frozen bench commit/);
 });
 
 const V5CC = `cc-${V5}`;
