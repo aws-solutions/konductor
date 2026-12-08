@@ -8,10 +8,15 @@ const path = require('node:path');
 const { esc, pill, fmtMs, fmtInt, factList } = require('./html.js');
 const { treeHtml, stepExtras, stateStrip } = require('./rows.js');
 const { flatCalls } = require('./tree.js');
+const replay3d = require('./replay3d/index.js');
 
 const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 // No network: nothing may load from outside the page. Inline style and script are the page's own files; images are data: URIs.
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:";
+// The opt-in 3D replay (replay3d/) imports MuJoCo's glue from a blob and compiles its wasm, both from inside the page. The
+// glue builds its embind wrappers with new Function, so this variant needs 'unsafe-eval' (checked in headless Chromium).
+// Still no network: default-src stays 'none'.
+const CSP_REPLAY3D = CSP.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'unsafe-eval' blob:");
 
 const taskName = (t) => (t ? path.basename(String(t)) : null);
 
@@ -88,7 +93,7 @@ function frameStrip(frames) {
 }
 
 /** One run as one full-width block: its header naming the arm, its still frames (arm trials), then every step one below the other. `lane` is its index. */
-const runBlock = (trace, lane) => `<section class="panel run">${runHeader(trace)}${frameStrip(trace.frames)}<div class="steps">${listHead(trace)}${treeHtml(trace.steps, lane, trace)}${endLine(trace)}</div></section>`;
+const runBlock = (trace, lane) => `<section class="panel run">${runHeader(trace)}${frameStrip(trace.frames)}${trace.replay ? replay3d.runBlock(trace.replay, lane) : ''}<div class="steps">${listHead(trace)}${treeHtml(trace.steps, lane, trace)}${endLine(trace)}</div></section>`;
 
 const extras = (traces) => traces.map((t, lane) => flatCalls(t.steps).map((s) => stepExtras(s, lane, t)).join('')).join('');
 
@@ -97,15 +102,16 @@ const extras = (traces) => traces.map((t, lane) => flatCalls(t.steps).map((s) =>
  * block; with two, the second block sits below the first. Each step is a <details> that opens in place, so any number
  * can be open; a child agent's steps nest under it. A step's "more" button shows its raw records in a panel over the
  * right edge. Returns the whole HTML text: one file, its own CSS and script, no outside requests.
+ * `assets` (replay3d.readAssets) turns the opt-in 3D replay on: a trace with `replay` then gets its block, and the MuJoCo files are copied in once.
  */
-function renderPage(traces) {
+function renderPage(traces, assets = null) {
   const title = traces.map((t) => t.label).join(' vs ');
   return `<!doctype html>
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta http-equiv="Content-Security-Policy" content="${assets ? CSP_REPLAY3D : CSP}">
 <title>Plant trace: ${esc(title)}</title>
 <style>${read('theme.css')}</style>
 </head>
@@ -119,6 +125,7 @@ ${traces.map(runBlock).join('\n')}
 <aside class="panel drawer" id="drawer" hidden aria-live="polite"><button id="drawer-close" type="button">Close</button><p class="eyebrow">detail</p><div id="drawer-body"></div></aside>
 <div hidden>${extras(traces)}</div>
 <script>${read('client.js')}</script>
+${assets ? replay3d.sharedBlock(assets) : ''}
 </body>
 </html>
 `;

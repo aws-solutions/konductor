@@ -9,7 +9,7 @@ import base64
 import json
 import sys
 
-from .arm_replay import FRAME_PX, RenderUnavailable, flat_poses, key_moments
+from .arm_replay import FRAME_PX, RenderUnavailable, block_start_xy, flat_poses, key_moments
 
 
 def _render(qpos, block_xy_mm, size_px):
@@ -22,8 +22,7 @@ def frames(events, world, render=_render, size_px=FRAME_PX):
     """One `{cause, why, t_ms, png}` per distinct key pose, in run order; moments at the same pose share one frame,
     their reasons joined (a repeated reason once, with its count). The block is drawn where the run's first world line put it."""
     poses = flat_poses(world)
-    start = next((line["state"] for line in world if line.get("state")), {})
-    block_xy = list(start.get("block_mm", [0, 0]))[:2]
+    block_xy = block_start_xy(world)
     by_pose = {}
     for m in key_moments(events, world):
         if m["pose_index"] is None:

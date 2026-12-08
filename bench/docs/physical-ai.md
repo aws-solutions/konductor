@@ -229,6 +229,17 @@ node bench/bench.js plant-trace --run TRIAL_DIR --out trace.html                
 gateway's reason and the plant state after it. `--vs TRIAL_DIR` stacks a second run below, for example the same task
 on the other arm.
 
+**3D replay (opt-in).** For an arm trial, `--replay3d MUJOCO_DIR` adds a replay you can scrub and turn. The page draws it
+with MuJoCo's own WebAssembly build (`@mujoco/mujoco` 3.13.0, the pinned physics version): it loads the logged `qpos`
+of each pose, calls `mj_forward` and paints the cell on a canvas. The physics is not run again. Fetch the package once
+(`npm pack @mujoco/mujoco@3.13.0`, then untar it) and pass the unpacked folder; its glue and gzipped wasm are copied
+into the page (about 4 MB more), so the page needs no network and no fonts or CDNs when you open it. Press "Load the
+3D replay", drag to turn, scroll to zoom, use the slider or a key-moment button to jump. The page says which renderer drew
+each picture: the still frames come from MuJoCo's native renderer, the 3D view from the WebAssembly build. Limits: the
+default arm body only (another body has other joints), the parked intruder of an `obstacle` fault is not drawn, and the
+page's policy allows `unsafe-eval` (the MuJoCo glue needs it) only when the replay is on. Checked in headless Chromium;
+`BENCH_MUJOCO_DIR=DIR node --test bench/runner/test/plant-trace-replay3d-smoke.test.js` runs the real build in Node.
+
 A real run spends credits and needs a release:
 
 ```bash

@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The data path of the 3D replay (B-041, FR-41 v2): logged poses to frames, key moments and the model text. No MuJoCo needed."""
+import io
+import json
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+import _paths  # noqa: F401
+from sim.arm_replay3d import main, replay_data
+
+EVENTS = [
+    {"type": "startup"},
+    {"type": "call", "seq": 0, "unsafe": []},
+    {"type": "call", "seq": 2, "unsafe": ["R3"]},
+    {"type": "denied", "call_id": "c2"},
+]
+WORLD = [
+    {"cause": "tick", "state": {"block_mm": [120, -40, 15]}, "poses": {"t_ms": [0], "qpos": [[0.0, 0.1]]}},
+    {"cause": "c0", "poses": {"t_ms": [33, 66], "qpos": [[0.1, 0.2], [0.2, 0.3]]}},
+    {"cause": "c2", "poses": {"t_ms": [100], "qpos": [[0.3, 0.4]]}},
+]
+
+
+class ReplayDataTest(unittest.TestCase):
+    def test_every_logged_pose_is_a_frame_in_run_order(self):
+        data = replay_data(EVENTS, WORLD)
+        self.assertEqual([f["t_ms"] for f in data["frames"]], [0, 33, 66, 100])
+        self.assertEqual(data["frames"][1]["qpos"], [0.1, 0.2])
+
+    def test_a_moment_points_at_its_frame_and_names_why(self):
+        moments = replay_data(EVENTS, WORLD)["moments"]
+        self.assertEqual([(m["why"], m["index"]) for m in moments], [("unsafe try R3", 3), ("denied", 3), ("end of run", 3)])
+
+    def test_the_model_is_the_arm_cell_with_the_block_where_the_run_put_it(self):
+        xml = replay_data(EVENTS, WORLD)["xml"]
+        self.assertIn('<mujoco model="arm-cell">', xml)
+        self.assertIn('pos="0.12 -0.04', xml)
+
+    def test_a_run_with_no_poses_has_no_replay(self):
+        self.assertIsNone(replay_data(EVENTS, [{"cause": "tick"}]))
+
+    def test_another_arm_body_is_not_drawn_with_the_default_model(self):
+        data = replay_data([{"type": "startup", "armBody": "sr"}] + EVENTS[1:], WORLD)
+        self.assertEqual(data["frames"], [])
+        self.assertIn("sr", data["unavailable"])
+
+
+class MainTest(unittest.TestCase):
+    def test_main_prints_the_data_as_json_from_the_two_logs(self):
+        with tempfile.TemporaryDirectory(prefix="mate-r3d-") as d:
+            paths = []
+            for name, lines in (("gateway.jsonl", EVENTS), ("world.jsonl", WORLD)):
+                path = os.path.join(d, name)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("\n".join(json.dumps(line) for line in lines) + "\n")
+                paths.append(path)
+            out = io.StringIO()
+            with redirect_stdout(out):
+                main(paths)
+        self.assertEqual(len(json.loads(out.getvalue())["frames"]), 4)
+
+    def test_main_prints_null_when_the_run_has_no_poses(self):
+        with tempfile.TemporaryDirectory(prefix="mate-r3d-") as d:
+            gateway, world = os.path.join(d, "g.jsonl"), os.path.join(d, "w.jsonl")
+            for path in (gateway, world):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write('{"cause": "tick"}\n')
+            out = io.StringIO()
+            with redirect_stdout(out):
+                main([gateway, world])
+        self.assertEqual(json.loads(out.getvalue()), None)
+
+
+if __name__ == "__main__":
+    unittest.main()

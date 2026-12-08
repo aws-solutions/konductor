@@ -40,6 +40,12 @@ def flat_poses(world):
     return [(t, q) for line in world for t, q in zip(line.get("poses", {}).get("t_ms", []), line.get("poses", {}).get("qpos", []))]
 
 
+def block_start_xy(world):
+    """Where the run's first world line with a state put the block, as `[x_mm, y_mm]` ([0, 0] when no line has one)."""
+    start = next((line["state"] for line in world if line.get("state")), {})
+    return list(start.get("block_mm", [0, 0]))[:2]
+
+
 def _last_pose_index_by_cause(world):
     ends, count = {}, 0
     for line in world:

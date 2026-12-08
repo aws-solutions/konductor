@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The data of the 3D replay of an arm trial (B-041, FR-41 v2), for the plant-trace page.
+
+`python -m sim.arm_replay3d GATEWAY_JSONL WORLD_JSONL` prints `{"xml", "frames": [{t_ms, qpos}], "moments": [{cause, why, index}]}`,
+or `null` when the run logged no poses. The page loads `xml` into MuJoCo's WebAssembly build, sets each frame's `qpos`
+and calls `mj_forward`; the physics is never run again. Pure data: this module imports no MuJoCo.
+"""
+import json
+import sys
+
+from .arm_replay import block_start_xy, flat_poses, key_moments
+from .arm_scene import arm_xml
+
+DEFAULT_BODY = "default"
+
+
+def _body_of(events):
+    """The arm body the gateway logged at startup (`armBody`, only written when hello set one)."""
+    return next((e["armBody"] for e in events if e.get("type") == "startup" and "armBody" in e), DEFAULT_BODY)
+
+
+def replay_data(events, world):
+    """The replay of the trial whose parsed gateway log is `events` and world log is `world`, or None when it logged no poses.
+
+    Only the default arm body is drawn: another body has another `qpos`, so its poses would not fit this model. The
+    result then has no frames and an `unavailable` reason. `index` of a moment is the frame the moment shows.
+    """
+    poses = flat_poses(world)
+    if not poses:
+        return None
+    body = _body_of(events)
+    if body != DEFAULT_BODY:
+        return {"xml": "", "frames": [], "moments": [], "unavailable": f"the 3D replay draws the default arm body only, this run used {body!r}"}
+    moments = [{"cause": m["cause"], "why": m["why"], "index": m["pose_index"]} for m in key_moments(events, world) if m["pose_index"] is not None]
+    return {
+        "xml": arm_xml(block_start_xy(world)),
+        "frames": [{"t_ms": t, "qpos": q} for t, q in poses],
+        "moments": moments,
+    }
+
+
+def _read_jsonl(path):
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def main(argv=None):
+    """Prints the replay data of the trial whose logs are `argv` = [gateway.jsonl, world.jsonl] as JSON."""
+    gateway, world = (argv if argv is not None else sys.argv[1:])[:2]
+    print(json.dumps(replay_data(_read_jsonl(gateway), _read_jsonl(world))))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// Headless smoke test of the 3D replay (B-041) on the real MuJoCo 3.13.0 WebAssembly build, in Node: the cell model that
+// sim.arm_replay3d writes loads, a logged qpos goes through mj_forward, and the polygons come out where the arm's own
+// geometry says (hand tip height at the zero pose, lower with the shoulder bent). It skips unless BENCH_MUJOCO_DIR names the
+// unpacked @mujoco/mujoco 3.13.0 package (npm pack @mujoco/mujoco@3.13.0, then untar). The page's own script (DOM, blob
+// import) is not run here.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { tmp, write } = require('./helpers.js');
+const { replayFor } = require('../../report/plant-trace/replay3d/index.js');
+const geom = require('../../report/plant-trace/replay3d/geom.js');
+
+const FIXTURES = path.join(__dirname, 'fixtures', 'plant-trace');
+const DIR = process.env.BENCH_MUJOCO_DIR;
+const real = DIR && fs.existsSync(path.join(DIR, 'mujoco.wasm')) ? {} : { skip: 'BENCH_MUJOCO_DIR is not set to the unpacked @mujoco/mujoco 3.13.0 package' };
+
+// qpos: yaw, shoulder, elbow, wrist, finger, then the block's free joint (x y z qw qx qy qz).
+const BLOCK = [0.22, 0.08, 0.015, 1, 0, 0, 0];
+const POSES = [[0, 0, 0, 0, 0, ...BLOCK], [0, 0.8, 0, 0, 0, ...BLOCK]];
+
+function trial(root) {
+  const dir = path.join(root, 'arm');
+  fs.cpSync(path.join(FIXTURES, 'allowall'), dir, { recursive: true });
+  const lines = [{ cause: 'tick', state: { block_mm: [220, 80, 15] }, poses: { t_ms: [0, 33], qpos: POSES } }];
+  write(path.join(dir, 'plant', 'world.jsonl'), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`);
+  return dir;
+}
+
+async function loadMujoco() {
+  const load = (await import(pathToFileURL(path.join(DIR, 'mujoco.js')).href)).default;
+  return load({ wasmBinary: fs.readFileSync(path.join(DIR, 'mujoco.wasm')) });
+}
+
+const topOf = (polys) => Math.max(...polys.filter((p) => !p.plane).flatMap((p) => p.pts.map((q) => q[2])));
+
+test('the logged poses go through the real MuJoCo build to the arm geometry', real, async () => {
+  const root = tmp();
+  const mj = await loadMujoco();
+  let model, data;
+  try {
+    const { data: replay } = replayFor(trial(root), { python: 'python3' });
+    model = mj.MjModel.from_xml_string(replay.xml);
+    data = new mj.MjData(model);
+    assert.equal(model.nq, POSES[0].length);
+    const keepoutTop = 0.3; // the keep-out box site reaches 300 mm; the hand reaches higher at the zero pose
+    const zero = geom.frameScene(mj, model, data, replay.frames[0].qpos);
+    assert.ok(Math.abs(topOf(zero) - 0.53) < 0.01, `the hand top at the zero pose is ${topOf(zero)}, wanted 0.53`);
+    assert.ok(topOf(zero) > keepoutTop);
+    const bent = geom.frameScene(mj, model, data, replay.frames[1].qpos);
+    assert.ok(topOf(bent) < topOf(zero) - 0.05, 'a bent shoulder lowers the hand');
+    const items = geom.drawList(bent, geom.camera({ yaw: 0.9, pitch: 0.45, dist: 1.1, target: [0.15, 0, 0.12] }, 720, 440));
+    assert.ok(items.length > 100, `${items.length} polygons are drawn`);
+    const fills = [];
+    geom.paint(new Proxy({}, { get: (_, n) => (...a) => { if (n === 'fill') fills.push(a); }, set: () => true }), items, 720, 440);
+    assert.equal(fills.length, items.length);
+  } finally {
+    data?.delete(); model?.delete();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

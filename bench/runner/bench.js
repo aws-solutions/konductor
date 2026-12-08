@@ -198,11 +198,13 @@ const USAGE = `Usage:
        (scores the runs of the canary-layers suite from stream.jsonl, with no model call: per layer token (core rules, system prompt, skill index, skill body, SOP body, routing context),
        per entry agent and per task, the share of runs where the token showed in a tool result (direct) or in the model's own text or calls (inferred), next to whether the agent spec
        declares that layer. FILE is the layers.json written by bench/scripts/canary-layers.js build. Writes canary-report.md and canary-report.json to --out. See bench/docs/studies/canary-layers.md)
-  node bench/bench.js plant-trace --run TRIAL_DIR [--vs TRIAL_DIR] --out FILE.html
+  node bench/bench.js plant-trace --run TRIAL_DIR [--vs TRIAL_DIR] --out FILE.html [--replay3d MUJOCO_DIR]
        (one static HTML page for a plant trial, with no model and no network: one collapsible line per tool call with the time per step, coloured allowed,
        blocked or unsafe attempt from the gateway log; open, it shows the arguments, the gateway's reason and the plant state after the call; a child agent's calls nest under it,
        tokens per step where the stream records them, and the stream-to-gateway mismatches. TRIAL_DIR holds result.json, stream.jsonl and plant/gateway.jsonl
-       and plant/world.jsonl. With --vs the second trial gets its own block below the first. Exit 2 on a missing file or an unknown stream format)
+       and plant/world.jsonl. With --vs the second trial gets its own block below the first. --replay3d adds a 3D replay of an arm trial you can scrub and turn, drawn in the page
+       by the MuJoCo 3.13.0 WebAssembly build from the logged poses: MUJOCO_DIR is the unpacked npm package @mujoco/mujoco 3.13.0 (mujoco.js, mujoco.wasm; fetch once with
+       npm pack @mujoco/mujoco@3.13.0 and untar), copied into the page, so the page adds about 5 MB and needs no network. Exit 2 on a missing file or an unknown stream format)
   node bench/runner/bench.js plant-policy-test --release DIR [--python PATH]
        (runs the gateway-only truth table of a plant release with no model: a test-mode gateway decides every row of truth-table.json, then a wrong-token
        frame must be refused. Prints one PASS or FAIL line per cell; exit 1 when any cell fails. --python names the interpreter with cedarpy, default python3.

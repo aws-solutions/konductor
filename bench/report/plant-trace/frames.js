@@ -42,4 +42,4 @@ function framesFor(dir, { python = armPython() } = {}) {
   }
 }
 
-module.exports = { framesFor, armPython };
+module.exports = { framesFor, armPython, hasPoses };

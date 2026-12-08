@@ -28,7 +28,7 @@ const FLAGS = {
   'measures-report': ['run', 'out', 'task'],
   'canary-report': ['run', 'out', 'layers-file'],
   'plant-report': ['run', 'release', 'out', 'json'],
-  'plant-trace': ['run', 'vs', 'out'],
+  'plant-trace': ['run', 'vs', 'out', 'replay3d'],
   'plant-policy-test': ['release', 'python'],
   'plant-host-check': ['release', 'release-sha256', 'kiro-bin', 'plant-python', 'out', 'json'],
   report: ['run', 'baseline', 'out', 'bench-dir', 'extra-tasks', 'detail', 'format', 'scoring', 'profile', 'verdict', 'phases', 'test-arms', 'changed-skills', 'criteria-pack', 'allow-stale-pack', 'judge-calibration', 'json'],
