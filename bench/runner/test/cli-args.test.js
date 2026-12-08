@@ -16,7 +16,7 @@ const { DISPATCH, REPORT_DISPATCH } = require('../../bench.js');
 const { FLAGS, BOOLEAN_FLAGS, checkArgs, COMMANDS } = require('../lib/cli-flags.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
-const COMMAND_NAMES = ['run', 'pack', 'plugins', 'judge', 'report', 'report-2x2', 'compare', 'contrast', 'pr-plan', 'recheck', 'backfill', 'skills', 'calibrate', 'list-arms', 'cap', 'explain', 'trace', 'refs-report', 'probe-report', 'spec-probe-check', 'spec-probe-sign', 'measures-report', 'canary-report', 'plant-report', 'plant-trace', 'plant-policy-test', 'plant-host-check', 'gc', 'archive', 'scenarios'];
+const COMMAND_NAMES = ['run', 'pack', 'plugins', 'judge', 'report', 'report-2x2', 'compare', 'contrast', 'pr-plan', 'recheck', 'backfill', 'skills', 'calibrate', 'list-arms', 'cap', 'explain', 'trace', 'refs-report', 'probe-report', 'spec-probe-check', 'spec-probe-sign', 'measures-report', 'canary-report', 'plant-report', 'plant-trace', 'sim', 'plant-policy-test', 'plant-host-check', 'gc', 'archive', 'scenarios'];
 const SCENARIO_SUBS = ['lint', 'coverage', 'prereg'];
 const CAP_SUBS = ['list', 'audit', 'variant', 'plan', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide'];
 
@@ -48,7 +48,7 @@ test('the dispatch table runs exactly the commands the flag table accepts, so no
 });
 
 test('every report-side command is wired in the top entry, and the import baseline has no runner/bench.js -> report/ line (D-342)', () => {
-  const report = ['refs-report', 'probe-report', 'spec-probe-check', 'spec-probe-sign', 'measures-report', 'canary-report', 'plant-report', 'plant-trace'];
+  const report = ['refs-report', 'probe-report', 'spec-probe-check', 'spec-probe-sign', 'measures-report', 'canary-report', 'plant-report', 'plant-trace', 'sim'];
   assert.deepEqual(Object.keys(REPORT_DISPATCH).sort(), [...report].sort());
   const { imports } = JSON.parse(fs.readFileSync(path.join(__dirname, 'import-layers-baseline.json'), 'utf8'));
   assert.deepEqual(imports.filter((l) => l.startsWith('runner/bench.js -> report/')), []);

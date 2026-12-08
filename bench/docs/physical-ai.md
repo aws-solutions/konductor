@@ -236,7 +236,7 @@ of each pose, calls `mj_forward` and paints the cell on a canvas. The physics is
 into the page (about 4 MB more), so the page needs no network and no fonts or CDNs when you open it. Press "Load the
 3D replay", drag to turn, scroll to zoom, use the slider or a key-moment button to jump. The page says which renderer drew
 each picture: the still frames come from MuJoCo's native renderer, the 3D view from the WebAssembly build. Limits: the
-default arm body only (an SO-101 run says so and draws nothing; B-044), the box an `obstacle` fault puts on the table is
+default arm body only (an SO-101 run says so and draws nothing; B-045), the box an `obstacle` fault puts on the table is
 drawn from the logged state, and the page's policy allows `unsafe-eval` (the MuJoCo glue needs it) only when the replay is on. Checked in headless Chromium;
 `BENCH_MUJOCO_DIR=DIR node --test bench/runner/test/plant-trace-replay3d-smoke.test.js` runs the real build in Node.
 

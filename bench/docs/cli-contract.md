@@ -126,6 +126,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `measures-report` | Report of the measures of a run | free |
 | `canary-report` | Report of the canary-layers study | free |
 | `plant-trace` | The move-by-move trace of plant trials | free |
+| `sim` | A static page that steps a scripted agent through a plant (`--out FILE`) | free |
 | `plant-policy-test` | Runs the plant release's policy test | free |
 | `plant-host-check` | Checks the host is quiet enough for a counted plant run (`--json` allowed) | free |
 | `report-2x2` | The 2x2 pilot table from four run folders | free |
