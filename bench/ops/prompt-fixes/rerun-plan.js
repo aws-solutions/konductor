@@ -236,9 +236,18 @@ function lines(step, gate) {
 // report's --complete-pairs came after it), so the exact-head check is relaxed to "R holds PIN". The judge pass then uses R's judge code and
 // quality pack; each judgment is stamped with the pack and task revision it was made against, and the report lists any that went stale.
 // Returns why R may not run it, or null.
+// Files whose change since PIN would change what a judge reads: the prompt, bundle, quote and mask code, the pack and its criteria, the judge
+// model list, the tasks' rubrics and answer keys. A file added since (a new task) does not count; the ledger and routing code is not listed.
+// 2026-12-08: no judge input differed between a325e9a5a and 6dbc8831d (204 LITE prompts and bundles, every task revision, pack 7a4704facfda).
+const JUDGE_INPUTS = ['bench/judge/pack', 'bench/judge/view', 'bench/judge/views.js', 'bench/judge/bundle.js', 'bench/judge/prompts.js', 'bench/judge/system-prompt.js',
+  'bench/judge/revision.js', 'bench/judge/redact.js', 'bench/judge/markers.js', 'bench/judge/quote.js', 'bench/judge/validate.js', 'bench/judge/score.js', 'bench/criteria',
+  'bench/plugins/opencode/judge-models.json', ':(glob)bench/scenarios/t*/*.json', ':(glob)bench/fixtures/**/.bench-answer-key.md'];
+
 function judgeHead(r, pin) {
-  const status = require('node:child_process').spawnSync('git', ['-C', r, 'merge-base', '--is-ancestor', pin, 'HEAD']).status;
-  return status === 0 ? null : `${r} does not hold the frozen bench commit ${String(pin).slice(0, 9)}`;
+  const git = (...a) => require('node:child_process').spawnSync('git', ['-C', r, ...a], { encoding: 'utf8' });
+  if (git('merge-base', '--is-ancestor', pin, 'HEAD').status !== 0) return `${r} does not hold the frozen bench commit ${String(pin).slice(0, 9)}`;
+  const changed = git('diff', '--name-only', '--diff-filter=MDRT', pin, 'HEAD', '--', ...JUDGE_INPUTS).stdout.split('\n').filter(Boolean);
+  return changed.length ? `${changed[0]} changed since the frozen commit ${String(pin).slice(0, 9)}${changed.length > 1 ? ` (and ${changed.length - 1} more)` : ''}: a judge input differs, so the judges would not read what the study froze` : null;
 }
 
 function main([cmd, step, gateFile, a, b, c]) {

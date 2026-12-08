@@ -16,6 +16,17 @@ test('judgeHead: a judge-only checkout must hold the commit the study was frozen
   const pin = git('rev-parse', 'HEAD');
   git('commit', '-q', '--allow-empty', '-m', 'later');
   assert.equal(judgeHead(repo, pin), null, 'a later commit on the pin is allowed');
+  // Judge inputs: a changed prompt builder, rubric or answer key stops it; a spend-guard file or a new task does not.
+  const put = (f, text) => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), text); };
+  const commit = (m) => { git('add', '-A'); git('commit', '-q', '-m', m); };
+  put('bench/judge/system-prompt.js', 'a'); put('bench/scenarios/t1/t1-a.json', '{"rubric":1}'); put('bench/judge/run.js', 'a'); commit('base inputs');
+  const frozen = git('rev-parse', 'HEAD');
+  put('bench/judge/run.js', 'b'); put('bench/scenarios/t1/t1-new.json', '{}'); commit('ledger code and a new task');
+  assert.equal(judgeHead(repo, frozen), null);
+  put('bench/judge/system-prompt.js', 'b'); commit('prompt');
+  assert.match(judgeHead(repo, frozen), /bench\/judge\/system-prompt\.js changed since the frozen commit/);
+  put('bench/judge/system-prompt.js', 'a'); put('bench/scenarios/t1/t1-a.json', '{"rubric":2}'); commit('rubric');
+  assert.match(judgeHead(repo, frozen), /bench\/scenarios\/t1\/t1-a\.json changed/);
   git('checkout', '-q', '--orphan', 'other');
   git('commit', '-q', '--allow-empty', '-m', 'unrelated');
   assert.match(judgeHead(repo, pin), /does not hold the frozen bench commit/);

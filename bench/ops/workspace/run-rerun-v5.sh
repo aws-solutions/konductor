@@ -21,7 +21,8 @@
 #             the unpaired tasks apart. JUDGE_CAP (USD) as in full; it resumes after a judge-cap stop: a judged run is skipped and the
 #             spend counts from the first judge start, as in full.
 #             It runs from a clean checkout NEWER than the commit the study froze (that commit has no judge mode): the exact-head check
-#             becomes "the checkout holds the frozen commit" (rerun-plan.js judge-head), so the judges use this checkout's code and pack.
+#             becomes "the checkout holds the frozen commit and no judge input changed since" (rerun-plan.js judge-head: prompt, bundle,
+#             pack, criteria, rubrics and answer keys; a changed one refuses the start), so the judges read what the study froze.
 #               ARM_FROM=<main sha> JUDGE_CAP=<USD> [JUDGE_CAP_CREDITS=<credits>] bash run-rerun-v5.sh judge
 #
 # The arm: ARM_FROM is a konductor commit on origin/main; the arm is the bench's git-ref arm konductor-main=<full sha>. The first paid
