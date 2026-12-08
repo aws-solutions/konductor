@@ -22,8 +22,8 @@ export interface SessionTap {
  * read with. Nothing else is recorded, and a token never leaves this module
  * except through `tokenOf`, for the very document it belongs to.
  *
- * The loader keeps the token of a session to itself, and the new views need
- * one of their own until the API client carries their calls. Tying it to the
+ * The loader keeps the token of a session to itself, and the calls of the
+ * views (`createNextPorts`) need it too. Tying it to the
  * document keeps the two in step whichever load wins: the page offers more
  * than one workflow at a time, and the one it shows is the newest that
  * answered, not the last one to finish. A tap that recorded each load as it

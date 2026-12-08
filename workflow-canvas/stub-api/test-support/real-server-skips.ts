@@ -30,9 +30,8 @@ const CONSOLE_KEEP =
   'pins the 60 second keep time of console lines, which the Rust tests pin with a clock they move';
 
 const LIBRARY = 'the real server does not serve the workflow library yet';
-const SLICE_2 =
-  'the engine does not read data-between-stages keys yet (slice 2)';
-const SLICE_3A = 'the engine does not read check keys yet (slice 3a)';
+const PROMPT_CAP =
+  'the real server refuses a rendered prompt over 100 KiB, which the stub does not cap, and a param of 65536 four-byte characters makes one';
 
 const SKIPS: Skip[] = [
   {
@@ -96,28 +95,12 @@ const SKIPS: Skip[] = [
     why: CONSOLE_KEEP,
   },
   {
-    test: /^POST \/api\/run of a workflow that declares data > (?!keeps the goal on its own|refuses a name that is only an inherited property)/,
-    why: SLICE_2,
+    test: /^POST \/api\/run of a workflow that declares data > takes a declared param of 65536 code points$/,
+    why: PROMPT_CAP,
   },
   {
-    test: /^POST \/api\/run of a workflow with a required param > /,
-    why: SLICE_2,
-  },
-  {
-    test: /^POST \/api\/run when a declared output is left unwritten > /,
-    why: SLICE_2,
-  },
-  {
-    test: /^POST \/api\/run when an unwritten output is not declared > /,
-    why: SLICE_2,
-  },
-  {
-    test: /^POST \/api\/run when the unwritten output is only on the prototype > /,
-    why: SLICE_2,
-  },
-  {
-    test: /^the checks of a run over HTTP > (defers every declared check|verifies the check of a stage)/,
-    why: SLICE_3A,
+    test: /^the checks of a run over HTTP > defers every declared check while the first stage runs/,
+    why: CLOCK,
   },
   {
     test: /^(GET|POST) \/api\/library(?!\/\{name\}(\/copy)? > answers an unknown entry)|^the library with(?!.*is over the limit by its own count)/,

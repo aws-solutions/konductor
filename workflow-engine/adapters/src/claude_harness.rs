@@ -404,6 +404,7 @@ impl Harness for ClaudeHarness<'_> {
                 time_limit_ms: session.time_limit_ms,
                 keep_output_bytes: KEEP_OUTPUT_BYTES,
                 keep_head_bytes: KEEP_HEAD_BYTES,
+                merge_errors: false,
             },
             started,
         );

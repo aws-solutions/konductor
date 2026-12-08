@@ -14,6 +14,14 @@ export const MAX_PARAM_CHARS = 65_536;
 
 /** The fewest entries a `run` check may have: the program to run. */
 export const MIN_RUN_ARGV = 1;
+/** The most entries a `run` check may have. */
+export const MAX_RUN_ARGV = 64;
+/** The most characters (code points) in one entry of a `run` check. */
+export const MAX_RUN_WORD_CHARS = 4096;
+/** The most characters (code points) in all the entries of a `run` check. */
+export const MAX_RUN_CHARS = 8192;
+/** The most ids a `done_when` may list. */
+export const MAX_DONE_WHEN_IDS = 64;
 export const MAX_INTENT_CHARS = 300;
 export const MAX_PROMPT_CHARS = 32_768;
 export const MAX_STAGES = 40;
@@ -102,8 +110,24 @@ export function isUsableStageName(value: string): boolean {
 export function isShowable(value: string): boolean {
   const plain = /^[\w.~-]{1,24}$/.test(value);
   const looksSecret = value.length >= 12 && /\d/.test(value);
-  return plain && !looksSecret;
+  const lower = value.toLowerCase();
+  return (
+    plain && !looksSecret && !SECRET_PREFIXES.some((p) => lower.startsWith(p))
+  );
 }
+
+// The prefixes of the credentials of well-known services, as the engine has them.
+const SECRET_PREFIXES = [
+  'akia',
+  'asia',
+  'ghp_',
+  'gho_',
+  'ghs_',
+  'github_pat_',
+  'xox',
+  'sk-',
+  'eyj',
+];
 
 /** A value in backticks, or `(not shown)` when it may be a secret. */
 export function quoteValue(value: string): string {

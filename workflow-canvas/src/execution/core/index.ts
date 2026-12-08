@@ -11,7 +11,6 @@ export {
   RunNeedsTrust,
   RunStartUnsure,
   type RunMemory,
-  type RunPort,
   type Scheduler,
 } from './ports';
 export { reasonSentence } from './stage-reason';

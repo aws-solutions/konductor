@@ -1,0 +1,11 @@
+format: konductor/1
+name: run-word-with-newline
+version: 0.1.0
+intent:
+  outcome: Check it
+  accept:
+    - id: tests
+      run: ["a\nb"]
+stages:
+  - name: write
+    agent: k-developer

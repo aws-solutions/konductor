@@ -188,34 +188,8 @@ export interface CheckResult {
   diagnostics: DiagnosticView[];
 }
 
-/** How far a stage of a run has got. `blocked` failed and stopped the run. */
-export type StageRunStatus = 'pending' | 'running' | 'passed' | 'blocked';
-
 /** How a run as a whole is going. `halted` means a stage failed. */
 export type RunStatus = 'running' | 'passed' | 'halted';
-
-/** One stage of a run, in run order. */
-export interface RunStageView {
-  name: string;
-  status: StageRunStatus;
-  /**
-   * Why a `blocked` stage stopped the run, as a stable upper snake case code
-   * such as `RESULT_MISSING`. Only a blocked stage has one, and a blocked
-   * stage whose reply has a missing or empty reason has none here.
-   */
-  reason?: string;
-}
-
-/** What `GET /api/runs/{id}` returns: the state of a run, live or finished. */
-export interface RunView {
-  runId: string;
-  /** The harness that runs the stages of this run. */
-  harness: Harness;
-  status: RunStatus;
-  /** `null` while the run is `running`. */
-  exitCode: number | null;
-  stages: RunStageView[];
-}
 
 /** One run in `GET /api/runs`, with the key names of the contract. */
 export interface RunSummary {

@@ -86,7 +86,6 @@ code=${address##*/#}
 # {stage.output} in a prompt. Each of these failed in three runs out of three, except where its line says otherwise.
 skips=(
   # functional (e2e/tests)
-  'shows what the server says about a param it refuses' # slice 2: the server answers "Only a goal is allowed."
   'lists and opens a ready library workflow read-only' # library: not served yet
   'keeps a planned workflow unavailable with its reason' # library: not served yet
   'keeps Start from unavailable while a run is active' # library: not served yet

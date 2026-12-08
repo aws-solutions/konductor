@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::json::Json;
+use crate::template::Template;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Workflow {
@@ -22,17 +23,61 @@ pub struct Intent {
     pub accept: Vec<Check>,
 }
 
-/// A check in `intent.accept`. Only the `file` kind exists in this release.
+/// A check in `intent.accept`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Check {
     pub id: String,
-    pub file: String,
+    pub kind: CheckKind,
 }
 
+/// What a check does: look for a file, or run a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckKind {
+    /// Passes when this path is a regular file inside the project.
+    File(String),
+    /// Passes when the program exits 0. The first word is the program and the others are its arguments, with no shell.
+    Run(Vec<String>),
+}
+
+impl Check {
+    /// The check as JSON: its id and the one key that names its kind.
+    pub fn to_json(&self) -> Json {
+        let mut object = Json::object();
+        object.insert("id", Json::str(&self.id));
+        match &self.kind {
+            CheckKind::File(path) => object.insert("file", Json::str(path)),
+            CheckKind::Run(argv) => object.insert(
+                "run",
+                Json::Array(argv.iter().map(|w| Json::str(w)).collect()),
+            ),
+        }
+        object
+    }
+}
+
+impl Workflow {
+    /// Whether any check of `intent.accept` runs a program.
+    pub fn has_run_check(&self) -> bool {
+        self.intent
+            .accept
+            .iter()
+            .any(|check| matches!(check.kind, CheckKind::Run(_)))
+    }
+}
+
+/// The type of a param. Only `string` exists in this release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParamType {
+    String,
+}
+
+/// A param as the file wrote it: a key the file leaves out is `None`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Param {
     pub description: Option<String>,
     pub default: Option<String>,
+    pub required: Option<bool>,
+    pub kind: Option<ParamType>,
 }
 
 /// An agent stage. `outcome` is the optional line saying what the stage should produce. `prompt` is the authored prompt text, from `prompt` or read from `prompt_file`. A stage with
@@ -44,11 +89,18 @@ pub struct Stage {
     pub outcome: Option<String>,
     pub prompt: Option<String>,
     pub prompt_file: Option<String>,
+    /// The files this stage must leave behind, as output name and path, in the order the file declares them.
+    pub outputs: Vec<(String, String)>,
+    /// The ids of the checks that must pass before this stage does, in the order the file lists them.
+    pub done_when: Vec<String>,
+    /// `prompt` parsed for references, when it holds any. The runner renders it with the params of the run.
+    pub template: Option<Template>,
 }
 
 impl Workflow {
-    /// The resolved workflow as JSON. Keys are sorted, nothing in it names a machine path, and the same workflow
-    /// always gives the same bytes whatever order its keys had in the file.
+    /// The resolved workflow as JSON. Keys are sorted, except that the `outputs` of a stage keep the order of the
+    /// file, as the stage prompt lists them. Nothing in it names a machine path, and the same workflow always gives
+    /// the same bytes whatever order its other keys had in the file.
     pub fn to_json(&self) -> Json {
         let mut root = Json::object();
         root.insert("format", Json::str(&self.format));
@@ -57,17 +109,7 @@ impl Workflow {
 
         let mut intent = Json::object();
         intent.insert("outcome", Json::str(&self.intent.outcome));
-        let accept = self
-            .intent
-            .accept
-            .iter()
-            .map(|check| {
-                let mut object = Json::object();
-                object.insert("id", Json::str(&check.id));
-                object.insert("file", Json::str(&check.file));
-                object
-            })
-            .collect();
+        let accept = self.intent.accept.iter().map(Check::to_json).collect();
         intent.insert("accept", Json::Array(accept));
         root.insert("intent", intent);
 
@@ -79,6 +121,12 @@ impl Workflow {
             }
             if let Some(default) = &param.default {
                 object.insert("default", Json::str(default));
+            }
+            if let Some(ParamType::String) = param.kind {
+                object.insert("type", Json::str("string"));
+            }
+            if let Some(required) = param.required {
+                object.insert("required", Json::Bool(required));
             }
             params.insert(name, object);
         }
@@ -99,6 +147,19 @@ impl Workflow {
                 }
                 if let Some(path) = &stage.prompt_file {
                     object.insert("prompt_file", Json::str(path));
+                }
+                if !stage.outputs.is_empty() {
+                    let mut outputs = Json::ordered();
+                    for (name, path) in &stage.outputs {
+                        outputs.insert(name, Json::str(path));
+                    }
+                    object.insert("outputs", outputs);
+                }
+                if !stage.done_when.is_empty() {
+                    object.insert(
+                        "done_when",
+                        Json::Array(stage.done_when.iter().map(|id| Json::str(id)).collect()),
+                    );
                 }
                 object
             })

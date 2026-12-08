@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 use sha2::{Digest, Sha256};
 
 use crate::json::{self, Json};
-use crate::model::Workflow;
+use crate::model::{CheckKind, Workflow};
 use crate::ports::{AgentCatalog, AgentDefinition, AgentTools, Runner};
 
 /// The first bytes of the hashed input. Changes with the layout.
@@ -109,10 +109,16 @@ fn push_frame(out: &mut Vec<u8>, kind: u8, path: &str, content: &[u8]) {
     out.extend_from_slice(content);
 }
 
-/// Whether running the workflow needs the user's confirmation: a project workflow always does, and any workflow does
-/// in a repo that carries tool configuration files. User and shipped workflows need none otherwise.
-pub fn needs_trust(project_workflow: bool, config: &[ConfigFile]) -> bool {
-    project_workflow || !config.is_empty()
+/// Whether running the workflow needs the user's confirmation: a project workflow always does, and so does any
+/// workflow with a `run` check, whatever its scope, because the check starts a program of the repo with the user's
+/// rights. Any workflow does in a repo that carries tool configuration files. Another user or shipped workflow needs
+/// none. A workflow that did not load (`None`) runs nothing and has no check.
+pub fn needs_trust(
+    project_workflow: bool,
+    workflow: Option<&Workflow>,
+    config: &[ConfigFile],
+) -> bool {
+    project_workflow || workflow.is_some_and(Workflow::has_run_check) || !config.is_empty()
 }
 
 /// What the gate makes of the recorded hash and of a `--trust` hash.
@@ -192,7 +198,7 @@ pub fn render_summary(input: &SummaryInput) -> String {
     } else {
         out.push_str("Run checks:\n");
         for command in commands {
-            out.push_str(&format!("  {}\n", plain(&command)));
+            out.push_str(&format!("  {}\n", plain_whole(&command)));
         }
     }
 
@@ -323,10 +329,39 @@ fn agent_ids(workflow: &Workflow) -> Vec<&str> {
     seen
 }
 
-/// The argv of each `run` check, as one line. The first release has no `run` check kind, so there are none; slice 3a
-/// adds them, and the summary then shows each, with a note when its program is a path into the repo.
-fn run_check_commands(_workflow: &Workflow) -> Vec<String> {
-    Vec::new()
+/// The argv of each `run` check, as one line, with a note when its program is a path into the repo. A word that has a
+/// space or a character a shell reads is quoted, so the line shows where each word begins and ends.
+fn run_check_commands(workflow: &Workflow) -> Vec<String> {
+    workflow
+        .intent
+        .accept
+        .iter()
+        .filter_map(|check| match &check.kind {
+            CheckKind::Run(argv) => {
+                let words: Vec<String> = argv.iter().map(|word| quote_word(word)).collect();
+                // A link in the project can point outside it, so the note says what the path is and not where it ends.
+                let note = match argv.first() {
+                    Some(program) if program.starts_with('/') => " (a program named by a path)",
+                    Some(program) if program.contains('/') => " (a program in the project)",
+                    _ => "",
+                };
+                Some(format!("{}: {}{note}", check.id, words.join(" ")))
+            }
+            CheckKind::File(_) => None,
+        })
+        .collect()
+}
+
+fn quote_word(word: &str) -> String {
+    let plain_word = !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_./=:@%+,-".contains(c));
+    if plain_word {
+        word.to_string()
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
+    }
 }
 
 fn definition_line(definition: &AgentDefinition) -> String {
@@ -418,6 +453,12 @@ pub fn plain(text: &str) -> String {
 /// `plain`, with room for a reason that names two files, a field and what to do about them.
 pub fn plain_long(text: &str) -> String {
     plain_up_to(text, MAX_SHOWN_REASON_CHARS)
+}
+
+/// `plain`, with no cut. The confirmation shows a command whole, because the person who confirms must see its tail
+/// too. The loader caps the number and the length of its words, so the line stays small.
+fn plain_whole(text: &str) -> String {
+    plain_up_to(text, usize::MAX)
 }
 
 fn plain_up_to(text: &str, limit: usize) -> String {

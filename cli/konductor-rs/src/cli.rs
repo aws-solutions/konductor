@@ -617,6 +617,14 @@ pub enum FlowAction {
         /// the workflow's default goal is used.
         #[arg(long)]
         goal: Option<String>,
+        /// A param the workflow declares, as `name=value`. Give the flag once
+        /// for each param. A param left out takes its default, and a
+        /// `required` one with no default must be given. A value is at most
+        /// 65536 characters and holds no NUL. One command-line argument is
+        /// limited by the system (about 128 KiB), so a value of that many
+        /// bytes or more needs the canvas.
+        #[arg(long = "param", value_name = "NAME=VALUE")]
+        param: Vec<String>,
         /// The program that runs each stage: `kiro-cli`, `claude` or `fake`
         /// (`fake` is for tests). Without it the one runner harness that
         /// `konductor install` recorded is used (`kiro-cli-v2` and
@@ -660,9 +668,9 @@ pub enum FlowAction {
         fake_script: Option<std::path::PathBuf>,
     },
     /// Show what a workflow will run and record that you trust it, or remove
-    /// that record. A project workflow, and any workflow in a repository
-    /// that has tool configuration files, runs only after this. Exit 77
-    /// when you answer no or there is no terminal.
+    /// that record. A project workflow, any workflow with a `run` check, and
+    /// any workflow in a repository that has tool configuration files, runs
+    /// only after this. Exit 77 when you answer no or there is no terminal.
     Trust {
         /// The workflow name, which is its file name without `.yml`.
         #[arg(required_unless_present = "revoke")]
@@ -1185,17 +1193,40 @@ mod tests {
                     FlowAction::Run {
                         name,
                         goal,
+                        param,
                         harness,
                         fake_script,
                         trust,
                     },
             }) => {
+                assert_eq!(param, Vec::<String>::new());
                 assert_eq!(trust, None);
                 assert_eq!(name, "hello-plan");
                 assert_eq!(goal.as_deref(), Some("Do it."));
                 assert_eq!(harness.as_deref(), Some("fake"));
                 assert_eq!(fake_script, Some(std::path::PathBuf::from("s.json")));
             }
+            other => panic!("expected Flow run, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_flow_run_with_a_param_flag_for_each_param() {
+        let cli = Cli::try_parse_from([
+            "konductor",
+            Commands::FLOW,
+            "run",
+            "hello-plan",
+            "--param",
+            "topic=CHANGELOG",
+            "--param",
+            "notes=a=b",
+        ])
+        .unwrap();
+        match cli.command {
+            Some(Commands::Flow {
+                action: FlowAction::Run { param, .. },
+            }) => assert_eq!(param, ["topic=CHANGELOG", "notes=a=b"]),
             other => panic!("expected Flow run, got {other:?}"),
         }
     }

@@ -20,6 +20,13 @@
 //!   if it has one. Without the key a stage prints two lines, `Working on the <stage> stage.` and `Writing the result
 //!   of the <stage> stage.`. `[]` prints none. The lines come after `wait_for` is read and before the reply, so a
 //!   session that is held has printed none.
+//! - `writes` (optional) is a list of files the session writes, so a test can show a stage that leaves its declared
+//!   outputs behind. Each is `{"path": "DESIGN.md", "content": "text"}` with a path that follows the path rules, relative
+//!   to the project root. The files are written in order after the wait and before the reply, and their folders are
+//!   made. A path with a link on it ends the session as one that could not start. `mtime_secs` (test only) sets the
+//!   file's modification time to that many seconds since the Unix epoch after the write, so a rewrite can look as old
+//!   as the file it replaces. `writes` makes the fake harness write files, so a script is code you run, and it needs
+//!   [`FakeHarness::with_root`].
 //!
 //! A stage with no entry is a session that could not start.
 
@@ -27,11 +34,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use workflow_core::events::ConsoleTaps;
 use workflow_core::json::{self, Json};
 use workflow_core::ports::{Harness, Session, SessionEnd, SessionOutcome};
+use workflow_core::rules::path_problem;
 
 use crate::clock::SimulatedClock;
 use crate::run_store::read_regular;
@@ -48,10 +56,21 @@ pub struct Entry {
     pub wait_for: Option<PathBuf>,
     /// The lines the session prints. `None` is the two lines every stage prints by default.
     pub console: Option<Vec<String>>,
+    pub writes: Vec<FileWrite>,
+}
+
+/// A file that a scripted session writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileWrite {
+    /// Relative to the project root, and it follows the path rules.
+    pub path: String,
+    pub content: String,
+    /// The modification time to set after the write, in seconds since the Unix epoch.
+    pub mtime_secs: Option<u64>,
 }
 
 impl Entry {
-    /// A session that replies `reply`, exits 0 at once, waits for nothing and prints the default lines.
+    /// A session that replies `reply`, exits 0 at once, waits for nothing, prints the default lines and writes no file.
     pub fn new(reply: impl Into<String>) -> Entry {
         Entry {
             reply: reply.into(),
@@ -59,6 +78,7 @@ impl Entry {
             duration_ms: 0,
             wait_for: None,
             console: None,
+            writes: Vec::new(),
         }
     }
 }
@@ -105,7 +125,14 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
     let Json::Object(map) = value else {
         return Err("must be an object".to_string());
     };
-    let known = ["reply", "exit_status", "duration_ms", "wait_for", "console"];
+    let known = [
+        "reply",
+        "exit_status",
+        "duration_ms",
+        "wait_for",
+        "console",
+        "writes",
+    ];
     if let Some(key) = map.keys().find(|k| !known.contains(&k.as_str())) {
         return Err(format!("has an unknown key `{key}`"));
     }
@@ -149,13 +176,98 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
                 .ok_or("has a `console` that is not a list of strings")?,
         ),
     };
+    let writes = match value.get("writes") {
+        None => Vec::new(),
+        Some(list) => parse_writes(list)?,
+    };
     Ok(Entry {
         reply,
         exit_status,
         duration_ms,
         wait_for,
         console,
+        writes,
     })
+}
+
+fn parse_writes(list: &Json) -> Result<Vec<FileWrite>, String> {
+    let items = list.as_array().ok_or("has `writes` that is not a list")?;
+    items
+        .iter()
+        .map(|item| {
+            let Json::Object(map) = item else {
+                return Err("has a `writes` item that is not an object".to_string());
+            };
+            if let Some(key) = map
+                .keys()
+                .find(|k| !["path", "content", "mtime_secs"].contains(&k.as_str()))
+            {
+                return Err(format!("has a `writes` item with an unknown key `{key}`"));
+            }
+            let path = item
+                .get("path")
+                .and_then(Json::as_str)
+                .ok_or("has a `writes` item with no `path`, a string")?;
+            if path_problem(path).is_some() {
+                return Err("has a `writes` path that is not a path inside the project".to_string());
+            }
+            let content = item
+                .get("content")
+                .and_then(Json::as_str)
+                .ok_or("has a `writes` item with no `content`, a string")?;
+            let mtime_secs = match item.get("mtime_secs") {
+                None => None,
+                Some(secs) => Some(secs.as_u64().ok_or(
+                    "has a `writes` item with an `mtime_secs` that is not a whole number",
+                )?),
+            };
+            Ok(FileWrite {
+                path: path.to_string(),
+                content: content.to_string(),
+                mtime_secs,
+            })
+        })
+        .collect()
+}
+
+/// Writes the files of a session under `root`. A link anywhere on a path, a file where a folder should be, and a folder
+/// where a file should be, all fail it.
+fn apply_writes(root: &Path, writes: &[FileWrite]) -> Result<(), String> {
+    for write in writes {
+        let mut current = root.to_path_buf();
+        let parts: Vec<&str> = write.path.split('/').collect();
+        for (index, part) in parts.iter().enumerate() {
+            current.push(part);
+            let last = index + 1 == parts.len();
+            match std::fs::symlink_metadata(&current) {
+                Ok(meta) if meta.file_type().is_symlink() => {
+                    return Err(format!("`{}` has a link on its path", write.path));
+                }
+                Ok(meta) if last && !meta.is_file() => {
+                    return Err(format!("`{}` is not a regular file", write.path));
+                }
+                Ok(meta) if !last && !meta.is_dir() => {
+                    return Err(format!(
+                        "`{}` has a file where a folder should be",
+                        write.path
+                    ));
+                }
+                Ok(_) => {}
+                Err(_) if last => {}
+                Err(_) => std::fs::create_dir(&current).map_err(|e| e.to_string())?,
+            }
+        }
+        std::fs::write(&current, &write.content).map_err(|e| e.to_string())?;
+        if let Some(secs) = write.mtime_secs {
+            let time = UNIX_EPOCH + Duration::from_secs(secs);
+            std::fs::File::options()
+                .write(true)
+                .open(&current)
+                .and_then(|file| file.set_modified(time))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 /// The fake harness. It shares the [`SimulatedClock`] with the runner.
@@ -164,6 +276,7 @@ pub struct FakeHarness {
     script: Script,
     clock: Rc<SimulatedClock>,
     console: Option<ConsoleTaps>,
+    root: Option<PathBuf>,
 }
 
 impl FakeHarness {
@@ -172,12 +285,19 @@ impl FakeHarness {
             script,
             clock,
             console: None,
+            root: None,
         }
     }
 
     /// The harness gives the lines of each session to the tap that `console` makes for the stage.
     pub fn with_console(mut self, console: Option<ConsoleTaps>) -> FakeHarness {
         self.console = console;
+        self
+    }
+
+    /// The project root that a script's `writes` are made under. A session with `writes` and no root could not start.
+    pub fn with_root(mut self, root: impl Into<PathBuf>) -> FakeHarness {
+        self.root = Some(root.into());
         self
     }
 
@@ -231,6 +351,21 @@ impl Harness for FakeHarness {
                 end: SessionEnd::TimedOut,
                 final_message: String::new(),
             };
+        }
+        if !entry.writes.is_empty() {
+            let written = self
+                .root
+                .as_deref()
+                .ok_or_else(|| {
+                    "the script writes files and the harness has no project root".to_string()
+                })
+                .and_then(|root| apply_writes(root, &entry.writes));
+            if written.is_err() {
+                return SessionOutcome {
+                    end: SessionEnd::NotStarted,
+                    final_message: String::new(),
+                };
+            }
         }
         self.clock.advance(entry.duration_ms);
         SessionOutcome {

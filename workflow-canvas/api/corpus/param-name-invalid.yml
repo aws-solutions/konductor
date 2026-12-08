@@ -1,0 +1,11 @@
+format: konductor/1
+name: param-name-invalid
+version: 0.1.0
+intent:
+  outcome: Say hello
+params:
+  Bad-Name:
+    default: x
+stages:
+  - name: write
+    agent: k-developer

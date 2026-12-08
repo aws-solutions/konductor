@@ -1275,9 +1275,178 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('lists a goal with a NUL character among the checks of the body of a run', () => {
+    it('lists a NUL character and a prompt over its cap among the causes of a 422 of a run', () => {
+      const run = spec.paths['/api/run']?.['post']?.responses?.['422'];
+      const text = words(
+        (run as unknown as { description: string }).description,
+      );
+      expect(text).toMatch(
+        /a value with a NUL character, a param the workflow does not declare/,
+      );
+      expect(text).toMatch(/or a rendered stage prompt over 102400 bytes\./);
+    });
+
+    it('says in the schema of a param value that a NUL character is refused', () => {
+      const request = spec.components.schemas['RunRequest'] as unknown as {
+        properties: {
+          params: {
+            additionalProperties: { description: string };
+            properties: { goal: { description: string } };
+          };
+        };
+      };
+      const { params } = request.properties;
+      expect(words(params.additionalProperties.description)).toMatch(
+        /and one over the limit or with a NUL character is too/,
+      );
+      expect(words(params.properties.goal.description)).toMatch(
+        /with no NUL character and not only white space/,
+      );
+    });
+
+    it('says that version 1.17.2 defines the escape and answers INVALID_VALUE for an unknown scope', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.17\.2 adds one refusal of a file that an older engine accepted: a goal `default` longer than 2048 characters, the limit of a goal, is now `INVALID_VALUE`, where an older engine had no limit on it\. It also defines the escape for text that matches the reference pattern/,
+      );
+      expect(description).toMatch(
+        /It is `INVALID_VALUE` at the text, and the message says how to write it as text: put a backslash before the brace/,
+      );
+      expect(description).not.toMatch(
+        /escape for writing such text is still to come/,
+      );
+    });
+
+    it('says in the note of version 1.17.2 that a NUL character in a file prompt or default is invalid', () => {
       expect(words(spec.info.description)).toMatch(
-        /a missing or empty `goal`, a `goal` that holds a NUL character, a key that is not a param name/,
+        /A NUL character in a `prompt`, in the text of a `prompt_file` or in a param `default` is `INVALID_VALUE`/,
+      );
+    });
+
+    it('says in the note of version 1.17.3 that a check that ran and did not pass is deferred', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.3 adds nothing either: .* That check reads `deferred`, and the stage that named it is `blocked` with the reason that says why\. Only a check that passed reads `verified`/,
+      );
+      const run = (
+        spec.components as unknown as {
+          schemas: Record<
+            string,
+            { properties?: Record<string, { description?: string }> }
+          >;
+        }
+      ).schemas.Run;
+      expect(words(run?.properties?.checks?.description ?? '')).toMatch(
+        /A check the server has run and that passed is `verified`, and every other one is `deferred`, a check that failed included/,
+      );
+    });
+
+    it('says in the note of version 1.17.4 what a run check and a done_when may hold', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /A `run` has at most 64 entries, each at most 4096 characters and all together at most 8192\. No entry holds a control character, a NUL character or a line break included\. The first entry, the program, is not empty and has no `\.\.` part/,
+      );
+      expect(description).toMatch(
+        /and one with more than 64 ids is `INVALID_VALUE`/,
+      );
+      expect(description).toMatch(
+        /Version 1\.17\.4 adds limits to what a file may hold in a `run` check and in a `done_when`, and says in words how a check runs\. A file with a `run` of more than 64 entries, or a `done_when` of more than 64 ids, was checked and saved as valid before and is refused now, but no server could run it, so no file that ran is refused/,
+      );
+    });
+
+    it('says how a check passes and how it runs', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /A `file` check passes when its path is a regular file in the project: a link, a folder or a pipe at the path counts as not there/,
+      );
+      expect(description).toMatch(
+        /It runs directly, with no shell, in the project root, with the environment of the server, and it passes when the command exits 0\. Where the system has `timeout` or `gtimeout`, the command runs under it, so the limit holds even if the server is killed\. A check may run for 10 minutes, and all the checks of one run share one hour\. A check that runs past its limit, or that would start after the hour is spent, blocks its stage with `TIMEOUT`/,
+      );
+      expect(description).toMatch(
+        /A `done_when` is given in the view when the file has the key, even when it is empty, and so is `outputs`/,
+      );
+    });
+
+    it('lists the limits of a run check and a done_when in the INVALID_VALUE row and the schemas', () => {
+      const text = words(spec.info.description);
+      const row = text.match(/\| `INVALID_VALUE` +\|[^|]*\|[^|]*\|/)?.[0] ?? '';
+      expect(row).toMatch(
+        /A `run` check is an empty list, has more than 64 entries, an entry over 4096 characters, more than 8192 characters in all, an entry that holds a control character, an empty program, or a program with a `\.\.` part\. A `done_when` names an id that is no check of `intent.accept` or has more than 64 ids/,
+      );
+      const schemas = (
+        spec.components as unknown as {
+          schemas: Record<
+            string,
+            {
+              description?: string;
+              properties?: Record<string, { description?: string }>;
+              oneOf?: Array<{
+                properties?: Record<string, { description?: string }>;
+              }>;
+            }
+          >;
+        }
+      ).schemas;
+      const run = schemas.Check?.oneOf?.[1]?.properties?.run?.description ?? '';
+      expect(words(run)).toMatch(
+        /an entry that holds a control character, a NUL character included, an empty first entry, a first entry with a `\.\.` part, and a list of more than 8192 characters in all/,
+      );
+      expect(words(run)).toMatch(/more than 64 entries/);
+      const doneWhen = schemas.Stage?.properties?.done_when?.description ?? '';
+      expect(words(doneWhen)).toMatch(
+        /A list of more than 64 ids is `INVALID_VALUE`\. The view has this key when the file has it, even when it is empty/,
+      );
+      const outputs = schemas.Stage?.properties?.outputs?.description ?? '';
+      expect(words(outputs)).toMatch(
+        /The view has this key when the file has it, even when it is empty/,
+      );
+      expect(words(schemas.Check?.description ?? '')).toMatch(
+        /A `file` check passes when its path is a regular file in the project, and a link, a folder or a pipe counts as not there\. A `run` check passes when its command exits 0\. It runs with no shell, in the project root, under `timeout` where there is one, for at most 10 minutes, and all the checks of a run share one hour/,
+      );
+    });
+
+    it('keeps the escape out of the NOT_SUPPORTED row and puts it in the INVALID_VALUE row', () => {
+      const text = words(spec.info.description);
+      const row = (code: string) =>
+        text.match(new RegExp(`\\| \`${code}\` +\\|[^|]*\\|[^|]*\\|`))?.[0];
+      const notSupported = row('NOT_SUPPORTED_BY_THIS_BUILD');
+      expect(notSupported).toBeDefined();
+      expect(notSupported).not.toMatch(/escape/);
+      expect(notSupported).not.toMatch(/reference whose first part/);
+      const invalid = row('INVALID_VALUE');
+      expect(invalid).toMatch(/needs the escape/);
+      expect(invalid).toMatch(
+        /A `prompt`, the text of a `prompt_file` or a param `default` holds a NUL character/,
+      );
+    });
+
+    it('states the whole escape rule in the notes and in the TemplateReference schema', () => {
+      const text = words(spec.info.description);
+      expect(text).toMatch(
+        /A run of backslashes directly before a reference-shaped match is the escape: each pair is one backslash of the text, and a backslash left over makes the braces plain text and is dropped\. A backslash anywhere else is plain text\./,
+      );
+      expect(text).toMatch(
+        /a double-quoted YAML string writes each backslash twice\. A param value and a rendered output path are never read again for references\./,
+      );
+      expect(text).toMatch(/At most 20 findings are given for one prompt/);
+      const schema = spec.components.schemas[
+        'TemplateReference'
+      ] as unknown as {
+        description: string;
+      };
+      expect(words(schema.description)).toMatch(
+        /pairs of backslashes are one backslash, and a backslash left over makes the braces plain text/,
+      );
+    });
+
+    it('says that version 1.17.1 refuses a param with a NUL character and a prompt over its cap', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.1 adds nothing, in the same sense as 1\.15\.1: a param value that holds a NUL character is refused with 422 `bad_params`, as a goal is, and so is a run whose rendered stage prompt is over 102400 bytes/,
+      );
+    });
+
+    it('lists a value with a NUL character among the checks of the body of a run', () => {
+      expect(words(spec.info.description)).toMatch(
+        /a missing or empty `goal`, a value that holds a NUL character, a key that is not a param name/,
       );
     });
 
@@ -1298,7 +1467,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.0');
+      expect(info.version).toBe('1.17.4');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1809,7 +1978,7 @@ describe('workflow canvas API contract', () => {
     it('says what a check of each kind means and when its declaration is wrong', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /A `run` check is a command and its arguments as a list of strings, with at least one entry, run directly with no shell in the project root, and it passes when the command exits 0/,
+        /A `run` check is a command and its arguments as a list of strings, with at least one entry\. It runs directly, with no shell, in the project root/,
       );
       expect(description).toMatch(
         /An id that is no check of `intent\.accept` is `INVALID_VALUE` at the entry/,
@@ -1822,14 +1991,21 @@ describe('workflow canvas API contract', () => {
     it('gives a param other than the goal its own, larger limit', () => {
       const description = words(spec.info.description);
       expect(description).toContain(
-        'a `goal` is at most 2048 characters, and every other param of a run is at most 65536 characters (64 KiB)',
+        'a `goal` is at most 2048 characters, and every other param of a run is at most 65536 characters (64 KiB for ASCII text)',
       );
       const run = spec.paths['/api/run']?.['post']?.responses?.['422'];
       const text = words(
         (run as unknown as { description: string }).description,
       );
       expect(text).toMatch(
-        /a `goal` over 2048 characters or another value over 65536, a param the workflow does not declare, or a param it declares as `required`/,
+        /a `goal` over 2048 characters or another value over 65536, a value with a NUL character, a param the workflow does not declare, a param it declares as `required`/,
+      );
+    });
+
+    it('holds the default of the goal to the limit of a goal', () => {
+      const row = JSON.stringify(spec);
+      expect(row).toMatch(
+        /A param's `default` is over 65536 characters, or the goal's `default` is over 2048, the limit of a goal, so that a file whose default goal no run could take is refused where it is written/,
       );
     });
 
@@ -1974,7 +2150,7 @@ describe('workflow canvas API contract', () => {
     it('checks the params and trust after the workflow, and before the active run and the harness', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /after the body, a malformed `name` is 400 `bad_name`, a `name` other than the root is 403 `read_only_workflow`, and then the server reads the saved file, so its remaining order is 404 for the file, then 422 `invalid_workflow`, then the params against the declaration, as 422 `bad_params`: first a param the workflow does not declare, then a param it declares as `required` with neither a value in the call nor a `default`\. After the params come 409 `trust_required`, then 409 `already_running`, then 409 `harness_unavailable`/,
+        /after the body, a malformed `name` is 400 `bad_name`, a `name` other than the root is 403 `read_only_workflow`, and then the server reads the saved file, so its remaining order is 404 for the file, then 422 `invalid_workflow`, then the params against the declaration, as 422 `bad_params`: first a param the workflow does not declare, then a param it declares as `required` with neither a value in the call nor a `default`, then a rendered stage prompt over 102400 bytes\. After the params come 409 `trust_required`, then 409 `already_running`, then 409 `harness_unavailable`/,
       );
       const run = spec.paths['/api/run']?.['post']?.responses?.['409'];
       const text = words(

@@ -15,9 +15,11 @@ import { ApiError } from './api/api';
 import { RunAlreadyActive } from './execution/core';
 import { ROOT_UNCERTAIN_CODE } from './next-ui/next-http';
 import {
+  EventWaits,
   HeldEvents,
   eventsAnswer,
   passed,
+  runStateOf,
   running,
 } from './test-support/held-events';
 import type { NextPorts } from './next-ui/next-http';
@@ -48,7 +50,7 @@ describe('App, the workflow a run is read against', () => {
     const next = fakeNextPorts();
     render(
       <App
-        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        load={settled(loaded(HELLO_DOCUMENT, edits))}
         nextPortsFor={() => next}
       />,
     );
@@ -87,7 +89,7 @@ describe('App, the workflow a run is read against', () => {
     });
     render(
       <App
-        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        load={settled(loaded(HELLO_DOCUMENT, edits))}
         nextPortsFor={() => next}
       />,
     );
@@ -128,7 +130,7 @@ describe('App, the workflow a run is read against', () => {
     });
     render(
       <App
-        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        load={settled(loaded(HELLO_DOCUMENT, edits))}
         nextPortsFor={() => next}
       />,
     );
@@ -562,7 +564,7 @@ describe('App', () => {
       });
     render(
       <App
-        load={settled(loaded(HELLO_DOCUMENT, undefined, acceptingEdits()))}
+        load={settled(loaded(HELLO_DOCUMENT, acceptingEdits()))}
         nextPortsFor={() => next}
       />,
     );
@@ -848,6 +850,54 @@ describe('App', () => {
     expect(screen.queryByRole('tab', { name: 'Design' })).toBeNull();
     const trail = screen.getByRole('navigation', { name: 'Breadcrumbs' });
     expect(within(trail).getByText('Runs')).toBeTruthy();
+  });
+
+  it('ends a past run whose events stay quiet once the read of the run says it passed', async () => {
+    const events = new HeldEvents();
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      listRuns: vi.fn(() =>
+        Promise.resolve([
+          {
+            run_id: '20261024-0412-a7b3c',
+            started_at: '2026-10-24T04:12:05Z',
+            status: 'passed' as const,
+            goal: 'Add a greeting to the README',
+            goal_truncated: false,
+          },
+        ]),
+      ),
+      readRunState: vi.fn(() =>
+        Promise.resolve({
+          ok: true as const,
+          state: runStateOf(
+            { draft: { status: 'passed' }, review: { status: 'passed' } },
+            { status: 'passed', exitCode: 0 },
+          ),
+        }),
+      ),
+    });
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT))}
+        nextPortsFor={() => next}
+        scheduler={new EventWaits()}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Open run / }));
+
+    // Three quiet answers, then the one more read after the run read.
+    for (let i = 0; i < 4; i += 1) {
+      await vi.waitFor(() => expect(events.waiting).toBe(true));
+      await act(async () => events.answer(eventsAnswer([])));
+    }
+
+    expect(next.readRunState).toHaveBeenCalled();
+    expect(screen.getByTestId('node-stage-review').textContent).toContain(
+      'Passed',
+    );
   });
 
   it('comes back to the canvas view it left from', async () => {

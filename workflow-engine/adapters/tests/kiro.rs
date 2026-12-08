@@ -18,13 +18,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use common::TempDir;
+use common::{NoFiles, TempDir};
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
     config_folders, scan_repo_config, FileAgentCatalog, FileRunLock, FileRunStore, FileSource,
     InstalledFiles, KiroEngine, KiroHarness, SimulatedClock, SystemLauncher, TimeoutFlavor,
     NO_TIMEOUT_WARNING,
 };
+use workflow_core::checks::Project;
 use workflow_core::events::{ConsoleTap, ConsoleTaps};
 use workflow_core::limits::{MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, MAX_SESSION_STDERR_BYTES};
 use workflow_core::ports::{
@@ -74,6 +75,7 @@ fn launch(
                 time_limit_ms,
                 keep_output_bytes: MAX_SESSION_OUTPUT_BYTES,
                 keep_head_bytes: 0,
+                merge_errors: false,
             },
             started,
         );
@@ -165,6 +167,7 @@ fn the_launcher_gives_back_the_head_of_standard_output_only_when_asked() {
                 time_limit_ms: 60_000,
                 keep_output_bytes: 12,
                 keep_head_bytes,
+                merge_errors: false,
             },
             &mut |_| Ok(()),
         );
@@ -182,6 +185,7 @@ fn the_launcher_gives_back_the_head_of_standard_output_only_when_asked() {
                     time_limit_ms: 60_000,
                     keep_output_bytes: 12,
                     keep_head_bytes,
+                    merge_errors: false,
                 },
                 &mut |_| Ok(()),
             );
@@ -222,6 +226,7 @@ fn a_program_that_cannot_start_is_not_started_and_nothing_is_recorded() {
             time_limit_ms: 1000,
             keep_output_bytes: 100,
             keep_head_bytes: 0,
+            merge_errors: false,
         },
         &mut |_| {
             called = true;
@@ -1097,6 +1102,7 @@ fn owner_process_for_the_killed_owner_tests() {
                 time_limit_ms: limit,
                 keep_output_bytes: 1000,
                 keep_head_bytes: 0,
+                merge_errors: false,
             },
             &mut |group| {
                 let deadline = group.deadline_ms.map_or(String::new(), |ms| ms.to_string());
@@ -1701,6 +1707,7 @@ fn a_session_does_not_start_when_the_kill_program_is_missing() {
             time_limit_ms: 60_000,
             keep_output_bytes: 100,
             keep_head_bytes: 0,
+            merge_errors: false,
         },
         &mut |_| Ok(()),
     );
@@ -1793,7 +1800,8 @@ fn the_group_is_in_the_state_while_the_session_runs_and_gone_when_it_ends() {
         &mut harness,
         &*clock,
         &mut store,
-        &mut |_| {},
+        &mut Project::files_only(&mut NoFiles),
+        &mut |_, _| {},
     )
     .unwrap();
     let group = watcher
@@ -1879,7 +1887,8 @@ fn the_second_session_never_starts_when_a_tool_configuration_file_changes_betwee
         &mut guarded,
         &*clock,
         &mut store,
-        &mut |_| {},
+        &mut Project::files_only(&mut NoFiles),
+        &mut |_, _| {},
     )
     .unwrap();
     let refused = guarded.refused_stage().map(str::to_string);

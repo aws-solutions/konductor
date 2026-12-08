@@ -123,7 +123,7 @@ describe('the launch code trade', () => {
     const server = hangingFetch();
     const api = createHttpApi(server.fetchFn, 5000);
 
-    const read = api.getRun('t', 'r');
+    const read = api.getWorkflow('t');
     const outcome = expect(read).rejects.toMatchObject({
       status: 0,
       message: 'The server did not answer. Check that it is still running.',

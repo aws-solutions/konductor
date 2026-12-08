@@ -50,8 +50,8 @@ function stateOf(
   return { kind: 'failed', message: startMessageOf(error) };
 }
 
-// The run that `memory` kept, as the page has it after a reload. Its goal is
-// not known here, so it counts as a run that was already going.
+// The run that `memory` kept, as the page has it after a reload. This page
+// load did not start it, so it counts as a run that was already going.
 function recalled(memory: RunMemory | undefined): RunStart {
   const kept = memory?.recall();
   return kept === undefined

@@ -5,6 +5,8 @@ import {
   followedRunId,
   goalIsOfThisRun,
   goalText,
+  joinedGoalSentence,
+  NOTE_GOAL_CHARS,
   sameGoalSource,
   startDisabledReason,
   startNotice,
@@ -80,6 +82,103 @@ describe('goalIsOfThisRun', () => {
 
   it('is true while there is no run', () => {
     expect(goalIsOfThisRun({ kind: 'idle' }, false)).toBe(true);
+  });
+});
+
+describe('joinedGoalSentence', () => {
+  const row = (goal: string, cut = false) => ({
+    run_id: '20261024-0412-a7b3c',
+    started_at: '2026-10-24T04:12:05Z',
+    status: 'running' as const,
+    goal,
+    goal_truncated: cut,
+  });
+
+  it.each([
+    ['no row', undefined, 'its goal is not known here'],
+    ['an empty goal', row(''), 'with no goal'],
+    ['a whole goal', row('Fix the build'), 'with the goal "Fix the build".'],
+    [
+      'a cut goal',
+      row('Fix the', true),
+      'too long to show whole. It starts "Fix the".',
+    ],
+  ])('says what is known for %s', (_, given, said) => {
+    expect(joinedGoalSentence(given)).toContain(said);
+  });
+
+  describe('with the note limit', () => {
+    const LONG = Array.from({ length: 50 }, (_, i) => `step${i}`).join(' ');
+    const quoted = (sentence: string) =>
+      /starts "(.*)"\.$/.exec(sentence)?.[1] ?? '';
+
+    it('shows a short whole goal whole', () => {
+      expect(
+        joinedGoalSentence(row('Fix the build'), NOTE_GOAL_CHARS),
+      ).toContain('with the goal "Fix the build".');
+    });
+
+    it('quotes only the start of a long whole goal, to a word boundary', () => {
+      const said = joinedGoalSentence(row(LONG), NOTE_GOAL_CHARS);
+
+      expect(said).toContain('with a long goal. It starts "step0 step1 ');
+      expect(quoted(said).length).toBeLessThanOrEqual(NOTE_GOAL_CHARS);
+      expect(LONG.startsWith(`${quoted(said)} `)).toBe(true);
+    });
+
+    it('quotes only the start of a goal the server cut, and says it was cut', () => {
+      const said = joinedGoalSentence(row(LONG, true), NOTE_GOAL_CHARS);
+
+      expect(said).toContain('too long to show whole. It starts "step0 ');
+      expect(quoted(said).length).toBeLessThanOrEqual(NOTE_GOAL_CHARS);
+    });
+
+    it('shows a goal of exactly the limit whole', () => {
+      const goal = `${'a'.repeat(100)} ${'b'.repeat(99)}`;
+
+      expect(joinedGoalSentence(row(goal), NOTE_GOAL_CHARS)).toContain(
+        `with the goal "${goal}".`,
+      );
+    });
+
+    it.each([
+      [
+        'a word that crosses the limit',
+        `${'a'.repeat(198)} bbb`,
+        'a'.repeat(198),
+      ],
+      [
+        'a word that ends at the limit',
+        `x ${'a'.repeat(198)} b`,
+        `x ${'a'.repeat(198)}`,
+      ],
+      [
+        'a goal that starts with a space and has no other',
+        ` ${'a'.repeat(250)}`,
+        ` ${'a'.repeat(199)}`,
+      ],
+      [
+        'spaces on both sides of the limit',
+        `${'a'.repeat(199)}  b`,
+        'a'.repeat(199),
+      ],
+      ['no word boundary at all', 'a'.repeat(250), 'a'.repeat(200)],
+      [
+        'characters outside the basic plane',
+        '🙂'.repeat(250),
+        '🙂'.repeat(200),
+      ],
+    ])('cuts %s', (_, goal, start) => {
+      expect(quoted(joinedGoalSentence(row(goal), NOTE_GOAL_CHARS))).toBe(
+        start,
+      );
+    });
+
+    it('gives a long goal whole without the limit, as the Goal panel does', () => {
+      expect(joinedGoalSentence(row(LONG))).toContain(
+        `with the goal "${LONG}".`,
+      );
+    });
   });
 });
 
