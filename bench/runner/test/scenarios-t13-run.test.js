@@ -51,7 +51,7 @@ test('the paid path runs the stub in an isolated HOME, writes the stream and cou
     // D-369: a reserve row at 15 before the call, a settle row after it; column 3 sums to the counted 15.
     assert.strictEqual(ledger.length, 2);
     assert.match(ledger[0], /^x\.author gpt-5\.6-luna 15 reserve /);
-    assert.match(ledger[1], /^x\.author gpt-5\.6-luna 0 settle counted=15 real=4\.200 rc=0 /);
+    assert.match(ledger[1], /^x\.author gpt-5\.6-luna 0 real=4\.200 rc=0 counted=15 settle /);
     assert.match(r.stderr, /spent 15 of 300/);
     // The stub ran with the prompt text as its last argument, in a HOME that is not the real one.
     const homes = fs.readdirSync(s.root).filter((n) => n.startsWith('t13-home.'));
@@ -71,7 +71,7 @@ test('a call that reports no cost settles at its 15 reserve, and the reserve row
     run(s, 'gpt-5.6-luna');
     const rows = fs.readFileSync(path.join(s.auth, 'ledger.tsv'), 'utf8').trim().split('\n');
     assert.match(rows[0], / reserve /);
-    assert.match(rows[1], /settle counted=15 real=0\.000 rc=137/);
+    assert.match(rows[1], /real=0\.000 rc=137 counted=15 settle/);
   } finally {
     fs.rmSync(s.root, { recursive: true, force: true });
   }
@@ -85,7 +85,7 @@ echo '${JSON.stringify({ type: 'metadata', data: { sessionId: 's1', meteringUsag
 echo '${JSON.stringify({ type: 'runFinished', data: { status: 'success', finalText: 'done' } })}'
 `);
     assert.strictEqual(run(s, 'deepseek-3.2').status, 0);
-    assert.match(fs.readFileSync(path.join(s.auth, 'ledger.tsv'), 'utf8'), /deepseek-3\.2 7\.5 settle counted=22\.500 real=22\.500/);
+    assert.match(fs.readFileSync(path.join(s.auth, 'ledger.tsv'), 'utf8'), /deepseek-3\.2 7\.5 real=22\.500 rc=0 counted=22\.500 settle/);
     fs.appendFileSync(path.join(s.auth, 'ledger.tsv'), 'y.author glm-5 265 real=3.000 rc=0 2026-11-24T00:00:00Z\n');
     fs.rmSync(path.join(s.auth, 'work', 'x.author.out'));
     const r = run(s, 'gpt-5.6-luna');

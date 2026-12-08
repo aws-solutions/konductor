@@ -142,6 +142,11 @@ call() {
   h=$(mktemp -d "$WORK/home.XXXXXX")
   BENCH_REPO=$PIN_REPO node "$HERE/../standard-recheck/rc-home.js" make "$h" || { say "cannot make an isolated HOME for $name"; return 3; }
   kiro_pinned "$KIRO" "$KIRO_SHA"
+  # D-369: the call's worst case is held in the ledger before it starts, under a lock (a second job on this ledger cannot take the
+  # same room); the settle row after it replaces the hold. A call killed in between keeps its hold counted.
+  held=$(ledger_reserve "$LEDGER" "$name" "$model" "$worst" "$CAP" 2>&1) || {
+    BENCH_REPO=$PIN_REPO node "$HERE/../standard-recheck/rc-home.js" clean "$h"
+    say "REFUSED $name: $held"; return "$CAP_PARTIAL_EXIT"; }
   say "start $name $kind $model: $*"
   (cd "$w/work" && HOME=$h TMPDIR=$h timeout 2400 nice -n 19 "$KIRO" chat --no-interactive --trust-all-tools --model "$model" \
     --output-format stream-json "$prompt" < /dev/null > "$w/call.out" 2> "$w/call.err") || rc=$?
@@ -151,7 +156,7 @@ call() {
   # with no metering line reads 0, and no real model call is free) counts its reserve.
   if [ "$SETTLE" = 1 ]; then counted=$(awk -v r="$real" -v w="$worst" 'BEGIN { if (r == "NaN" || r + 0 <= 0) print w; else print r + 0 }')
   else counted=$(awk -v r="$real" -v m="$COUNT_MIN" 'BEGIN { if (r == "NaN" || r + 0 < m) print m; else print r + 0 }'); fi
-  echo "$name $model $counted real=$real rc=$rc worst=$worst $(date -u +%FT%TZ)" >> "$LEDGER"
+  ledger_settle "$LEDGER" "$name" "$model" "$counted" "$worst" "real=$real rc=$rc worst=$worst"
   if prep result "$kind" "$w/call.out" "$w/work" "$out"; then say "ok $name: counted $counted (real $real)"
   else say "NORESULT $name (exit $rc, see $w/call.err); the job stops, no retry"; return 3; fi
 }

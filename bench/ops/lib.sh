@@ -115,13 +115,14 @@ ledger_reserve() {
 }
 
 # ledger_settle FILE ID MODEL COUNTED WORST [NOTE...]: the settle-after half: appends the row that replaces the reserve, counted at
-# COUNTED minus WORST in column 3 (so the sum comes to COUNTED), with COUNTED and NOTE in the later columns. Rows are only appended.
+# COUNTED minus WORST in column 3 (so the sum comes to COUNTED), NOTE from column 4 on (a reader that looks for "real=X" in
+# column 4 still finds it), then counted=COUNTED and the word settle. Rows are only appended.
 ledger_settle() {
   ls_file=$1 ls_id=$2 ls_model=$3 ls_counted=$4 ls_worst=$5
   shift 5
   (
     flock -x 9
-    printf '%s %s %s settle counted=%s %s %s\n' "$ls_id" "$ls_model" "$(awk -v c="$ls_counted" -v w="$ls_worst" 'BEGIN { printf "%g", c - w }')" "$ls_counted" "$*" "$(date -u +%FT%TZ)" >> "$ls_file"
+    printf '%s %s %s %s counted=%s settle %s\n' "$ls_id" "$ls_model" "$(awk -v c="$ls_counted" -v w="$ls_worst" 'BEGIN { printf "%g", c - w }')" "$*" "$ls_counted" "$(date -u +%FT%TZ)" >> "$ls_file"
   ) 9>> "$ls_file"
 }
 

@@ -195,7 +195,7 @@ P="$T/fr/plan/R5"
 
 # case 8
 : > "$T/calls"; STUB_NOJSON=1 run j D-132 --go; rc=$?
-[ "$rc" = 1 ] && [ "$(calls)" = 1 ] && [ "$(wc -l < "$T/j/ledger")" = 1 ] && grep -q 'NORESULT M1' "$T/log" && ok "no result: counted, the job stops, no retry" || { bad "noresult: rc $rc"; tail -2 "$T/log"; }
+[ "$rc" = 1 ] && [ "$(calls)" = 1 ] && [ "$(wc -l < "$T/j/ledger")" = 2 ] && [ "$(counted "$T/j/ledger")" = 15 ] && grep -q 'NORESULT M1' "$T/log" && ok "no result: counted (a reserve row and its settle row), the job stops, no retry" || { bad "noresult: rc $rc"; tail -2 "$T/log"; }
 
 # case 9
 printf 'cap X 30\nX A1 map claude-sonnet-5.5 - t8-heldout-rollback-decision\n' > "$T/jobs-claude.txt"
@@ -278,7 +278,7 @@ printf 'cap Z 100\nmeasured Z\nZ C1 recheck glm-5 - cx-carddemo-port\nZ C2 reche
   && ok "cap 100 refuses the glm-5 recheck (worst 111) before it starts" || { bad "measured refuse: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
 sed -i 's/^cap Z 100$/cap Z 130/' "$T/jobs-m.txt"
 : > "$T/calls"; JOBS="$T/jobs-m.txt" run mh Z --go; rc=$?
-[ "$(calls)" = 2 ] && [ "$rc" = 0 ] && grep -q '^C1 glm-5 15 .* worst=111 ' "$T/mh/ledger" && grep -q '^C2 deepseek-3.2 15 .* worst=16 ' "$T/mh/ledger" \
+[ "$(calls)" = 2 ] && [ "$rc" = 0 ] && grep -q '^C1 glm-5 111 reserve ' "$T/mh/ledger" && grep -q '^C1 glm-5 -96 .* worst=111 counted=15 settle ' "$T/mh/ledger" && grep -q '^C2 deepseek-3.2 -1 .* worst=16 counted=15 settle ' "$T/mh/ledger" && [ "$(counted "$T/mh/ledger")" = 30 ] \
   && ok "cap 130: both run, worst=111 and worst=16 in the ledger" || { bad "measured go: rc $rc, calls $(calls), ledger $(cat "$T/mh/ledger" 2>/dev/null)"; tail -3 "$T/log"; }
 
 # case 16: a load blip waits, it does not stop (P3 stopped at once on 2026-12-02 21:50: "STOP: the load is 4 or more; nothing started").
@@ -301,7 +301,7 @@ echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"
 # case 18: the D-81 W1 state: counted in the ledger, call.out and the work folder on disk, no result. A rerun keeps the result without a call.
 rm -rf "$T/nw/results/W1" "$T/nw/results/R1.json"; sed -i '/^R1 /d' "$T/nw/ledger"; : > "$T/calls"
 STUB_NESTED=1 STUB_CREDITS=22 run nw D-159 --go; rc=$?
-[ "$rc" = 0 ] && [ "$(calls)" = 1 ] && grep -q 'kept the result of the earlier W1' "$T/log" && [ -f "$T/nw/results/W1/rewrite.json" ] && [ "$(grep -c '^W1 ' "$T/nw/ledger")" = 1 ] \
+[ "$rc" = 0 ] && [ "$(calls)" = 1 ] && grep -q 'kept the result of the earlier W1' "$T/log" && [ -f "$T/nw/results/W1/rewrite.json" ] && [ "$(grep -c '^W1 ' "$T/nw/ledger")" = 2 ] \
   && ok "an earlier counted call with its output on disk is kept without a new call (W1 counted once)" || { bad "salvage: rc $rc, calls $(calls), ledger $(cat "$T/nw/ledger")"; tail -3 "$T/log"; }
 
 # case 19: D-115's shape: the writer left its result but kiro-cli exited 124, then the next call is refused at the cap
@@ -320,7 +320,7 @@ printf 'cap S 40\nmeasured S\nsettle S\nS C1 recheck deepseek-3.2 - t9-browser-t
 [ "$rc" = 4 ] && [ "$(calls)" = 2 ] && [ "$(counted "$T/sg/ledger")" = 6 ] && grep -q 'REFUSED C3: spent 6 of the 40 cap leaves no room for its worst case 111' "$T/log" \
   && ok "settle go: two calls settle at 3 each (no 15 floor), the 111 reserve is refused" || { bad "settle go: rc $rc, calls $(calls), ledger $(cat "$T/sg/ledger" 2>/dev/null)"; tail -4 "$T/log"; }
 : > "$T/calls"; STUB_CREDITS=NaN JOBS="$T/jobs-s.txt" run sn S --go; rc=$?
-awk '$1 == "C1" && $3 == 16' "$T/sn/ledger" | grep -q . && ok "settle go: a call with no cost reading settles at its reserve" || { bad "settle unknown: $(cat "$T/sn/ledger" 2>/dev/null)"; }
+grep -q '^C1 .* counted=16 settle ' "$T/sn/ledger" && [ "$(counted "$T/sn/ledger")" = 32 ] && ok "settle go: a call with no cost reading settles at its reserve" || { bad "settle unknown: $(cat "$T/sn/ledger" 2>/dev/null)"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"
