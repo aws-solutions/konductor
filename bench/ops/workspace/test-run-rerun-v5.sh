@@ -238,7 +238,7 @@ efresh() {
   # A finished run luna never judged (a study that stopped at its cap): Ergo leaves it out, so no seeding misses luna's cache.
   mkdir -p "$E/study/b3/t3/vanilla/r1"; : > "$E/study/b3/t3/vanilla/r1.done"
 }
-erun() { STUDY=$E/study R=$E/R BENCH_JS=$E/bench.js KBIN=${KBIN_T:-$E/kiro} KBIN_PIN=$EKSHA SEED_JS=$E/seed.js ERGO_CAP=${CAP_T:-} CALLS=$ECALLS FAKE_CREDITS=${FAKE_T:-2} FAKE_ROWS=${ROWS_T:-1} FAKE_FAIL=${FAIL_T:-} FAKE_LUNA_LIVE=${LUNA_LIVE_T:-} bash "$SUT" ergo "$@" > "$T/out" 2>&1; }
+erun() { STUDY=$E/study R=${R_T:-$E/R} RP=${RP_T:-} BENCH_JS=$E/bench.js KBIN=${KBIN_T:-$E/kiro} KBIN_PIN=$EKSHA SEED_JS=$E/seed.js ERGO_CAP=${CAP_T:-} CALLS=$ECALLS FAKE_CREDITS=${FAKE_T:-2} FAKE_ROWS=${ROWS_T:-1} FAKE_FAIL=${FAIL_T:-} FAKE_LUNA_LIVE=${LUNA_LIVE_T:-} bash "$SUT" ergo "$@" > "$T/out" 2>&1; }
 ecalls() { grep -c "^$1 " "$ECALLS"; }
 # 14a. --plan: 3 runs, expected 9.6 credits (3.2 a run), high 17.7, low 2.82; no cap and no wrong sha; writes nothing
 efresh; erun --plan || fail "ergo plan exit"
@@ -297,6 +297,20 @@ fresh; CAP_T=500 run standard --foreground
 grep -q 'STOP: cap' "$T/out" && n1=$(grep -c '^judge .*plan=false' "$CALLS") && [ "$n1" -lt 4 ] || fail "judge cap did not stop"
 : > "$CALLS"; JUDGE_CAP_T=20 run judge --foreground || fail "judge resume exit"
 [ "$(cruns)" = 0 ] && [ $((n1 + $(grep -c '^judge .*plan=false' "$CALLS"))) = 4 ] || fail "judge resume repeated or skipped a run"
+ok
+# 14i. frozen judge inputs: with the study's arm/plan.json naming the frozen bench commit, Ergo mode refuses (and --plan says so) when a judge
+#      input changed in the checkout since that commit, and goes on when only ledger code changed
+G=$E/gr; rm -rf "$G"; mkdir -p "$G/bench/suites" "$G/bench/judge"; echo '{"extraTasks":["tasks-a"]}' > "$G/bench/suites/pack.json"; echo a > "$G/bench/judge/system-prompt.js"
+git -C "$G" init -q -b main; git -C "$G" add -A; git -C "$G" -c user.name=t -c user.email=t@t commit -q -m pin
+mkdir -p "$E/arm"; echo "{\"benchSha\":\"$(git -C "$G" rev-parse HEAD)\"}" > "$E/arm/plan.json"
+echo b > "$G/bench/judge/run.js"; git -C "$G" add -A; git -C "$G" -c user.name=t -c user.email=t@t commit -q -m ledger
+efresh; CAP_T=100 R_T=$G RP_T=$HERE/../prompt-fixes/rerun-plan.js erun --foreground || fail "ergo frozen: unchanged inputs refused: $(tail -2 "$T/out")"
+[ "$(ecalls judge)" = 3 ] || fail "ergo frozen: unchanged inputs made $(ecalls judge) calls"
+echo b > "$G/bench/judge/system-prompt.js"; git -C "$G" add -A; git -C "$G" -c user.name=t -c user.email=t@t commit -q -m prompt
+efresh; CAP_T=100 R_T=$G RP_T=$HERE/../prompt-fixes/rerun-plan.js erun --foreground
+grep -q 'bench/judge/system-prompt.js changed since the frozen commit' "$T/out" && [ ! -s "$ECALLS" ] || fail "ergo frozen: a changed judge input did not stop it"
+CAP_T=100 R_T=$G RP_T=$HERE/../prompt-fixes/rerun-plan.js erun --plan; grep -q 'system-prompt.js changed since the frozen commit' "$T/out" || fail "ergo frozen: --plan did not say so"
+rm -f "$E/arm/plan.json"; efresh; CAP_T=100 R_T=$G RP_T=$HERE/../prompt-fixes/rerun-plan.js erun --foreground; [ "$(ecalls judge)" = 3 ] || fail "ergo: a study with no arm/plan.json should skip the check"
 ok
 # 13. no temp file is left behind (the gates made in subshells included)
 [ -z "$(ls -A "$T/tmp")" ] || fail "temp files left: $(ls "$T/tmp" | head -3)"

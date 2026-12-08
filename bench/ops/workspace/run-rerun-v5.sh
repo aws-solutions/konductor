@@ -103,6 +103,14 @@ ergo_main() {
     echo "settle $1 $real" >> "$SPEND"
     echo "$real"
   }
+  # frozen_why: when the study has an arm/plan.json, why this checkout's judge inputs are not the ones the study froze (rerun-plan.js judge-head); else nothing.
+  frozen_why() {
+    local plan pin
+    plan=$(dirname "${STUDY%/}")/arm/plan.json
+    [ -s "$plan" ] || return 0
+    pin=$(node -p "require('$plan').benchSha")
+    node "${RP:-$R/bench/ops/prompt-fixes/rerun-plan.js}" judge-head "$R" "$pin" || true
+  }
   kbin_why() { { [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; } || echo "$KBIN is not the pinned kiro-cli 3.7.0 (sha256 ${KBIN_PIN:0:12})"; }
 
   n=$(study_runs | wc -l)
@@ -116,6 +124,7 @@ ergo_main() {
     [ -z "$ERGO_CAP" ] || echo "the cap covers about $(node -p "Math.floor($ERGO_CAP / $CALL_EXP)") runs at the expected price and $(node -p "Math.floor($ERGO_CAP / $CALL_HIGH)") at the high price, of $left_n to judge (at most $(node -p "Math.floor($ERGO_CAP / $RESERVE)") if every run cost its reserve)"
     [ -n "$ERGO_CAP" ] || echo "no Ergo cap approved: set ERGO_CAP (credits)"
     why=$(kbin_why); [ -z "$why" ] || echo "$why"
+    why=$(frozen_why); [ -z "$why" ] || echo "$why"
     exit 0
   fi
 
@@ -130,6 +139,7 @@ ergo_main() {
 
   [ -n "$ERGO_CAP" ] || stop "no Ergo cap approved: set ERGO_CAP (credits); nothing started"
   why=$(kbin_why); [ -z "$why" ] || stop "$why; nothing started"
+  why=$(frozen_why); [ -z "$why" ] || stop "$why; nothing started"
   mkdir -p "$OUT/judged" "$OUT/work"
   exec 9> "$OUT/lock"; flock -n 9 || stop "another Ergo rejudge of this study is running ($OUT/lock)"
   EXTRA=$(extra_tasks)
