@@ -118,7 +118,8 @@ function stageOf(cfg) {
     workJson: (name, fallback = null) => (fs.existsSync(s.work(name)) ? readJson(s.work(name)) : fallback),
     logCall(id, step, model, r) {
       const row = o.logRow ? o.logRow(id, step, model, r) : `| ${id} | ${step} | ${model} | ${r.credits.toFixed(2)} | ${r.note || ''} |`;
-      fs.appendFileSync(path.join(cfg.dir, 'AUTHORING-LOG.md'), `${row}\n`);
+      // STAGE_LOG: a log file outside the batch, for a test run that must not touch the batch's own log (D-255).
+      fs.appendFileSync(process.env.STAGE_LOG || path.join(cfg.dir, 'AUTHORING-LOG.md'), `${row}\n`);
     },
     call(model, cwd, prompt, name) {
       fs.writeFileSync(s.work(`${name}.prompt.txt`), prompt);

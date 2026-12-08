@@ -46,7 +46,8 @@ const usage = () => die(64, 'usage: node run-t13-author-test.js --plan | --cap N
 const briefIds = () => fs.readdirSync(path.join(T13, 'briefs')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
 const briefOf = (id) => JSON.parse(fs.readFileSync(path.join(T13, 'briefs', `${id}.json`), 'utf8'));
 const render = (id) => spawnSync(process.execPath, [PROMPT, '--config', CONFIG, id], { encoding: 'utf8' });
-const stage = (cmd, id) => spawnSync(process.execPath, [STAGE, '--config', CONFIG, cmd, id], { encoding: 'utf8', env: { ...env, T13_AUTH: AUTH } });
+// STAGE_LOG keeps the call log in the auth dir, so the batch's own AUTHORING-LOG.md is not touched.
+const stage = (cmd, id) => spawnSync(process.execPath, [STAGE, '--config', CONFIG, cmd, id], { encoding: 'utf8', env: { ...env, T13_AUTH: AUTH, STAGE_LOG: path.join(AUTH, 'AUTHORING-LOG.md') } });
 
 function checks() {
   if (env.T13_CHECKS === '0') return [];

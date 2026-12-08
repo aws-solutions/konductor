@@ -65,7 +65,10 @@ test('with a stub run script it runs author, map and review in order in its own 
   const stub = path.join(r.dir, 'stub-run.sh');
   // The stub stands for t13/run.sh: it logs "model outprefix" and writes a stream with no tool call and 1 credit.
   fs.writeFileSync(stub, `#!/bin/sh\necho "$1 $(basename "$4")" >> ${log}\nprintf '%s\\n' '{"type":"metadata","data":{"meteringUsage":[{"unit":"credit","value":1}]}}' '{"type":"runFinished","data":{"status":"success","finalText":"{}"}}' > "$4.out"\n`, { mode: 0o755 });
+  const batchLog = fs.readFileSync(path.join(T13, 'AUTHORING-LOG.md'), 'utf8');
   const p = r.run(['--cap', '270', '--only', 't13-log-batch-slowdown'], { T13_RUN: stub, T13_CHECKS: '0' });
+  assert.equal(fs.readFileSync(path.join(T13, 'AUTHORING-LOG.md'), 'utf8'), batchLog, 'the batch log is not touched');
+  assert.match(fs.readFileSync(path.join(r.dir, 'auth', 'AUTHORING-LOG.md'), 'utf8'), /t13-log-batch-slowdown \| author/);
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : [];
   assert.deepEqual(calls.slice(0, 1), ['gpt-5.6-luna t13-log-batch-slowdown.author'], p.out);
   assert.ok(fs.existsSync(path.join(r.dir, 'auth', 'run.sh')));
