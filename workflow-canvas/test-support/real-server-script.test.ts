@@ -25,24 +25,30 @@ afterEach(() => {
 });
 
 /** A konductor that trusts at once and, for `flow view`, prints `address` and waits. */
-function fakeKonductor(address: string): { bin: string; pidFile: string } {
+function fakeKonductor(address: string): {
+  bin: string;
+  pidFile: string;
+  callsFile: string;
+} {
   const folder = mkdtempSync(join(tmpdir(), 'wc-real-server-sh-'));
   folders.push(folder);
   const bin = join(folder, 'konductor');
   const pidFile = join(folder, 'pid');
+  const callsFile = join(folder, 'calls');
   writeFileSync(
     bin,
     [
       '#!/bin/sh',
+      `echo "$(command -v kiro-cli) $PWD $*" >> ${JSON.stringify(callsFile)}`,
       'if [ "$2" = trust ]; then exit 0; fi',
-      `echo ${JSON.stringify(address)}`,
       `echo $$ > ${JSON.stringify(pidFile)}`,
+      `echo ${JSON.stringify(address)}`,
       'exec sleep 30',
       '',
     ].join('\n'),
     { mode: 0o755 },
   );
-  return { bin, pidFile };
+  return { bin, pidFile, callsFile };
 }
 
 function runSetup(bin: string) {
@@ -55,11 +61,11 @@ function runSetup(bin: string) {
         `bin=${JSON.stringify(bin)}`,
         `here=${JSON.stringify(HERE)}`,
         '. "$here/scripts/real-server.sh"',
+        'echo "work=$work"',
         'make_project',
         'start_server',
         'echo "origin=$origin"',
         'echo "code=$code"',
-        'echo "work=$work"',
         'ls -A "$work/project" "$work/project/.konductor/workflows" "$work/project/.kiro/agents"',
       ].join('\n'),
     ],
@@ -78,7 +84,7 @@ function alive(pid: number): boolean {
 
 describe('scripts/real-server.sh', () => {
   it('makes the project, reads the launch address, and cleans up on exit', () => {
-    const { bin, pidFile } = fakeKonductor(
+    const { bin, pidFile, callsFile } = fakeKonductor(
       'http://127.0.0.1:4999/#fake-launch-code',
     );
     const result = runSetup(bin);
@@ -99,13 +105,23 @@ describe('scripts/real-server.sh', () => {
     expect(work).not.toBe('');
     expect(existsSync(work)).toBe(false);
     expect(alive(Number(readFileSync(pidFile, 'utf8')))).toBe(false);
+    const project = `${work}/project`;
+    const kiroCli = `${work}/fake-bin/kiro-cli`;
+    expect(readFileSync(callsFile, 'utf8')).toBe(
+      `${kiroCli} ${project} flow trust hello --yes\n` +
+        `${kiroCli} ${project} flow view hello --harness kiro-cli\n`,
+    );
   }, 30_000);
 
-  it('stops with a reason when flow view prints no launch address', () => {
-    const { bin } = fakeKonductor('listening');
+  it('stops with a reason when flow view prints no launch address, and cleans up', () => {
+    const { bin, pidFile } = fakeKonductor('listening');
     const result = runSetup(bin);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('flow view printed no launch address');
+    const work = /^work=(.+)$/m.exec(result.stdout)?.[1] ?? '';
+    expect(work).not.toBe('');
+    expect(existsSync(work)).toBe(false);
+    expect(alive(Number(readFileSync(pidFile, 'utf8')))).toBe(false);
   }, 30_000);
 });

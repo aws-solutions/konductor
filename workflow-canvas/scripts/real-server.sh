@@ -8,7 +8,7 @@
 #
 # Source it with `bin`, the konductor binary, and `here`, the workflow-canvas folder, set. It sets `work`, and
 # `start_server` sets `server`, `origin` and `code`. On exit the server is stopped and the folder removed.
-# The caller sets `bin` and `here` and reads `origin` and `code`, which shellcheck cannot see from this file.
+# On its own, shellcheck cannot see that the caller sets `bin` and `here` and reads `origin` and `code`.
 # shellcheck disable=SC2154,SC2034
 
 work=$(mktemp -d)

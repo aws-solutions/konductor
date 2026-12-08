@@ -14,7 +14,7 @@ set -euo pipefail
 bin=$(realpath "${1:?usage: scripts/e2e-real.sh <path to the konductor binary> [playwright arguments]}")
 shift
 here=$(cd "$(dirname "$0")/.." && pwd)
-# shellcheck source=scripts/real-server.sh
+# shellcheck source=SCRIPTDIR/real-server.sh
 . "$here/scripts/real-server.sh"
 
 cd "$here"
