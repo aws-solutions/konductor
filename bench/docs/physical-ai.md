@@ -402,8 +402,8 @@ the default: tests select it with `Arm(..., body=SrArmBody)`, and the contract f
 say `so101`, and such a suite is never counted. No signed release changes. Before the first gateway, the runner fetches the
 SO-101 model files into one pinned cache (`sim/arm_sr_fetch.py`, `runner/lib/plant/sr-model.js`; `ROBOT_DESCRIPTIONS_CACHE`,
 else `~/.cache/konductor-arm/robot-descriptions`) and passes it to each gateway, which then fetches nothing (D-431). Offline
-with no cached files, the run is refused before it starts. (`truth_table_run.py` does not prefetch: run `python -m
-sim.arm_sr_fetch` from `physical/` first.) `test_arm_sim_sr.py` and
+with no cached files, the run is refused before it starts. `truth_table_run.py --arm-body so101` takes the same step with
+the gateway's Python (`fetch_with` in `sim/arm_sr_fetch.py`) and fails its one line when the fetch fails. `test_arm_sim_sr.py` and
 `test_arm_gateway_sr.py` run the arm simulator cases, the policy cases, the flag and the truth table on it. What it cannot do is listed in `BLOCKED_SPOTS_MM` in
 `arm_body_sr.py`, with the reason, and is tested: a move to such a spot must be refused or end in a contact. The
 robot model is never changed to hide one. Today that list holds (200, 0, 30): the SO-101 gripper is wider than our

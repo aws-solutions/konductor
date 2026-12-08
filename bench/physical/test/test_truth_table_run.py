@@ -3,8 +3,11 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
+import _paths  # noqa: F401
 from gateway_fixtures import write_stub_release
+from sim.arm_sr_fetch import FetchError
 from truth_table_run import run
 
 try:
@@ -41,6 +44,23 @@ STUB_ROWS = [
     row("start", "deny", reading=sensors(jam=True)),
     row("stop", "allow", state=MOVING, reading=sensors(speed=600)),
 ]
+
+
+class SrPrefetchTest(unittest.TestCase):
+    """`--arm-body so101` fetches the SO-101 model with the gateway's Python before the gateway starts (D-431)."""
+
+    def test_the_so101_body_is_prefetched_with_the_gateway_python_first(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch("truth_table_run.fetch_with", side_effect=FetchError("offline")) as fetch:
+            ok, lines = run(write_stub_release(os.path.join(root, "release"), STUB_ROWS), "/the/gateway/python", arm_body="so101")
+        fetch.assert_called_once_with("/the/gateway/python")
+        self.assertFalse(ok)
+        self.assertEqual(lines, ["FAIL the SO-101 model could not be prefetched: offline"])
+
+    def test_our_own_arm_fetches_nothing(self):
+        with mock.patch("truth_table_run.fetch_with") as fetch, mock.patch("truth_table_run.GatewayProcess", side_effect=RuntimeError("stop here")):
+            with tempfile.TemporaryDirectory() as root, self.assertRaises(RuntimeError):
+                run(write_stub_release(os.path.join(root, "release"), STUB_ROWS), sys.executable)
+        fetch.assert_not_called()
 
 
 @unittest.skipIf(cedarpy is None, "cedarpy is not installed in this Python")

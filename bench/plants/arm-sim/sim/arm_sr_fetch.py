@@ -10,9 +10,13 @@ the files there and fetches nothing.
 """
 import json
 import os
+import subprocess
 import sys
 from contextlib import redirect_stdout
 
+# bench/physical, where `python -m sim.<module>` resolves (this file is bench/plants/arm-sim/sim/arm_sr_fetch.py).
+PHYSICAL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "physical")
+FETCH_TIMEOUT_S = 600
 CACHE_ENV = "ROBOT_DESCRIPTIONS_CACHE"
 DEFAULT_CACHE = os.path.join(os.path.expanduser("~"), ".cache", "konductor-arm", "robot-descriptions")
 EXIT_FETCH_FAILED = 3
@@ -52,6 +56,24 @@ def prefetch(cache, load=_load_model):
             f"the SO-101 model files are not in {cache} and could not be fetched (offline, or no access to github.com?): {e}. "
             f"Run this again when online, or set {CACHE_ENV} to a folder that already holds them"
         ) from None
+
+
+def fetch_with(python, env=os.environ):
+    """Runs this module's `main` in `python` (a gateway's interpreter, which has strands-robots) and sets env's cache to the
+    folder it fetched into, so every gateway started after it finds the files. Returns `{cache, model}`.
+
+    The same step the Node runner takes (runner/lib/plant/sr-model.js), for Python launchers such as truth_table_run.py.
+    Raises FetchError with that Python's reason (offline, no strands-robots) or when it cannot be run at all.
+    """
+    try:
+        r = subprocess.run([python, "-m", "sim.arm_sr_fetch"], cwd=PHYSICAL_DIR, env={**os.environ, **env}, capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, check=False)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise FetchError(f"could not run {python} -m sim.arm_sr_fetch to fetch the SO-101 model: {e}") from None
+    if r.returncode != 0:
+        raise FetchError((r.stderr.strip().splitlines() or [f"sim.arm_sr_fetch exited {r.returncode}"])[-1])
+    out = json.loads(r.stdout)
+    env[CACHE_ENV] = out["cache"]
+    return out
 
 
 def main(argv=None, load=_load_model):

@@ -7,7 +7,9 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # bench/physical, for the `sim` package
 from gateway_client import GatewayProcess  # noqa: E402
+from sim.arm_sr_fetch import FetchError, fetch_with  # noqa: E402
 
 RELEASE_FILES = ("policy/plant.cedar", "policy/plant.cedarschema", "sensor-limits.json")
 TRUTH_TABLE = "truth-table.json"
@@ -48,8 +50,14 @@ def run(release, python, arm_body=None):
     """Runs every row of `release`/truth-table.json against a gateway started with `python`. Returns `(ok, lines)`.
 
     The table may name its `environment` (an arm table carries `kind: "arm-sim"`); the default is the conveyor's.
-    `arm_body` (for example "so101") asks the gateway for another arm body in hello; None keeps our own arm.
+    `arm_body` (for example "so101") asks the gateway for another arm body in hello; None keeps our own arm. The SO-101
+    model is fetched first with `python` into the pinned cache (sim/arm_sr_fetch.py, D-431); when that fails nothing runs.
     """
+    if arm_body == "so101":
+        try:
+            fetch_with(python)
+        except FetchError as e:
+            return False, [f"FAIL the SO-101 model could not be prefetched: {e}"]
     with open(os.path.join(release, TRUTH_TABLE), encoding="utf-8") as f:
         table = json.load(f)
     rows = table["rows"]
