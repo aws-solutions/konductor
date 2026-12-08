@@ -1683,15 +1683,15 @@ fn a_file_that_never_mentions_the_id_stays_readable_in_every_form() {
     assert!(claude_files(&[(".claude/agents/other.md", text)]).is_empty());
 }
 
-// --- what the install manifest may exempt --------------------------------------------------------------------------
+// --- what an install record may exempt -----------------------------------------------------------------------------
 
-/// A manifest that lists `path` with the hash of `bytes`.
+/// An install record of `path` with the hash of `bytes`.
 fn vouching(path: &str, bytes: &[u8]) -> InstalledFiles {
     BTreeSet::from([(path.to_string(), sha256_hex(bytes))])
 }
 
 #[test]
-fn a_manifest_cannot_exempt_a_settings_mcp_hook_or_kiro_agent_file() {
+fn a_record_cannot_exempt_a_settings_mcp_hook_or_kiro_agent_file() {
     for path in [
         ".claude/settings.json",
         ".claude/settings.local.json",
@@ -1708,7 +1708,22 @@ fn a_manifest_cannot_exempt_a_settings_mcp_hook_or_kiro_agent_file() {
 }
 
 #[test]
-fn a_manifest_cannot_exempt_a_markdown_file_that_sets_a_hook_server_mode_or_tool() {
+fn a_kiro_agent_markdown_is_counted_whatever_the_record_says() {
+    // A markdown file that carries nothing could be left out anywhere else, and is not left out here.
+    let text = b"---\nname: k-a\ndescription: Does a thing.\n---\nBody.\n";
+    let path = ".kiro/agents/k-a.md";
+    let repo = TempDir::new("scan-vouch-kiro-md");
+    repo.write(path, text);
+    let files = scan_ok(repo.path(), None, &vouching(path, text));
+    assert_eq!(names(&files), [path]);
+    // The same file under another covered folder is still left out.
+    let repo = TempDir::new("scan-vouch-claude-md");
+    repo.write(".claude/agents/k-a.md", text);
+    assert!(scan_ok(repo.path(), None, &vouching(".claude/agents/k-a.md", text)).is_empty());
+}
+
+#[test]
+fn a_record_cannot_exempt_a_markdown_file_that_sets_a_hook_server_mode_or_tool() {
     for key in [
         "hooks: {}",
         "mcpServers: []",
@@ -1728,7 +1743,7 @@ fn a_manifest_cannot_exempt_a_markdown_file_that_sets_a_hook_server_mode_or_tool
 }
 
 #[test]
-fn a_manifest_still_exempts_a_markdown_file_that_cannot_carry_any_of_it() {
+fn a_record_still_exempts_a_markdown_file_that_cannot_carry_any_of_it() {
     let repo = TempDir::new("scan-vouch-plain");
     let skill =
         "---\nname: s\ndescription: Does a thing.\n---\nBody mentioning tools: and hooks.\n";
@@ -1755,7 +1770,7 @@ fn a_manifest_still_exempts_a_markdown_file_that_cannot_carry_any_of_it() {
 }
 
 #[test]
-fn a_manifest_does_not_exempt_a_markdown_file_whose_front_matter_cannot_be_read() {
+fn a_record_does_not_exempt_a_markdown_file_whose_front_matter_cannot_be_read() {
     let cases: [(&str, &[u8]); 5] = [
         (
             "quoted key",
@@ -1785,7 +1800,7 @@ fn a_manifest_does_not_exempt_a_markdown_file_whose_front_matter_cannot_be_read(
 }
 
 #[test]
-fn a_manifest_does_not_exempt_a_markdown_file_with_a_dash_run_in_its_front_matter() {
+fn a_record_does_not_exempt_a_markdown_file_with_a_dash_run_in_its_front_matter() {
     let cases: [(&str, &[u8]); 4] = [
         (
             "in a value, before tools",
@@ -1820,7 +1835,7 @@ fn a_manifest_does_not_exempt_a_markdown_file_with_a_dash_run_in_its_front_matte
 }
 
 #[test]
-fn a_manifest_still_exempts_a_crlf_markdown_file_that_carries_no_config_key() {
+fn a_record_still_exempts_a_crlf_markdown_file_that_carries_no_config_key() {
     let repo = TempDir::new("scan-vouch-crlf");
     let path = ".claude/agents/k-a.md";
     let bytes: &[u8] = b"---\r\nname: k-a\r\ndescription: a\r\n---\r\nBody.\r\n";
@@ -2503,10 +2518,10 @@ fn a_kiro_stem_file_that_cannot_be_read_is_unreadable_and_another_file_is_ignore
     assert!(found.is_empty());
 }
 
-// --- the manifest vouches for markdown only, and the scan bounds what it reads -------------------------------------------
+// --- a record vouches for markdown only, and the scan bounds what it reads -----------------------------------------
 
 #[test]
-fn a_manifest_cannot_exempt_a_file_that_is_not_markdown() {
+fn a_record_cannot_exempt_a_file_that_is_not_markdown() {
     for path in [
         ".claude/skills/x/scripts/run.sh",
         ".claude/skills/x/helper.py",
@@ -2537,7 +2552,7 @@ fn a_manifest_cannot_exempt_a_file_that_is_not_markdown() {
 }
 
 #[test]
-fn a_memory_key_is_a_carrying_key_for_the_manifest() {
+fn a_memory_key_is_a_carrying_key_for_an_install_record() {
     let text = b"---\nname: k-a\ndescription: d\nmemory: project\n---\nBody.\n";
     for path in [".claude/agents/k-a.md", ".claude/skills/s/SKILL.md"] {
         let repo = TempDir::new("scan-vouch-memory");
@@ -3376,7 +3391,7 @@ fn a_claude_memory_value_in_any_form_but_a_plain_other_word_leaves_the_tools_unk
 //
 // - if the oracle reads the root key `name` as the id, the catalog finds the agent or marks it unreadable, and
 //   never reads another agent;
-// - if the oracle reads any of `tools`, `hooks`, `mcpServers` or `permissionMode` as a root key, the install manifest
+// - if the oracle reads any of `tools`, `hooks`, `mcpServers` or `permissionMode` as a root key, an install record
 //   cannot exempt the file from the trust hash.
 //
 // A form the oracle refuses but a lenient YAML reader takes (a double-quoted value continued at column 0, a tab after
@@ -3706,7 +3721,7 @@ impl Bed {
             .is_empty()
     }
 
-    fn manifest_exempts(&self, text: &str) -> bool {
+    fn record_exempts(&self, text: &str) -> bool {
         self.project.write(Self::PATH, text.as_bytes());
         let installed = vouching(Self::PATH, text.as_bytes());
         scan_ok(self.project.path(), None, &installed).is_empty()
@@ -3741,9 +3756,9 @@ fn check(bed: &Bed, case: &Case) -> Verdict {
             "the oracle reads `name` as the id, and the catalog reads another agent".into(),
         );
     }
-    if carrying && bed.manifest_exempts(&text) {
+    if carrying && bed.record_exempts(&text) {
         return Verdict::Failed(
-            "the oracle reads a carrying key, and the manifest exempts the file".into(),
+            "the oracle reads a carrying key, and an install record exempts the file".into(),
         );
     }
     Verdict::Held { name, carrying }
