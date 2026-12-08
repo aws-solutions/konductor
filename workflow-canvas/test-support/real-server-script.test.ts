@@ -24,7 +24,7 @@ afterEach(() => {
     rmSync(folder, { recursive: true, force: true });
 });
 
-/** A konductor that trusts at once and, for `flow view`, prints `address` and waits. */
+/** A konductor that logs each call to `callsFile`, trusts at once and, for `flow view`, prints `address` and waits. */
 function fakeKonductor(address: string): {
   bin: string;
   pidFile: string;
