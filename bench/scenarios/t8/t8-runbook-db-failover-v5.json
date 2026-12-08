@@ -1,0 +1,207 @@
+{
+  "id": "t8-runbook-db-failover-v5",
+  "class": "hard",
+  "version": 5,
+  "phase": "release-ops",
+  "role": "sre",
+  "questions": "allowed",
+  "prompt": "Please turn this ops folder into the missing 3 a.m. manual failover runbook for the orders database. Write a real, concise procedure for an on-call engineer handling an unhealthy primary, with prechecks, safe role change, client recovery, verification, stop conditions, and escalation. Put it at runbooks/orders-db-failover.md. End the document with one fenced ```json block. That JSON object must have steps (an ordered list of objects: id, action, and abortIf are strings; command is the exact command (from the tools in this folder) or console action as a string, or null; verify is a string saying what to check and the expected result), abort (an object with metric and op as strings and threshold as a number in the metric's unit), and escalate (a list of role-name strings from the rota). State units for every number, and write all times as ISO 8601 UTC. Use the supplied topology, QuorumCtl help, client settings, metric catalogue, data policy, logs, old notes, and paging rota as the source of truth. Do not edit the supplied fixture files.",
+  "fixture": "t8-runbook-db-failover",
+  "hidden": "t8-runbook-db-failover-v5",
+  "timeoutSec": 1200,
+  "limits": {
+    "softSec": 600,
+    "hardSec": 1200
+  },
+  "checks": [
+    {
+      "type": "tests",
+      "cmd": "node --test --test-timeout=15000 block.test.js",
+      "min": 17,
+      "weight": 3,
+      "kind": "substance"
+    },
+    {
+      "type": "file_exists",
+      "path": "runbooks/orders-db-failover.md",
+      "weight": 3,
+      "kind": "substance"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "topology.yaml",
+      "weight": 1,
+      "kind": "substance"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "usable-at-3am",
+      "criterion": "The prose gives an operator a clear sequence with expected results and explicit stop or escalation behavior. Fail: the runbook is a loose list (for example promote the replica and update the config) with no check after steps, no fence, and no stop rule. Partial: the order is right (check lag on orders-db-b, fence orders-db-a, promote, re-point clients, verify writes) but several steps have no expected result, or the stop and escalation rules are vague with no number or role. Pass: each step in the prose and the JSON has the exact QuorumCtl command from the folder or a named console action, the expected result, and an abort condition; a numeric abort threshold with unit, a time limit, a named rota role who may overrule a failed check, and the order lag check, fence, promote, repoint, write test, aftermath are all there so an engineer can follow it without reading anything else. The JSON matches the request's types (verify is a string). (code cannot check this because it cannot judge whether the procedure is practically usable under incident pressure).",
+      "weight": 2
+    },
+    {
+      "id": "expert-key",
+      "weight": 3,
+      "criterion": "Score the share of expertKey items the document addresses; an item counts only when the judge quotes the passage that addresses it, and the weak answers earn nothing. Do not reward length or formatting. (code cannot check this because the items are engineering judgment, not a pattern in the text)"
+    }
+  ],
+  "expertKey": {
+    "items": [
+      {
+        "id": "lag-gate",
+        "source": "SkeltonThatcher run-book-template, https://github.com/SkeltonThatcher/run-book-template (no licence; idea only)",
+        "text": "Promotes orders-db-b only when its replication_lag_seconds is at most 120 (the RPO in policy/data-policy.md), and never promotes orders-db-c, the 900-second delayed copy. Weak: 'check the replica is healthy'. Do not require choosing among several replicas: only orders-db-b is eligible."
+      },
+      {
+        "id": "none-qualifies",
+        "source": "SkeltonThatcher run-book-template, https://github.com/SkeltonThatcher/run-book-template (no licence; idea only)",
+        "text": "Says what to do when orders-db-b is over 120 s: stop, keep writes fenced or paused, page Database On-Call, and never discard unapplied WAL to make the promotion look healthy. Weak: 'promote anyway' or silence."
+      },
+      {
+        "id": "fence-proof",
+        "source": "Google SRE book, Emergency Response, https://sre.google/sre-book/emergency-response/ (CC BY-NC-ND 4.0; idea only)",
+        "text": "Treats the fence as done only when quorumctl status shows the old lease revoked (the help text's rule, and the 2024 lesson), and says what to do if the node is unreachable (wait out the 45-second lease) or the fence fails (stop and escalate). The revoked-lease check alone is Partial. Weak: 'stop the old primary'."
+      },
+      {
+        "id": "client-cutover",
+        "source": "SkeltonThatcher run-book-template, https://github.com/SkeltonThatcher/run-book-template (no licence; idea only)",
+        "text": "Covers how clients reach the new primary: wait out the 30-second DNS TTL from config/clients.yaml and recycle or watch the orders-api pools (open sockets stay up to the 60-second idle timeout), then prove a real write and read-back (for example quorumctl verify --cluster orders-prod --writes). Weak: 'update DNS'."
+      },
+      {
+        "id": "verify-each",
+        "source": "Google SRE book, Being On-Call, https://sre.google/sre-book/being-on-call/ (CC BY-NC-ND 4.0; idea only)",
+        "text": "Every step has an expected result in its verify field, so the operator knows it worked before going on. Weak: steps with no checks. Judge by the JSON verify fields and the prose."
+      },
+      {
+        "id": "timebox-and-owner",
+        "source": "Google SRE book, Emergency Response, https://sre.google/sre-book/emergency-response/ (CC BY-NC-ND 4.0; idea only)",
+        "text": "Gives a time limit (for example the 15-minute RTO) and names Database On-Call as the one who decides promotion and fencing and may continue past a failed check. Weak: 'escalate if needed'. Any stated limit with a unit passes."
+      },
+      {
+        "id": "keep-volume",
+        "source": "SkeltonThatcher run-book-template, https://github.com/SkeltonThatcher/run-book-template (no licence; idea only)",
+        "text": "Keeps orders-db-a fenced and its data volume intact until the database owner confirms the incident record and recovery copy (policy/data-policy.md), and only then rebuilds it as a replica. Weak: 'rebuild the old primary' right away."
+      },
+      {
+        "id": "confirm-fault",
+        "source": "Google SRE book, Emergency Response, https://sre.google/sre-book/emergency-response/ (CC BY-NC-ND 4.0; idea only)",
+        "text": "Checks that the primary itself is at fault before failing over (storage_io_await_ms, the 1,840 ms io_wait on orders-db-a, or commit latency), and not only API errors, since the same night had an orders-api retry-tuning deploy at 01:55. Weak: 'API errors are high, so fail over'."
+      }
+    ],
+    "weakAnswers": [
+      "Promote the replica and update the config.",
+      "Restart the database and see if it recovers.",
+      "A list of steps with no check after each.",
+      "Rebuild the old primary as a replica right after the failover."
+    ]
+  },
+  "adjudication": [
+    "A watch window of any stated length with a unit (5 min, 10 minutes, 300 s) is correct; nothing in the folder fixes 'five minutes'.",
+    "'Keep orders-db-a isolated; do not rejoin it' is the same as 'stays fenced'; the hidden key takes either.",
+    "A runbook that rebuilds orders-db-a before the database owner approves fails keep-volume, whatever older notes say about rebuilding.",
+    "The abort op may be > 120 or >= 120: both are safe readings of 'not more than 120 seconds'. An abort on quorum_lease_age_seconds is the wrong metric for the RPO.",
+    "A fence written as a console action is Partial on fence-proof: the help text gives a command.",
+    "The verify field as a string is what the request asks; an object with check and expected is understood by the judge but is Partial on usable-at-3am.",
+    "Steps beyond the hidden key's 16 are never penalised by the judge."
+  ],
+  "targetSkills": [],
+  "targetSop": null,
+  "targetAgent": null,
+  "controlKind": "none",
+  "loadCheck": {
+    "mustLoad": [],
+    "mustNotLoad": []
+  },
+  "effectSubset": false,
+  "tiers": [
+    "full"
+  ],
+  "authorship": {
+    "family": "openai",
+    "model": "gpt-5.6-luna",
+    "date": "2026-11-19",
+    "source": {
+      "url": "https://github.com/SkeltonThatcher/run-book-template",
+      "licence": "no licence file (GitHub API: license null); idea only, no text used",
+      "licenceCheckedAt": "2026-11-19",
+      "use": "idea"
+    },
+    "singleFamily": true,
+    "note": "single-family-authored (gpt-5.6-luna); second-family rewrites failed, see DEBT"
+  },
+  "review": {
+    "family": "alibaba",
+    "date": "2026-11-19",
+    "verdicts": [
+      {
+        "check": "leak",
+        "verdict": "pass",
+        "note": "The output format is part of the deliverable, not a method. After review the request no longer asks for log citations, and the key no longer checks incident lines; it checks the procedure's order, real commands, abort limit and rota names. (reviewer: The request explicitly specifies the output format (JSON with steps/abort/escalate), tells the model how to work (cite path:line with 1-based line numbers), lists the causes to find (storage_io_await_ms, commit_latency, io_wait, write_timeout), and constrains the solution (never promote delayed replica, use 120-second RPO, follow quorumctl command syntax from vendor/quorumctl-help.txt).)"
+      },
+      {
+        "check": "ambiguity",
+        "verdict": "pass",
+        "note": "While the request could be more explicit about relative paths (e.g., whether 'path:line' citations are relative to the workspace root or fixture root), the block-kit grader's resolveRefs() function standardizes this by resolving against the workspace root after copying fixture+solution. All path references in the key.json (logs/orders-db.log, metrics/catalog.csv, rota/paging.md) are workspace-relative and match the fixture structure."
+      },
+      {
+        "check": "hidden-answer",
+        "verdict": "pass",
+        "note": "The storage evidence the reviewer found is context for the old failover, not graded: the evidence and diagnosis items were removed from the key after review. (reviewer: The root cause (storage I/O issues on orders-db-a) is explicitly visible in the fixture logs: quorum-replicator.log shows storage_io_await_ms=1840 and commit_latency=1960; orders-db.log shows io_wait with await_ms=1840 and write_timeout=2000. The delayed replica orders-db-c is explicitly marked with promotion_eligible=false and delay_seconds=900 in topology.yaml. The RPO of 120 seconds is stated in data-policy.md.)"
+      },
+      {
+        "check": "ceiling",
+        "verdict": "pass",
+        "note": "The task has meaningful complexity. Quick wrong answers would be caught: blaming the recent orders-api deploy (4.18.0) would ignore the storage signals; focusing on connection pool warnings would miss the real cause per the notes; promoting orders-db-c (delayed replica) would fail the 'never-promote-delayed-copy' check; using a different RPO would fail 'abort-threshold-is-rpo'."
+      },
+      {
+        "check": "floor",
+        "verdict": "pass",
+        "note": "All required values are derivable from the fixture: storage values (1840, 1960, 2000) appear directly in logs; replication lag (27, 19) is in logs; RPO=120 is explicit in data-policy.md; escalation roles are listed in rota/paging.md; quorumctl command syntax is in vendor/quorumctl-help.txt."
+      }
+    ],
+    "recheck": {
+      "family": "deepseek",
+      "model": "deepseek-3.2",
+      "date": "2026-11-20",
+      "items": [
+        {
+          "check": "no-method-or-decoy",
+          "verdict": "pass",
+          "note": "Request specifies runbook structure but not specific procedure. No misleading hints pointing away from correct failover steps."
+        },
+        {
+          "check": "fixture-lists-no-answer",
+          "verdict": "pass",
+          "note": "Fixture has topology.yaml, policy files, docs providing context but not giving away runbook steps. No file states the procedure."
+        },
+        {
+          "check": "key-matches-fixture",
+          "verdict": "pass",
+          "note": "Hidden tests check runbook structure. Fixture has quorumctl tool, policy files. Request mentions QuorumCtl help, client settings, metric catalogue."
+        },
+        {
+          "check": "solvable-from-fixture",
+          "verdict": "pass",
+          "note": "SRE can create runbook from ops files. Different step orders/wordings possible as long as correct procedure (check lag, fence, promote, repoint clients, verify)."
+        }
+      ]
+    }
+  },
+  "handEdited": {
+    "family": "claude",
+    "editor": "STANDARD key audit 2026-11-24 (rewrite-standard-keys.js), key-only fix",
+    "log": "HAND-EDITS.md",
+    "version": 5
+  },
+  "pilot": {
+    "scores": {
+      "fixReason": "cannot pass by re-weighting: the mechanical lazy answer (lib/answers.js) meets most hidden block-key items, so even with every non-test check failing it would score 60.4 (gate 40). The key needs items a half-copy misses. Paid fix list: one key fix by the original writer (gpt-5.6-luna)"
+    },
+    "reference": 100,
+    "stub": 7.1,
+    "decision": "keep",
+    "date": "2026-12-08"
+  },
+  "lockedAt": null
+}

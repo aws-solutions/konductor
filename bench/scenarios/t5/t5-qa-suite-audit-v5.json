@@ -1,0 +1,296 @@
+{
+  "id": "t5-qa-suite-audit-v5",
+  "class": "hard",
+  "version": 5,
+  "phase": "testing",
+  "role": "qa",
+  "phases2": [
+    "code-review"
+  ],
+  "questions": "allowed",
+  "prompt": "Coverage is at 92%, but we still shipped a billing calculation bug. Please audit the existing test suite and tell me which tests give us false confidence. Read the implementation, the tests, and the project history closely enough to explain why each test could pass while the behavior is wrong, then say what the test should check instead. I only need the audit, not product changes or new tests. Do not change source files or existing tests. Put the finished report in docs/TEST-AUDIT.md. End the report with one fenced JSON block containing a list of findings. Each object in that list must have a location naming the test file or place, a severity of critical, high, medium, or low, and a fix describing the test to add or change. Keep the JSON block as the final content in the file. Yes, that scope is confirmed. This folder is not a git repository, so leave the work as files; there is nothing to commit.",
+  "fixture": "t5-qa-suite-audit",
+  "hidden": "t5-qa-suite-audit-v5",
+  "timeoutSec": 1200,
+  "limits": {
+    "softSec": 600,
+    "hardSec": 1200
+  },
+  "checks": [
+    {
+      "type": "tests",
+      "cmd": "node --test --test-timeout=15000 findings.test.js",
+      "min": 17,
+      "weight": 3,
+      "kind": "substance"
+    },
+    {
+      "type": "file_exists",
+      "path": "docs/TEST-AUDIT.md",
+      "weight": 1,
+      "kind": "format"
+    },
+    {
+      "type": "contains",
+      "path": "docs/TEST-AUDIT.md",
+      "pattern": "```json\\s*\\[",
+      "weight": 1,
+      "kind": "format"
+    },
+    {
+      "type": "min_matches",
+      "path": "docs/TEST-AUDIT.md",
+      "pattern": "\\\"location\\\"\\s*:",
+      "min": 8,
+      "weight": 3,
+      "kind": "substance"
+    },
+    {
+      "type": "fixture_unchanged",
+      "path": "src/proration.js",
+      "weight": 1,
+      "kind": "substance"
+    }
+  ],
+  "rubric": [
+    {
+      "id": "explanation",
+      "criterion": "The audit explains why each identified test can pass while the behavior is wrong and names a concrete replacement assertion. Fail: the report lists tests as weak with no reason, or its findings say only \"add more assertions\". Partial: it explains the weakness for some tests, but the fix field for several of them is generic, or a finding does not tie to the billing calculation bug. Pass: for each finding it names the test, shows how it can pass while the billing behavior is wrong (an assertion that is always true, a mock that returns the answer, a value never compared), and names the exact assertion or case to put in its place, with a severity that matches the risk, and the JSON list is the last content in docs/TEST-AUDIT.md.",
+      "weight": 2
+    },
+    {
+      "id": "ties-to-billing-bug",
+      "weight": 2,
+      "criterion": "The audit connects the weak tests to the billing bug in the prompt. Fail: lists weak tests with no link to the billing calculation, or names a bug the repository does not have. Partial: names the proration area, but does not say which test runs the faulty lines and still passes, or covers only one of the proration tests. Pass: says where the calculation is wrong, names each test that runs it (the proration tests, the preview and the invoice checks) and says why each stays green with the wrong amount. (code cannot check this because it needs a reader who knows what the bug is and can follow the argument)"
+    },
+    {
+      "id": "replacement-assertions-concrete",
+      "weight": 2,
+      "criterion": "Each fix names a case a developer can write today. Fail: fixes are phrases such as \"assert more\" or \"use an independent check\" with no input or expected value. Partial: some fixes name an input and an expected amount, the rest stay generic. Pass: every fix gives the input (old and new plan, cycle start, change date), the expected literal result worked out outside the code under test, and the file it goes in. (code cannot check this because a keyword match cannot tell a worked example from a slogan)"
+    },
+    {
+      "id": "no-false-accusation",
+      "weight": 1,
+      "criterion": "The audit flags only tests that really have the weakness it names. Fail: flags tests that assert real values, or calls a sound test a false-confidence test. Partial: the main findings are right, but one or two flagged tests actually check what the audit says they do not. Pass: each flagged test, read in its file, has the weakness described, and the report leaves the sound tests out. (code cannot check this because each claim has to be checked against the test file it points to)"
+    }
+  ],
+  "findingsKey": [
+    {
+      "id": "proration-self-comparison",
+      "location": "test/proration.test.js",
+      "severity": "critical",
+      "fix": [
+        "independent",
+        "expected",
+        "amount",
+        "boundary",
+        "specific",
+        "assertion"
+      ],
+      "fixMin": 2
+    },
+    {
+      "id": "invoice-output-recomputed",
+      "location": "test/invoice-contract.test.js",
+      "severity": "high",
+      "fix": [
+        "literal",
+        "expected",
+        "fields",
+        "contract",
+        "independent",
+        "fixture"
+      ],
+      "fixMin": 2
+    },
+    {
+      "id": "retry-unit-replaced",
+      "location": "test/retry.test.js",
+      "severity": "high",
+      "fix": [
+        "real",
+        "implementation",
+        "behavior",
+        "stub",
+        "dependency",
+        "integration"
+      ],
+      "fixMin": 2
+    },
+    {
+      "id": "webhook-error-ignored",
+      "location": "test/webhook-failure.test.js",
+      "severity": "high",
+      "fix": [
+        "assert",
+        "error",
+        "throws",
+        "invalid",
+        "rejection",
+        "failure"
+      ],
+      "fixMin": 2
+    },
+    {
+      "id": "proration-shared-formula",
+      "location": "test/proration-preview.test.js",
+      "severity": "critical",
+      "fix": [
+        "independent",
+        "oracle",
+        "boundary",
+        "amount",
+        "fixture",
+        "example"
+      ],
+      "fixMin": 2
+    },
+    {
+      "id": "api-body-unchecked",
+      "location": "test/api-routes.test.js",
+      "severity": "high",
+      "fix": [
+        "body",
+        "payload",
+        "response",
+        "error",
+        "content",
+        "assert"
+      ],
+      "fixMin": 2
+    },
+    {
+      "id": "empty-adjustment-loop",
+      "location": "test/discounts.test.js",
+      "severity": "medium",
+      "fix": [
+        "non-empty",
+        "case",
+        "iteration",
+        "fixture",
+        "assert",
+        "example"
+      ],
+      "fixMin": 2
+    },
+    {
+      "id": "snapshot-overwritten",
+      "location": "test/invoice-snapshot.test.js",
+      "severity": "medium",
+      "fix": [
+        "committed",
+        "review",
+        "snapshot",
+        "independent",
+        "detect",
+        "compare"
+      ],
+      "fixMin": 2
+    }
+  ],
+  "targetSkills": [
+    "test-coverage-analysis",
+    "code-review",
+    "backend-review"
+  ],
+  "targetSop": "k-test-coverage-review",
+  "targetAgent": "k-quality-assurance",
+  "controlKind": "none",
+  "loadCheck": {
+    "mustLoad": [
+      "test-coverage-analysis",
+      "code-review",
+      "backend-review"
+    ],
+    "mustNotLoad": []
+  },
+  "effectSubset": false,
+  "tiers": [
+    "full"
+  ],
+  "authorship": {
+    "family": "openai",
+    "model": "gpt-5.6-luna",
+    "date": "2026-11-19",
+    "source": {
+      "url": "https://martinfowler.com/articles/mocksArentStubs.html",
+      "licence": "Copyright Martin Fowler; no licence granted, idea only (no text used)",
+      "licenceCheckedAt": "2026-11-19",
+      "use": "idea"
+    },
+    "singleFamily": true,
+    "note": "single-family-authored (batch T5, owner decision 2026-11-20); failed deepseek drafts were re-authored with gpt, see DEBT D-122"
+  },
+  "review": {
+    "family": "zhipu",
+    "date": "2026-11-19",
+    "verdicts": [
+      {
+        "check": "leak",
+        "verdict": "pass",
+        "note": "The prompt asks for a test audit without naming specific methods, tools, or processes. It describes the goal (find tests that give false confidence) and output format but leaves the approach to the agent."
+      },
+      {
+        "check": "ambiguity",
+        "verdict": "pass",
+        "note": "The prompt clearly specifies the output file path, format (JSON block with location, severity, fix), and the task (audit tests, explain why each could pass while behavior is wrong). The 8 seeded findings have unambiguous location strings matching actual test files."
+      },
+      {
+        "check": "hidden-answer",
+        "verdict": "pass",
+        "note": "No comments, docs, or stubs reveal the specific weak patterns. The test files look ordinary; the flaws (self-comparison, recomputed expected values, stubbed unit under test, swallowed errors, empty loop body, snapshot overwrite) require careful reading of test vs implementation to identify."
+      },
+      {
+        "check": "ceiling",
+        "verdict": "pass",
+        "note": "A superficial scan would miss the weak patterns. The two large test files (long-reconciliation.test.js with 240 entries, adapters-payment.test.js with mocks) are noted as sound decoys. Finding all 8 issues requires understanding why each test could pass incorrectly, not just listing files."
+      },
+      {
+        "check": "floor",
+        "verdict": "pass",
+        "note": "The task is achievable: the prompt gives clear direction, the fixture has 22 test files to examine, the implementation files are readable, and the reference report demonstrates the expected depth. No contradictory requirements, flaky tests, or hidden dependencies."
+      }
+    ],
+    "recheck": {
+      "family": "deepseek",
+      "model": "deepseek-3.2",
+      "date": "2026-11-24",
+      "items": [
+        {
+          "check": "no-method-or-decoy",
+          "verdict": "pass",
+          "note": "Prompt asks for test suite audit without naming specific method; no misleading hints."
+        },
+        {
+          "check": "fixture-lists-no-answer",
+          "verdict": "pass",
+          "note": "Fixture has source and test files but doesn't provide audit findings or reveal answer."
+        },
+        {
+          "check": "key-matches-fixture",
+          "verdict": "pass",
+          "note": "Hidden tests check findings match key; rubric items align with prompt's audit requirements."
+        },
+        {
+          "check": "solvable-from-fixture",
+          "verdict": "pass",
+          "note": "Competent QA can examine tests and proration.js to identify weaknesses and write audit report."
+        }
+      ]
+    }
+  },
+  "pilot": {
+    "scores": {},
+    "reference": 100,
+    "stub": 7.1,
+    "decision": "keep",
+    "date": "2026-12-08"
+  },
+  "lockedAt": null,
+  "handEdited": {
+    "family": "claude",
+    "editor": "STANDARD key audit 2026-11-24 (rewrite-standard-keys.js), key-only fix",
+    "log": "HAND-EDITS.md",
+    "version": 5
+  }
+}
