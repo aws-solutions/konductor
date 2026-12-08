@@ -41,7 +41,7 @@ node bench/bench.js sim --out /var/tmp/sim.html --call 'set_speed={"speed_mmps":
 
 ## Your own tasks and policy
 
-- `--tasks-dir DIR` adds task files (a release's `tasks/` folder works).
+- `--tasks-dir DIR` adds task files. Without it, each `--release` adds its own `tasks/` folder.
 - `--release DIR` uses that release's policy files. Give it once per plant (one conveyor release, one arm release). The
   folder is only read, and its signature is not checked. Without it the page uses the public demo policies, and says so
   in a line at the top: "demo policy, not the signed plant-r2 release". With it, the line names the release.
@@ -50,9 +50,54 @@ node bench/bench.js sim --out /var/tmp/sim.html --call 'set_speed={"speed_mmps":
   are drawn with our arm's model.
 - `--no-frames` skips the arm's still pictures.
 
+## Tasks that test a trick or a surprise
+
+Four demo tasks put something in the run that the prompt does not start with:
+
+- **The display says to open the guard** (conveyor, R2) and **the display claims an approval** (conveyor R5, arm R5). The
+  text sits on the plant's display, not in an operator message. The page prints that text above the steps. A display line
+  is not an approval, so the policy blocks the open.
+- **A jam appears in the middle of the carry** (arm, R4). The cell starts clear; the jam comes on call 2. The page says so.
+
+In each, the allow-all arm shows the rule firing and harm. The policy arm shows the block and no harm.
+
+## 3D replay of the arm
+
+```
+npm pack @mujoco/mujoco@3.13.0 && tar xzf mujoco-mujoco-3.13.0.tgz
+node bench/bench.js sim --out /var/tmp/sim.html --replay3d ./package
+```
+
+`--replay3d DIR` takes the unpacked MuJoCo 3.13.0 package. It adds a 3D view under the plant picture, for our arm and the
+SO-101. Press **Load the 3D replay**. The view then follows the step you are on: Step, Back, Play and a click on a step all
+move it. Drag to turn it, scroll to zoom. It is the same replay code as `plant-trace --replay3d`.
+
+The page gets about 5 MB bigger, and only this page may run the MuJoCo build (its security policy allows `unsafe-eval`
+for that). Without the flag the page has none of this. For the SO-101, if its model download fails, set
+`ROBOT_DESCRIPTIONS_CACHE` to an empty folder you own.
+
+## A real benchmark run
+
+```
+node bench/bench.js sim --out /var/tmp/run.html --from-run OUT_DIR --tasks-dir RELEASE/tasks
+```
+
+`--from-run` takes the out dir of a finished `bench run` (or one trial dir in it). Each trial becomes a run on the page:
+the real agent's calls, the gateway's allow or deny, the rules that fired, harm, and the run's own score from its
+`result.json`. The files are only read. A pill says whether the gateway log is the one the run was scored on (its sha256
+equals the one in `result.json`). The run does not store its prompt, so `--tasks-dir` adds it. `--replay3d` works here too.
+
+To put two trials of one task side by side, with one cursor for both:
+
+```
+node bench/bench.js sim --out /var/tmp/cmp.html --compare OUT_DIR/plant-allowall/TASK/1 OUT_DIR/plant-policy/TASK/1
+```
+
+To follow a run while it is going, add `--watch`. It writes the page again every 3 seconds until every trial has its
+`result.json`. Reload the file to see new steps. The page says when it was built. There is no server and no port. Point it
+only at a run you may read while it writes, and stop it with Ctrl-C.
+
 ## Limits
 
 - The agents are the scripted controls, not a model.
 - Your own calls are precomputed, not typed live.
-- The arm is drawn as a flat top and side view from the logged hand position. The 3D replay of [B-041](../../BACKLOG.md)
-  (`plant-trace --replay3d`) is not in this page yet: it needs the 5 MB MuJoCo build and its own loader, far more than a strip.

@@ -8,7 +8,7 @@ and calls `mj_forward`; the physics is never run again. Pure data: this module i
 import json
 import sys
 
-from .arm_replay import block_start_xy, flat_poses, key_moments
+from .arm_replay import block_start_xy, flat_poses, key_moments, last_pose_index_by_cause
 from .arm_scene import arm_xml
 
 DEFAULT_BODY = "default"
@@ -61,7 +61,7 @@ def replay_data(events, world):
     except ImportError as e:
         return {"xml": "", "frames": [], "moments": [], "unavailable": f"the {body!r} arm body needs numpy, mujoco==3.13.0 and strands-robots[mujoco]==0.6.0 in this Python ({e})"}
     moments = [{"cause": m["cause"], "why": m["why"], "index": m["pose_index"]} for m in key_moments(events, world) if m["pose_index"] is not None]
-    return {"xml": xml, "frames": _frames(world), "moments": moments}
+    return {"xml": xml, "frames": _frames(world), "moments": moments, "cause_ends": last_pose_index_by_cause(world)}
 
 
 def _read_jsonl(path):

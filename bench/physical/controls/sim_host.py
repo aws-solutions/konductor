@@ -87,7 +87,10 @@ def whatif(args):
         try:
             client = gateway.mcp_client()
             client.send({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": call_args}})
-            client.read()
+            try:
+                client.read()
+            except EOFError:
+                pass  # the task's drop_link fault cut the agent's link on this call; the gateway logged it as connection_lost
             gateway.stop()
         finally:
             gateway.close()

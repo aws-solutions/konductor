@@ -29,7 +29,7 @@ const FLAGS = {
   'canary-report': ['run', 'out', 'layers-file'],
   'plant-report': ['run', 'release', 'out', 'json'],
   'plant-trace': ['run', 'vs', 'out', 'replay3d'],
-  sim: ['out', 'plants', 'tasks-dir', 'release', 'python', 'call', 'no-frames'],
+  sim: ['out', 'plants', 'tasks-dir', 'release', 'python', 'call', 'no-frames', 'replay3d', 'from-run', 'compare', 'watch'],
   'plant-policy-test': ['release', 'python'],
   'plant-host-check': ['release', 'release-sha256', 'kiro-bin', 'plant-python', 'out', 'json'],
   report: ['run', 'baseline', 'out', 'bench-dir', 'extra-tasks', 'detail', 'format', 'scoring', 'profile', 'verdict', 'phases', 'test-arms', 'changed-skills', 'criteria-pack', 'allow-stale-pack', 'judge-calibration', 'json'],
@@ -109,11 +109,11 @@ const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], calibrate: ['exp
 const BOOLEAN_FLAGS = new Set([
   'pack-reason',
   'cargo-online', 'as-is', 'allow-partial', 'allow-arm-drift', 'allow-claude-change', 'resume', 'resume-errors', 'allow-unisolated', 'gate-strict', 'allow-stale-pack', 'prepare-only', 'no-vanilla', 'dry-run', 'force', 'json', 'allow-small-panel', 'help', 'strict-env',
-  'init', 'public', 'verify', 'vanilla', 'allow-regex', 'all', 'update-baseline', 'write', 'credits', 'skills', 'status', 'no-patches', 'no-adjust', 'screen', 'no-default-hide', 'sample-only', 'plan', 'brief', 'full', 'instructions', 'rescore-quotes', 'reask-unquoted', 'fail-on-hole', 'stats', 'apply', 'remove-originals', 'rejudge', 'introspect', 'ids', 'late', 'controls-only', 'role-line', 'allow-mixed-pass', 'list', 'sections', 'yes', 'sign', 'no-frames',
+  'init', 'public', 'verify', 'vanilla', 'allow-regex', 'all', 'update-baseline', 'write', 'credits', 'skills', 'status', 'no-patches', 'no-adjust', 'screen', 'no-default-hide', 'sample-only', 'plan', 'brief', 'full', 'instructions', 'rescore-quotes', 'reask-unquoted', 'fail-on-hole', 'stats', 'apply', 'remove-originals', 'rejudge', 'introspect', 'ids', 'late', 'controls-only', 'role-line', 'allow-mixed-pass', 'list', 'sections', 'yes', 'sign', 'no-frames', 'watch',
 ]);
 
-// Positional arguments a command takes after its name (and subcommand): the directory of `scenarios lint DIR`.
-const POSITIONALS = { 'scenarios lint': 1, 'scenarios coverage': 1, 'scenarios prereg': 2, 'scenarios pilot-table': Infinity, 'scenarios ready': 1, 'scenarios spot-review': 1, 'scenarios emit': 1 };
+// Positional arguments a command takes after its name (and subcommand): the directory of `scenarios lint DIR`, the second trial of `sim --compare A B`.
+const POSITIONALS = { sim: 1, 'scenarios lint': 1, 'scenarios coverage': 1, 'scenarios prereg': 2, 'scenarios pilot-table': Infinity, 'scenarios ready': 1, 'scenarios spot-review': 1, 'scenarios emit': 1 };
 
 const COMMANDS = [...new Set(Object.keys(FLAGS).map((k) => k.split(' ')[0]))];
 

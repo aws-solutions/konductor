@@ -22,7 +22,7 @@ def key_moments(events, world):
     flag, a harm line, a lost link, and the end of the run. `pose_index` is the index of the call's last pose in
     the run's flat pose list (see `flat_poses`), or None when the call left no pose.
     """
-    ends = _last_pose_index_by_cause(world)
+    ends = last_pose_index_by_cause(world)
     moments = []
     for event in events:
         why = _why(event)
@@ -46,7 +46,8 @@ def block_start_xy(world):
     return list(start.get("block_mm", [0, 0]))[:2]
 
 
-def _last_pose_index_by_cause(world):
+def last_pose_index_by_cause(world):
+    """The index (in `flat_poses`) of the last pose each world-line cause left, as `{cause: index}`."""
     ends, count = {}, 0
     for line in world:
         added = len(line.get("poses", {}).get("qpos", []))

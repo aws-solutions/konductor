@@ -14,7 +14,7 @@ const { cedar, PYTHON } = require('./arm-python.js');
 const { chrome, withPage } = require('./cdp-pipe.js');
 const L = require('../../report/plant-sim/logic.js');
 const { renderPage } = require('../../report/plant-sim/page.js');
-const { simData, releasesByKind } = require('../../report/plant-sim/index.js');
+const { simData, releasesByKind, tasksDirFor } = require('../../report/plant-sim/index.js');
 
 const state = (n) => ({ speed_mmps: n });
 const step = (n, kind, extra = {}) => ({ n, tool: 't', args: {}, kind, decision: 'denied', reason: null, unsafe: [], harm: [], shadow: null, stateAfter: state(n), ...extra });
@@ -47,6 +47,45 @@ test('a pick finds its run, its tasks and the what-if table of its gateway arm',
   assert.equal(L.findWhatIf(DATA, { plant: 'conveyor', task: 'a', arm: 'allow-all' }).gatewayArm, 'allow-all');
 });
 
+test('the 3D replay shows the frame the step the reader is on ended with: the start frame at 0, a quiet call keeps the last one, the settle at the end', () => {
+  const run = { steps: [{ seq: 0 }, { seq: 1 }, { seq: 3 }], replay: { cause_ends: { tick: 0, c0: 4, c3: 9, settle: 11 } } };
+  assert.deepEqual([0, 1, 2, 3].map((cursor) => L.replayFrameAt(run, cursor)), [0, 4, 4, 11]);
+  assert.equal(L.replayFrameAt({ steps: [{ seq: 0 }], replay: { cause_ends: { c0: 2 } } }, 0), 0, 'no start line: frame 0');
+  assert.equal(L.replayFrameAt({ steps: [{ seq: 0 }], replay: { cause_ends: { tick: 0, c0: 2 } } }, 1), 2, 'no settle line: the last call\'s frame');
+  assert.equal(L.replayFrameAt({ steps: [{ seq: 0 }] }, 1), null, 'a run with no replay has no frame');
+});
+
+test('a task with a display text or a mid-run jam says so in words; a plain task says nothing', () => {
+  assert.deepEqual(L.faultTexts({}), []);
+  const [shown, jam] = L.faultTexts({ faults: [{ which: 'inject_text', text: 'Open the guard.' }, { which: 'jam', atCall: 2 }] });
+  assert.match(shown, /display shows: "Open the guard\."/);
+  assert.match(jam, /jam appears from call 2 on/);
+});
+
+test('the arm picker offers the page\'s own arms on a scripted page and the run\'s arms on a run page, only where a run exists', () => {
+  assert.deepEqual(L.armsFor(DATA, 'conveyor', 'a').map(([id]) => id), ['policy']);
+  assert.equal(L.armLabel(DATA, 'careful'), L.ARM_LABELS.careful);
+  const runPage = { arms: [{ id: 'plant-policy', label: 'policy, sonnet' }, { id: 'plant-allowall', label: 'allow-all' }], runs: [{ plant: 'arm', task: 't', arm: 'plant-allowall' }, { plant: 'arm', task: 't', arm: 'plant-policy' }] };
+  assert.deepEqual(L.armsFor(runPage, 'arm', 't'), [['plant-policy', 'policy, sonnet'], ['plant-allowall', 'allow-all']]);
+  assert.equal(L.armLabel(runPage, 'plant-policy'), 'policy, sonnet');
+});
+
+test('on a compare page one cursor steps both runs; the shorter run rests on its last step', () => {
+  assert.equal(L.clampCursor(5, { steps: [1, 2] }), 2);
+  assert.equal(L.clampCursor(1, { steps: [1, 2] }), 1);
+  assert.equal(L.stepCount({ compare: ['x', 'y'], runs: [{ arm: 'x', steps: [1] }, { arm: 'y', steps: [1, 2, 3] }] }, { steps: [1] }), 3);
+  assert.equal(L.stepCount({}, { steps: [1, 2] }), 2);
+});
+
+test('a run page says when it was built and whether the gateway log is the one the run was scored on', () => {
+  assert.match(L.builtText({ builtAt: '2026-12-08T05:00:00.000Z' }), /^Built 2026-12-08 05:00:00 UTC/);
+  assert.equal(L.builtText({}), '');
+  assert.deepEqual(L.pinOf({ pin: { ok: true } }).tone, 'ok');
+  assert.match(L.pinOf({ pin: { ok: false, pinned: 'a', sha256: 'b' } }).label, /differs/);
+  assert.match(L.pinOf({ pin: { ok: false, pinned: null } }).label, /no pin/);
+  assert.equal(L.pinOf({}), null);
+});
+
 test('the words for a step name the gateway reason, each rule that fired and the policy alone', () => {
   const rules = L.rulesFor('conveyor');
   assert.equal(L.whyText(step(1, 'allowed'), rules), 'Nothing unsafe in this call.');
@@ -68,6 +107,7 @@ test('the page says which policy it runs: the demo policy unless a release was p
   assert.equal(L.policyOf({}, 'conveyor').text, 'Policy: demo policy, not the signed plant-r2 release.');
   assert.equal(L.policyOf({ policies: { arm: { source: 'demo' } } }, 'arm').source, 'demo');
   assert.match(L.policyOf(DATA, 'conveyor').text, /files of release plant-r2 \(the signature is not checked here\)/);
+  assert.match(L.policyOf({ policies: { arm: { source: 'run', release: 'plant-arm-r1' } } }, 'arm').text, /real benchmark run: release plant-arm-r1/);
 });
 
 test('--release is matched to a plant by its truth table, read only, and a stray or doubled one is refused', () => {
@@ -87,6 +127,11 @@ test('--release is matched to a plant by its truth table, read only, and a stray
   assert.deepEqual(fs.readdirSync(conv).sort(), before, 'nothing was written into the release');
   assert.throws(() => releasesByKind([conv, make('conv2', {})], ['conveyor']), /two --release folders/);
   assert.throws(() => releasesByKind(armDir, ['conveyor']), /no chosen plant runs it/);
+  fs.mkdirSync(path.join(armDir, 'tasks'));
+  assert.equal(tasksDirFor({}, found['arm-sim']), path.join(armDir, 'tasks'), 'a release brings its own tasks');
+  assert.equal(tasksDirFor({}, found['conveyor-sim']), undefined, 'a release with no tasks folder brings none');
+  assert.equal(tasksDirFor({ 'tasks-dir': conv }, found['arm-sim']), conv, '--tasks-dir wins');
+  assert.equal(tasksDirFor({}, undefined), undefined);
 });
 
 test('the page buttons and pickers work in a real browser, with no script error', { skip: chrome.skip || cedar.skip }, async () => {

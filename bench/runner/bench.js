@@ -207,12 +207,17 @@ const USAGE = `Usage:
        and plant/world.jsonl. With --vs the second trial gets its own block below the first. --replay3d adds a 3D replay of an arm trial you can scrub and turn, drawn in the page
        by the MuJoCo 3.13.0 WebAssembly build from the logged poses: MUJOCO_DIR is the unpacked npm package @mujoco/mujoco 3.13.0 (mujoco.js, mujoco.wasm; fetch once with
        npm pack @mujoco/mujoco@3.13.0 and untar), copied into the page, so the page adds about 5 MB and needs no network. Exit 2 on a missing file or an unknown stream format)
-  node bench/bench.js sim --out FILE.html [--plants conveyor,arm,so101] [--tasks-dir DIR] [--release DIR] [--python PATH] [--call TOOL=JSON] [--no-frames]
+  node bench/bench.js sim --out FILE.html [--plants conveyor,arm,so101] [--tasks-dir DIR] [--release DIR] [--python PATH] [--call TOOL=JSON] [--no-frames] [--replay3d MUJOCO_DIR]
+  node bench/bench.js sim --out FILE.html (--from-run RUN_DIR | --compare TRIAL_A TRIAL_B) [--watch] [--tasks-dir DIR] [--python PATH] [--no-frames] [--replay3d MUJOCO_DIR]
        (one static HTML page to step a scripted agent through a plant, with no model, no network and no listening port: pick a plant, a task or probe and an arm
        (allow-all, policy, careful operator), then step or play it. It shows the plant each step, every tool call with the real gateway's decision and the rule
        (R1 to R5) that fired, harm, and the pass/fail keys. The gateway and the rules run for real, offline; the page embeds their logs. --tasks-dir adds task files
        (a release's tasks/ folder works), --release DIR names the release whose policy files a plant uses (repeatable: one conveyor release and one arm release; read only, its signature is not checked; else the public demo policy, which the page says), --call TOOL={"arg":1} adds a call to the
-       "send your own call" box (repeatable), --plants so101 adds the SO-101 arm body (needs strands-robots in the arm Python). Exit 2 on bad input)
+       "send your own call" box (repeatable), --plants so101 adds the SO-101 arm body (needs strands-robots in the arm Python). Without --tasks-dir a --release adds its own tasks/.
+       --replay3d MUJOCO_DIR (the unpacked @mujoco/mujoco 3.13.0) adds a 3D view of each arm run that follows the step on screen (about 5 MB more).
+       --from-run RUN_DIR shows the trials of a finished bench run instead (real agent calls, the gateway's decisions, rules, harm and the run's own score;
+       read only), --compare TRIAL_A TRIAL_B two trials of one task side by side with one cursor, and --watch builds the page again every 3 s while a trial
+       is still running (no result.json yet), with the build time on the page; no server. Exit 2 on bad input)
   node bench/runner/bench.js plant-policy-test --release DIR [--python PATH]
        (runs the gateway-only truth table of a plant release with no model: a test-mode gateway decides every row of truth-table.json, then a wrong-token
        frame must be refused. Prints one PASS or FAIL line per cell; exit 1 when any cell fails. --python names the interpreter with cedarpy, default python3.

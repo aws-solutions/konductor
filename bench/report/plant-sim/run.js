@@ -32,7 +32,7 @@ const tempDir = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
 /** The environment for the host child: nothing from the caller's env but PATH, HOME and the plant's own flags. */
 function hostEnv(plant, extra = {}) {
-  const keep = ['PATH', 'HOME', 'LD_LIBRARY_PATH', 'MUJOCO_GL'];
+  const keep = ['PATH', 'HOME', 'LD_LIBRARY_PATH', 'MUJOCO_GL', 'ROBOT_DESCRIPTIONS_CACHE']; // the last: where the SO-101 model files are cached
   return { ...Object.fromEntries(keep.filter((k) => k in process.env).map((k) => [k, process.env[k]])), ...(PLANTS[plant].env ?? {}), ...extra };
 }
 
