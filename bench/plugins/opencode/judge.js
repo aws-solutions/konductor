@@ -259,9 +259,8 @@ function makeOpencodeCaller({
       const a = aggregateEvents(events);
       const stderr = scrub(fs.readFileSync(errPath, 'utf8'));
       const failure = scrub([...a.errors, stderr].join('\n'));
-      const others = Object.keys(a.toolNames).filter((t) => !readCopy || !READ_TOOLS.includes(t));
-      if (readCopy && others.length) return { ...base, error: `the judge agent used a tool other than ${READ_TOOLS.join(', ').replace(/, (?=[^,]*$)/, ' and ')} (${others.join(', ')})` };
-      if (!readCopy && a.toolCalls) return { ...base, error: `the judge agent used a tool (${Object.keys(a.toolNames).join(', ')}); tools must stay off` };
+      const misuse = toolMisuse(a, Boolean(readCopy));
+      if (misuse) return { ...base, error: misuse };
       if (a.errors.length || exec.exitCode !== 0 || a.runFinishedStatus !== 'success' || !a.finalText) return failedCall({ a, exec, stderr, failure, base });
       // The scratch root is removed in the finally below, so the database checks are awaited before it goes.
       return await finishCall({ bin, env, m, a, events, cwd, readCopy, base, scrub });
@@ -293,6 +292,15 @@ function makeOpencodeCaller({
   caller.info = callerInfo({ opencodeVersion, sha256, region, awsProfile });
   caller.cacheSalt = cacheSaltOf;
   return caller;
+}
+
+// The error text when the judge agent used a tool it may not: any tool on a call without a read copy, and any tool but
+// READ_TOOLS on a read call. `a` is the aggregated stream. Returns null when its tool use is allowed.
+function toolMisuse(a, isRead) {
+  const others = Object.keys(a.toolNames).filter((t) => !isRead || !READ_TOOLS.includes(t));
+  if (isRead && others.length) return `the judge agent used a tool other than ${READ_TOOLS.join(', ').replace(/, (?=[^,]*$)/, ' and ')} (${others.join(', ')})`;
+  if (!isRead && a.toolCalls) return `the judge agent used a tool (${Object.keys(a.toolNames).join(', ')}); tools must stay off`;
+  return null;
 }
 
 // The result of a try whose run did not finish well: a credentials error, a throttle, an empty reply or the exit code, in that order.
