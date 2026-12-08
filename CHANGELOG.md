@@ -131,7 +131,8 @@ reference.
 - The Run view follows a run by reading `GET /api/runs/{id}` on a server that does not serve the event stream, so stage states and the end of the run still show.
 - Each run folder holds `events.jsonl`, a log of its stage changes and its end, and `konductor flow view` serves it
   with the console lines of `kiro-cli` and fake sessions through `GET /api/runs/{id}/events`, a long poll that the
-  page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk.
+  page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk. An `after` above the last event of a run that has ended
+  gets 200 with no events and `finished` true, and the contract text and the stub now say so (contract version 1.17.9).
 - Eight more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis` and `library/k-test-coverage-review`. The canvas
