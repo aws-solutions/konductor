@@ -10,7 +10,8 @@
 // note, so the free check costs no call. `--review-only` has the reviewer check each batch of a hand-written source
 // once (2 calls) and drops what fails, with no fix; `--reviewer` names a calibrated family that wrote none of the
 // source (reviewerFor). `--from-baseline DIR --source-out FILE` (free) writes the source of an older frozen baseline
-// for a re-freeze. Every call is spend-checked by paidcall.js and resumable.
+// for a re-freeze. `--rewrite-gone DIR` (skillrewrite.js) re-freezes a baseline whose quotes left SKILL.md: one glm-5 call
+// rewrites those rules only, then the review-only check of each batch. Every call is spend-checked by paidcall.js and resumable.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -244,6 +245,7 @@ function reviewDraft({ sourceFile, repo, out = DRAFTS_DIR, paid, reviewer: named
 
 /** The command. Free with --from-source alone; paid otherwise (or with --review-only), and then --cap, --ledger and --work are needed. */
 function cmdSkillAuthor(opts) {
+  if (val(opts['rewrite-gone'])) return require('./skillrewrite.js').cmdRewriteGone(opts);
   if (!val(opts['skill-from'])) return authorWith(opts, { skill: val(opts.skill), repo: repoRootOf(opts) });
   if (!val(opts['from-source']) || opts['review-only'] || val(opts['from-baseline'])) throw new Error('--skill-from PATH works with --from-source FILE alone (free): the paid author call for an outside skill stays the owner\'s');
   const stageDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'bench-skill-author-'));
@@ -315,4 +317,4 @@ function authorWith(opts, { skill, repo }) {
   if (r.status === 'dropped' || r.problems.length) process.exitCode = 2;
 }
 
-module.exports = { BATCHES, REVIEW_FAMILIES, reviewerFor, planOf, readRules, readTasks, formatNotes, authorSkill, reviewDraft, reviewPlan, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };
+module.exports = { BATCHES, REVIEW_FAMILIES, callerOf, reviewerFor, planOf, readRules, readTasks, formatNotes, authorSkill, reviewDraft, reviewPlan, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };

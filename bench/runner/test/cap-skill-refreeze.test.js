@@ -13,10 +13,11 @@ const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { writeDraft, filesOf, sourceFromBaseline } = require('../../cap/skillsource.js');
 const { reviewDraft, reviewerFor, REVIEW_FAMILIES } = require('../../cap/skillauthor.js');
+const { rewriteGone } = require('../../cap/skillrewrite.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'BADQUOTE'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -141,4 +142,83 @@ test('review-only by amazon-ergo makes one call per batch with that model, and a
   write(own, JSON.stringify({ ...source(), writerModels: ['amazon-ergo'] }));
   assert.throws(() => reviewDraft({ sourceFile: own, repo: r.repo, out, paid: { ...r.paid, workDir: path.join(r.root, 'w2') }, reviewer: 'amazon-ergo' }), /wrote this source/);
   assert.equal(r.calls().length, 2);
+});
+
+// `cap skill-author --rewrite-gone DIR` (skillrewrite.js, run sheet row 45): only the rules whose quote left SKILL.md are
+// rewritten (one glm-5 call), every other rule and every task stays, then amazon-ergo reviews each batch.
+const REPLACED = 'Confirm that a rollback step exists ahead of any release.';
+const moveRule1 = (r) => write(path.join(r.repo, 'skills', SKILL, 'SKILL.md'), SKILL_MD.replace('Always confirm the rollback step exists before release.', REPLACED));
+const rewrite = (r, dir, over = {}) => rewriteGone({ skill: SKILL, repo: r.repo, baselineDir: dir, out: path.join(r.root, 'reviewed'), paid: r.paid, reviewer: 'amazon-ergo', ...over });
+
+test('sourceFromBaseline with allowGone lists the rules whose quote left SKILL.md, by number, and still reads the rest', (t) => {
+  const r = rig(t);
+  const dir = frozenBaseline(r);
+  moveRule1(r);
+  assert.deepEqual(sourceFromBaseline({ dir, skill: SKILL, repo: r.repo, allowGone: true }).gone, [1]);
+  assert.deepEqual(sourceFromBaseline({ dir, skill: SKILL, repo: r.repo, allowGone: true }).rules.length, 5);
+  write(path.join(r.repo, 'skills', SKILL, 'SKILL.md'), SKILL_MD);
+  assert.deepEqual(sourceFromBaseline({ dir, skill: SKILL, repo: r.repo, allowGone: true }).gone, []);
+});
+
+test('rewrite-gone dry run counts 1 rewrite call and 2 review calls (45 counted credits) and calls nothing', (t) => {
+  const r = rig(t);
+  const dir = frozenBaseline(r);
+  moveRule1(r);
+  const plan = withEnv({ FAKE_KP_LOG: r.log }, () => rewrite(r, dir, { dryRun: true }));
+  assert.deepEqual({ status: plan.status, gone: plan.gone, rewriteCalls: plan.rewriteCalls, reviewCalls: plan.reviewCalls, worst: plan.worst }, { status: 'planned', gone: [1], rewriteCalls: 1, reviewCalls: 2, worst: 45 });
+  assert.deepEqual(r.calls(), []);
+  assert.equal(fs.existsSync(r.paid.workDir), false);
+});
+
+test('rewrite-gone replaces only the gone rule, keeps every other rule and all tasks, reviews both batches, and resumes free', (t) => {
+  const r = rig(t);
+  const dir = frozenBaseline(r);
+  moveRule1(r);
+  const res = withEnv({ FAKE_KP_LOG: r.log }, () => rewrite(r, dir));
+  assert.deepEqual(r.calls(), ['glm-5 skill-rewrite', 'amazon-ergo skill-review', 'amazon-ergo skill-review']);
+  assert.deepEqual(res.problems, []);
+  assert.deepEqual(res.dropped, []);
+  const rules = JSON.parse(fs.readFileSync(path.join(r.root, 'reviewed', SKILL, 'rules.json'), 'utf8')).rules;
+  assert.equal(rules[0].source_quote, REPLACED);
+  assert.deepEqual(rules.slice(1).map((x) => x.source_quote), source().rules.slice(1).map((x) => x.q), 'the other rules are unchanged');
+  assert.equal(rules[0].class, 'useful', 'the class of the old rule stays');
+  const tasks = JSON.parse(fs.readFileSync(path.join(r.root, 'reviewed', SKILL, 'tasks-rules-b5.json'), 'utf8'));
+  assert.equal(tasks.scenarios.length, 8, 'no task was rewritten or dropped');
+  assert.match(tasks.model, /glm-5.*reviewed by amazon-ergo/);
+  withEnv({ FAKE_KP_LOG: r.log }, () => rewrite(r, dir));
+  assert.equal(r.calls().length, 3, 'a rerun reads the saved replies');
+});
+
+test('the command line accepts --rewrite-gone and prints the plan of a dry run', (t) => {
+  const r = rig(t);
+  const dir = frozenBaseline(r);
+  moveRule1(r);
+  const bench = path.join(__dirname, '..', 'bench.js');
+  const args = [bench, 'cap', 'skill-author', '--skill', SKILL, '--rewrite-gone', dir, '--reviewer', 'amazon-ergo', '--work', r.paid.workDir, '--ledger', r.paid.ledger, '--cap', '45', '--repo-root', r.repo, '--dry-run'];
+  const res = spawnSync('node', args, { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  assert.match(res.stdout, /rewrite-gone demo-check: 1 of 5 rule\(s\) gone; 1 rewrite call\(s\) by glm-5 and 2 review call\(s\) by amazon-ergo, worst 45 counted credits/);
+});
+
+test('rewrite-gone makes no rewrite call when every quote still holds', (t) => {
+  const r = rig(t);
+  const dir = frozenBaseline(r);
+  withEnv({ FAKE_KP_LOG: r.log }, () => rewrite(r, dir));
+  assert.deepEqual(r.calls(), ['amazon-ergo skill-review', 'amazon-ergo skill-review']);
+});
+
+test('rewrite-gone refuses a replacement whose quote is not in SKILL.md, keeps the reply aside, and makes no review call', (t) => {
+  const r = rig(t);
+  const dir = frozenBaseline(r);
+  moveRule1(r);
+  assert.throws(() => withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_BADQUOTE: '1' }, () => rewrite(r, dir)), /could not be read[\s\S]*not in today's SKILL\.md/);
+  assert.deepEqual(r.calls(), ['glm-5 skill-rewrite']);
+  assert.ok(fs.readdirSync(path.join(r.paid.workDir, 'steps')).some((f) => f.startsWith('rewrite.bad-')));
+});
+
+test('rewrite-gone refuses a reviewer of the family of a baseline writer', (t) => {
+  const r = rig(t);
+  const dir = frozenBaseline(r, { model: 'amazon-ergo' });
+  moveRule1(r);
+  assert.throws(() => rewrite(r, dir, { dryRun: true }), /wrote this source/);
 });

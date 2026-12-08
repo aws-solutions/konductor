@@ -104,17 +104,19 @@ const taskNumber = (id) => Number(id.slice(id.lastIndexOf('-') + 1));
  * re-freeze: the same rules in order, every task of each full batch (trim files are not read, D-370), each rubric
  * item's rule number from its bucket, the writer models of the task files (`writerModels`, for the reviewer family
  * check) and each rule's `kept` as that baseline chose it. Throws when a quote is not in today's SKILL.md or the
- * batches disagree on `kept`. Free, writes nothing.
+ * batches disagree on `kept`; with `allowGone` it instead returns the numbers of those rules as `gone` (their old quote
+ * stays in the source until skillrewrite.js replaces it). Free, writes nothing.
  * @param {object} o
  * @param {string} o.dir the baseline folder of one skill
  * @param {string} o.skill the skill name
  * @param {string} o.repo the repository whose skills/<skill>/SKILL.md is today's text
+ * @param {boolean} [o.allowGone] return `gone` instead of throwing when a quote is gone
  */
-function sourceFromBaseline({ dir, skill, repo }) {
+function sourceFromBaseline({ dir, skill, repo, allowGone = false }) {
   const skillMd = f.normalizeForMatch(fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8'));
   const old = readJson(path.join(dir, 'rules.json'));
   const gone = old.rules.filter((r) => !skillMd.includes(f.normalizeForMatch(r.source_quote))).map((r) => r.id);
-  if (gone.length) throw new Error(`${skill}: rules ${gone.join(', ')} quote text not in today's SKILL.md; rewrite them first`);
+  if (gone.length && !allowGone) throw new Error(`${skill}: rules ${gone.join(', ')} quote text not in today's SKILL.md; rewrite them first`);
   const numberOf = new Map(old.rules.map((r, i) => [r.id, i + 1]));
   const batchNames = fs.readdirSync(dir).map((n) => /^tasks-(.+)\.json$/.exec(n)?.[1]).filter((b) => b && !b.endsWith('.buckets')).sort();
   const kept = {};
@@ -138,7 +140,8 @@ function sourceFromBaseline({ dir, skill, repo }) {
     });
   }
   return { skill, request_context: old.request_context, writtenBy: [...models].join(', '), writerModels: [...models], generatedAt,
-    rules: old.rules.map((r) => ({ q: r.source_quote, c: r.class, o: r.outcome, w: r.why ?? '', h: r.scenario_hint })), kept, batches };
+    rules: old.rules.map((r) => ({ q: r.source_quote, c: r.class, o: r.outcome, w: r.why ?? '', h: r.scenario_hint })), kept, batches,
+    ...(allowGone ? { gone: gone.map((id) => numberOf.get(id)) } : {}) };
 }
 
 module.exports = { DRAFTS_DIR, defaultSelection, filesOf, writeDraft, sourceFromBaseline };

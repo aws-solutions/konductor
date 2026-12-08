@@ -194,6 +194,38 @@ for (const [set, count] of [['d-rewrite', 23], ['group-e', 23]]) {
   });
 }
 
+test('--set d-rewrite --rewrite-gone reads each frozen baseline, names amazon-ergo as reviewer, and caps at 1035 (3 calls x 23)', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const r = dry(d, ['--set', 'd-rewrite', '--rewrite-gone']);
+  if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const calls = stubRuns(r);
+  assert.equal(calls.length, 23);
+  for (const l of calls) {
+    const n = l.match(/--skill (\S+)/)[1];
+    assert.ok(l.includes(`--rewrite-gone ${REPO}/bench/baselines/${n} `), l);
+    assert.ok(fs.existsSync(path.join(REPO, 'bench', 'baselines', n, 'rules.json')), `${n} has a frozen baseline`);
+    assert.match(l, /--reviewer amazon-ergo/);
+    assert.match(l, /--cap 1035 /);
+    assert.doesNotMatch(l, /--from-source|--review-only/);
+  }
+  assert.match(r.stdout, /--set d-rewrite --rewrite-gone --cap-credits 1035/);
+});
+
+test('--rewrite-gone is refused for any set but d-rewrite, and with --against it reads skills from the worktree', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  for (const set of ['group-e', 'group-g', 'pilot']) assert.equal(dry(d, ['--set', set, '--rewrite-gone']).status, 64, set);
+  const r = dry(d, ['--set', 'd-rewrite', '--rewrite-gone', '--against', 'HEAD']);
+  if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const l of stubRuns(r)) {
+    assert.ok(!l.includes(`root=${REPO} `));
+    assert.ok(l.includes(`--rewrite-gone ${REPO}/bench/baselines/`), 'the frozen baselines still come from this checkout');
+  }
+});
+
 test('no two stage 1 sets name the same skill', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));

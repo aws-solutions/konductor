@@ -74,6 +74,14 @@ if (prompt.startsWith('You write benchmark tasks')) {
   reply = { tasks: ids.map((id) => ({ id, title: `Case ${id}`, section: 'Steps', why: 'the skill changes the answer',
     prompt: `A team is about to ship a change to their service and pasted the plan below, with the steps, the people involved, the systems it touches and the checks they will run before and after the switch. They want a careful review that says what is missing and what to do first (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}`,
     rubric: Array.from({ length: 5 }, (_, i) => [kept[i % kept.length], `The answer covers point ${i + 1} of its rule.`]) })) };
+} else if (prompt.startsWith('You repair the rules')) {
+  // The rules rewrite of `cap skill-author --rewrite-gone`: each rule to replace gets, in order, a body line of the skill
+  // that no staying rule quotes (FAKE_KP_BADQUOTE=1: a quote that is not in the skill).
+  kind = 'skill-rewrite';
+  const staying = jsonAfter('Rules that stay:\n', '\n\n').map((r) => r.quote);
+  const body = prompt.slice(prompt.indexOf('<<<FILE\n') + 8, prompt.indexOf('\nFILE>>>')).split('---').pop();
+  const free = body.split('\n').filter((l) => l.trim().length >= 12 && !l.startsWith('#') && !staying.includes(l));
+  reply = { rules: jsonAfter('Rules to replace:\n', '\n\n').map((g, i) => ({ n: g.n, q: process.env.FAKE_KP_BADQUOTE ? 'A line that is not in the skill.' : free[i], o: `New outcome of rule ${g.n}.`, w: 'it matters', h: `New situation of rule ${g.n}.` })) };
 } else if (prompt.startsWith('You review skill benchmark tasks')) {
   kind = 'skill-review';
   const tasks = jsonAfter('Tasks:\n', '\n\nReply');

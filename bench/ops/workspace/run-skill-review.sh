@@ -18,6 +18,9 @@
 # fix, recheck by deepseek-3.2: 9 calls, 135 counted), writing drafts to $work/reviewed for a person to sign:
 #   d-rewrite the 23 stale skills whose rule quotes are gone from SKILL.md (row 45); cap 3105
 #   group-e   the 23 skills with no baseline (row 46); cap 3105
+#   --rewrite-gone (set d-rewrite only) the cheaper path for row 45: the skill's frozen baseline stays, and one glm-5 call
+#             rewrites only the rules whose quote left SKILL.md, then amazon-ergo reviews each batch (cap/skillrewrite.js):
+#             3 calls, 45 counted a skill, cap 1035; --reviewer may name luna instead
 #
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --dry-run          # free: the calls and the worst case
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --cap-credits N    # PAID: the cap is a required number
@@ -69,7 +72,7 @@ against_worktree() {
 
 main() {
   local dry=0 cap="" set=pilot reviewer="" only="" redo="" work lock repo skill src_dir default_cap rc=0 ledger
-  local against="" root bjs calls_per=2
+  local against="" root bjs calls_per=2 rewrite=0
   local -a extra skills mode
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -80,7 +83,8 @@ main() {
       --redo) redo=${2:?--redo needs a batch name}; shift ;;
       --reviewer) reviewer=${2:?--reviewer needs a model id}; shift ;;
       --against) against=${2:?--against needs a git ref}; shift ;;
-      -h|--help) sed -n '2,33p' "$0"; return 0 ;;
+      --rewrite-gone) rewrite=1 ;;
+      -h|--help) sed -n '2,36p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
@@ -101,7 +105,13 @@ main() {
       work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-author-group-e} ;;
     *) echo "unknown set: $set (pilot, michael9, michael21, group-g, d-rewrite or group-e)" >&2; return 64 ;;
   esac
-  [ -n "$src_dir" ] || [ -z "$redo$reviewer" ] || { echo "set $set runs the full author path: --redo and --reviewer do not apply" >&2; return 64; }
+  if [ "$rewrite" = 1 ]; then
+    [ "$set" = d-rewrite ] || { echo "--rewrite-gone applies to set d-rewrite only (the others have a source or no baseline)" >&2; return 64; }
+    [ -z "$redo" ] || { echo "--rewrite-gone and --redo do not go together" >&2; return 64; }
+    calls_per=3; default_cap=1035; reviewer=${reviewer:-amazon-ergo}; work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-rewrite-d-rewrite}
+  elif [ -z "$src_dir" ] && [ -n "$redo$reviewer" ]; then
+    echo "set $set runs the full author path: --redo and --reviewer do not apply" >&2; return 64
+  fi
   if [ -n "$only" ]; then
     [[ " ${skills[*]} " == *" $only "* ]] || { echo "--skill $only is not in set $set" >&2; return 64; }
     skills=("$only")
@@ -134,10 +144,11 @@ main() {
   for skill in "${skills[@]}"; do
     mode=(--from-source "$src_dir/$skill.json" --review-only)
     [ -n "$src_dir" ] || mode=()
+    [ "$rewrite" = 0 ] || mode=(--rewrite-gone "$repo/bench/baselines/$skill")
     node "$bjs" cap skill-author --skill "$skill" "${mode[@]}" \
       --work "$work/$skill" --out "$work/reviewed" "${extra[@]}" < /dev/null || rc=$?
   done
-  [ "$dry" = 1 ] && echo "dry run done; the paid command is: bash $here/run-skill-review.sh --set $set${only:+ --skill $only}${redo:+ --redo $redo}${against:+ --against $against} --cap-credits $cap"
+  [ "$dry" = 1 ] && echo "dry run done; the paid command is: bash $here/run-skill-review.sh --set $set${only:+ --skill $only}${redo:+ --redo $redo}${against:+ --against $against}$([ "$rewrite" = 0 ] || echo ' --rewrite-gone') --cap-credits $cap"
   echo "ledger: $ledger; reviewed drafts: $work/reviewed"
   return "$rc"
 }

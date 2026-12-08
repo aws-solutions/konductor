@@ -461,6 +461,8 @@ const USAGE = `Usage:
   node bench/runner/bench.js cap skill-author --skill-from PATH --from-source FILE [--out DIR]   (free; an outside skill's draft; the source carries "queries")
   node bench/runner/bench.js cap skill-author --skill NAME --from-baseline DIR --source-out FILE [--repo-root DIR]
        (free: the source of an older frozen baseline folder, for a re-freeze; refused when a rule quote is gone from today's SKILL.md)
+  node bench/runner/bench.js cap skill-author --skill NAME --rewrite-gone DIR --reviewer amazon-ergo|gpt-5.6-luna --work DIR --ledger FILE --cap N [--out DIR] [--dry-run] [--repo-root DIR]
+       (PAID: DIR is the older frozen baseline; one glm-5 call rewrites only the rules whose quote left SKILL.md, every other rule and task stays, then one review a batch; 3 calls at most)
   node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna] [--redo BATCH]] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: glm-5 writes the rules and two batches of 8 tasks, deepseek-3.2 reviews, one fix, then a still failing task is dropped and recorded; at most
        9 calls, spend-checked, resumable from --work. --review-only: deepseek-3.2, or --reviewer (a calibrated family that wrote none of the source),
