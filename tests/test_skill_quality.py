@@ -285,6 +285,72 @@ def test_delete_beats_within_tolerance():
     assert "delete the entry" in _size_messages({"lines": 95}, _baseline({"widget": {"lines": 110}}))
 
 
+# Escaped size: a tool result carries the file as a JSON string, so quotes and newlines count double.
+
+
+def test_escaped_length_counts_json_escapes():
+    assert sq.escaped_length('a"b\nc') == len('a\\"b\\nc')
+    # ASCII escaping, the larger count: a non-ASCII character is a six-character \\u escape.
+    assert sq.escaped_length("é") == 6
+    assert sq.escaped_length("—") == 6
+
+
+def test_skill_over_escaped_limit_fails_though_raw_size_is_under_it(tmp_path):
+    body = '"' * 16000 + "\n"
+    skill = _skill(tmp_path, body=body)
+    raw = (skill / "SKILL.md").stat().st_size
+    assert raw < sq.ESCAPED_CHARS_LIMIT < sq.escaped_length((skill / "SKILL.md").read_text())
+    assert "size" in _rules(skill)
+    assert "SKILL.md" in _messages(skill)
+
+
+def test_skill_under_escaped_limit_passes(tmp_path):
+    assert "size" not in _rules(_skill(tmp_path, body='"' * 14000 + "\n"))
+
+
+def test_reference_over_escaped_limit_fails_and_is_named(tmp_path):
+    skill = _skill(tmp_path, body="Read `references/guide.md` when you need the long guide.\n")
+    _reference(skill, content='"' * 16000 + "\n")
+    assert "references/guide.md" in _messages(skill)
+
+
+def test_escaped_size_is_a_metric(tmp_path):
+    metrics = sq.check_skill_content(_skill(tmp_path)).metrics
+    assert metrics["escaped_chars"] >= metrics["bytes"]
+
+
+def _skill_with_escaped_length(tmp_path, target):
+    """A skill whose SKILL.md is exactly `target` JSON-escaped characters (filled with quotes, 2 each)."""
+    skill = _skill(tmp_path, body="")
+    base = sq.escaped_length((skill / "SKILL.md").read_text())
+    quotes, odd = divmod(target - base, 2)
+    body = '"' * quotes + "a" * odd
+    (skill / "SKILL.md").write_text((skill / "SKILL.md").read_text() + body, encoding="utf-8")
+    assert sq.escaped_length((skill / "SKILL.md").read_text()) == target
+    return skill
+
+
+def test_escaped_limit_is_inclusive(tmp_path):
+    assert "size" not in _rules(_skill_with_escaped_length(tmp_path, sq.ESCAPED_CHARS_LIMIT))
+
+
+def test_one_character_over_the_escaped_limit_fails(tmp_path):
+    assert "size" in _rules(_skill_with_escaped_length(tmp_path, sq.ESCAPED_CHARS_LIMIT + 1))
+
+
+def test_over_limit_reference_says_to_split_it(tmp_path):
+    skill = _skill(tmp_path, body="Read `references/guide.md` when you need the long guide.\n")
+    _reference(skill, content='"' * 16000 + "\n")
+    assert "split it into two reference files" in _messages(skill)
+
+
+def test_scorecard_metric_reports_the_largest_file(tmp_path):
+    skill = _skill(tmp_path, body="Read `references/guide.md` when you need the long guide.\n")
+    _reference(skill, content='"' * 5000 + "\n")
+    metrics = sq.check_skill_content(skill).metrics
+    assert metrics["escaped_chars_max"] > metrics["escaped_chars"]
+
+
 # Links and bare paths.
 
 

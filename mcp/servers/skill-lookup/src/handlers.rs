@@ -29,7 +29,9 @@ use skill_lookup_core::{
     model::Provenance,
 };
 
-use crate::sops::SopIndex;
+use std::path::PathBuf;
+
+use crate::sops::{SopIndex, SopRecord};
 use crate::MAX_SKILL_BODY_BYTES;
 
 /// One `find_skills` result record — metadata only, per the tool's output
@@ -109,6 +111,12 @@ struct CollisionReport {
 /// classification out of sync with the text it's actually matching.
 const SKILL_NOT_FOUND_PREFIX: &str = "skill not found: ";
 const SKILL_UNREADABLE_PREFIX: &str = "skill file unreadable: ";
+/// Every `get_skill` error about a reference file of a skill that was found starts with this (not
+/// found, name not allowed, resolves outside, unreadable), so the counters can keep the skill name
+/// for them. A test pins every refusal a unit test can reach to it. Two are not covered: an
+/// unreadable file (needs a permission change that does not hold for root) and a too-large file,
+/// which keeps the shared `too large` marker instead.
+const REFERENCE_ERROR_PREFIX: &str = "reference ";
 const TOO_LARGE_MARKER: &str = "too large";
 
 /// Rejects any key in `args` not present in `allowed`, naming every
@@ -210,6 +218,53 @@ fn too_large_error(name: &str, actual_bytes: u64, stage: &str) -> McpError {
     McpErrorData::invalid_params(
         format!(
             "skill body {TOO_LARGE_MARKER}: {name}: {actual_bytes} bytes ({stage}) exceeds the {MAX_SKILL_BODY_BYTES}-byte limit"
+        ),
+        None,
+    )
+}
+
+/// The folder of a skill that holds its reference files.
+const REFERENCES_DIR: &str = "references";
+
+/// Splits `<skill>/references/<file>` into the skill part and the rest. Any name that has the
+/// `<x>/references/` shape is a reference request, so a bad file part gets a precise message.
+fn reference_form(name: &str) -> Option<(&str, &str)> {
+    let (skill, rest) = name.split_once('/')?;
+    let file = rest.strip_prefix(REFERENCES_DIR)?.strip_prefix('/')?;
+    Some((skill, file))
+}
+
+/// A reference file name `get_skill` serves: a plain Markdown file name, no separator, no leading
+/// dot (which also rules out `..`).
+fn is_plain_reference_file(file: &str) -> bool {
+    !file.is_empty()
+        && !file.starts_with('.')
+        && file.ends_with(".md")
+        && !file.contains(['/', '\\', '\0'])
+}
+
+/// The names of the `.md` files in `dir`, sorted and joined, for the "reference not found" message.
+fn reference_names(dir: &std::path::Path) -> String {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| is_plain_reference_file(name))
+        .collect();
+    names.sort();
+    if names.is_empty() {
+        "none".to_string()
+    } else {
+        names.join(", ")
+    }
+}
+
+/// The reference counterpart of `too_large_error`: the same marker and limit, the message names the file.
+fn reference_too_large_error(name: &str, actual_bytes: u64, stage: &str) -> McpError {
+    McpErrorData::invalid_params(
+        format!(
+            "skill reference {TOO_LARGE_MARKER}: {name}: {actual_bytes} bytes ({stage}) exceeds the {MAX_SKILL_BODY_BYTES}-byte limit"
         ),
         None,
     )
@@ -343,7 +398,12 @@ fn edit_distance(a: &str, b: &str) -> usize {
 fn get_skill_tool() -> Tool {
     Tool::new(
         "get_skill",
-        "Fetch the full body (including frontmatter) of one skill by exact, case-insensitive name.",
+        "Fetch the full body (including frontmatter) of one skill by exact, case-insensitive name. \
+         When no skill has that name, returns the body of the agent SOP of that name instead \
+         (the same body prompts/get returns), so an SOP's steps can be read with this tool. \
+         A reference file of a skill is read with the name <skill>/references/<file>.md, \
+         or <skill>/references/<file> without the extension \
+         (a skill's SKILL.md says when to read each one); a skill name always wins over that form.",
         json!({
             "type": "object",
             "properties": {
@@ -463,8 +523,12 @@ impl SkillLookupServer {
     /// Handles `get_skill`: exact-name lookup, then a fresh disk read of
     /// the body (never cached — every `get_skill` call re-reads the
     /// file fresh from disk, mirrored in the
-    /// doc comment on this tool's schema). Three distinct,
-    /// non-overlapping failure signals:
+    /// doc comment on this tool's schema). When the skill index has no
+    /// such name and the name is not hidden by `--skill-name-filter`, a
+    /// declared SOP of that name answers instead, read by `read_sop_body`
+    /// exactly as `prompts/get` reads it (containment re-check, same size
+    /// guards and errors). Three distinct, non-overlapping failure
+    /// signals for a skill:
     ///   - unknown name: `InvalidParams`, `"skill not found: <name>"`,
     ///     plus either a note that `--skill-name-filter` hides an
     ///     existing skill or up to three close names, never both (see
@@ -477,6 +541,13 @@ impl SkillLookupServer {
     ///     bounded TOCTOU backstop — the `stat` is what stops a
     ///     grew-after-scan file from ever being read into memory):
     ///     `InvalidParams`, distinct from both of the above.
+    ///
+    /// A name with no skill match that has the `<skill>/references/<file>` shape reads one
+    /// reference file instead (`get_skill_reference`). Its refusals (not found, name not allowed,
+    /// resolves outside the references folder, not a regular file) are `InvalidParams`, an
+    /// unreadable file is `InternalError`, and every message starts with `REFERENCE_ERROR_PREFIX`
+    /// (an unknown skill part is the ordinary "skill not found", and a too-large file uses the
+    /// shared too-large message).
     ///
     /// The index entry is left in place either way — it's a startup
     /// snapshot, not mutated by a per-call I/O failure; only
@@ -500,8 +571,29 @@ impl SkillLookupServer {
                 &format!("get_skill: name={name:?} hit={}", found.is_some()),
             );
         }
-        let record =
-            found.ok_or_else(|| McpErrorData::invalid_params(self.skill_not_found(name), None))?;
+        let Some(record) = found else {
+            // Not a skill: `<skill>/references/<file>` reads one reference file of a skill.
+            if let Some((skill, file)) = reference_form(name) {
+                return self.get_skill_reference(name, skill, file);
+            }
+            // Not a skill: a declared SOP of that name answers instead, with the body `prompts/get`
+            // returns, so an agent can read an SOP's steps with the one tool it has. A name the
+            // `--skill-name-filter` hides keeps its filter message.
+            let hidden = self.index.is_filtered_out(name);
+            if let Some(sop) = self.sops.get(name).filter(|_| !hidden) {
+                let (resolved, content) = read_sop_body(sop, name)?;
+                return Ok(json_result(&GetSkillResponse {
+                    name: sop.name.clone(),
+                    size_bytes: content.len() as u64,
+                    content,
+                    path: resolved.display().to_string(),
+                }));
+            }
+            return Err(McpErrorData::invalid_params(
+                self.skill_not_found(name),
+                None,
+            ));
+        };
 
         // First guard: stat the file fresh. Catches grew-after-scan
         // *without* reading the body — the whole point of the ceiling.
@@ -531,6 +623,115 @@ impl SkillLookupServer {
             name: record.name,
             content,
             path: record.path.display().to_string(),
+            size_bytes,
+        }))
+    }
+
+    /// Reads `<skill>/references/<file>` for `get_skill`: the same response shape as a skill body,
+    /// under the same ceiling. The file must be a plain `.md` name (`.md` is added to a name with
+    /// no `.` in it), and its canonical path must stay inside the skill's own `references/`
+    /// folder, which must itself stay inside the skill's folder, so a `..` name or a symlink
+    /// cannot reach another file. The skill part follows the skill lookup (case-insensitive,
+    /// `--skill-name-filter` applies).
+    fn get_skill_reference(
+        &self,
+        name: &str,
+        skill: &str,
+        file: &str,
+    ) -> Result<CallToolResult, McpError> {
+        let record = self
+            .index
+            .get(skill)
+            .ok_or_else(|| McpErrorData::invalid_params(self.skill_not_found(skill), None))?;
+        // A reference is often named without `.md`. A file part with no `.` in it gets `.md`;
+        // any other dotted name (`guide.txt`, `design-v1.2`) is checked as given and refused below.
+        let with_ext;
+        let file = if file.contains('.') {
+            file
+        } else {
+            with_ext = format!("{file}.md");
+            with_ext.as_str()
+        };
+        if !is_plain_reference_file(file) {
+            return Err(McpErrorData::invalid_params(
+                format!(
+                    "reference name not allowed: {name} (use <skill>/references/<file>.md with a plain file name)"
+                ),
+                None,
+            ));
+        }
+        let shown = format!("{}/{REFERENCES_DIR}/{file}", record.name);
+        let unreadable = |e: std::io::Error| {
+            McpErrorData::internal_error(format!("reference unreadable: {shown}: {e}"), None)
+        };
+        let skill_dir = record.path.parent().unwrap_or(&record.path);
+        let refs_dir = skill_dir.join(REFERENCES_DIR);
+        let canonical_refs = match std::fs::canonicalize(&refs_dir) {
+            Ok(dir) => dir,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(McpErrorData::invalid_params(
+                    format!("reference not found: {shown} (the skill has no references)"),
+                    None,
+                ));
+            }
+            Err(e) => return Err(unreadable(e)),
+        };
+        let canonical_skill = std::fs::canonicalize(skill_dir).map_err(unreadable)?;
+        let outside = || {
+            McpErrorData::invalid_params(
+                format!("reference resolves outside the skill's references folder: {shown}"),
+                None,
+            )
+        };
+        if !canonical_refs.starts_with(&canonical_skill) {
+            return Err(outside());
+        }
+        let resolved = match std::fs::canonicalize(canonical_refs.join(file)) {
+            Ok(path) => path,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(McpErrorData::invalid_params(
+                    format!(
+                        "reference not found: {shown} (available: {})",
+                        reference_names(&canonical_refs)
+                    ),
+                    None,
+                ));
+            }
+            Err(e) => return Err(unreadable(e)),
+        };
+        if !resolved.starts_with(&canonical_refs) {
+            return Err(outside());
+        }
+        let metadata = std::fs::metadata(&resolved).map_err(unreadable)?;
+        // A directory or a FIFO named `x.md` is not a reference: refuse it before a read can block.
+        // Residual TOCTOU, as in `get_prompt_by_name`: a swap between this check and the read is
+        // bounded and accepted, and containment was checked on the canonical path just above.
+        if !metadata.is_file() {
+            return Err(McpErrorData::invalid_params(
+                format!("reference not found: {shown} (not a regular file)"),
+                None,
+            ));
+        }
+        if metadata.len() > MAX_SKILL_BODY_BYTES {
+            return Err(reference_too_large_error(
+                &shown,
+                metadata.len(),
+                "stat size",
+            ));
+        }
+        let content = std::fs::read_to_string(&resolved).map_err(unreadable)?;
+        let size_bytes = content.len() as u64;
+        if size_bytes > MAX_SKILL_BODY_BYTES {
+            return Err(reference_too_large_error(
+                &shown,
+                size_bytes,
+                "post-read size",
+            ));
+        }
+        Ok(json_result(&GetSkillResponse {
+            name: shown,
+            content,
+            path: resolved.display().to_string(),
             size_bytes,
         }))
     }
@@ -636,67 +837,75 @@ impl SkillLookupServer {
         let record = self.sops.get(name).ok_or_else(|| {
             McpErrorData::invalid_params(format!("prompt not found: {name}"), None)
         })?;
-
-        // Re-verify the stored (canonical, in-root at scan time) path
-        // still resolves inside the root it was indexed under, before
-        // reading. The SOP index has no `reload` tool (unlike the skill
-        // index), so without this re-check a symlink swapped in at
-        // `record.path` after startup would re-open the arbitrary-file-
-        // read hole scan-time containment closed — `get_skill` can omit
-        // this precisely because a reload re-validates the skill index.
-        // Reading `resolved` (not `record.path`) also means a swapped
-        // symlink is followed only after this containment gate, never
-        // before it.
-        let resolved = std::fs::canonicalize(&record.path).map_err(|e| {
-            McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
-        })?;
-        if !resolved.starts_with(&record.root) {
-            return Err(McpErrorData::invalid_params(
-                format!("SOP file resolves outside its --agent-sop-paths root: {name}"),
-                None,
-            ));
-        }
-        // Residual TOCTOU: a swap landing between this canonicalize and
-        // the metadata/read below could still slip a symlink past the
-        // check (metadata follows symlinks). The window is microseconds
-        // and requires write access to the configured root; it is the
-        // same bounded-and-accepted race the size guards note, narrower
-        // than get_skill (which has no get-time re-check at all).
-
-        // First guard: stat the file fresh. Catches a grew-after-startup
-        // file *without* reading the body — the point of the ceiling.
-        let metadata = std::fs::metadata(&resolved).map_err(|e| {
-            McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
-        })?;
-        if metadata.len() > MAX_SKILL_BODY_BYTES {
-            return Err(sop_too_large_error(
-                &record.name,
-                metadata.len(),
-                "stat size",
-            ));
-        }
-
-        let content = std::fs::read_to_string(&resolved).map_err(|e| {
-            McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
-        })?;
-
-        // Second guard, backstop only: catches the file growing in the
-        // narrow window between the stat above and this read. Free (no
-        // extra I/O); this residual TOCTOU gap is bounded and accepted,
-        // exactly as in `get_skill`.
-        if content.len() as u64 > MAX_SKILL_BODY_BYTES {
-            return Err(sop_too_large_error(
-                &record.name,
-                content.len() as u64,
-                "post-read size",
-            ));
-        }
-
+        let (_resolved, content) = read_sop_body(record, name)?;
         Ok(GetPromptResult::new(vec![PromptMessage::new_text(
             Role::User,
             content,
         )]))
     }
+}
+
+/// Reads one indexed SOP's body for `prompts/get` and for `get_skill`'s
+/// SOP fallback, so both callers share one containment check and one
+/// size guard. Returns the resolved path and the body. `name` is the
+/// requested name, used in the error messages.
+fn read_sop_body(record: &SopRecord, name: &str) -> Result<(PathBuf, String), McpError> {
+    // Re-verify the stored (canonical, in-root at scan time) path
+    // still resolves inside the root it was indexed under, before
+    // reading. The SOP index has no `reload` tool (unlike the skill
+    // index), so without this re-check a symlink swapped in at
+    // `record.path` after startup would re-open the arbitrary-file-
+    // read hole scan-time containment closed — `get_skill` can omit
+    // this precisely because a reload re-validates the skill index.
+    // Reading `resolved` (not `record.path`) also means a swapped
+    // symlink is followed only after this containment gate, never
+    // before it.
+    let resolved = std::fs::canonicalize(&record.path).map_err(|e| {
+        McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
+    })?;
+    if !resolved.starts_with(&record.root) {
+        return Err(McpErrorData::invalid_params(
+            format!("SOP file resolves outside its --agent-sop-paths root: {name}"),
+            None,
+        ));
+    }
+    // Residual TOCTOU: a swap landing between this canonicalize and
+    // the metadata/read below could still slip a symlink past the
+    // check (metadata follows symlinks). The window is microseconds
+    // and requires write access to the configured root; it is the
+    // same bounded-and-accepted race the size guards note, narrower
+    // than get_skill (which has no get-time re-check at all).
+
+    // First guard: stat the file fresh. Catches a grew-after-startup
+    // file *without* reading the body — the point of the ceiling.
+    let metadata = std::fs::metadata(&resolved).map_err(|e| {
+        McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
+    })?;
+    if metadata.len() > MAX_SKILL_BODY_BYTES {
+        return Err(sop_too_large_error(
+            &record.name,
+            metadata.len(),
+            "stat size",
+        ));
+    }
+
+    let content = std::fs::read_to_string(&resolved).map_err(|e| {
+        McpErrorData::internal_error(format!("SOP file unreadable: {name}: {e}"), None)
+    })?;
+
+    // Second guard, backstop only: catches the file growing in the
+    // narrow window between the stat above and this read. Free (no
+    // extra I/O); this residual TOCTOU gap is bounded and accepted,
+    // exactly as in `get_skill`.
+    if content.len() as u64 > MAX_SKILL_BODY_BYTES {
+        return Err(sop_too_large_error(
+            &record.name,
+            content.len() as u64,
+            "post-read size",
+        ));
+    }
+
+    Ok((resolved, content))
 }
 
 /// Derives the `(tool_name, skill_name, errorCode)` counter key for one
@@ -715,10 +924,19 @@ impl SkillLookupServer {
 ///   Some("mcp.unknown_skill")`, and the `skill_name` component is the
 ///   sentinel, never the caller-supplied string, for the identical
 ///   cardinality-bounding reason.
+/// - `get_skill` for a reference file of a skill that exists (a message that starts with
+///   `REFERENCE_ERROR_PREFIX`): the real skill name is kept, like the unreadable and too-large
+///   cases, because the skill was resolved.
 /// - Every other failure shape (`get_skill`'s internal-error/too-large
 ///   cases, `find_skills`/`reload_skills` argument-validation failures):
 ///   a closed, per-failure-shape `errorCode` derived from the `McpError`
 ///   variant, never the error's own `Display`/message text.
+///
+/// `get_skill`'s SOP fallback is counted like a skill: a hit is a
+/// successful `get_skill` under the SOP's name, and a failed SOP read
+/// takes the per-failure-shape arm above. The counters do not tell an
+/// SOP read from a skill read. shortcut: accepted for now; add a closed
+/// SOP marker to the key if the counters ever need to separate them.
 fn record_tool_call(
     counters: &skill_lookup_core::telemetry::ToolCallCounters,
     tool_name: &str,
@@ -729,10 +947,14 @@ fn record_tool_call(
 
     let known_tool = matches!(tool_name, "find_skills" | "get_skill" | "reload_skills");
 
+    // A `<skill>/references/<file>` read counts under the skill, never under the file path.
     let skill_name_arg = || {
         args.get("name")
             .and_then(|v| v.as_str())
-            .map(str::to_string)
+            .map(|name| match reference_form(name) {
+                Some((skill, _)) => skill.to_string(),
+                None => name.to_string(),
+            })
     };
 
     match result {
@@ -772,7 +994,9 @@ fn record_tool_call(
             // or became unreadable after `self.index.get(name)` already
             // succeeded) and "too large" (ditto, caught by the stat or
             // post-read size guard) both occur strictly after a
-            // successful lookup -- the name WAS resolved. The sentinel
+            // successful lookup -- the name WAS resolved. So does every
+            // refusal for a reference file of a found skill (its message
+            // starts with `REFERENCE_ERROR_PREFIX`). The sentinel
             // exists specifically for the
             // pre-lookup, attacker-arbitrary case above; it never
             // intended to hide real diagnostic signal (which skill has
@@ -784,6 +1008,7 @@ fn record_tool_call(
             // arm's own convention) for those.
             let name_was_resolved = tool_name == "get_skill"
                 && (err.message.starts_with(SKILL_UNREADABLE_PREFIX)
+                    || err.message.starts_with(REFERENCE_ERROR_PREFIX)
                     || err.message.contains(TOO_LARGE_MARKER));
             let skill_name = if name_was_resolved {
                 skill_name_arg()
@@ -1360,6 +1585,54 @@ mod tool_handlers {
     }
 
     #[test]
+    fn get_skill_falls_back_to_a_declared_sop_with_the_prompts_get_body() {
+        let skills = temp_dir("get-skill-sop-fallback-skills");
+        let sop_dir = temp_dir("get-skill-sop-fallback-sops");
+        write_sop(&sop_dir, "k-plan", "Step 1: plan.\n");
+        let server = server_with_sops(&skills, &sop_dir);
+        let result = server.get_skill(&args(&[("name", "K-Plan")])).unwrap();
+        let body = json_content(&result);
+        assert_eq!(body["name"], "k-plan");
+        assert_eq!(body["content"], "Step 1: plan.\n");
+        assert_eq!(body["size_bytes"], 14);
+        let path = body["path"].as_str().unwrap();
+        assert!(path.ends_with("k-plan.sop.md"));
+        let prompt = server.get_prompt_by_name("k-plan").unwrap();
+        assert_eq!(prompt.messages.len(), 1);
+        let _ = fs::remove_dir_all(&skills);
+        let _ = fs::remove_dir_all(&sop_dir);
+    }
+
+    #[test]
+    fn get_skill_prefers_a_skill_over_an_sop_of_the_same_name() {
+        let skills = temp_dir("get-skill-sop-shadow-skills");
+        let sop_dir = temp_dir("get-skill-sop-shadow-sops");
+        write_skill(&skills, "shared", "the skill", &[]);
+        write_sop(&sop_dir, "shared", "the SOP body\n");
+        let result = server_with_sops(&skills, &sop_dir)
+            .get_skill(&args(&[("name", "shared")]))
+            .unwrap();
+        let body = json_content(&result);
+        assert!(body["content"].as_str().unwrap().contains("name: shared"));
+        let _ = fs::remove_dir_all(&skills);
+        let _ = fs::remove_dir_all(&sop_dir);
+    }
+
+    #[test]
+    fn get_skill_with_neither_a_skill_nor_an_sop_is_still_not_found() {
+        let skills = temp_dir("get-skill-sop-none-skills");
+        let sop_dir = temp_dir("get-skill-sop-none-sops");
+        write_sop(&sop_dir, "k-plan", "body\n");
+        let err = server_with_sops(&skills, &sop_dir)
+            .get_skill(&args(&[("name", "k-verify")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains("skill not found: k-verify"));
+        let _ = fs::remove_dir_all(&skills);
+        let _ = fs::remove_dir_all(&sop_dir);
+    }
+
+    #[test]
     fn get_skill_lookup_is_case_insensitive() {
         let dir = temp_dir("get-skill-case-insensitive");
         write_skill(&dir, "AlphaSkill", "first", &[]);
@@ -1466,6 +1739,42 @@ mod tool_handlers {
             ),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn get_skill_filtered_out_skill_does_not_fall_back_to_an_sop_of_that_name() {
+        // `--skill-name-filter` and `--agent-sop-filter` are separate flags, so an SOP of a
+        // filtered skill's name can be indexed; the filter message must still win.
+        let names = ["code-review", "adversarial-code-review"];
+        let base = temp_dir("get-skill-filtered-sop");
+        let skills_root = base.join(".konductor").join("skills");
+        let sop_dir = base.join("sops");
+        fs::create_dir_all(&skills_root).unwrap();
+        fs::create_dir_all(&sop_dir).unwrap();
+        for name in names {
+            write_skill(&skills_root, name, "d", &[]);
+        }
+        write_manifest_marking_installed(&base, &names);
+        write_sop(&sop_dir, "code-review", "SOP body\n");
+        let (index, _diag, filtered_out, _excluded) = SkillIndex::build(
+            vec![ResolvedDir::managed(&skills_root)],
+            Some("adversarial-*".to_string()),
+        );
+        assert_eq!(filtered_out, 1);
+        let (sops, _messages) = SopIndex::build(&[sop_dir.clone()], &None);
+
+        let err = SkillLookupServer {
+            index,
+            sops,
+            tool_call_counters: None,
+            initialized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        }
+        .get_skill(&args(&[("name", "code-review")]))
+        .unwrap_err();
+        assert!(err
+            .message
+            .ends_with("the server's --skill-name-filter excludes it)"));
+        let _ = fs::remove_dir_all(&base);
     }
 
     // A filtered-out name is the one case where the server already knows
@@ -1833,6 +2142,467 @@ mod tool_handlers {
         assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
         assert!(err.message.contains("__proto__"), "got: {}", err.message);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Writes `<skill>/references/<file>` next to an already written skill.
+    fn write_reference(dir: &Path, skill: &str, file: &str, body: &str) {
+        let refs = dir.join(skill).join("references");
+        fs::create_dir_all(&refs).unwrap();
+        fs::write(refs.join(file), body).unwrap();
+    }
+
+    #[test]
+    fn get_skill_reads_a_reference_file_of_a_skill() {
+        let dir = temp_dir("get-skill-reference");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "# Guide\n\nDetail.\n");
+        let result = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/guide.md")]))
+            .unwrap();
+        let body = json_content(&result);
+        assert_eq!(body["name"], "alpha/references/guide.md");
+        assert_eq!(body["content"], "# Guide\n\nDetail.\n");
+        assert_eq!(body["size_bytes"], 17);
+        assert!(body["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("alpha/references/guide.md"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reads_a_reference_named_without_its_md_extension() {
+        let dir = temp_dir("get-skill-reference-no-ext");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "# Guide\n\nDetail.\n");
+        let result = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/guide")]))
+            .unwrap();
+        let body = json_content(&result);
+        assert_eq!(body["name"], "alpha/references/guide.md");
+        assert_eq!(body["content"], "# Guide\n\nDetail.\n");
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/nope")]))
+            .unwrap_err();
+        assert!(
+            err.message
+                .starts_with("reference not found: alpha/references/nope.md"),
+            "{}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reference_skill_part_is_case_insensitive_and_reports_canonical_casing() {
+        let dir = temp_dir("get-skill-reference-case");
+        write_skill(&dir, "AlphaSkill", "first", &[]);
+        write_reference(&dir, "AlphaSkill", "guide.md", "x\n");
+        let result = server(&dir)
+            .get_skill(&args(&[("name", "alphaskill/references/guide.md")]))
+            .unwrap();
+        assert_eq!(
+            json_content(&result)["name"],
+            "AlphaSkill/references/guide.md"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_a_skill_name_still_wins_over_the_reference_form() {
+        // A skill whose own frontmatter name has the reference shape is
+        // returned as that skill, not read as a reference of another one.
+        let dir = temp_dir("get-skill-name-wins");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "reference body\n");
+        let odd = dir.join("odd");
+        fs::create_dir_all(&odd).unwrap();
+        fs::write(
+            odd.join("SKILL.md"),
+            "---\nname: alpha/references/guide.md\ndescription: d\n---\n\nSkill body.\n",
+        )
+        .unwrap();
+        let srv = server(&dir);
+        assert!(
+            srv.index.get("alpha/references/guide.md").is_some(),
+            "the scanner indexes a name with a slash; if that changes, rewrite this test to pin the refusal"
+        );
+        let result = srv
+            .get_skill(&args(&[("name", "alpha/references/guide.md")]))
+            .unwrap();
+        let content = json_content(&result)["content"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(content.contains("Skill body."));
+        assert!(!content.contains("reference body"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reference_of_an_unknown_skill_is_skill_not_found() {
+        let dir = temp_dir("get-skill-reference-unknown-skill");
+        write_skill(&dir, "alpha", "first", &[]);
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "nope/references/guide.md")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(
+            err.message.starts_with(SKILL_NOT_FOUND_PREFIX),
+            "got: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_missing_reference_says_so_and_lists_the_files_there() {
+        let dir = temp_dir("get-skill-reference-missing");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        write_reference(&dir, "alpha", "other.md", "y\n");
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/gide.md")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(
+            err.message
+                .starts_with("reference not found: alpha/references/gide.md"),
+            "got: {}",
+            err.message
+        );
+        assert!(err.message.contains("guide.md") && err.message.contains("other.md"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reference_on_a_skill_with_no_references_folder_says_so() {
+        let dir = temp_dir("get-skill-reference-no-folder");
+        write_skill(&dir, "alpha", "first", &[]);
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/guide.md")]))
+            .unwrap_err();
+        assert!(
+            err.message
+                .starts_with("reference not found: alpha/references/guide.md"),
+            "got: {}",
+            err.message
+        );
+        assert!(
+            err.message.contains("no references"),
+            "got: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reference_names_that_are_not_a_plain_markdown_file_are_refused() {
+        let dir = temp_dir("get-skill-reference-bad-names");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        fs::write(dir.join("alpha").join("secret.md"), "secret\n").unwrap();
+        let srv = server(&dir);
+        for name in [
+            "alpha/references/../secret.md",
+            "alpha/references/../SKILL.md",
+            "alpha/references/sub/guide.md",
+            "alpha/references/guide.txt",
+            "alpha/references/.hidden.md",
+            "alpha/references/",
+            "alpha/references/..",
+            "alpha/references/guide.md/",
+            "alpha/references/a\\b.md",
+            "alpha/references/a\0b.md",
+            "alpha/references/sub/guide",
+            "alpha/references/a\\b",
+            "alpha/references/a\0b",
+        ] {
+            let err = srv.get_skill(&args(&[("name", name)])).unwrap_err();
+            assert_eq!(
+                err.code,
+                rmcp::model::ErrorCode::INVALID_PARAMS,
+                "{name}: {}",
+                err.message
+            );
+            assert!(
+                err.message.contains("reference name not allowed"),
+                "{name}: got {}",
+                err.message
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_name_that_is_not_the_reference_shape_stays_skill_not_found() {
+        let dir = temp_dir("get-skill-not-reference-shape");
+        write_skill(&dir, "alpha", "first", &[]);
+        for name in ["alpha/other/guide.md", "alpha/guide.md", "a/b/c/d"] {
+            let err = server(&dir)
+                .get_skill(&args(&[("name", name)]))
+                .unwrap_err();
+            assert!(
+                err.message.starts_with(SKILL_NOT_FOUND_PREFIX),
+                "{name}: got {}",
+                err.message
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn get_skill_reference_symlinked_outside_the_skill_is_refused() {
+        let dir = temp_dir("get-skill-reference-symlink");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        let outside = temp_dir("get-skill-reference-symlink-outside");
+        fs::write(outside.join("secret.txt"), "secret\n").unwrap();
+        std::os::unix::fs::symlink(
+            outside.join("secret.txt"),
+            dir.join("alpha").join("references").join("leak.md"),
+        )
+        .unwrap();
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/leak.md")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(
+            err.message.contains("resolves outside"),
+            "got: {}",
+            err.message
+        );
+        assert!(!err.message.contains("secret"));
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn get_skill_reference_folder_that_is_a_symlink_out_of_the_skill_is_refused() {
+        let dir = temp_dir("get-skill-reference-folder-symlink");
+        write_skill(&dir, "alpha", "first", &[]);
+        let outside = temp_dir("get-skill-reference-folder-symlink-outside");
+        fs::write(outside.join("guide.md"), "outside\n").unwrap();
+        std::os::unix::fs::symlink(&outside, dir.join("alpha").join("references")).unwrap();
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/guide.md")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(
+            err.message.contains("resolves outside"),
+            "got: {}",
+            err.message
+        );
+        assert!(!err.message.contains("outside\n"));
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn get_skill_reference_symlinked_to_a_file_beside_references_is_refused() {
+        // Inside the skill is not enough: the file must be inside references/.
+        let dir = temp_dir("get-skill-reference-up-symlink");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        std::os::unix::fs::symlink(
+            dir.join("alpha").join("SKILL.md"),
+            dir.join("alpha").join("references").join("up.md"),
+        )
+        .unwrap();
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/up.md")]))
+            .unwrap_err();
+        assert!(
+            err.message.contains("resolves outside"),
+            "got: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reference_that_is_a_directory_is_refused_not_an_internal_error() {
+        let dir = temp_dir("get-skill-reference-directory");
+        write_skill(&dir, "alpha", "first", &[]);
+        fs::create_dir_all(dir.join("alpha").join("references").join("sub.md")).unwrap();
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/sub.md")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(
+            err.message.contains("not a regular file"),
+            "got: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn get_skill_reference_that_is_a_fifo_is_refused_without_blocking() {
+        let dir = temp_dir("get-skill-reference-fifo");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        let fifo = dir.join("alpha").join("references").join("pipe.md");
+        let made = std::process::Command::new("mkfifo").arg(&fifo).status();
+        if !matches!(made, Ok(status) if status.success()) {
+            // No mkfifo on this machine: nothing to test.
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/pipe.md")]))
+            .unwrap_err();
+        assert!(
+            err.message.contains("not a regular file"),
+            "got: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn every_reference_error_for_a_found_skill_starts_with_the_reference_prefix() {
+        let dir = temp_dir("get-skill-reference-prefix");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "x\n");
+        // One skill with no references folder, one with a folder that is a symlink out.
+        write_skill(&dir, "beta", "second", &[]);
+        write_skill(&dir, "gamma", "third", &[]);
+        let outside = temp_dir("get-skill-reference-prefix-outside");
+        fs::write(outside.join("guide.md"), "outside\n").unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&outside, dir.join("gamma").join("references")).unwrap();
+            std::os::unix::fs::symlink(
+                dir.join("alpha").join("SKILL.md"),
+                dir.join("alpha").join("references").join("up.md"),
+            )
+            .unwrap();
+        }
+        fs::create_dir_all(dir.join("alpha").join("references").join("sub.md")).unwrap();
+        let srv = server(&dir);
+        let mut names = vec![
+            "alpha/references/missing.md",  // not found
+            "alpha/references/../SKILL.md", // name not allowed
+            "alpha/references/a\0b.md",     // name not allowed
+            "alpha/references/sub.md",      // not a regular file
+            "beta/references/guide.md",     // skill has no references
+        ];
+        #[cfg(unix)]
+        names.extend([
+            "alpha/references/up.md",    // resolves outside (file)
+            "gamma/references/guide.md", // resolves outside (folder)
+        ]);
+        for name in names {
+            let err = srv.get_skill(&args(&[("name", name)])).unwrap_err();
+            assert!(
+                err.message.starts_with(REFERENCE_ERROR_PREFIX),
+                "{name:?}: got {}",
+                err.message
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn get_skill_reference_symlinked_inside_the_skill_is_read() {
+        let dir = temp_dir("get-skill-reference-symlink-inside");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "inside\n");
+        std::os::unix::fs::symlink(
+            dir.join("alpha").join("references").join("guide.md"),
+            dir.join("alpha").join("references").join("alias.md"),
+        )
+        .unwrap();
+        let result = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/alias.md")]))
+            .unwrap();
+        assert_eq!(json_content(&result)["content"], "inside\n");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_oversized_reference_is_rejected_with_the_limit_in_the_message() {
+        let dir = temp_dir("get-skill-reference-oversized");
+        write_skill(&dir, "alpha", "first", &[]);
+        let padding = "x".repeat((MAX_SKILL_BODY_BYTES as usize) + 1);
+        write_reference(&dir, "alpha", "big.md", &padding);
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/big.md")]))
+            .unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains("too large"), "got: {}", err.message);
+        assert!(err.message.contains("alpha/references/big.md"));
+        assert!(err.message.contains(&MAX_SKILL_BODY_BYTES.to_string()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reference_at_exactly_the_limit_is_read() {
+        let dir = temp_dir("get-skill-reference-at-limit");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(
+            &dir,
+            "alpha",
+            "edge.md",
+            &"x".repeat(MAX_SKILL_BODY_BYTES as usize),
+        );
+        let result = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/edge.md")]))
+            .unwrap();
+        assert_eq!(json_content(&result)["size_bytes"], MAX_SKILL_BODY_BYTES);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn get_skill_reference_of_a_filtered_out_skill_keeps_the_filter_message() {
+        let names = ["code-review", "adversarial-code-review"];
+        let base = temp_dir("get-skill-reference-filtered");
+        let skills_root = base.join(".konductor").join("skills");
+        fs::create_dir_all(&skills_root).unwrap();
+        for name in names {
+            write_skill(&skills_root, name, "d", &[]);
+            write_reference(&skills_root, name, "guide.md", "x\n");
+        }
+        write_manifest_marking_installed(&base, &names);
+        let (index, _diag, _filtered, _excluded) = SkillIndex::build(
+            vec![ResolvedDir::managed(&skills_root)],
+            Some("adversarial-*".to_string()),
+        );
+        let srv = SkillLookupServer {
+            index,
+            sops: SopIndex::default(),
+            tool_call_counters: None,
+            initialized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        };
+        let err = srv
+            .get_skill(&args(&[("name", "code-review/references/guide.md")]))
+            .unwrap_err();
+        assert!(
+            err.message.contains("--skill-name-filter"),
+            "got: {}",
+            err.message
+        );
+        assert!(srv
+            .get_skill(&args(&[(
+                "name",
+                "adversarial-code-review/references/guide.md"
+            )]))
+            .is_ok());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn get_skill_tool_description_names_the_reference_form() {
+        let tool = get_skill_tool();
+        let text = tool.description.as_deref().unwrap_or_default();
+        assert!(text.contains("<skill>/references/<file>"), "got: {text}");
     }
 
     #[test]
@@ -2249,6 +3019,48 @@ mod telemetry_counters {
 
         let snap = snapshot(&counters);
         assert_eq!(snap.get(&("find_skills".to_string(), None, None)), Some(&1));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_reference_read_is_counted_under_the_skill_name_not_the_file_path() {
+        let dir = temp_dir("reference-counted-as-skill");
+        write_skill(&dir, "demo");
+        let refs = dir.join("demo").join("references");
+        std::fs::create_dir_all(&refs).unwrap();
+        std::fs::write(refs.join("guide.md"), "x\n").unwrap();
+        std::fs::write(refs.join("big.md"), "x".repeat(1024 * 1024 + 1)).unwrap();
+        let (server, counters) = server_with_counters(&dir);
+
+        for file in ["guide.md", "big.md", "nope.md"] {
+            let mut args = serde_json::Map::new();
+            args.insert(
+                "name".to_string(),
+                serde_json::json!(format!("demo/references/{file}")),
+            );
+            let result = server.get_skill(&args);
+            record_tool_call(&counters, "get_skill", &args, &result);
+        }
+
+        let snap = snapshot(&counters);
+        assert_eq!(
+            snap.get(&("get_skill".to_string(), Some("demo".to_string()), None)),
+            Some(&1)
+        );
+        assert_eq!(
+            snap.get(&(
+                "get_skill".to_string(),
+                Some("demo".to_string()),
+                Some("mcp.invalid_params")
+            )),
+            Some(&2),
+            "the too-large file and the missing file both count under the skill: {snap:?}"
+        );
+        assert!(
+            snap.keys()
+                .all(|(_, name, _)| name.as_deref().map_or(true, |n| !n.contains('/'))),
+            "a file path must never become a counter key: {snap:?}"
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 

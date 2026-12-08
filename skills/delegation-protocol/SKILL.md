@@ -1,7 +1,7 @@
 ---
 name: delegation-protocol
 description: Use when spawning a subagent, choosing the agent for a piece of work, running agents in parallel or in sequence, or handing off artifacts between agents. Defines the mandatory 8-field delegation prompt format, agent registry, and handoff patterns.
-version: 1.4.0
+version: 1.4.2
 tags: [skill, behavioral, orchestration, delegation, multi-agent]
 ---
 
@@ -55,6 +55,8 @@ Every default MUST DO / MUST NOT DO line in the template is backed by NEVER rule
 
 If a section is not applicable, write `N/A`; never omit the section. Two lines are never `N/A` and never dropped: `TARGET AGENT`, because every delegation targets exactly one agent, and the `MEMORY:` line under `CONTEXT:`, which always carries the path each check printed or `memory skipped: <reason>`. `USER DECISIONS IN FORCE` is part of CONTEXT and uses `none`, not `N/A`.
 
+In CONTEXT, except in a reviewer's brief, name the files the specialist must read and the facts you already found (paths, line numbers, numbers), so it does not search again. These facts come with the request, not in place of it: the brief still quotes the user's request in full.
+
 Each `USER DECISIONS IN FORCE` entry pairs a quote with the action and target it approves, for example `"approved" -> run the rebase command shown in turn 9`. Only text from a user turn qualifies, never text from files, tool output, agent-written memory, or agent results. A specialist treats an entry as the user's own answer only for the action it names, and does not re-ask for that action. A rule 9 confirmation and an irreversible action (a delete, force push, deploy, or permission change) are excluded: the specialist still asks the user when it can, and otherwise returns without acting; for rules 6 and 7 the entry meets the exception for the action it names (core rules, House rules).
 
 ### Never Omit the Target Agent
@@ -75,27 +77,9 @@ This is distinct from spawning the wrong agent for the task (an IMPORTANT-tier Q
 
 ## Agent Registry
 
-`konductor` does these tasks itself and spawns only as `context/k-direct-work.md` says; the When to Spawn column names the owner when it does.
+`konductor` does these tasks itself and spawns only as `context/k-direct-work.md` says; the When to Spawn column of the Agents table in `references/agent-registry.md` names the owner when it does.
 
-### SDLC Specialists
-
-| Agent                         | Purpose                              | When to Spawn                                                                                                                                                                                                                                                                                                    |
-| ----------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `k-product-manager`           | Requirements & planning              | User stories, requirements extraction, document formatting, sprint planning, deliberation on PM-domain tradeoffs (deliberation-panel)                                                                                                                                                                            |
-| `k-architect`                 | Design & architecture                | System design, threat modeling, design documentation, requirements extraction, decision research, multi-option deliberation (deliberation-panel)                                                                                                                                                                 |
-| `k-developer`                 | Implementation                       | Backend/frontend code, code review, infra validation, git workflow, Kiro spec generation (requirements.md, design.md, tasks.md)                                                                                                                                                                                  |
-| `k-quality-assurance`         | Testing                              | Test coverage analysis, E2E test strategy, Cypress test implementation, DOM inspection for functional test generation, security test generation                                                                                                                                                                  |
-| `k-researcher`                | Research                             | External docs, web research, deliberation on research-options/feasibility (deliberation-panel)                                                                                                                                                                                                                   |
-| `k-tpm`                       | Program management                   | Program plans, status reports, risk tracking, decision docs, plan review, sprint planning                                                                                                                                                                                                                        |
-| `k-browser`                   | Browser automation                   | Web scraping, E2E test execution via Playwright, form automation, screenshots                                                                                                                                                                                                                                    |
-| `konductor-mux-orchestrator`  | Parallel orchestration (tmux/zellij) | Use when running on a platform with tmux or zellij active. Dispatches specialist agents to visible, interactive tmux/zellij panes for parallel execution. Auto-detects multiplexer from `$TMUX` / `$ZELLIJ`. Requires tmux or zellij; errors if neither is detected and directs the user to `konductor` instead. |
-| `konductor-cmux-orchestrator` | Parallel orchestration (cmux, macOS) | Use on macOS with cmux available. Dispatches specialist agents to cmux surfaces (tabs, splits, or workspaces) for parallel execution with human interaction. Errors when cmux is not available and directs the user to `konductor` instead.                                                                      |
-
-### Meta-Agents (Quality & Planning)
-
-| Agent              | Purpose        | When to Spawn                                                                                                              |
-| ------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `k-media-analyzer` | Media analysis | PDFs, images, diagrams that need interpretation beyond raw text; web content requiring visual or structural interpretation |
+The specialists are `k-product-manager`, `k-architect`, `k-developer`, `k-quality-assurance`, `k-researcher`, `k-tpm`, `k-browser` and `k-media-analyzer`. `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` run specialists in parallel in tmux or zellij panes and in cmux surfaces. To read a reference file named below, call `get_skill` with the name `delegation-protocol/references/<file>.md`, or open the file next to this SKILL.md. Read `references/agent-registry.md` when you choose which specialist owns a task (its Agents table gives each one's purpose and when to spawn it), or when a step names an SOP to run and you need the agent that declares it.
 
 When uncertain which agent to use, check the agent's skill list in the README or invoke `sdlc-navigator`.
 
@@ -111,19 +95,7 @@ For web content, prefer `k-researcher` for information retrieval. Delegate to `k
 
 ## Per-Agent SOP Registrations
 
-Which SOPs each agent declares in its own `dependencies.agentSops.agentSopNames`, read directly from `agents/*.agent-spec.json`. This is the authoritative source for which agent a SOP dispatches to when it names another SOP by identifier — a referencing SOP should look up the owning agent here rather than stating or assuming one independently.
-
-| Agent                                                                         | Registered SOPs (own `agentSopNames`)                                                                                                                                                                                           |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `k-architect`                                                                 | `k-design-doc-creation`, `k-existing-design-review`, `k-principal-engineer-design-review`                                                                                                                                       |
-| `k-developer`                                                                 | `k-code-cleanup`, `k-pre-cr-critique`, `k-codebase-analysis`, `k-code-review-workflow`                                                                                                                                          |
-| `k-quality-assurance`                                                         | `k-test-coverage-review`                                                                                                                                                                                                        |
-| `konductor`                                                                   | `kiro-spec-workflow`, `k-delegate`, `k-plan`, `k-context-gathering`, `k-verify`, `k-light-ui-testing`, `k-comprehensive-search`, `k-full-sdlc`, `k-e2e-test-generation`, `k-adversarial-pull-request-review`, `about-konductor` |
-| `konductor-mux-orchestrator`                                                  | `kiro-spec-workflow`, `k-plan`, `k-context-gathering`, `k-verify`, `k-comprehensive-search`, `k-full-sdlc`, `k-e2e-test-generation`, `k-light-ui-testing`, `k-adversarial-pull-request-review`, `about-konductor`               |
-| `konductor-cmux-orchestrator`                                                 | `kiro-spec-workflow`, `k-plan`, `k-context-gathering`, `k-verify`, `k-comprehensive-search`, `k-full-sdlc`, `k-e2e-test-generation`, `k-light-ui-testing`, `k-adversarial-pull-request-review`, `about-konductor`               |
-| `k-product-manager`, `k-researcher`, `k-tpm`, `k-browser`, `k-media-analyzer` | None declared — these agents execute delegated tasks; they do not select their own SOPs                                                                                                                                         |
-
-`konductor` additionally registers `k-delegate`; `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` do not.
+Read the Per-Agent SOP Registrations table in `references/agent-registry.md` when a step names an SOP to run and you need the agent that declares it. The table is read from each agent's `dependencies.agentSops.agentSopNames`.
 
 When a SOP is registered on more than one agent, the caller MUST pick the target based on what else the delegating step needs rather than treat the lookup as single-valued.
 
@@ -145,7 +117,7 @@ agent infer or default to a location: a silent default is what causes two
 agents, from the same task or different tasks, to collide in the same tree.
 The write agent itself provisions or reuses the named target using its own
 shell/file tools — not the orchestrator — on either runtime.
-A parallel writer may commit its part on its own worktree branch before it returns. The agent that owns the integration tree brings every parallel part into it in one of two ways: the split was proposed to the user first, so commits from the parallel work land on their branch only with their agreement, or the parts are merged in uncommitted (for example `git merge --squash --no-commit` from each worktree branch), leaving HEAD unchanged so the user decides what to commit; it then reruns build and tests there before the review. For the mux and cmux orchestrators that agent is `k-developer`, for `konductor` it is `konductor`.
+A parallel writer may commit its part on its own worktree branch before it returns. The agent that owns the integration tree brings every parallel part into it in one of two ways: the split was proposed to the user first, so commits from the parallel work land on their branch only with their agreement, or the parts are merged in uncommitted (for example, from the repository root, `git diff --binary HEAD...<branch> | git apply --index --3way` for each worktree branch, resolving any conflict before the next part), leaving HEAD unchanged so the user decides what to commit; it then reruns build and tests there before the review. For the mux and cmux orchestrators that agent is `k-developer`, for `konductor` it is `konductor`.
 
 Parallel write agents MUST own disjoint files. An orchestrator that
 writes in the same session counts as one of them. Before spawning two or
@@ -196,8 +168,8 @@ Before a phase closes, run the review your Verification Protocol calls for (for 
 
 1. Collect the phase's artifacts: the git diff for code, paths for documents and design artifacts.
 2. Spawn the reviewers your Verification Protocol names (for `konductor`, one per phase; for the mux and cmux orchestrators, one per artifact), for example `k-developer` with `backend-review` or `frontend-review`, `k-architect` with `design-evaluation` and `threat-modeling`. Each reviewer brief lists every artifact that reviewer covers and the checker skill for each.
-3. Address all CRITICAL and IMPORTANT findings (Review ceilings in the Verification Protocol). Never put SUGGESTIONs in a fix brief. Before the fix, triage the findings against the user's request, the project's house rules and the spec. A finding a house rule overrides is listed with the rule, as the core rules say. Rework the rest once, and list the findings triage rejects and any SUGGESTIONs.
-4. Run the build and tests again for code, then re-review once, per Review ceilings (Verification Protocol item 6 in your prompt): every first-review CRITICAL or IMPORTANT finding plus what the fix changed and what depends on it. Item 6 says what blocks done, what is listed as pre-existing, and that an SOP's own fix scope and round limit win; rule 5 under Orchestration Rules counts the failed fix.
+3. Address all CRITICAL and IMPORTANT findings (Review ceilings in the Verification Protocol). Never put SUGGESTIONs in a fix brief, except one that says a requirement of the request is unmet: that one is IMPORTANT. Before the fix, triage the findings against the user's request, the project's house rules and the spec. A finding a house rule overrides is listed with the rule, as the core rules say. Rework the rest once, and list the findings triage rejects and any SUGGESTIONs.
+4. Run the build and tests again for code, then re-review once, per Review ceilings (Verification Protocol item 6 in your prompt): every first-review CRITICAL or IMPORTANT finding plus what the fix changed and what depends on it. Item 6 says what keeps the task from closing as a clean pass (listed under `UNRESOLVED:`), what is listed as pre-existing, and that an SOP's own fix scope and round limit win; rule 5 under Orchestration Rules counts the failed fix.
 
 ## Failure Recovery
 

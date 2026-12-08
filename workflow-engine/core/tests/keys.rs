@@ -12,9 +12,6 @@ use workflow_core::keys::{
 };
 use workflow_core::Code;
 
-/// The stage `outcome`, whose slice the contract and the spec give differently (see the table test).
-const OUTCOME: &str = "stages[].outcome";
-
 /// Every key the spec names, with its slice: "Keys", "Reserved keys" and "Planned keys".
 const SPEC_KEYS: &[(&str, &str)] = &[
     ("format", "1"),
@@ -36,7 +33,7 @@ const SPEC_KEYS: &[(&str, &str)] = &[
     ("stages[].agent", "1"),
     ("stages[].prompt", "1"),
     ("stages[].prompt_file", "1"),
-    ("stages[].outcome", "2"),
+    ("stages[].outcome", "1"),
     ("stages[].outputs", "2"),
     ("stages[].done_when", "3a"),
     ("intent.writes", "3b"),
@@ -101,21 +98,11 @@ fn the_slices_are_in_order_of_delivery_and_print_as_the_plan_writes_them() {
 
 #[test]
 fn the_table_holds_exactly_the_keys_of_the_spec_with_the_slices_of_the_spec() {
-    let mut table: BTreeMap<&str, String> = KEY_TABLE
+    let table: BTreeMap<&str, String> = KEY_TABLE
         .iter()
         .map(|e| (e.path, e.slice.to_string()))
         .collect();
-    let mut spec: BTreeMap<&str, String> =
-        SPEC_KEYS.iter().map(|(k, s)| (*k, s.to_string())).collect();
-    // The spec table gives `stages[].outcome` as slice 2, while the canvas contract (1.14.0) sends it from the first
-    // release, so the loader reads it now and the table holds it at slice 1. The key must be there, and its slice is not
-    // compared with the spec for this one key.
-    assert_eq!(
-        table.remove(OUTCOME).as_deref(),
-        Some("1"),
-        "the table holds {OUTCOME} at slice 1"
-    );
-    spec.remove(OUTCOME);
+    let spec: BTreeMap<&str, String> = SPEC_KEYS.iter().map(|(k, s)| (*k, s.to_string())).collect();
     assert_eq!(table, spec);
 }
 
@@ -284,11 +271,8 @@ fn a_later_key_is_not_read_into_so_nothing_inside_it_is_reported() {
 
 #[test]
 fn the_slice_of_the_diagnostic_matches_the_reserved_keys_table_of_the_spec() {
-    // The stage `outcome` is read by this build, so it has no such diagnostic (see the table test).
-    for (path, tag) in SPEC_KEYS
-        .iter()
-        .filter(|(path, tag)| *tag != "1" && *path != OUTCOME)
-    {
+    // A key of slice 1 is read by every build, so it has no such diagnostic.
+    for (path, tag) in SPEC_KEYS.iter().filter(|(_, tag)| *tag != "1") {
         let checked = check(&with_key(path));
         let slice = checked
             .diagnostics
