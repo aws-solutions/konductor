@@ -673,6 +673,47 @@ test('capture a past run on its floor in the dark mode', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-runs-opened-dark');
 });
 
+// A past run whose events log lags: its events answer with nothing and no
+// end, and the read of the run says it passed, so the stages come from that.
+async function openRunWithQuietEvents(canvas: WorkflowCanvasPage) {
+  await canvas.page.route('**/api/runs', (route) =>
+    route.fulfill({ json: { runs: [runRow('passed')] } }),
+  );
+  await canvas.page.route('**/api/runs/*', (route) =>
+    route.fulfill({
+      json: runBody(
+        { draft: { status: 'passed' }, review: { status: 'passed' } },
+        'passed',
+      ),
+    }),
+  );
+  // Registered last, so it wins over the run route above for this path.
+  await canvas.page.route('**/api/runs/*/events*', (route) =>
+    route.fulfill({ json: { events: [], next: 0, finished: false } }),
+  );
+  await canvas.selectTab('Runs');
+  await canvas.page.getByRole('button', { name: /^Open run / }).click();
+  await expect(canvas.page.getByTestId('node-stage-review')).toContainText(
+    'Passed',
+  );
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture a past run whose events stay quiet', async ({ canvas }) => {
+  await openRunWithQuietEvents(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-quiet-events');
+});
+
+test('capture a past run whose events stay quiet, in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await openRunWithQuietEvents(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-quiet-events-dark');
+});
+
 // Editing. Each test puts the stub's workflow back afterwards (the fixture
 // does), so the captures above and below it see the sample.
 test('capture the Design view with unsaved edits', async ({ designer }) => {

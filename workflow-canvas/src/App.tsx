@@ -223,13 +223,13 @@ export function App({
   const createReason = createReasonOf(capabilities);
   const liveOutputReason = liveOutputReasonOf(capabilities);
   // Without the event stream a run is followed by reading the run itself,
-  // which reports the state of every stage and no console line. The reads of
-  // the run go to both followers: the one of the Run view and the one a run
-  // opened in the Runs place has.
+  // which reports the state of every stage and no console line. With it, the
+  // follower reads the run only when the events stay quiet. Both reads go to
+  // both followers: the one of the Run view and the one a run opened in the
+  // Runs place has.
   const readEvents =
     liveOutputReason === undefined ? nextPorts?.readEvents : undefined;
-  const readRunState =
-    liveOutputReason === undefined ? undefined : nextPorts?.readRunState;
+  const readRunState = nextPorts?.readRunState;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();

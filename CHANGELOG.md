@@ -253,6 +253,7 @@ reference.
   other file change. Its self-review also reads uncommitted and untracked files, and a brief for
   E2E or browser test code names the framework's test skill instead of `code-review`.
 - The workflow canvas shows the goal of a run it did not start, from the list of past runs, quotes only the start of a long one, and says when that goal was cut.
+- The workflow canvas stops following a run whose events stay quiet once the run itself says it has ended, so a run whose events log the server cannot complete no longer looks like it never ends.
 
 ### Security
 
