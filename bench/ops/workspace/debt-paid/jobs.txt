@@ -84,6 +84,14 @@ own D-378 d378-recheck
 D-378 R1 recheck glm-5 - t6-twin-data-export-stories
 D-378 R2 recheck deepseek-3.2 - t6-twin-data-export-stories
 
+# D-245 (owner cap 45, approved 2026-12-08): the non-Claude recheck of the eight versioned key-fixed tasks, three calls, one
+# family each (the queue of the DEBT row; the old standard-recheck run.sh it named no longer exists). No writer, so FROM is -.
+cap D-245 45
+measured D-245
+D-245 K1 recheck deepseek-3.2 - t8-dec-deploy-strategy-v7 t7-program-brief-v6 t6-req-field-inspections-v7
+D-245 K2 recheck deepseek-3.2 - t2-arch-dr-split-checkout-v4 t5-qa-checkout-strategy-v5
+D-245 K3 recheck glm-5 - t5-qa-sync-strategy-v4 t2-dr-notify-fanout-v5 t2-dr-notify-fanout-v6
+
 # Batch P3 (owner sign-off 2026-12-01, reports/debt-signoff-pack-2026-12-01.md; run by run-debt-p3.sh, cap 575 = 225 + 230 + 120).
 # The writer is qwen3-coder-next: neither the author nor the reviewer family of any of these tasks. One brief per job
 # (prompts/JOB.md). Caps: 23 a write call and 21 a recheck at worst.
