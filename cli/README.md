@@ -1189,7 +1189,12 @@ directory or anything bigger is treated as not there, and a link is never follow
   default, and a `required` one with no default must be given. An argument with no `=`, a name that is not a param
   name (`goal` included), a name given twice, a name the workflow does not declare, a value over 65536 characters and a
   value or prompt that holds a NUL character are usage errors. The limit is in characters, and one command-line
-  argument is limited by the system (about 128 KiB), so a longer value needs the canvas. A message names a param
+  argument is limited by the system (about 128 KiB), so a longer value needs the canvas. A rendered stage prompt is
+  refused past 102,400 bytes (100 KiB), and that cap counts bytes where the param limit counts characters, so a param
+  that a prompt names leaves less room for the rest of that prompt. In the review workflow every stage that names
+  `diff_input` names it once: a `diff_input` of up to 65536 characters is accepted, and ASCII text of that length fits in every
+  stage. Text with accents, CJK or emoji takes two to four bytes a character, so it can reach the byte cap first, at
+  about 99,000 bytes of diff. A long `pr_url` or `output_file` takes room from the same cap. A message names a param
   only when its name is short and plain, and never prints a value. Each stage prints a line such as `stage plan: passed`, and the last line is `run <run-id>: passed` or `halted`. On the
   `fake` harness that line ends with ` (harness: fake, no agent ran)`. With `--json` it prints only the run state,
   which names the harness.

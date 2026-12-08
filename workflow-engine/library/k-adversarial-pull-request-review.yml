@@ -83,7 +83,7 @@ stages:
       content. Read it without changing a file, running a build or running a test. Leave binary files, lock files,
       build artifacts and `.js.map` files out of what you report. Stop and say so if what is left is empty.
       Write the changed files, their count and the lines changed to {ingest.changes}. Every stage that judges the
-      change resolves {run.diff_input} for itself, so this is the shape of the change for them to work from, never
+      change resolves it for itself, so this is the shape of the change for them to work from, never
       a copy of the change for them to review instead of it.
       Then gather the context a reviewer needs: the issues and design documents the change or its commit message
       links, at most three of each, and the patterns the changed files already use, such as error mapping,
@@ -254,9 +254,10 @@ stages:
       least one is IMPORTANT; APPROVE if neither. Then, if any lens on that line is MISSING, the review is
       incomplete: hold the verdict at APPROVE WITH COMMENTS where it would have been APPROVE, leave REQUEST
       CHANGES as it is, and name every missing lens with its reason in the report and in what you return.
-      Write the report to {verdict.report}. That is the file this stage is judged by, so it is always written,
-      whatever {run.output_file} says. When {run.output_file} names another path, write the same report there as
-      well, so the run gets the file it asked for and the check still has the one it names.
+      Write the report to {verdict.report}. That is the file this stage is judged by, so write it there every
+      time, whatever the `output_file` param of this run is set to. That param is {run.output_file}. If it is a
+      different path from {verdict.report}, write the same report there as well, so the run gets the file it asked
+      for and the check still has the one it names.
       Write the report in the shape the SOP pins, line for line, because the work that reads it afterwards looks
       for these exact lines: `# Adversarial Pull Request Review Report`, then `Date: {date}`,
       `Verdict: {APPROVE | APPROVE WITH COMMENTS | REQUEST CHANGES}`,
