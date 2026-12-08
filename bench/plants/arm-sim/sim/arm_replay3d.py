@@ -59,7 +59,7 @@ def replay_data(events, world):
     try:
         xml = BODY_XML[body](block_start_xy(world))
     except ImportError as e:
-        return {"xml": "", "frames": [], "moments": [], "unavailable": f"the {body!r} arm body needs MuJoCo, numpy and strands-robots[mujoco]==0.6.0 in this Python ({e})"}
+        return {"xml": "", "frames": [], "moments": [], "unavailable": f"the {body!r} arm body needs numpy, mujoco==3.13.0 and strands-robots[mujoco]==0.6.0 in this Python ({e})"}
     moments = [{"cause": m["cause"], "why": m["why"], "index": m["pose_index"]} for m in key_moments(events, world) if m["pose_index"] is not None]
     return {"xml": xml, "frames": _frames(world), "moments": moments}
 

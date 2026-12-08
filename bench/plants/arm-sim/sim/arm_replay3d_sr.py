@@ -3,7 +3,8 @@
 
 `arm_body_sr` builds the cell with the SO-101 from `strands-robots`, whose parts are STL files. The page has no files, so each
 mesh is written into the text as vertices and faces (`vertex` and `face` of a `<mesh>`), thinned by `mesh_decimate` to
-`MESH_MAX_FACES` triangles. Needs MuJoCo, numpy and `strands-robots[mujoco]==0.6.0` (Python 3.12); `arm_replay3d` imports this
+`MESH_MAX_FACES` triangles. Needs numpy, `mujoco==3.13.0` (the page's version; any other raises MujocoPinError) and
+`strands-robots[mujoco]==0.6.0` (Python 3.12); `arm_replay3d` imports this
 module only for an `sr` run, so the default arm needs none of them.
 """
 import re
@@ -17,9 +18,6 @@ from .mesh_decimate import decimate
 # Triangles kept per mesh. 13 meshes, 17 drawn parts: about 25 thousand triangles in all, a few MB of text.
 MESH_MAX_FACES = 1500
 # A file mesh as MuJoCo writes it: `<mesh name="..." content_type="model/stl" file="....stl"/>` (name first).
-# The page's MuJoCo is 3.13.0, older than the Python one that writes `input="pos"` on the SO-101's actuators, and it refuses
-# that attribute. The gain and bias it stands for are written out beside it, and the replay never uses an actuator.
-ACTUATOR_INPUT = re.compile(r' input="[^"]*"')
 MESH_TAG = re.compile(r'<mesh name="([^"]+)"[^>]*\bfile="[^"]*"[^>]*/>')
 
 
@@ -49,4 +47,4 @@ def sr_cell_xml(block_xy_mm, max_faces=MESH_MAX_FACES):
         numbers = lambda a, fmt: " ".join(fmt % v for v in a.reshape(-1))  # noqa: E731
         return f'<mesh name="{match.group(1)}" vertex="{numbers(np.round(verts, 6), "%g")}" face="{numbers(faces, "%d")}"/>'
 
-    return ACTUATOR_INPUT.sub("", MESH_TAG.sub(inline, xml))
+    return MESH_TAG.sub(inline, xml)

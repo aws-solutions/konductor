@@ -1646,7 +1646,7 @@ Policy test (free): `node bench/runner/bench.js plant-policy-test --release DIR 
 Another arm body (opt-in): `--plant-arm-body so101` runs arm plant tasks on the SO-101 body from Strands Robots
 (`bench/plants/arm-sim/sim/arm_body_sr.py`, BACKLOG B-031) in place of our own arm. The runner sends `armBody` in hello,
 the gateway's startup line records it, and each result's `plant.armBody` says `so101`. Without the flag, or with
-`default`, hello and results are as before. The plant Python needs `strands-robots[mujoco]==0.6.0` and the SO-101
+`default`, hello and results are as before. The plant Python needs `strands-robots[mujoco]==0.6.0` with `mujoco==3.13.0` (install both together; the SO-101 body and its tests refuse any other MuJoCo) and the SO-101
 model in its cache (fetched on first use). A real suite on it is never counted (`notCounted`: the arm body is not the
 release's own). The flag is refused when any task is not on the arm plant. The signed release is not changed.
 

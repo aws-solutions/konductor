@@ -13,12 +13,14 @@ import _paths  # noqa: F401
 
 try:
     from sim.arm import Arm
-    from sim.arm_body_sr import SrArmBody, load_description
+    from sim.arm_body_sr import SrArmBody, load_description, require_pinned_mujoco
 
     load_description()
     SKIP = None
 except Exception as e:  # no MuJoCo, no strands-robots, or no model on this host
     SKIP = f"the SO-101 body needs MuJoCo, strands-robots and its model in this Python ({type(e).__name__}: {e})"
+if SKIP is None:
+    require_pinned_mujoco()  # a wrong MuJoCo version is an error, never a skip
 
 
 class _OnSr(unittest.TestCase):

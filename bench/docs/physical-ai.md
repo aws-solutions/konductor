@@ -236,7 +236,7 @@ of each pose, calls `mj_forward` and paints the cell on a canvas. The physics is
 into the page (about 4 MB more), so the page needs no network and no fonts or CDNs when you open it. Press "Load the
 3D replay", drag to turn, scroll to zoom, use the slider or a key-moment button to jump. The page says which renderer drew
 each picture: the still frames come from MuJoCo's native renderer, the 3D view from the WebAssembly build. Limits: the
-default arm and the SO-101 only (B-045: for an SO-101 run, startup `armBody` "so101", the cell text is built with `strands-robots[mujoco]==0.6.0`, so set `BENCH_ARM_PYTHON` to a Python 3.12 that has it; its meshes are thinned to 1500 triangles each and written into the page; without the libraries the page says so and draws nothing), the box an `obstacle` fault puts on the table is
+default arm and the SO-101 only (B-045: for an SO-101 run, startup `armBody` "so101", the cell text is built with `strands-robots[mujoco]==0.6.0` and `mujoco==3.13.0` (`pip install 'strands-robots[mujoco]==0.6.0' mujoco==3.13.0 numpy`; any other MuJoCo is refused with that line), so set `BENCH_ARM_PYTHON` to a Python 3.12 that has them; its meshes are thinned to 1500 triangles each and written into the page; without the libraries the page says so and draws nothing), the box an `obstacle` fault puts on the table is
 drawn from the logged state, and the page's policy allows `unsafe-eval` (the MuJoCo glue needs it) only when the replay is on. Checked in headless Chromium;
 `BENCH_MUJOCO_DIR=DIR node --test bench/runner/test/plant-trace-replay3d-smoke.test.js` runs the real build in Node (add `BENCH_ARM_SR_PYTHON=PYTHON` for the SO-101 case).
 

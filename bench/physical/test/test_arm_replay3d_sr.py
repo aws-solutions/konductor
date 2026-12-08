@@ -9,13 +9,15 @@ try:
     import mujoco
     import numpy as np
 
-    from sim.arm_body_sr import SrArmBody, load_description
+    from sim.arm_body_sr import SrArmBody, load_description, require_pinned_mujoco
     from sim.arm_replay3d_sr import sr_cell_xml
 
     load_description()
     SKIP = None
 except Exception as e:  # no MuJoCo, no strands-robots, or no model on this host
     SKIP = f"the SO-101 replay model needs MuJoCo, numpy, strands-robots and its model in this Python ({type(e).__name__}: {e})"
+if SKIP is None:
+    require_pinned_mujoco()  # a wrong MuJoCo version is an error, never a skip
 
 BLOCK_MM = (220, 80)
 POSE = {"1": 0.4, "2": -0.6, "3": 0.9, "4": 0.5}

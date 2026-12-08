@@ -43,7 +43,7 @@ node bench/bench.js sim --out /var/tmp/sim.html --call 'set_speed={"speed_mmps":
 
 - `--tasks-dir DIR` adds task files (a release's `tasks/` folder works).
 - `--release DIR` uses that release's policy files. Without it the page uses the public demo policies, not a real one.
-- `--plants conveyor,arm,so101` picks plants. The SO-101 body needs `strands-robots` in the arm Python.
+- `--plants conveyor,arm,so101` picks plants. The SO-101 body needs `strands-robots[mujoco]==0.6.0` and `mujoco==3.13.0` in the arm Python (any other MuJoCo is refused).
 - `--no-frames` skips the arm's still pictures.
 
 ## Limits

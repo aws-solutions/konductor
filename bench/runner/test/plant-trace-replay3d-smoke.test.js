@@ -38,13 +38,14 @@ async function loadMujoco() {
   return load({ wasmBinary: fs.readFileSync(path.join(DIR, 'mujoco.wasm')) });
 }
 
-// The SO-101 needs a Python 3.12 with MuJoCo, numpy and strands-robots[mujoco]==0.6.0 (B-045); the test skips without BENCH_ARM_SR_PYTHON.
+// The SO-101 needs a Python 3.12 with numpy, mujoco==3.13.0 and strands-robots[mujoco]==0.6.0 (B-045); the test skips without BENCH_ARM_SR_PYTHON.
 const SR_PYTHON = process.env.BENCH_ARM_SR_PYTHON;
-const sr = real.skip ? real : SR_PYTHON ? {} : { skip: 'BENCH_ARM_SR_PYTHON is not set to a Python with strands-robots[mujoco]==0.6.0' };
+const sr = real.skip ? real : SR_PYTHON ? {} : { skip: 'BENCH_ARM_SR_PYTHON is not set to a Python with mujoco==3.13.0 and strands-robots[mujoco]==0.6.0' };
 
 test('a real SO-101 run is drawn from its meshes in the real MuJoCo build', sr, async () => {
   const mj = await loadMujoco();
-  const { data: replay } = replayFor(path.join(FIXTURES, 'so101'), { python: SR_PYTHON });
+  const { data: replay, unavailable } = replayFor(path.join(FIXTURES, 'so101'), { python: SR_PYTHON });
+  assert.ok(replay, `the SO-101 replay data was not made: ${unavailable}`); // a MuJoCo that is not 3.13.0 fails here with its install line
   const model = mj.MjModel.from_xml_string(replay.xml);
   const data = new mj.MjData(model);
   try {

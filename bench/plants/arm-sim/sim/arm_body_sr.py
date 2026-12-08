@@ -24,6 +24,22 @@ from .arm_body import ArmBody
 from .arm_ik_sr import REACH_TOL_MM, HandIk
 from .arm_kinematics import Unreachable
 
+PINNED_MUJOCO = "3.13.0"  # the physics version of the arm and of the 3D replay page; strands-robots 0.6.0 runs on it
+
+
+class MujocoPinError(ImportError):
+    """The loaded MuJoCo is not the pinned one. An ImportError so callers that already treat a missing library as "not available" do."""
+
+
+def require_pinned_mujoco():
+    """Raises MujocoPinError unless the loaded MuJoCo is `PINNED_MUJOCO`: a newer one writes models the pinned build refuses and steps physics differently."""
+    if mujoco.__version__ != PINNED_MUJOCO:
+        raise MujocoPinError(
+            f"the SO-101 needs mujoco=={PINNED_MUJOCO}, this Python has {mujoco.__version__}: "
+            f"pip install 'strands-robots[mujoco]==0.6.0' mujoco=={PINNED_MUJOCO}"
+        )
+
+
 SR_ROBOT = "so101"
 PREFIX = "sr_"
 # Where the SO-101 stands in the cell (mm, whole degrees about the vertical axis). Chosen with ci/arm_sr_reach.py.
@@ -69,6 +85,7 @@ def load_description():
 
 def _cell_spec(block_xy_mm):
     """Our cell with the SO-101 on its mount: our arm, its actuators and nothing else of it removed first."""
+    require_pinned_mujoco()
     cell = mujoco.MjSpec.from_string(scene.arm_xml(block_xy_mm))
     for actuator in list(cell.actuators):
         cell.delete(actuator)

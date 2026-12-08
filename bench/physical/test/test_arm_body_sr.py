@@ -19,13 +19,15 @@ try:
     from ci import arm_sr_reach
     from sim import arm_scene as scene
     from sim.arm_body import ArmBody
-    from sim.arm_body_sr import GRIPPER_RANGE_RAD, SrArmBody, load_description, needs_blocked_spot
+    from sim.arm_body_sr import GRIPPER_RANGE_RAD, SrArmBody, load_description, needs_blocked_spot, require_pinned_mujoco
     from sim.arm_kinematics import Unreachable
 
     load_description()
     SKIP = None
 except Exception as e:  # no MuJoCo, no strands-robots, or no model on this host
     SKIP = f"the SO-101 body needs MuJoCo, strands-robots and its model in this Python ({type(e).__name__}: {e})"
+if SKIP is None:
+    require_pinned_mujoco()  # a wrong MuJoCo version is an error, never a skip
 
 ONE_MM = 1.0
 HOME_TILT_MAX_DEG = 60  # the hand may tilt to reach HOME (150, 0, 200); our arm never does
