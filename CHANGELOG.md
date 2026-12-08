@@ -52,6 +52,7 @@ reference.
 - `konductor`'s Self-Check runs before the first write or spawn, before the final reply and every 5 messages. It checks the work against the `Plan:` line.
 - Under a team plan, the working tree ends with every part in it.
 - Specialist handoff rules moved to `context/k-specialist-rules.md`, loaded only by the `k-*` specialists.
+- The phase-gate review rule is a table by deliverable. A finding `konductor` would reject goes to the user first.
 - Core rules: read a large file you do not edit by the lines you need.
 - `verification` runs the same tests before and after a refactor.
 
