@@ -20,7 +20,8 @@
 # flags its own documentation of the rule.
 #
 # It also scans tag-pinned github.com/aws-solutions/konductor/(blob|tree)/vX.Y.Z/
-# links in skills/*/SKILL.md and powers/*/skills/**/SKILL.md.
+# links in every tracked text file under skills/ and powers/ (SKILL.md,
+# references/*.md, POWER.md, ...). Binaries and CHANGELOG.md are skipped.
 #
 # Wired into `make kiro-power-check`, same as check-plugin-json-version-drift.sh.
 #
@@ -73,8 +74,9 @@ fi
 # Second pass: tag-pinned blob/tree links inside shipped skill text. A
 # skill's "More detail" links must point at the release being cut, or
 # users who install that release read docs from the previous one.
+# Only vX.Y.Z tags match, so main and v<VERSION> placeholders stay allowed.
 SKILL_LINK_PATTERN='aws-solutions/konductor/(blob|tree)/v[0-9]+\.[0-9]+\.[0-9]+/'
-SKILL_FILES="$(git ls-files -- ':(glob)skills/*/SKILL.md' ':(glob)powers/*/skills/**/SKILL.md')"
+SKILL_FILES="$(git ls-files -z -- skills powers ':!CHANGELOG.md' | xargs -0r grep -lIE "$SKILL_LINK_PATTERN" 2>/dev/null || true)"
 skill_bad=0
 while IFS= read -r file; do
   [[ -z "$file" ]] && continue

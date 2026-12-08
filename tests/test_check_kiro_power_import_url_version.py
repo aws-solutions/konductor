@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""scripts/check-kiro-power-import-url-version.sh: tag-pinned links in SKILL.md files."""
+"""scripts/check-kiro-power-import-url-version.sh: tag-pinned links in tracked skills/ and powers/ files."""
 import shutil
 import subprocess
 from pathlib import Path
@@ -54,6 +54,23 @@ def test_stale_link_in_top_level_skill_fails(tmp_path):
     r = _repo(tmp_path, "skills/demo/SKILL.md", True)
     assert r.returncode == 1
     assert "skills/demo/SKILL.md" in r.stderr
+
+
+def test_stale_link_in_skill_reference_fails(tmp_path):
+    r = _repo(tmp_path, "skills/demo/references/x.md", True)
+    assert r.returncode == 1
+    assert "skills/demo/references/x.md" in r.stderr
+
+
+def test_stale_link_in_power_doc_fails(tmp_path):
+    r = _repo(tmp_path, "powers/konductor/POWER.md", True)
+    assert r.returncode == 1
+    assert "powers/konductor/POWER.md" in r.stderr
+
+
+def test_current_link_in_skill_reference_passes(tmp_path):
+    r = _repo(tmp_path, "skills/demo/references/x.md", False)
+    assert r.returncode == 0, r.stderr
 
 
 def test_current_link_in_skill_passes(tmp_path):
