@@ -97,6 +97,34 @@ claude_pinned() {
   [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || stop "$1 is not the pinned Claude Code (sha256 $(printf %.12s "$2")); nothing started"
 }
 
+# ledger_reserve FILE ID MODEL WORST CAP (D-369): the reserve-before half of a bash chain's own ledger, a text file whose column 3
+# is the counted credits of a row (the sum is the spend). Under a lock on FILE it refuses (returns 1, says why on stderr, writes
+# nothing) when the spend so far, which includes every reserve not yet settled, plus WORST would pass CAP, else appends
+# "ID MODEL WORST reserve TIME", so two callers that start together cannot both take the last room. WORST is 15 unless the caller
+# measured its call. A call that never settles (killed) keeps its reserve counted.
+ledger_reserve() {
+  (
+    flock -x 9
+    lr_spent=$(awk '{ s += $3 } END { printf "%g", s + 0 }' "$1")
+    if awk -v s="$lr_spent" -v w="$4" -v c="$5" 'BEGIN { exit !(s + w > c) }'; then
+      echo "spent $lr_spent + worst $4 would pass the cap $5" >&2
+      exit 1
+    fi
+    printf '%s %s %s reserve %s\n' "$2" "$3" "$4" "$(date -u +%FT%TZ)" >> "$1"
+  ) 9>> "$1"
+}
+
+# ledger_settle FILE ID MODEL COUNTED WORST [NOTE...]: the settle-after half: appends the row that replaces the reserve, counted at
+# COUNTED minus WORST in column 3 (so the sum comes to COUNTED), with COUNTED and NOTE in the later columns. Rows are only appended.
+ledger_settle() {
+  ls_file=$1 ls_id=$2 ls_model=$3 ls_counted=$4 ls_worst=$5
+  shift 5
+  (
+    flock -x 9
+    printf '%s %s %s settle counted=%s %s %s\n' "$ls_id" "$ls_model" "$(awk -v c="$ls_counted" -v w="$ls_worst" 'BEGIN { printf "%g", c - w }')" "$ls_counted" "$*" "$(date -u +%FT%TZ)" >> "$ls_file"
+  ) 9>> "$ls_file"
+}
+
 # wait_free CHECK [ARG...]: a host that is busy for a moment (another bench run, the heavy lock, a load of 4 or more) makes a paid
 # step wait, not stop (P3 stopped at once on 2026-12-02 21:50 on "the load is 4 or more", and P4 then refused). CHECK prints why the
 # host is busy and nothing when it is free (its exit code is not read). The wait is bounded: every WAIT_STEP seconds (default 60)

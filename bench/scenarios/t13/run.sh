@@ -55,6 +55,8 @@ wait_free busy   # a busy host waits (WAIT_MAX, default 3600 s), then refuses wi
 kiro_pinned "$KIRO" "$KIRO_SHA"
 
 mkdir -p "$cwd"
+# D-369: the call's worst case (COUNT_MIN, 15) is held in the ledger before it starts, under a lock, so two runs cannot both take the last room.
+held=$(ledger_reserve "$LEDGER" "$(basename "$out")" "$model" "$COUNT_MIN" "$CAP" 2>&1) || refuse "$held"
 h=$(mktemp -d "${TMPDIR:-/tmp}/t13-home.XXXXXX")
 node -e 'const sb=require(process.argv[1]+"/bench/runner/lib/sandbox.js");sb.emptyKiroHome(process.argv[2]);sb.copyAuthDb(sb.defaultAuthDb(),process.argv[2]);' "$BENCH_REPO" "$h" || refuse "cannot make an isolated HOME"
 say "start $(basename "$out") on $model (spent $(spent) of $CAP counted)"
@@ -64,6 +66,6 @@ rc=0
 node -e 'const sb=require(process.argv[1]+"/bench/runner/lib/sandbox.js");sb.removeAuthCopy(process.argv[2]);' "$BENCH_REPO" "$h" || true
 real=$(node -e 'const s=require(process.argv[1]+"/bench/scenarios/lib/stage.js");try{console.log(s.streamInfo(process.argv[2]).credits.toFixed(3))}catch(e){console.log("NaN")}' "$BENCH_REPO" "$out.out")
 counted=$(awk -v r="$real" -v m="$COUNT_MIN" 'BEGIN { if (r == "NaN" || r + 0 < m) print m; else print r }')
-echo "$(basename "$out") $model $counted real=$real rc=$rc $(date -u +%FT%TZ)" >> "$LEDGER"
+ledger_settle "$LEDGER" "$(basename "$out")" "$model" "$counted" "$COUNT_MIN" "real=$real rc=$rc"
 say "done $(basename "$out"): counted $counted (real $real, exit $rc); spent $(spent) of $CAP"
 exit 0
