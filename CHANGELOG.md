@@ -131,6 +131,7 @@ reference.
   same response shape and under the same size limit. A name that leaves the skill's `references/` folder,
   by `..` or a symlink, is refused. Before this a model that loaded a skill had no tool to read the
   reference files the skill names.
+- `workflow-canvas/scripts/e2e-real.sh` also runs the canvas tests that save, on the temporary project it gives the real server.
 
 ### Changed
 

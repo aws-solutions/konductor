@@ -520,9 +520,9 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1284 tests, 1225 pass
-and 59 are skipped (`test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that run on the
-real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1287 tests, 1228 pass
+and 59 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why).
+Of the tests that run on the real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
 negative checks (an output that the stage does not declare, and one that is only on the prototype): they pass when
 nothing is blocked, and the others show the server judging the files and the checks. A test that follows a run
 starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
@@ -536,7 +536,7 @@ have); 36 tests of the workflow library (`GET
 /api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 2 tests of `createWorkflow`
 (`POST /api/workflows`), one that reads the stub clock and one that starts the stub with no agent, which the real server
 cannot do. The server does not serve the three operations of the library, so `capabilities` lists the other 10 of the 13
-operations of the contract, and the server answers each of those. Without the variable all 1284 run on the stub.
+operations of the contract, and the server answers each of those. Without the variable all 1287 run on the stub.
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
 "There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
@@ -578,22 +578,26 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs the functional project against the real server, except 7 cases that need
-a feature the server does not have (all of the library; the script names each). It makes a
-temporary project with the sample workflow and Kiro agent files, puts a stand-in `kiro-cli` first on the `PATH` (it
-waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
+`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, except 8 cases that
+need a feature the server does not have: 7 in `functional` and 1 in `editing`, all of the library. The script names
+each with its reason. It makes a
+temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
+first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
-printed address, inside the 60 seconds that the code lasts. The e2e tests read the launch code from `WC_LAUNCH_CODE`
-and fall back to the stub's own code. The same tests run with `--harness fake` against a server started with
-`KONDUCTOR_LAUNCH_CODE`, but six of them then fail on purpose: they assert the harness `kiro-cli` and a stage that is
-`Running`, and the fake harness reports `fake` and finishes at once.
+printed address, inside the 60 seconds that the code lasts, and with `WC_SCRATCH_PROJECT=1`. The e2e tests read the
+launch code from `WC_LAUNCH_CODE` and fall back to the stub's own code. The same tests run with `--harness fake`
+against a server started with `KONDUCTOR_LAUNCH_CODE`, but the ones that assert the harness `kiro-cli` or a stage that
+is `Running` then fail on purpose, because the fake harness reports `fake` and finishes at once.
 
-The `editing` project (`e2e/editing`) saves over the root workflow, so it runs
-only against the stub. With `WC_API_TARGET` set it is left out of the project
-list, `--project=editing` fails with "not found", and the `functional` project
-runs alone, read-only. The fixture that puts the sample back between tests does
-nothing there, and `npm run screenshots` refuses to start. To run the write
-specs, unset `WC_API_TARGET`.
+The `editing` project (`e2e/editing`) saves over the root workflow. It runs
+against the stub, and against a real server only with `WC_SCRATCH_PROJECT=1`,
+which says the server's project can be thrown away. Only `scripts/e2e-real.sh`
+sets it. With `WC_API_TARGET` set and no `WC_SCRATCH_PROJECT`, the project is
+left out of the project list, `--project=editing` fails with "not found", and
+the `functional` project runs alone, read-only. The fixture that puts the sample
+back between tests does nothing there, and `npm run screenshots` refuses to
+start. To run the write specs, unset `WC_API_TARGET`, or use
+`scripts/e2e-real.sh`.
 
 The proxy sends the `Origin` of the target in place of the page's own, and
 forwards any other `Origin` unchanged. A real server must pass the same Origin

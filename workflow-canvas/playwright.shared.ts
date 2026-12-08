@@ -27,6 +27,16 @@ export const API_TARGET = apiTargetOrExit();
 export const API_URL = API_TARGET.origin;
 
 /**
+ * Whether the tests may save over the workflow of the server. The stub forgets
+ * what is saved when it stops. A real server writes to its project, so only
+ * `WC_SCRATCH_PROJECT=1` allows it, which `scripts/e2e-real.sh` sets for the
+ * temporary project it starts the server on. This is the only place that
+ * reads the variable.
+ */
+export const MAY_SAVE =
+  API_TARGET.isStub || process.env.WC_SCRATCH_PROJECT === '1';
+
+/**
  * One viewport and render mode for every project. With the pinned font and the
  * text flags below, a screenshot differs between runs only when the UI does.
  */
@@ -53,11 +63,29 @@ export const stableRendering: NonNullable<Project['use']> = {
   },
 };
 
-/** The name of the project whose tests save to the stub, one at a time. */
+/** The name of the project whose tests save to the server, one at a time. */
 export const EDITING_PROJECT = 'editing';
+
+/**
+ * The tests to leave out, by whole title, one per line of `WC_E2E_SKIP`, as
+ * `scripts/e2e-real.sh` sets it. They go in the config's `grepInvert`, which
+ * also filters `functional` when it runs as the dependency of `editing`;
+ * `--grep-invert` does not. This is the only place that reads the variable.
+ */
+function skippedTitles(): RegExp | undefined {
+  const titles = (process.env.WC_E2E_SKIP ?? '').split('\n').filter(Boolean);
+  if (titles.length === 0) return undefined;
+  const escaped = titles.map((title) =>
+    title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+  );
+  return new RegExp(escaped.join('|'));
+}
+
+const SKIPPED = skippedTitles();
 
 /** Settings shared by the functional run and the screenshot capture. */
 export const sharedConfig: PlaywrightTestConfig = {
+  ...(SKIPPED ? { grepInvert: SKIPPED } : {}),
   outputDir: 'test-results',
   // Opens the session that the tests share, once the servers are up.
   globalSetup: './e2e/global-setup.ts',

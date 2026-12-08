@@ -11,7 +11,8 @@
 #
 # That job then runs the Playwright tests in Chromium against the same binary, with
 # scripts/e2e-real.sh: it builds the page, starts `flow view` on a temporary project with a
-# stand-in `kiro-cli` and runs the functional project with the launch code of that server.
+# stand-in `kiro-cli` and runs the functional project, then the editing project, which saves
+# to that temporary project, with the launch code of that server.
 #
 # This is a separate file from workflow-canvas.yml because the job needs the Rust build and
 # has to run when the server changes, not only when workflow-canvas/ does: a change in

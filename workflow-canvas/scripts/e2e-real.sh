@@ -9,7 +9,8 @@
 #
 # The project, the home folder and the stand-in are made in a temporary folder that is removed at the end. The launch
 # code of the server works once and for 60 seconds, so Playwright starts as soon as the server prints its address, and
-# gets the code from WC_LAUNCH_CODE.
+# gets the code from WC_LAUNCH_CODE. The project is thrown away, so WC_SCRATCH_PROJECT=1 lets the `editing` project
+# save to it, after `functional`, as it does to the stub.
 set -euo pipefail
 
 bin=$(realpath "${1:?usage: scripts/e2e-real.sh <path to the konductor binary> [playwright arguments]}")
@@ -40,6 +41,8 @@ for agent in k-developer k-quality-assurance; do
   # Kiro finds an agent by the `name` in its JSON, so each file names its own agent.
   echo "{\"name\":\"$agent\",\"allowedTools\":[\"fs_read\",\"fs_write\"]}" >"$work/project/.kiro/agents/$agent.json"
 done
+# A test of the editing project saves a stage with `prompt_file: review.md`, which the real server checks is there.
+echo 'Check that the greeting is clear and correct.' >"$work/project/.konductor/workflows/review.md"
 cat >"$work/fake-bin/kiro-cli" <<'SCRIPT'
 #!/bin/sh
 sleep 2
@@ -68,24 +71,26 @@ esac
 origin=${address%%/#*}
 code=${address##*/#}
 
-# Seven cases are left out, each for a feature the real server does not have yet. One whole title per entry, checked
-# against the sources below: a half title split over two shell lines once went on skipping a test that had been
-# renamed, and nothing said so.
-# - the six cases of library.spec.ts that list the shipped recipes, open one, copy from one (a copy whose name clashes
-#   included) or run axe over the list, and the one case of library-preview-tray.spec.ts that opens one: the real
-#   server does not serve the workflow library yet; removed by a later step.
-# The text and the greyed controls a person reads in place of the library and the create route are asserted here by
+# The cases below are left out, each for a feature the real server does not have yet. One whole title per entry,
+# checked against the sources below: a half title split over two shell lines once went on skipping a test that had
+# been renamed, and nothing said so. The list goes to Playwright in WC_E2E_SKIP, one title per line, and
+# playwright.shared.ts turns it into the config's grepInvert: --grep-invert would not reach `functional` when it runs
+# as the dependency of `editing`.
+# The text and the greyed controls a person reads in place of the library are asserted here by
 # e2e/tests/capabilities.spec.ts, axe in both themes included, which answers POST /api/session with fewer operations
 # than the run's own session, so it reads the same against either server. The accessibility of a served library is not
 # covered against the real server and cannot be until it serves one.
 skips=(
-  'lists and opens a ready library workflow read-only'
-  'keeps a planned workflow unavailable with its reason'
-  'keeps Start from unavailable while a run is active'
-  'shows a copy refusal when a run starts after the dialog opens'
-  'reports a workflow name clash without closing the dialog'
-  'has no accessibility violations in the Library in both themes'
-  'keeps the tray on a read-only preview, greyed, with the way on'
+  # functional (e2e/tests)
+  'lists and opens a ready library workflow read-only' # library: not served yet
+  'keeps a planned workflow unavailable with its reason' # library: not served yet
+  'keeps Start from unavailable while a run is active' # library: not served yet
+  'shows a copy refusal when a run starts after the dialog opens' # library: not served yet
+  'reports a workflow name clash without closing the dialog' # library: not served yet
+  'has no accessibility violations in the Library in both themes' # library: not served yet
+  'keeps the tray on a read-only preview, greyed, with the way on' # library: not served yet
+  # editing (e2e/editing)
+  'copies a library workflow, edits it, and saves the copy' # library: not served yet
 )
 for title in "${skips[@]}"; do
   if ! grep -rqF "test('$title'" e2e; then
@@ -93,9 +98,5 @@ for title in "${skips[@]}"; do
     exit 1
   fi
 done
-skipped=$(
-  IFS='|'
-  echo "${skips[*]}"
-)
-WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" \
-  npx playwright test --grep-invert "$skipped" "$@"
+WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" WC_SCRATCH_PROJECT=1 WC_E2E_SKIP="$(printf '%s\n' "${skips[@]}")" \
+  npx playwright test "$@"

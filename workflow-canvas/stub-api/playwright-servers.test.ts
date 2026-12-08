@@ -113,6 +113,24 @@ describe('the shared Playwright config, read from the environment', () => {
     expect(serverNames(shared.sharedConfig.webServer)).toEqual(['app']);
     expect(shared.API_URL).toBe('http://127.0.0.1:8080');
   });
+
+  it('leaves out each title of WC_E2E_SKIP, read as text', async () => {
+    const shared = await loadShared({
+      WC_E2E_SKIP: 'opens a (ready) entry\nsaves it.\n',
+    });
+    const skip = shared.sharedConfig.grepInvert as RegExp;
+
+    expect(skip.test('functional library opens a (ready) entry')).toBe(true);
+    expect(skip.test('editing saves it.')).toBe(true);
+    expect(skip.test('opens a ready entry')).toBe(false);
+    expect(skip.test('saves itx')).toBe(false);
+  });
+
+  it('leaves nothing out when WC_E2E_SKIP is unset', async () => {
+    const shared = await loadShared({ WC_E2E_SKIP: undefined });
+
+    expect(shared.sharedConfig.grepInvert).toBeUndefined();
+  });
 });
 
 describe('the projects of the default Playwright config', () => {
@@ -121,8 +139,12 @@ describe('the projects of the default Playwright config', () => {
     vi.resetModules();
   });
 
-  async function projectNames(target: string | undefined) {
+  async function projectNames(
+    target: string | undefined,
+    scratchProject?: string,
+  ) {
     vi.stubEnv('WC_API_TARGET', target);
+    vi.stubEnv('WC_SCRATCH_PROJECT', scratchProject);
     vi.resetModules();
     const { default: config } = await import('../playwright.config.ts');
     return (config.projects ?? []).map((project) => project.name);
@@ -134,5 +156,12 @@ describe('the projects of the default Playwright config', () => {
 
   it('leave out the editing specs, which save, against another server', async () => {
     expect(await projectNames('http://127.0.0.1:8080')).toEqual(['functional']);
+  });
+
+  it('run the editing specs against a server on the temporary project of e2e-real.sh', async () => {
+    expect(await projectNames('http://127.0.0.1:8080', '1')).toEqual([
+      'functional',
+      'editing',
+    ]);
   });
 });
