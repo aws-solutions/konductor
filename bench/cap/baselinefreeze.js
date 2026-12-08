@@ -14,9 +14,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sha256 } = require('../runner/lib/util.js');
-const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
+const { textFlag: val } = require('../runner/lib/flag-values.js');
 const { verifyBaselines, MANIFEST_NAME } = require('./baselineverify.js');
-const { BASELINES_DIR } = require('./frozen.js');
+const { BASELINES_DIR, baselineStatus } = require('./frozen.js');
+const { skillsDirOf } = require('./against.js');
 const { readJsonFile } = require('./checkedjson.js');
 
 const SIGNOFFS_FILE = path.join(__dirname, 'baseline-signoffs.json');
@@ -129,16 +130,20 @@ function flagsOf(opts) {
   const skill = val(opts.skill);
   const from = val(opts.from);
   if (!skill || !from) throw new Error('--from DIR and --skill NAME are required');
-  return { skill, from: path.resolve(from), skillsDir: path.join(repoRootOf(opts), 'skills'), signoffsFile: val(opts.signoffs) ? path.resolve(val(opts.signoffs)) : SIGNOFFS_FILE };
+  const tree = skillsDirOf(opts);
+  return { skill, from: path.resolve(from), skillsDir: tree.skillsDir, dispose: tree.dispose, signoffsFile: val(opts.signoffs) ? path.resolve(val(opts.signoffs)) : SIGNOFFS_FILE };
 }
 
 /** `cap baseline-sign`: prints the folder's files and digest; with --by NAME --yes records the sign-off. */
 function cmdBaselineSign(opts) {
   const f = flagsOf(opts);
-  const d = folderDigest(f.from, f.skill);
-  console.log([`${f.skill} in ${f.from}: ${d.files.length} files, digest ${d.sha256}`, ...d.files.map((x) => `  ${x.sha256.slice(0, 12)}  ${x.file}`)].join('\n'));
-  if (!opts.yes) { console.log(`read the baseline (rules, tasks, selection requests); to sign it off: cap baseline-sign --from ${val(opts.from)} --skill ${f.skill} --by NAME --yes`); return; }
-  const e = signBaseline({ from: f.from, skill: f.skill, by: val(opts.by), skillsDir: f.skillsDir, signoffsFile: f.signoffsFile, fromLabel: val(opts['from-label']) || undefined });
+  let e;
+  try {
+    const d = folderDigest(f.from, f.skill);
+    console.log([`${f.skill} in ${f.from}: ${d.files.length} files, digest ${d.sha256}`, ...d.files.map((x) => `  ${x.sha256.slice(0, 12)}  ${x.file}`)].join('\n'));
+    if (!opts.yes) { console.log(`read the baseline (rules, tasks, selection requests); to sign it off: cap baseline-sign --from ${val(opts.from)} --skill ${f.skill} --by NAME --yes`); return; }
+    e = signBaseline({ from: f.from, skill: f.skill, by: val(opts.by), skillsDir: f.skillsDir, signoffsFile: f.signoffsFile, fromLabel: val(opts['from-label']) || undefined });
+  } finally { f.dispose(); }
   console.log(`sign-off recorded in ${f.signoffsFile}: ${f.skill} ${e.sha256.slice(0, 12)} by ${e.by} on ${e.date}; cap baseline-freeze may move it`);
 }
 
@@ -146,8 +151,26 @@ function cmdBaselineSign(opts) {
 function cmdBaselineFreeze(opts) {
   const f = flagsOf(opts);
   const to = val(opts.to) ? path.resolve(val(opts.to)) : BASELINES_DIR;
-  const r = freezeBaseline({ ...f, to });
+  let r;
+  try { r = freezeBaseline({ from: f.from, skill: f.skill, to, skillsDir: f.skillsDir, signoffsFile: f.signoffsFile }); } finally { f.dispose(); }
   console.log(`froze ${f.skill}: ${r.files} files, ${r.replaced ? 'replaced the old baseline' : 'a new baseline'} in ${to}; ${MANIFEST_NAME} merged and the verifier passes`);
 }
 
-module.exports = { SIGNOFFS_FILE, folderDigest, readSignoffs, writeSignoff, signoffWhy, signBaseline, mergedManifest, freezeBaseline, cmdBaselineSign, cmdBaselineFreeze };
+/**
+ * `cap baseline-status [--against REF] [--dir DIR] [--json]`: how many frozen skill baselines are fresh against the
+ * skills/ of REF (default: the checkout's own). Free.
+ */
+function cmdBaselineStatus(opts) {
+  const tree = skillsDirOf(opts);
+  try {
+    const dir = val(opts.dir) ? path.resolve(val(opts.dir)) : BASELINES_DIR;
+    const rows = baselineStatus({ skillsDir: tree.skillsDir, dir });
+    if (opts.json) { console.log(JSON.stringify({ against: tree.label, rows }, null, 2)); return; }
+    const by = {};
+    for (const r of rows) (by[r.status] ??= []).push(r.skill);
+    console.log(`against ${tree.label}: ${(by.fresh ?? []).length} of ${rows.length} fresh (${Object.entries(by).map(([k, v]) => `${v.length} ${k}`).join(', ')})`);
+    for (const [k, v] of Object.entries(by)) if (k !== 'fresh') console.log(`${k}: ${v.sort().join(', ')}`);
+  } finally { tree.dispose(); }
+}
+
+module.exports = { cmdBaselineStatus, SIGNOFFS_FILE, folderDigest, readSignoffs, writeSignoff, signoffWhy, signBaseline, mergedManifest, freezeBaseline, cmdBaselineSign, cmdBaselineFreeze };

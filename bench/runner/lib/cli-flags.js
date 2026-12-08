@@ -76,8 +76,9 @@ const FLAGS = {
   'cap nudge-preview': ['tree', 'tasks', 'extra-tasks', 'json'],
   'cap nudge-check': ['run', 'json'],
   'cap keep-prune': ['skill', 'skill-from', 'run', 'out', 'depth', 'provider', 'subject-model', 'judges', 'replicates', 'rejudge', 'selection', 'repo-root', 'json', 'baselines', 'signoffs', 'cap', 'ledger', 'work', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'controls-only'],
-  'cap baseline-sign': ['from', 'skill', 'by', 'yes', 'signoffs', 'repo-root'],
-  'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root'],
+  'cap baseline-sign': ['from', 'skill', 'by', 'yes', 'signoffs', 'repo-root', 'against'],
+  'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root', 'against'],
+  'cap baseline-status': ['dir', 'repo-root', 'against', 'json'],
   'cap units': ['kind', 'coverage', 'out', 'repo-root', 'json', 'list', 'sections', 'unit', 'drop-piece'],
   'cap unit-stage': ['kind', 'unit', 'run', 'out', 'provider', 'delegation', 'estimate', 'depth', 'max-units', 'repo-root', 'cap', 'ledger', 'work', 'model', 'judges', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'baselines', 'render', 'controls-only', 'role-line', 'drop-piece', 'whole', 'trim', 'repeat'],
   'cap unit-author': ['kind', 'unit', 'work', 'ledger', 'cap', 'briefs', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run', 'replace', 'sign-off', 'rewrite', 'from', 'add-pieces', 'repin', 'reviewer', 'reviewed', 'add-task'],
@@ -103,7 +104,7 @@ const FLAGS = {
 };
 
 // Commands whose first word selects the sub-command and therefore the flag table.
-const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], calibrate: ['export', 'export-reference', 'score'], scenarios: ['lint', 'coverage', 'prereg', 'pilot-table', 'ready', 'spot-review', 'emit'], cap: ['list', 'audit', 'variant', 'plan', 'draft', 'import', 'trigger', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide', 'review', 'review-import', 'criteria', 'forced-prefix', 'keep-prune', 'select', 'units', 'unit-stage', 'unit-author', 'skill-author', 'baseline-sign', 'baseline-freeze', 'delegation', 'unit-baselines', 'nudge-preview', 'nudge-check'] };
+const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], calibrate: ['export', 'export-reference', 'score'], scenarios: ['lint', 'coverage', 'prereg', 'pilot-table', 'ready', 'spot-review', 'emit'], cap: ['list', 'audit', 'variant', 'plan', 'draft', 'import', 'trigger', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide', 'review', 'review-import', 'criteria', 'forced-prefix', 'keep-prune', 'select', 'units', 'unit-stage', 'unit-author', 'skill-author', 'baseline-sign', 'baseline-freeze', 'baseline-status', 'delegation', 'unit-baselines', 'nudge-preview', 'nudge-check'] };
 
 // Flags that never take a value, so they cannot swallow the next argument.
 const BOOLEAN_FLAGS = new Set([

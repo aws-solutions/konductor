@@ -187,6 +187,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `cap skill-author` | Writes a skill's baseline tests; `--skill-from PATH --from-source FILE` drafts one for an outside skill (free; the source carries a `queries` list) |
 | `cap baseline-sign` | A person signs a baseline |
 | `cap baseline-freeze` | Freezes a signed baseline |
+| `cap baseline-status` | Counts the frozen skill baselines that are fresh against a git ref |
 | `cap delegation` | Tests whether an agent hands work on correctly |
 | `cap unit-baselines` | Lists unit baselines and their sign-offs |
 | `cap nudge-preview` | Previews the nudge text on tasks |
