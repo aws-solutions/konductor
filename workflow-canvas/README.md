@@ -1214,12 +1214,13 @@ draws the floor of the one that is opened.
   whose events name a stage the file does not have.
 - **Doing now** is the latest line the stage's harness printed, because the
   run streams `console` events and nothing finer; for a stage that has printed
-  none it says where the stage is instead. **Time** is how long this page
-  watched the stage be at work: the contract times a run and not its stages,
-  so `useStageClock` keeps the page's own record (`watchStages`), a stage the
-  page never saw start shows **Not watched** rather than a `0:00` it cannot
-  claim, and a stage the page did watch in a run it joined says the figure is
-  counted from when it began watching. **Harness** is the one shown on the cards, with the same
+  none it says where the stage is instead. **Time** is how long the stage has
+  been at work, from the `at` of its `stage_state` events (`watchStages`).
+  A run read only through `GET /api/runs/{id}` has no stage times, so there
+  `useStageClock` keeps what the page watched: a stage the page never saw
+  start shows **Not watched** rather than a `0:00` it cannot claim, and a
+  stage the page did watch in a run it joined says the figure is counted from
+  when it began watching. **Harness** is the one shown on the cards, with the same
   note when it is the current setting and not the run's own.
 - Under those tiles is the output the harness streams: live lines only,
   read-only, with nothing to type into. It keeps at most `PANEL_LINE_LIMIT`
@@ -1293,7 +1294,10 @@ draws the floor of the one that is opened.
   of all the recipe declares in `intent.accept`, and opens the list of them.
   Before a run reports a state, a check is **Deferred**. The page reads
   `GET /api/runs/{id}` when a run starts and as its stages pass, then shows
-  **Verified**, **Failed** or **Deferred** beside each check. A stage also
+  **Verified** or **Deferred** beside each check. Verified means the check
+  ran and passed. Deferred means it has not passed: it has not run yet, or it
+  failed, and then the stage that waits for it is blocked with
+  `CHECK_FAILED`. A stage also
   lists the checks named by its `done_when`, in its Agent view. A failed
   check-state read leaves the declarations visible and shows a warning in that
   list; it does not poll the whole run. A recipe that declares no check has no

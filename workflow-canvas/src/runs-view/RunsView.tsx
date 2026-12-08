@@ -63,7 +63,7 @@ export interface LiveRun {
   readonly status: FollowStatus;
   /** Whether the page joined that run instead of starting it. */
   readonly joined: boolean;
-  /** What the page watched of each stage of that run, from `useStageClock`. */
+  /** The span of each stage of that run, from `useStageClock`. */
   readonly stageSpans: StageSpans;
   /** The time its elapsed figures are read against, in milliseconds. */
   readonly nowMs: number;
@@ -403,7 +403,7 @@ export function RunsView({
           ended={ended}
           reasonSentence={reasonSentence}
           outputReason={outputReason}
-          // Only the live run is watched from here, so only that one has
+          // Only the live run keeps its spans here, so only that one has
           // stage times. Any other run shows Time: Not watched, with nothing
           // said about where a time came from.
           runJoined={isLive && live.joined}

@@ -4,7 +4,7 @@ import './run-checks.css';
 
 /**
  * The state of one check as a small mark: the word the run reports, in the
- * success tone once the run has verified it and in the muted tone until then.
+ * success tone once the run has verified it and in the muted tone otherwise.
  * The word carries the state on its own, so the colour is not the only thing
  * that says it. Beside a stage the mark names the check too, because the
  * stage row does not.

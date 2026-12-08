@@ -23,7 +23,7 @@ describe('watchStages', () => {
   it('opens a span the first time it sees a stage running', () => {
     const spans = watchStages(NO_STAGE_SPANS, runOf(stage('a', 'running')), 50);
 
-    expect(spans).toEqual({ a: { startedAt: 50 } });
+    expect(spans).toEqual({ a: { startedAt: 50, watched: true } });
   });
 
   it('keeps the start of a stage it sees running again later', () => {
@@ -37,14 +37,16 @@ describe('watchStages', () => {
     const first = watchStages(NO_STAGE_SPANS, runOf(stage('a', 'running')), 50);
     const ended = watchStages(first, runOf(stage('a', 'passed')), 1_250);
 
-    expect(ended).toEqual({ a: { startedAt: 50, endedAt: 1_250 } });
+    expect(ended).toEqual({
+      a: { startedAt: 50, endedAt: 1_250, watched: true },
+    });
   });
 
   it('closes the span when the stage stops the run', () => {
     const first = watchStages(NO_STAGE_SPANS, runOf(stage('a', 'running')), 10);
     const ended = watchStages(first, runOf(stage('a', 'blocked')), 70);
 
-    expect(ended).toEqual({ a: { startedAt: 10, endedAt: 70 } });
+    expect(ended).toEqual({ a: { startedAt: 10, endedAt: 70, watched: true } });
   });
 
   it('leaves a closed span closed at the moment it first saw the end', () => {
@@ -78,9 +80,59 @@ describe('watchStages', () => {
     );
 
     expect(second).toEqual({
-      a: { startedAt: 100, endedAt: 400 },
-      b: { startedAt: 400 },
+      a: { startedAt: 100, endedAt: 400, watched: true },
+      b: { startedAt: 400, watched: true },
     });
+  });
+});
+
+describe('watchStages, with the times of the events', () => {
+  function timed(
+    status: FollowedStage['status'],
+    startedAt: number,
+    endedAt?: number,
+  ): FollowedStage {
+    return {
+      ...stage('a', status),
+      startedAt,
+      ...(endedAt === undefined ? {} : { endedAt }),
+    };
+  }
+
+  it('times a stage that finished before the page saw it', () => {
+    const spans = watchStages(
+      NO_STAGE_SPANS,
+      runOf(timed('passed', 1_000, 3_000)),
+      9_000,
+    );
+
+    expect(spans).toEqual({ a: { startedAt: 1_000, endedAt: 3_000 } });
+  });
+
+  it('starts a running stage when its event says, not when the page saw it', () => {
+    const spans = watchStages(
+      NO_STAGE_SPANS,
+      runOf(timed('running', 200)),
+      900,
+    );
+
+    expect(spans).toEqual({ a: { startedAt: 200 } });
+  });
+
+  it('puts the time of the events in place of a watched one', () => {
+    const held = { a: { startedAt: 500, watched: true as const } };
+
+    expect(watchStages(held, runOf(timed('running', 200)), 900)).toEqual({
+      a: { startedAt: 200 },
+    });
+  });
+
+  it('ends a stage where it was first seen ended when its end had no time', () => {
+    const ended = watchStages(NO_STAGE_SPANS, runOf(timed('passed', 100)), 700);
+    const again = watchStages(ended, runOf(timed('passed', 100)), 4_000);
+
+    expect(ended).toEqual({ a: { startedAt: 100, endedAt: 700 } });
+    expect(again).toBe(ended);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   strayStages,
   type FollowedRun,
   type RunEvent,
+  type StageStateEvent,
 } from './run-follow';
 
 const ORDER = ['draft', 'review'];
@@ -28,6 +29,14 @@ const PASSING: readonly RunEvent[] = [
     exit_code: 0,
   },
 ];
+
+function stageAt(
+  seq: number,
+  name: string,
+  status: 'running' | 'passed',
+): StageStateEvent {
+  return { seq, type: 'stage_state', stage: name, status };
+}
 
 function follow(events: readonly RunEvent[]): FollowedRun {
   return applyRunEvents(startFollowing(ORDER), events);
@@ -115,6 +124,30 @@ describe('applyRunEvents', () => {
     });
     expect(stage(run, 'review')?.status).toBe('pending');
     expect(run.outcome).toEqual({ status: 'halted', exitCode: 1 });
+  });
+
+  it('times each stage from the at of its events', () => {
+    const run = follow([
+      { ...stageAt(1, 'draft', 'running'), at: '2026-10-24T04:12:05Z' },
+      { ...stageAt(2, 'draft', 'passed'), at: '2026-10-24T04:12:09Z' },
+    ]);
+
+    expect(stage(run, 'draft')).toMatchObject({
+      startedAt: Date.parse('2026-10-24T04:12:05Z'),
+      endedAt: Date.parse('2026-10-24T04:12:09Z'),
+    });
+  });
+
+  it('keeps the start of a stage whose next event has no time', () => {
+    const run = follow([
+      { ...stageAt(1, 'draft', 'running'), at: '2026-10-24T04:12:05Z' },
+      stageAt(2, 'draft', 'passed'),
+    ]);
+
+    expect(stage(run, 'draft')?.startedAt).toBe(
+      Date.parse('2026-10-24T04:12:05Z'),
+    );
+    expect(stage(run, 'draft')?.endedAt).toBeUndefined();
   });
 
   it('has no outcome while the run goes on', () => {

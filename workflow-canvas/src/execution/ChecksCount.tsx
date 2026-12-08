@@ -7,7 +7,7 @@ import type { CheckRow } from './core/run-checks';
 import './run-checks.css';
 
 const DEFERRED_MEANS =
-  'Deferred means the run has not checked it yet. Verified means it has.';
+  'Verified means the check ran and passed. Deferred means it has not passed: it has not run yet, or it failed and blocked the stage that waits for it.';
 
 function waitingStages(stages: readonly string[]): string {
   if (stages.length === 0) return 'No stage waits for it.';

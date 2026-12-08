@@ -714,6 +714,15 @@ describe('RunFloor, the checks on the floor bar', () => {
     ).toBe('Verified');
   });
 
+  it('says in that list that Deferred means not passed', () => {
+    render(floor(RUNNING, { checks: [READY, WAITING] }));
+    fireEvent.click(screen.getByTestId('run-checks-count'));
+
+    expect(screen.getByTestId('run-checks-panel').textContent).toContain(
+      'Verified means the check ran and passed. Deferred means it has not passed: it has not run yet, or it failed and blocked the stage that waits for it.',
+    );
+  });
+
   it('warns in that list when the states could not be read', () => {
     render(
       floor(RUNNING, {

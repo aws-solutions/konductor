@@ -345,7 +345,7 @@ describe('RunsView, a run that is opened', () => {
 
 describe('RunsView, the stage time of a run that is opened', () => {
   const TIME_FROM_WATCHING =
-    'The API gives a stage no start time, so the time above is counted from when this page began watching the run, not from when the stage began.';
+    'The server sent no start time for this stage, so the time above is counted from when this page began watching the run, not from when the stage began.';
 
   const timeTile = () =>
     [
@@ -374,7 +374,7 @@ describe('RunsView, the stage time of a run that is opened', () => {
     drawn({
       live: liveRunOf({
         joined: true,
-        stageSpans: { review: { startedAt: 2_000 } },
+        stageSpans: { review: { startedAt: 2_000, watched: true } },
         nowMs: 9_000,
       }),
     });

@@ -40,13 +40,12 @@ const HARNESS_NOT_OF_RUN =
 const OUTPUT_NOT_REPORTED =
   'The run does not report which of these the stage left behind.';
 
-// The contract times a run and not its stages: no event says when a stage
-// started. The page times what it watched, so a stage it never saw start has
-// no time of its own, and a run it joined is timed from when it joined.
+// A run read without its events gives a stage no time, so the page times what
+// it watched. A stage it never saw start then has no time of its own.
 const TIME_NOT_WATCHED = 'Not watched';
 
 const TIME_FROM_WATCHING =
-  'The API gives a stage no start time, so the time above is counted from when this page began watching the run, not from when the stage began.';
+  'The server sent no start time for this stage, so the time above is counted from when this page began watching the run, not from when the stage began.';
 
 function Keys({
   rows,
@@ -87,14 +86,14 @@ function Tile({
 }
 
 /**
- * The Agent tab: what the stage is doing now, how long the page has watched
- * it work and the harness that runs it, then the output that harness streams.
+ * The Agent tab: what the stage is doing now, how long it has been at work
+ * and the harness that runs it, then the output that harness streams.
  */
 function AgentTab({
   stage,
   keys,
   harnessOfThisRun,
-  runJoined,
+  timeFromJoin,
   runId,
   runFinished,
   elapsedMs,
@@ -103,11 +102,11 @@ function AgentTab({
   stage: FollowedStage;
   keys: StagePanelView;
   harnessOfThisRun: boolean;
-  /** Whether the page joined the run, so its times start from the join. */
-  runJoined: boolean;
+  /** Whether the time is the page's own, counted from when it joined the run. */
+  timeFromJoin: boolean;
   runId: string | undefined;
   runFinished: boolean;
-  /** How long the page watched the stage work, or `undefined` if it did not. */
+  /** How long the stage has been at work, or `undefined` with no span. */
   elapsedMs: number | undefined;
   /** Why no output is reported at all, on a server that reports none. */
   outputReason: string | undefined;
@@ -133,7 +132,7 @@ function AgentTab({
       {!harnessOfThisRun && (
         <p className="wf-stage-note">{HARNESS_NOT_OF_RUN}</p>
       )}
-      {runJoined && elapsedMs !== undefined && (
+      {timeFromJoin && elapsedMs !== undefined && (
         <p className="wf-stage-note">{TIME_FROM_WATCHING}</p>
       )}
       <HarnessOutput
@@ -253,8 +252,8 @@ export function StagePanel({
    */
   harnessOfThisRun?: boolean;
   /**
-   * Whether the page joined this run rather than starting it. The time it
-   * shows is then counted from the join, which the Agent tab says.
+   * Whether the page joined this run rather than starting it. A time the page
+   * watched is then counted from the join, which the Agent tab says.
    */
   runJoined?: boolean;
   /** The text of the saved file, for the stage's own lines. */
@@ -278,7 +277,7 @@ export function StagePanel({
   /** The checks this stage waits for, in the order of the file. */
   checks: readonly CheckRow[];
   reasonSentence: ReasonSentence;
-  /** What the page watched of each stage, from `useStageClock`. */
+  /** The span of each stage, from `useStageClock`. */
   spans: StageSpans;
   /** The time the elapsed figure is read against, in milliseconds. */
   nowMs: number;
@@ -338,7 +337,9 @@ export function StagePanel({
                   stage={stage}
                   keys={keys}
                   harnessOfThisRun={harnessOfThisRun}
-                  runJoined={runJoined}
+                  timeFromJoin={
+                    runJoined && spans[stage.name]?.watched === true
+                  }
                   runId={runId}
                   runFinished={runFinished}
                   elapsedMs={elapsedMs}

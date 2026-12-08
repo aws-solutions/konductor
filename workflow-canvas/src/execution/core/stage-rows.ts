@@ -20,7 +20,7 @@ export interface StageRow {
   readonly word: string;
   /** The latest line of its output, or where it is when it has printed none. */
   readonly latest: string;
-  /** How long the page watched it work; absent for a stage it never saw start. */
+  /** How long it has been at work; absent for a stage with no span. */
   readonly elapsed?: string;
   /**
    * The state the row is coloured by. `none` is a recipe with no run behind
