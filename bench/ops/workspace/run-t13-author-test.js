@@ -20,11 +20,11 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 
 const REPO = path.join(__dirname, '..', '..', '..');
 const B = path.join(REPO, 'bench');
+const { sha256 } = require(path.join(B, 'runner', 'lib', 'util.js'));
 const T13 = path.join(B, 'scenarios', 't13');
 const CONFIG = path.join(T13, 'scenario.config.js');
 const STAGE = path.join(B, 'scenarios', 'lib', 'stage.js');
@@ -52,7 +52,7 @@ const stage = (cmd, id) => spawnSync(process.execPath, [STAGE, '--config', CONFI
 function checks() {
   if (env.T13_CHECKS === '0') return [];
   const out = [];
-  const pinned = fs.existsSync(KIRO) && crypto.createHash('sha256').update(fs.readFileSync(fs.realpathSync(KIRO))).digest('hex') === PIN_SHA;
+  const pinned = fs.existsSync(KIRO) && sha256(fs.readFileSync(fs.realpathSync(KIRO))) === PIN_SHA;
   out.push([`pinned kiro-cli ${KIRO} (sha256 ${PIN_SHA.slice(0, 12)})`, pinned]);
   out.push([`kiro-cli login (${KIRO} whoami)`, pinned && spawnSync(KIRO, ['whoami'], { stdio: 'ignore' }).status === 0]);
   const load = Number(fs.readFileSync(env.T13_LOADAVG || '/proc/loadavg', 'utf8').split(' ')[0]);
