@@ -41,6 +41,8 @@ for agent in k-developer k-quality-assurance; do
   # Kiro finds an agent by the `name` in its JSON, so each file names its own agent.
   echo "{\"name\":\"$agent\",\"allowedTools\":[\"fs_read\",\"fs_write\"]}" >"$work/project/.kiro/agents/$agent.json"
 done
+# A test of the editing project saves a stage with `prompt_file: review.md`, which the real server checks is there.
+echo 'Check that the greeting is clear and correct.' >"$work/project/.konductor/workflows/review.md"
 cat >"$work/fake-bin/kiro-cli" <<'SCRIPT'
 #!/bin/sh
 sleep 2
@@ -78,8 +80,9 @@ code=${address##*/#}
 # e2e/tests/capabilities.spec.ts, axe in both themes included, which answers POST /api/session with fewer operations
 # than the run's own session, so it reads the same against either server. The accessibility of a served library is not
 # covered against the real server and cannot be until it serves one.
-# In `editing`, the server refuses to save or check a key it cannot read yet, with 422 NOT_SUPPORTED_BY_THIS_BUILD and
-# the slice that adds it, so a test that saves such a key cannot pass. "outputs, references" is stages[].outputs and
+# In `editing`, the server cannot read some keys yet. It refuses to save one with 422 and the diagnostic
+# NOT_SUPPORTED_BY_THIS_BUILD, which names the slice that adds it, and its check of such a draft says it is not
+# valid. So a test that saves such a key cannot pass. "outputs, references" is stages[].outputs and
 # {stage.output} in a prompt. Each of these failed in three runs out of three, except where its line says otherwise.
 skips=(
   # functional (e2e/tests)
@@ -111,7 +114,6 @@ skips=(
   'keeps authored references and opens their stage' # slice 2: outputs, references
   'drag with no output can be cancelled or confirmed in the dialog' # slice 2: outputs, references
   'drag with several outputs links the chosen output' # slice 2: outputs, references
-  'refused drops show a reason and leave the draft unchanged' # slice 2: outputs, references
   'edge deletion removes generated lines but keeps authored references' # slice 2: outputs, references
   'the keyboard path links, saves and reloads' # slice 2: outputs, references
   'keeps Linked over the valid check of the draft it made' # slice 2: outputs, references
