@@ -175,10 +175,12 @@ describe('the shipped context gathering workflow', () => {
       'target',
       'analysis_questions',
       'scope',
+      'answers',
     ]);
     expect(params['target']?.required).toBe(true);
     expect(params['analysis_questions']?.required).toBeUndefined();
     expect(params['scope']?.required).toBeUndefined();
+    expect(params['answers']?.required).toBeUndefined();
   });
 
   it('runs the stages of the port in the order the plan gives them', () => {

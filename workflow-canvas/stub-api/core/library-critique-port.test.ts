@@ -137,7 +137,7 @@ describe('the shipped pre-review critique workflow', () => {
           'grep',
           '-q',
           '-E',
-          '^scope: [1-9][0-9]* files$',
+          '^scope: [1-9][0-9]* files?$',
           'pre-cr-critique/scope-status.txt',
         ],
       },

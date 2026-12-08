@@ -624,22 +624,22 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   files, including a review run with no backend files and an analysis run against a path that holds no source.
   The coverage port is written too. `workflow-engine/library/k-test-coverage-review.yml` runs seven stages,
   discover, coverage, confirm, e2e-strategy, security-tests, report and present, one per step of
-  `agent-sops/k-test-coverage-review.sop.md` with nothing left out. `scope_confirmed` is optional and defaults to
-  `false`. Only the literal `true` plans end-to-end and security tests; any other value takes the SOP's declined
-  path, where the planning stages write a not-planned status, the security findings read NOT EVALUATED, and the
-  report still runs. The run cannot tell who set the value, so it is the caller's claim, not a recorded human
-  decision. `dry_run` set to `true` halts the run at the confirm stage on a `run` check. `scope_declined` is not
-  declared. Step 1's "MUST NOT proceed" is the port's other check, on the same pattern. Three stages name the skill
-  their step delegates to, `test-coverage-analysis`, `e2e-test-strategy` and `security-test-generation`, and each is
-  told to pass the paths the SOP hands it so that none searches its own defaults or stops for a path it already has. The
-  security skill can write a task list and defer the real test content to a person; the SOP will not have that
-  counted as a clean pass, so the stage writes its quality gate on one fixed `Security findings:` line that says
-  NOT EVALUATED in that case and never zero, and the report and the presenting stage both read it as a critical
-  gap. Step 7 produces no artifact of its own, since the report already carries the recommendation, so that stage
-  declares no output, as the critique port's own presenting stage does. The discovery is a directory scan and goes
-  to `k-developer`; everything after it goes to `k-quality-assurance`, whose own welcome list offers this
-  procedure. `core/tests/library_coverage_port.rs` holds every step to a stage, holds the port to declaring no
-  param it reads nothing with, holds both halts to a check whose status file its own stage declares, holds the
+  `agent-sops/k-test-coverage-review.sop.md` with nothing left out. `scope_confirmed` and `scope_declined` are
+  optional and default to `false`. Only `scope_confirmed` set to `true` plans end-to-end and security tests;
+  `scope_declined` set to `true` takes the SOP's declined path, where the planning stages write a not-planned status,
+  the security findings read NOT EVALUATED, and the report still runs. Neither flag, both flags, or `dry_run` set to
+  `true` halts the run at the confirm stage on a `run` check. The run cannot tell who set a flag, so each is the
+  caller's claim, not a recorded human decision. Step 1's "MUST NOT proceed" is the port's other check, on the same
+  pattern. Three stages name the skill their step delegates to, `test-coverage-analysis`, `e2e-test-strategy` and
+  `security-test-generation`, and each is told to pass the paths the SOP hands it so that none searches its own defaults
+  or stops for a path it already has. The security skill can write a task list and defer the real test content to a
+  person; the SOP will not have that counted as a clean pass, so the stage writes its quality gate on one fixed
+  `Security findings:` line that says NOT EVALUATED in that case and never zero, and the report and the presenting stage
+  both read it as a critical gap. Step 7 produces no artifact of its own, since the report already carries the
+  recommendation, so that stage declares no output, as the critique port's own presenting stage does. The discovery is a
+  directory scan and goes to `k-developer`; everything after it goes to `k-quality-assurance`, whose own welcome list
+  offers this procedure. `core/tests/library_coverage_port.rs` holds every step to a stage, holds the port to declaring
+  no param it reads nothing with, holds both halts to a check whose status file its own stage declares, holds the
   authorisation to being read off the run rather than set by a stage, holds the unevaluated security pass to never
   reading as a clean one, reads each pinned report heading out of the SOP that writes it, and holds each stage
   prompt to a golden file. The canvas stub serves the port's text for one more ready Library row, held byte-identical

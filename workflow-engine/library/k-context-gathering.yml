@@ -20,9 +20,12 @@
 # `done_when` check fails is blocked, and a blocked stage halts a sequential
 # run, so a question the context cannot answer stops the run before the
 # synthesis. There is no loop in the format yet, so a run cannot go back and
-# gather more; the questions file names what would answer each open question, so
-# the run can be started again with it. `grep` has to be on PATH for the check
-# to run at all, which is a dependency the format gives no way to declare.
+# gather more; the questions file names what would answer each open question.
+# To go on, start the run again with those answers in the `answers` param: the
+# questions stage reads it as context the caller vouches for, beside what was
+# gathered. `answers` is an input the SOP does not have. `grep` has to be on
+# PATH for the check to run at all, which is a dependency the format gives no
+# way to declare.
 # The check passes on any line of the file that matches, so it holds the stage
 # to the line it wrote, not to writing only that line.
 #
@@ -91,6 +94,8 @@ params:
     description: Questions the analysis must answer, asked on top of the five it always answers.
   scope:
     description: The folders, services or components to focus on. With none, the whole project is searched.
+  answers:
+    description: Answers to questions an earlier run left open, given by the caller. The questions stage reads them as context beside what was gathered.
 stages:
   - name: gather
     agent: k-developer
@@ -126,9 +131,11 @@ stages:
       used? 3. What dependencies are involved? 4. What are the integration points? 5. What tests exist? Then add
       every question {run.analysis_questions} names, numbered on from 5, and any further question the context
       showed was needed. Those are additions: none of them replaces one of the five.
-      Answer each from the context that was gathered, not from what a project like this one usually does. A
-      question the context cannot answer is written down as unanswered, with what would answer it; it is never
-      dropped and never guessed at.
+      Answer each from the context that was gathered, not from what a project like this one usually does. Where
+      {run.answers} gives answers to questions an earlier run left open, read them as context the caller vouches
+      for, and say for each answer you use that it came from there. A question neither the context nor
+      {run.answers} can answer is written down as unanswered, with what would answer it; it is never dropped and
+      never guessed at.
       Write the numbered list to {questions.answers}, each question with its answer under it and each marked
       `answered` or `unanswered`.
       Then write {questions.status} with exactly one line and nothing else: `questions: all answered` where every

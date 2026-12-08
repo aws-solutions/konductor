@@ -50,8 +50,8 @@ const SKILL_OF_STAGE: &[(&str, &str)] = &[
     ("security-tests", "security-test-generation"),
 ];
 
-/// The two halts of the port, Step 1's missing directory and Step 3's dry run: the stage, its check, and the status
-/// file the check reads.
+/// The two halts of the port, Step 1's missing directory and Step 3's stop on a dry run, a conflict or a scope nobody
+/// answered: the stage, its check, and the status file the check reads.
 const GATES: &[(&str, &str, &str)] = &[
     (
         "discover",
@@ -314,15 +314,10 @@ fn every_step_of_the_sop_reaches_a_stage() {
 
 #[test]
 fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
-    // `scope_confirmed` and `dry_run` are read by the confirm stage. `scope_declined` is not declared: with nobody to
-    // ask, a scope that is not confirmed already takes the declined path.
+    // The SOP's three Step 3 flags are all read by the confirm stage.
     let text = port_text();
-    assert!(
-        !text.lines().any(|line| line.trim() == "scope_declined:"),
-        "the port must not declare scope_declined",
-    );
     let confirm = prompt_of(&text, "confirm");
-    for param in ["scope_confirmed", "dry_run"] {
+    for param in ["scope_confirmed", "scope_declined", "dry_run"] {
         assert!(
             text.lines().any(|line| line.trim() == format!("{param}:")),
             "the port declares {param}",
@@ -332,8 +327,8 @@ fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
             "the confirm stage reads {param}",
         );
     }
-    // Neither is required, and both default to false: only a caller's explicit `true` counts.
-    for param in ["scope_confirmed", "dry_run"] {
+    // None is required, and each defaults to false: only a caller's explicit `true` counts.
+    for param in ["scope_confirmed", "scope_declined", "dry_run"] {
         let declared: Vec<&str> = text
             .lines()
             .skip_while(|line| line.trim() != format!("{param}:"))
@@ -353,12 +348,17 @@ fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
         sop_text().contains("A parallel or unattended caller MUST set this"),
         "the SOP is what asks an unattended caller for it",
     );
+    assert!(
+        sop_text().contains("Leaving both false is not equivalent to declining"),
+        "the SOP is what keeps an unanswered scope apart from a declined one",
+    );
 }
 
 #[test]
-fn a_scope_that_is_not_confirmed_still_reaches_the_report() {
-    // The SOP's decline path skips Step 4 and still runs Steps 5 to 7. The two planning stages read the confirm
-    // stage's line and write their own not-planned status instead of halting the run.
+fn a_declined_scope_still_reaches_the_report() {
+    // The SOP's decline path skips Step 4. Step 5's skill would ask questions nobody can answer, so the security
+    // stage runs no skill and records NOT EVALUATED, and Steps 6 and 7 still run. The two planning stages read the
+    // confirm stage's line and write their own not-planned status instead of halting the run.
     let text = port_text();
     assert_eq!(done_when_of(&text, "e2e-strategy"), Vec::<String>::new());
     assert_eq!(done_when_of(&text, "security-tests"), Vec::<String>::new());
@@ -369,7 +369,7 @@ fn a_scope_that_is_not_confirmed_still_reaches_the_report() {
         );
     }
     assert!(prompt_of(&text, "security-tests")
-        .contains("`Security findings: NOT EVALUATED (scope not confirmed)`"));
+        .contains("`Security findings: NOT EVALUATED (scope declined)`"));
 }
 
 #[test]
@@ -497,7 +497,8 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
         );
     }
 
-    // Step 3 reads the scope off the run rather than asking inside it, and a dry run halts there.
+    // Step 3 reads the scope off the run rather than asking inside it. A dry run, a conflict and a scope nobody
+    // answered halt there; only a confirmed or a declined scope goes on.
     let confirm = prompt_of(&text, "confirm");
     assert!(
         confirm.contains("{run.scope_confirmed}"),
@@ -505,7 +506,9 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
     );
     for line in [
         "`scope: confirmed`",
-        "`scope: not confirmed`",
+        "`scope: declined`",
+        "`scope: not answered`",
+        "`scope: conflicting`",
         "`scope: dry run`",
     ] {
         assert!(
