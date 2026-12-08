@@ -68,6 +68,7 @@ Run from this folder with Node 24.15 or later (`.nvmrc` selects 24):
 npm ci
 npm run dev         # Vite dev server on http://127.0.0.1:5173, /api goes to WC_API_TARGET or the stub
 npm run dev:stub    # The stub and the Vite dev server together; Ctrl+C stops both
+npm run dev:real <konductor>  # `flow view` on a temporary project and the Vite dev server against it (see below)
 npm run build       # production build into dist/
 npm run lint        # ESLint and Prettier check
 npm run typecheck
@@ -471,7 +472,7 @@ Playwright config set it themselves). `stub-api/target.ts` is the only place
 that reads it.
 
 - Stubbed dev: `npm run dev:stub`
-- Real dev: `WC_API_TARGET=http://127.0.0.1:8080 npm run dev`
+- Real dev: `npm run dev:real <path to konductor>`, or `WC_API_TARGET=http://127.0.0.1:8080 npm run dev`
 - Stubbed e2e: `npm run test:e2e`
 - Real e2e: `WC_API_TARGET=http://127.0.0.1:8080 npm run test:e2e`
 
@@ -501,6 +502,13 @@ workflow that you save with changes needs `konductor flow trust <name>` again be
 command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
 `KONDUCTOR_LAUNCH_CODE` sets the launch code, as `STUB_LAUNCH_CODE` does for the stub. The e2e tests need the code
 `e2e-launch-code-0123456789` and a trusted workflow, so run `konductor flow trust <name> --yes` first.
+
+`npm run dev:real <path to konductor>` does those steps for you, on the temporary project that `scripts/e2e-real.sh`
+uses (see below). It builds `dist/` once if `dist/index.html` is missing, because `flow view` will not start without it;
+after that Vite serves the page you work on, so it does not build again. It starts `flow view hello --harness kiro-cli`
+with the stand-in `kiro-cli`, then `npm run dev` with `WC_API_TARGET` set to the server, and prints the address to
+open, with the launch code. Open it within 60 seconds; for a new code, stop with Ctrl+C and start again. Ctrl+C stops
+both servers and removes the project. The setup it shares with `scripts/e2e-real.sh` is in `scripts/real-server.sh`.
 
 To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` to the `konductor` binary:
 

@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: Apache-2.0
+# shellcheck shell=bash
+#
+# The setup that scripts/e2e-real.sh and scripts/dev-real.sh share: a temporary project with the sample workflow, and
+# the real server, `konductor flow view`, started on it with a stand-in `kiro-cli` first on the PATH, as
+# cli/konductor-rs/tests/flow_kiro_e2e.rs does. The stand-in waits two seconds and reports success, so a run shows a
+# stage that is `Running`. The harness is `kiro-cli`, which is what the stub reports too.
+#
+# Source it with `bin`, the konductor binary, and `here`, the workflow-canvas folder, set. It sets `work`, and
+# `start_server` sets `server`, `origin` and `code`. On exit the server is stopped and the folder removed.
+# The caller sets `bin` and `here` and reads `origin` and `code`, which shellcheck cannot see from this file.
+# shellcheck disable=SC2154,SC2034
+
+work=$(mktemp -d)
+server=""
+cleanup() {
+  if [ -n "$server" ]; then
+    kill -TERM "$server" 2>/dev/null || true
+    # `flow view` ends its sessions before it exits, so wait for it before the folder it uses is removed.
+    wait "$server" 2>/dev/null || true
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+# Makes the project, the home folder and the stand-in in `work`, and trusts the workflow.
+make_project() {
+  mkdir -p "$work/project/.konductor/workflows" "$work/project/.kiro/agents" "$work/home" "$work/fake-bin"
+  # A git folder bounds the search for agent files at the project, so a folder above the temporary one, wherever
+  # TMPDIR is, cannot change what the trust record covers.
+  mkdir "$work/project/.git"
+  (cd "$here" && node -e "import('./stub-api/core/sample.ts').then((m) => process.stdout.write(m.SAMPLE_FILES.hello))") \
+    >"$work/project/.konductor/workflows/hello.yml"
+  for agent in k-developer k-quality-assurance; do
+    # Kiro finds an agent by the `name` in its JSON, so each file names its own agent.
+    echo "{\"name\":\"$agent\",\"allowedTools\":[\"fs_read\",\"fs_write\"]}" >"$work/project/.kiro/agents/$agent.json"
+  done
+  # A test of the editing project saves a stage with `prompt_file: review.md`, which the real server checks is there.
+  echo 'Check that the greeting is clear and correct.' >"$work/project/.konductor/workflows/review.md"
+  cat >"$work/fake-bin/kiro-cli" <<'SCRIPT'
+#!/bin/sh
+sleep 2
+echo 'KONDUCTOR_RESULT {"status": "success", "outputs": []}'
+SCRIPT
+  chmod +x "$work/fake-bin/kiro-cli"
+  (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
+    "$bin" flow trust hello --yes) >/dev/null
+}
+
+# Starts `flow view` on the project and waits for the launch address it prints. The launch code works once and for
+# 60 seconds, so whatever uses it starts at once.
+start_server() {
+  # The subshell ends in `exec`, so `$!` is the PID of konductor itself.
+  (cd "$work/project" && exec env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
+    "$bin" flow view hello --harness kiro-cli) >"$work/address" </dev/null &
+  server=$!
+  for _ in $(seq 1 100); do
+    [ -s "$work/address" ] && break
+    sleep 0.1
+  done
+  local address
+  address=$(head -1 "$work/address")
+  case "$address" in
+    http://127.0.0.1:*/#*) ;;
+    *)
+      echo "flow view printed no launch address" >&2
+      exit 1
+      ;;
+  esac
+  origin=${address%%/#*}
+  code=${address##*/#}
+}
