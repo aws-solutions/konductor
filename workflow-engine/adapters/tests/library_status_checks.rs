@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The `run` checks the shipped recipes use to halt on a stage's status line, run for real. Each check is taken from
-//! its recipe as `check_text` resolves it, its file argument is pointed at a file holding one status line, and the
+//! its recipe as `check_text` resolves it, its file argument is pointed at a file holding the case's status lines, and the
 //! program it names is run the way the runner finds it, from the absolute folders of `PATH`. A line a stage is told
 //! to write for a pass must pass, and a line it is told to write for a stop must fail, so a pattern that drifts from
 //! the lines listed here, copied from its prompt, fails.
@@ -30,6 +30,8 @@ const ROUND_PASSES: &[&str] = &[
     "Round status: ran, quality passed",
     "Round status: escalated",
     "Round status: skipped (exit condition met in round 1)",
+    "Round status: ran, quality passed\nFindings: 0 critical (0 architectural), 0 important, 1 suggestion\nQuality score: 4/5",
+    "Round status: escalated\nFindings: 1 critical (1 architectural), 0 important, 0 suggestion",
 ];
 const ROUND_FAILS: &[&str] = &[
     "Round status: ran, quality below 3",
@@ -37,6 +39,8 @@ const ROUND_FAILS: &[&str] = &[
     "Round status: skipped ()",
     "Round status: ran",
     "Round status: ran, quality below 3\nRound status: ran, quality passed",
+    "x Round status: escalated",
+    "Round status: escalated, then corrected",
 ];
 
 const CASES: &[Case] = &[
@@ -182,7 +186,7 @@ fn argv_of(recipe: &str, check: &str) -> Vec<String> {
     }
 }
 
-/// Whether the check passes on a status file that holds `line` and nothing else.
+/// Whether the check passes on a status file that holds `line`.
 fn passes(argv: &[String], line: &str, dir: &TempDir) -> bool {
     let (program, rest) = argv.split_first().expect("a run check names a program");
     let file = dir.write("status.txt", format!("{line}\n").as_bytes());

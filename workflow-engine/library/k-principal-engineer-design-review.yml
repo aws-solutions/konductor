@@ -360,9 +360,9 @@ stages:
       `Rounds: {N} adversarial rounds completed` with N the count of rounds of review. Then the headings
       `## Quality Score`, `## Confidence Scores by Section`, `## Adversarial Review History`,
       `## Remaining Findings` with `### Critical`, `### Important` and `### Suggestion` under it, and `## Verdict`,
-      in that order. Under `## Quality Score` write the Step 1 score and the last round's score from its
-      `Quality score:` line, as `<N>/5`, and a one-line summary. Under `## Confidence Scores by Section` write the
-      table `| Section | Score | Notes |`. Under
+      in that order. Under `## Quality Score` write the Step 1 score and the score of the last round of review
+      that has a `Quality score:` line, as `<N>/5`, and a one-line summary. Under
+      `## Confidence Scores by Section` write the table `| Section | Score | Notes |`. Under
       `## Adversarial Review History` write the table
       `| Round | CRITICAL | IMPORTANT | SUGGESTION | Corrections Applied |` with one row per round of review. Under
       `## Remaining Findings` give the findings of the last round of review, each marked with whether its correction

@@ -508,8 +508,7 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   documentation stages to the AWS documentation and away from the open web, holds the context summary to carrying what
   the left-out step gated on, and holds each stage prompt to a golden file. Each port has a row in
   `adapters/src/shipped.rs`, so the engine builds its file into the binary and finds it as `library/<name>`, and it
-  checks clean at 3a. Left for the engine: 11a's list without
-  building the file in and reaching it from the lookup, for these two files.
+  checks clean at 3a. Left for the engine: run them on the fake and the real harnesses.
   `library/k-pre-cr-critique` is written too, as `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve,
   gather, critique, resolve-issues, finalize, present). Every stage runs on `k-developer`: the SOP is its own, and it
   asks for no independent checker, so the port does not split the personas the way the review port does. The SOP stops
