@@ -574,6 +574,8 @@ describe('useFollowRun without the event stream', () => {
       ),
     );
     await settle();
+    // The one more read of the events, at once, that ends it.
+    await session.answer(page([]));
 
     expect(result.current.status).toEqual({ kind: 'finished' });
     expect(result.current.run?.outcome?.status).toBe('passed');

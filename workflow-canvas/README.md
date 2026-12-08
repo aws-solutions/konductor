@@ -1453,11 +1453,11 @@ to Canvas returns to the canvas view it was left from.
 - A run still going that the page is not already following has its own clock
   in this place, ticking every `RUN_TICK_MS`, so its elapsed time moves on
   through a stage that sends nothing for the twenty seconds a long poll can be
-  held. A run the list already has as over waits for its events before it
-  shows how far it got or how long it took: until the first answer the
-  follower holds a run of pending stages, so timing it would say a run the
-  list calls passed is still going. The clock stops for a run that cannot be
-  read at all.
+  held. A run the list already has as over waits for its events, or for the
+  read of the run when they stay quiet, before it shows how far it got or how
+  long it took: until the first answer the follower holds a run of pending
+  stages, so timing it would say a run the list calls passed is still going.
+  The clock stops for a run that cannot be read at all.
 - The console lines of a past run are gone a minute after it ended, as the
   contract says, so an older run's console says that no live output is
   available. Its stage states stay, because the server keeps a run's

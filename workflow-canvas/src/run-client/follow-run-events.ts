@@ -2,7 +2,7 @@
 import { canRetryStatus } from '../api/api';
 import type { Scheduler } from '../execution/core/ports';
 import { applyRunEvents, type FollowedRun } from '../execution/core/run-follow';
-import { applyRunState } from '../execution/core/run-state';
+import { applyRunState, type RunState } from '../execution/core/run-state';
 import { POLL_REQUEST_LIMIT_MS, type ReadRunState } from './poll-run';
 import { MAX_FAILURES_IN_A_ROW, retryDelay, withLimit } from './read-retry';
 import {
@@ -185,12 +185,13 @@ async function readOnce(
   }
 }
 
-// The run as `GET /api/runs/{id}` has it, when that says the run has ended.
-// Any failure leaves it unknown, so the events are read on.
-async function endedRun(
-  { ports, runId, signal }: FollowEventsRequest,
-  run: FollowedRun,
-): Promise<FollowedRun | undefined> {
+// The state `GET /api/runs/{id}` gives, when it says the run has ended. Any
+// failure leaves it unknown, so the events are read on.
+async function endedState({
+  ports,
+  runId,
+  signal,
+}: FollowEventsRequest): Promise<RunState | undefined> {
   const { readRunState } = ports;
   if (readRunState === undefined) return undefined;
   try {
@@ -200,9 +201,9 @@ async function endedRun(
       POLL_REQUEST_LIMIT_MS,
       (limited) => readRunState(runId, limited),
     );
-    if (!reply.ok) return undefined;
-    const read = applyRunState(run, reply.state);
-    return read.outcome ? read : undefined;
+    return reply.ok && reply.state.status !== 'running'
+      ? reply.state
+      : undefined;
   } catch {
     return undefined;
   }
@@ -222,11 +223,13 @@ async function endedRun(
  * So the follower then makes one more read, at once, while the server still
  * keeps the console lines, and stops after it.
  *
- * A run whose log lags its state is answered with no events and no end for
- * as long as the lag lasts, which for a run made before the log existed is
- * for ever. So after `QUIET_ANSWERS_BEFORE_RUN_READ` such answers in a row
- * the follower reads the run itself, as the contract asks, and stops with
- * its state when that says the run has ended.
+ * A run whose log lags its state is answered with no events and no end until
+ * the server can complete the log: while another run holds the workspace
+ * lock, or for ever when the run folder cannot be written. So after
+ * `QUIET_ANSWERS_BEFORE_RUN_READ` such answers in a row the follower reads
+ * the run itself, as the contract asks. When that says the run has ended, it
+ * reads the events once more at once, folds them and then the state into
+ * the run, and stops.
  */
 export async function followRunEvents(
   request: FollowEventsRequest,
@@ -279,11 +282,19 @@ export async function followRunEvents(
       quiet += 1;
       if (quiet >= QUIET_ANSWERS_BEFORE_RUN_READ) {
         quiet = 0;
-        const ended = await endedRun(request, run);
+        const ended = await endedState(request);
         if (signal.aborted) return { kind: 'aborted', run };
         if (ended) {
-          onRun(ended);
-          return { kind: 'finished', run: ended };
+          // The state is written before the last events, so a run that just
+          // ended may still have some to read.
+          const last = await readOnce(request, after, 0);
+          if (signal.aborted) return { kind: 'aborted', run };
+          if (last.kind === 'answer' && last.answer.events.length > 0) {
+            run = applyRunEvents(run, last.answer.events);
+          }
+          run = applyRunState(run, ended);
+          onRun(run);
+          return { kind: 'finished', run };
         }
       }
       const gap = MIN_POLL_GAP_MS - (ports.now() - started);
