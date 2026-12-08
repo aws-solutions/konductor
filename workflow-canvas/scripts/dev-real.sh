@@ -10,7 +10,7 @@ set -euo pipefail
 
 bin=$(realpath "${1:?usage: scripts/dev-real.sh <path to the konductor binary>}")
 here=$(cd "$(dirname "$0")/.." && pwd)
-# shellcheck source=scripts/real-server.sh
+# shellcheck source=SCRIPTDIR/real-server.sh
 . "$here/scripts/real-server.sh"
 
 cd "$here"
@@ -26,4 +26,8 @@ start_server
 port=$(node -e "import('./stub-api/address.ts').then((m) => process.stdout.write(String(m.DEV_PAGE_PORT)))")
 echo "Real server: $origin, on the project $work/project"
 echo "Open http://127.0.0.1:$port/#$code within 60 seconds. The launch code works once."
-WC_API_TARGET="$origin" npm run dev
+# In the background, so a signal to this script reaches the page server as well as Ctrl+C does.
+WC_API_TARGET="$origin" npm run dev &
+page=$!
+trap 'kill -TERM "$page" 2>/dev/null || true' INT TERM HUP
+wait "$page"
