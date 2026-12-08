@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Json {
     Null,
     Bool(bool),
@@ -14,11 +14,49 @@ pub enum Json {
     Str(String),
     Array(Vec<Json>),
     Object(BTreeMap<String, Json>),
+    /// An object that keeps the order its keys were set in, for a value that a client reads as written. [`parse`] never
+    /// makes one. It prints in its own order and equals an [`Json::Object`] with the same entries, in any order. A
+    /// repeated key is not allowed: `insert` replaces the value, and an `Ordered` built by hand with a repeated key
+    /// compares by its last entry.
+    Ordered(Vec<(String, Json)>),
 }
+
+impl PartialEq for Json {
+    fn eq(&self, other: &Json) -> bool {
+        match (self, other) {
+            (Json::Null, Json::Null) => true,
+            (Json::Bool(a), Json::Bool(b)) => a == b,
+            (Json::Number(a), Json::Number(b)) => a == b,
+            (Json::OtherNumber(a), Json::OtherNumber(b)) => a == b,
+            (Json::Str(a), Json::Str(b)) => a == b,
+            (Json::Array(a), Json::Array(b)) => a == b,
+            _ => match (self.fields(), other.fields()) {
+                (Some(a), Some(b)) => a == b,
+                _ => false,
+            },
+        }
+    }
+}
+
+impl Eq for Json {}
 
 impl Json {
     pub fn object() -> Json {
         Json::Object(BTreeMap::new())
+    }
+
+    /// An empty object that keeps the order of the keys set on it.
+    pub fn ordered() -> Json {
+        Json::Ordered(Vec::new())
+    }
+
+    /// The entries of an object of either kind, by key, so that two objects compare whatever order they were built in.
+    fn fields(&self) -> Option<BTreeMap<&str, &Json>> {
+        match self {
+            Json::Object(map) => Some(map.iter().map(|(k, v)| (k.as_str(), v)).collect()),
+            Json::Ordered(list) => Some(list.iter().map(|(k, v)| (k.as_str(), v)).collect()),
+            _ => None,
+        }
     }
 
     pub fn str(text: &str) -> Json {
@@ -31,8 +69,15 @@ impl Json {
 
     /// Sets a key of an object. Does nothing on another kind of value.
     pub fn insert(&mut self, key: &str, value: Json) {
-        if let Json::Object(map) = self {
-            map.insert(key.to_string(), value);
+        match self {
+            Json::Object(map) => {
+                map.insert(key.to_string(), value);
+            }
+            Json::Ordered(list) => match list.iter_mut().find(|(k, _)| k == key) {
+                Some(entry) => entry.1 = value,
+                None => list.push((key.to_string(), value)),
+            },
+            _ => {}
         }
     }
 
@@ -40,6 +85,7 @@ impl Json {
     pub fn get(&self, key: &str) -> Option<&Json> {
         match self {
             Json::Object(map) => map.get(key),
+            Json::Ordered(list) => list.iter().find(|(k, _)| k == key).map(|(_, v)| v),
             _ => None,
         }
     }
@@ -88,6 +134,7 @@ impl Json {
             Json::Str(text) => write_string(out, text),
             Json::Array(items) if items.is_empty() => out.push_str("[]"),
             Json::Object(map) if map.is_empty() => out.push_str("{}"),
+            Json::Ordered(list) if list.is_empty() => out.push_str("{}"),
             Json::Array(items) => {
                 out.push('[');
                 for (n, item) in items.iter().enumerate() {
@@ -97,20 +144,35 @@ impl Json {
                 close(out, indent, depth, ']');
             }
             Json::Object(map) => {
-                out.push('{');
-                for (n, (key, value)) in map.iter().enumerate() {
-                    separate(out, indent, depth + 1, n == 0);
-                    write_string(out, key);
-                    out.push(':');
-                    if indent.is_some() {
-                        out.push(' ');
-                    }
-                    value.write(out, indent, depth + 1);
-                }
-                close(out, indent, depth, '}');
+                write_entries(out, map.iter().map(|(k, v)| (k.as_str(), v)), indent, depth)
             }
+            Json::Ordered(list) => write_entries(
+                out,
+                list.iter().map(|(k, v)| (k.as_str(), v)),
+                indent,
+                depth,
+            ),
         }
     }
+}
+
+fn write_entries<'a>(
+    out: &mut String,
+    entries: impl Iterator<Item = (&'a str, &'a Json)>,
+    indent: Option<usize>,
+    depth: usize,
+) {
+    out.push('{');
+    for (n, (key, value)) in entries.enumerate() {
+        separate(out, indent, depth + 1, n == 0);
+        write_string(out, key);
+        out.push(':');
+        if indent.is_some() {
+            out.push(' ');
+        }
+        value.write(out, indent, depth + 1);
+    }
+    close(out, indent, depth, '}');
 }
 
 fn separate(out: &mut String, indent: Option<usize>, depth: usize, first: bool) {

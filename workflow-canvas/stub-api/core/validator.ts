@@ -8,8 +8,13 @@ import {
   isParamName,
   isShowable,
   isUsableStageName,
+  MAX_GOAL_CHARS,
   MAX_INTENT_CHARS,
   MAX_PARAM_CHARS,
+  MAX_DONE_WHEN_IDS,
+  MAX_RUN_ARGV,
+  MAX_RUN_CHARS,
+  MAX_RUN_WORD_CHARS,
   MIN_RUN_ARGV,
   MAX_PROMPT_CHARS,
   MAX_STAGES,
@@ -50,8 +55,8 @@ import type {
 } from './model.ts';
 import {
   isRunReference,
-  offsetInSource,
-  referencesIn,
+  placeInSource,
+  scanReferences,
   type Reference,
 } from './references.ts';
 import { SourceMap } from './source-map.ts';
@@ -72,11 +77,11 @@ const OUTPUT_NAME_RULE =
   'must be lower-case letters, digits and hyphens, start with a letter, and have at most 64 characters';
 const PARAM_NAME_RULE =
   'must be lower-case letters, digits and underscores, start with a letter, and have at most 64 characters';
-// The escape for literal text that matches the reference pattern has no
-// syntax yet, so there is no way to write such text. The public rules keep
-// this interim answer until one arrives.
-const ESCAPE_RULE =
-  'There is no way to write that text yet: the escape for it is not defined.';
+// What to say when text that is meant as text matches the reference pattern.
+// The most findings given for the references of one prompt, as the engine gives.
+const MAX_REFERENCE_FINDINGS = 20;
+const ESCAPE_HINT =
+  'To write it as text, put a backslash before the brace. In a double-quoted YAML string write two backslashes.';
 
 interface Context {
   reporter: Reporter;
@@ -540,10 +545,60 @@ function readArgv(
     ctx.reporter.report('INVALID_VALUE', path, spanOf(list), message);
     return undefined;
   }
-  const words = list.items.map((item, index) =>
-    readWord(item, [...path, index], ctx),
-  );
-  return words.every((word) => word !== undefined) ? words : undefined;
+  if (list.items.length > MAX_RUN_ARGV) {
+    const message = `\`run\` must have at most ${MAX_RUN_ARGV} entries.`;
+    ctx.reporter.report('INVALID_VALUE', path, spanOf(list), message);
+    return undefined;
+  }
+  let complete = true;
+  let total = 0;
+  const words = list.items.map((item, index) => {
+    const at = [...path, index];
+    const word = readWord(item, at, ctx);
+    if (word === undefined) {
+      complete = false;
+      return undefined;
+    }
+    const length = codePointLength(word);
+    total += length;
+    const problem = wordProblem(word, length, index);
+    if (problem !== undefined) {
+      ctx.reporter.report('INVALID_VALUE', at, spanOf(item), problem);
+      complete = false;
+    }
+    return word;
+  });
+  if (complete && total > MAX_RUN_CHARS) {
+    const message = `The words of \`run\` must have at most ${MAX_RUN_CHARS} characters in all.`;
+    ctx.reporter.report('INVALID_VALUE', path, spanOf(list), message);
+    return undefined;
+  }
+  return complete ? (words as string[]) : undefined;
+}
+
+// What is wrong with one word of a `run`, if anything. The program, the first
+// word, must not leave the project.
+function wordProblem(
+  word: string,
+  length: number,
+  index: number,
+): string | undefined {
+  if (word.includes('\0')) {
+    return 'A word of `run` cannot hold a NUL character.';
+  }
+  if (/\p{Cc}/u.test(word)) {
+    return 'A word of `run` cannot hold a control character, such as a line break.';
+  }
+  if (index === 0 && word === '') {
+    return 'The program of `run` cannot be empty.';
+  }
+  if (length > MAX_RUN_WORD_CHARS) {
+    return `A word of \`run\` must have at most ${MAX_RUN_WORD_CHARS} characters.`;
+  }
+  if (index === 0 && word.split('/').includes('..')) {
+    return 'The program of `run` cannot have a `..` part: it would leave the project.';
+  }
+  return undefined;
 }
 
 // One word of a `run` command, or one id of a `done_when`, as it is written
@@ -625,7 +680,7 @@ function readGoal(entry: MapEntry, ctx: Context): Param {
     const text = found && readString(found, [...path, key], ctx);
     if (text !== undefined) param[key] = text;
   }
-  checkDefaultLength(entries.get('default'), path, ctx);
+  checkDefaultLength(entries.get('default'), path, MAX_GOAL_CHARS, ctx);
   return param;
 }
 
@@ -649,7 +704,7 @@ function readParam(entry: MapEntry, name: string, ctx: Context): Param {
     const text = found && readString(found, [...path, key], ctx);
     if (text !== undefined) param[key] = text;
   }
-  checkDefaultLength(entries.get('default'), path, ctx);
+  checkDefaultLength(entries.get('default'), path, MAX_PARAM_CHARS, ctx);
   const required = entries.get('required');
   if (required) {
     const read = readBoolean(required, [...path, 'required'], ctx);
@@ -673,20 +728,26 @@ function readParamType(
   return undefined;
 }
 
-// A param's `default` is a value the run takes, so it is held to the same
-// limit as a value sent with the run.
+// A default is a value the run takes, so it is held to the limit of the value
+// it stands for: the goal's limit for the goal, and a param's for any other.
 function checkDefaultLength(
   entry: MapEntry | undefined,
   path: Segment[],
+  limit: number,
   ctx: Context,
 ): void {
   if (!entry || !isScalar(entry.value)) return;
   const text = entry.value.value;
   if (typeof text !== 'string') return;
-  if (codePointLength(text) <= MAX_PARAM_CHARS) return;
-  const message = `\`default\` must have at most ${MAX_PARAM_CHARS} characters.`;
   const span = valueSpanOf(entry);
-  ctx.reporter.report('INVALID_VALUE', [...path, 'default'], span, message);
+  const at = [...path, 'default'];
+  if (codePointLength(text) > limit) {
+    const message = `\`default\` must have at most ${limit} characters.`;
+    ctx.reporter.report('INVALID_VALUE', at, span, message);
+  } else if (text.includes('\u0000')) {
+    const message = '`default` cannot hold a NUL character.';
+    ctx.reporter.report('INVALID_VALUE', at, span, message);
+  }
 }
 
 /** What a stage is read against: the declared params and check ids. */
@@ -769,7 +830,9 @@ function readStage(
     ...(doneWhen === undefined ? {} : { done_when: doneWhen }),
     range,
   };
-  const prompt = entries.get('prompt');
+  // A prompt that was refused has its references left unread, as the engine does.
+  const prompt =
+    prompts.prompt === undefined ? undefined : entries.get('prompt');
   return { stage, index, ...(prompt === undefined ? {} : { prompt }) };
 }
 
@@ -823,6 +886,11 @@ function readDoneWhen(
   if (!isSeq(list)) {
     const message = '`done_when` must be a list of check ids.';
     ctx.reporter.report('WRONG_TYPE', donePath, valueSpanOf(entry), message);
+    return undefined;
+  }
+  if (list.items.length > MAX_DONE_WHEN_IDS) {
+    const message = `\`done_when\` must have at most ${MAX_DONE_WHEN_IDS} ids.`;
+    ctx.reporter.report('INVALID_VALUE', donePath, spanOf(list), message);
     return undefined;
   }
   const ids = list.items.flatMap((item, index) => {
@@ -953,6 +1021,12 @@ function readPrompt(
   if (length < 1 || length > MAX_PROMPT_CHARS) {
     const message = `\`prompt\` must have 1 to ${MAX_PROMPT_CHARS} characters.`;
     ctx.reporter.report('INVALID_VALUE', path, valueSpanOf(entry), message);
+    return undefined;
+  }
+  if (text.includes('\u0000')) {
+    const message = '`prompt` cannot hold a NUL character.';
+    ctx.reporter.report('INVALID_VALUE', path, valueSpanOf(entry), message);
+    return undefined;
   }
   return text;
 }
@@ -977,10 +1051,10 @@ function checkReferences(
     const text = isScalar(prompt.value) ? prompt.value.value : undefined;
     if (typeof text !== 'string') continue;
     const path = ['stages', index, 'prompt'];
-    const seen = new Map<string, number>();
-    for (const reference of referencesIn(text)) {
-      const skip = seen.get(reference.text) ?? 0;
-      seen.set(reference.text, skip + 1);
+    const { references, total } = scanReferences(text);
+    let reported = 0;
+    for (const reference of references) {
+      if (reported === MAX_REFERENCE_FINDINGS) break;
       const problem = referenceProblem(
         reference,
         params,
@@ -988,15 +1062,16 @@ function checkReferences(
         stagesAhead,
       );
       if (problem === undefined) continue;
-      const span = spanOfReference(prompt, reference, skip, ctx);
+      const span = spanOfReference(prompt, reference, total, ctx);
       ctx.reporter.report(problem.code, path, span, problem.message);
+      reported += 1;
     }
   }
 }
 
 /** Why a reference cannot be read, and the code that says so. */
 interface ReferenceProblem {
-  code: 'INVALID_VALUE' | 'NOT_SUPPORTED_BY_THIS_BUILD';
+  code: 'INVALID_VALUE';
   message: string;
 }
 
@@ -1005,9 +1080,8 @@ interface ReferenceProblem {
  *
  * A scope that is neither `run` nor a stage of the file names no input at
  * all, so the text is literal text that happens to match the reference
- * pattern. There is no way to write that yet, since the escape for it is
- * still open, so it is `NOT_SUPPORTED_BY_THIS_BUILD` rather than a reference
- * that points at the wrong thing.
+ * pattern. It is `INVALID_VALUE`, and the message says how to write it as
+ * text.
  */
 function referenceProblem(
   reference: Reference,
@@ -1036,10 +1110,9 @@ function referenceProblem(
   }
   const outputs = outputsBefore.get(scope);
   if (!outputs) {
-    return {
-      code: 'NOT_SUPPORTED_BY_THIS_BUILD',
-      message: `${shown} is neither a param of the run nor an output of a stage of this workflow, so it is text that matches the reference pattern. ${ESCAPE_RULE}`,
-    };
+    return wrong(
+      `${shown} is neither a param of the run nor an output of a stage of this workflow, so it is text that matches the reference pattern. ${ESCAPE_HINT}`,
+    );
   }
   return outputs.has(name)
     ? undefined
@@ -1061,12 +1134,12 @@ function quoteReference(reference: Reference): string {
 function spanOfReference(
   prompt: MapEntry,
   reference: Reference,
-  skip: number,
+  total: number,
   ctx: Context,
 ): Span {
   const [start, end] = valueSpanOf(prompt);
   const source = ctx.source.text.slice(start, end);
-  const at = offsetInSource(source, reference, skip);
+  const at = placeInSource(source, reference.ordinal, total);
   if (at === undefined) return [start, end];
   return [start + at, start + at + reference.text.length];
 }

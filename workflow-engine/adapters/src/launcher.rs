@@ -79,8 +79,12 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::clock::MonotonicClock;
+use workflow_core::checks::CheckPorts;
 use workflow_core::events::ConsoleTap;
-use workflow_core::limits::{KILL_GRACE_MS, MAX_SESSION_STDERR_BYTES};
+use workflow_core::limits::{
+    CHECK_TIME_LIMIT_MS, KILL_GRACE_MS, MAX_CHECK_RUN_MS, MAX_SESSION_STDERR_BYTES,
+};
 use workflow_core::ports::{
     GroupState, Launch, LaunchEnd, Launched, ProcessGroup, ProcessLauncher,
 };
@@ -95,8 +99,9 @@ const LONGEST_LIMIT: Duration = Duration::from_secs(365 * 24 * 3600);
 /// The programs that stop another after a limit, in the order they are tried.
 const TIMEOUT_PROGRAMS: [&str; 2] = ["timeout", "gtimeout"];
 /// What to tell the user when no such program is found.
-pub const NO_TIMEOUT_WARNING: &str = "Neither `timeout` nor `gtimeout` was found on PATH, so a session's time limit \
-lasts only while this command runs. If this command is killed, the session runs on until the next run ends it. GNU \
+pub const NO_TIMEOUT_WARNING: &str = "Neither `timeout` nor `gtimeout` was found on PATH, so the time limit of a \
+session or a check lasts only while this command runs. If this command is killed, the session or check runs on until \
+the next run ends it. GNU \
 coreutils provides `timeout` (on macOS, `brew install coreutils` provides `gtimeout`).";
 
 /// Which `timeout` the launcher found. Both end the program at the limit and send the terminate signal to the whole
@@ -411,9 +416,23 @@ impl SystemLauncher {
         command
             .args(launch.args)
             .current_dir(Path::new(launch.cwd))
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stdin(Stdio::null());
+        // One pipe for both streams keeps what the program wrote in the order it wrote it, which two pipes read by two
+        // threads cannot promise.
+        let mut merged = None;
+        if launch.merge_errors {
+            let pipe = std::io::pipe()
+                .and_then(|(reader, writer)| Ok((reader, writer.try_clone()?, writer)));
+            match pipe {
+                Ok((reader, for_output, for_errors)) => {
+                    command.stdout(for_output).stderr(for_errors);
+                    merged = Some(reader);
+                }
+                Err(error) => return not_started(format!("its output could not be read: {error}")),
+            }
+        } else {
+            command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        }
         make_group_leader(&mut command);
         // The limit counts from here. `timeout` starts its own count after this, so when it ends the program at the
         // limit this clock has reached it too.
@@ -424,10 +443,20 @@ impl SystemLauncher {
             Err(error) => return not_started(format!("{}: {error}", launch.program)),
         };
         let pgid = child.id();
+        // The command holds the write ends of a merged pipe, and the reader sees the end of the stream only when
+        // every write end is closed.
+        drop(command);
 
-        // Both streams are read from the start, so a chatty program never blocks on a full pipe while the group is
+        // The streams are read from the start, so a chatty program never blocks on a full pipe while the group is
         // being recorded.
-        let out = child.stdout.take().and_then(|stream| {
+        let output_stream: Option<Box<dyn Read + Send>> = match merged {
+            Some(reader) => Some(Box::new(reader)),
+            None => child
+                .stdout
+                .take()
+                .map(|stream| Box::new(stream) as Box<dyn Read + Send>),
+        };
+        let out = output_stream.and_then(|stream| {
             read_tail(
                 stream,
                 "session-output",
@@ -436,12 +465,21 @@ impl SystemLauncher {
                 tap.cloned(),
             )
         });
-        let err = child.stderr.take().and_then(|stream| {
-            read_tail(stream, "session-errors", MAX_SESSION_STDERR_BYTES, 0, None)
-        });
-        let (Some((tail, finished)), Some((error_tail, errors_finished))) = (out, err) else {
+        // A merged stream has no separate error stream: `Some(None)` is that, and `None` is a stream that failed.
+        let err = if launch.merge_errors {
+            Some(None)
+        } else {
+            child.stderr.take().and_then(|stream| {
+                read_tail(stream, "session-errors", MAX_SESSION_STDERR_BYTES, 0, None).map(Some)
+            })
+        };
+        let (Some((tail, finished)), Some(error_side)) = (out, err) else {
             self.stop_group(pgid, Some(&mut child));
             return not_started("its output could not be read".to_string());
+        };
+        let (error_tail, errors_finished) = match error_side {
+            Some((tail, finished)) => (Some(tail), Some(finished)),
+            None => (None, None),
         };
 
         // The group is recorded right after the spawn. If the record cannot be made while the program still runs, it
@@ -524,7 +562,10 @@ impl SystemLauncher {
         // A stream ends when every holder of its pipe has ended. A holder that left the group keeps it open, so the
         // wait is bounded, by one grace period for both, and what was read so far is kept.
         let until = Instant::now() + self.grace;
-        for finished in [&finished, &errors_finished] {
+        for finished in [Some(&finished), errors_finished.as_ref()]
+            .into_iter()
+            .flatten()
+        {
             let _ = finished.recv_timeout(until.saturating_duration_since(Instant::now()));
         }
         let text = |tail: &Mutex<Tail>, keep: usize| {
@@ -540,7 +581,8 @@ impl SystemLauncher {
             end,
             output: text(&tail, launch.keep_output_bytes),
             head,
-            errors: text(&error_tail, MAX_SESSION_STDERR_BYTES),
+            errors: error_tail
+                .map_or_else(String::new, |tail| text(&tail, MAX_SESSION_STDERR_BYTES)),
         }
     }
 }
@@ -746,6 +788,31 @@ pub fn find_program(names: &[&str], search: Option<&OsStr>) -> Option<PathBuf> {
             .map(|folder| folder.join(name))
             .find(|path| is_executable(path))
     })
+}
+
+/// The absolute path of the program a bare `name` stands for, looked up in the absolute folders of `PATH` only. A
+/// relative folder is skipped, so a file of the project cannot stand in for a program such as `make`.
+pub fn find_check_program(name: &str) -> Option<String> {
+    find_program(&[name], None).map(|path| path.to_string_lossy().into_owned())
+}
+
+/// What a `run` check needs, around `launcher`: the program lookup, the real clock for the total time, and the guard that
+/// runs before each program starts. The caller builds `launcher` apart from the one its harness holds, because the
+/// harness keeps a mutable borrow of that one for the whole run.
+pub fn check_ports<'a>(
+    launcher: &'a mut SystemLauncher,
+    unchanged: &'a dyn Fn() -> Result<(), String>,
+    root: &'a str,
+) -> CheckPorts<'a> {
+    CheckPorts {
+        launcher,
+        find_program: &find_check_program,
+        unchanged,
+        clock: Box::new(MonotonicClock::start()),
+        root,
+        limit_ms: CHECK_TIME_LIMIT_MS,
+        total_ms: MAX_CHECK_RUN_MS,
+    }
 }
 
 fn find_timeout(search: Option<&OsStr>) -> Option<PathBuf> {

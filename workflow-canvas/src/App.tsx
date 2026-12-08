@@ -223,13 +223,13 @@ export function App({
   const createReason = createReasonOf(capabilities);
   const liveOutputReason = liveOutputReasonOf(capabilities);
   // Without the event stream a run is followed by reading the run itself,
-  // which reports the state of every stage and no console line. The reads of
-  // the run go to both followers: the one of the Run view and the one a run
-  // opened in the Runs place has.
+  // which reports the state of every stage and no console line. With it, the
+  // follower reads the run only when the events stay quiet. Both reads go to
+  // both followers: the one of the Run view and the one a run opened in the
+  // Runs place has.
   const readEvents =
     liveOutputReason === undefined ? nextPorts?.readEvents : undefined;
-  const readRunState =
-    liveOutputReason === undefined ? undefined : nextPorts?.readRunState;
+  const readRunState = nextPorts?.readRunState;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -240,7 +240,6 @@ export function App({
     ports: nextPorts,
     reload: document?.hash,
   });
-  const runs = opened?.runs;
   // The file as it is saved now. The run controller keeps a copy of it the
   // moment this page asks for a run, and that copy is what the run is
   // followed and drawn against: a save while the start is in flight, or while
@@ -257,7 +256,7 @@ export function App({
   // controller starts again for it, the run its session kept included.
   const nextRunPorts = useMemo(
     () =>
-      nextPorts && runs && workflowName
+      nextPorts && opened && workflowName
         ? {
             start: (params, signal) =>
               nextPorts.startRun(workflowName, params, signal),
@@ -269,15 +268,7 @@ export function App({
             now: () => Date.now(),
           }
         : NO_RUN_PORTS,
-    [
-      nextPorts,
-      opened,
-      readEvents,
-      readRunState,
-      runs,
-      scheduler,
-      workflowName,
-    ],
+    [nextPorts, opened, readEvents, readRunState, scheduler, workflowName],
   );
   // The page follows the run, not the view that draws it: a person who looks
   // at Design must not take the only follower off the page.
@@ -306,6 +297,7 @@ export function App({
       goal={nextRunner.goal}
       params={nextRunner.params}
       ofThisRun={nextRunner.ofThisRun}
+      joinedRun={nextRunner.joinedRun}
       touched={nextRunner.goalTouched}
       canStart={nextRunner.canStart}
       disabledReason={nextRunner.disabledReason}
@@ -323,7 +315,7 @@ export function App({
     editor.save();
   }, [editor]);
   const workflowViews: PageView<CanvasView>[] =
-    editor && nextPorts && runs && loaded && checks && source
+    editor && nextPorts && loaded && checks && source
       ? [
           {
             id: 'designer',

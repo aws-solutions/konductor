@@ -1,0 +1,25 @@
+format: konductor/1
+name: data-between-stages
+version: 0.1.0
+intent:
+  outcome: Review a change
+params:
+  topic:
+    type: string
+    description: What to look at.
+    default: the README
+  pr_url:
+    required: true
+  goal:
+    default: Review it.
+stages:
+  - name: plan
+    agent: k-architect
+    outputs:
+      design: DESIGN.md
+      notes: docs/notes.md
+    prompt: Plan {run.topic} for {run.goal}. Write {plan.design} and {plan.notes}.
+  - name: build
+    agent: k-developer
+    outputs: {}
+    prompt: Build from {plan.design}, see {run.pr_url}. Braces such as {severity, file, line} and {1.5} stay text.

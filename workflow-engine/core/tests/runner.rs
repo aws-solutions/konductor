@@ -1,23 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The runner with in-memory ports and a fake clock: state transitions, limits, the lock and abandoned runs.
 
+mod common;
+
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
+use common::NoFiles;
+use workflow_core::checks::Project;
 use workflow_core::limits::{
-    MAX_GOAL_CHARS, MAX_PARAM_BYTES, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
-    STAGE_TIME_LIMIT_MS,
+    MAX_GOAL_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, STAGE_TIME_LIMIT_MS,
 };
-use workflow_core::model::{Check, Intent, Param, Stage, Workflow};
+use workflow_core::model::{Check, CheckKind, Intent, Param, Stage, Workflow};
 use workflow_core::ports::{
     Claim, Clock, GroupState, Harness, Launch, LaunchEnd, Launched, LockRecord, Owner, PortError,
     ProcessGroup, ProcessLauncher, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
 };
+use workflow_core::prompt::RESULT_ENDING;
 use workflow_core::run::{CheckState, Run, RunStatus, StageStatus};
 use workflow_core::runner::{
     acquire, end_abandoned, execute, judge, keep_tail, prepare, start, Prepared, StartError,
     SweepResult, SweptGroup, UsageError,
 };
+use workflow_core::template::parse;
 use workflow_core::time::{format_timestamp, is_run_id, parse_timestamp, run_id_prefix};
 use workflow_core::Reason;
 
@@ -190,6 +195,9 @@ fn stage(name: &str, agent: &str) -> Stage {
         outcome: None,
         prompt: Some(format!("Do {name}.")),
         prompt_file: None,
+        template: None,
+        outputs: Vec::new(),
+        done_when: Vec::new(),
     }
 }
 
@@ -198,8 +206,8 @@ fn workflow(stage_names: &[&str]) -> Workflow {
     params.insert(
         "goal".to_string(),
         Param {
-            description: None,
             default: Some("Default goal.".to_string()),
+            ..Param::default()
         },
     );
     Workflow {
@@ -210,7 +218,7 @@ fn workflow(stage_names: &[&str]) -> Workflow {
             outcome: "Done.".to_string(),
             accept: vec![Check {
                 id: "plan-exists".to_string(),
-                file: "PLAN.md".to_string(),
+                kind: CheckKind::File("PLAN.md".to_string()),
             }],
         },
         params,
@@ -257,7 +265,8 @@ fn run_through(stage_names: &[&str], replies: &[(&str, Reply)]) -> (Run, MemoryS
         &mut harness,
         &clock,
         &mut store,
-        &mut |stage| {
+        &mut Project::files_only(&mut NoFiles),
+        &mut |stage, _| {
             reported.push(format!("{}:{}", stage.name, stage.status.as_str()));
         },
     )
@@ -349,7 +358,8 @@ fn each_session_gets_its_stage_agent_and_full_prompt() {
         &mut harness,
         &clock,
         &mut store,
-        &mut |_| {},
+        &mut Project::files_only(&mut NoFiles),
+        &mut |_, _| {},
     )
     .unwrap();
     assert_eq!(harness.sessions.len(), 2);
@@ -562,21 +572,299 @@ fn a_goal_over_its_limit_is_a_usage_error() {
     );
 }
 
+/// A workflow whose `goal` has a default, with the params given declared, and one stage whose prompt is `prompt`
+/// parsed for references.
+fn declaring(params: &[(&str, Param)], prompt: &str) -> Workflow {
+    let mut workflow = workflow(&["a"]);
+    for (name, param) in params {
+        workflow.params.insert(name.to_string(), param.clone());
+    }
+    workflow.stages[0].prompt = Some(prompt.to_string());
+    workflow.stages[0].template = Some(parse(prompt));
+    workflow
+}
+
+fn optional() -> Param {
+    Param::default()
+}
+
+fn required() -> Param {
+    Param {
+        required: Some(true),
+        ..Param::default()
+    }
+}
+
+fn with_default(text: &str) -> Param {
+    Param {
+        default: Some(text.to_string()),
+        ..Param::default()
+    }
+}
+
+fn given(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+    pairs
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect()
+}
+
+/// The text a stage is given after the shared preamble: the authored prompt as rendered.
+fn authored(prepared: &Prepared) -> String {
+    authored_of(prepared, 0)
+}
+
 #[test]
-fn a_param_over_its_cap_is_a_usage_error() {
-    let mut params = BTreeMap::new();
-    params.insert("notes".to_string(), "n".repeat(MAX_PARAM_BYTES));
-    assert!(prepare(workflow(&["a"]), None, &params).is_ok());
-    params.insert("notes".to_string(), "n".repeat(MAX_PARAM_BYTES + 1));
-    let error = prepare(workflow(&["a"]), None, &params).unwrap_err();
+fn prepare_resolves_the_params_of_a_declaring_workflow() {
+    let workflow = declaring(
+        &[
+            ("topic", with_default("the README")),
+            ("notes", optional()),
+            ("pr_url", required()),
+        ],
+        "Review {run.topic} for {run.goal}: {run.notes}|{run.pr_url}.",
+    );
+    let prepared = prepare(
+        workflow.clone(),
+        Some("Ship it."),
+        &given(&[("pr_url", "http://x/1"), ("notes", "n")]),
+    )
+    .unwrap();
+    assert_eq!(
+        authored(&prepared),
+        "Review the README for Ship it.: n|http://x/1."
+    );
+    assert_eq!(
+        prepared.params,
+        given(&[
+            ("goal", "Ship it."),
+            ("topic", "the README"),
+            ("notes", "n"),
+            ("pr_url", "http://x/1"),
+        ])
+    );
+    // A value that is given beats the default, and a param with no value renders as nothing.
+    let prepared = prepare(
+        workflow,
+        None,
+        &given(&[("topic", "CHANGELOG"), ("pr_url", "u")]),
+    )
+    .unwrap();
+    assert_eq!(
+        authored(&prepared),
+        "Review CHANGELOG for Default goal.: |u."
+    );
+    assert!(!prepared.params.contains_key("notes"));
+}
+
+#[test]
+fn a_param_the_workflow_does_not_declare_is_refused() {
+    let declared_topic = declaring(&[("topic", optional())], "x");
+    let error = prepare(declared_topic, None, &given(&[("topc", "v")])).unwrap_err();
     assert_eq!(
         error,
-        UsageError::ParamTooLarge {
+        UsageError::UnknownParam {
+            name: "topc".to_string()
+        }
+    );
+    assert_eq!(
+        error.message(),
+        "The workflow does not declare the param `topc`."
+    );
+    // `goal` is not a param of the map.
+    let error = prepare(workflow(&["a"]), None, &given(&[("goal", "v")])).unwrap_err();
+    assert!(
+        matches!(error, UsageError::UnknownParam { .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn names_of_properties_that_other_languages_inherit_are_plain_names() {
+    let declaring_topic = declaring(&[("topic", optional())], "x");
+    // Not declared: refused as any other undeclared name.
+    let error = prepare(
+        declaring_topic.clone(),
+        None,
+        &given(&[("constructor", "v")]),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error,
+        UsageError::UnknownParam {
+            name: "constructor".to_string()
+        }
+    );
+    // Not a param name at all.
+    let error = prepare(declaring_topic, None, &given(&[("__proto__", "v")])).unwrap_err();
+    assert!(
+        matches!(error, UsageError::BadParamName { .. }),
+        "{error:?}"
+    );
+    // Declared, it is an ordinary param.
+    let declared = declaring(&[("constructor", optional())], "{run.constructor}");
+    let prepared = prepare(declared, None, &given(&[("constructor", "V")])).unwrap();
+    assert_eq!(prepared.params["constructor"], "V");
+    assert!(authored(&prepared).ends_with('V'));
+}
+
+#[test]
+fn a_required_param_with_no_value_and_no_default_is_refused() {
+    let workflow = declaring(&[("topic", required())], "x");
+    let error = prepare(workflow.clone(), None, &BTreeMap::new()).unwrap_err();
+    assert_eq!(
+        error.message(),
+        "The param `topic` is required and has no default, so the run needs a value for it."
+    );
+    // A default satisfies it, and so does the empty string.
+    let mut defaulted = workflow.clone();
+    defaulted.params.get_mut("topic").unwrap().default = Some("d".to_string());
+    assert!(prepare(defaulted, None, &BTreeMap::new()).is_ok());
+    let prepared = prepare(workflow, None, &given(&[("topic", "")])).unwrap();
+    assert_eq!(prepared.params["topic"], "");
+}
+
+#[test]
+fn a_param_limit_counts_characters_and_the_prompt_cap_counts_bytes() {
+    use workflow_core::limits::MAX_PARAM_CHARS;
+    let unused = declaring(&[("notes", optional())], "x");
+    // 65536 four-byte characters are 256 KiB, and the param limit allows them.
+    let emoji = "😀".repeat(MAX_PARAM_CHARS);
+    assert!(prepare(unused.clone(), None, &given(&[("notes", &emoji)])).is_ok());
+    let error = prepare(
+        unused.clone(),
+        None,
+        &given(&[("notes", &"n".repeat(MAX_PARAM_CHARS + 1))]),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error,
+        UsageError::ParamTooLong {
             name: "notes".to_string(),
-            bytes: MAX_PARAM_BYTES + 1
+            chars: MAX_PARAM_CHARS + 1
         }
     );
     assert!(error.message().contains("65536"), "{}", error.message());
+    // The same value in a prompt makes the prompt over its cap, and the stage is named.
+    let used = declaring(&[("notes", optional())], "{run.notes}");
+    let error = prepare(used, None, &given(&[("notes", &emoji)])).unwrap_err();
+    let UsageError::PromptTooLarge { stage, bytes } = &error else {
+        panic!("{error:?}");
+    };
+    assert_eq!(stage, "a");
+    assert!(*bytes > MAX_PROMPT_BYTES);
+}
+
+#[test]
+fn a_nul_in_any_value_or_in_a_rendered_prompt_is_refused() {
+    let workflow = declaring(&[("notes", optional())], "{run.notes}");
+    assert_eq!(
+        prepare(workflow.clone(), None, &given(&[("notes", "a\0b")])),
+        Err(UsageError::ParamHasNul {
+            name: "notes".to_string()
+        })
+    );
+    assert_eq!(
+        prepare(workflow.clone(), Some("a\0b"), &BTreeMap::new()),
+        Err(UsageError::GoalHasNul)
+    );
+    // A default that holds a NUL gets through the value checks, and the rendered prompt is refused.
+    let mut nul_default = workflow;
+    nul_default.params.get_mut("notes").unwrap().default = Some("a\0b".to_string());
+    assert_eq!(
+        prepare(nul_default, None, &BTreeMap::new()),
+        Err(UsageError::PromptHasNul {
+            stage: "a".to_string()
+        })
+    );
+}
+
+#[test]
+fn the_name_of_a_param_must_be_a_param_name() {
+    let workflow = declaring(&[("topic", optional())], "x");
+    for name in ["Topic", "1a", "a-b", "", &"a".repeat(65)] {
+        let error = prepare(workflow.clone(), None, &given(&[(name, "v")])).unwrap_err();
+        assert!(matches!(error, UsageError::BadParamName { .. }), "{name}");
+    }
+}
+
+#[test]
+fn the_inputs_are_refused_in_the_order_of_the_contract() {
+    let workflow = declaring(
+        &[("need", required()), ("notes", optional())],
+        "{run.notes}",
+    );
+    // The goal first.
+    assert_eq!(
+        prepare(workflow.clone(), Some("a\0"), &given(&[("zzz", "v")])),
+        Err(UsageError::GoalHasNul)
+    );
+    // Each value on its own, before the declaration.
+    let long = "n".repeat(65_537);
+    let error = prepare(
+        workflow.clone(),
+        None,
+        &given(&[("zzz", "v"), ("notes", &long)]),
+    );
+    assert!(
+        matches!(error, Err(UsageError::ParamTooLong { .. })),
+        "{error:?}"
+    );
+    // An undeclared param before a missing required one.
+    let error = prepare(workflow.clone(), None, &given(&[("zzz", "v")]));
+    assert!(
+        matches!(error, Err(UsageError::UnknownParam { .. })),
+        "{error:?}"
+    );
+    // The declaration before the rendered prompt.
+    let error = prepare(workflow.clone(), None, &given(&[("notes", "😀")]));
+    assert!(
+        matches!(error, Err(UsageError::MissingParam { .. })),
+        "{error:?}"
+    );
+    // Then the prompt.
+    let error = prepare(
+        workflow,
+        None,
+        &given(&[("need", "x"), ("notes", &"😀".repeat(30_000))]),
+    );
+    assert!(
+        matches!(error, Err(UsageError::PromptTooLarge { .. })),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_secret_looking_param_name_is_not_in_the_message() {
+    let secret = "abcdefghijkl1mnop";
+    let workflow = declaring(&[(secret, required())], "x");
+    let unknown = prepare(workflow.clone(), None, &given(&[("ghp_abcdef", "v")])).unwrap_err();
+    assert!(!unknown.message().contains("ghp_"), "{}", unknown.message());
+    assert!(unknown.message().contains("(not shown)"));
+    let missing = prepare(workflow, None, &BTreeMap::new()).unwrap_err();
+    assert!(!missing.message().contains(secret), "{}", missing.message());
+    assert!(missing.message().contains("(not shown)"));
+    // No message holds a value.
+    let error = prepare(
+        declaring(&[("t", optional())], "x"),
+        None,
+        &given(&[("t", &format!("secret\0{}", "z".repeat(10)))]),
+    )
+    .unwrap_err();
+    assert!(!error.message().contains("secret"), "{}", error.message());
+}
+
+#[test]
+fn values_are_not_normalized_and_literal_parts_are() {
+    let workflow = declaring(
+        &[("diff", optional())],
+        "  \r\n{run.diff}  \r\nthen\r\n{run.diff}\r\n  ",
+    );
+    let diff = "  a\r\nb  ";
+    let prepared = prepare(workflow, None, &given(&[("diff", diff)])).unwrap();
+    // The literal parts have `\n` line ends and are trimmed at the two ends of the whole text. The value is as given,
+    // with its CRs and its spaces, also at the start of the prompt.
+    assert_eq!(authored(&prepared), format!("{diff}  \nthen\n{diff}"));
 }
 
 #[test]
@@ -1212,7 +1500,8 @@ fn the_group_is_saved_while_the_session_runs_and_gone_from_the_next_write() {
         &mut harness,
         &clock,
         &mut shared,
-        &mut |_| {},
+        &mut Project::files_only(&mut NoFiles),
+        &mut |_, _| {},
     )
     .unwrap();
     assert_eq!(harness.seen_while_running, [Some(group(4242))]);
@@ -1300,7 +1589,8 @@ fn a_group_that_cannot_be_recorded_is_reported_to_the_harness_and_the_stage_is_b
         &mut harness,
         &clock,
         &mut store,
-        &mut |_| {},
+        &mut Project::files_only(&mut NoFiles),
+        &mut |_, _| {},
     )
     .unwrap();
     assert_eq!(harness.refusal.as_deref(), Some("disk full"));
@@ -1436,4 +1726,128 @@ fn a_group_that_cannot_be_checked_or_ended_is_reported_and_its_run_still_ends() 
         swept[0].result,
         SweepResult::Failed("still running".to_string())
     );
+}
+
+// --- evidence ------------------------------------------------------------------------------------------------------
+
+#[test]
+fn a_blocked_stage_is_never_written_passed_first() {
+    let clock = FakeClock(Cell::new(T0));
+    let mut store = MemoryStore::default();
+    let mut lock = MemoryLock::default();
+    let mut workflow = workflow(&["a", "b"]);
+    workflow.stages[0].outputs = vec![("note".to_string(), "X.md".to_string())];
+    let prepared = prepare(workflow, Some("Ship it."), &BTreeMap::new()).unwrap();
+    let started = start(
+        &prepared,
+        "fake",
+        me(),
+        &mut store,
+        &mut lock,
+        &clock,
+        &mut NoGroups,
+    )
+    .unwrap();
+    let mut run = started.run;
+    let mut harness = FakeHarness {
+        clock: &clock,
+        replies: BTreeMap::from([("a".to_string(), reply(SUCCESS))]),
+        sessions: Vec::new(),
+    };
+    let mut details = Vec::new();
+    execute(
+        &mut run,
+        &prepared,
+        &mut harness,
+        &clock,
+        &mut store,
+        &mut Project::files_only(&mut NoFiles),
+        &mut |stage, detail| details.push((stage.name.clone(), detail.map(str::to_string))),
+    )
+    .unwrap();
+    // Every state that was written, in order: the stage is never `passed` in one of them.
+    for text in &store.writes {
+        let written = Run::from_text(text).unwrap();
+        assert_ne!(written.stages[0].status, StageStatus::Passed, "{text}");
+    }
+    assert_eq!(
+        statuses(&run),
+        [
+            StageStatus::Blocked(Reason::OutputMissing),
+            StageStatus::Pending
+        ]
+    );
+    assert_eq!(
+        details,
+        [("a".to_string(), Some("X.md: not there".to_string()))]
+    );
+    // The detail is for a person and is not in the state.
+    assert!(!store.writes.iter().any(|text| text.contains("X.md")));
+    assert_eq!(run.status, RunStatus::Halted);
+}
+
+#[test]
+fn the_new_reasons_round_trip_through_the_state_document() {
+    for reason in [
+        Reason::OutputMissing,
+        Reason::OutputUnchanged,
+        Reason::CheckFailed,
+    ] {
+        let mut store = MemoryStore::default();
+        let mut run = prepared_run(&mut store);
+        run.halt(0, reason, T0);
+        let read = Run::from_text(&run.to_text()).expect("a state that reads back");
+        assert_eq!(read.stages[0].status, StageStatus::Blocked(reason));
+        assert!(run.to_text().contains(reason.as_str()));
+    }
+}
+
+fn prepared_run(store: &mut MemoryStore) -> Run {
+    let clock = FakeClock(Cell::new(T0));
+    start(
+        &prepared(&["a"]),
+        "fake",
+        me(),
+        store,
+        &mut MemoryLock::default(),
+        &clock,
+        &mut NoGroups,
+    )
+    .unwrap()
+    .run
+}
+
+#[test]
+fn a_reference_to_an_output_renders_as_the_declared_path() {
+    let mut workflow = declaring(&[], "Read {a.note} then {b.note}.");
+    workflow.stages[0].outputs = vec![("note".to_string(), "docs/NOTE.md".to_string())];
+    let mut second = stage("b", "k-developer");
+    second.outputs = vec![("note".to_string(), "OTHER.md".to_string())];
+    second.prompt = Some("Read {a.note} then {b.note}.".to_string());
+    second.template = Some(parse("Read {a.note} then {b.note}."));
+    workflow.stages.push(second);
+    let prepared = prepare(workflow, None, &BTreeMap::new()).unwrap();
+    // The loader refuses a reference to a stage that runs later, so rendering does not look at the order.
+    assert_eq!(
+        authored_of(&prepared, 0),
+        "Read docs/NOTE.md then OTHER.md."
+    );
+    assert_eq!(
+        authored_of(&prepared, 1),
+        "Read docs/NOTE.md then OTHER.md."
+    );
+}
+
+fn authored_of(prepared: &Prepared, index: usize) -> String {
+    // After the line about paths, and the line about files a stage must write when it has one, comes a blank line.
+    let marker = "All file paths are relative to the project root.\n";
+    let prompt = &prepared.prompts[index];
+    let after = prompt.find(marker).unwrap() + marker.len();
+    let from = if prompt[after..].starts_with('\n') {
+        after + 1
+    } else {
+        after + prompt[after..].find("\n\n").unwrap() + 2
+    };
+    let ending = format!("\n\n{RESULT_ENDING}");
+    prompt[from..].strip_suffix(&ending).unwrap().to_string()
 }

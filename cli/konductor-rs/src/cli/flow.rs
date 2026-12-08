@@ -28,9 +28,9 @@
 // Interrupts: on Kiro CLI and on Claude Code, SIGINT, SIGTERM and SIGHUP end the running session's process group
 // through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any halted run.
 //
-// Trust: a project workflow, and any workflow in a repository that has tool configuration files, runs only after
-// the user confirmed its trust hash. The hash is made from the bytes the loader parsed (`workflow_core::trust`). The
-// record is `~/.konductor/trust.json`.
+// Trust: a project workflow, any workflow with a `run` check, and any workflow in a repository that has tool
+// configuration files, runs only after the user confirmed its trust hash. The hash is made from the bytes the loader
+// parsed (`workflow_core::trust`). The record is `~/.konductor/trust.json`.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -42,12 +42,13 @@ use std::sync::Arc;
 
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
-    config_folders, find_program, record_root, resolve_harness, scan_repo_config, ClaudeHarness,
-    FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found, HarnessChoice,
-    InstalledFiles, KiroHarness, Library, Located, Lookup, Scope, Script, ShippedName,
-    SimulatedClock, Skip, Skipped, StdTerminal, SystemLauncher, FAKE_SCRIPT_ENV,
-    NO_TIMEOUT_WARNING,
+    check_ports, config_folders, find_program, record_root, resolve_harness, scan_repo_config,
+    ClaudeHarness, FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found,
+    HarnessChoice, InstalledFiles, KiroHarness, Library, Located, Lookup, ProjectDir, Scope,
+    Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, SystemLauncher,
+    FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
 };
+use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
 use workflow_core::json::Json;
 use workflow_core::ports::{
@@ -117,6 +118,8 @@ struct Context<'a> {
 /// The inputs of `flow run` besides the name.
 struct RunArgs {
     goal: Option<String>,
+    /// The `--param` arguments as typed, each `name=value`.
+    params: Vec<String>,
     /// `--harness`. Without it the install index picks the runner harness.
     harness: Option<String>,
     fake_script: Option<PathBuf>,
@@ -168,6 +171,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
         FlowAction::Run {
             name,
             goal,
+            param,
             harness,
             fake_script,
             trust,
@@ -186,6 +190,7 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
             };
             let args = RunArgs {
                 goal,
+                params: param,
                 harness,
                 fake_script,
                 fake_script_env: std::env::var_os(FAKE_SCRIPT_ENV),
@@ -538,6 +543,35 @@ fn run(
     code
 }
 
+/// The `--param name=value` arguments as a map. A message never holds a value, because a value may be a secret, and an
+/// argument with no `=` is not echoed either, for the same reason. Which names the workflow declares and how long a
+/// value may be are `prepare`'s questions. A syntax error here is reported before the goal check, which `prepare` makes,
+/// so only the message differs from the contract's order, where the goal comes first.
+fn parse_params(arguments: &[String]) -> Result<BTreeMap<String, String>, String> {
+    let mut params = BTreeMap::new();
+    for argument in arguments {
+        let Some((name, value)) = argument.split_once('=') else {
+            return Err("`--param` needs `name=value`.".to_string());
+        };
+        if name == "goal" {
+            return Err("The goal is given with `--goal`, not `--param`.".to_string());
+        }
+        if !workflow_core::rules::is_param_name(name) {
+            return Err(format!(
+                "{} is not a param name.",
+                workflow_core::report::quote(name)
+            ));
+        }
+        if params.insert(name.to_string(), value.to_string()).is_some() {
+            return Err(format!(
+                "The param {} is given more than once.",
+                workflow_core::report::quote(name)
+            ));
+        }
+    }
+    Ok(params)
+}
+
 /// Runs `flow run`. The checks that can refuse the run come first, and nothing is written until they pass: the name,
 /// the harness, the workflow, the goal and the prompts, the fake script, and then trust. The run uses the workflow that
 /// was checked and hashed here, so a file edited after the confirmation does not run.
@@ -572,8 +606,11 @@ fn run_workflow(
         print_show(&checked, found.scope, &skipped, context.json, out, err);
         return EXIT_WORKFLOW_ERRORS;
     };
-    // Slice 1 has no params other than `goal`.
-    let prepared = match prepare(workflow, args.goal.as_deref(), &BTreeMap::new()) {
+    let params = match parse_params(&args.params) {
+        Ok(params) => params,
+        Err(message) => return usage_error(&message, context, out, err),
+    };
+    let prepared = match prepare(workflow, args.goal.as_deref(), &params) {
         Ok(prepared) => prepared,
         Err(error) => return usage_error(&error.message(), context, out, err),
     };
@@ -663,7 +700,9 @@ fn run_workflow(
     // From here on a Ctrl-C, SIGTERM or SIGHUP does not end this process by itself on a real harness: it ends the session's
     // group through the launcher and halts the run. The fake harness starts no process, so it keeps the default.
     let interrupt = Arc::new(AtomicBool::new(false));
-    if matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Claude) {
+    // A `run` check starts a program on any harness, so it needs the handler too.
+    let has_run_check = prepared.workflow.has_run_check();
+    if has_run_check || matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Claude) {
         if let Err(error) = flow_interrupt::watch(&interrupt) {
             let message =
                 format!("Interrupts cannot be handled, so the run was not started: {error}");
@@ -671,8 +710,11 @@ fn run_workflow(
         }
     }
     let mut launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
-    // Without `timeout` the stage limit lasts only while this process does. One line says so before the first session.
-    if matches!(choice, HarnessChoice::KiroCli) && !launcher.guards_limit() {
+    // The harness holds a mutable borrow of the launcher above, so the checks get one of their own.
+    let mut check_launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
+    // Without `timeout` the stage limit lasts only while this process does. One line says so before the first session,
+    // and before the first check.
+    if (matches!(choice, HarnessChoice::KiroCli) || has_run_check) && !launcher.guards_limit() {
         let _ = writeln!(err, "warning: {NO_TIMEOUT_WARNING}");
     }
     let started = match start(
@@ -763,10 +805,21 @@ fn run_workflow(
     };
     let mut harness = GuardedHarness::new(&mut *inner, &unchanged);
     let json = context.json;
-    let mut report = |stage: &StageState| {
+    let prefix = output::error_prefix(context.color, "konductor flow:");
+    let mut report = |stage: &StageState, detail: Option<&str>| {
         if !json {
             let _ = writeln!(out, "{}", stage_line(stage));
         }
+        // What blocked the stage, for a person. It is not part of the run state.
+        if let Some(detail) = detail {
+            let _ = writeln!(err, "{prefix} {}", blocked_detail_line(&stage.name, detail));
+        }
+    };
+    let mut files = ProjectDir::new(context.project_root);
+    let root_text = context.project_root.to_string_lossy();
+    let mut project = Project {
+        files: &mut files,
+        checks: Some(check_ports(&mut check_launcher, &unchanged, &root_text)),
     };
     let executed = execute(
         &mut run,
@@ -774,6 +827,7 @@ fn run_workflow(
         &mut harness,
         &*clock,
         &mut store,
+        &mut project,
         &mut report,
     );
     lock.release();
@@ -824,7 +878,11 @@ fn build_harness<'a>(
     console: Option<ConsoleTaps>,
 ) -> Box<dyn Harness + 'a> {
     match script {
-        Some(script) => Box::new(FakeHarness::new(script, Rc::clone(clock)).with_console(console)),
+        Some(script) => Box::new(
+            FakeHarness::new(script, Rc::clone(clock))
+                .with_console(console)
+                .with_root(project_root),
+        ),
         None => {
             let cwd = project_root.to_string_lossy();
             let prefix = output::error_prefix(color, "konductor flow:");
@@ -863,6 +921,20 @@ fn stage_line(stage: &StageState) -> String {
         }
         status => format!("stage {}: {}", stage.name, status.as_str()),
     }
+}
+
+/// `stage plan: DESIGN.md: not there`: what blocked a stage, for a person. The file name comes from the workflow, so it
+/// is made safe to print. The line is never part of the run state.
+pub(super) fn blocked_detail_line(stage: &str, detail: &str) -> String {
+    // A check's detail goes on over more lines, the last lines of its output. Each is made safe to print on its own.
+    let mut lines = detail.lines().map(workflow_core::trust::plain_long);
+    let first = lines.next().unwrap_or_default();
+    let mut text = format!("stage {stage}: {first}");
+    for line in lines {
+        text.push('\n');
+        text.push_str(&line);
+    }
+    text
 }
 
 fn print_run(run: &Run, context: &Context, out: &mut dyn Write) {
@@ -1512,7 +1584,11 @@ fn assess(
     match scan_config(context, &installed) {
         Ok(config) => Assessment {
             hash: Some(checked.trust_inputs.hash(&config)),
-            needed: needs_trust(found.scope == Scope::Project, &config),
+            needed: needs_trust(
+                found.scope == Scope::Project,
+                checked.workflow.as_ref(),
+                &config,
+            ),
             unreadable: Vec::new(),
             config,
             installed,
@@ -1777,13 +1853,24 @@ fn gate(
             Err(not_trusted(&message, hash, context, out, err))
         }
         Verdict::Unconfirmed if !ports.terminal.is_available() => {
-            let why = if assessment.config.is_empty() {
-                String::new()
-            } else {
-                " This repository has tool configuration files that a headless run loads, so every workflow in it \
-                 needs this."
-                    .to_string()
-            };
+            let mut why = String::new();
+            if subject
+                .checked
+                .workflow
+                .as_ref()
+                .is_some_and(workflow_core::Workflow::has_run_check)
+            {
+                why.push_str(
+                    " The workflow has a `run` check, which starts a program with your rights, so it needs this in \
+                     every scope.",
+                );
+            }
+            if !assessment.config.is_empty() {
+                why.push_str(
+                    " This repository has tool configuration files that a headless run loads, so every workflow in it \
+                     needs this.",
+                );
+            }
             let message = format!(
                 "The workflow `{name}` is not trusted, and there is no terminal to ask, so nothing ran.{why} Review \
                  it and the files it lists with `konductor flow trust {name}` in a terminal. To run it once without \
@@ -1988,6 +2075,71 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
     use workflow_core::ports::{Session, SessionEnd, SessionOutcome};
+
+    #[test]
+    fn the_line_that_names_what_blocked_a_stage_is_safe_to_print() {
+        assert_eq!(
+            blocked_detail_line("plan", "DESIGN.md: not there"),
+            "stage plan: DESIGN.md: not there"
+        );
+        assert_eq!(
+            blocked_detail_line("plan", "docs/a.md: a link at docs"),
+            "stage plan: docs/a.md: a link at docs"
+        );
+        // A name with an escape sequence in it cannot rewrite the terminal.
+        let line = blocked_detail_line("plan", "\u{1b}[2Jx.md: not there");
+        assert!(!line.contains('\u{1b}'), "{line:?}");
+        assert!(line.starts_with("stage plan: ?[2Jx.md"), "{line:?}");
+    }
+
+    #[test]
+    fn the_gate_asks_for_a_user_workflow_with_a_run_check_and_not_for_one_without() {
+        let scratch = Scratch::new("assess-run-check");
+        let source = workflow_adapters::FileSource::under(&scratch.0);
+        let mut checked = workflow_core::check_text("plan", VALID, &source);
+        let context = Context {
+            cwd: &scratch.0,
+            project_root: &scratch.0,
+            home: Some(&scratch.1),
+            json: false,
+            color: ColorMode::disabled(),
+            library: Library::builtin(),
+        };
+        let found = Found {
+            scope: Scope::User,
+            text: VALID.to_string(),
+            source: source.clone(),
+        };
+        let catalog = agent_catalog(&context);
+        assert!(!assess(&context, &checked, &found, &catalog).needed);
+        checked
+            .workflow
+            .as_mut()
+            .expect("a valid workflow")
+            .intent
+            .accept
+            .push(workflow_core::model::Check {
+                id: "tests-pass".to_string(),
+                kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
+            });
+        assert!(assess(&context, &checked, &found, &catalog).needed);
+    }
+
+    #[test]
+    fn a_failed_check_shows_its_output_lines_under_the_first_and_each_is_safe_to_print() {
+        let line = blocked_detail_line(
+            "build",
+            "check tests-pass: exit 2\n  compiling\n  \u{1b}[2Jrewritten",
+        );
+        assert_eq!(
+            line.lines().collect::<Vec<_>>(),
+            [
+                "stage build: check tests-pass: exit 2",
+                "  compiling",
+                "  ?[2Jrewritten",
+            ]
+        );
+    }
 
     #[test]
     fn a_swept_group_names_its_deadline_only_when_the_record_has_one() {
@@ -2969,6 +3121,7 @@ mod tests {
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
             goal: Some("Do it.".into()),
+            params: Vec::new(),
             harness: Some("fake".into()),
             fake_script: Some(script),
             fake_script_env: None,
@@ -3257,6 +3410,7 @@ mod tests {
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
             goal: Some("Do it.".into()),
+            params: Vec::new(),
             harness: Some(harness.into()),
             fake_script: Some(script),
             fake_script_env: None,
@@ -5198,6 +5352,7 @@ mod tests {
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
             goal: Some("Do it.".into()),
+            params: Vec::new(),
             harness: Some("fake".into()),
             fake_script: Some(script),
             fake_script_env: None,
@@ -5259,6 +5414,7 @@ mod tests {
         fs::write(&script, PASSING).unwrap();
         let args = RunArgs {
             goal: Some("Do it.".into()),
+            params: Vec::new(),
             harness: Some("fake".into()),
             fake_script: Some(script),
             fake_script_env: None,

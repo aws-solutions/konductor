@@ -1,0 +1,11 @@
+format: konductor/1
+name: run-argument-may-have-dotdot
+version: 0.1.0
+intent:
+  outcome: Check it
+  accept:
+    - id: tests
+      run: [make, ../x]
+stages:
+  - name: write
+    agent: k-developer

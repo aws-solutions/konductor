@@ -17,6 +17,7 @@ pub mod kiro_harness;
 pub mod launcher;
 pub mod lookup;
 pub mod process;
+pub mod project_files;
 pub mod repo_config;
 pub mod run_events;
 pub mod run_lock;
@@ -29,16 +30,20 @@ pub use agent_catalog::{kiro_engine, FileAgentCatalog, KiroAgent, KiroEngine};
 pub use claude_harness::{
     claude_args, is_rule_name, read_reply, tool_rules, ClaudeHarness, Reply, ToolRules,
 };
-pub use clock::{SimulatedClock, SystemClock};
-pub use fake_harness::{FakeHarness, Script};
+pub use clock::{MonotonicClock, SimulatedClock, SystemClock};
+pub use fake_harness::{FakeHarness, FileWrite, Script};
 pub use file_source::{FileSource, Skip};
 pub use harness_choice::{
     choose_harness, resolve_harness, HarnessChoice, HarnessRefusal, InstalledRunners,
     FAKE_SCRIPT_ENV,
 };
 pub use kiro_harness::{kiro_args, KiroHarness};
-pub use launcher::{find_program, SystemLauncher, TimeoutFlavor, NO_TIMEOUT_WARNING};
+pub use launcher::{
+    check_ports, find_check_program, find_program, SystemLauncher, TimeoutFlavor,
+    NO_TIMEOUT_WARNING,
+};
 pub use lookup::{Found, Located, Lookup, Scope, ShippedName, Skipped};
+pub use project_files::ProjectDir;
 pub use repo_config::{config_folders, record_root, scan as scan_repo_config, InstalledFiles};
 pub use run_events::{EventSink, NoEvents};
 pub use run_lock::FileRunLock;

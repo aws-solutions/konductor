@@ -187,6 +187,7 @@ fn launch_of<'a>(program: &'a str, args: &'a [String]) -> Launch<'a> {
         time_limit_ms: 60_000,
         keep_output_bytes: 1024,
         keep_head_bytes: 0,
+        merge_errors: false,
     }
 }
 

@@ -10,7 +10,6 @@ import {
   HELLO_HASH,
   HELLO_SESSION,
   HELLO_VIEW,
-  helloRun,
 } from '../test-support/fixtures';
 import { freshMemory, memoryStorage } from '../test-support/memory-storage';
 import { SaveConflict, SaveLost, SaveRefused } from '../designer/core';
@@ -26,8 +25,6 @@ function fakeApi(overrides: Partial<WorkflowApi> = {}): WorkflowApi {
     checkWorkflow: vi
       .fn()
       .mockResolvedValue({ view: HELLO_VIEW, diagnostics: [] }),
-    startRun: vi.fn().mockResolvedValue('20261024-0412-a7b3c'),
-    getRun: vi.fn().mockResolvedValue(helloRun(0)),
     ...overrides,
   };
 }
@@ -50,27 +47,10 @@ describe('loadWorkflow', () => {
           check: expect.any(Function),
           reload: expect.any(Function),
         },
-        runs: { start: expect.any(Function) },
         retarget: expect.any(Function),
       },
       remember: expect.any(Function),
     });
-  });
-
-  it('ties the run calls to the session token', async () => {
-    const api = fakeApi();
-    const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
-
-    const { signal } = new AbortController();
-    await result.workflow.runs.start('Ship it', signal);
-
-    expect(api.startRun).toHaveBeenCalledWith(
-      'token-1',
-      'Ship it',
-      signal,
-      'hello',
-    );
   });
 
   it('ties the edit calls to the session token', async () => {
@@ -110,21 +90,11 @@ describe('loadWorkflow', () => {
     if (!retargeted?.ok) throw new Error('The retarget failed.');
 
     await retargeted.workflow.edits.save('text', HELLO_HASH);
-    await retargeted.workflow.runs.start(
-      'Ship it',
-      new AbortController().signal,
-    );
 
     expect(api.saveWorkflow).toHaveBeenLastCalledWith(
       'token-1',
       'text',
       HELLO_HASH,
-      'review-copy',
-    );
-    expect(api.startRun).toHaveBeenLastCalledWith(
-      'token-1',
-      'Ship it',
-      expect.any(AbortSignal),
       'review-copy',
     );
   });
@@ -309,94 +279,6 @@ describe('loadWorkflow', () => {
     const refused = result.workflow.edits.save('text', HELLO_HASH);
 
     await expect(refused).rejects.toBe(failure);
-  });
-
-  describe('the run calls', () => {
-    const { signal } = new AbortController();
-    const portFor = async (api: WorkflowApi) => {
-      const result = await loadWorkflow(api, 'code-1', freshMemory());
-      if (!result.ok) throw new Error('The load failed.');
-      return result.workflow.runs;
-    };
-
-    it('name the active run when the server answers 409 already_running with its id', async () => {
-      const busy = new ApiError(
-        'A run is already active.',
-        409,
-        'already_running',
-        '20261024-0412-a7b3c',
-      );
-      const runs = await portFor(
-        fakeApi({ startRun: vi.fn().mockRejectedValue(busy) }),
-      );
-
-      await expect(runs.start('g', signal)).rejects.toMatchObject({
-        name: 'RunAlreadyActive',
-        runId: '20261024-0412-a7b3c',
-        message: 'A run is already active.',
-      });
-    });
-
-    it.each([
-      [
-        'a 409 with another code',
-        new ApiError('Busy.', 409, 'harness_unavailable', 'r1'),
-      ],
-      ['a 409 with no run id', new ApiError('Busy.', 409, 'already_running')],
-      ['a 500', new ApiError('Broken.', 500)],
-    ])('leave %s as the error it is', async (_, error) => {
-      const runs = await portFor(
-        fakeApi({ startRun: vi.fn().mockRejectedValue(error) }),
-      );
-
-      await expect(runs.start('g', signal)).rejects.toBe(error);
-    });
-
-    it('tell that the workflow must be trusted, with the fix of the server', async () => {
-      const fix =
-        'Run `konductor flow trust hello` in a terminal, then try again.';
-      const error = new ApiError(
-        `Not trusted. ${fix}`,
-        409,
-        'trust_required',
-        undefined,
-        [],
-        undefined,
-        fix,
-      );
-      const runs = await portFor(
-        fakeApi({ startRun: vi.fn().mockRejectedValue(error) }),
-      );
-
-      await expect(runs.start('g', signal)).rejects.toMatchObject({
-        name: 'RunNeedsTrust',
-        message: error.message,
-        fix,
-      });
-    });
-
-    it('leave a trust_required with no fix as the error it is', async () => {
-      const error = new ApiError('Not trusted.', 409, 'trust_required');
-      const runs = await portFor(
-        fakeApi({ startRun: vi.fn().mockRejectedValue(error) }),
-      );
-
-      await expect(runs.start('g', signal)).rejects.toBe(error);
-    });
-
-    it.each([
-      ['no answer', new ApiError('No answer.', 0)],
-      ['an accepted run in an unreadable reply', new ApiError('Odd.', 202)],
-    ])('tell that the run may have started after %s', async (_, error) => {
-      const runs = await portFor(
-        fakeApi({ startRun: vi.fn().mockRejectedValue(error) }),
-      );
-
-      await expect(runs.start('g', signal)).rejects.toMatchObject({
-        name: 'RunStartUnsure',
-        message: error.message,
-      });
-    });
   });
 
   it('fails without calling the API when there is no launch code', async () => {
@@ -676,7 +558,6 @@ describe('withDocument', () => {
     expect(swapped.workflow.document).toBe(document);
     expect(swapped.workflow.harness).toBe(result.workflow.harness);
     expect(swapped.workflow.edits).not.toBe(result.workflow.edits);
-    expect(swapped.workflow.runs).not.toBe(result.workflow.runs);
     expect(swapped.remember).toBe(result.remember);
   });
 
@@ -1211,39 +1092,31 @@ describe('a 401 on a call after the load', () => {
       .mockRejectedValue(
         new ApiError('The session token is missing or wrong.', 401),
       );
-  const { signal } = new AbortController();
 
-  async function runsOf(api: WorkflowApi, memory = memoryWith(STORED).memory) {
+  async function editsOf(api: WorkflowApi, memory = memoryWith(STORED).memory) {
     const result = await loadWorkflow(api, undefined, memory);
     if (!result.ok) throw new Error('The load failed.');
-    return { runs: result.workflow.runs, memory };
+    return { edits: result.workflow.edits, memory };
   }
 
-  it('on a run start forgets the session and says the server lost it', async () => {
-    const { runs, memory } = await runsOf(fakeApi({ startRun: lost() }));
-
-    await expect(runs.start('g', signal)).rejects.toThrow(
-      /server no longer knows this session.*Start `flow view` again/s,
-    );
-    expect(memory.recall()).toBeUndefined();
-  });
-
   it('keeps the session on a failure that is not a 401', async () => {
-    const { runs, memory } = await runsOf(
+    const { edits, memory } = await editsOf(
       fakeApi({
-        startRun: vi.fn().mockRejectedValue(new ApiError('Not reached.', 0)),
+        checkWorkflow: vi
+          .fn()
+          .mockRejectedValue(new ApiError('Not reached.', 0)),
       }),
     );
 
-    await expect(runs.start('g', signal)).rejects.toThrow('Not reached.');
+    await expect(edits.check('text')).rejects.toThrow('Not reached.');
     expect(memory.recall()).toEqual(STORED);
   });
 
   it('does not forget a newer session', async () => {
-    const { runs, memory } = await runsOf(fakeApi({ startRun: lost() }));
+    const { edits, memory } = await editsOf(fakeApi({ checkWorkflow: lost() }));
     memory.remember({ token: 'newer-token', harness: 'kiro-cli' });
 
-    await expect(runs.start('g', signal)).rejects.toThrow();
+    await expect(edits.check('text')).rejects.toThrow();
     expect(memory.recall()?.token).toBe('newer-token');
   });
 });

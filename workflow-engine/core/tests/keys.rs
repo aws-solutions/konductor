@@ -28,6 +28,10 @@ const SPEC_KEYS: &[(&str, &str)] = &[
     ("params.goal.description", "1"),
     ("params.goal.default", "1"),
     ("params.<name>", "2"),
+    ("params.<name>.type", "2"),
+    ("params.<name>.description", "2"),
+    ("params.<name>.default", "2"),
+    ("params.<name>.required", "2"),
     ("stages", "1"),
     ("stages[].name", "1"),
     ("stages[].agent", "1"),
@@ -35,6 +39,7 @@ const SPEC_KEYS: &[(&str, &str)] = &[
     ("stages[].prompt_file", "1"),
     ("stages[].outcome", "1"),
     ("stages[].outputs", "2"),
+    ("stages[].outputs.<name>", "2"),
     ("stages[].done_when", "3a"),
     ("intent.writes", "3b"),
     ("stages[].run", "3b"),
@@ -132,6 +137,12 @@ fn split(path: &str) -> (String, String) {
     if path == "params.<name>" {
         return ("params.".into(), "some_param".into());
     }
+    if path == "stages[].outputs.<name>" {
+        return ("stages[].outputs.".into(), "some-output".into());
+    }
+    if let Some(field) = path.strip_prefix("params.<name>.") {
+        return ("params.<name>.".into(), field.into());
+    }
     match path.rfind(['.', ']']) {
         Some(at) if path.as_bytes()[at] == b'.' => {
             (path[..=at].to_string(), path[at + 1..].to_string())
@@ -176,6 +187,16 @@ fn with_key(path: &str) -> String {
     match path {
         "params.goal" => format!("{VALID}params:\n  goal: {{}}\n"),
         "params.<name>" => format!("{VALID}params:\n  diff_input:\n    description: x\n"),
+        "params.<name>.type" => format!("{VALID}params:\n  diff_input:\n    type: string\n"),
+        "params.<name>.description" => {
+            format!("{VALID}params:\n  diff_input:\n    description: x\n")
+        }
+        "params.<name>.default" => format!("{VALID}params:\n  diff_input:\n    default: x\n"),
+        "params.<name>.required" => format!("{VALID}params:\n  diff_input:\n    required: true\n"),
+        "stages[].outputs" | "stages[].outputs.<name>" => edit(
+            "    agent: k-architect",
+            "    agent: k-architect\n    outputs:\n      design: DESIGN.md",
+        ),
         "intent.accept[].run" => edit(
             "  outcome: Do it.",
             "  outcome: Do it.\n  accept:\n    - id: a\n      run: [make, test]",
@@ -263,7 +284,7 @@ fn a_key_of_this_slice_is_never_reported_as_not_supported() {
 fn a_later_key_is_not_read_into_so_nothing_inside_it_is_reported() {
     let text = VALID.replacen(
         "    agent: k-architect",
-        "    agent: k-architect\n    outputs:\n      Bad-Name: [not, a, path]\n      other: {a: 1}",
+        "    agent: k-architect\n    on_fail:\n      Bad-Name: [not, a, path]\n      other: {a: 1}",
         1,
     );
     assert_eq!(codes(&check(&text)), ["NOT_SUPPORTED_BY_THIS_BUILD"]);
@@ -271,8 +292,11 @@ fn a_later_key_is_not_read_into_so_nothing_inside_it_is_reported() {
 
 #[test]
 fn the_slice_of_the_diagnostic_matches_the_reserved_keys_table_of_the_spec() {
-    // A key of slice 1 is read by every build, so it has no such diagnostic.
-    for (path, tag) in SPEC_KEYS.iter().filter(|(_, tag)| *tag != "1") {
+    // A key that this build reads has no such diagnostic.
+    for (path, tag) in SPEC_KEYS
+        .iter()
+        .filter(|(_, tag)| !matches!(*tag, "1" | "2" | "3a"))
+    {
         let checked = check(&with_key(path));
         let slice = checked
             .diagnostics
@@ -331,9 +355,9 @@ fn a_key_written_as_a_table_path_is_an_unknown_key() {
 }
 
 #[test]
-fn a_param_with_a_dot_in_its_name_is_still_a_param_of_a_later_slice() {
+fn a_param_with_a_dot_in_its_name_is_a_param_with_a_bad_name() {
     let checked = check(&format!("{VALID}params:\n  goal.type: x\n"));
-    assert_eq!(codes(&checked), ["NOT_SUPPORTED_BY_THIS_BUILD"]);
+    assert_eq!(codes(&checked), ["INVALID_NAME"]);
 }
 
 #[test]
@@ -346,5 +370,105 @@ fn status_refuses_a_name_that_holds_part_of_a_path() {
                 "{prefix}{name}"
             );
         }
+    }
+}
+
+// --- A key that is read has an effect --------------------------------------------------------------------------------
+
+/// The keys that cannot make the resolved workflow differ on their own, and why. A container is covered by the keys
+/// inside it, `format` has one valid value, and `name` must equal the file name that is its default.
+const NO_EFFECT_ON_ITS_OWN: &[&str] = &[
+    "format",
+    "name",
+    "intent",
+    "params",
+    "params.goal",
+    "stages",
+];
+
+/// The base workflow with a `run` check that no stage names, which a `done_when` needs to name.
+fn with_checks_only() -> String {
+    VALID.replacen(
+        "  outcome: Do it.",
+        "  outcome: Do it.\n  accept:\n    - id: a\n      run: [make]",
+        1,
+    )
+}
+
+/// The base workflow with the key at `path` set to a valid value that differs from the default.
+fn with_effective_key(path: &str) -> String {
+    let edit = |from: &str, to: &str| VALID.replacen(from, to, 1);
+    let stage = |lines: &str| {
+        edit(
+            "    agent: k-architect",
+            &format!("    agent: k-architect\n{lines}"),
+        )
+    };
+    match path {
+        "version" => edit("version: 0.1.0", "version: 0.2.0"),
+        "intent.outcome" => edit("outcome: Do it.", "outcome: Do something else."),
+        "intent.accept" | "intent.accept[].id" | "intent.accept[].file" => edit(
+            "  outcome: Do it.",
+            "  outcome: Do it.\n  accept:\n    - id: a\n      file: A.md",
+        ),
+        "intent.accept[].run" => edit(
+            "  outcome: Do it.",
+            "  outcome: Do it.\n  accept:\n    - id: a\n      run: [make, test]",
+        ),
+        "stages[].done_when" => with_checks_only().replacen(
+            "    agent: k-architect",
+            "    agent: k-architect\n    done_when: [a]",
+            1,
+        ),
+        "params.goal.description" => {
+            format!("{VALID}params:\n  goal:\n    description: What to do.\n")
+        }
+        "params.goal.default" => format!("{VALID}params:\n  goal:\n    default: Do it.\n"),
+        "params.<name>" => format!("{VALID}params:\n  topic: {{}}\n"),
+        "params.<name>.type" => format!("{VALID}params:\n  topic:\n    type: string\n"),
+        "params.<name>.description" => format!("{VALID}params:\n  topic:\n    description: x\n"),
+        "params.<name>.default" => format!("{VALID}params:\n  topic:\n    default: x\n"),
+        "params.<name>.required" => format!("{VALID}params:\n  topic:\n    required: true\n"),
+        "stages[].name" => edit("name: plan", "name: build"),
+        "stages[].agent" => edit("agent: k-architect", "agent: k-developer"),
+        "stages[].prompt" => stage("    prompt: Plan it.\n"),
+        "stages[].prompt_file" => stage("    prompt_file: plan.md\n"),
+        "stages[].outcome" => stage("    outcome: A plan.\n"),
+        "stages[].outputs" | "stages[].outputs.<name>" => {
+            stage("    outputs:\n      design: DESIGN.md\n")
+        }
+        other => panic!("{other} is honored by this build and the test has no value for it"),
+    }
+}
+
+#[test]
+fn every_key_this_build_honors_changes_the_resolved_workflow() {
+    let base = check(VALID).workflow.expect("the base workflow");
+    let source = common::MemorySource::with("plan.md", b"Plan it.\n");
+    for entry in KEY_TABLE.iter().filter(|e| e.slice <= BUILD_SLICE) {
+        if NO_EFFECT_ON_ITS_OWN.contains(&entry.path) {
+            continue;
+        }
+        let checked = common::check_with(&with_effective_key(entry.path), &source);
+        assert_eq!(
+            checked.diagnostics,
+            vec![],
+            "{}: the value is not a valid one",
+            entry.path
+        );
+        let resolved = checked.workflow.expect("a valid workflow");
+        // A key that is read and dropped leaves the workflow as the base. A key that needs another key to be valid
+        // is held against a base that has that key, so that only the key under test differs.
+        let base = match entry.path {
+            "stages[].done_when" => check(&with_checks_only())
+                .workflow
+                .expect("a base with a check"),
+            _ => base.clone(),
+        };
+        assert_ne!(
+            resolved, base,
+            "{} has no effect on the workflow",
+            entry.path
+        );
     }
 }

@@ -15,24 +15,18 @@ const row = (over: Partial<RunSummaryRow> = {}): RunSummaryRow => ({
 });
 
 describe('runTiming', () => {
-  it('takes the start time that the list of runs gives', () => {
-    expect(runTiming(RUN_ID, [row()], 999)).toEqual({
+  it('takes the start time of the row the list of runs gives', () => {
+    expect(runTiming(row(), 999)).toEqual({
       startedAt: Date.parse('2026-10-24T04:12:05Z'),
     });
   });
 
-  it('takes the time the page saw the run when the list does not have it', () => {
-    expect(
-      runTiming(RUN_ID, [row({ run_id: '20261024-0400-bbbbb' })], 999),
-    ).toEqual({ startedAt: 999 });
-  });
-
-  it('takes the time the page saw the run when the list is empty', () => {
-    expect(runTiming(RUN_ID, [], 42)).toEqual({ startedAt: 42 });
+  it('takes the time the page saw the run when the list has no row for it', () => {
+    expect(runTiming(undefined, 42)).toEqual({ startedAt: 42 });
   });
 
   it('takes the time the page saw the run when the start time cannot be read', () => {
-    expect(runTiming(RUN_ID, [row({ started_at: 'yesterday' })], 7)).toEqual({
+    expect(runTiming(row({ started_at: 'yesterday' }), 7)).toEqual({
       startedAt: 7,
     });
   });

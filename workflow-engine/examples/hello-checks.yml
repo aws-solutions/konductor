@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+format: konductor/1
+name: hello-checks
+version: 0.1.0
+intent:
+  outcome: A note about the README is written to NOTE.md, and it has some text in it.
+  accept:
+    - id: note-exists
+      file: NOTE.md
+    - id: note-has-text
+      run: [test, -s, NOTE.md]
+params:
+  goal:
+    description: What the workflow should accomplish.
+    default: Write a short note about the README.
+stages:
+  - name: note
+    agent: k-architect
+    outputs:
+      note: NOTE.md
+    done_when: [note-exists, note-has-text]
+    prompt: >-
+      Write a short note about the README to {note.note}. Do not change any other file.

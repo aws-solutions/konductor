@@ -516,6 +516,9 @@ To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` t
 WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
 ```
 
+The real-server suite needs the `flock(1)` program on the host, which the clock of the tests uses to see that the server
+has given the workspace lock back. Linux has it, and a stock macOS does not.
+
 CI runs this on each pull request that changes `workflow-canvas/`, `workflow-engine/` or `cli/`, in
 `.github/workflows/workflow-canvas-real-server.yml`: it builds the binary, runs `npm run test:stub` with the variable
 set, and then runs the end-to-end tests against the same binary with `scripts/e2e-real.sh` (see below).
@@ -525,22 +528,23 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1201 tests, 1127 pass
-and 74 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why). A test that follows a run
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1287 tests, 1228 pass
+and 59 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that run on the
+real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
+negative checks (an output that the stage does not declare, and one that is only on the prototype): they pass when
+nothing is blocked, and the others show the server judging the files and the checks. A test that follows a run
 starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
 `release()` writes to it, so the test does not depend on how fast the fake harness ends a run, and the stub ignores
-the option. The skips are 14 tests that
+the option. The skips are 15 tests that
 read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
-window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of blocked reasons that the first
-release cannot produce; 3 tests of the stub's reusable launch code; 2 tests of `getRunEvents` that read the 60 second
-keep time of console lines, which the Rust tests pin with a clock they move; 1 test that starts the stub without
-operations it serves, which the real server cannot be told to do; 14 tests of an engine
-feature that has not landed (12 need the data-between-stages keys, slice 2: declared params and outputs, and 2 need the
-check keys, slice 3a, and the slice that lands removes each skip); 35 tests of the workflow library (`GET
+window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of the stub's reusable launch code;
+2 tests of `getRunEvents` that read the 60 second keep time of console lines, which the Rust tests pin with a clock
+they move; 1 test that needs more than the stub gives (it makes a prompt over the 100 KiB cap that the stub does not
+have); 36 tests of the workflow library (`GET
 /api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 2 tests of `createWorkflow`
 (`POST /api/workflows`), one that reads the stub clock and one that starts the stub with no agent, which the real server
 cannot do. The server does not serve the three operations of the library, so `capabilities` lists the other 10 of the 13
-operations of the contract, and the server answers each of those. Without the variable all 1201 run on the stub.
+operations of the contract, and the server answers each of those. Without the variable all 1287 run on the stub.
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
 "There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
@@ -582,9 +586,8 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, except 33 cases that
-need a feature the server does not have: 8 in `functional` (one of slice 2 and seven of the library) and 25 in
-`editing` (22 of slice 2, two of slice 3a and one of the library). The script names each with its reason. It makes a
+`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, except 8 cases that
+need a feature the server does not have: 7 in `functional` and 1 in `editing`, all of the library. The script names each with its reason. It makes a
 temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
 first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
@@ -656,9 +659,8 @@ modules, the graph core and the wire types.
 
 The rest wraps the core, so the rules can be tested without a browser:
 
-- `api/`: `WorkflowApi` is the port with the calls the page makes (open a
-  session, load, save and check the workflow, start a run, read a run);
-  `createHttpApi` is its
+- `api/`: `WorkflowApi` is the port with the calls that open a session and
+  load, save and check the workflow; `createHttpApi` is its
   adapter over `fetch`. It ignores fields it does not know, refuses a reply
   that breaks the contract, and turns a failed call into an `ApiError` with a
   message fit to show.
@@ -902,11 +904,12 @@ the box's own undo takes back the keystrokes.
   **Complete** or **Needs a fix** mark of a stage shows only for a draft that a
   check has answered for, so it never says a draft is complete before it was
   checked.
-- **agent** is a list of the agents that Konductor ships, each with a line on
-  what it is for. The API does not look an agent up in this version, so the
-  list is part of the page (`designer/core/agents.ts`); a file that names an
-  agent not on the list keeps it, shown first, and keeps it on offer when
-  another agent is chosen. There is no field to type any other id yet.
+- **agent** is a list of the agents the server names (`listAgents`), each
+  with a line on what it is for. While that list loads, or when it fails, the
+  page offers the agents Konductor ships (`designer/core/agents.ts`). A file
+  that names an agent not on the list keeps it, shown first, and keeps it on
+  offer when another agent is chosen (`designer-view/field-rules.ts`). There
+  is no field to type any other id yet.
 - **outcome** is shown read-only when present. It says what the stage should produce and is edited in a later step.
 - **prompt** is a text area with the count of its characters against 32768, the
   limit that the contract and the specification table give (`MAX_PROMPT_CHARS`,
@@ -1246,10 +1249,13 @@ draws the floor of the one that is opened.
   page will not show a Stop run for a run it cannot say is going.
 - If the server answers 409 `already_running`, as it does when a run from
   another tab is going, the page follows the run named in that answer instead
-  of starting one, and the inputs typed are not used for it. The API gives no
-  call that returns a run's inputs, so the page cannot show the goal of a run
-  it did not start; a line above the floor says so, and the boxes come back
-  with the typed values or defaults once that run has ended.
+  of starting one, and the inputs typed are not used for it. A line above the
+  floor gives that run's goal once the list of past runs names it, quoting
+  only its first 200 characters, to a word boundary, when it is longer. It
+  says when the server cut the goal, and says its other params are not known,
+  since no call gives them back. If the reads give up, the read-only Goal
+  panel gives all of the goal the list holds. The boxes come back with the
+  typed values or defaults once that run has ended.
 - Resume works after a reload, though the launch code works once: the page
   resumes from the session it kept (see above). The page keeps the id of the
   latest run in the storage of the browser tab (`sessionStorage`; the id is no
@@ -1374,19 +1380,25 @@ The code follows the ports-and-adapters split of the graph:
   run as the events build it (`run-follow.ts`), how far it has got
   (`run-progress.ts`), the detail and console of a stage, the past runs, the
   sentences of the reasons of a blocked stage, the goal rules and the command
-  of a `trust_required` answer. Their ports are `RunPort` (start a run),
-  `ReadEvents` (read its events) and `Scheduler` (wait for some
-  milliseconds), so a test moves time by hand and nothing sleeps. Two tests
-  (`test-support/execution-purity.test.ts` and `run-client-purity.test.ts`)
-  fail if they import anything but their own modules, the graph core and the
-  wire types, or read a clock, randomness, the environment or the network.
-- The adapters are `createNextPorts` (`startRun`, `readEvents`, `readChecks`
-  and `listRuns`), `timerScheduler`, and `sessionRunMemory`, which keeps the id
-  of the latest run for the resume after a reload. The token is held only by
-  those calls. `createNextPorts` ends ordinary calls after 15 seconds, leaves
-  the long poll to the follower's timeout, turns a 409 `already_running` with
-  a `run_id` into `RunAlreadyActive`, and turns a 409 `trust_required` into
-  `RunNeedsTrust`.
+  of a `trust_required` answer. Their ports are `ReadEvents` (read the
+  events of a run), `ReadRunState` (read the run itself when there is no
+  event stream, or when the events stay quiet), `ReadChecks` (read the state
+  of its checks), `ReadRunHarness` (read the harness a past run used),
+  `RunMemory` (keep the latest run across a reload), `now` (the time now) and
+  `Scheduler` (wait for some milliseconds), so a test moves time by hand and
+  nothing sleeps.
+  Two tests (`test-support/execution-purity.test.ts` and
+  `run-client-purity.test.ts`) fail if they import anything but their own
+  modules, the graph core and the wire types, or read a clock, randomness,
+  the environment or the network.
+- The adapters are `createNextPorts` (`startRun`, `readEvents`,
+  `readRunState`, `readChecks`, `readRunHarness` and `listRuns`),
+  `timerScheduler`, `Date.now` (given in `App.tsx`), and `sessionRunMemory`,
+  which keeps the id of the latest run for the resume after a reload. Of
+  these, only `createNextPorts` holds the token. It ends ordinary calls
+  after 15 seconds, leaves the long poll to the follower's timeout,
+  turns a 409 `already_running` with a `run_id` into `RunAlreadyActive`, and
+  turns a 409 `trust_required` into `RunNeedsTrust`.
 - `useRunController` keeps the run in `App`, so a change of view cannot stop
   the only follower of a run, and `RunView` draws what it holds. The Design
   and Run views share `WorkflowGate` (loading, error and empty states).
@@ -1452,11 +1464,11 @@ to Canvas returns to the canvas view it was left from.
 - A run still going that the page is not already following has its own clock
   in this place, ticking every `RUN_TICK_MS`, so its elapsed time moves on
   through a stage that sends nothing for the twenty seconds a long poll can be
-  held. A run the list already has as over waits for its events before it
-  shows how far it got or how long it took: until the first answer the
-  follower holds a run of pending stages, so timing it would say a run the
-  list calls passed is still going. The clock stops for a run that cannot be
-  read at all.
+  held. A run the list already has as over waits for its events, or for the
+  read of the run when they stay quiet, before it shows how far it got or how
+  long it took: until the first answer the follower holds a run of pending
+  stages, so timing it would say a run the list calls passed is still going.
+  The clock stops for a run that cannot be read at all.
 - The console lines of a past run are gone a minute after it ended, as the
   contract says, so an older run's console says that no live output is
   available. Its stage states stay, because the server keeps a run's

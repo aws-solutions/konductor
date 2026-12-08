@@ -37,7 +37,7 @@ impl fmt::Display for Slice {
 }
 
 /// Which slice this build is. Raising it is how a slice ships.
-pub const BUILD_SLICE: Slice = Slice::whole(1);
+pub const BUILD_SLICE: Slice = Slice::step(3, 'a');
 
 const S1: Slice = Slice::whole(1);
 const S2: Slice = Slice::whole(2);
@@ -106,6 +106,10 @@ pub const KEY_TABLE: &[KeyEntry] = &[
     key("params.goal.description", S1),
     key("params.goal.default", S1),
     key("params.<name>", S2),
+    key("params.<name>.type", S2),
+    key("params.<name>.description", S2),
+    key("params.<name>.default", S2),
+    key("params.<name>.required", S2),
     key("stages", S1),
     key("stages[].name", S1),
     kind("stages[].agent", S1),
@@ -113,6 +117,7 @@ pub const KEY_TABLE: &[KeyEntry] = &[
     key("stages[].prompt_file", S1),
     key("stages[].outcome", S1),
     key("stages[].outputs", S2),
+    key("stages[].outputs.<name>", S2),
     key("stages[].done_when", S3A),
     kind("stages[].run", S3B),
     key("stages[].on_fail", Slice::whole(4)),
@@ -134,9 +139,8 @@ pub const KEY_TABLE: &[KeyEntry] = &[
 /// The string form of `intent` is not a key, so it is tagged here. It arrives with the other planned keys.
 pub const INTENT_STRING_FORM: Slice = Slice::whole(13);
 
-/// Text that looks like a template reference is rejected until slice 2 defines references and their escape, so a file
-/// that is accepted today keeps its meaning.
-pub const TEMPLATE_REFERENCE_SLICE: Slice = S2;
+/// The slice that adds param types other than `string`.
+pub const PARAM_TYPE_SLICE: Slice = Slice::whole(13);
 
 /// How a build at `build` treats a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,11 +167,14 @@ pub fn status(prefix: &str, name: &str, build: Slice) -> KeyStatus {
 /// The table entry for the key `name` under `prefix`. A name is one key of the file, so one that holds a `.`, `[`, `]`
 /// or `<` is never a table path in disguise: `intent.outcome` written at the top level is an unknown key.
 fn find(prefix: &str, name: &str) -> Option<&'static KeyEntry> {
-    if name.contains(['.', '[', ']', '<']) && prefix != "params." {
+    let is_list = prefix == "params." || prefix == "stages[].outputs.";
+    if name.contains(['.', '[', ']', '<']) && !is_list {
         return None;
     }
     let wanted = if prefix == "params." && name != "goal" {
         "params.<name>".to_string()
+    } else if prefix == "stages[].outputs." {
+        "stages[].outputs.<name>".to_string()
     } else {
         format!("{prefix}{name}")
     };

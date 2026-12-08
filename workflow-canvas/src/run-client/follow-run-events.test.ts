@@ -8,6 +8,7 @@ import {
   LONG_POLL_WAIT_S,
   MAX_FAILURES_IN_A_ROW,
   MIN_POLL_GAP_MS,
+  QUIET_ANSWERS_BEFORE_RUN_READ,
   REQUEST_LIMIT_MS,
   RETRY_FIRST_MS,
   RETRY_MAX_MS,
@@ -16,6 +17,11 @@ import {
   runEventsPath,
   type ReadEvents,
 } from './follow-run-events';
+import {
+  POLL_REQUEST_LIMIT_MS,
+  type ReadRunState,
+  type RunStateReply,
+} from './poll-run';
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -171,6 +177,7 @@ function follow(
   server: FakeServer,
   clock: FakeClock,
   from: FollowedRun = startFollowing(['draft', 'review']),
+  readRunState?: ReadRunState,
 ) {
   const controller = new AbortController();
   const seen: FollowedRun[] = [];
@@ -178,6 +185,7 @@ function follow(
   void followRunEvents({
     ports: {
       readEvents: server.readEvents,
+      readRunState,
       scheduler: clock.scheduler,
       now: clock.now,
     },
@@ -546,5 +554,298 @@ describe('followRunEvents', () => {
     });
 
     expect(server.paths[0]).toMatch(/^\/api\/runs\/a%2Fb%3Fc\/events\?/);
+  });
+});
+
+describe('followRunEvents, when the events stay quiet', () => {
+  const quiet = () => ok(page([], false, 0));
+  const STAGES = {
+    running: { draft: 'running', review: 'pending' },
+    passed: { draft: 'passed', review: 'passed' },
+    halted: { draft: 'passed', review: 'blocked' },
+  } as const;
+  const stateOf = (status: 'running' | 'passed' | 'halted'): RunStateReply => ({
+    ok: true,
+    state: {
+      status,
+      order: ['draft', 'review'],
+      stages: {
+        draft: { status: STAGES[status].draft },
+        review: { status: STAGES[status].review },
+      },
+      exitCode: { running: null, passed: 0, halted: 1 }[status],
+    },
+  });
+  const readerOf = (...replies: RunStateReply[]) => {
+    const calls: number[] = [];
+    const read: ReadRunState = () => {
+      calls.push(calls.length);
+      return Promise.resolve(replies.shift() ?? stateOf('running'));
+    };
+    return { read, calls };
+  };
+  const quietGaps = (n: number) => MIN_POLL_GAP_MS * n;
+
+  it('reads the run after three quiet answers, and ends when it has ended', async () => {
+    const server = new FakeServer([quiet(), quiet(), quiet(), quiet()]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('passed'));
+    const followed = follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(1));
+    expect(reader.calls).toHaveLength(0);
+    await clock.advance(quietGaps(2));
+
+    expect(QUIET_ANSWERS_BEFORE_RUN_READ).toBe(3);
+    expect(reader.calls).toHaveLength(1);
+    expect(server.paths).toHaveLength(4);
+    expect(afterOf(server.paths[3] ?? '').get('wait')).toBe('0');
+    expect(followed.end()?.kind).toBe('finished');
+    expect(followed.end()?.run.outcome?.status).toBe('passed');
+    expect(followed.seen.at(-1)?.outcome?.status).toBe('passed');
+  });
+
+  it('ends a run the read says halted', async () => {
+    const server = new FakeServer([quiet(), quiet(), quiet(), quiet()]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('halted'));
+    const followed = follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(3));
+
+    expect(followed.end()?.kind).toBe('finished');
+    expect(followed.end()?.run.outcome?.status).toBe('halted');
+  });
+
+  it('keeps the last events of a run that ended just before the read', async () => {
+    const server = new FakeServer([
+      quiet(),
+      quiet(),
+      quiet(),
+      ok(page([line(1, 'review', 1, 'All done.'), finishedEvent(2)], true)),
+    ]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('passed'));
+    const followed = follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(3));
+
+    const review = followed
+      .end()
+      ?.run.stages.find((stage) => stage.name === 'review');
+    expect(review?.console.map((entry) => entry.text)).toEqual(['All done.']);
+    expect(followed.end()?.run.outcome?.status).toBe('passed');
+  });
+
+  it('follows the events on while the run is still running', async () => {
+    const server = new FakeServer([
+      quiet(),
+      quiet(),
+      quiet(),
+      ok(page([finishedEvent(1)], true)),
+    ]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('running'));
+    const followed = follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(4));
+
+    expect(reader.calls).toHaveLength(1);
+    expect(server.paths).toHaveLength(4);
+    expect(afterOf(server.paths[3] ?? '').get('wait')).toBe(
+      String(LONG_POLL_WAIT_S),
+    );
+    expect(followed.end()?.kind).toBe('finished');
+  });
+
+  it('follows the events on when the read of the run fails', async () => {
+    const server = new FakeServer([
+      quiet(),
+      quiet(),
+      quiet(),
+      ok(page([finishedEvent(1)], true)),
+    ]);
+    const clock = new FakeClock();
+    const reader = readerOf({ ok: false, status: 500, message: 'Broken.' });
+    const followed = follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(4));
+
+    expect(reader.calls).toHaveLength(1);
+    expect(server.paths).toHaveLength(4);
+    expect(afterOf(server.paths[3] ?? '').get('wait')).toBe(
+      String(LONG_POLL_WAIT_S),
+    );
+    expect(followed.end()?.run.outcome?.status).toBe('passed');
+  });
+
+  it('counts the quiet answers again from zero once events arrive', async () => {
+    const server = new FakeServer([
+      quiet(),
+      quiet(),
+      ok(page([running(1, 'draft')])),
+      quiet(),
+      quiet(),
+      quiet(),
+      'hang',
+    ]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('passed'));
+    follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(3));
+    expect(server.paths).toHaveLength(5);
+    expect(reader.calls).toHaveLength(0);
+    await clock.advance(quietGaps(1));
+
+    expect(reader.calls).toHaveLength(1);
+  });
+
+  it('counts the quiet answers again from zero after a read of a running run', async () => {
+    const server = new FakeServer([
+      quiet(),
+      quiet(),
+      quiet(),
+      quiet(),
+      quiet(),
+      quiet(),
+      'hang',
+    ]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('running'), stateOf('passed'));
+    follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(2));
+    expect(reader.calls).toHaveLength(1);
+    await clock.advance(quietGaps(2));
+    expect(server.paths).toHaveLength(5);
+    expect(reader.calls).toHaveLength(1);
+    await clock.advance(quietGaps(1));
+
+    expect(reader.calls).toHaveLength(2);
+  });
+
+  it('stops at once, with no ended run, when aborted during the read', async () => {
+    const server = new FakeServer([quiet(), quiet(), quiet(), quiet()]);
+    const clock = new FakeClock();
+    let answer: (reply: RunStateReply) => void = () => {};
+    const read: ReadRunState = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    const followed = follow(server, clock, undefined, read);
+
+    await clock.advance(quietGaps(2));
+    followed.controller.abort();
+    answer(stateOf('passed'));
+    await clock.advance(0);
+
+    expect(followed.end()?.kind).toBe('aborted');
+    expect(followed.seen.some((run) => run.outcome !== undefined)).toBe(false);
+    expect(server.paths).toHaveLength(3);
+  });
+
+  it('follows the events on when the read of the run rejects', async () => {
+    const server = new FakeServer([
+      quiet(),
+      quiet(),
+      quiet(),
+      ok(page([finishedEvent(1)], true)),
+    ]);
+    const clock = new FakeClock();
+    const read: ReadRunState = () => Promise.reject(new Error('gone'));
+    const followed = follow(server, clock, undefined, read);
+
+    await clock.advance(quietGaps(4));
+
+    expect(followed.end()?.kind).toBe('finished');
+    expect(followed.end()?.run.outcome?.status).toBe('passed');
+  });
+
+  it('gives up on a read of the run that outlasts its limit, and reads the events on', async () => {
+    const server = new FakeServer([quiet(), quiet(), quiet(), 'hang']);
+    const clock = new FakeClock();
+    const read: ReadRunState = (_runId, signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('aborted')), {
+          once: true,
+        });
+      });
+    follow(server, clock, undefined, read);
+
+    await clock.advance(quietGaps(2));
+    expect(server.paths).toHaveLength(3);
+    await clock.advance(POLL_REQUEST_LIMIT_MS + MIN_POLL_GAP_MS);
+
+    expect(server.paths).toHaveLength(4);
+  });
+
+  it('asks the last read for the events after the last one it has', async () => {
+    const server = new FakeServer([quiet(), quiet(), quiet(), quiet()]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('passed'));
+    follow(
+      server,
+      clock,
+      { ...startFollowing(['draft', 'review']), next: 7 },
+      reader.read,
+    );
+
+    await clock.advance(quietGaps(3));
+
+    expect(server.paths).toHaveLength(4);
+    expect(afterOf(server.paths[3] ?? '').get('after')).toBe('7');
+  });
+
+  it('stops at once, with no ended run, when aborted during the last read', async () => {
+    const server = new FakeServer([quiet(), quiet(), quiet(), 'hang']);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('passed'));
+    const followed = follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(2));
+    expect(server.paths).toHaveLength(4);
+    followed.controller.abort();
+    await clock.advance(0);
+
+    expect(followed.end()?.kind).toBe('aborted');
+    expect(followed.seen.some((run) => run.outcome !== undefined)).toBe(false);
+  });
+
+  it('ends with the outcome of the read when the last read fails', async () => {
+    const server = new FakeServer([
+      quiet(),
+      quiet(),
+      quiet(),
+      { status: 500, body: {} },
+    ]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('passed'));
+    const followed = follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(3));
+
+    expect(followed.end()?.kind).toBe('finished');
+    expect(followed.end()?.run.outcome?.status).toBe('passed');
+  });
+
+  it('keeps the last events and takes the outcome of the read when they hold no end', async () => {
+    const server = new FakeServer([
+      quiet(),
+      quiet(),
+      quiet(),
+      ok(page([line(1, 'review', 1, 'Almost.')], false)),
+    ]);
+    const clock = new FakeClock();
+    const reader = readerOf(stateOf('passed'));
+    const followed = follow(server, clock, undefined, reader.read);
+
+    await clock.advance(quietGaps(3));
+
+    const review = followed
+      .end()
+      ?.run.stages.find((stage) => stage.name === 'review');
+    expect(review?.console.map((entry) => entry.text)).toEqual(['Almost.']);
+    expect(followed.end()?.run.outcome?.status).toBe('passed');
   });
 });

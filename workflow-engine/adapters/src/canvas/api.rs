@@ -3,6 +3,7 @@
 //! request, and gives a [`Reply`] or the [`ApiError`] to answer with. Each makes its checks in the order the contract
 //! fixes. Nothing here reads a socket, so a test can call them without one.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 
@@ -13,7 +14,7 @@ use workflow_core::limits::{
 use workflow_core::ports::{Claim, Clock, LockRecord, PortError, RunLock, RunStore};
 use workflow_core::rules::{code_points, decode_file, is_name};
 use workflow_core::run::{Run, RunStatus};
-use workflow_core::runner::{end_abandoned, sweep_session};
+use workflow_core::runner::{check_param, end_abandoned, prepare, sweep_session};
 use workflow_core::time::{format_timestamp, is_run_id};
 use workflow_core::trust::sha256_hex;
 use workflow_core::view::{check_response, checked_view, diagnostics_json, stage_fields};
@@ -344,8 +345,9 @@ pub(super) fn save_workflow_with(
     ok(saved)
 }
 
-/// The goal of a run, from a body of the form `{"params": {"goal": "..."}}`.
-fn read_goal(body: &Json) -> Result<String, ApiError> {
+/// The goal and the other params of a run, from a body of the form `{"params": {"goal": "...", "<name>": "..."}}`.
+/// Everything here needs no file: the shape, then each value on its own.
+fn read_params(body: &Json) -> Result<(String, BTreeMap<String, String>), ApiError> {
     only_fields(body, &["name", "params"])?;
     let Some(params) = body.get("params") else {
         return Err(ApiError::new("bad_request"));
@@ -357,10 +359,7 @@ fn read_goal(body: &Json) -> Result<String, ApiError> {
     if map.values().any(|v| !matches!(v, Json::Str(_))) {
         return Err(ApiError::new("bad_request"));
     }
-    let bad = |message: &'static str| ApiError::new("bad_params").message(message);
-    if map.keys().any(|k| k != "goal") {
-        return Err(bad("Only a goal is allowed."));
-    }
+    let bad = |message: &str| ApiError::new("bad_params").message(message);
     let Some(Json::Str(goal)) = map.get("goal") else {
         return Err(bad("The run needs a goal."));
     };
@@ -374,7 +373,15 @@ fn read_goal(body: &Json) -> Result<String, ApiError> {
     if code_points(goal) > MAX_GOAL_CHARS {
         return Err(bad("The goal is longer than 2048 characters."));
     }
-    Ok(goal.clone())
+    let mut others = BTreeMap::new();
+    for (name, value) in map.iter().filter(|(name, _)| *name != "goal") {
+        let Json::Str(value) = value else {
+            return Err(ApiError::new("bad_request"));
+        };
+        check_param(name, value).map_err(|error| bad(&error.message()))?;
+        others.insert(name.clone(), value.clone());
+    }
+    Ok((goal.clone(), others))
 }
 
 /// `startRun`: the file, the workflow, trust, an active run, the harness, in that order.
@@ -389,7 +396,7 @@ pub(super) fn start_run_with(
     body: &Json,
     before_lock: &dyn Fn(),
 ) -> Result<Reply, ApiError> {
-    let goal = read_goal(body)?;
+    let (goal, params) = read_params(body)?;
     let began_on = shared.root();
     // After the body: a malformed `name` is `bad_name`, and a name other than the root is `read_only_workflow`.
     writable_name(&began_on, text_of(body, "name")?)?;
@@ -404,6 +411,14 @@ pub(super) fn start_run_with(
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    // The params against the declaration, and the rendered prompts, come before trust: a refused call reveals nothing
+    // about the state of a run.
+    let workflow = checked
+        .workflow
+        .clone()
+        .ok_or_else(|| io_error("the workflow was not resolved"))?;
+    let prepared = prepare(workflow, Some(&goal), &params)
+        .map_err(|error| ApiError::new("bad_params").message(error.message()))?;
     let found = Found {
         scope: began_on.scope,
         text,
@@ -428,7 +443,7 @@ pub(super) fn start_run_with(
         name: root,
         checked: &checked,
         found: &found,
-        goal: &goal,
+        prepared: &prepared,
         events: &shared.events,
     };
     match shared.config.entry.start(&request) {
@@ -466,7 +481,6 @@ pub(super) fn start_run_with(
                 .message(error)
                 .with("fix", Json::Str(fix)))
         }
-        Err(StartRefusal::BadParams(message)) => Err(ApiError::new("bad_params").message(message)),
         Err(StartRefusal::Storage(why)) => Err(io_error(why)),
     }
 }
@@ -486,14 +500,12 @@ fn run_json(run: &Run) -> Json {
         "exit_code",
         "order",
         "stages",
+        "checks",
     ] {
         if let Some(value) = state.get(key) {
             out.insert(key, value.clone());
         }
     }
-    // The contract requires `checks`. The engine refuses check keys until slice 3a, so no workflow declares a check and
-    // the empty map is the true answer.
-    out.insert("checks", Json::object());
     out
 }
 

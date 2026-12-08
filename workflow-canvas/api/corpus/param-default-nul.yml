@@ -1,0 +1,11 @@
+format: konductor/1
+name: param-default-nul
+version: 0.1.0
+intent:
+  outcome: Say hello
+params:
+  topic:
+    default: "a\0b"
+stages:
+  - name: write
+    agent: k-developer
