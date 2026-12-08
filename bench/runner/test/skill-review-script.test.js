@@ -95,7 +95,7 @@ const stubBench = (d) => {
     "'use strict';", "const fs = require('node:fs');", "const a = process.argv.slice(2);",
     "const root = a[a.indexOf('--repo-root') + 1];",
     "const head = require('node:child_process').spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();",
-    "console.log(`STUB root=${root} head=${head} skills=${fs.existsSync(root + '/skills')}`);",
+    "console.log(`STUB root=${root} head=${head} skills=${fs.existsSync(root + '/skills')} queries=${fs.existsSync(root + '/bench/skill-evals')} args=${a.join(' ')}`);",
     "if (process.env.STUB_FAIL) process.exit(3);", ''].join('\n'));
   return file;
 };
@@ -109,12 +109,24 @@ test('--against REF passes a worktree of REF as --repo-root, records its commit,
   if (/no kiro-cli file|not the pinned kiro-cli/.test(r.stdout)) return t.skip('the pinned kiro-cli is not on this host');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const [call] = stubRuns(r);
-  assert.match(call, new RegExp(`head=${sha} skills=true`));
+  assert.match(call, new RegExp(`head=${sha} skills=true queries=true`));
   assert.ok(!call.includes(`root=${REPO} `), 'the running checkout is not the root');
   assert.match(r.stdout, new RegExp(`skills read from HEAD \\(${sha}\\)`));
   assert.match(r.stdout, /--against HEAD --cap-credits/);
   assert.equal(fs.existsSync(call.match(/root=(\S+)/)[1]), false);
   assert.ok(!git('worktree', 'list').includes(d), 'the worktree is unregistered');
+});
+
+test('--against a release ref that has no bench/ still gives the run bench/skill-evals, linked from this checkout', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const REL = '4decaaf03';
+  if (spawnSync('git', ['-C', REPO, 'cat-file', '-e', `${REL}:skills`]).status !== 0) return t.skip('the release commit is not in this clone');
+  if (spawnSync('git', ['-C', REPO, 'cat-file', '-e', `${REL}:bench`]).status === 0) return t.skip('the release ref carries its own bench/');
+  const r = run(['--set', 'group-g', '--dry-run', '--against', REL], { KP_REVIEW_WORK: path.join(d, 'w'), BENCH_JS: stubBench(d), TMPDIR: d });
+  if (/no kiro-cli file|not the pinned kiro-cli/.test(r.stdout)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const l of stubRuns(r)) assert.match(l, /head=4decaaf03\w+ skills=true queries=true/);
 });
 
 test('without --against the running checkout is the root, and a failing run still removes the worktree', (t) => {
@@ -138,6 +150,70 @@ test('--against with a ref git does not know exits 64 and leaves no worktree', (
   assert.equal(r.status, 64);
   assert.match(r.stderr, /--against no-such-ref-xyz/);
   assert.equal(fs.readdirSync(d).filter((f) => f.startsWith('skill-review-against')).length, 0);
+});
+
+// Stage 1 groups of the owner run sheet (rows 45 to 47): group-g re-freezes 2 signed skills (review only, like michael9);
+// d-rewrite and group-e have no source, so they run the full author path (rules, write, review, fix, recheck: 9 calls).
+const skillsOf = (r) => stubRuns(r).map((l) => l.match(/--skill (\S+)/)[1]);
+const dry = (d, args, env = {}) => run([...args, '--dry-run'], { KP_REVIEW_WORK: path.join(d, 'w'), BENCH_JS: stubBench(d), TMPDIR: d, ...env });
+const pinnedMissing = (r) => /no kiro-cli file|not the pinned kiro-cli/.test(r.stdout);
+
+test('--set group-g reviews the 2 re-freeze sources by amazon-ergo, cap 60', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const r = dry(d, ['--set', 'group-g']);
+  if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(skillsOf(r), ['adversarial-design-review', 'doc-accuracy-analyzer']);
+  for (const l of stubRuns(r)) {
+    assert.match(l, /--review-only/);
+    assert.match(l, /--from-source \S+\/skill-sources\/refreeze\/[a-z-]+\.json/);
+    assert.match(l, /--cap 60 /);
+    assert.match(l, /--reviewer amazon-ergo/);
+  }
+  assert.match(r.stdout, /--set group-g --cap-credits 60/);
+});
+
+for (const [set, count] of [['d-rewrite', 23], ['group-e', 23]]) {
+  test(`--set ${set} runs the full author path for ${count} skills that exist in skills/, cap 3105`, (t) => {
+    const d = mkScratch('skill-review-');
+    t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+    const r = dry(d, ['--set', set]);
+    if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const names = skillsOf(r);
+    assert.equal(names.length, count);
+    assert.equal(new Set(names).size, count);
+    for (const n of names) assert.ok(fs.existsSync(path.join(REPO, 'skills', n, 'SKILL.md')), n);
+    for (const l of stubRuns(r)) {
+      assert.doesNotMatch(l, /--review-only|--from-source|--reviewer/);
+      assert.match(l, /--cap 3105 /);
+    }
+    assert.match(r.stdout, new RegExp(`--set ${set} --cap-credits 3105`));
+    assert.equal(fs.existsSync(path.join(d, 'w')), false);
+  });
+}
+
+test('no two stage 1 sets name the same skill', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const all = [];
+  for (const set of ['michael9', 'michael21', 'group-g', 'd-rewrite', 'group-e']) {
+    const r = dry(d, ['--set', set]);
+    if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+    all.push(...skillsOf(r));
+  }
+  assert.equal(new Set(all).size, all.length);
+});
+
+test('--against works with an author set: the author step gets the worktree as --repo-root', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const r = dry(d, ['--set', 'group-e', '--against', 'HEAD']);
+  if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const l of stubRuns(r)) assert.ok(!l.includes(`root=${REPO} `));
+  assert.match(r.stdout, /--set group-e --against HEAD --cap-credits 3105/);
 });
 
 test('an unknown set, or a reviewer of the writers\' family, makes no call', (t) => {

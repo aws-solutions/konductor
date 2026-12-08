@@ -12,6 +12,12 @@
 #   michael21 the 4 of Michael's 21 #485 baselines (D-428) whose rule quotes all still match SKILL.md, so a free
 #             `cap skill-author --from-baseline` made their sources; amazon-ergo; 8 calls, cap 120. The other 17 have
 #             quotes gone from SKILL.md and need a paid rewrite before a source exists (not in this set yet)
+#   group-g   the 2 signed skills main edited since (`adversarial-design-review`, `doc-accuracy-analyzer`), whose quotes
+#             still hold; refreeze sources; amazon-ergo; 4 calls, cap 60 (run sheet row 47)
+# The next two have no source, so they run the full author path a skill (rules by glm-5, then 2 batches of write, review,
+# fix, recheck by deepseek-3.2: 9 calls, 135 counted), writing drafts to $work/reviewed for a person to sign:
+#   d-rewrite the 23 stale skills whose rule quotes are gone from SKILL.md (row 45); cap 3105
+#   group-e   the 23 skills with no baseline (row 46); cap 3105
 #
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --dry-run          # free: the calls and the worst case
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --cap-credits N    # PAID: the cap is a required number
@@ -36,6 +42,15 @@ PILOT=(adversarial-design-review design-quality-check doc-accuracy-analyzer thre
 MICHAEL9=(adversarial-code-review-pass-integrity design-impact-review frontend-development kiro-requirements-generation
   pre-planning-analysis program-planning risk-management security-test-generation task-decomposition)
 MICHAEL21=(adversarial-code-review-pass-schema agents-md-authoring architecture-advisor status-reporting)
+GROUP_G=(adversarial-design-review doc-accuracy-analyzer)
+D_REWRITE=(adversarial-code-review code-review design-doc-guidelines design-evaluation e2e-test-strategy frontend-review
+  historical-issues-registry iam-policy-design infra-validation kiro-design-generation kiro-task-generation plan-review
+  playwright-test-implementation policy-validation program-decision-docs requirements-extraction security-remediation
+  sprint-planning test-coverage-analysis trade-off-evaluator user-story-writing design-quality-check verification)
+GROUP_E=(app-discovery aws-service-validator claude-teams-behavior cmux-dispatch cost-estimation cypress-test-implementation
+  decision-research delegation-protocol deliberation-panel docx-conversion dom-inspection external-research find-aws-skills
+  k-aspect-review k-code-simplifier legacy-to-agentic-estimate mux-dispatch persistent-memory progress-tracking sdlc-navigator
+  socratic-elicitation sop-state-management workspace-skills)
 
 # against_worktree REPO REF: makes a detached worktree of REF under $TMPDIR and sets AGAINST_DIR to it. The EXIT trap
 # removes it. A ref git cannot resolve fails with nothing left behind. (Not called in $(...): a trap set there would
@@ -47,12 +62,15 @@ against_worktree() {
   trap 'git -C "$AGAINST_REPO" worktree remove --force "$AGAINST_DIR" > /dev/null 2>&1; rmdir "$AGAINST_DIR" 2> /dev/null || true' EXIT
   AGAINST_REPO=$1
   git -C "$1" worktree add --detach --quiet "$AGAINST_DIR" "$2" >&2 || { echo "--against $2: git worktree add failed" >&2; return 1; }
+  # The run also reads bench/skill-evals (trigger queries), which a release tree does not have: link this checkout's.
+  # shortcut: a ref that carries its own bench/ keeps it, so such a ref reads old queries; none of the release refs do.
+  [ -e "$AGAINST_DIR/bench" ] || ln -s "$1/bench" "$AGAINST_DIR/bench"
 }
 
 main() {
   local dry=0 cap="" set=pilot reviewer="" only="" redo="" work lock repo skill src_dir default_cap rc=0 ledger
-  local against="" root bjs
-  local -a extra skills
+  local against="" root bjs calls_per=2
+  local -a extra skills mode
   while [ $# -gt 0 ]; do
     case "$1" in
       --dry-run) dry=1 ;;
@@ -62,7 +80,7 @@ main() {
       --redo) redo=${2:?--redo needs a batch name}; shift ;;
       --reviewer) reviewer=${2:?--reviewer needs a model id}; shift ;;
       --against) against=${2:?--against needs a git ref}; shift ;;
-      -h|--help) sed -n '2,27p' "$0"; return 0 ;;
+      -h|--help) sed -n '2,33p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
@@ -75,12 +93,19 @@ main() {
       reviewer=${reviewer:-amazon-ergo}; work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-review-michael9} ;;
     michael21) skills=("${MICHAEL21[@]}"); src_dir="$repo/bench/cap/skill-sources/refreeze"; default_cap=120
       reviewer=${reviewer:-amazon-ergo}; work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-review-michael21} ;;
-    *) echo "unknown set: $set (pilot, michael9 or michael21)" >&2; return 64 ;;
+    group-g) skills=("${GROUP_G[@]}"); src_dir="$repo/bench/cap/skill-sources/refreeze"; default_cap=60
+      reviewer=${reviewer:-amazon-ergo}; work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-review-group-g} ;;
+    d-rewrite) skills=("${D_REWRITE[@]}"); src_dir=""; default_cap=3105; calls_per=9
+      work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-author-d-rewrite} ;;
+    group-e) skills=("${GROUP_E[@]}"); src_dir=""; default_cap=3105; calls_per=9
+      work=${KP_REVIEW_WORK:-/var/tmp/konductor-skill-author-group-e} ;;
+    *) echo "unknown set: $set (pilot, michael9, michael21, group-g, d-rewrite or group-e)" >&2; return 64 ;;
   esac
+  [ -n "$src_dir" ] || [ -z "$redo$reviewer" ] || { echo "set $set runs the full author path: --redo and --reviewer do not apply" >&2; return 64; }
   if [ -n "$only" ]; then
     [[ " ${skills[*]} " == *" $only "* ]] || { echo "--skill $only is not in set $set" >&2; return 64; }
     skills=("$only")
-    default_cap=$([ -n "$redo" ] && echo 15 || echo 30)
+    default_cap=$([ -n "$redo" ] && echo 15 || echo $((15 * calls_per)))
   fi
   [ -z "$redo" ] || [ -n "$only" ] || { echo "--redo needs --skill" >&2; return 64; }
   [ "$dry" = 1 ] && [ -z "$cap" ] && cap=$default_cap
@@ -104,11 +129,13 @@ main() {
     exec 9>"$lock"
     echo "waiting for the heavy lock $lock ..."
     flock -x 9
-    echo "PAID: set $set, up to $((2 * ${#skills[@]})) calls (a saved reply is read back, not called) by ${reviewer:-deepseek-3.2}, cap $cap counted credits"
+    echo "PAID: set $set, up to $((calls_per * ${#skills[@]})) calls (a saved reply is read back, not called) by ${reviewer:-deepseek-3.2}, cap $cap counted credits"
   fi
   for skill in "${skills[@]}"; do
-    node "$bjs" cap skill-author --skill "$skill" --from-source "$src_dir/$skill.json" \
-      --review-only --work "$work/$skill" --out "$work/reviewed" "${extra[@]}" < /dev/null || rc=$?
+    mode=(--from-source "$src_dir/$skill.json" --review-only)
+    [ -n "$src_dir" ] || mode=()
+    node "$bjs" cap skill-author --skill "$skill" "${mode[@]}" \
+      --work "$work/$skill" --out "$work/reviewed" "${extra[@]}" < /dev/null || rc=$?
   done
   [ "$dry" = 1 ] && echo "dry run done; the paid command is: bash $here/run-skill-review.sh --set $set${only:+ --skill $only}${redo:+ --redo $redo}${against:+ --against $against} --cap-credits $cap"
   echo "ledger: $ledger; reviewed drafts: $work/reviewed"
