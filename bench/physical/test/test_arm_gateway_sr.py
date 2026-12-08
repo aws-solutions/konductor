@@ -64,7 +64,7 @@ class SrGatewayProcess(unittest.TestCase):
                 gateway.close()
             events = read_jsonl(os.path.join(root, "gateway.jsonl"))
             world = read_jsonl(os.path.join(root, "world.jsonl"))
-        self.assertEqual(events[0]["armBody"], "default")
+        self.assertNotIn("armBody", events[0])  # logs stay byte-identical for runs that never set the field
         self.assertEqual(len(world[0]["poses"]["qpos"][0]), ARM_BODY_QPOS)
 
     def test_an_unknown_body_and_a_body_on_another_plant_are_refused_at_hello(self):

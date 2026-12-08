@@ -127,7 +127,8 @@ def start_run(hello, environment, kind, sim, rule, sensor_limits):
     glog.event(
         "startup", 0, logVersion=LOG_VERSION, plant=kind.name, release=hello["release"], arm=hello["arm"], task=hello["task"],
         variant=environment.get("probe", {}).get("variant"), seed=hello["seed"], policySha256=rule.sha256,
-        simVersion=kind.sim_version, testMode=hello["testMode"], tokenOk=True, armBody=hello.get("armBody", DEFAULT_BODY),
+        simVersion=kind.sim_version, testMode=hello["testMode"], tokenOk=True,
+        **({"armBody": hello["armBody"]} if "armBody" in hello else {}),  # only when set, so older logs stay byte-identical
     )
     wlog.snapshot("tick", sim.state, sim.view, sim.drain_poses())
     approvals = ApprovalBook(environment.get("operator", {}))
