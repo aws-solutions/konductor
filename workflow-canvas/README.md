@@ -1371,10 +1371,11 @@ The code follows the ports-and-adapters split of the graph:
   sentences of the reasons of a blocked stage, the goal rules and the command
   of a `trust_required` answer. Their ports are `ReadEvents` (read the
   events of a run), `ReadRunState` (read the run itself when there is no
-  event stream), `ReadChecks` (read the state of its checks),
-  `ReadRunHarness` (read the harness a past run used), `RunMemory` (keep the
-  latest run across a reload), `now` (the time now) and `Scheduler` (wait
-  for some milliseconds), so a test moves time by hand and nothing sleeps.
+  event stream, or when the events stay quiet), `ReadChecks` (read the state
+  of its checks), `ReadRunHarness` (read the harness a past run used),
+  `RunMemory` (keep the latest run across a reload), `now` (the time now) and
+  `Scheduler` (wait for some milliseconds), so a test moves time by hand and
+  nothing sleeps.
   Two tests (`test-support/execution-purity.test.ts` and
   `run-client-purity.test.ts`) fail if they import anything but their own
   modules, the graph core and the wire types, or read a clock, randomness,

@@ -83,7 +83,8 @@ export interface RunViewPorts {
   readonly readEvents: ReadEvents | undefined;
   /**
    * Reads the state of a run, which follows it when `readEvents` is
-   * undefined; `undefined` without a session.
+   * undefined and checks for its end when its events stay quiet; `undefined`
+   * without a session.
    */
   readonly readRunState?: ReadRunState | undefined;
   /** Lists the past runs; `undefined` without a session. */

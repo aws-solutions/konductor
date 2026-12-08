@@ -2,6 +2,8 @@
 import { canRetryStatus } from '../api/api';
 import type { Scheduler } from '../execution/core/ports';
 import { applyRunEvents, type FollowedRun } from '../execution/core/run-follow';
+import { applyRunState } from '../execution/core/run-state';
+import { POLL_REQUEST_LIMIT_MS, type ReadRunState } from './poll-run';
 import { MAX_FAILURES_IN_A_ROW, retryDelay, withLimit } from './read-retry';
 import {
   parseRunEventsAnswer,
@@ -16,6 +18,13 @@ export const REQUEST_LIMIT_MS = (LONG_POLL_WAIT_S + 10) * 1000;
 
 /** The least time between two calls that bring nothing new. */
 export const MIN_POLL_GAP_MS = 1000;
+
+/**
+ * The answers in a row with no events and no end after which the follower
+ * reads the run itself. Three sees a lagging log within seconds and costs a
+ * quiet run one read a minute.
+ */
+export const QUIET_ANSWERS_BEFORE_RUN_READ = 3;
 
 export {
   MAX_FAILURES_IN_A_ROW,
@@ -66,6 +75,11 @@ export function runEventsPath(
 /** The ports of the follower: the session's reads and the clock. */
 export interface RunEventsPorts {
   readonly readEvents: ReadEvents;
+  /**
+   * Reads the run itself, for a run whose events stay quiet. Without it the
+   * follower reads only the events.
+   */
+  readonly readRunState?: ReadRunState | undefined;
   readonly scheduler: Scheduler;
   /** The time now, in milliseconds. */
   readonly now: () => number;
@@ -171,6 +185,29 @@ async function readOnce(
   }
 }
 
+// The run as `GET /api/runs/{id}` has it, when that says the run has ended.
+// Any failure leaves it unknown, so the events are read on.
+async function endedRun(
+  { ports, runId, signal }: FollowEventsRequest,
+  run: FollowedRun,
+): Promise<FollowedRun | undefined> {
+  const { readRunState } = ports;
+  if (readRunState === undefined) return undefined;
+  try {
+    const reply = await withLimit(
+      ports.scheduler,
+      signal,
+      POLL_REQUEST_LIMIT_MS,
+      (limited) => readRunState(runId, limited),
+    );
+    if (!reply.ok) return undefined;
+    const read = applyRunState(run, reply.state);
+    return read.outcome ? read : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Follows the events of a run with the long poll of `GET /api/runs/{id}/events`
  * and folds each answer into the run with `applyRunEvents`. One call is in
@@ -184,6 +221,12 @@ async function readOnce(
  * events, as `finished` can be set before `run_finished` is in the answer.
  * So the follower then makes one more read, at once, while the server still
  * keeps the console lines, and stops after it.
+ *
+ * A run whose log lags its state is answered with no events and no end for
+ * as long as the lag lasts, which for a run made before the log existed is
+ * for ever. So after `QUIET_ANSWERS_BEFORE_RUN_READ` such answers in a row
+ * the follower reads the run itself, as the contract asks, and stops with
+ * its state when that says the run has ended.
  */
 export async function followRunEvents(
   request: FollowEventsRequest,
@@ -192,6 +235,7 @@ export async function followRunEvents(
   let run = request.from;
   let after = run.next;
   let failures = 0;
+  let quiet = 0;
   let lastReadBy: number | undefined;
   for (;;) {
     if (signal.aborted) return { kind: 'aborted', run };
@@ -224,6 +268,7 @@ export async function followRunEvents(
     const { answer } = read;
     after = Math.max(after, answer.next);
     if (answer.events.length > 0) {
+      quiet = 0;
       run = applyRunEvents(run, answer.events);
       onRun(run);
     }
@@ -231,6 +276,16 @@ export async function followRunEvents(
     if (answer.finished) {
       lastReadBy = ports.now() + CONSOLE_GRACE_MS;
     } else if (answer.events.length === 0) {
+      quiet += 1;
+      if (quiet >= QUIET_ANSWERS_BEFORE_RUN_READ) {
+        quiet = 0;
+        const ended = await endedRun(request, run);
+        if (signal.aborted) return { kind: 'aborted', run };
+        if (ended) {
+          onRun(ended);
+          return { kind: 'finished', run: ended };
+        }
+      }
       const gap = MIN_POLL_GAP_MS - (ports.now() - started);
       if (gap > 0) await ports.scheduler.wait(gap, signal);
     }

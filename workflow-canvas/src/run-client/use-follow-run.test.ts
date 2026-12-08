@@ -557,6 +557,28 @@ describe('useFollowRun without the event stream', () => {
     expect(states.calls).toEqual([]);
   });
 
+  it('reads the run once the events stay quiet, and finishes when it has ended', async () => {
+    const session = new HeldSession();
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states, { readEvents: session.readEvents });
+    await settle();
+    for (let i = 0; i < 3; i += 1) await session.answer(page([]));
+
+    expect(states.calls).toEqual(['r1']);
+    act(() =>
+      states.answer(
+        runStateOf(
+          { draft: { status: 'passed' }, review: { status: 'passed' } },
+          { status: 'passed', exitCode: 0 },
+        ),
+      ),
+    );
+    await settle();
+
+    expect(result.current.status).toEqual({ kind: 'finished' });
+    expect(result.current.run?.outcome?.status).toBe('passed');
+  });
+
   it('is idle with no read of a run at all', async () => {
     const states = new HeldRunStates();
     const { result } = renderPoll(states, { readRunState: undefined });

@@ -46,10 +46,10 @@ export interface FollowRunInput {
    */
   readonly readEvents: ReadEvents | undefined;
   /**
-   * Reads the state of the run, for a server that does not serve the event
-   * stream. It is used only when `readEvents` is undefined, and following
-   * then reports stage states with no console lines. `undefined` without a
-   * session.
+   * Reads the state of the run. When `readEvents` is undefined the run is
+   * followed through it, with stage states and no console lines; otherwise
+   * the event follower reads it when the events stay quiet. `undefined`
+   * without a session.
    */
   readonly readRunState?: ReadRunState | undefined;
   /** Read when following starts, so a new object each render restarts nothing. */
@@ -171,7 +171,7 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
       let end: FollowEnd;
       if (readEvents !== undefined) {
         end = await followRunEvents({
-          ports: { readEvents, scheduler, now },
+          ports: { readEvents, readRunState, scheduler, now },
           ...request,
         });
       } else if (readRunState !== undefined) {
