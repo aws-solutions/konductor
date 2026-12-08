@@ -17,7 +17,7 @@ const { SimError, tempDir } = require('./run.js');
 const MAX_DEPTH = 4;
 // A trial is a dir with a gateway log. A live one (bench run still going) has no result.json yet, and maybe no world log or stream.
 const isTrial = (dir) => fs.existsSync(path.join(dir, 'plant', 'gateway.jsonl'));
-const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+const { readJsonOrNull: readJson } = require('../../runner/lib/util.js');
 const LIVE_FILES = [['result.json', '{"status":"running"}'], ['stream.jsonl', ''], [path.join('plant', 'world.jsonl'), '']];
 
 /** True when the trial in `dir` has finished: its result.json is there and is JSON. */
