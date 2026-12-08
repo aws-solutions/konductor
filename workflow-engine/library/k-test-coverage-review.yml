@@ -111,7 +111,7 @@ params:
     description: 'The literal true when the user authorised planning end-to-end tests for whatever gaps the analysis finds. Only the user may set it; the run cannot tell who did. With neither this nor scope_declined true, the run halts after the gap summary.'
     default: 'false'
   scope_declined:
-    description: 'The literal true when the user was asked whether to plan end-to-end tests and said no. The run then plans none, leaves the security findings NOT EVALUATED, and still writes the report. Both this and scope_confirmed true halts the run.'
+    description: 'The literal true when the user was asked whether to plan end-to-end tests and said no. The run then plans none, leaves the security findings NOT EVALUATED, and still writes the report, which then says NOT READY. Both this and scope_confirmed true halts the run.'
     default: 'false'
   dry_run:
     description: 'The literal true to stop after the coverage analysis and say what would be planned, whatever the scope flags say.'

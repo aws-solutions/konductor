@@ -15,6 +15,8 @@
 
 mod common;
 
+use common::header_prose;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -351,6 +353,15 @@ fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
     assert!(
         sop_text().contains("Leaving both false is not equivalent to declining"),
         "the SOP is what keeps an unanswered scope apart from a declined one",
+    );
+    let header = header_prose(&text);
+    assert!(
+        header.contains("Steps 6 and 7 still run"),
+        "the header says which steps the declined path still runs",
+    );
+    assert!(
+        header.contains("leaving both `false` is not the same as declining"),
+        "the header keeps an unanswered scope apart from a declined one",
     );
 }
 

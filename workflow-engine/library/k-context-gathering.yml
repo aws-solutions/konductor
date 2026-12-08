@@ -23,9 +23,10 @@
 # gather more; the questions file names what would answer each open question.
 # To go on, start the run again with those answers in the `answers` param: the
 # questions stage reads it as context the caller vouches for, beside what was
-# gathered. `answers` is an input the SOP does not have. `grep` has to be on
-# PATH for the check to run at all, which is a dependency the format gives no
-# way to declare.
+# gathered. `answers` is an input the SOP does not have. Nothing checks that
+# `answers` follows a halted run; the questions stage only marks where it used
+# them. `grep` has to be on PATH for the check to run at all, which is a
+# dependency the format gives no way to declare.
 # The check passes on any line of the file that matches, so it holds the stage
 # to the line it wrote, not to writing only that line.
 #
@@ -172,7 +173,8 @@ stages:
     agent: k-architect
     prompt: >-
       Consolidate the context on {run.target} into one analysis summary. Read {gather.findings},
-      {questions.answers} and {complexity.assessment}.
+      {questions.answers} and {complexity.assessment}. Where an answer in {questions.answers} came from the
+      caller's answers, say so wherever the summary relies on it.
       Write {synthesize.summary} under these headings, in this order: `## Analysis Summary`, then
       `### Current State`, `### Patterns Identified`, `### Dependencies`, `### Constraints` and
       `### Recommended Approach`. Current State is how the system works today. Patterns Identified is the coding
