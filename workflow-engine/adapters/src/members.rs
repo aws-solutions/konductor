@@ -595,10 +595,9 @@ pub use real::{parse_pgrp, parse_stat, Held, ProcTable};
 
 #[cfg(unix)]
 mod real {
-    use super::{
-        kill_args, pidfd_is_unsupported, Environ, Hold, ProcInfo, ProcessTable, Signal,
-        MAX_ENVIRON_BYTES,
-    };
+    #[cfg(target_os = "linux")]
+    use super::pidfd_is_unsupported;
+    use super::{kill_args, Environ, Hold, ProcInfo, ProcessTable, Signal, MAX_ENVIRON_BYTES};
     use std::fs::File;
     use std::io::Read;
     use std::os::unix::fs::MetadataExt;
