@@ -563,6 +563,33 @@ fn the_context_summary_carries_what_the_left_out_step_would_have_gated_on() {
 }
 
 #[test]
+fn a_run_that_halted_on_an_open_question_can_be_started_again_with_its_answers() {
+    // The questions halt names what would answer each open question. The optional `answers` param carries those
+    // answers into the next run, and the questions stage reads it beside what was gathered.
+    let text = port_text(CONTEXT);
+    let declared: Vec<&str> = text
+        .lines()
+        .skip_while(|line| line.trim() != "answers:")
+        .skip(1)
+        .take_while(|line| line.starts_with("    "))
+        .collect();
+    assert!(!declared.is_empty(), "the port declares `answers`");
+    assert!(
+        !declared.iter().any(|line| line.contains("required")),
+        "`answers` is optional"
+    );
+    assert!(
+        prompt_of(&stages_of(&text), "questions").contains("{run.answers}"),
+        "the questions stage reads the answers"
+    );
+    assert!(
+        header_prose(&text)
+            .contains("start the run again with those answers in the `answers` param"),
+        "the header says how a run that halted goes on"
+    );
+}
+
+#[test]
 fn every_stage_authors_its_own_prompt() {
     for port in [SEARCH, CONTEXT] {
         for stage in stages_of(&port_text(port)) {

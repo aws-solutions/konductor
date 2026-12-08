@@ -53,13 +53,14 @@ describe('the shipped test coverage review workflow', () => {
     expect(checked.view?.name).toBe(NAME);
   });
 
-  it('takes the scope as an optional claim that defaults to not confirmed', () => {
+  it('takes each scope flag as an optional claim that defaults to false', () => {
     const params = checked.view?.params ?? {};
     expect(Object.keys(params)).toEqual([
       'goal',
       'source_dir',
       'test_dir',
       'scope_confirmed',
+      'scope_declined',
       'dry_run',
       'stories_file',
       'design_file',
@@ -69,6 +70,8 @@ describe('the shipped test coverage review workflow', () => {
     expect(params['test_dir']?.required).toBe(true);
     expect(params['scope_confirmed']?.required).toBeUndefined();
     expect(params['scope_confirmed']?.default).toBe('false');
+    expect(params['scope_declined']?.required).toBeUndefined();
+    expect(params['scope_declined']?.default).toBe('false');
     expect(params['dry_run']?.required).toBeUndefined();
     expect(params['dry_run']?.default).toBe('false');
     expect(params['stories_file']?.required).toBeUndefined();
@@ -81,12 +84,6 @@ describe('the shipped test coverage review workflow', () => {
     );
     expect(params['scope_confirmed']?.description).toContain(
       'the run cannot tell who did',
-    );
-  });
-
-  it('declares no scope_declined, since a scope not confirmed is declined', () => {
-    expect(Object.keys(checked.view?.params ?? {})).not.toContain(
-      'scope_declined',
     );
   });
 
@@ -151,7 +148,7 @@ describe('the shipped test coverage review workflow', () => {
           'grep',
           '-q',
           '-E',
-          '^scope: (confirmed|not confirmed)$',
+          '^scope: (confirmed|declined)$',
           'coverage/scope-status.txt',
         ],
       },
@@ -174,7 +171,9 @@ describe('the shipped test coverage review workflow', () => {
     const confirm = byName.get('confirm')?.prompt ?? '';
     expect(confirm).toContain('{run.scope_confirmed}');
     expect(confirm).toContain('`scope: confirmed`');
-    expect(confirm).toContain('`scope: not confirmed`');
+    expect(confirm).toContain('`scope: declined`');
+    expect(confirm).toContain('`scope: not answered`');
+    expect(confirm).toContain('{run.scope_declined}');
   });
 
   it('tells an unevaluated security pass apart from a clean one', () => {

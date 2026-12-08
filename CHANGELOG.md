@@ -153,10 +153,10 @@ reference.
 - `library/k-code-review-workflow` reviews each file's contents when it has to scan a folder instead of a diff.
 - `library/k-codebase-analysis` takes `focus_areas` and reports only the sections it names.
 - `library/k-comprehensive-search` stops on a `search_scope` other than `codebase`, `documentation` or `both`.
-- `library/k-context-gathering` stops when a question it must answer has no answer.
+- `library/k-context-gathering` stops when a question it must answer has no answer, and takes `answers` for a run started again.
 - `library/k-plan` stops when the objective has no defined success criteria.
 - `library/k-pre-cr-critique` stops when there is nothing to critique.
-- `library/k-test-coverage-review` makes `scope_confirmed` optional, still writes its report when it is not `true`, and takes `dry_run`.
+- `library/k-test-coverage-review` takes `scope_declined` and `dry_run`, and stops when neither scope flag is set.
 - `library/k-verify` writes its evidence report when the build, tests or lint fail, then stops.
 - The workflow canvas shows the workflow's name as its title, with Design and Run as a switch in the page header.
 - The workflow canvas announces "Ready. Press Run to start." only once a workflow has loaded.
