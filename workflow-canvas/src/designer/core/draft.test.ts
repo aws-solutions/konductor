@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import type { StageKeys } from '../../api/types';
 import {
   addParam,
   addStage,
@@ -15,6 +16,7 @@ import {
   renameStage,
   sameStages,
   setAgent,
+  setOutcome,
   setParam,
   setPrompt,
   stagesOf,
@@ -149,6 +151,59 @@ describe('renameStage and setAgent', () => {
     const draft = renameStage(draftOf(TWO), 's1', 'Not A Name');
 
     expect(draft.stages[0]?.name).toBe('Not A Name');
+  });
+});
+
+describe('renameStage and the references to its outputs', () => {
+  const READS: StageKeys[] = [
+    { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },
+    { name: 'sort', agent: 'k-developer', outputs: { list: 'l.md' } },
+    { name: 'report', agent: 'k-developer' },
+  ];
+  const prompts = [
+    'Write {find.diff}.',
+    'Read {find.diff} and {find.other}, then write {sort.list}.',
+    'Read {find.diff}, \\{find.diff} and {sort.list}.',
+  ];
+  const promptsOf = (draft: ReturnType<typeof draftOf>) =>
+    draft.stages.map((stage) => stage.prompt);
+
+  it('moves each declared output reference to the new name, in every inline prompt', () => {
+    const draft = renameStage(draftOf(READS, prompts), 's1', 'discover');
+
+    expect(promptsOf(draft)).toEqual([
+      'Write {discover.diff}.',
+      'Read {discover.diff} and {find.other}, then write {sort.list}.',
+      'Read {discover.diff}, \\{find.diff} and {sort.list}.',
+    ]);
+  });
+
+  it('moves no reference for a name a reference cannot name, nor one another stage has', () => {
+    for (const name of ['', 'Not A Name', 'run', 'sort']) {
+      const draft = renameStage(draftOf(READS, prompts), 's1', name);
+
+      expect(draft.stages[0]?.name).toBe(name);
+      expect(promptsOf(draft)).toEqual(prompts);
+    }
+  });
+
+  it('moves the references kept under the old name at the next good rename', () => {
+    const held = renameStage(draftOf(READS, prompts), 's1', 'sort');
+    const draft = renameStage(held, 's1', 'discover');
+
+    expect(promptsOf(draft)[2]).toBe(
+      'Read {discover.diff}, \\{find.diff} and {sort.list}.',
+    );
+    expect(draft.stages[0]?.refName).toBeUndefined();
+  });
+});
+
+describe('setOutcome', () => {
+  it('gives the draft the outcome, and the same draft back for the same one', () => {
+    const draft = draftOf(TWO, [], {}, [], 'Say hi');
+
+    expect(setOutcome(draft, 'Say hello').outcome).toBe('Say hello');
+    expect(setOutcome(draft, 'Say hi')).toBe(draft);
   });
 });
 

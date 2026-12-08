@@ -16,10 +16,8 @@ import { CodeText } from '../code-pane/CodeText';
 // Straight from the module, not the editing core's barrel: the wizard is the
 // only reader of the starters, and almost every view imports that barrel.
 import { STARTERS, starterOf, starterText } from '../designer/core/starters';
+import { outcomeError as outcomeErrorOf } from '../designer/core/outcome-text';
 import { nameErrorOf } from './name-rule';
-
-/** The longest `intent.outcome` the contract takes, in code points. */
-const OUTCOME_LONGEST = 300;
 
 /**
  * Why the wizard will not create from an empty agent catalog. Every starter's
@@ -29,13 +27,6 @@ const OUTCOME_LONGEST = 300;
 const NO_AGENTS = 'There is no agent for the first stage of a new recipe.';
 const NO_AGENTS_FIX =
   'Install the agents with `konductor install`, then try again.';
-
-function outcomeErrorOf(outcome: string): string | undefined {
-  if (outcome.trim() === '') return 'Say what the run must achieve.';
-  return [...outcome].length > OUTCOME_LONGEST
-    ? `Use at most ${OUTCOME_LONGEST} characters.`
-    : undefined;
-}
 
 /**
  * The New recipe wizard: the details of the file in step 1, then the file it

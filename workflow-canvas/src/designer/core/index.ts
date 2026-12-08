@@ -23,6 +23,7 @@ export {
 } from './draft';
 export { reduce, reduceSlot } from './edit-reducer';
 export { placeAfter } from './stage-order';
+export { OUTCOME_LONGEST, outcomeError } from './outcome-text';
 export {
   EMPTY_SLOT,
   isEditable,
@@ -49,6 +50,7 @@ export {
   insertionBlocker,
   moveBlocker,
   isDirty,
+  outcomeBlocker,
   outputsBlocker,
   paramsBlocker,
   problemsOfDraft,

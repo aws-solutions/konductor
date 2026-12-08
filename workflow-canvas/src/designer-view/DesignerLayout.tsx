@@ -17,6 +17,7 @@ import { FieldForm, type FieldFormChange } from './FieldForm';
 import { ParamsPanel, type ParamChange } from './ParamsPanel';
 import { OutputsPanel, type OutputChange } from './OutputsPanel';
 import { ChecksPanel } from './ChecksPanel';
+import { IntentPanel, type LayoutIntent } from './IntentPanel';
 import type {
   DraftCheck,
   DraftOutput,
@@ -61,6 +62,8 @@ export interface LayoutStage {
   readonly originalAgent?: string;
   /** The keys that cannot be changed yet; they are shown as they are. */
   readonly readOnlyKeys?: readonly string[];
+  /** A line to show under a key, after its rule. */
+  readonly notes?: Readonly<Record<string, string>>;
 }
 
 const YAML_TAB = 'yaml';
@@ -99,6 +102,9 @@ export function DesignerLayout({
   showProperties = 0,
   openParams = 0,
   openChecks = 0,
+  openIntent = 0,
+  intent,
+  onOutcomeChange,
   params,
   checks,
   checksDisabled = false,
@@ -149,6 +155,11 @@ export function DesignerLayout({
   /** Goes up when the intent asks for the parameter editor. */
   openParams?: number;
   openChecks?: number;
+  /** Goes up when the intent card is picked, for the intent's keys. */
+  openIntent?: number;
+  /** The intent the intent panel edits; without it, there is no panel. */
+  intent?: LayoutIntent;
+  onOutcomeChange?: (outcome: string) => void;
   /** The workflow parameter declarations. */
   params?: readonly DraftParam[];
   checks?: readonly DraftCheck[];
@@ -196,7 +207,10 @@ export function DesignerLayout({
   const shown = useRef(showProperties);
   const paramsAsked = useRef(openParams);
   const checksAsked = useRef(openChecks);
-  const [panel, setPanel] = useState<'stage' | 'params' | 'checks'>('stage');
+  const intentAsked = useRef(openIntent);
+  const [panel, setPanel] = useState<'stage' | 'params' | 'checks' | 'intent'>(
+    'stage',
+  );
   // An ask for the keys of a stage that the focus has not answered yet.
   const [wanted, setWanted] = useState(false);
   const sideId = `${id}-side`;
@@ -230,23 +244,30 @@ export function DesignerLayout({
     showStage(false);
   }, [showProperties, showStage]);
 
-  useEffect(() => {
-    if (openParams === paramsAsked.current) return;
-    paramsAsked.current = openParams;
-    setPanel('params');
+  const showPanel = useCallback((next: 'params' | 'checks' | 'intent') => {
+    setPanel(next);
     setTab(PROPERTIES_TAB);
     setFolded(false);
     setWanted(true);
-  }, [openParams]);
+  }, []);
+
+  useEffect(() => {
+    if (openParams === paramsAsked.current) return;
+    paramsAsked.current = openParams;
+    showPanel('params');
+  }, [openParams, showPanel]);
 
   useEffect(() => {
     if (openChecks === checksAsked.current) return;
     checksAsked.current = openChecks;
-    setPanel('checks');
-    setTab(PROPERTIES_TAB);
-    setFolded(false);
-    setWanted(true);
-  }, [openChecks]);
+    showPanel('checks');
+  }, [openChecks, showPanel]);
+
+  useEffect(() => {
+    if (openIntent === intentAsked.current) return;
+    intentAsked.current = openIntent;
+    showPanel('intent');
+  }, [openIntent, showPanel]);
 
   // The focus moves for an ask that has not been answered yet, and the ask is
   // spent by that: every other way of reaching this tab, the arrow keys among
@@ -270,6 +291,7 @@ export function DesignerLayout({
         originalAgent={stage.originalAgent}
         values={stage.values}
         {...(stage.readOnlyKeys ? { readOnlyKeys: stage.readOnlyKeys } : {})}
+        {...(stage.notes ? { notes: stage.notes } : {})}
         onChange={onStageChange}
       />
       {onOutputChange && onOutputAdd && onOutputRemove && (
@@ -366,11 +388,22 @@ export function DesignerLayout({
     <p className="wf-layout-note">{NO_STAGE}</p>
   );
   const properties =
-    panel === 'checks' &&
-    checks &&
-    onCheckChange &&
-    onCheckAdd &&
-    onCheckRemove ? (
+    panel === 'intent' && intent && onOutcomeChange ? (
+      <IntentPanel
+        intent={intent}
+        onOutcomeChange={onOutcomeChange}
+        {...(checks && onCheckChange && onCheckAdd && onCheckRemove
+          ? { onOpenChecks: () => showPanel('checks') }
+          : {})}
+        {...(params && onParamChange && onParamAdd && onParamRemove
+          ? { onOpenParams: () => showPanel('params') }
+          : {})}
+      />
+    ) : panel === 'checks' &&
+      checks &&
+      onCheckChange &&
+      onCheckAdd &&
+      onCheckRemove ? (
       <ChecksPanel
         checks={checks}
         disabled={checksDisabled}

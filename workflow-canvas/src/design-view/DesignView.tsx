@@ -68,6 +68,8 @@ import {
   moveBlocker,
   MAX_STAGES,
   nextStageName,
+  outcomeBlocker,
+  outcomeError,
   outputsBlocker,
   paramsBlocker,
   placeAfter,
@@ -288,6 +290,7 @@ export function DesignView({
   agents = KNOWN_AGENTS,
   submittedText,
   controlsInPageHeader = false,
+  onOutcome,
 }: {
   editor: Editor;
   /**
@@ -314,6 +317,8 @@ export function DesignView({
    * view already holds, so no caller is told about it.
    */
   controlsInPageHeader?: boolean;
+  /** Told the outcome the intent card shows, so the page title can show it. */
+  onOutcome?: (outcome: string) => void;
 }) {
   const { state } = editor;
   const headingId = useId();
@@ -422,11 +427,20 @@ export function DesignView({
   // of this draft only while no stage was added, deleted or moved since.
   const ofNow = answer?.view ? answer : undefined;
   const checked = ofNow ?? draft.lastGood ?? opened.answer;
+  // A text typed over the file is drawn once a check finds it valid; until
+  // then, and for an edit in the form, the draft's outcome is the one shown.
+  const typedOutcome = (ofNow?.view?.intent as { outcome?: unknown } | null)
+    ?.outcome;
+  const drawnOutcome =
+    typeof typedOutcome === 'string'
+      ? typedOutcome
+      : (state.draft.outcome ?? state.saved.view.intent.outcome);
+  useEffect(() => onOutcome?.(drawnOutcome), [drawnOutcome, onOutcome]);
   const stageProblems = useMemo(() => problemsOfDraft(state), [state]);
   const spec = useMemo(
     () => ({
       name: state.saved.view.name,
-      intent: state.saved.view.intent,
+      intent: { ...state.saved.view.intent, outcome: drawnOutcome },
       paramCount: state.draft.params.length,
       checkCount: (state.draft.checks ?? []).length,
       stages: state.draft.stages.map((stage) => {
@@ -451,6 +465,7 @@ export function DesignView({
       }),
     }),
     [
+      drawnOutcome,
       stageProblems,
       state.bases,
       state.draft.params.length,
@@ -469,6 +484,11 @@ export function DesignView({
   const [picks, setPicks] = useState(0);
   const [paramOpens, setParamOpens] = useState(0);
   const [checkOpens, setCheckOpens] = useState(0);
+  const [intentOpens, setIntentOpens] = useState(0);
+  // The intent card is picked rather than a stage, so the drawing marks it.
+  const [intentPicked, setIntentPicked] = useState(false);
+  // A stage chosen any other way, as an added one is, takes the mark back.
+  useEffect(() => setIntentPicked(false), [state.selectedId]);
   const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
   // The draft a field error or a refusal was announced against, with the
   // text the check reads for it. The check of that text cannot replace the
@@ -726,12 +746,18 @@ export function DesignView({
   }, [announceHeld, checkFieldFailure, doneWhenFailure, state.draft]);
   const selection = useMemo<CanvasSelection>(
     () => ({
-      selectedId: stageNodeId(state.selectedId),
+      selectedId: intentPicked ? INTENT_ID : stageNodeId(state.selectedId),
       onSelect: (nodeId, by) => {
+        if (nodeId === INTENT_ID) {
+          setIntentPicked(true);
+          setIntentOpens((count) => count + 1);
+          return;
+        }
         const stage = state.draft.stages.find(
           (candidate) => stageNodeId(candidate.id) === nodeId,
         );
         if (!stage) return;
+        setIntentPicked(false);
         select(stage.id);
         if (by === 'key') setOpens((count) => count + 1);
         else setPicks((count) => count + 1);
@@ -747,7 +773,7 @@ export function DesignView({
       },
       onChecks: () => setCheckOpens((count) => count + 1),
     }),
-    [state.selectedId, state.draft.stages, select],
+    [intentPicked, state.selectedId, state.draft.stages, select],
   );
 
   const picked = state.draft.stages.find(
@@ -828,8 +854,21 @@ export function DesignView({
   const doneWhenSourceBlocker = picked
     ? doneWhenBlocker(state, picked.id)
     : undefined;
+  // The page cannot read a prompt file, so a rename leaves its references
+  // to the picked stage's outputs as they are, and says so.
+  const promptFiles = state.draft.stages.flatMap((one) => {
+    const from = state.bases.indexOf(one.id);
+    const file =
+      from < 0 ? undefined : state.saved.view.stages[from]?.prompt_file;
+    return typeof file === 'string' ? [`${one.name} (${file})`] : [];
+  });
+  const renameNote =
+    (picked?.outputs ?? []).length > 0 && promptFiles.length > 0
+      ? `A rename does not change the prompt files of ${promptFiles.join(', ')}; edit them by hand.`
+      : undefined;
   const stage: LayoutStage | undefined = picked && {
     name: picked.name,
+    ...(renameNote === undefined ? {} : { notes: { name: renameNote } }),
     outputs: picked.outputs ?? [],
     outputsDisabled: outputSourceBlocker !== undefined,
     outputsDisabledReason: outputSourceBlocker,
@@ -868,6 +907,7 @@ export function DesignView({
       ? (fileBlocker(state) ?? writeBlocker(state))
       : undefined;
   const paramsSourceBlocker = paramsBlocker(state);
+  const intentBlocker = outcomeBlocker(state);
   const fieldRefusal =
     (refusal === PARAM_NAME_ERROR && parameterNameFailure !== undefined) ||
     ((refusal === OUTPUT_NAME_ERROR || refusal === OUTPUT_DUPLICATE_ERROR) &&
@@ -877,7 +917,9 @@ export function DesignView({
       refusal === CHECK_RUN_ERROR ||
       refusal === CHECK_RUN_BLANK_ERROR ||
       refusal === CHECK_REFERENCE_ERROR) &&
-      (checkFieldFailure !== undefined || doneWhenFailure !== undefined));
+      (checkFieldFailure !== undefined || doneWhenFailure !== undefined)) ||
+    (state.draft.outcome !== undefined &&
+      refusal === outcomeError(state.draft.outcome));
   const pageRefusal = fieldRefusal ? undefined : refusal;
   const paramsMessage = paramsSourceBlocker ?? pageRefusal;
   // Why a stage cannot be moved right now: a change the draft cannot take at
@@ -1394,6 +1436,18 @@ export function DesignView({
           showProperties={picks}
           openParams={paramOpens}
           openChecks={checkOpens}
+          openIntent={intentOpens}
+          intent={{
+            outcome: state.draft.outcome ?? state.saved.view.intent.outcome,
+            ...(intentBlocker === undefined
+              ? {}
+              : { disabledReason: intentBlocker }),
+            checkCount: (state.draft.checks ?? []).length,
+            paramCount: state.draft.params.length,
+          }}
+          onOutcomeChange={(outcome) => {
+            if (intentBlocker === undefined) editor.setOutcome(outcome);
+          }}
           params={state.draft.params}
           checks={state.draft.checks ?? []}
           checksDisabled={checkSourceBlocker !== undefined}

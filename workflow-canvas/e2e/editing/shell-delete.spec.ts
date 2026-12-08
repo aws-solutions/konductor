@@ -114,6 +114,7 @@ test('deletes a character, never a stage, for Backspace in a name field', async 
   await designer.page.keyboard.press('Backspace');
 
   await expect(designer.name).toHaveValue('draf');
+  await designer.name.press('Enter');
   await expect(designer.graph.locator('.react-flow__node-stage')).toHaveCount(
     2,
   );

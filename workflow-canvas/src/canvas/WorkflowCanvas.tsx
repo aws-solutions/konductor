@@ -29,6 +29,7 @@ import {
 import {
   DATA_IN,
   DATA_OUT,
+  INTENT_ID,
   SEQUENCE_IN,
   SEQUENCE_OUT,
   type CanvasGraph,
@@ -60,6 +61,9 @@ const NODE_TYPES: NodeTypes = {
   intent: IntentNode,
   stage: StageNode,
 };
+
+// The cards a click or Enter picks: a stage, or the intent.
+const PICKABLE = '.react-flow__node-stage, .react-flow__node-intent';
 
 const EDGE_TYPES: EdgeTypes = {
   'data-loop': DataLoopEdge,
@@ -447,15 +451,15 @@ export function WorkflowCanvas({
       // choice changes: React Flow reports no selection change for the card
       // that is picked already, and that card's Delete and Move controls are
       // in Properties, which the ask is what opens.
-      const card = target.closest<HTMLElement>('.react-flow__node-stage');
+      const card = target.closest<HTMLElement>(PICKABLE);
       if (onSelect && card) onSelect(card.dataset.id ?? '', 'pointer');
     },
     [onChecks, onParams, onProblems, onSelect],
   );
   // The nodes carry React Flow's `nokey` class (see markSelectable), so it
   // leaves their keys alone: Escape no longer drops focus, and a key is not
-  // stopped on its way to the page. Enter or Space on a stage chooses it here,
-  // also when it is the selected one already.
+  // stopped on its way to the page. Enter or Space on a stage or the intent
+  // chooses it here, also when it is the selected one already.
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       const asksDelete = event.key === 'Delete' || event.key === 'Backspace';
@@ -508,7 +512,7 @@ export function WorkflowCanvas({
         return;
       }
       if (!onSelect) return;
-      if (!node.classList.contains('react-flow__node-stage')) return;
+      if (!node.matches(PICKABLE)) return;
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
       onSelect(node.dataset.id ?? '', 'key');
@@ -540,8 +544,14 @@ export function WorkflowCanvas({
     (changes: NodeChange[]) => {
       for (const change of changes) {
         // React Flow reports a selection change for a click; Enter and Space
-        // are this canvas's own, and are answered above.
-        if (change.type === 'select' && change.selected) {
+        // are this canvas's own, and are answered above. A click on the
+        // intent is answered by `onClick` alone, which knows whether it
+        // landed on the card or on its checks or params control.
+        if (
+          change.type === 'select' &&
+          change.selected &&
+          change.id !== INTENT_ID
+        ) {
           onSelect?.(change.id, 'pointer');
         }
       }

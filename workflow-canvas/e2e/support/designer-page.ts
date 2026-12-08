@@ -75,9 +75,13 @@ export class DesignerPage {
     return this.page.getByTestId(`node-stage-${name}`);
   }
 
-  /** Types the name into the name field, replacing what is there. */
+  /**
+   * Types the name into the name field, replacing what is there, and presses
+   * Enter, which is when a rename takes effect.
+   */
   async rename(name: string): Promise<void> {
     await this.name.fill(name);
+    await this.name.press('Enter');
   }
 
   /** Opens the list of agents and picks one. */

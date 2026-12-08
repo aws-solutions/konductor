@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { EditableCheck, ParamView, StageKeys } from '../../api/types';
+import { linkSourceNameError } from './link-validation';
 import { movedStages, placeOf } from './stage-order';
 
 /** A parameter declaration being edited. */
@@ -49,6 +50,12 @@ export interface DraftStage {
   nextOutputId?: number;
   /** Stable check keys, or unresolved source ids. */
   doneWhen?: readonly DraftCheckReference[];
+  /**
+   * The name the prompts still use for this stage's outputs, kept while its
+   * own name is one a reference cannot name, so a later rename can still
+   * find them.
+   */
+  refName?: string;
 }
 
 /** The editable workflow declaration. */
@@ -56,6 +63,8 @@ export interface Draft {
   stages: readonly DraftStage[];
   params: readonly DraftParam[];
   checks?: readonly DraftCheck[];
+  /** The `intent.outcome` as typed; `undefined` leaves the file's alone. */
+  outcome?: string;
   /** The number that the next new stage takes for its `id`. */
   nextId: number;
   nextParamId: number;
@@ -94,6 +103,7 @@ export function draftOf(
   prompts: readonly string[] = [],
   params: Readonly<Record<string, ParamView>> = {},
   checks: readonly EditableCheck[] = [],
+  outcome?: string,
 ): Draft {
   const declarations = Object.entries(params);
   let nextParamId = 1;
@@ -147,6 +157,7 @@ export function draftOf(
     })),
     params: draftParams,
     checks: draftChecks,
+    ...(outcome === undefined ? {} : { outcome }),
     nextId: stages.length + 1,
     nextParamId,
     nextCheckId: checks.length + 1,
@@ -308,9 +319,48 @@ function change(
   };
 }
 
-/** Gives the stage a new name, as typed: the check judges it, not this. */
+const REFERENCE = /(\\?)\{([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9-]*)\}/g;
+
+/**
+ * Gives the stage a new name, as typed: the check judges it, not this. Each
+ * `{old.output}` of an output the stage declares follows it into every inline
+ * prompt. A name that a reference cannot name, or that another stage has,
+ * moves no reference: they wait under the old name for the next rename.
+ */
 export function renameStage(draft: Draft, id: string, name: string): Draft {
-  return change(draft, id, { name });
+  const stage = draft.stages.find((candidate) => candidate.id === id);
+  if (!stage) return draft;
+  const from = stage.refName ?? stage.name;
+  const named = {
+    ...draft,
+    stages: draft.stages.map((one) =>
+      one.id === id ? { ...one, name, refName: from } : one,
+    ),
+  };
+  if (linkSourceNameError(named, id) !== undefined) return named;
+  const outputs = new Set((stage.outputs ?? []).map((output) => output.name));
+  const follow = (prompt: string) =>
+    prompt.replace(REFERENCE, (match, escape, scope, output) =>
+      escape === '' && scope === from && outputs.has(output)
+        ? `{${name}.${output}}`
+        : match,
+    );
+  return {
+    ...draft,
+    stages: draft.stages.map((one) => {
+      const prompt = follow(one.prompt);
+      if (one.id !== id)
+        return prompt === one.prompt ? one : { ...one, prompt };
+      const renamed = { ...one, name, prompt };
+      delete renamed.refName;
+      return renamed;
+    }),
+  };
+}
+
+/** Gives the recipe a new `intent.outcome`, as typed. */
+export function setOutcome(draft: Draft, outcome: string): Draft {
+  return draft.outcome === outcome ? draft : { ...draft, outcome };
 }
 
 /** Gives the stage another agent. */

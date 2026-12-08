@@ -5,6 +5,7 @@ import Input from '@cloudscape-design/components/input';
 import Select from '@cloudscape-design/components/select';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import Textarea from '@cloudscape-design/components/textarea';
+import { useState } from 'react';
 import {
   agentOptions,
   fieldErrors,
@@ -24,6 +25,7 @@ export interface FieldFormChange {
 }
 
 const AGENT_KEY = 'agent';
+const NAME_KEY = 'name';
 
 const READ_ONLY_HINT = 'Shown as it is in the file; edited in a later step.';
 
@@ -35,6 +37,7 @@ function Control({
   agents,
   originalAgent,
   onText,
+  onCommit,
 }: {
   rule: StageFieldRule;
   value: string | undefined;
@@ -43,6 +46,8 @@ function Control({
   agents: readonly AgentOption[];
   originalAgent: string | undefined;
   onText: (text: string) => void;
+  /** Given for a key that takes effect on blur or Enter, not on each key. */
+  onCommit?: () => void;
 }) {
   if (rule.key === AGENT_KEY) {
     const choices = agentOptions(agents, value, originalAgent);
@@ -89,6 +94,14 @@ function Control({
       spellcheck={false}
       autoComplete={false}
       onChange={({ detail }) => onText(detail.value)}
+      {...(onCommit
+        ? {
+            onBlur: onCommit,
+            onKeyDown: ({ detail }) => {
+              if (detail.key === 'Enter') onCommit();
+            },
+          }
+        : {})}
     />
   );
 }
@@ -103,6 +116,10 @@ function Control({
  * shown with its value and cannot be changed, and says so under itself.
  * `originalAgent` stays on offer for as long as the form shows that stage,
  * even when `GET /api/agents` does not list it.
+ *
+ * The `name` is the one key the form holds while it is typed: a rename moves
+ * the references to the stage's outputs, so it is passed on once, on blur or
+ * Enter, rather than through every half-typed name.
  */
 export function FieldForm({
   stageName,
@@ -111,6 +128,7 @@ export function FieldForm({
   originalAgent,
   values,
   readOnlyKeys = [],
+  notes = {},
   onChange,
 }: {
   /** Names the form for a screen reader. */
@@ -124,31 +142,50 @@ export function FieldForm({
   values: FieldValues;
   /** The keys that cannot be changed yet; they are shown as they are. */
   readOnlyKeys?: readonly string[];
+  /** A line to show under a key, after its rule. */
+  notes?: Readonly<Record<string, string>>;
   onChange: (change: FieldFormChange) => void;
 }) {
-  const errors = fieldErrors(rules, values);
+  const [typed, setTyped] = useState<{ stage: string; name: string }>();
+  const pending = typed?.stage === stageName ? typed.name : undefined;
+  const shown =
+    pending === undefined ? values : withValue(values, NAME_KEY, pending);
+  const errors = fieldErrors(rules, shown);
   const edit = (key: string, text: string) => {
     const next = withValue(values, key, text);
     onChange({ values: next, errors: fieldErrors(rules, next) });
   };
+  const commitName = () => {
+    if (pending === undefined) return;
+    setTyped(undefined);
+    if (pending !== textOf(values, NAME_KEY)) edit(NAME_KEY, pending);
+  };
   const renderField = (rule: StageFieldRule) => {
     const error = textOf(errors, rule.key);
     const readOnly = readOnlyKeys.includes(rule.key);
+    const held = rule.key === NAME_KEY && !readOnly;
+    const hint = readOnly ? READ_ONLY_HINT : fieldHint(rule);
+    const note = notes[rule.key];
     return (
       <FormField
         key={rule.key}
         label={rule.key}
-        constraintText={readOnly ? READ_ONLY_HINT : fieldHint(rule)}
+        constraintText={note === undefined ? hint : `${hint} ${note}`}
         errorText={readOnly ? undefined : error}
       >
         <Control
           rule={rule}
-          value={textOf(values, rule.key)}
+          value={textOf(shown, rule.key)}
           invalid={!readOnly && error !== undefined}
           readOnly={readOnly}
           agents={agents}
           originalAgent={originalAgent}
-          onText={(text) => edit(rule.key, text)}
+          onText={(text) =>
+            held
+              ? setTyped({ stage: stageName, name: text })
+              : edit(rule.key, text)
+          }
+          {...(held ? { onCommit: commitName } : {})}
         />
       </FormField>
     );
