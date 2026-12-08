@@ -1245,9 +1245,30 @@ describe('workflow canvas API contract', () => {
       expect(namedExample(copy, 'noProject')).toEqual(example);
     });
 
+    it('says in the note of version 1.17.7 how a library id travels, when an entry is ready, in what order they come, and what a copy checks first', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.17\.7 states four rules that the contract left open about the library: the `\/` of a library id is sent as `%2F`, entries come in the order of their names, an entry is ready only when the server can open and run it, and `as` is checked before the library id of a copy/,
+      );
+      const operation = (path: string, method: string) =>
+        words(
+          (spec.paths[path]?.[method] as unknown as { description: string })
+            .description,
+        );
+      expect(operation('/api/library', 'get')).toMatch(
+        /in the order of their names.*An entry is ready only when the server can open and run it.*`waits` says so/,
+      );
+      expect(operation('/api/library/{name}', 'get')).toMatch(
+        /The `\/` of the id is sent as `%2F`. An unencoded `\/` is another path and is 404/,
+      );
+      expect(operation('/api/library/{name}/copy', 'post')).toMatch(
+        /`as` is checked before the library id, so a bad `as` is 400 `bad_name` whatever entry it is sent to/,
+      );
+    });
+
     it('places no_project in the order of checks and says that its fix depends on the cause', () => {
       expect(words(spec.info.description)).toMatch(
-        /that state begins with a session that has no project folder \(409 `no_project`\), before a name that is taken/,
+        /that state begins with a session that has no project folder \(409 `no_project`\), before a name that is taken\. In `copyLibraryWorkflow`, `as` is checked before the library id/,
       );
       const error = spec.components.schemas['Error'] as unknown as {
         properties: { fix: { description: string } };
@@ -1467,7 +1488,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.4');
+      expect(info.version).toBe('1.17.7');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

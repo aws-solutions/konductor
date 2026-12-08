@@ -29,9 +29,10 @@ const STUB_TIMES =
 const CONSOLE_KEEP =
   'pins the 60 second keep time of console lines, which the Rust tests pin with a clock they move';
 
-const LIBRARY = 'the real server does not serve the workflow library yet';
 const PROMPT_CAP =
   'the real server refuses a rendered prompt over 100 KiB, which the stub does not cap, and a param of 65536 four-byte characters makes one';
+const STEERS_LIBRARY =
+  'the test gives the stub a library table of its own, which a binary cannot take';
 
 const SKIPS: Skip[] = [
   {
@@ -103,8 +104,16 @@ const SKIPS: Skip[] = [
     why: CLOCK,
   },
   {
-    test: /^(GET|POST) \/api\/library(?!\/\{name\}(\/copy)? > answers an unknown entry)|^the library with(?!.*is over the limit by its own count)/,
-    why: LIBRARY,
+    test: /^GET \/api\/library (at its response limits|over its entry limit|with )/,
+    why: STEERS_LIBRARY,
+  },
+  {
+    test: /^the library with a valid ready source over the text byte limit > (?!is over the limit by its own count)/,
+    why: STEERS_LIBRARY,
+  },
+  {
+    test: /^POST \/api\/library\/\{name}\/copy > moves nothing while the root has an active run/,
+    why: CLOCK,
   },
   {
     test: /^POST \/api\/workflows on a server with no agent installed > reports the empty catalog/,

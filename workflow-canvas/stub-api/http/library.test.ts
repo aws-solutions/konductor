@@ -44,6 +44,38 @@ describe('GET /api/library', () => {
   });
 });
 
+describe('GET /api/library in the order of the names', () => {
+  const stub = useStub();
+
+  it('lists the entries in the order of their names', async () => {
+    const reply = await stub().client.get(LIST_PATH);
+    const names = (reply.body as { entries: { name: string }[] }).entries.map(
+      (entry) => entry.name,
+    );
+    expect(names).toEqual([...names].sort());
+    expect(names.length).toBeGreaterThan(1);
+  });
+});
+
+describe('GET /api/library with a table given out of order', () => {
+  const stub = useStub({
+    library: [
+      { ...validPlanned, name: 'library/zebra' },
+      { ...validPlanned, name: 'library/apple' },
+      { ...validPlanned, name: 'library/middle' },
+    ] as unknown as readonly ShippedWorkflow[],
+  });
+
+  it('lists it in the order of the names', async () => {
+    const reply = await stub().client.get(LIST_PATH);
+    expect(
+      (reply.body as { entries: { name: string }[] }).entries.map(
+        (entry) => entry.name,
+      ),
+    ).toEqual(['library/apple', 'library/middle', 'library/zebra']);
+  });
+});
+
 describe('GET /api/library at its response limits', () => {
   const entries = Array.from({ length: 100 }, (_, index) => ({
     ...validPlanned,
@@ -253,6 +285,17 @@ describe('GET /api/library/{name}', () => {
       'not_found',
     );
   });
+
+  it('takes the slash of the id as %2F and answers an unencoded one as another path', async () => {
+    expect((await stub().client.get(entryPath(PLANNED))).status).toBe(422);
+    for (const path of [
+      '/api/library/library/k-design-doc-creation',
+      '/api/library/library/k-design-doc-creation/copy',
+      '/api/library/',
+    ]) {
+      expectError(await stub().client.get(path), 404, 'not_found');
+    }
+  });
 });
 
 describe('POST /api/library/{name}/copy', () => {
@@ -352,6 +395,16 @@ describe('POST /api/library/{name}/copy', () => {
     },
   );
 
+  it('checks as before the library id', async () => {
+    for (const id of ['library/not-shipped', PLANNED]) {
+      expectError(
+        await stub().client.post(copyPath(id), { as: 'Other' }),
+        400,
+        'bad_name',
+      );
+    }
+  });
+
   it('refuses an unknown field', async () => {
     expectError(
       await stub().client.post(copyPath(READY), {
@@ -361,5 +414,22 @@ describe('POST /api/library/{name}/copy', () => {
       400,
       'bad_request',
     );
+  });
+});
+
+describe('POST /api/library/{name}/copy while another process holds the workspace', () => {
+  const stub = useStub({ root: 'busy' });
+
+  it('refuses with the run of that process and writes nothing', async () => {
+    const reply = await stub().client.post(copyPath(READY), {
+      as: 'review-copy',
+    });
+
+    expectError(reply, 409, 'already_running');
+    expect(reply.body).toMatchObject({ run_id: expect.any(String) });
+    expect(await stub().client.get('/api/workflow')).toMatchObject({
+      status: 200,
+      body: { name: 'busy' },
+    });
   });
 });

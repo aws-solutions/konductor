@@ -2369,8 +2369,8 @@ mod tests {
         assert!(out.starts_with("{\"command\":\"flow\",\"error\":"), "{out}");
     }
 
-    /// A table with `plan`, which checks clean, and `waiting`, which has no text. The review workflow of the real table
-    /// cannot check clean in this build, so the tests that run or trust a shipped workflow use this one.
+    /// A table with `plan`, which checks clean, and `waiting`, which has no text, so the tests that run or trust a
+    /// shipped workflow do not depend on the rows of the real table.
     fn table() -> Library {
         use workflow_adapters::Row;
         let row = |stem: &str, text: Option<&str>| Row {

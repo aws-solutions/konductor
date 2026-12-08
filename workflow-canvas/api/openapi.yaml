@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.4
+  version: 1.17.7
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -112,7 +112,12 @@ info:
     file may hold in a `run` check and in a `done_when`, and says in words how
     a check runs. A file with a `run` of more than 64 entries, or a `done_when`
     of more than 64 ids, was checked and saved as valid before and is refused
-    now, but no server could run it, so no file that ran is refused.
+    now, but no server could run it, so no file that ran is refused. Version
+    1.17.7 states four rules that the contract left open about the library:
+    the `/` of a library id is sent as `%2F`, entries come in the order of
+    their names, an entry is ready only when the server can open and run it,
+    and `as` is checked before the library id of a copy. No call that worked
+    is refused by any of them.
 
     **Conventions**
 
@@ -175,7 +180,8 @@ info:
     workflow text (413 over the limit, then 422 for errors), and last the state
     of the file or of the run (404, 409). For `createWorkflow` and a Library
     copy that state begins with a session that has no project folder (409
-    `no_project`), before a name that is taken. The body's shape includes the
+    `no_project`), before a name that is taken. In `copyLibraryWorkflow`, `as`
+    is checked before the library id. The body's shape includes the
     `params` of a run: a missing or empty `goal`, a value that holds a NUL
     character, a key that is not a param name, a value that is not a string, and a value over its own limit are all
     422 `bad_params` (400 `bad_request` for a value that is not a string)
@@ -1172,9 +1178,11 @@ paths:
       operationId: listLibrary
       summary: List shipped workflows
       description: |
-        Lists the workflows shipped with this server. A ready entry can be
-        opened or copied. A planned entry names what it waits for and cannot
-        be opened or copied.
+        Lists the workflows shipped with this server, in the order of their
+        names. A ready entry can be opened or copied. A planned entry names
+        what it waits for and cannot be opened or copied. An entry is ready
+        only when the server can open and run it. A build that cannot read the
+        file lists it as planned, and `waits` says so.
       tags: [Library]
       responses:
         '200':
@@ -1213,6 +1221,8 @@ paths:
         Returns a ready shipped workflow in the shape of `GET /api/workflow`.
         Its document name includes the `library/` lookup prefix, while the
         parsed view has the workflow's own name. `read_only` is always true.
+        The `/` of the id is sent as `%2F`. An unencoded `/` is another path
+        and is 404.
       tags: [Library]
       parameters:
         - name: name
@@ -1350,7 +1360,9 @@ paths:
         launch-code exchange. The create is exclusive, so an existing name is
         409 and is never overwritten. A run active anywhere in the workspace
         is also 409; the response names that run, no file is created and the
-        root stays where it is.
+        root stays where it is. The `/` of the id is sent as `%2F`, as for
+        `GET /api/library/{name}`. `as` is checked before the library id, so a
+        bad `as` is 400 `bad_name` whatever entry it is sent to.
       tags: [Library]
       parameters:
         - name: name

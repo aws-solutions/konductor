@@ -336,8 +336,8 @@ can read every key of that text. What it holds instead is that a row the stub
 calls ready has a text, and a row it calls planned has none and gives the same
 reason.
 
-The Library lists its ready entries first and its planned ones after, each group
-by workflow name. That is the `library/<name>` id rather than the title on the
+The Library lists its entries, ready and planned together, in the order of their
+workflow names. That is the `library/<name>` id rather than the title on the
 card, so the titles a reader sees are not always in alphabetical order.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
@@ -536,9 +536,9 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1287 tests, 1228 pass
-and 59 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why).
-Of the tests that run on the real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1292 tests, 1243 pass
+and 49 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that run on the
+real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
 negative checks (an output that the stage does not declare, and one that is only on the prototype): they pass when
 nothing is blocked, and the others show the server judging the files and the checks. A test that follows a run
 starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
@@ -546,13 +546,13 @@ starts it with `useStub({ hold: true })`: the real server holds the first stage 
 the option. The skips are 15 tests that
 read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
 window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of the stub's reusable launch code;
-2 tests of `getRunEvents` that read the 60 second keep time of console lines, which the Rust tests pin with a clock
-they move; 1 test that needs more than the stub gives (it makes a prompt over the 100 KiB cap that the stub does not
-have); 36 tests of the workflow library (`GET
-/api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 2 tests of `createWorkflow`
-(`POST /api/workflows`), one that reads the stub clock and one that starts the stub with no agent, which the real server
-cannot do. The server does not serve the three operations of the library, so `capabilities` lists the other 10 of the 13
-operations of the contract, and the server answers each of those. Without the variable all 1287 run on the stub.
+1 test that starts the stub without some operations, which a binary cannot be told to do; 2 tests of `getRunEvents` that
+read the 60 second keep time of console lines, which the Rust tests pin with a clock they move; 1 test that needs more
+than the stub gives (it makes a prompt over the 100 KiB cap that the stub does not have); 25 tests of the workflow
+library (24 that give the stub a library table of its own, which a binary cannot take, and 1 that reads the stub
+clock); and 2 tests of `createWorkflow` (`POST /api/workflows`), one that reads the stub clock and one that starts the
+stub with no agent, which the real server cannot do. The server answers all 13 operations of the contract, and
+`capabilities` lists them all. Without the variable all 1292 run on the stub.
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
 "There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
@@ -594,9 +594,8 @@ Every diagnostic code has a case. There is no case with a valid `prompt_file`, b
 files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
-`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, except 8 cases that
-need a feature the server does not have: 7 in `functional` and 1 in `editing`, all of the library. The script names
-each with its reason. It makes a
+`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, 332 cases (229 in `functional` and 103 in `editing`), none left
+out. The script keeps a list of the cases that it leaves out, and the list is empty. It makes a
 temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
 first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
