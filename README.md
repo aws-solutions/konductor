@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/aws-solutions/konductor/v2.0.0/docs/assets/konductor-logo.svg" alt="Konductor logo" width="120" />
+<img src="https://raw.githubusercontent.com/aws-solutions/konductor/v2.1.0/docs/assets/konductor-logo.svg" alt="Konductor logo" width="120" />
 
 # Konductor
 
@@ -37,8 +37,12 @@ right specialist, checks what comes back, and sends it back for fixes when it fa
 - 🎼 **One request, the whole lifecycle.** Requirements, design, code, tests and docs, without
   hand-carrying artifacts between chats.
 - ✅ **Every phase gets checked.** Code, and documents a later phase implements or you ask to have
-  reviewed, pass one fresh reviewer; a standalone design, plan or requirements document passes its
-  checker skill; a one-file change of at most 50 lines passes by build, test and lint, reported with the diff stat. Code touching auth, secrets,
+  reviewed, pass one fresh reviewer (two for a diff with both app code and E2E or browser tests); a
+  standalone design, plan or requirements document passes its checker skill; a one-file change of at
+  most 50 lines passes by build, test and lint, reported with the diff stat
+  (`konductor` also runs its own `code-review` pass on it).
+  `konductor` counts that one file for the whole request and puts a `Review gate:` line in
+  each final reply after a file change. Code touching auth, secrets,
   data or infrastructure, every threat model, and a document that designs authentication,
   authorization or credential handling, exposes a service or data across a network boundary, or
   handles personal or sensitive data get the reviewer. Failed checks get one fix and one re-review.
@@ -83,9 +87,9 @@ at the end. Piping a script to `bash` runs code you haven't read; to check it fi
 [what the install script does](#what-the-install-script-does) below.
 Using the Claude Code plugin marketplace instead? Run `/plugin marketplace add aws-solutions/konductor`,
 then `/plugin install konductor@konductor`
-([details](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/tasks/install-claude-plugin-marketplace.md)). Plugin agents and SOPs use
+([details](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/tasks/install-claude-plugin-marketplace.md)). Plugin agents and SOPs use
 the `konductor:` prefix. Either Claude Code install needs agent-teams mode and tool permissions
-([setup](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/tasks/install-claude-code.md#2-enable-agent-teams-mode)).
+([setup](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/tasks/install-claude-code.md#2-enable-agent-teams-mode)).
 Using Kiro IDE? [Install via a Kiro Power](#install-via-kiro-power).
 
 **2. Start the orchestrator:**
@@ -110,8 +114,8 @@ test plan to `k-quality-assurance`, and verifies each handoff before moving on.
 
 <br/>
 
-[`scripts/konductor-bootstrap.sh`](https://github.com/aws-solutions/konductor/blob/v2.0.0/scripts/konductor-bootstrap.sh) downloads the real installer,
-[`scripts/konductor-install.sh`](https://github.com/aws-solutions/konductor/blob/v2.0.0/scripts/konductor-install.sh), checks it against the checksum
+[`scripts/konductor-bootstrap.sh`](https://github.com/aws-solutions/konductor/blob/v2.1.0/scripts/konductor-bootstrap.sh) downloads the real installer,
+[`scripts/konductor-install.sh`](https://github.com/aws-solutions/konductor/blob/v2.1.0/scripts/konductor-install.sh), checks it against the checksum
 GitHub's Contents API reports for that file, and runs it. It needs `jq` to read that checksum.
 Piping a script into `bash` runs code you haven't read, so read both scripts first if you want to
 audit them.
@@ -140,7 +144,7 @@ It then runs `konductor install` against `$HOME`, which fetches the agents, skil
 
 Use this for a pinned commit, a platform without a published binary, or to audit the code before
 installing. The CLI builds with plain `cargo` and a public Rust toolchain.
-[`scripts/konductor-clone-install.sh`](https://github.com/aws-solutions/konductor/blob/v2.0.0/scripts/konductor-clone-install.sh) does all of this in one
+[`scripts/konductor-clone-install.sh`](https://github.com/aws-solutions/konductor/blob/v2.1.0/scripts/konductor-clone-install.sh) does all of this in one
 command and keeps a checkout under `~/.konductor/git/konductor` up to date on re-runs. It honors the
 same `KONDUCTOR_HARNESS` variable.
 
@@ -167,7 +171,7 @@ konductor install --from . --harness claude --target <dir-with-.claude-marker>
 claude --agent konductor
 ```
 
-See [`cli/README.md`](https://github.com/aws-solutions/konductor/blob/v2.0.0/cli/README.md#getting-started) for prerequisites and a full walkthrough.
+See [`cli/README.md`](https://github.com/aws-solutions/konductor/blob/v2.1.0/cli/README.md#getting-started) for prerequisites and a full walkthrough.
 
 </details>
 
@@ -176,11 +180,11 @@ See [`cli/README.md`](https://github.com/aws-solutions/konductor/blob/v2.0.0/cli
 
 <br/>
 
-[`powers/konductor/`](https://github.com/aws-solutions/konductor/blob/v2.0.0/powers/konductor/) is a Kiro [Power](https://kiro.dev/docs/powers/), imported
+[`powers/konductor/`](https://github.com/aws-solutions/konductor/blob/v2.1.0/powers/konductor/) is a Kiro [Power](https://kiro.dev/docs/powers/), imported
 straight from GitHub. It's a third install path, alongside the install script and a source build.
 
 1. In Kiro, open the Powers panel and choose **Add Custom Power** → **Import power from GitHub**.
-2. Enter `https://github.com/aws-solutions/konductor/tree/v2.0.0/powers/konductor`.
+2. Enter `https://github.com/aws-solutions/konductor/tree/v2.1.0/powers/konductor`.
 3. Choose **Install**. This registers the Power's manifest; onboarding itself runs separately, the first time you invoke it (step 4 below).
 4. Either say "konductor", "install konductor", or "set up konductor" in a chat session, or use the Try-power action in the installed Powers list. Both trigger the same onboarding skill.
 
@@ -190,7 +194,7 @@ macOS; on Windows, use WSL), and runs `konductor install --harness kiro-v3`. It 
 project you invoked it from, never `$HOME`, and shows you the plan and asks once before it starts.
 A second skill, `konductor-help`, answers questions about the install afterward.
 
-See [Install via Kiro Power](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/tasks/install-kiro-power.md) for supported platforms,
+See [Install via Kiro Power](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/tasks/install-kiro-power.md) for supported platforms,
 updating, uninstalling, MCP server setup and troubleshooting.
 
 </details>
@@ -220,7 +224,7 @@ replaces it (with a warning). `claude` installs alongside either one in the same
 Without `--from`, `install` fetches a published GitHub release, including the platform's
 `skill-lookup-mcp` binary. On a platform with no published binary, install still succeeds and only
 skill lookups are unavailable. See
-[`cli/README.md`](https://github.com/aws-solutions/konductor/blob/v2.0.0/cli/README.md#installing-without---from-the-github-release--main-branch-dist-fallback-chain)
+[`cli/README.md`](https://github.com/aws-solutions/konductor/blob/v2.1.0/cli/README.md#installing-without---from-the-github-release--main-branch-dist-fallback-chain)
 for the full fallback chain.
 
 | Command               | Purpose                                                                              |
@@ -240,7 +244,8 @@ for the full fallback chain.
 
 `konductor` is where you start. It does the work in your session and brings in one fresh specialist
 reviewer at each phase gate; it spawns a specialist to do work only for a tool, skill or SOP it lacks
-or for parallel work on disjoint files. A failed review gets one fix and one re-review; a CRITICAL or IMPORTANT finding still open after that is reported to you. On Kiro CLI it trusts only reads, so
+or for work it splits into a team (one writer per independent part, or the owner of each phase for a
+request of three or more phases; small work stays solo, even across phases). A failed review gets one fix and one re-review; a CRITICAL or IMPORTANT finding still open after that is reported to you. On Kiro CLI it trusts only reads, so
 each write and shell command asks you first; widen `allowedTools` in your agent config if you want
 fewer prompts.
 
@@ -260,7 +265,7 @@ fewer prompts.
 
 Every agent runs Claude Sonnet 5.5 (`claude-sonnet-5.5` on Kiro, `claude-sonnet-5-5` on Claude
 Code). Full details, including each agent's tools, are in the
-[agents reference](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/agents.md).
+[agents reference](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/agents.md).
 
 `konductor-mux-orchestrator` and `konductor-cmux-orchestrator` start each specialist in its own
 pane. On Kiro CLI the specialist runs with `--trust-all-tools`, so it runs shell commands and MCP
@@ -281,17 +286,17 @@ removes the entries install added and keeps yours. No ask rule is written for a 
 install, when that settings file cannot be written (install still succeeds and ends by printing the
 rules to add by hand), or for a tool one of your own entries already covers. For a plugin install,
 add `mcp__plugin_konductor_aws-mcp__<tool>` for each of the three to `permissions.ask` yourself (see
-[Install from the Claude plugin marketplace](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/tasks/install-claude-plugin-marketplace.md)
-and [What each agent can do to your machine](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/agents.md#what-each-agent-can-do-to-your-machine)).
+[Install from the Claude plugin marketplace](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/tasks/install-claude-plugin-marketplace.md)
+and [What each agent can do to your machine](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/agents.md#what-each-agent-can-do-to-your-machine)).
 Use the multiplexer orchestrators only in a workspace and with AWS credentials you are willing to
 let an agent act on. With
 `konductor`, Claude Code specialists follow your `~/.claude/settings.json`; on Kiro CLI,
 `k-developer`, `k-architect` and `k-quality-assurance` already run shell commands without asking.
-See [What each agent can do to your machine](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/agents.md#what-each-agent-can-do-to-your-machine).
+See [What each agent can do to your machine](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/agents.md#what-each-agent-can-do-to-your-machine).
 
 ### Orchestration mode
 
-`konductor` runs in one of two modes. `auto`, the default, is the single-writer shape described
+`konductor` runs in one of two modes. `auto`, the default, is the adaptive shape described
 above. `coordinator` makes `konductor` read-only: it hands every change to a specialist and checks
 the result, the way the mux and cmux orchestrators work. There is no command for this setting; edit
 your user config by hand:
@@ -309,7 +314,7 @@ Only this file is read. A value in a project's `.konductor/config.yml` is ignore
 
 `install` wires a session-start hook for `konductor`, also under `--no-telemetry`. Under
 `coordinator` the hook tells `konductor` to read the installed coordinator routing rules
-(`k-orchestrator-routing-rules.md`) before it does anything else. The hook acts only for the install that wired it; see [where the hook may point](https://github.com/aws-solutions/konductor/blob/v2.0.0/cli/README.md#orchestration-mode). Under `auto`, or with no setting,
+(`k-orchestrator-routing-rules.md`) before it does anything else. The hook acts only for the install that wired it; see [where the hook may point](https://github.com/aws-solutions/konductor/blob/v2.1.0/cli/README.md#orchestration-mode). Under `auto`, or with no setting,
 the hook injects nothing and the session costs nothing extra, except that on a Claude Code resume or
 compact it prints `Orchestration: auto`, so a session that changed mode sees the change. The hook never fails a session: if
 it recognises a `konductor` session but cannot apply `coordinator`, it prints one fallback line
@@ -321,7 +326,7 @@ resume or compact states it again when the mode changed:
 | Reply | Meaning |
 | --- | --- |
 | `Orchestration: coordinator` | The coordinator rules are in effect |
-| `Orchestration: auto (default)` | `auto` by setting or by default. With `coordinator` set, no hook output arrived: run `konductor doctor`, then see [Troubleshooting](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/troubleshooting.md#9-the-first-reply-says-orchestration-auto-but-i-set-coordinator) |
+| `Orchestration: auto (default)` | `auto` by setting or by default. With `coordinator` set, no hook output arrived: run `konductor doctor`, then see [Troubleshooting](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/troubleshooting.md#9-the-first-reply-says-orchestration-auto-but-i-set-coordinator) |
 | `Orchestration: auto (fallback: <reason>)` | The hook could not apply `coordinator`, for example `orchestration.mode is "Coordinator"; expected auto or coordinator`. Fix what the reason names |
 | `Orchestration: auto` | The mode changed to `auto` since the session started (Claude Code resume or compact) |
 
@@ -388,10 +393,10 @@ doesn't work, and `/prompts` lists what's available.
 
 </details>
 
-More walkthroughs: [understand a codebase](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/use-cases/understand-a-codebase.md),
-[design a system](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/use-cases/design-a-system.md),
-[plan and verify work](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/use-cases/plan-and-verify-work.md) and
-[review code and tests](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/use-cases/review-code-and-tests.md).
+More walkthroughs: [understand a codebase](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/use-cases/understand-a-codebase.md),
+[design a system](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/use-cases/design-a-system.md),
+[plan and verify work](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/use-cases/plan-and-verify-work.md) and
+[review code and tests](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/use-cases/review-code-and-tests.md).
 
 ---
 
@@ -401,7 +406,7 @@ More walkthroughs: [understand a codebase](https://github.com/aws-solutions/kond
 
 Skills are packaged expertise the agents load when they need it. For Claude Code, every skill in an
 agent's `skills:` frontmatter is injected in full at session start; other skills load on demand
-([how loading works](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/guides/getting-started-claude.md#skills-how-they-load-and-who-can-invoke-them)).
+([how loading works](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/guides/getting-started-claude.md#skills-how-they-load-and-who-can-invoke-them)).
 
 | Area | Count | Examples |
 | --- | ---: | --- |
@@ -414,7 +419,7 @@ agent's `skills:` frontmatter is injected in full at session start; other skills
 | Research & security | 4 | `external-research`, `security-remediation`, `find-aws-skills`, `about-konductor` |
 | Kiro spec generation | 3 | `kiro-requirements-generation`, `kiro-design-generation`, `kiro-task-generation` |
 
-Browse them all in the [skills catalog](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/skills.md).
+Browse them all in the [skills catalog](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/skills.md).
 
 ### 📜 19 SOPs
 
@@ -430,7 +435,7 @@ SOPs are repeatable, multi-step workflows. Run them as `/agent-sop:<name>` in Ki
 | `k-full-sdlc` | | `k-codebase-analysis` | |
 
 Plus `about-konductor` for onboarding and `k-delegate`, which the orchestrator uses internally.
-Each one is explained, with a flowchart, in [SOP workflows](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/sop-workflows/README.md).
+Each one is explained, with a flowchart, in [SOP workflows](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/sop-workflows/README.md).
 
 ### 💾 Persistent memory
 
@@ -454,7 +459,7 @@ Tune the size limits and an allowlist of external domains with an optional confi
 rejects any write that breaks the rules and tells you why; nothing is dropped silently.
 
 ```bash
-mkdir -p .konductor && curl -fsSL https://raw.githubusercontent.com/aws-solutions/konductor/v2.0.0/skills/persistent-memory/memory-config.json.template \
+mkdir -p .konductor && curl -fsSL https://raw.githubusercontent.com/aws-solutions/konductor/v2.1.0/skills/persistent-memory/memory-config.json.template \
   -o .konductor/memory-config.json
 ```
 
@@ -469,8 +474,8 @@ need them. `k-architect` and `k-developer` get the full server, including AWS AP
 agent-initiated calls with the `aws:ViaAWSMCPService` and `aws:CalledViaAWSMCP` IAM condition keys.
 On Kiro CLI their knowledge tools are auto-approved and API tools ask first. `konductor` is granted
 only the five read-only documentation, skill and Region tools, by name, on both harnesses. See
-[Install for Claude Code](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/tasks/install-claude-code.md#optional-integrations) or
-[Install for Kiro CLI](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/tasks/install-kiro-cli.md).
+[Install for Claude Code](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/tasks/install-claude-code.md#optional-integrations) or
+[Install for Kiro CLI](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/tasks/install-kiro-cli.md).
 The [AWS Agent Toolkit](https://github.com/aws/agent-toolkit-for-aws) also offers an OAuth
 connection, an AWS-managed plugin and standalone skills.
 
@@ -483,8 +488,8 @@ Everything else is bring-your-own:
 
 - **Browser automation:** `k-browser` uses a [`@playwright/mcp`](https://github.com/microsoft/playwright-mcp)
   server. Install Chromium after configuring it.
-- **Slack search:** `k-researcher` with a Slack MCP server ([guide](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/guides/slack-integration.md)).
-- **Asana:** `k-product-manager` with an Asana MCP server ([guide](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/guides/asana-integration.md)).
+- **Slack search:** `k-researcher` with a Slack MCP server ([guide](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/guides/slack-integration.md)).
+- **Asana:** `k-product-manager` with an Asana MCP server ([guide](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/guides/asana-integration.md)).
 
 ---
 
@@ -544,9 +549,9 @@ own; servers such as Playwright MCP are yours to configure.
   `k-architect` and `k-developer` read AWS documentation and call AWS APIs.
 - **Child Claude Code sessions.** `konductor-mux-orchestrator` and `konductor-cmux-orchestrator`
   dispatch each specialist into a new tmux, zellij or cmux pane as a child `claude` session
-  ([`tmux-dispatch.sh`](https://github.com/aws-solutions/konductor/blob/v2.0.0/skills/mux-dispatch/tmux-dispatch.sh),
-  [`zellij-dispatch.sh`](https://github.com/aws-solutions/konductor/blob/v2.0.0/skills/mux-dispatch/zellij-dispatch.sh),
-  [`cmux-dispatch.sh`](https://github.com/aws-solutions/konductor/blob/v2.0.0/skills/cmux-dispatch/cmux-dispatch.sh)). The permission mode decides how the
+  ([`tmux-dispatch.sh`](https://github.com/aws-solutions/konductor/blob/v2.1.0/skills/mux-dispatch/tmux-dispatch.sh),
+  [`zellij-dispatch.sh`](https://github.com/aws-solutions/konductor/blob/v2.1.0/skills/mux-dispatch/zellij-dispatch.sh),
+  [`cmux-dispatch.sh`](https://github.com/aws-solutions/konductor/blob/v2.1.0/skills/cmux-dispatch/cmux-dispatch.sh)). The permission mode decides how the
   child starts:
 
   | Mode | Child command | Effect |
@@ -584,17 +589,17 @@ own; servers such as Playwright MCP are yours to configure.
 
 Report bugs, ask questions and request features in
 [GitHub issues](https://github.com/aws-solutions/konductor/issues). For a security vulnerability,
-follow [SECURITY.md](https://github.com/aws-solutions/konductor/blob/v2.0.0/SECURITY.md) instead.
+follow [SECURITY.md](https://github.com/aws-solutions/konductor/blob/v2.1.0/SECURITY.md) instead.
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](https://github.com/aws-solutions/konductor/blob/v2.0.0/CONTRIBUTING.md),
-and see the [Code of Conduct](https://github.com/aws-solutions/konductor/blob/v2.0.0/CODE_OF_CONDUCT.md). To change agent behavior or build the CLI from
-source, read [contributing and customizing](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/appendix/contributing.md).
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](https://github.com/aws-solutions/konductor/blob/v2.1.0/CONTRIBUTING.md),
+and see the [Code of Conduct](https://github.com/aws-solutions/konductor/blob/v2.1.0/CODE_OF_CONDUCT.md). To change agent behavior or build the CLI from
+source, read [contributing and customizing](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/appendix/contributing.md).
 
 ## Security
 
-See [SECURITY.md](https://github.com/aws-solutions/konductor/blob/v2.0.0/SECURITY.md) to report a vulnerability. Please don't open a public issue.
+See [SECURITY.md](https://github.com/aws-solutions/konductor/blob/v2.1.0/SECURITY.md) to report a vulnerability. Please don't open a public issue.
 
 ## License
 
@@ -623,7 +628,7 @@ see [Opting out](#opting-out).
   the raw value is never sent and the same session hashes differently on another install.
 
 **What's never sent:** project paths, directory names or file contents. The exact schema is in
-[`docs/telemetry-schema.json`](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/telemetry-schema.json).
+[`docs/telemetry-schema.json`](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/telemetry-schema.json).
 
 **The machine identifier.** The first time an event is reported on a machine, Konductor creates a
 UUID and stores it in `$HOME/.konductor/telemetry.json`. Every project on that machine sends the same
@@ -659,7 +664,7 @@ To turn off telemetry for the Claude Code plugin, do any one of these:
    from reporting on this machine.
 
 See also
-[Install via the Claude Code plugin marketplace](https://github.com/aws-solutions/konductor/blob/v2.0.0/docs/user-guide/tasks/install-claude-plugin-marketplace.md#telemetry).
+[Install via the Claude Code plugin marketplace](https://github.com/aws-solutions/konductor/blob/v2.1.0/docs/user-guide/tasks/install-claude-plugin-marketplace.md#telemetry).
 
 ### Opting out
 
