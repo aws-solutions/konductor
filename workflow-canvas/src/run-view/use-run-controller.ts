@@ -16,6 +16,8 @@ import {
 } from '../execution/core/run-progress';
 import { attentionFor, type Attention } from '../execution/core/attention';
 import type { FollowedRun } from '../execution/core/run-follow';
+import type { RunSummaryRow } from '../execution/core/run-history';
+import { rowOf } from '../execution/core/runs-place';
 import type { StageSpans } from '../execution/core/stage-clock';
 import { useStageClock } from '../execution/use-stage-clock';
 import type { ReadEvents } from '../run-client/follow-run-events';
@@ -109,6 +111,12 @@ export interface RunController {
   readonly checksFailure: string | undefined;
   /** Whether that text is the goal of the run being followed. */
   readonly ofThisRun: boolean;
+  /**
+   * The row of the past runs for the run being followed when `ofThisRun` is
+   * false, which holds the goal it was started with. It is `undefined` until
+   * the list names that run.
+   */
+  readonly joinedRun: RunSummaryRow | undefined;
   /**
    * The workflow the run being followed uses: the file kept the moment this
    * page asked for that run, or the file as it is saved now for a run it did
@@ -389,7 +397,8 @@ export function useRunController({
     noRunRead:
       ports.readEvents === undefined && ports.readRunState === undefined,
   };
-  const timing = runTiming(runId ?? '', history.runs, seen?.at ?? ports.now());
+  const followedRow = rowOf(history.runs, runId);
+  const timing = runTiming(followedRow, seen?.at ?? ports.now());
   // The follower seeds its stages from the file the page draws the run
   // against. For a run this page did not start that is the file as it is
   // saved now, so there is no total of this run's stages to count, and the
@@ -452,12 +461,14 @@ export function useRunController({
       ? { error: followMessage(follow) }
       : {}),
   };
+  const ofThisRun = goalIsOfThisRun(started, runFinished);
   return {
     goal,
     params,
     checks: checkRows(declaredChecks, checks.states, stages),
     checksFailure: checks.failure,
-    ofThisRun: goalIsOfThisRun(started, runFinished),
+    ofThisRun,
+    joinedRun: ofThisRun ? undefined : followedRow,
     runSource,
     canStart: canStartRun(decision),
     disabledReason: startDisabledReason(decision),

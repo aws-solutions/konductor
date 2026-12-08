@@ -6,12 +6,10 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import { useEffect, useRef, useState } from 'react';
 import { DropPanel } from '../chrome/DropPanel';
 import { GOAL_MAX_LENGTH, goalProblem } from '../execution/core/goal';
+import type { RunSummaryRow } from '../execution/core/run-history';
 import { ParamFields } from './ParamFields';
 import type { ParamBox } from './run-params';
-import { startsOnEnter } from './run-start';
-
-const NO_GOAL_OF_JOINED_RUN =
-  'This run was already going, so its goal is not known here.';
+import { joinedGoalSentence, startsOnEnter } from './run-start';
 
 const GOAL_DESCRIPTION =
   'What the run should achieve. Every stage is given it.';
@@ -39,6 +37,7 @@ export function RunGoalMenu({
   goal,
   params,
   ofThisRun,
+  joinedRun,
   touched,
   canStart,
   disabledReason,
@@ -51,6 +50,8 @@ export function RunGoalMenu({
   params: readonly ParamBox[];
   /** Whether the goal shown is the goal of the run being followed. */
   ofThisRun: boolean;
+  /** The row of the past runs for that run when `ofThisRun` is false. */
+  joinedRun: RunSummaryRow | undefined;
   /** Whether the person has typed a goal or asked for a run. */
   touched: boolean;
   canStart: boolean;
@@ -106,13 +107,17 @@ export function RunGoalMenu({
       <SpaceBetween size="s">
         <FormField
           label="Goal"
-          description={ofThisRun ? GOAL_DESCRIPTION : NO_GOAL_OF_JOINED_RUN}
+          description={
+            ofThisRun ? GOAL_DESCRIPTION : joinedGoalSentence(joinedRun)
+          }
           constraintText={`At most ${GOAL_MAX_LENGTH} characters.`}
           errorText={ofThisRun ? problem : undefined}
         >
+          {/* The goal of a run this page did not start stays out of the
+              box, so a goal the server cut is never sent again as if whole. */}
           <Input
             value={ofThisRun ? goal : ''}
-            placeholder={ofThisRun ? undefined : 'Not known'}
+            placeholder={ofThisRun || joinedRun ? undefined : 'Not known'}
             readOnly={!ofThisRun}
             autoFocus
             onChange={({ detail }) => onGoal(detail.value)}

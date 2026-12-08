@@ -297,6 +297,7 @@ export function App({
       goal={nextRunner.goal}
       params={nextRunner.params}
       ofThisRun={nextRunner.ofThisRun}
+      joinedRun={nextRunner.joinedRun}
       touched={nextRunner.goalTouched}
       canStart={nextRunner.canStart}
       disabledReason={nextRunner.disabledReason}
