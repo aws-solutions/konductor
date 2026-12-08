@@ -6,6 +6,7 @@ import {
   goalIsOfThisRun,
   goalText,
   joinedGoalSentence,
+  NOTE_GOAL_CHARS,
   sameGoalSource,
   startDisabledReason,
   startNotice,
@@ -104,6 +105,62 @@ describe('joinedGoalSentence', () => {
     ],
   ])('says what is known for %s', (_, given, said) => {
     expect(joinedGoalSentence(given)).toContain(said);
+  });
+
+  describe('with the note limit', () => {
+    const LONG = Array.from({ length: 50 }, (_, i) => `step${i}`).join(' ');
+    const quoted = (sentence: string) =>
+      /starts "(.*)"\.$/.exec(sentence)?.[1] ?? '';
+
+    it('shows a short whole goal whole', () => {
+      expect(
+        joinedGoalSentence(row('Fix the build'), NOTE_GOAL_CHARS),
+      ).toContain('with the goal "Fix the build".');
+    });
+
+    it('quotes only the start of a long whole goal, to a word boundary', () => {
+      const said = joinedGoalSentence(row(LONG), NOTE_GOAL_CHARS);
+
+      expect(said).toContain('with a long goal. It starts "step0 step1 ');
+      expect(quoted(said).length).toBeLessThanOrEqual(NOTE_GOAL_CHARS);
+      expect(LONG.startsWith(`${quoted(said)} `)).toBe(true);
+    });
+
+    it('quotes only the start of a goal the server cut, and says it was cut', () => {
+      const said = joinedGoalSentence(row(LONG, true), NOTE_GOAL_CHARS);
+
+      expect(said).toContain('too long to show whole. It starts "step0 ');
+      expect(quoted(said).length).toBeLessThanOrEqual(NOTE_GOAL_CHARS);
+    });
+
+    it.each([
+      [
+        'a word that crosses the limit',
+        `${'a'.repeat(199)} bbb`,
+        'a'.repeat(199),
+      ],
+      [
+        'a word that ends at the limit',
+        `${'a'.repeat(200)} b`,
+        'a'.repeat(200),
+      ],
+      ['no word boundary at all', 'a'.repeat(250), 'a'.repeat(200)],
+      [
+        'characters outside the basic plane',
+        '🙂'.repeat(250),
+        '🙂'.repeat(200),
+      ],
+    ])('cuts %s', (_, goal, start) => {
+      expect(quoted(joinedGoalSentence(row(goal), NOTE_GOAL_CHARS))).toBe(
+        start,
+      );
+    });
+
+    it('gives a long goal whole without the limit, as the Goal panel does', () => {
+      expect(joinedGoalSentence(row(LONG))).toContain(
+        `with the goal "${LONG}".`,
+      );
+    });
   });
 });
 

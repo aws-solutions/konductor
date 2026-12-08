@@ -11,7 +11,11 @@ import { MessageText } from '../workflow/MessageText';
 import { FollowAlerts } from './FollowAlerts';
 import { CANNOT_STOP_RUN } from './RunGoalMenu';
 import './run-view.css';
-import { joinedGoalSentence, type TrustRefused } from './run-start';
+import {
+  joinedGoalSentence,
+  NOTE_GOAL_CHARS,
+  type TrustRefused,
+} from './run-start';
 import type { RunController } from './use-run-controller';
 
 // A run this page did not ask for: another tab started it, or it was going
@@ -44,9 +48,10 @@ function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
  * from the same controller through `RunGoalMenu`, and the declared checks are
  * a count on the floor bar. The past runs are not here: the Runs place is the
  * list of them. For a run this page did not start, a line above the floor
- * gives the goal the list of runs names and says its other params are not
- * known, because the boxes that would have held them are behind a Run that a
- * going run replaces with Stop run.
+ * gives the goal the list of runs names, only its start when it is long, and
+ * says its other params are not known, because the boxes that would have held
+ * them are behind a Run that a going run replaces with Stop run. The
+ * read-only Goal panel, shown once the reads give up, gives it in full.
  *
  * It draws what `controller` holds and fetches nothing; the run is followed by
  * the page, which keeps that controller whether this view is on show or not,
@@ -148,7 +153,7 @@ export function RunView({
       )}
       {!controller.ofThisRun && (
         <p className="wf-run-inputs-note" data-testid="run-inputs-note">
-          {`${joinedGoalSentence(controller.joinedRun)} ${PARAMS_NOT_KNOWN}`}
+          {`${joinedGoalSentence(controller.joinedRun, NOTE_GOAL_CHARS)} ${PARAMS_NOT_KNOWN}`}
         </p>
       )}
       <FollowAlerts

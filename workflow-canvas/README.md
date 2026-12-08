@@ -1234,10 +1234,12 @@ draws the floor of the one that is opened.
 - If the server answers 409 `already_running`, as it does when a run from
   another tab is going, the page follows the run named in that answer instead
   of starting one, and the inputs typed are not used for it. A line above the
-  floor gives that run's goal once the list of past runs names it, says when
-  the server cut it, and says its other params are not known, since no call
-  gives them back. The boxes come back with the typed values or defaults once
-  that run has ended.
+  floor gives that run's goal once the list of past runs names it, quoting
+  only its first 200 characters, to a word boundary, when it is longer. It
+  says when the server cut the goal, and says its other params are not known,
+  since no call gives them back. If the reads give up, the read-only Goal
+  panel gives the goal in full. The boxes come back with the typed values or
+  defaults once that run has ended.
 - Resume works after a reload, though the launch code works once: the page
   resumes from the session it kept (see above). The page keeps the id of the
   latest run in the storage of the browser tab (`sessionStorage`; the id is no
