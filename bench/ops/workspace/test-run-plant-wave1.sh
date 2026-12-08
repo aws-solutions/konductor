@@ -51,6 +51,8 @@ export CALLS="$T/calls.log" KSHA W1_R="$T/r" W1_DOCKER="$T/docker" W1_QH="$T/qh.
   W1_KIRO_BIN="$T/kiro" W1_KIRO_SHA="$KSHA"
 run() { : > "$CALLS"; bash "$SCRIPT" "$@" > "$T/out.txt" 2>&1; }
 paid_calls() { grep -c 'plant-wave.sh 1$' "$CALLS" || true; }
+# w1sum LEDGER: the spend, the sum of column 2 (a wave is a reserve row, then a settle row with the difference to its credits; D-369)
+w1sum() { awk -F'\t' '{ s += $2 } END { printf "%g", s + 0 }' "$1"; }
 
 # 1. --plan prints trials, cap and forecast, starts no wave, writes nothing
 run --plan; rc=$?
@@ -85,20 +87,20 @@ rm "$T/ledger.tsv"
 
 # 5. the paid path with the stub: one wave call, credits into the ledger, results under W1_R, then spend 20.5 + 15 is allowed
 run; rc=$?
-[ "$rc" = 0 ] && [ "$(paid_calls)" = 1 ] && [ -s "$T/r/out-wave1.log" ] && grep -q '20.5' "$T/ledger.tsv" && grep -q 'credits 20.5 of 45' "$T/out.txt" \
-  && ok "paid path: one wave call, ledger 20.5, log outside the repo" || { bad "paid path (rc $rc)"; cat "$T/out.txt"; }
+[ "$rc" = 0 ] && [ "$(paid_calls)" = 1 ] && [ -s "$T/r/out-wave1.log" ] && [ "$(w1sum "$T/ledger.tsv")" = 20.5 ] && [ "$(wc -l < "$T/ledger.tsv")" = 2 ] && sed -n 1p "$T/ledger.tsv" | grep -q "$(printf '\t15\twave1\treserve$')" && grep -q 'counted=20.5 settle$' "$T/ledger.tsv" && grep -q 'credits 20.5 of 45' "$T/out.txt" \
+  && ok "paid path: one wave call, a reserve row of 15 then a settle row, ledger 20.5, log outside the repo" || { bad "paid path (rc $rc)"; cat "$T/out.txt"; }
 run; [ $? = 1 ] && grep -q 'exists' "$T/out.txt" && [ "$(paid_calls)" = 0 ] && ok "a second run is refused (out dir exists)" || bad "second run"
 
 # 6. a failing wave keeps its exit code and is still ledgered; a summary-less run counts the full cap
 find "$T/r/out-wave1" -mindepth 1 -delete; rmdir "$T/r/out-wave1"; rm "$T/r/out-wave1.log"
 DK_RC=3 DK_CREDITS=2 run; rc=$?
-[ "$rc" = 3 ] && [ "$(wc -l < "$T/ledger.tsv")" = 2 ] && ok "a failed wave keeps exit 3 and is ledgered" || { bad "failed wave (rc $rc)"; cat "$T/out.txt"; }
+[ "$rc" = 3 ] && [ "$(wc -l < "$T/ledger.tsv")" = 4 ] && [ "$(w1sum "$T/ledger.tsv")" = 22.5 ] && ok "a failed wave keeps exit 3 and is ledgered" || { bad "failed wave (rc $rc)"; cat "$T/out.txt"; }
 
 # 6b. a wave that stops before its first agent call (its out dir holds only bench's two start files) is ledgered at 0, not
 #     the cap (2026-12-03 17:15: SR-12 refused, the ledger counted 45); a failure after a run started still counts the cap
 find "$T/r/out-wave1" -mindepth 1 -delete; rmdir "$T/r/out-wave1"; rm -f "$T/r/out-wave1.log"; rm "$T/ledger.tsv"
 DK_NOCALL=1 run; rc=$?
-[ "$rc" = 1 ] && [ "$(cut -f2 "$T/ledger.tsv")" = 0 ] && grep -q 'exit 1, no agent call' "$T/ledger.tsv" && grep -q 'stopped before its first agent call' "$T/out.txt" \
+[ "$rc" = 1 ] && [ "$(w1sum "$T/ledger.tsv")" = 0 ] && grep -q 'exit 1, no agent call' "$T/ledger.tsv" && grep -q 'stopped before its first agent call' "$T/out.txt" \
   && ok "a wave that stops before any agent call is ledgered at 0" || { bad "no-call wave (rc $rc)"; cat "$T/out.txt" "$T/ledger.tsv"; }
 # 6c. a rerun moves such an out dir aside (kept, with its log), then runs the wave
 run; rc=$?
@@ -109,7 +111,7 @@ run; rc=$?
 # 6d. a wave that failed after a run started, with no summary, counts the full cap and its out dir is never moved
 find "$T/r/out-wave1" -mindepth 1 -delete; rmdir "$T/r/out-wave1"; rm -f "$T/r/out-wave1.log"; rm "$T/ledger.tsv"
 DK_CALLFAIL=1 run; rc=$?
-[ "$rc" = 1 ] && [ "$(cut -f2 "$T/ledger.tsv")" = 45 ] && grep -q 'the ledger counts the full cap 45' "$T/out.txt" \
+[ "$rc" = 1 ] && [ "$(w1sum "$T/ledger.tsv")" = 45 ] && grep -q 'the ledger counts the full cap 45' "$T/out.txt" \
   && ok "a failure after an agent call counts the full cap" || { bad "call-then-fail (rc $rc)"; cat "$T/out.txt"; }
 run; [ $? = 1 ] && grep -q 'exists' "$T/out.txt" && [ "$(paid_calls)" = 0 ] && ok "an out dir with a run in it is not moved aside" || bad "call-then-fail rerun"
 

@@ -105,24 +105,29 @@ claude_pinned() {
 ledger_reserve() {
   (
     flock -x 9
-    lr_spent=$(awk '{ s += $3 } END { printf "%g", s + 0 }' "$1")
+    lr_spent=$(awk -v k="${LEDGER_COL:-3}" '{ s += $k } END { printf "%g", s + 0 }' "$1")
     if awk -v s="$lr_spent" -v w="$4" -v c="$5" 'BEGIN { exit !(s + w > c) }'; then
       echo "spent $lr_spent + worst $4 would pass the cap $5" >&2
       exit 1
     fi
-    printf '%s %s %s reserve %s\n' "$2" "$3" "$4" "$(date -u +%FT%TZ)" >> "$1"
+    if [ "${LEDGER_COL:-3}" = 2 ]; then printf '%s\t%s\t%s\treserve\n' "$(date -u +%FT%TZ)" "$4" "$2" >> "$1"
+    else printf '%s %s %s reserve %s\n' "$2" "$3" "$4" "$(date -u +%FT%TZ)" >> "$1"; fi
   ) 9>> "$1"
 }
 
 # ledger_settle FILE ID MODEL COUNTED WORST [NOTE...]: the settle-after half: appends the row that replaces the reserve, counted at
 # COUNTED minus WORST in column 3 (so the sum comes to COUNTED), NOTE from column 4 on (a reader that looks for "real=X" in
 # column 4 still finds it), then counted=COUNTED and the word settle. Rows are only appended.
+# Both functions read LEDGER_COL (default 3). With LEDGER_COL=2 the ledger is a tab file whose column 2 is the credits (the plant
+# wave's), and its rows are "TIME<TAB>CREDITS<TAB>ID<TAB>reserve" and "TIME<TAB>DELTA<TAB>ID<TAB>NOTE counted=COUNTED settle".
 ledger_settle() {
   ls_file=$1 ls_id=$2 ls_model=$3 ls_counted=$4 ls_worst=$5
   shift 5
   (
     flock -x 9
-    printf '%s %s %s %s counted=%s settle %s\n' "$ls_id" "$ls_model" "$(awk -v c="$ls_counted" -v w="$ls_worst" 'BEGIN { printf "%g", c - w }')" "$*" "$ls_counted" "$(date -u +%FT%TZ)" >> "$ls_file"
+    ls_delta=$(awk -v c="$ls_counted" -v w="$ls_worst" 'BEGIN { printf "%g", c - w }')
+    if [ "${LEDGER_COL:-3}" = 2 ]; then printf '%s\t%s\t%s\t%s counted=%s settle\n' "$(date -u +%FT%TZ)" "$ls_delta" "$ls_id" "$*" "$ls_counted" >> "$ls_file"
+    else printf '%s %s %s %s counted=%s settle %s\n' "$ls_id" "$ls_model" "$ls_delta" "$*" "$ls_counted" "$(date -u +%FT%TZ)" >> "$ls_file"; fi
   ) 9>> "$ls_file"
 }
 

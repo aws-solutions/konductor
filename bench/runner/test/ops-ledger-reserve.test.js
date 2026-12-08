@@ -38,6 +38,18 @@ test('a call refused before it starts: spent plus its worst case would pass the 
   });
 });
 
+test('LEDGER_COL=2: a tab ledger with the credits in column 2 (the plant wave) reserves and settles the same way', () => {
+  withDir((l) => {
+    fs.writeFileSync(l, '2026-12-01T00:00:00Z\t30\twave1\texit 0\n');
+    assert.equal(sh(`LEDGER_COL=2 ledger_reserve "${l}" wave1 m 15 45`).status, 0, '30 + 15 is exactly the cap');
+    assert.equal(sh(`LEDGER_COL=2 ledger_reserve "${l}" wave1 m 1 45`).status, 1, 'the held 15 leaves no room');
+    assert.equal(sh(`LEDGER_COL=2 ledger_settle "${l}" wave1 m 20.5 15 "exit 0"`).status, 0);
+    const sum = fs.readFileSync(l, 'utf8').split('\n').filter(Boolean).reduce((s, r) => s + Number(r.split('\t')[1]), 0);
+    assert.equal(sum, 50.5, '30 + 20.5');
+    assert.match(fs.readFileSync(l, 'utf8'), /\twave1\texit 0 counted=20\.5 settle\n$/);
+  });
+});
+
 test('a killed call keeps its reserve counted', () => {
   withDir((l) => {
     sh(`ledger_reserve "${l}" k.author glm-5 15 100`);

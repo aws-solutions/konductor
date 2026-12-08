@@ -89,6 +89,10 @@ main() {
   awk -v s="$so_far" -v w="$worst" -v c="$cap" 'BEGIN{exit !(s + w <= c)}' \
     || stop "spend so far $so_far plus $worst for this call passes the cap $cap; nothing started"
 
+  # D-369: the call's worst case is held in the ledger before it starts; the settle row after it replaces the hold, and a run
+  # that is killed in between keeps its hold counted.
+  held=$(LEDGER_COL=2 ledger_reserve "$ledger" wave1 wave1 "$worst" "$cap" 2>&1) || stop "$held; nothing started"
+
   # --- the paid call ---
   say "paid run starts now: wave 1, $trials trials, cap $cap credits, in $name. Log: $log"
   set +e
@@ -101,7 +105,7 @@ main() {
     credits=0; note=", no agent call"
     say "wave 1 stopped before its first agent call ($out holds only bench's start files: no run folder, stream or credit ledger): the ledger counts 0"
   elif [ -z "$credits" ]; then credits=$cap; say "no credit total in $out/summary.json: the ledger counts the full cap $cap"; fi
-  printf '%s\t%s\twave1\texit %s%s\n' "$(date -u +%FT%TZ)" "$credits" "$rc" "$note" >> "$ledger"
+  LEDGER_COL=2 ledger_settle "$ledger" wave1 wave1 "$credits" "$worst" "exit $rc$note"
   awk -v c="$credits" -v cap="$cap" 'BEGIN{exit !(c > cap)}' && say "WARNING: spend $credits is over the cap $cap"
   say "wave 1 exit $rc; credits $credits of $cap; results $out; log $log"
   say "paste back: $out-report/plant-report.md, the credits line, the last 40 lines of $log, $out/run-config.json"
