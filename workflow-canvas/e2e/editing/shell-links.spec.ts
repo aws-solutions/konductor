@@ -4,6 +4,7 @@ import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { holdChecks } from '../support/check-hold';
 import { expect, test } from '../support/editing-fixtures';
 import type { DesignerPage } from '../support/designer-page';
+import { stableBox } from '../support/stable-box';
 
 const REVIEW_BLOCK = `  - name: review
     agent: k-quality-assurance
@@ -21,14 +22,10 @@ async function dragLink(
 ) {
   const source = designer.stage(sourceName).locator('.wf-data-port-out');
   const target = designer.stage(targetName).locator('.wf-data-port-in');
-  const [sourceBox, targetBox] = await Promise.all([
-    source.boundingBox(),
-    target.boundingBox(),
-  ]);
-  expect(sourceBox).not.toBeNull();
-  expect(targetBox).not.toBeNull();
-  const from = center(sourceBox!);
-  const to = center(targetBox!);
+  const sourceBox = await stableBox(source);
+  const targetBox = await stableBox(target);
+  const from = center(sourceBox);
+  const to = center(targetBox);
   await designer.page.mouse.move(from.x, from.y);
   await designer.page.mouse.down();
   await designer.page.mouse.move(to.x, to.y, { steps: 12 });
@@ -42,14 +39,10 @@ async function dragSequence(
 ) {
   const source = designer.stage(sourceName).locator('.wf-port-out');
   const target = designer.stage(targetName).locator('.wf-port-in');
-  const [sourceBox, targetBox] = await Promise.all([
-    source.boundingBox(),
-    target.boundingBox(),
-  ]);
-  expect(sourceBox).not.toBeNull();
-  expect(targetBox).not.toBeNull();
-  const from = center(sourceBox!);
-  const to = center(targetBox!);
+  const sourceBox = await stableBox(source);
+  const targetBox = await stableBox(target);
+  const from = center(sourceBox);
+  const to = center(targetBox);
   await designer.page.mouse.move(from.x, from.y);
   await designer.page.mouse.down();
   await designer.page.mouse.move(to.x, to.y, { steps: 12 });
