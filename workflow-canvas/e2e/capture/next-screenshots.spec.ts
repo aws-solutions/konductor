@@ -175,6 +175,54 @@ test('capture a run followed by reading the run in the dark mode', async ({
   await capturePolledRun(page, 'next-run-polled-dark', true);
 });
 
+// The Library rows whose summaries say what a ported recipe stops on or
+// leaves out, and one of those recipes on the canvas.
+async function openLibraryRows(canvas: WorkflowCanvasPage) {
+  await canvas.selectTab('Library');
+  await expect(
+    canvas.page.getByText('It runs no CDK command.', { exact: false }),
+  ).toBeVisible();
+}
+
+async function openContextGathering(canvas: WorkflowCanvasPage) {
+  await canvas.selectTab('Library');
+  await canvas.page
+    .getByRole('button', { name: 'Open Context gathering' })
+    .click();
+  await expect(canvas.page.getByTestId('read-only-note')).toBeVisible();
+}
+
+test('capture the recipe fidelity Library rows', async ({ canvas }) => {
+  await openLibraryRows(canvas);
+  await saveFullPageScreenshot(canvas.page, 'next-library-recipe-rows');
+});
+
+test('capture the recipe fidelity Library rows in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await openLibraryRows(canvas);
+  await saveFullPageScreenshot(canvas.page, 'next-library-recipe-rows-dark');
+});
+
+test('capture the recipe fidelity context gathering canvas', async ({
+  canvas,
+}) => {
+  await openContextGathering(canvas);
+  await saveFullPageScreenshot(canvas.page, 'next-library-context-gathering');
+});
+
+test('capture the recipe fidelity context gathering canvas in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await openContextGathering(canvas);
+  await saveFullPageScreenshot(
+    canvas.page,
+    'next-library-context-gathering-dark',
+  );
+});
+
 test('capture a read-only Library workflow', async ({ canvas }) => {
   await canvas.selectTab('Library');
   await canvas.page
