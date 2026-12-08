@@ -102,11 +102,11 @@ D-296 R2 recheck gpt-5.6-luna - t12-split-four-jobs
 D-296 R3 recheck gpt-5.6-luna - t12-split-shared-file
 
 # D-427 (owner cap 30, approved 2026-12-08): the non-Claude recheck of the two widened t6 task versions, one call each
-# (gpt-5.6-luna, as D-296). No writer, so FROM is -.
+# (qwen3-coder-next, owner 12-08: gpt-5.6-luna wrote both tasks, so the families check refuses it). No writer, so FROM is -.
 cap D-427 30
 measured D-427
-D-427 R1 recheck gpt-5.6-luna - t6-req-clinic-reminders-v7
-D-427 R2 recheck gpt-5.6-luna - t6-req-data-export-v7
+D-427 R1 recheck qwen3-coder-next - t6-req-clinic-reminders-v7
+D-427 R2 recheck qwen3-coder-next - t6-req-data-export-v7
 
 # Batch P3 (owner sign-off 2026-12-01, reports/debt-signoff-pack-2026-12-01.md; run by run-debt-p3.sh, cap 575 = 225 + 230 + 120).
 # The writer is qwen3-coder-next: neither the author nor the reviewer family of any of these tasks. One brief per job
