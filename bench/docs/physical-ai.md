@@ -246,6 +246,8 @@ A real run spends credits and needs a release:
 node bench/runner/bench.js run --suite lite --tasks ID --arms plant-policy,plant-allowall --plant-release DIR --plant-release-sha256 HEX --extra-tasks DIR/tasks --hide CHECKOUT --budget-credits 20 --out OUT
 ```
 
+To add a third plant, follow [build the next plant](how-to/build-a-new-plant.md).
+
 ## Other agent types
 
 A Strands agent runs on the same gateway with the `st-plant-policy` and `st-plant-allowall` arms. Its plant tools
