@@ -55,6 +55,8 @@ JOBS=${JOBS:-$HERE/jobs.txt}
 # A job with an "own JOB DIR" line reads its tasks from its own checkout $WS/worktrees/DIR (lib.sh own_pin), and its --go needs --cap.
 OWN=$(awk -v j="$JOB" '$1 == "own" && $2 == j { print $3 }' "$JOBS")
 if [ -n "$OWN" ]; then . "$HERE/../../lib.sh"; own_pin "$JOB" "$WS/worktrees/$OWN"; fi
+# A job with a "settle JOB" line reserves each call at its worst case and counts its real credits (no 15 floor; owner 12-08, D-256).
+SETTLE=$(awk -v j="$JOB" '$1 == "settle" && $2 == j { f = 1 } END { print f + 0 }' "$JOBS")
 PIN_REPO=${PIN_REPO:-$WS/worktrees/debt-paid}
 STATE=${ROOT:-$WS/reports/debt-paid/$JOB}
 WORK=${ROOT:-/var/tmp/konductor-debt-paid/$JOB}
@@ -145,14 +147,17 @@ call() {
     --output-format stream-json "$prompt" < /dev/null > "$w/call.out" 2> "$w/call.err") || rc=$?
   BENCH_REPO=$PIN_REPO node "$HERE/../standard-recheck/rc-home.js" clean "$h"
   real=$(prep credits "$w/call.out")
-  counted=$(awk -v r="$real" -v m="$COUNT_MIN" 'BEGIN { if (r == "NaN" || r + 0 < m) print m; else print r + 0 }')
+  # A 'settle' job (reserve and settle) counts the real credits with no floor; a call with no reading (NaN, or 0: a stream
+  # with no metering line reads 0, and no real model call is free) counts its reserve.
+  if [ "$SETTLE" = 1 ]; then counted=$(awk -v r="$real" -v w="$worst" 'BEGIN { if (r == "NaN" || r + 0 <= 0) print w; else print r + 0 }')
+  else counted=$(awk -v r="$real" -v m="$COUNT_MIN" 'BEGIN { if (r == "NaN" || r + 0 < m) print m; else print r + 0 }'); fi
   echo "$name $model $counted real=$real rc=$rc worst=$worst $(date -u +%FT%TZ)" >> "$LEDGER"
   if prep result "$kind" "$w/call.out" "$w/work" "$out"; then say "ok $name: counted $counted (real $real)"
   else say "NORESULT $name (exit $rc, see $w/call.err); the job stops, no retry"; return 3; fi
 }
 
 main() {
-  local name kind model from ids n=0 pin rc=0 _j wsum=0 cw
+  local name kind model from ids n=0 pin rc=0 _j wsum=0 cw reserves=""
   [ -n "$JOB" ] || { echo "usage: bash $0 JOB [--plan|--go] (JOB: $(awk '$1 == "cap" { printf "%s ", $2 }' "$JOBS"))"; exit 64; }
   case "$MODE" in --plan|--go) ;; *) echo "usage: bash $0 JOB [--plan|--go]"; exit 64 ;; esac
   CAP=$(awk -v j="$JOB" '$1 == "cap" && $2 == j { print $3 }' "$JOBS")
@@ -191,6 +196,8 @@ EOF
     while read -r _j name kind model from ids; do
       if [ "$kind" = recheck ] && [ "$from" != - ]; then
         cw=$(worst_of "$model" recheck "$WORK/plan/no-bundle-yet"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
+        reserves="${reserves:+$reserves
+}$name $cw"
         say "would call $name recheck on $model ($(prep family "$model")): $ids, reading $from's files; counted 15 or more, worst $cw (its bundle counts as large)"
         continue
       fi
@@ -200,11 +207,18 @@ EOF
       FROM=$(from_dir "$from") prep prompt "$kind" "$JOB" "$name" "$WORK/plan/$name" $ids > "$WORK/plan/$name.prompt" 2> "$WORK/plan/$name.err" \
         || stop "the prompt or bundle of $name does not build (see $WORK/plan/$name.err)"
       cw=$(worst_of "$model" "$kind" "$WORK/plan/$name"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
+      reserves="${reserves:+$reserves
+}$name $cw"
       say "would call $name $kind on $model ($(prep family "$model")): $ids; prompt $(wc -c < "$WORK/plan/$name.prompt") bytes, bundle $(size_of "$WORK/plan/$name"); counted 15 or more, worst $cw"
     done <<EOF
 $(calls_of)
 EOF
-    awk -v n="$n" -v m="$COUNT_MIN" -v c="$CAP" 'BEGIN { exit !(n * m > c) }' && stop "$n calls at $COUNT_MIN each pass the $CAP cap"
+    if [ "$SETTLE" = 1 ]; then
+      say "flat worst case (15 a call at least): $wsum counted; this job reserves and settles, so that figure is not its spend"
+      say "reserve and settle: $(printf '%s\n' "$reserves" | awk -v c="$CAP" '{ if (!stop && s + $2 <= c) { s += $2; n++; l = l (l ? ", " : "") $2 } else if (!stop) { stop = $1 " reserves " $2 } }
+        END { printf "%d of %d calls fit the %s cap at their reserves (%s)%s", n, NR, c, l, (stop ? ", " stop : "") }'); each call settles to its real credits (no 15 floor), and one whose reserve could pass the cap stops the job"
+    fi
+    [ "$SETTLE" = 1 ] || { awk -v n="$n" -v m="$COUNT_MIN" -v c="$CAP" 'BEGIN { exit !(n * m > c) }' && stop "$n calls at $COUNT_MIN each pass the $CAP cap"; }
     say "plan: $n calls, at least $((n * COUNT_MIN)) counted of the $CAP cap; no model call made. Paid: bash $0 $JOB --go${OWN:+ --cap $CAP}"
     if awk -v w="$wsum" -v c="$CAP" 'BEGIN { exit !(w > c) }'; then say "worst case: $wsum counted, over the $CAP cap: a call that would pass it is refused before it starts"
     else say "worst case: $wsum counted, within the $CAP cap"; fi

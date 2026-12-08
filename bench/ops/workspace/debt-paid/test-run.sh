@@ -309,5 +309,18 @@ rm -rf "$T/rc"; : > "$T/calls"; STUB_RC=124 STUB_CREDITS=22 run rc D-123 --go; r
 [ "$rc" = 4 ] && grep -q 'PARTIAL: job D-123: 1 of 2 calls done, spent 22 of 30 counted credits; not done: R1; rc not 0: W1 rc=124' "$T/log" \
   && ok "a done call with rc 124 is named in the PARTIAL line" || { bad "rc in partial: rc $rc"; tail -3 "$T/log"; }
 
+# case 22: a 'settle JOB' line (reserve and settle, owner 12-08 for D-256): each call is reserved at its measured worst case and
+# settles to its real credits with no 15 floor; --plan prints the flat 15-floor worst case beside the reserve walk and says
+# how many calls fit; --go refuses a call only when settled spend plus its reserve could pass the cap.
+printf 'cap S 40\nmeasured S\nsettle S\nS C1 recheck deepseek-3.2 - t9-browser-tab-regression\nS C2 recheck deepseek-3.2 - t9-bug-tabs-focus\nS C3 recheck glm-5 - cx-carddemo-port\n' > "$T/jobs-s.txt"
+: > "$T/calls"; JOBS="$T/jobs-s.txt" run sp S --plan; rc=$?
+[ "$rc" = 0 ] && grep -q 'flat worst case (15 a call at least): 143 counted' "$T/log" && grep -q 'reserve and settle: 2 of 3 calls fit the 40 cap at their reserves (16, 16), C3 reserves 111' "$T/log" \
+  && [ "$(calls)" = 0 ] && ok "settle plan: flat 143 and the reserve walk, 2 of 3 fit" || { bad "settle plan: rc $rc"; tail -5 "$T/log"; }
+: > "$T/calls"; STUB_CREDITS=3 JOBS="$T/jobs-s.txt" run sg S --go; rc=$?
+[ "$rc" = 4 ] && [ "$(calls)" = 2 ] && [ "$(counted "$T/sg/ledger")" = 6 ] && grep -q 'REFUSED C3: spent 6 of the 40 cap leaves no room for its worst case 111' "$T/log" \
+  && ok "settle go: two calls settle at 3 each (no 15 floor), the 111 reserve is refused" || { bad "settle go: rc $rc, calls $(calls), ledger $(cat "$T/sg/ledger" 2>/dev/null)"; tail -4 "$T/log"; }
+: > "$T/calls"; STUB_CREDITS=NaN JOBS="$T/jobs-s.txt" run sn S --go; rc=$?
+awk '$1 == "C1" && $3 == 16' "$T/sn/ledger" | grep -q . && ok "settle go: a call with no cost reading settles at its reserve" || { bad "settle unknown: $(cat "$T/sn/ledger" 2>/dev/null)"; }
+
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

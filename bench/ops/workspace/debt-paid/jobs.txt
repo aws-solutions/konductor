@@ -2,6 +2,7 @@
 #   cap JOB COUNTED            the job's hard cap in counted credits (the table's figure)
 #   measured JOB               the job's calls take their worst case from measured.txt (by model, kind and bundle size)
 #   own JOB DIR                the job reads its tasks from its own checkout <workspace>/worktrees/DIR, and --go needs --cap N
+#   settle JOB                 reserve and settle: each call is reserved at its worst case and counts its real credits, no 15 floor
 #   JOB NAME KIND MODEL FROM ID...
 # KIND: map (one map call; the reply is the result), write (the writer changes the bundled tasks and writes
 # rewrite.json; an id written new:<id> is a new task from its batch brief, and the writer writes task-draft.json), or
@@ -113,15 +114,18 @@ D-427 R2 recheck qwen3-coder-next - t6-req-data-export-v7
 # reviewers are glm-5 and qwen3-coder-next, mate's pick (no model was named; deepseek-3.2 is left out after its judge
 # calibration failed); gpt and deepseek wrote the tasks, Claude edited them, so the families check decides each call.
 # No writer, so FROM is -.
+# Reserve and settle (owner 12-08): the three small-bundle calls run first, so a large-bundle reserve that does not fit
+# leaves them done.
 cap D-256 105
 measured D-256
+settle D-256
 D-256 C1 recheck glm-5 - t2-dr-data-erasure-v4 t2-dr-doc-ready-for-review-v2 t2-dr-orders-dynamo-model-v2
 D-256 C2 recheck qwen3-coder-next - t2-dr-plan-start-monday-v2 t2-dr-search-options-v2 t2-gaps-rev3-history-v2
+D-256 C7 recheck glm-5 - t2-pr-orders-migration-v4 t12-sdlc-contact-import-v6
 D-256 C3 recheck glm-5 - t2-pr-catalog-api-v2-v2 t2-pr-ledger-transfer-v2 t2-pr-order-contract-v2
 D-256 C4 recheck qwen3-coder-next - t2-pr-precheck-uncommitted-v2 t2-sec-dr-partner-webhooks-v2 t5-qa-suite-audit-v5
 D-256 C5 recheck glm-5 - t8-inc-memory-leak-v5 t8-nfr-slo-burn-v4 t8-runbook-db-failover-v5
 D-256 C6 recheck qwen3-coder-next - t10-arch-outbox-v4 t2-dr-rate-limits-v4 t2-pr-avatar-upload-v7
-D-256 C7 recheck glm-5 - t2-pr-orders-migration-v4 t12-sdlc-contact-import-v6
 
 # Batch P3 (owner sign-off 2026-12-01, reports/debt-signoff-pack-2026-12-01.md; run by run-debt-p3.sh, cap 575 = 225 + 230 + 120).
 # The writer is qwen3-coder-next: neither the author nor the reviewer family of any of these tasks. One brief per job
