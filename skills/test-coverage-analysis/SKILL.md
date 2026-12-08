@@ -1,7 +1,7 @@
 ---
 name: test-coverage-analysis
 description: 'Analyzes test coverage across unit, integration, and E2E tests to identify gaps. Use after implementation to find missing test scenarios before release. Has two modes: coverage analysis and release readiness.'
-version: 1.0.0
+version: 1.0.1
 tags: [skill, testing, coverage, gap-analysis, quality-assurance]
 ---
 
@@ -10,6 +10,8 @@ tags: [skill, testing, coverage, gap-analysis, quality-assurance]
 ## Overview
 
 Compares implementation code against existing test suites to identify missing test scenarios. Maps tests to acceptance criteria and generates specific recommendations for additional tests needed.
+
+To read a reference file named below, call `get_skill` with the name `test-coverage-analysis/references/<file>.md`, or open the file next to this SKILL.md.
 
 ## Scope and fallback
 
@@ -46,12 +48,6 @@ When this skill is activated, use the following as your full instruction set for
 ## Purpose
 
 Evaluate current codebase test coverage against Requirements & Planning acceptance criteria and Implementation & Development test plans. Analyze existing unit, integration, and E2E tests to identify coverage gaps for new features and enhancements. Generate detailed test status reports with specific recommendations for manual testing when automated tests are missing. Create pre-release readiness reports with actionable gap analysis and testing recommendations.
-
-## Target Personas
-
-- **QA Engineers**: Test coverage validation and gap identification
-- **Developers**: Test implementation guidance and pattern alignment
-- **Team Leads**: Release readiness assessment and risk evaluation
 
 ## Prerequisites
 
@@ -119,86 +115,19 @@ Read the Stage 0 section of `references/stage-details.md` when you reach this st
 
 ## Stage 1: Mode Selection & Context Gathering
 
-**Objective:** Determine analysis mode, locate artifacts, gather preferences, and get output file location.
+**Objective:** Determine analysis mode, locate artifacts, gather preferences, and get the output file location.
 
-**CRITICAL: Use Current Date** - Always use the actual current date/time when generating reports.
+- Use the actual current date and time in every report.
+- Output file: if a calling SOP supplied an output path or `output_dir`, use it and do not ask. Otherwise ask the user for the full file path. Then check the path is writable, create the report with a progress tracker at the top, update the tracker after each stage and save incremental progress.
+- Mode: "test coverage", "what's tested", "coverage gaps" or "test analysis" means Coverage; "release ready", "pre-release", "readiness report" or "can we ship" means Readiness. If ambiguous, ask "Which analysis mode? (coverage/readiness)". Default: coverage.
+- Artifacts: if a calling SOP passed `stories_file`, `design_file`, `nfr_file`, `test_plan_file`, `source_dir`, `test_dir` or `output_dir`, You MUST use those values and skip the search for them. Search only for what the caller did not supply, and ask the user for the path when a search finds nothing.
+- Preferences: analysis depth (default: summary only) and test types (default: all).
 
-**CRITICAL: Output File Location**
-
-**If a calling SOP supplied an output path or `output_dir`, use it and do not ask.** Only when no caller supplied one, ask the user:
-
-"Where would you like me to save the test gap analysis report? Please provide the full file path (e.g., `test-analysis-reports/coverage-2025-01-15.md` or `docs/testing/gap-analysis.md`)."
-
-**Once you have the file path:**
-
-1. Validate the path is writable
-2. Create the report file at the specified location
-3. Include a progress tracker at the top of the file
-4. Update the progress tracker as you complete each stage
-5. Save incremental progress so work is not lost
-
-**Mode Detection:** Analyze request for keywords:
-
-- Coverage: "test coverage", "what's tested", "coverage gaps", "test analysis"
-- Readiness: "release ready", "pre-release", "readiness report", "can we ship"
-
-If ambiguous, ask: "Which analysis mode? (coverage/readiness)" with descriptions. Default: coverage.
-
-**Locate Artifacts:**
-
-Before searching, check what the caller supplied. If a calling SOP passed `stories_file`, `design_file`, `nfr_file`, `test_plan_file`, `source_dir`, `test_dir`, or `output_dir`, You MUST use those values and skip the corresponding search below. A caller that collects its artifacts under its own output directory knows where they are; searching would find nothing and stall on a prompt. Search only for what the caller did not supply. On the lightweight fallback path (see Scope and fallback), do not ask the user for a path for items 3 and 4: record the NFR document or the system-design document as absent in `artifact_paths`, because the fallback's stage list depends on which of the two Stage 1 located.
-
-1. **Acceptance Criteria**: Check common locations:
-   - `requirements-planning/outputs/user-stories.md`
-   - `requirements/user-stories.md`
-   - `docs/requirements/user-stories.md`
-   - `user-stories.md`
-
-   If not found, ask user for path.
-
-2. **Test Plans**: Check common locations:
-   - `implementation-development/outputs/test-strategy.md`
-   - `implementation/test-strategy.md`
-   - `docs/testing/test-strategy.md`
-   - `test-strategy.md`
-
-   If not found, ask user for path.
-
-3. **Non-Functional Requirements**: Check common locations:
-   - `design-architecture/outputs/non-functional-requirements.md`
-   - `design/non-functional-requirements.md`
-   - `docs/design/nfr.md`
-   - `quality-requirements.md`
-   - `nfrs.md`
-
-   If not found, ask user for path.
-
-4. **System Design**: Check common locations:
-   - `design-architecture/outputs/system-design.md`
-   - `design/system-design.md`
-   - `docs/design/architecture.md`
-   - `technical-design.md`
-   - `architecture.md`
-
-   If not found, ask user for path.
-
-5. **Test Directories**: Auto-detect common patterns:
-   - `tests/`, `test/`, `__tests__/`, `spec/`, `specs/`
-
-   If not found, ask user for paths.
-
-Validate all paths exist and are readable.
-
-**Gather Preferences:**
-
-1. Analysis Depth: "Detailed analysis?" (yes/no, default: no) → Yes: all tests, examples, recommendations | No: summary only
-2. Test Types: "Which test types to analyze?" (unit/integration/e2e/all, default: all)
+Read Stage 1 in `references/context-and-artifacts.md` when you reach this stage; it lists the locations to search for each artifact and the preference prompts.
 
 **Output:** `✅ Configuration: Mode: [mode] | Depth: [level] | Types: [types] | Report: [file_path]`
 
-Store: mode, analysis_depth, test_directories, artifact_paths, output_file_path
-
-**Requirements:** 1.1, 1.2
+**Store:** mode, analysis_depth, test_directories, artifact_paths, output_file_path
 
 ---
 
@@ -206,116 +135,17 @@ Store: mode, analysis_depth, test_directories, artifact_paths, output_file_path
 
 **Objective:** Load and parse acceptance criteria, test plans, and test files.
 
-**Parse Acceptance Criteria:**
+- Parse acceptance criteria from the user stories into `{ requirementId, userStory, acceptanceCriteria: [{ id, text, priority }] }`, with criteria IDs of requirement plus item (for example "1.1").
+- Parse test plans into `{ planId, type, description, requirementRefs, testCases }`.
+- Run the project's test command to get accurate test counts (a collect-only run is enough where the runner has one). Do not count test files by pattern when the runner can report the real number. If the suite cannot run here, say so in the report and fall back to counting test declarations.
 
-- Extract from user stories: requirement ID, acceptance criteria list, priority
-- Build structure: `{ requirementId, userStory, acceptanceCriteria: [{ id, text, priority }] }`
-- Criteria IDs: requirement + item (e.g., "1.1", "1.2")
-
-**Parse Test Plans:**
-
-- Extract from test strategy: test plan ID, type (unit/integration/e2e), description, requirements coverage
-- Build structure: `{ planId, type, description, requirementRefs, testCases: [{ id, description, steps }] }`
-- Identify test types and expected coverage
-
-**Discover Test Files:**
-
-**CRITICAL: Run Test Suite for Accurate Counts**
-
-**Step 1: Execute Test Runner**
-
-Run the project's test command to get accurate test counts:
-
-```bash
-# For JavaScript/TypeScript projects
-npm run test 2>&1 | tee test-output.log
-
-# For Python projects
-pytest --collect-only
-
-# For Java projects
-mvn test -DskipTests=false
-
-# For Go projects
-go test -v ./...
-```
-
-**Extract Test Metrics from Output:**
-
-- Total test files
-- Total test cases (individual tests)
-- Passed/failed counts
-- Test duration
-- Coverage percentage (if available)
-
-**IMPORTANT:** Test FILES ≠ Test CASES
-
-- A single test file may contain 10-50 test cases
-- Always use test case count from test runner, not file count
-- Example: 123 test files = 1,236 test cases
-
-**Step 2: Discover Test File Patterns**
-
-Scan test directories for common test file patterns:
-
-**JavaScript/TypeScript:**
-
-- `*.test.ts`, `*.test.tsx`, `*.test.js`, `*.test.jsx`
-- `*.spec.ts`, `*.spec.tsx`, `*.spec.js`, `*.spec.jsx`
-- `*.cy.ts`, `*.cy.js` (Cypress E2E)
-- `*.e2e.ts`, `*.e2e.js` (E2E tests)
-
-**Python:**
-
-- `*_test.py`, `test_*.py`
-
-**Java:**
-
-- `*Test.java`, `*Tests.java`
-
-**Go:**
-
-- `*_test.go`
-
-Group by type based on directory structure or naming:
-
-- Unit: `unit/`, `__tests__/unit/`, `*.unit.test.*`, `*.unit.spec.*`
-- Integration: `integration/`, `__tests__/integration/`, `*.integration.test.*`, `*.int.test.*`
-- E2E: `e2e/`, `__tests__/e2e/`, `*.e2e.test.*`, `*.cy.*`, `cypress/`, `playwright/`, `tests/e2e/`
-
-**Step 3: Parse Test Files**
-
-Extract test metadata:
-
-- Test name, describe blocks, test assertions
-- Coverage comments: `// Tests: AC-1.1`, `// Covers: Req 2.3`
-- Test patterns: `describe()`, `it()`, `test()`, `expect()`, `assert()`
-- Build structure: `{ file, testName, type, requirementRefs, assertions, status }`
-
-Apply error handling patterns for missing files, malformed tests, invalid formats.
-
-**Step 4: Build Coverage Map**
-
-Combine parsed data per feature. Calculate initial stats using test case counts from test runner.
+Read Stage 2 in `references/context-and-artifacts.md` when you reach this stage; it holds the runner commands by language, the file-discovery patterns and the output format.
 
 **Report:** `Parsing Complete: [N] criteria | [M] test plans | [P] test files | [Q] test cases discovered`
 
-**Example Output:**
-
-```
-Test Discovery Results:
-- Test Files: 123 files
-- Test Cases: 1,236 individual tests
-- Test Suites: 8 packages
-- Duration: 32.98s
-- Status: 1,236 passed
-```
-
-**Update Progress Tracker:** Mark "Artifacts parsed" as complete and update timestamp.
+**Update Progress Tracker:** Mark "Artifacts parsed" as complete and update the timestamp.
 
 **Store:** features_map, test_coverage_map, parsing_errors, nfr_map, integration_points_map
-
-**Requirements:** 2.1, 2.2, 3.1
 
 ---
 
@@ -453,213 +283,54 @@ After all subagents complete:
 
 ## Stage 8: Pattern Analysis
 
-**Objective:** Analyze test patterns and quality indicators.
+**Objective:** Analyze test patterns and quality indicators: structure (naming, organization, setup and cleanup, assertions), quality indicators (assertions per test, independence, mock use, test data), anti-patterns (tests of implementation details, flaky tests, tests over 50 lines, missing assertions, commented-out tests, the wrong test type for the scenario) and best practices found.
 
-**Analyze Test Patterns:**
+Score quality from 0 to 100 as four parts of 0 to 25 each (structure, independence, assertions, patterns): Excellent 80 and up, Good 60 to 79, Fair 40 to 59, Poor below 40. Rate each existing test High, Medium or Low value for the testing philosophy Stage 0 chose, and list the low-value tests worth removing or refactoring.
 
-**Test Structure:**
-- Naming conventions: descriptive vs cryptic
-- Organization: grouped by feature vs scattered
-- Setup/teardown: proper cleanup vs resource leaks
-- Assertions: specific vs vague
+Read Stage 8 in `references/pattern-and-readiness.md` when you reach this stage; it has the full indicator and anti-pattern lists, the test-value examples and the report format.
 
-**Test Quality Indicators:**
-- Assertion count per test (target: 1-3)
-- Test independence (no shared state)
-- Mock usage (appropriate vs excessive)
-- Test data management (fixtures vs inline)
-- Error message clarity
-
-**Anti-Patterns Detected:**
-- ❌ Tests testing implementation details (especially in frontend)
-- ❌ Flaky tests (timing dependencies)
-- ❌ Overly complex tests (>50 lines)
-- ❌ Missing assertions
-- ❌ Commented-out tests
-- ❌ Wrong test type for the scenario (unit test for integration scenario)
-- ❌ Shallow rendering tests (testing component in isolation when integration needed)
-
-**Best Practices Found:**
-- ✅ Clear test names (Given-When-Then)
-- ✅ Proper mocking and stubbing
-- ✅ Complete edge case coverage (happy path, errors, boundaries)
-- ✅ Good test data management
-- ✅ Effective use of test helpers
-
-**Calculate Quality Score:**
-- Structure: 0-25 points
-- Independence: 0-25 points
-- Assertions: 0-25 points
-- Patterns: 0-25 points
-- Total: 0-100 (Excellent: 80+, Good: 60-79, Fair: 40-59, Poor: <40)
-
-**Report:** Use standard template. Summary: quality score, pattern compliance %, anti-patterns count. Test Patterns: structure, quality indicators, best practices. Anti-Patterns: list with examples, impact, remediation. Quality Score: breakdown by category. Recommendations: pattern improvements with examples. Detailed mode: all patterns, code examples, refactoring guidance. Summary mode: score, critical anti-patterns, top recommendations.
-
-**Update Progress Tracker:** Mark "Pattern analysis complete" as complete and update timestamp.
+**Update Progress Tracker:** Mark "Pattern analysis complete" as complete and update the timestamp.
 
 **Store:** validation_results.pattern_analysis
-
-**Evaluate Test Value:**
-
-Assign value scores to existing tests based on testing philosophy:
-
-**High Value Tests:**
-- E2E tests of critical user journeys (login, checkout, payment)
-- Integration tests of core business workflows
-- Integration tests of service + database interactions
-- Contract tests between microservices
-
-**Medium Value Tests:**
-- Unit tests of complex business logic
-- Integration tests of secondary features
-- E2E tests of non-critical paths
-
-**Low Value Tests:**
-- Unit tests of simple utility functions
-- Unit tests of React components (testing implementation)
-- Unit tests of getters/setters
-- Tests with no assertions
-
-**Identify Low-Value Tests to Consider Removing:**
-
-For frontend (Trophy model):
-- Component unit tests that only test rendering
-- Snapshot tests of component structure
-- Tests of CSS class names or styling
-
-For backend (Pyramid model):
-- Tests of trivial getters/setters
-- Tests of framework behavior (not your code)
-- Duplicate tests at multiple levels
-
-**Report:** Include test value assessment in pattern analysis section. List high-value tests to maintain, low-value tests to consider removing or refactoring.
-
-**Requirements:** 6.1, 6.2, 6.3
 
 ---
 
 ## Stage 9: Readiness Assessment (Readiness Mode Only)
 
-**Objective:** Evaluate release readiness based on test coverage and quality.
+**Objective:** Evaluate release readiness from test coverage and quality. Skip this stage in Coverage mode.
 
-**Mode:** Readiness only.
+Apply the coverage thresholds for the testing model Stage 0 chose:
 
-**Calculate Readiness Metrics:**
+| Model | Required coverage |
+|---|---|
+| Trophy (frontend) | critical user flows 100% integration; high-priority features 90% integration; complex business logic 80% unit; critical journeys 100% E2E |
+| Pyramid (backend) | business logic 90% unit; service layer 80% integration; critical API workflows 100% E2E; utility functions 80% unit |
+| Hybrid (serverless) | Lambda handlers 85% unit; AWS service integration 80% integration; API workflows 90% E2E |
+| Microservices | service logic 85% unit; service integration 75% integration; inter-service contracts 100% contract; critical workflows 90% E2E |
 
-**Coverage Thresholds:**
+The quality gates are: no failing tests, no critical gaps, test distribution within ±15% of the philosophy, test quality score of 60 or more, security tests passing, performance tests within the SLA, and high-value tests present for critical features.
 
-Apply thresholds based on testing philosophy:
+- Ready: every gate passed and coverage meets the thresholds.
+- At Risk: minor gaps, coverage slightly below a threshold, or quality concerns.
+- Not Ready: critical gaps, failing tests, or coverage well below a threshold.
 
-**For Frontend (Trophy Model):**
-- Critical user flows: 100% integration test coverage required
-- High priority features: 90% integration test coverage required
-- Complex business logic: 80% unit test coverage required
-- Critical journeys: 100% E2E coverage required
+Read Stage 9 in `references/pattern-and-readiness.md` before you assign the readiness status; it has the risk levels and the release checklist.
 
-**For Backend (Pyramid Model):**
-- Business logic: 90% unit test coverage required
-- Service layer: 80% integration test coverage required
-- Critical API workflows: 100% E2E coverage required
-- Utility functions: 80% unit test coverage required
-
-**For Serverless (Hybrid Model):**
-- Lambda handlers: 85% unit test coverage required
-- AWS service integration: 80% integration test coverage required
-- API workflows: 90% E2E coverage required
-
-**For Microservices:**
-- Service logic: 85% unit test coverage required
-- Service integration: 75% integration test coverage required
-- Inter-service contracts: 100% contract test coverage required
-- Critical workflows: 90% E2E coverage required
-
-**Quality Gates:**
-- No failing tests
-- No critical gaps
-- Test distribution aligned with philosophy (within ±15%)
-- Test quality score ≥60
-- All security tests passing
-- Performance tests within SLA
-- High-value tests present for critical features
-
-**Readiness Status:**
-- ✅ Ready: All gates passed, coverage meets thresholds
-- ⚠️ At Risk: Minor gaps, coverage slightly below threshold, quality concerns
-- ❌ Not Ready: Critical gaps, failing tests, coverage significantly below threshold
-
-**Risk Assessment:**
-- **High Risk:** Critical gaps, no tests for core functionality, failing security tests
-- **Medium Risk:** Warning gaps, partial coverage, quality score <60
-- **Low Risk:** Minor gaps, coverage meets minimum, quality acceptable
-
-**Generate Release Checklist:**
-- [ ] All critical acceptance criteria covered
-- [ ] All test plans implemented
-- [ ] No failing tests
-- [ ] Security tests passing
-- [ ] Performance tests within SLA
-- [ ] Manual testing completed
-- [ ] Test quality score ≥60
-- [ ] Critical gaps addressed
-
-**Report:** Use standard template. Summary: readiness status, risk level, gates passed. Coverage vs Thresholds: per-feature comparison. Quality Gates: checklist with status. Risk Assessment: high/medium/low risks with mitigation. Release Checklist: items with status. Blocking Issues: must-fix before release. Recommendations: prioritized actions. Detailed mode: all metrics, detailed risks, full checklist. Summary mode: status, blocking issues, critical actions.
-
-**Update Progress Tracker:** Mark "Readiness assessment complete" as complete and update timestamp.
+**Update Progress Tracker:** Mark "Readiness assessment complete" as complete and update the timestamp.
 
 **Store:** validation_results.readiness_assessment
-
-**Requirements:** 7.1, 7.2, 7.3
 
 ---
 
 ## Stage 10: Risk Evaluation (Readiness Mode Only)
 
-**Objective:** Evaluate risks associated with identified gaps.
+**Objective:** Evaluate the risks of the identified gaps. Skip this stage in Coverage mode.
 
-**Mode:** Readiness only.
+Group risks as technical, business and operational. Score each as probability times impact, rank them Critical (above 70), High (50 to 70), Medium (30 to 50) or Low (below 30), and give each High or Critical risk an immediate action, a short-term mitigation and a long-term fix. Read Stage 10 in `references/pattern-and-readiness.md` before you score the risks; it has the probability and impact scales, the risk lists and the report format.
 
-**Categorize Risks:**
-
-**Technical Risks:**
-- Untested code paths leading to runtime errors
-- Missing integration tests causing system failures
-- Inadequate E2E coverage missing user-facing bugs
-- Performance issues not caught by tests
-- Wrong test types providing false confidence (unit tests when integration needed)
-- Testing implementation details instead of behavior
-
-**Business Risks:**
-- Core features failing in production
-- Security vulnerabilities exploited
-- Data loss or corruption
-- Poor user experience
-- Compliance violations
-
-**Operational Risks:**
-- Difficult troubleshooting without proper test coverage
-- Regression introduction during maintenance
-- Increased support burden
-- Delayed hotfix deployment
-
-**Calculate Risk Scores:**
-- Probability: High (>70%), Medium (30-70%), Low (<30%)
-- Impact: Critical (system down), High (feature broken), Medium (degraded), Low (minor)
-- Risk Score: Probability × Impact
-- Priority: Critical (>70), High (50-70), Medium (30-50), Low (<30)
-
-**Generate Mitigation Strategies:**
-For each high/critical risk:
-- Immediate actions (before release)
-- Short-term mitigations (post-release monitoring)
-- Long-term solutions (test coverage improvements)
-
-**Report:** Use standard template. Summary: risk count by category, critical risks count. Risk Matrix: probability vs impact grid. Technical Risks: list with score, mitigation. Business Risks: list with impact, mitigation. Operational Risks: list with likelihood, mitigation. Mitigation Strategies: prioritized actions with timeline. Detailed mode: all risks, detailed mitigations, cost-benefit analysis. Summary mode: critical risks, immediate actions.
-
-**Update Progress Tracker:** Mark "Risk evaluation complete" as complete and update timestamp.
+**Update Progress Tracker:** Mark "Risk evaluation complete" as complete and update the timestamp.
 
 **Store:** validation_results.risk_evaluation
-
-**Requirements:** 7.4, 7.5
 
 ---
 

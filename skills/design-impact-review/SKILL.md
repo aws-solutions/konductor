@@ -1,7 +1,7 @@
 ---
 name: design-impact-review
 description: Traces the cross-artifact impact of a change before it cascades, such as DB column to API to UX/FE, or spec to implementation. Use when changing a data model, API schema, system interface, or any design-level decision. Classifies each affected artifact BREAKING / STALE / UNAFFECTED.
-version: 2.1.0
+version: 2.1.1
 tags: [skill, design, review, impact, deviation]
 ---
 
@@ -54,6 +54,8 @@ siblings and parents.
 | Threat Model   | New trust boundary, changed data classification, new threat vector |
 | Implementation | Class refactor, module split, dependency change, pattern deviation |
 
+If the change spans several layers: use the layer closest to Requirement in the dependency map as the origin and list the other layers in Reason. If two touched layers tie, trace from each and merge the Re-assess lists. Then go on.
+
 ### Step 2 — Trace impact
 
 Using the dependency map, list every artifact the change may affect:
@@ -68,6 +70,8 @@ Using the dependency map, list every artifact the change may affect:
 | Threat Model   | System design (new controls), implementation (mitigations)        |
 | Implementation | API (if interface changed), data model (if schema altered), tests |
 
+If this step fails (an artifact the project has cannot be read): go on; Step 3 marks it STALE with `not checked: <path tried>`.
+
 ### Step 3 — Classify each impacted artifact
 
 | Severity   | Meaning                                                   |
@@ -75,6 +79,8 @@ Using the dependency map, list every artifact the change may affect:
 | BREAKING   | Assumptions are invalidated; the artifact must be updated |
 | STALE      | Inconsistent but still functional; drift will accumulate  |
 | UNAFFECTED | No impact                                                 |
+
+If this step fails (you cannot tell whether an artifact is affected): mark it STALE and put the open question in Impact; if it could be BREAKING, say so there. Never mark it UNAFFECTED.
 
 ### Step 4 — Report
 

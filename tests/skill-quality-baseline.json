@@ -4,27 +4,8 @@
     "cypress-test-implementation": {
       "lines": 575
     },
-    "e2e-test-strategy": {
-      "bytes": 32797,
-      "lines": 981
-    },
-    "humanize-writing": {
-      "bytes": 38158,
-      "lines": 561
-    },
-    "iam-policy-design": {
-      "bytes": 37292,
-      "lines": 810
-    },
-    "policy-validation": {
-      "bytes": 40604,
-      "lines": 862
-    },
     "security-test-generation": {
       "lines": 617
-    },
-    "test-coverage-analysis": {
-      "lines": 740
     }
   },
   "thresholds": {

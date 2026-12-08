@@ -1654,7 +1654,7 @@ approval the first time an agent reads a skill, and a `--no-interactive` run nee
 
 ### Orchestration mode
 
-`orchestration.mode` picks how `konductor` works: `auto` (the default, single-writer) or
+`orchestration.mode` picks how `konductor` works: `auto` (the default: chooses per task whether to work alone or use specialists, and says so in a `Plan:` line) or
 `coordinator` (read-only, every change goes to a specialist). Set it by hand in the user layer:
 
 ```yaml
