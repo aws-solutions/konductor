@@ -353,6 +353,7 @@ mod tests {
             outcome: None,
             prompt: None,
             prompt_file: None,
+            template: None,
         };
         let catalog = FileAgentCatalog::new(&root, None);
         let refused = check_claude_agents(&[stage("k-a")], &catalog, &root, None).unwrap_err();

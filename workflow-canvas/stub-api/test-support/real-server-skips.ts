@@ -96,7 +96,7 @@ const SKIPS: Skip[] = [
     why: CONSOLE_KEEP,
   },
   {
-    test: /^POST \/api\/run of a workflow that declares data > (?!keeps the goal on its own|refuses a name that is only an inherited property)/,
+    test: /^POST \/api\/run of a workflow that declares data > (?!keeps the goal on its own)/,
     why: SLICE_2,
   },
   {
