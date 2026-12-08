@@ -57,7 +57,7 @@ fn log_dir() -> Option<PathBuf> {
 /// read-only filesystem, disk full, ...) is swallowed. Logging must never
 /// change the exit code a command would otherwise produce.
 ///
-/// `argv` is the full `std::env::args()` output (element 0 = absolute
+/// `argv` is the full command line as text (`std::env::args_os()`, each argument converted lossily; element 0 = absolute
 /// binary path); this function logs only `["konductor", ...argv[1:]]`.
 pub fn log_invocation(argv: &[String], exit_code: u8) {
     let Some(dir) = log_dir() else {
