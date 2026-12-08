@@ -68,6 +68,8 @@ if [[ "$bad" -ne 0 ]]; then
   exit 1
 fi
 
+# shortcut: only github.com blob/tree links are scanned; add raw.githubusercontent.com
+# or releases/tag forms here if a skill ever uses them.
 # Second pass: tag-pinned blob/tree links inside shipped skill text. A
 # skill's "More detail" links must point at the release being cut, or
 # users who install that release read docs from the previous one.
