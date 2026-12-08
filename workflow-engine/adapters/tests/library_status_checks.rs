@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The `run` checks the shipped recipes use to halt on a stage's status line, run for real. Each check is taken from
 //! its recipe as `check_text` resolves it, its file argument is pointed at a file holding one status line, and the
-//! program it names is run the way the runner finds it, on the fixed system PATH. A line a stage is told to write for
-//! a pass must pass, and a line it is told to write for a stop must fail, so a pattern that drifts from its prompt
-//! fails here.
+//! program it names is run the way the runner finds it, from the absolute folders of `PATH`. A line a stage is told
+//! to write for a pass must pass, and a line it is told to write for a stop must fail, so a pattern that drifts from
+//! the lines listed here, copied from its prompt, fails.
 
 mod common;
 

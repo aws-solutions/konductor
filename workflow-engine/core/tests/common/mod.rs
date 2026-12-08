@@ -142,3 +142,13 @@ pub fn accept_run_of(text: &str, id: &str) -> Vec<String> {
         .unwrap_or_else(|| panic!("the workflow declares the check {id}"));
     scalars(entry(check, "run"))
 }
+
+/// A workflow file's leading comment block as one line of prose, so a phrase can be looked for without depending on
+/// where its comment lines happen to wrap.
+pub fn header_prose(text: &str) -> String {
+    text.lines()
+        .take_while(|line| line.starts_with('#'))
+        .flat_map(|line| line.trim_start_matches('#').split_whitespace())
+        .collect::<Vec<&str>>()
+        .join(" ")
+}

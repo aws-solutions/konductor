@@ -18,7 +18,7 @@
 
 mod common;
 
-use common::{accept_run_of, done_when_of};
+use common::{accept_run_of, done_when_of, header_prose};
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -126,16 +126,6 @@ fn golden(name: &str) -> String {
         .join("tests/golden")
         .join(name);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
-}
-
-/// A port's leading comment block as one line of prose, so a phrase can be looked for without depending on where
-/// its comment lines happen to wrap.
-fn header_prose(text: &str) -> String {
-    text.lines()
-        .take_while(|line| line.starts_with('#'))
-        .flat_map(|line| line.trim_start_matches('#').split_whitespace())
-        .collect::<Vec<&str>>()
-        .join(" ")
 }
 
 /// The value of a key of a mapping, as its scalar text.
@@ -586,6 +576,16 @@ fn a_run_that_halted_on_an_open_question_can_be_started_again_with_its_answers()
         header_prose(&text)
             .contains("start the run again with those answers in the `answers` param"),
         "the header says how a run that halted goes on"
+    );
+    assert!(
+        header_prose(&text).contains("`answers` is an input the SOP does not have"),
+        "the header names `answers` as an addition to the SOP"
+    );
+    assert!(
+        declared
+            .iter()
+            .any(|line| line.contains("given by the caller")),
+        "the `answers` description says the caller gives them"
     );
 }
 
