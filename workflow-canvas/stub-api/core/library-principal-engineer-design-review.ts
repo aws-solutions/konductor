@@ -19,11 +19,12 @@ export const PRINCIPAL_ENGINEER_DESIGN_REVIEW_TEXT = `# SPDX-License-Identifier:
 # Step 3's loop of at most five rounds is five round stages, and each round is
 # its own session. One stage looping in its own session would cost less, but a
 # stage may run for 30 minutes, and five rounds of review, corrections and a
-# quality re-check on a real document can take longer than that. So every run
-# starts nine sessions, even when round 1 meets the exit condition. A round
-# after the loop has ended writes only \`Round status: skipped (<why>)\`, and the
-# run view still shows that stage as passed. The report counts the rounds that
-# ran from those status lines, not from the stages.
+# quality re-check on a real document can take longer than that. So a run that
+# no check halts starts all nine sessions, even when round 1 meets the exit
+# condition. A round after the loop has ended writes only
+# \`Round status: skipped (<why>)\`, and the run view still shows that stage as
+# passed. The report counts the rounds that ran from those status lines, not
+# from the stages.
 #
 # Each round reviews and corrects a working copy of the document. The input
 # document is never edited: Step 0 changes no file but its own two, round 1

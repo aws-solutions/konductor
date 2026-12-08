@@ -337,9 +337,9 @@ embedded by `stub-api/core/library-principal-engineer-design-review.ts` and held
 to the file by `stub-api/core/library-design-review-port.test.ts`. It never
 edits the document it is given: round 1 copies it to `pe-review/revised-doc.md`,
 and every round reviews and corrects that copy. The SOP's loop of at most five
-rounds is five round stages, so a run always starts nine sessions. A round after
-the loop has ended writes only `Round status: skipped (<why>)` and still shows
-as passed. A missing document, a quality score under 3, and a score under 3
+rounds is five round stages, so a run that no check halts starts all nine
+sessions. A round after the loop has ended writes only
+`Round status: skipped (<why>)` and still shows as passed. A missing document, a quality score under 3, and a score under 3
 after a round's corrections each halt the run; there is no override. An
 architectural CRITICAL from round 2 on ends the loop, and the report says
 FUNDAMENTAL REDESIGN REQUIRED. The review runs single-voice, with no

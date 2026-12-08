@@ -647,8 +647,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   runs nine stages, load, quality-gate, principles, round-1 to round-5 and output, all on `k-architect`. Step 3's
   loop of at most five rounds is five round stages rather than one looping stage, because a stage may run for
   30 minutes and five rounds of review, corrections and a quality re-check can take longer. A round after the loop
-  ends writes only `Round status: skipped (<why>)`, so every run starts nine sessions and a skipped round shows as
-  passed; the report counts rounds from those status lines. Round 1 copies `doc_input` to `pe-review/revised-doc.md`
+  ends writes only `Round status: skipped (<why>)` and shows as passed, and a run that no check halts starts all nine
+  sessions; the report counts rounds from those status lines. Round 1 copies `doc_input` to `pe-review/revised-doc.md`
   and every round reviews and corrects that copy, so the input document is never edited. Each round re-runs
   `design-quality-check` on the copy, and from round 2 on an architectural CRITICAL is checked before any
   correction: the round writes `Round status: escalated`, applies nothing, later rounds skip, and the report says
