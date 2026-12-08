@@ -109,14 +109,14 @@ measured D-427
 D-427 R1 recheck qwen3-coder-next - t6-req-clinic-reminders-v7
 D-427 R2 recheck qwen3-coder-next - t6-req-data-export-v7
 
-# D-256 (owner cap 105, approved 2026-12-08): the non-Claude recheck of the 20 key-only fixes of the STANDARD key audit (task
+# D-256 (owner cap 175, approved 2026-12-08, raised from 105): the non-Claude recheck of the 20 key-only fixes of the STANDARD key audit (task
 # files written by make-version.js, test standard-key-task-files.test.js), seven calls of two or three tasks each. The
 # reviewers are glm-5 and qwen3-coder-next, mate's pick (no model was named; deepseek-3.2 is left out after its judge
 # calibration failed); gpt and deepseek wrote the tasks, Claude edited them, so the families check decides each call.
 # No writer, so FROM is -.
 # Reserve and settle (owner 12-08): the three small-bundle calls run first, so a large-bundle reserve that does not fit
 # leaves them done.
-cap D-256 105
+cap D-256 175
 measured D-256
 settle D-256
 D-256 C1 recheck glm-5 - t2-dr-data-erasure-v4 t2-dr-doc-ready-for-review-v2 t2-dr-orders-dynamo-model-v2
