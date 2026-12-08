@@ -146,7 +146,7 @@ mod tests {
     /// concurrently under `cargo test`'s default parallelism and race
     /// on `HOME` exactly as described above, just across module
     /// boundaries instead of within one module.
-    use crate::cli::test_home_lock::HOME_ENV_LOCK;
+    use crate::cli::test_home_lock::lock_home;
 
     /// RAII guard for tests that mutate the process-global `HOME` env var.
     ///
@@ -165,7 +165,7 @@ mod tests {
         /// Sets `HOME` to a fresh scratch dir under `env::temp_dir()`,
         /// named uniquely via `label` plus a nanosecond timestamp.
         fn new(label: &str) -> Self {
-            let lock = HOME_ENV_LOCK.lock().unwrap();
+            let lock = lock_home();
 
             let scratch = std::env::temp_dir().join(format!(
                 "konductor-{label}-{}",
@@ -279,6 +279,18 @@ mod tests {
         );
     }
 
+    /// A test that panicked while it held the `HOME` lock must not fail the
+    /// tests that run after it with a poisoned lock.
+    #[test]
+    fn a_poisoned_home_lock_does_not_fail_the_next_guard() {
+        let poisoner = std::thread::spawn(|| {
+            let _held = lock_home();
+            panic!("a test panicked while it held the HOME lock");
+        });
+        assert!(poisoner.join().is_err());
+        let _guard = HomeGuard::new("after-a-poisoned-lock");
+    }
+
     /// MI1: logging must fail open (no panic) when HOME is unset.
     #[test]
     fn log_invocation_fails_open_when_home_unset() {
@@ -286,7 +298,7 @@ mod tests {
         // lock HomeGuard uses -- but this test unsets HOME rather than
         // pointing it at a scratch dir, so it manages HOME directly
         // instead of using HomeGuard.
-        let _guard = HOME_ENV_LOCK.lock().unwrap();
+        let _guard = lock_home();
 
         let original_home = env::var_os("HOME");
         env::remove_var("HOME");

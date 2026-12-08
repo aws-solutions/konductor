@@ -34,6 +34,7 @@ pub mod bin_link;
 pub mod claude;
 pub(crate) mod cli_self_update;
 pub(crate) mod content_version;
+pub(crate) mod file_records;
 pub mod github;
 pub mod github_branch;
 pub mod index;
@@ -931,7 +932,16 @@ fn dispatch_install_with_remote_installer(
         // This is what makes `install --version <v>` skip only when the
         // target is already at exactly that requested version, not
         // merely because it happens to also match "latest".
+        //
+        // The skip is also taken only when the index holds file records for
+        // this strategy. Without them the content on disk is not vouched
+        // for, so the run writes it again and records it.
+        let has_records = file_records::has_records_for(
+            file_records::current_entry(&destination).as_ref(),
+            strategy.name(),
+        );
         let recorded_for_this_harness = crate::cli::telemetry::read_install_info(&destination)
+            .filter(|_| has_records)
             .and_then(|record| (record.harness == harness).then_some(record.agent_version))
             .flatten();
         if let Some(recorded) = recorded_for_this_harness {
@@ -966,12 +976,11 @@ fn dispatch_install_with_remote_installer(
                                 .as_ref(),
                             strategy.name(),
                         );
-                        if let Err(err) = index::write_index(index::IndexEntry::new(
-                            canonical_target_dir,
+                        if let Err(err) = file_records::complete_keeping_records(
+                            &canonical_target_dir,
                             write_ahead_strategies,
                             crate::cli::time::utc_now_iso(),
-                            index::IndexEntryStatus::Complete,
-                        )) {
+                        ) {
                             eprintln!(
                                 "{} could not register already-at-version install in index: \
                                  {err}",
@@ -1129,12 +1138,11 @@ fn dispatch_install_with_remote_installer(
             .as_ref(),
         strategy.name(),
     );
-    if let Err(err) = index::write_index(index::IndexEntry::new(
-        canonical_target_dir.clone(),
+    if let Err(err) = file_records::write_ahead(
+        &canonical_target_dir,
         write_ahead_strategies.clone(),
         installed_at.clone(),
-        index::IndexEntryStatus::InProgress,
-    )) {
+    ) {
         super::report::report_error(
             "install",
             "install.index_write_failed",
@@ -1160,17 +1168,30 @@ fn dispatch_install_with_remote_installer(
     // `remote_source`/`remote_outcome`.
     let mut remote_source = None;
     let mut remote_outcome: Option<remote::RemoteInstallOutcome> = None;
+    //
+    // The slots that the strategy hands to the manifest are captured: they
+    // hold the hash of each file as the strategy wrote it, which the index
+    // records once the run is complete.
+    let captured_slots: Vec<manifest::StrategyManifest>;
     let install_result: Result<(), InstallError> = if let Some(from_path) = from.as_deref() {
-        strategy.install_from_local(&destination, Some(from_path), &installed_at, no_telemetry)
+        let (result, slots) = manifest::capture_complete_slots(|| {
+            strategy.install_from_local(&destination, Some(from_path), &installed_at, no_telemetry)
+        });
+        captured_slots = slots;
+        result
     } else {
-        match remote_installer(*strategy, &destination, &installed_at, no_telemetry) {
+        let (remote_result, slots) = manifest::capture_complete_slots(|| {
+            remote_installer(*strategy, &destination, &installed_at, no_telemetry)
+        });
+        captured_slots = slots;
+        match remote_result {
             Ok((source, outcome)) => {
                 remote_source = Some(source);
                 remote_outcome = Some(outcome);
                 Ok(())
             }
             Err(err) => {
-                let message = err.to_string();
+                let message = file_records::say_entry_left_unfinished(&err.to_string());
                 // `BothFailed` also names each source's own category
                 // code as extra `--json` fields (JSON-only, never
                 // plain text) -- `fallback_chain_error_code` collapses
@@ -1257,12 +1278,21 @@ fn dispatch_install_with_remote_installer(
                 manifest::read_manifest(&destination),
                 &write_ahead_strategies,
             );
-            if let Err(err) = index::write_index(index::IndexEntry::new(
-                canonical_target_dir,
-                final_strategies,
-                installed_at,
-                index::IndexEntryStatus::Complete,
-            )) {
+            let fresh = file_records::fresh_records(&destination, &captured_slots, strategy.name());
+            if let Err(err) = index::modify_entry(&canonical_target_dir.clone(), |current| {
+                let carried = current.map(|entry| entry.files).unwrap_or_default();
+                let files =
+                    file_records::merge_records(carried, &final_strategies, strategy.name(), fresh);
+                Some(
+                    index::IndexEntry::new(
+                        canonical_target_dir,
+                        final_strategies.clone(),
+                        installed_at,
+                        index::IndexEntryStatus::Complete,
+                    )
+                    .with_files(files),
+                )
+            }) {
                 eprintln!(
                     "{} could not finalize install index: {err}",
                     crate::cli::output::error_prefix(color, "konductor install:")
@@ -1295,7 +1325,7 @@ fn dispatch_install_with_remote_installer(
             0
         }
         Err(err) => {
-            let message = err.to_string();
+            let message = file_records::say_entry_left_unfinished(&err.to_string());
             super::report::report_error(
                 "install",
                 install_error_code(&err),
@@ -5349,6 +5379,7 @@ mod tests {
             "2026-01-01T00:00:00Z",
         )
         .unwrap();
+        file_records::seed_one_record(&target, "kiro-cli-v2");
 
         let code = dispatch_install_with_remote_installer(
             None,
@@ -5376,6 +5407,374 @@ mod tests {
 
         fs::remove_dir_all(&target).ok();
         fs::remove_dir_all(&repo_root).ok();
+    }
+
+    // ── File records in the index ───────────────────────────────────────
+
+    fn network_failure() -> remote_orchestrate::FallbackChainError {
+        remote_orchestrate::FallbackChainError::ReleaseOnly(
+            remote_orchestrate::RemoteOrchestrationError::Fetch(github::GithubFetchError::Network(
+                "fake network error injected by a test".to_string(),
+            )),
+        )
+    }
+
+    fn index_entry_of(target: &Path) -> index::IndexEntry {
+        let canonical = index::canonicalize_target_dir(target).unwrap();
+        index::read_index()
+            .unwrap()
+            .unwrap()
+            .installs
+            .into_iter()
+            .find(|entry| entry.target_dir == canonical)
+            .expect("an entry for the target")
+    }
+
+    fn slot_with_file(strategy: &str, path: &str, bytes: &[u8]) -> manifest::StrategyManifest {
+        manifest::StrategyManifest::new(
+            strategy,
+            "2026-01-01T00:00:00Z",
+            ".",
+            None,
+            manifest::Status::Complete,
+            vec![manifest::ManifestFile {
+                path: path.to_string(),
+                sha256: Some(artifact::sha256_hex(bytes)),
+                provenance: manifest::Provenance::Created,
+            }],
+        )
+    }
+
+    type FakeInstall = Result<
+        (
+            remote_orchestrate::RemoteInstallSource,
+            remote::RemoteInstallOutcome,
+        ),
+        remote_orchestrate::FallbackChainError,
+    >;
+
+    fn install_through(
+        target: &Path,
+        harness: &str,
+        version: Option<&str>,
+        installer: impl FnOnce(&dyn InstallStrategy, &Path, &str, bool) -> FakeInstall,
+    ) -> u8 {
+        install_with(target, harness, version, false, installer)
+    }
+
+    /// [`install_through`] with `--no-telemetry`, for a run that ends in success: an event would reach the
+    /// process-wide test transport that other tests count. A run with `--no-telemetry` never skips, so a test of the
+    /// skip uses `install_through`.
+    fn install_quietly(
+        target: &Path,
+        harness: &str,
+        installer: impl FnOnce(&dyn InstallStrategy, &Path, &str, bool) -> FakeInstall,
+    ) -> u8 {
+        install_with(target, harness, None, true, installer)
+    }
+
+    fn install_with(
+        target: &Path,
+        harness: &str,
+        version: Option<&str>,
+        no_telemetry: bool,
+        installer: impl FnOnce(&dyn InstallStrategy, &Path, &str, bool) -> FakeInstall,
+    ) -> u8 {
+        dispatch_install_with_remote_installer(
+            None,
+            Some(target.to_str().unwrap().to_string()),
+            harness.to_string(),
+            false,
+            no_telemetry,
+            false,
+            version.map(str::to_string),
+            false,
+            false,
+            false,
+            ColorMode::disabled(),
+            installer,
+        )
+    }
+
+    #[test]
+    fn a_failed_run_keeps_the_other_strategys_records() {
+        let _home = HomeGuard::new("install-failed-keeps-other-home");
+        let target = scratch_dir("install-failed-keeps-other-target");
+        manifest::upsert_strategy(&target, slot_with_file("claude", "c.md", b"claude")).unwrap();
+        let canonical = index::canonicalize_target_dir(&target).unwrap();
+        let claude_record = index::FileRecord {
+            strategy: "claude".to_string(),
+            path: "c.md".to_string(),
+            sha256: artifact::sha256_hex(b"claude"),
+        };
+        index::write_index(
+            index::IndexEntry::new(
+                canonical,
+                vec!["claude".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            )
+            .with_files(vec![claude_record.clone()]),
+        )
+        .unwrap();
+
+        let code = install_through(&target, "kiro-cli-v2", None, |_, _, _, _| {
+            Err(network_failure())
+        });
+        assert_ne!(code, 0);
+        let entry = index_entry_of(&target);
+        assert_eq!(entry.status, index::IndexEntryStatus::InProgress);
+        assert_eq!(entry.files, vec![claude_record]);
+        fs::remove_dir_all(&target).ok();
+    }
+
+    #[test]
+    fn the_write_ahead_entry_keeps_its_records() {
+        let _home = HomeGuard::new("install-write-ahead-keeps-home");
+        let target = scratch_dir("install-write-ahead-keeps-target");
+        manifest::upsert_strategy(&target, slot_with_file("kiro-cli-v2", "k.json", b"k")).unwrap();
+        file_records::seed_one_record(&target, "kiro-cli-v2");
+        let before = index_entry_of(&target).files;
+        assert!(!before.is_empty());
+
+        let code = install_through(&target, "kiro-cli-v2", None, |_, _, _, _| {
+            Err(network_failure())
+        });
+        assert_ne!(code, 0);
+        let entry = index_entry_of(&target);
+        assert_eq!(entry.status, index::IndexEntryStatus::InProgress);
+        assert_eq!(entry.files, before);
+        fs::remove_dir_all(&target).ok();
+    }
+
+    #[test]
+    fn an_install_at_the_current_version_keeps_the_recorded_hashes() {
+        let _home = HomeGuard::new("install-skip-keeps-home");
+        let target = scratch_dir("install-skip-keeps-target");
+        let repo_root = scratch_dir("install-skip-keeps-repo");
+        seed_dist_version(&repo_root, "1.5.0");
+        crate::cli::telemetry::write_install_info(
+            &target,
+            &repo_root,
+            "kiro-cli-v2",
+            "2026-01-01T00:00:00Z",
+        )
+        .unwrap();
+        file_records::seed_one_record(&target, "kiro-cli-v2");
+        let before = index_entry_of(&target).files;
+
+        let code = install_through(&target, "kiro-cli-v2", Some("1.5.0"), |_, _, _, _| {
+            panic!("a target at the requested version with records is not installed again")
+        });
+        assert_eq!(code, 0);
+        let entry = index_entry_of(&target);
+        assert_eq!(entry.status, index::IndexEntryStatus::Complete);
+        assert_eq!(entry.files, before);
+        fs::remove_dir_all(&target).ok();
+        fs::remove_dir_all(&repo_root).ok();
+    }
+
+    #[test]
+    fn an_install_or_update_at_the_current_version_writes_when_there_are_no_records() {
+        let _home = HomeGuard::new("install-no-records-writes-home");
+        let target = scratch_dir("install-no-records-writes-target");
+        let repo_root = scratch_dir("install-no-records-writes-repo");
+        seed_dist_version(&repo_root, "1.5.0");
+        crate::cli::telemetry::write_install_info(
+            &target,
+            &repo_root,
+            "kiro-cli-v2",
+            "2026-01-01T00:00:00Z",
+        )
+        .unwrap();
+        // The entry is complete and the version matches, but no file of the
+        // strategy is vouched for by a record.
+        let canonical = index::canonicalize_target_dir(&target).unwrap();
+        index::write_index(index::IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            index::IndexEntryStatus::Complete,
+        ))
+        .unwrap();
+
+        let called = std::rc::Rc::new(std::cell::Cell::new(false));
+        let called_by_installer = called.clone();
+        install_through(&target, "kiro-cli-v2", Some("1.5.0"), move |_, _, _, _| {
+            called_by_installer.set(true);
+            Err(network_failure())
+        });
+        assert!(called.get(), "no records means the run writes the files");
+        fs::remove_dir_all(&target).ok();
+        fs::remove_dir_all(&repo_root).ok();
+    }
+
+    #[test]
+    fn a_successful_run_carries_another_strategys_records_through_finalize() {
+        let _home = HomeGuard::new("install-finalize-carries-home");
+        let target = scratch_dir("install-finalize-carries-target");
+        manifest::upsert_strategy(&target, slot_with_file("claude", "c.md", b"claude")).unwrap();
+        let canonical = index::canonicalize_target_dir(&target).unwrap();
+        let claude_record = index::FileRecord {
+            strategy: "claude".to_string(),
+            path: "c.md".to_string(),
+            sha256: artifact::sha256_hex(b"claude"),
+        };
+        index::write_index(
+            index::IndexEntry::new(
+                canonical,
+                vec!["claude".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            )
+            .with_files(vec![claude_record.clone()]),
+        )
+        .unwrap();
+
+        let code = install_quietly(&target, "kiro-cli-v2", |_, destination, _, _| {
+            fs::write(destination.join("k.json"), b"kiro").unwrap();
+            manifest::upsert_strategy(
+                destination,
+                slot_with_file("kiro-cli-v2", "k.json", b"kiro"),
+            )
+            .unwrap();
+            Ok((
+                remote_orchestrate::RemoteInstallSource::MainBranchDist,
+                remote::RemoteInstallOutcome::default(),
+            ))
+        });
+        assert_eq!(code, 0);
+        let entry = index_entry_of(&target);
+        assert_eq!(entry.status, index::IndexEntryStatus::Complete);
+        assert!(entry.files.contains(&claude_record), "{:?}", entry.files);
+        assert!(
+            entry
+                .files
+                .iter()
+                .any(|record| record.strategy == "kiro-cli-v2"),
+            "{:?}",
+            entry.files
+        );
+        fs::remove_dir_all(&target).ok();
+    }
+
+    #[test]
+    fn a_target_with_records_for_another_strategy_only_does_not_skip() {
+        let _home = HomeGuard::new("install-other-strategy-no-skip-home");
+        let target = scratch_dir("install-other-strategy-no-skip-target");
+        let repo_root = scratch_dir("install-other-strategy-no-skip-repo");
+        seed_dist_version(&repo_root, "1.5.0");
+        crate::cli::telemetry::write_install_info(
+            &target,
+            &repo_root,
+            "kiro-cli-v2",
+            "2026-01-01T00:00:00Z",
+        )
+        .unwrap();
+        // The entry holds a record for claude and none for kiro-cli-v2, at the version being installed.
+        let canonical = index::canonicalize_target_dir(&target).unwrap();
+        index::write_index(
+            index::IndexEntry::new(
+                canonical,
+                vec!["claude".to_string(), "kiro-cli-v2".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            )
+            .with_files(vec![index::FileRecord {
+                strategy: "claude".to_string(),
+                path: "c.md".to_string(),
+                sha256: artifact::sha256_hex(b"claude"),
+            }]),
+        )
+        .unwrap();
+
+        let called = std::rc::Rc::new(std::cell::Cell::new(false));
+        let called_by_installer = called.clone();
+        install_through(&target, "kiro-cli-v2", Some("1.5.0"), move |_, _, _, _| {
+            called_by_installer.set(true);
+            Err(network_failure())
+        });
+        assert!(
+            called.get(),
+            "records of another strategy do not vouch for this one"
+        );
+        fs::remove_dir_all(&target).ok();
+        fs::remove_dir_all(&repo_root).ok();
+    }
+
+    #[test]
+    fn the_files_are_hashed_before_the_index_lock_is_taken() {
+        let _home = HomeGuard::new("install-hash-before-lock-home");
+        let target = scratch_dir("install-hash-before-lock-target");
+        file_records::INDEX_LOCK_HELD_WHILE_HASHING.with(|noted| noted.set(None));
+
+        let code = install_quietly(&target, "kiro-v3", |_, destination, _, _| {
+            fs::write(destination.join("v3.json"), b"v3").unwrap();
+            manifest::upsert_strategy(destination, slot_with_file("kiro-v3", "v3.json", b"v3"))
+                .unwrap();
+            Ok((
+                remote_orchestrate::RemoteInstallSource::MainBranchDist,
+                remote::RemoteInstallOutcome::default(),
+            ))
+        });
+        assert_eq!(code, 0);
+        assert!(!index_entry_of(&target).files.is_empty());
+        assert_eq!(
+            file_records::INDEX_LOCK_HELD_WHILE_HASHING.with(|noted| noted.get()),
+            Some(false),
+            "a file was hashed while the index lock was held, or none was hashed"
+        );
+        fs::remove_dir_all(&target).ok();
+    }
+
+    #[test]
+    fn a_kiro_variant_switch_drops_the_old_variants_records() {
+        let _home = HomeGuard::new("install-variant-switch-home");
+        let target = scratch_dir("install-variant-switch-target");
+        manifest::upsert_strategy(&target, slot_with_file("kiro-cli-v2", "old-v2.json", b"v2"))
+            .unwrap();
+        let canonical = index::canonicalize_target_dir(&target).unwrap();
+        index::write_index(
+            index::IndexEntry::new(
+                canonical,
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                index::IndexEntryStatus::Complete,
+            )
+            .with_files(vec![index::FileRecord {
+                strategy: "kiro-cli-v2".to_string(),
+                path: "old-v2.json".to_string(),
+                sha256: artifact::sha256_hex(b"v2"),
+            }]),
+        )
+        .unwrap();
+
+        let code = install_quietly(&target, "kiro-v3", |_, destination, _, _| {
+            fs::write(destination.join("new-v3.json"), b"v3").unwrap();
+            manifest::upsert_strategy(destination, slot_with_file("kiro-v3", "new-v3.json", b"v3"))
+                .unwrap();
+            Ok((
+                remote_orchestrate::RemoteInstallSource::MainBranchDist,
+                remote::RemoteInstallOutcome::default(),
+            ))
+        });
+        assert_eq!(code, 0);
+        let entry = index_entry_of(&target);
+        assert_eq!(entry.strategies, vec!["kiro-v3".to_string()]);
+        assert_eq!(
+            entry.files,
+            vec![index::FileRecord {
+                strategy: "kiro-v3".to_string(),
+                path: "new-v3.json".to_string(),
+                sha256: artifact::sha256_hex(b"v3"),
+            }]
+        );
+        // A read would hide a stale record, so the file itself is checked.
+        let on_disk =
+            fs::read_to_string(index::index_path(index::env_home_dir().as_deref()).unwrap())
+                .unwrap();
+        assert!(!on_disk.contains("old-v2.json"), "{on_disk}");
+        fs::remove_dir_all(&target).ok();
     }
 
     /// `--version <v>` composing with `--force`: an EXACT version match
