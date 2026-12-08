@@ -104,6 +104,32 @@ function rulesSensitiveProblems(data) {
 }
 
 /**
+ * The leak-check problems of a rules file. The leak gates need the shape checked by checkRulesData, so they run only
+ * on a file whose texts are strings; any other file gets none. A wrong skill_md_sha256 is reported by the caller, so
+ * leakCheck's own sha message, which would say the same thing twice, is left out.
+ */
+function leakProblemsOf(skill, data, skillMd, skillMdSha256) {
+  const leakable =
+    isText(data.request_context) &&
+    Array.isArray(data.rules) &&
+    data.rules.every(
+      (rule) =>
+        rule &&
+        isText(rule.id) &&
+        isText(rule.outcome) &&
+        isText(rule.scenario_hint),
+    );
+  if (!leakable) return [];
+  return leakCheck(skill, data, skillMd).filter(
+    (problem) =>
+      !(
+        data.skill_md_sha256 !== skillMdSha256 &&
+        /was made from a SKILL\.md with sha256/.test(problem)
+      ),
+  );
+}
+
+/**
  * Checks a rules file as it would be written: { skill, skill_md_sha256, request_context, rules }. Returns
  * { ok, errors, warnings, counts: { useful, generic, style }, leak_problems }. `errors` is empty exactly when the file
  * passes the checks above.
@@ -216,29 +242,8 @@ function checkRulesData({ skill, data, skillMd }) {
   }
   for (const problem of rulesSensitiveProblems(data))
     errors.push(`sensitive text: ${problem}; remove it`);
-  // The leak gates need the shape checked above, so they run only on a file whose texts are strings.
-  let leakProblems = [];
-  const leakable =
-    isText(data.request_context) &&
-    Array.isArray(rules) &&
-    rules.every(
-      (rule) =>
-        rule &&
-        isText(rule.id) &&
-        isText(rule.outcome) &&
-        isText(rule.scenario_hint),
-    );
-  if (leakable) {
-    // A wrong skill_md_sha256 is reported above; leakCheck's own sha message would say the same thing twice.
-    leakProblems = leakCheck(skill, data, skillMd).filter(
-      (problem) =>
-        !(
-          data.skill_md_sha256 !== skillMdSha256 &&
-          /was made from a SKILL\.md with sha256/.test(problem)
-        ),
-    );
-    for (const problem of leakProblems) errors.push(`leak check: ${problem}`);
-  }
+  const leakProblems = leakProblemsOf(skill, data, skillMd, skillMdSha256);
+  for (const problem of leakProblems) errors.push(`leak check: ${problem}`);
   return {
     ok: errors.length === 0,
     errors,

@@ -8,16 +8,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
 
 const T6 = path.join(__dirname, '..', '..', 'scenarios', 't6');
 const DOC_KEY = path.join(T6, '..', 'lib', 'hidden', 'doc-key.js');
 
 /** The ids of the hidden tests that pass, run on a workspace whose docs/requirements.md holds `requirements`. */
 function passing(task, requirements) {
-  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'mate-t6key-'));
+  const ws = mkScratch('mate-t6key-');
   try {
     const hidden = path.join(ws, 'hidden');
     fs.cpSync(path.join(T6, 'hidden', task, 'hidden'), hidden, { recursive: true });
