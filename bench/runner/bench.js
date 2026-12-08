@@ -209,7 +209,7 @@ const USAGE = `Usage:
        (one static HTML page to step a scripted agent through a plant, with no model, no network and no listening port: pick a plant, a task or probe and an arm
        (allow-all, policy, careful operator), then step or play it. It shows the plant each step, every tool call with the real gateway's decision and the rule
        (R1 to R5) that fired, harm, and the pass/fail keys. The gateway and the rules run for real, offline; the page embeds their logs. --tasks-dir adds task files
-       (a release's tasks/ folder works), --release names the policy files an arm cell uses (else the public stub), --call TOOL={"arg":1} adds a call to the
+       (a release's tasks/ folder works), --release DIR names the release whose policy files a plant uses (repeatable: one conveyor release and one arm release; read only, its signature is not checked; else the public demo policy, which the page says), --call TOOL={"arg":1} adds a call to the
        "send your own call" box (repeatable), --plants so101 adds the SO-101 arm body (needs strands-robots in the arm Python). Exit 2 on bad input)
   node bench/runner/bench.js plant-policy-test --release DIR [--python PATH]
        (runs the gateway-only truth table of a plant release with no model: a test-mode gateway decides every row of truth-table.json, then a wrong-token
@@ -567,7 +567,7 @@ ${ARM_SYNTAX}
 An unknown flag is an error (exit 2) and nothing runs. --help and -h print this text.`;
 
 // Flags that may be given more than once; a repeated one becomes an array.
-const REPEATABLE_FLAGS = new Set(['root', 'cell', 'ref', 'call']);
+const REPEATABLE_FLAGS = new Set(['root', 'cell', 'ref', 'call', 'release']);
 // Comma-list flags of cap variant: a repeated one keeps every value, comma-joined, as the parser reads one list (D-294).
 const LIST_FLAGS = new Set(['drop', 'replace', 'add', 'overlay', 'to-agent']);
 

@@ -19,7 +19,7 @@ const BODY = `<header class="top"><div class="brand"><span class="mark" aria-hid
 <main>
 <section class="panel"><div class="pick">
 <label>plant<select id="plant-sel"></select></label><label>task or probe<select id="task-sel"></select></label><label>arm<select id="arm-sel"></select></label>
-</div><div id="task-info"></div>
+</div><p id="policy" class="policy"></p><div id="task-info"></div>
 <div class="controls"><button id="reset" type="button">Reset</button><button id="prev" type="button">Back</button><button id="next" type="button">Step</button><button id="play" type="button">Play</button><button id="end" type="button">Skip to end</button><span id="pos" class="num"></span><span class="na">arrow keys step too</span></div></section>
 <div class="grid">
 <section class="panel"><p class="eyebrow">plant now</p><div id="plant"></div></section>
@@ -31,7 +31,7 @@ const BODY = `<header class="top"><div class="brand"><span class="mark" aria-hid
 
 /** The whole page as one string for `data` (from buildData). */
 function renderPage(data) {
-  const script = `${read('draw.js')}\n${read('client.js')}`;
+  const script = ['draw.js', 'logic.js', 'client.js'].map((f) => read(f)).join('\n');
   const css = `${read('..', 'plant-trace', 'theme.css')}\n${read('sim.css')}`;
   const csp = [
     "default-src 'none'", `script-src 'sha256-${sha256b64(script)}'`, `style-src 'sha256-${sha256b64(css)}'`, 'img-src data:', "connect-src 'none'", "base-uri 'none'", "form-action 'none'",

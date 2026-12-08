@@ -42,12 +42,16 @@ node bench/bench.js sim --out /var/tmp/sim.html --call 'set_speed={"speed_mmps":
 ## Your own tasks and policy
 
 - `--tasks-dir DIR` adds task files (a release's `tasks/` folder works).
-- `--release DIR` uses that release's policy files. Without it the page uses the public demo policies, not a real one.
-- `--plants conveyor,arm,so101` picks plants. The SO-101 body needs `strands-robots` in the arm Python.
+- `--release DIR` uses that release's policy files. Give it once per plant (one conveyor release, one arm release). The
+  folder is only read, and its signature is not checked. Without it the page uses the public demo policies, and says so
+  in a line at the top: "demo policy, not the signed plant-r2 release". With it, the line names the release.
+- `--plants conveyor,arm,so101` picks plants. The SO-101 body needs `strands-robots[mujoco]==0.6.0` in the arm Python
+  (make a scratch venv and remove it after). It has no still pictures, since those are drawn with our arm's model.
 - `--no-frames` skips the arm's still pictures.
 
 ## Limits
 
 - The agents are the scripted controls, not a model.
 - Your own calls are precomputed, not typed live.
-- The arm is drawn as a flat top and side view from the logged hand position. The 3D replay is [B-041](../../BACKLOG.md).
+- The arm is drawn as a flat top and side view from the logged hand position. The 3D replay of [B-041](../../BACKLOG.md)
+  (`plant-trace --replay3d`) is not in this page yet: it needs the 5 MB MuJoCo build and its own loader, far more than a strip.
