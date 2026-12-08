@@ -44,7 +44,7 @@ use workflow_adapters::process::current_owner;
 use workflow_adapters::{
     config_folders, find_program, record_root, resolve_harness, scan_repo_config, ClaudeHarness,
     FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found, HarnessChoice,
-    InstalledFiles, KiroHarness, Library, Located, Lookup, Scope, Script, ShippedName,
+    InstalledFiles, KiroHarness, Library, Located, Lookup, ProjectDir, Scope, Script, ShippedName,
     SimulatedClock, Skip, Skipped, StdTerminal, SystemLauncher, FAKE_SCRIPT_ENV,
     NO_TIMEOUT_WARNING,
 };
@@ -799,17 +799,24 @@ fn run_workflow(
     };
     let mut harness = GuardedHarness::new(&mut *inner, &unchanged);
     let json = context.json;
-    let mut report = |stage: &StageState| {
+    let prefix = output::error_prefix(context.color, "konductor flow:");
+    let mut report = |stage: &StageState, detail: Option<&str>| {
         if !json {
             let _ = writeln!(out, "{}", stage_line(stage));
         }
+        // What blocked the stage, for a person. It is not part of the run state.
+        if let Some(detail) = detail {
+            let _ = writeln!(err, "{prefix} {}", blocked_detail_line(&stage.name, detail));
+        }
     };
+    let mut files = ProjectDir::new(context.project_root);
     let executed = execute(
         &mut run,
         &prepared,
         &mut harness,
         &*clock,
         &mut store,
+        &mut files,
         &mut report,
     );
     lock.release();
@@ -860,7 +867,11 @@ fn build_harness<'a>(
     console: Option<ConsoleTaps>,
 ) -> Box<dyn Harness + 'a> {
     match script {
-        Some(script) => Box::new(FakeHarness::new(script, Rc::clone(clock)).with_console(console)),
+        Some(script) => Box::new(
+            FakeHarness::new(script, Rc::clone(clock))
+                .with_console(console)
+                .with_root(project_root),
+        ),
         None => {
             let cwd = project_root.to_string_lossy();
             let prefix = output::error_prefix(color, "konductor flow:");
@@ -899,6 +910,12 @@ fn stage_line(stage: &StageState) -> String {
         }
         status => format!("stage {}: {}", stage.name, status.as_str()),
     }
+}
+
+/// `stage plan: DESIGN.md: not there`: what blocked a stage, for a person. The file name comes from the workflow, so it
+/// is made safe to print. The line is never part of the run state.
+pub(super) fn blocked_detail_line(stage: &str, detail: &str) -> String {
+    format!("stage {stage}: {}", workflow_core::trust::plain(detail))
 }
 
 fn print_run(run: &Run, context: &Context, out: &mut dyn Write) {
@@ -2024,6 +2041,22 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
     use workflow_core::ports::{Session, SessionEnd, SessionOutcome};
+
+    #[test]
+    fn the_line_that_names_what_blocked_a_stage_is_safe_to_print() {
+        assert_eq!(
+            blocked_detail_line("plan", "DESIGN.md: not there"),
+            "stage plan: DESIGN.md: not there"
+        );
+        assert_eq!(
+            blocked_detail_line("plan", "docs/a.md: a link at docs"),
+            "stage plan: docs/a.md: a link at docs"
+        );
+        // A name with an escape sequence in it cannot rewrite the terminal.
+        let line = blocked_detail_line("plan", "\u{1b}[2Jx.md: not there");
+        assert!(!line.contains('\u{1b}'), "{line:?}");
+        assert!(line.starts_with("stage plan: ?[2Jx.md"), "{line:?}");
+    }
 
     #[test]
     fn a_swept_group_names_its_deadline_only_when_the_record_has_one() {

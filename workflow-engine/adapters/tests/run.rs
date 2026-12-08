@@ -9,13 +9,13 @@ use std::fs;
 use std::path::Path;
 use std::rc::Rc;
 
-use common::TempDir;
+use common::{NoFiles, TempDir};
 use workflow_adapters::fake_harness::Entry;
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
     choose_harness, ensure_runs_ignored, resolve_harness, FakeHarness, FileRunLock, FileRunStore,
-    HarnessChoice, HarnessRefusal, InstalledRunners, Script, SimulatedClock, SystemClock,
-    SystemLauncher,
+    HarnessChoice, HarnessRefusal, InstalledRunners, ProjectDir, Script, SimulatedClock,
+    SystemClock, SystemLauncher,
 };
 use workflow_core::limits::STAGE_TIME_LIMIT_MS;
 use workflow_core::ports::{
@@ -87,7 +87,8 @@ fn run_hello_plan(project: &Path, script: Script) -> Result<Run, StartError> {
         &mut harness,
         &*clock,
         &mut store,
-        &mut |_| {},
+        &mut NoFiles,
+        &mut |_, _| {},
     )
     .expect("execute");
     lock.release();
@@ -818,4 +819,352 @@ fn a_name_wins_over_what_is_installed_and_fake_is_never_a_default() {
         ),
         Err(HarnessRefusal::NoneInstalled)
     );
+}
+
+// --- the evidence of a stage ---------------------------------------------------------------------------------------
+
+/// A success reply as it sits inside a JSON string.
+const SUCCESS_JSON: &str = r#"KONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}"#;
+
+/// A script of `plan` and `implement` that both succeed. `plan_extra` is more keys of the `plan` entry, such as
+/// `"writes": [...]`.
+fn evidence_script(plan_extra: &str) -> Script {
+    Script::parse(&format!(
+        r#"{{"stages": {{"plan": {{"reply": "{SUCCESS_JSON}"{plan_extra}}}, "implement": {{"reply": "{SUCCESS_JSON}"}}}}}}"#
+    ))
+    .expect("a script")
+}
+
+/// Runs hello-plan in `project` with `outputs` declared for `plan`, through the real project files. Gives the run and
+/// the line that told what blocked each stage.
+fn run_with_outputs(
+    project: &Path,
+    outputs: &[(&str, &str)],
+    script: Script,
+) -> (Run, Vec<(String, String)>) {
+    let mut prepared = hello_plan();
+    prepared.workflow.stages[0].outputs = outputs
+        .iter()
+        .map(|(name, path)| (name.to_string(), path.to_string()))
+        .collect();
+    let mut store = FileRunStore::open(project).expect("open store");
+    let mut lock = FileRunLock::new(project);
+    let clock = Rc::new(SimulatedClock::default());
+    let started = start(
+        &prepared,
+        "fake",
+        current_owner(),
+        &mut store,
+        &mut lock,
+        &*clock,
+        &mut SystemLauncher::new(),
+    )
+    .expect("start");
+    let mut run = started.run;
+    let mut harness = FakeHarness::new(script, Rc::clone(&clock)).with_root(project);
+    let mut details = Vec::new();
+    execute(
+        &mut run,
+        &prepared,
+        &mut harness,
+        &*clock,
+        &mut store,
+        &mut ProjectDir::new(project),
+        &mut |stage, detail| {
+            if let Some(detail) = detail {
+                details.push((stage.name.clone(), detail.to_string()));
+            }
+        },
+    )
+    .expect("execute");
+    lock.release();
+    (run, details)
+}
+
+fn statuses_of(run: &Run) -> Vec<StageStatus> {
+    run.stages.iter().map(|s| s.status).collect()
+}
+
+fn write_file(project: &Path, path: &str, content: &str, mtime_secs: u64) {
+    let full = project.join(path);
+    fs::create_dir_all(full.parent().unwrap()).unwrap();
+    fs::write(&full, content).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&full)
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(mtime_secs))
+        .unwrap();
+}
+
+const WRITE_DESIGN: &str = r#", "writes": [{"path": "DESIGN.md", "content": "a design"}]"#;
+const AN_HOUR_AGO: u64 = 1_700_000_000;
+
+#[test]
+fn a_stage_that_writes_its_output_passes() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-pass");
+    let (run, details) = run_with_outputs(
+        project.path(),
+        &[("design", "DESIGN.md")],
+        evidence_script(WRITE_DESIGN),
+    );
+    assert_eq!(run.status, RunStatus::Passed);
+    assert!(details.is_empty());
+    assert_eq!(
+        fs::read_to_string(project.path().join("DESIGN.md")).unwrap(),
+        "a design"
+    );
+}
+
+#[test]
+fn a_stage_that_does_not_write_its_output_is_blocked_with_output_missing() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-missing");
+    let (run, details) = run_with_outputs(
+        project.path(),
+        &[("design", "DESIGN.md")],
+        evidence_script(""),
+    );
+    assert_eq!(
+        statuses_of(&run),
+        [
+            StageStatus::Blocked(Reason::OutputMissing),
+            StageStatus::Pending
+        ]
+    );
+    assert_eq!(
+        details,
+        [("plan".to_string(), "DESIGN.md: not there".to_string())]
+    );
+    // The state on disk holds the reason code and not the file name.
+    let text = fs::read_to_string(
+        project
+            .path()
+            .join(".konductor/runs")
+            .join(&run.run_id)
+            .join("state.json"),
+    )
+    .unwrap();
+    assert!(text.contains("OUTPUT_MISSING") && !text.contains("DESIGN.md"));
+}
+
+#[test]
+fn a_stage_that_leaves_an_existing_output_alone_is_blocked_with_output_unchanged() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-unchanged");
+    write_file(project.path(), "DESIGN.md", "old", AN_HOUR_AGO);
+    let (run, details) = run_with_outputs(
+        project.path(),
+        &[("design", "DESIGN.md")],
+        evidence_script(""),
+    );
+    assert_eq!(
+        statuses_of(&run)[0],
+        StageStatus::Blocked(Reason::OutputUnchanged)
+    );
+    assert_eq!(
+        details,
+        [(
+            "plan".to_string(),
+            "DESIGN.md: not changed by the stage".to_string()
+        )]
+    );
+}
+
+#[test]
+fn a_stage_that_rewrites_an_existing_output_passes() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-rewrite");
+    // The same bytes, written now: the time is new on any file system.
+    write_file(project.path(), "DESIGN.md", "a design", AN_HOUR_AGO);
+    let (run, _) = run_with_outputs(
+        project.path(),
+        &[("design", "DESIGN.md")],
+        evidence_script(WRITE_DESIGN),
+    );
+    assert_eq!(run.status, RunStatus::Passed);
+}
+
+#[test]
+fn a_rewrite_with_the_same_size_and_time_but_other_bytes_passes() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-same-time");
+    write_file(project.path(), "DESIGN.md", "aaaa", AN_HOUR_AGO);
+    let writes = format!(
+        r#", "writes": [{{"path": "DESIGN.md", "content": "bbbb", "mtime_secs": {AN_HOUR_AGO}}}]"#
+    );
+    let (run, _) = run_with_outputs(
+        project.path(),
+        &[("design", "DESIGN.md")],
+        evidence_script(&writes),
+    );
+    assert_eq!(run.status, RunStatus::Passed);
+    assert_eq!(
+        fs::read_to_string(project.path().join("DESIGN.md")).unwrap(),
+        "bbbb"
+    );
+    // The same bytes at the same time are not a change.
+    let same = format!(
+        r#", "writes": [{{"path": "DESIGN.md", "content": "bbbb", "mtime_secs": {AN_HOUR_AGO}}}]"#
+    );
+    let (run, _) = run_with_outputs(
+        project.path(),
+        &[("design", "DESIGN.md")],
+        evidence_script(&same),
+    );
+    assert_eq!(
+        statuses_of(&run)[0],
+        StageStatus::Blocked(Reason::OutputUnchanged)
+    );
+}
+
+#[test]
+fn a_link_in_the_path_of_an_output_is_not_there() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-link");
+    let elsewhere = TempDir::new("evidence-link-target");
+    write_file(elsewhere.path(), "a.md", "x", AN_HOUR_AGO);
+    std::os::unix::fs::symlink(elsewhere.path(), project.path().join("docs")).unwrap();
+    let (run, details) = run_with_outputs(
+        project.path(),
+        &[("note", "docs/a.md")],
+        evidence_script(""),
+    );
+    assert_eq!(
+        statuses_of(&run)[0],
+        StageStatus::Blocked(Reason::OutputMissing)
+    );
+    assert_eq!(
+        details,
+        [("plan".to_string(), "docs/a.md: a link at docs".to_string())]
+    );
+}
+
+#[test]
+fn a_pipe_as_an_output_is_not_opened_and_blocks_the_stage() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-pipe");
+    let fifo = project.path().join("PIPE");
+    assert!(std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    // Opening a pipe with no writer waits for ever, so a run that ends at all did not open it.
+    let (run, details) = run_with_outputs(project.path(), &[("pipe", "PIPE")], evidence_script(""));
+    assert_eq!(
+        statuses_of(&run)[0],
+        StageStatus::Blocked(Reason::OutputMissing)
+    );
+    assert_eq!(
+        details,
+        [(
+            "plan".to_string(),
+            "PIPE: is not a regular file".to_string()
+        )]
+    );
+}
+
+#[test]
+fn a_missing_result_line_blocks_before_the_outputs_are_looked_at() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-order");
+    let script =
+        Script::parse(r#"{"stages": {"plan": {"reply": "done, no result line"}}}"#).unwrap();
+    let (run, details) = run_with_outputs(project.path(), &[("design", "DESIGN.md")], script);
+    assert_eq!(
+        statuses_of(&run)[0],
+        StageStatus::Blocked(Reason::ResultMissing)
+    );
+    // The output is missing too, but the result line comes first, and nothing says otherwise.
+    assert!(details.is_empty());
+}
+
+#[test]
+fn a_stage_that_declares_no_output_is_not_judged_by_files() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("evidence-none");
+    let (run, _) = run_with_outputs(project.path(), &[], evidence_script(""));
+    assert_eq!(run.status, RunStatus::Passed);
+}
+
+#[test]
+fn the_fake_script_writes_the_files_it_lists() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("fake-writes");
+    let writes = r#", "writes": [
+        {"path": "docs/deep/one.md", "content": "1"},
+        {"path": "docs/deep/one.md", "content": "12"},
+        {"path": "two.md", "content": "2", "mtime_secs": 1700000000}
+    ]"#;
+    let (run, _) = run_with_outputs(project.path(), &[], evidence_script(writes));
+    assert_eq!(run.status, RunStatus::Passed);
+    assert_eq!(
+        fs::read_to_string(project.path().join("docs/deep/one.md")).unwrap(),
+        "12"
+    );
+    let modified = fs::metadata(project.path().join("two.md"))
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert_eq!(
+        modified,
+        std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000)
+    );
+}
+
+#[test]
+fn a_script_write_through_a_link_or_outside_the_root_ends_the_session_as_not_started() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("fake-writes-link");
+    let outside = TempDir::new("fake-writes-outside");
+    std::os::unix::fs::symlink(outside.path(), project.path().join("docs")).unwrap();
+    let through_link = r#", "writes": [{"path": "docs/a.md", "content": "x"}]"#;
+    let (run, _) = run_with_outputs(project.path(), &[], evidence_script(through_link));
+    assert_eq!(
+        statuses_of(&run)[0],
+        StageStatus::Blocked(Reason::SessionFailed)
+    );
+    assert!(!outside.path().join("a.md").exists());
+    // A path that leaves the root does not even load.
+    for path in ["../x.md", "/tmp/x.md", "a/../../x.md"] {
+        let text = format!(
+            r#"{{"stages": {{"plan": {{"reply": "r", "writes": [{{"path": "{path}", "content": "x"}}]}}}}}}"#
+        );
+        assert!(Script::parse(&text).is_err(), "{path}");
+    }
+}
+
+#[test]
+fn a_script_with_writes_and_no_root_could_not_start_the_session() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("fake-writes-no-root");
+    let prepared = hello_plan();
+    let clock = Rc::new(SimulatedClock::default());
+    let mut harness = FakeHarness::new(evidence_script(WRITE_DESIGN), Rc::clone(&clock));
+    let outcome = harness.run_session(&Session {
+        stage: "plan",
+        agent: "k-architect",
+        prompt: &prepared.prompts[0],
+        time_limit_ms: STAGE_TIME_LIMIT_MS,
+    });
+    assert_eq!(outcome.end, SessionEnd::NotStarted);
+    assert!(!project.path().join("DESIGN.md").exists());
+}
+
+#[test]
+fn a_script_is_refused_for_a_writes_item_that_is_not_well_formed() {
+    for bad in [
+        r#""writes": {"path": "a", "content": "b"}"#,
+        r#""writes": [5]"#,
+        r#""writes": [{"path": "a"}]"#,
+        r#""writes": [{"content": "b"}]"#,
+        r#""writes": [{"path": "a", "content": "b", "mode": 1}]"#,
+        r#""writes": [{"path": "a", "content": "b", "mtime_secs": -1}]"#,
+        r#""writes": [{"path": 5, "content": "b"}]"#,
+    ] {
+        let text = format!(r#"{{"stages": {{"plan": {{"reply": "r", {bad}}}}}}}"#);
+        assert!(Script::parse(&text).is_err(), "{bad}");
+    }
 }
