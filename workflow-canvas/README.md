@@ -577,8 +577,8 @@ files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow
 `scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, except 33 cases that
 need a feature the server does not have: 8 in `functional` (one of slice 2 and seven of the library) and 25 in
 `editing` (22 of slice 2, two of slice 3a and one of the library). The script names each with its reason. It makes a
-temporary project with the sample workflow and Kiro agent files, puts a stand-in `kiro-cli` first on the `PATH` (it
-waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
+temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
+first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
 printed address, inside the 60 seconds that the code lasts, and with `WC_SCRATCH_PROJECT=1`. The e2e tests read the
 launch code from `WC_LAUNCH_CODE` and fall back to the stub's own code. The same tests run with `--harness fake`
