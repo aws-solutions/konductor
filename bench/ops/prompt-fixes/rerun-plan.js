@@ -232,7 +232,27 @@ function lines(step, gate) {
   return L;
 }
 
+// What a judge-only checkout (run-rerun-v5.sh judge) may change from the commit the study was frozen at: the report, ops and docs code and
+// their tests. Anything that decides what a run scores or how a judge reads it (judge, criteria, scenarios, tasks, runner) must be as frozen.
+const JUDGE_HEAD_OK = /^bench\/(report\/|ops\/|docs\/|runner\/(bench\.js|eval-commands\.js|lib\/cli-flags\.js|test\/))/;
+
+/** The first changed file a judge-only checkout may not change, as a sentence, or null when every file is allowed. */
+function judgeHeadWhy(files) {
+  const bad = files.find((f) => !JUDGE_HEAD_OK.test(f));
+  return bad ? `${bad} differs from the frozen bench commit; a judge-only start allows changes to bench/report, bench/ops, bench/docs and their tests only` : null;
+}
+
+// judge-head R PIN: prints why checkout R may not run the judge-only mode of a study frozen at PIN (not a descendant, or a file outside the allowed paths changed); exit 1.
+function judgeHead(r, pin) {
+  const git = (...args) => require('node:child_process').spawnSync('git', ['-C', r, ...args], { encoding: 'utf8' });
+  if (git('merge-base', '--is-ancestor', pin, 'HEAD').status !== 0) return `${r} does not hold the frozen bench commit ${pin.slice(0, 9)}`;
+  const diff = git('diff', '--name-only', pin, 'HEAD');
+  if (diff.status !== 0) return `git diff failed in ${r}`;
+  return judgeHeadWhy(diff.stdout.split('\n').filter(Boolean));
+}
+
 function main([cmd, step, gateFile, a, b, c]) {
+  if (cmd === 'judge-head') { const why = judgeHead(step, gateFile); if (why) { console.log(why); return 1; } return 0; }
   if (cmd === 'extract') { const t = extract(step); console.log(`${Object.keys(t.tasks).length} tasks, median v4 ratio ${t.ratio.median}, Claude Code USD a credit ${t.cc.usdPerCredit}`); return 0; }
   const g = gateFile ? readGate(gateFile) : null;
   if (cmd === 'cells') { for (const x of cells(step, g)) console.log(`${x.batch} ${x.task} ${x.arm} ${x.rep}`); return 0; }
@@ -257,4 +277,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { VANILLA, V5, STEPS, REVIEW_FACTOR, JUDGE_RUN, armIds, cells, perTask, limit, plan, remaining, mayStart, extract, lines };
+module.exports = { VANILLA, V5, STEPS, REVIEW_FACTOR, JUDGE_RUN, armIds, cells, perTask, limit, plan, remaining, mayStart, extract, lines, judgeHeadWhy };

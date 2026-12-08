@@ -32,7 +32,7 @@ const FLAGS = {
   sim: ['out', 'plants', 'tasks-dir', 'release', 'python', 'call', 'no-frames', 'replay3d', 'from-run', 'compare', 'watch'],
   'plant-policy-test': ['release', 'python'],
   'plant-host-check': ['release', 'release-sha256', 'kiro-bin', 'plant-python', 'out', 'json'],
-  report: ['run', 'baseline', 'out', 'bench-dir', 'extra-tasks', 'detail', 'format', 'scoring', 'profile', 'verdict', 'phases', 'test-arms', 'changed-skills', 'criteria-pack', 'allow-stale-pack', 'judge-calibration', 'json'],
+  report: ['run', 'baseline', 'out', 'bench-dir', 'extra-tasks', 'detail', 'format', 'scoring', 'profile', 'verdict', 'phases', 'test-arms', 'changed-skills', 'criteria-pack', 'allow-stale-pack', 'complete-pairs', 'judge-calibration', 'json'],
   'report-2x2': ['kiro-vanilla', 'kiro-konductor', 'cc-vanilla', 'cc-konductor', 'cell', 'out', 'json', 'bench-dir', 'extra-tasks', 'scoring', 'criteria-pack', 'prereg', 'stats'],
   compare: ['base', 'head', 'min-rel', 'rule', 'force', 'allow-mixed-pass', 'aa', 'bench-dir'],
   contrast: ['run', 'base', 'head', 'min-rel', 'rule', 'by', 'bench-dir', 'extra-tasks', 'detail', 'format', 'out', 'scoring', 'phases'],
@@ -108,7 +108,7 @@ const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], calibrate: ['exp
 // Flags that never take a value, so they cannot swallow the next argument.
 const BOOLEAN_FLAGS = new Set([
   'pack-reason',
-  'cargo-online', 'as-is', 'allow-partial', 'allow-arm-drift', 'allow-claude-change', 'resume', 'resume-errors', 'allow-unisolated', 'gate-strict', 'allow-stale-pack', 'prepare-only', 'no-vanilla', 'dry-run', 'force', 'json', 'allow-small-panel', 'help', 'strict-env',
+  'cargo-online', 'as-is', 'allow-partial', 'allow-arm-drift', 'allow-claude-change', 'resume', 'resume-errors', 'allow-unisolated', 'gate-strict', 'allow-stale-pack', 'complete-pairs', 'prepare-only', 'no-vanilla', 'dry-run', 'force', 'json', 'allow-small-panel', 'help', 'strict-env',
   'init', 'public', 'verify', 'vanilla', 'allow-regex', 'all', 'update-baseline', 'write', 'credits', 'skills', 'status', 'no-patches', 'no-adjust', 'screen', 'no-default-hide', 'sample-only', 'plan', 'brief', 'full', 'instructions', 'rescore-quotes', 'reask-unquoted', 'fail-on-hole', 'stats', 'apply', 'remove-originals', 'rejudge', 'introspect', 'ids', 'late', 'controls-only', 'role-line', 'allow-mixed-pass', 'list', 'sections', 'yes', 'sign', 'no-frames', 'watch',
 ]);
 

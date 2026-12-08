@@ -16,6 +16,11 @@
 #   standard  the STANDARD tasks (standard/helper.js plan), 1 rep; STD_REPS=2 runs rep 2 too, after a clean check of rep 1
 #   full      lite, then standard, then the blind quality pack on every lite run, then on every standard run, then the reports, in
 #             that order. CAP covers both runs' credits, JUDGE_CAP (USD) both judge passes; a CAP under the expected total is refused.
+#   judge     for a study whose runs stopped at their cap: no run, no CAP (no run credits). The blind quality pack on the finished runs of
+#             complete pairs only (a task and replicate both arms finished), then the reports with report --complete-pairs, which list
+#             the unpaired tasks apart. JUDGE_CAP (USD) as in full; it resumes after a judge-cap stop: a judged run is skipped and the
+#             spend counts from the first judge start, as in full.
+#               ARM_FROM=<main sha> JUDGE_CAP=<USD> [JUDGE_CAP_CREDITS=<credits>] bash run-rerun-v5.sh judge
 #
 # The arm: ARM_FROM is a konductor commit on origin/main; the arm is the bench's git-ref arm konductor-main=<full sha>. The first paid
 # start freezes it in $S/arm/plan.json with the checkout's commit; every later start and every run checks both (the checkout pin).
@@ -74,7 +79,8 @@ ergo_main() {
   node "$HERE/../../judge/suite-panel.js" --pass "$PANEL" || stop "the panel $PANEL holds a judge that did not pass calibration (bench/judge/calibrated-panel.json)"
   [ -n "$STUDY" ] && [ -d "$STUDY" ] || stop "STUDY must be the study's rerun folder (it holds the finished runs, r*.done)"
   # study_runs: every finished run as BATCH/TASK/ARM/rN relative to STUDY, one a line.
-  study_runs() { find "$STUDY" -name 'r*.done' 2> /dev/null | sed "s#^$STUDY/##; s#\\.done\$##" | sort; }
+  # Only runs luna judged (a judge folder): a study that stopped at its cap leaves unpaired runs unjudged, and seeding luna's replies for one would miss the cache.
+  study_runs() { local rel; while read -r rel; do [ -d "$STUDY/$rel/judge" ] && echo "$rel"; done < <(find "$STUDY" -name 'r*.done' 2> /dev/null | sed "s#^$STUDY/##; s#\\.done\$##" | sort); return 0; }
   # extra_tasks: the task folders of the pack, as the study's own judge step passes them.
   extra_tasks() { node -p "require('$R/bench/suites/pack.json').extraTasks.map((d) => '$R/bench/' + d).join(',')"; }
   # ergo_spent: credits counted in SPEND: per run its settle line, else its open reserve.
@@ -102,7 +108,7 @@ ergo_main() {
   left_n=$((n - done_n))
 
   if [ "$MODE" = --plan ]; then
-    echo "ergo rejudge of $STUDY: $n finished runs, $done_n judged, $left_n to judge, one amazon-ergo call each, on kiro-cli 3.7.0 (credits), results under $OUT"
+    echo "ergo rejudge of $STUDY: $n finished runs, $done_n judged, $left_n to judge, one amazon-ergo call each, on kiro-cli 3.7.0 (credits), results under $OUT$(skipped=$(( $(find "$STUDY" -name 'r*.done' 2> /dev/null | wc -l) - n )); [ "$skipped" -le 0 ] || echo "; $skipped finished run(s) luna did not judge are left out")"
     echo "price: expected $(calc "$left_n * $CALL_EXP") credits ($CALL_EXP a run), high $(calc "$left_n * $CALL_HIGH") ($CALL_HIGH a run), low $(calc "$left_n * $CALL_LOW") ($CALL_LOW a run); every run is reserved at $RESERVE and settled to its real credits; ERGO_CAP ${ERGO_CAP:-not set}"
     [ -z "$ERGO_CAP" ] || echo "the cap covers about $(node -p "Math.floor($ERGO_CAP / $CALL_EXP)") runs at the expected price and $(node -p "Math.floor($ERGO_CAP / $CALL_HIGH)") at the high price, of $left_n to judge (at most $(node -p "Math.floor($ERGO_CAP / $RESERVE)") if every run cost its reserve)"
     [ -n "$ERGO_CAP" ] || echo "no Ergo cap approved: set ERGO_CAP (credits)"
@@ -114,7 +120,7 @@ ergo_main() {
     [ "$done_n" -gt 0 ] || stop "no merged copy under $OUT/judged; run --foreground first"
     runs=$(find "$OUT/judged" -name .ergo-judged -printf '%h\n' | sort | paste -sd, -)
     mkdir -p "$OUT/report"
-    node "$BENCH_JS" report --run "$runs" --baseline vanilla --extra-tasks "$(extra_tasks)" --criteria-pack quality --out "$OUT/report/kiro" > "$OUT/report/kiro.log" 2>&1 || stop "report failed (see $OUT/report/kiro.log)"
+    node "$BENCH_JS" report --run "$runs" --baseline vanilla --extra-tasks "$(extra_tasks)" --criteria-pack quality --complete-pairs --out "$OUT/report/kiro" > "$OUT/report/kiro.log" 2>&1 || stop "report failed (see $OUT/report/kiro.log)"
     say "report over $done_n merged copies (luna and ergo): $OUT/report/kiro"
     exit 0
   fi
@@ -189,7 +195,7 @@ RETRY_FIX=cb216048b
 CAP=${CAP:-}
 JUDGE_CAP=${JUDGE_CAP:-}
 OLD_STUDIES="/var/tmp/konductor-standard-v2 /var/tmp/konductor-standard-v1 /var/tmp/konductor-prompt-fix-v4 /var/tmp/konductor-rerun-v5"
-MODES_ALL="lite standard full"
+MODES_ALL="lite standard full judge"
 GATE_FILE=
 MODE_ARG=
 STEP=
@@ -200,6 +206,8 @@ MODE=paid
 STD_REPS=${STD_REPS:-1}
 case "$STD_REPS" in 1) STD_STEPS=standard-a ;; 2) STD_STEPS="standard-a standard-b" ;; *) echo "STOP: STD_REPS must be 1 or 2, not $STD_REPS"; exit 1 ;; esac
 steps_of() { case "$1" in lite) echo lite ;; standard) echo "$STD_STEPS" ;; *) echo "lite $STD_STEPS" ;; esac; }
+# judges_mode: true for the modes that judge (full, judge).
+judges_mode() { [ "$MODE_ARG" = full ] || [ "$MODE_ARG" = judge ]; }
 # gate_name STEP: lite or standard.
 gate_name() { case "$1" in lite) echo lite ;; *) echo standard ;; esac; }
 
@@ -267,7 +275,8 @@ arm_why() {
   [ -s "$ARMD/plan.json" ] || return 0
   [ "$(arm_get konductorSha)" = "$ARM_SHA" ] || { echo "the study $S is frozen for konductor $(arm_get konductorSha | cut -c1-12), not ${ARM_SHA:0:12}: use that commit or a new S"; return 0; }
   [ "$(arm_get arm)" = "$ARM_NAME=$ARM_SHA" ] || { echo "the study $S is frozen for the arm $(arm_get arm | cut -d= -f1), not $ARM_NAME: use that ARM_NAME or a new S"; return 0; }
-  [ "$GIT_CHECK" = 0 ] || [ "$(bench_head)" = "$(arm_get benchSha)" ] || echo "$R is at $(bench_head | cut -c1-9), not the commit the study was frozen at ($(arm_get benchSha | cut -c1-9)); check it out again"
+  [ "$GIT_CHECK" = 0 ] || [ "$(bench_head)" = "$(arm_get benchSha)" ] || { [ "$MODE_ARG" = judge ] && node "$RP" judge-head "$R" "$(arm_get benchSha)"; } \
+    || echo "$R is at $(bench_head | cut -c1-9), not the commit the study was frozen at ($(arm_get benchSha | cut -c1-9)); check it out again"
 }
 
 # main_arm: sets ARM; a paid start freezes the arm and the checkout commit once ($ARMD/plan.json). Stops on arm_why.
@@ -422,9 +431,9 @@ expected_total() {
 # refusals: every free check a paid start of MODE_ARG makes, one reason a line on stdout (none when all pass).
 refusals() {
   local why st exp
-  [ -n "$CAP" ] || echo "no cap approved: set CAP (credits; the proposed cap is above)"
-  if [ -n "$CAP" ]; then exp=$(expected_total "$MODE_ARG"); node -e "process.exit($CAP >= $exp ? 0 : 1)" || echo "CAP $CAP is under the expected $exp credits: the mode would stop part way"; fi
-  if [ "$MODE_ARG" = full ]; then
+  [ "$MODE_ARG" = judge ] || [ -n "$CAP" ] || echo "no cap approved: set CAP (credits; the proposed cap is above)"
+  if [ "$MODE_ARG" != judge ] && [ -n "$CAP" ]; then exp=$(expected_total "$MODE_ARG"); node -e "process.exit($CAP >= $exp ? 0 : 1)" || echo "CAP $CAP is under the expected $exp credits: the mode would stop part way"; fi
+  if judges_mode; then
     [ -n "$JUDGE_CAP" ] || echo "no judge cap approved: set JUDGE_CAP (USD)"
     why=$(panel_cap_why); [ -z "$why" ] || echo "$why"
     [ "$GIT_CHECK" = 0 ] || git -C "$R" merge-base --is-ancestor "$BLIND_FIX" HEAD 2> /dev/null || echo "$R does not hold the blind-bundle fix D-324 ($BLIND_FIX)"
@@ -443,7 +452,7 @@ refusals() {
   why=$(quiet_why); [ -z "$why" ] || echo "the host is busy now: $why (each run waits up to ${WAIT_MAX}s for it)"
   [ -x "$PY312" ] || echo "no Python 3.12: set PY312"
   [ "$HOST_CHECK" = 0 ] || "$KBIN" whoami > /dev/null 2>&1 || echo "kiro-cli login: run '$KBIN login'"
-  for st in $(steps_of "$MODE_ARG"); do [ "$st" = lite ] && { gate_for lite; reduced_lite lite; }; done
+  [ "$MODE_ARG" = judge ] || for st in $(steps_of "$MODE_ARG"); do [ "$st" = lite ] && { gate_for lite; reduced_lite lite; }; done
   return 0
 }
 
@@ -474,14 +483,15 @@ rerun_plan_mode() {
   high=0; ceil=0
   for st in $(steps_of "$MODE_ARG"); do gate_for "$st"; high=$(calc "$high + $(plan_js "$st" p.high)"); ceil=$(calc "$ceil + $(plan_js "$st" p.ceiling)"); done
   echo "forecast against the cap: expected $exp, high $high, every run at its hard limit $ceil credits; CAP ${CAP:-not set} (the runs stop at it)"
-  if [ "$MODE_ARG" = full ]; then
+  if judges_mode; then
     echo "judges (after both runs): $(panel_text), $runs runs, USD $(calc "$runs * 0.0204") mean to $(calc "$runs * 0.0297") at p90; proposed JUDGE_CAP USD $(node -p "Math.ceil($runs * 0.0297 * 1.3)"); JUDGE_CAP ${JUDGE_CAP:-not set}"
     if [ -n "$PANEL" ] && [ "$(panel_backends)" != opencode ]; then
       echo "judge routing (bench judge --judge-backend panel; USD cap JUDGE_CAP for the opencode judges, credit cap JUDGE_CAP_CREDITS ${JUDGE_CAP_CREDITS:-not set} for the kiro-cli ones, pinned kiro-cli):"
       node "$PCLI" route "$PANEL"
     fi
     [ "$(echo "$PANEL" | tr ',' '\n' | wc -l)" -ge 2 ] || echo "second judge pending: the panel is $PANEL alone; Ergo judges the same stored runs later with run-rerun-v5.sh ergo under its own credit cap (owner approval pending)"
-    echo "paid order: lite, standard, judge lite, judge standard, reports (each resumes where it stopped)"
+    if [ "$MODE_ARG" = judge ]; then echo "paid order: judge lite, judge standard (complete pairs only, no run), reports with --complete-pairs (each resumes where it stopped)"
+    else echo "paid order: lite, standard, judge lite, judge standard, reports (each resumes where it stopped)"; fi
   fi
   print_refusals
 }
@@ -531,27 +541,40 @@ run_step() {
 # run_mode: the paid mode, every step in order.
 run_mode() {
   local why st exp
-  [ -n "$CAP" ] || stop "no cap approved: set CAP (see --plan for the proposed cap); nothing started"
+  [ "$MODE_ARG" = judge ] || [ -n "$CAP" ] || stop "no cap approved: set CAP (see --plan for the proposed cap); nothing started"
   [ ! -e "$RR/REFUSED" ] || stop "$RR/REFUSED exists: a refused read stopped this study; fix the install, then remove it by hand"
   why=$(runner_why); [ -z "$why" ] || stop "$why"
   why=$(fixes_why); [ -z "$why" ] || stop "$why"
   kiro_pinned "$KBIN" "$KBIN_PIN"
   find_py312
   main_arm
-  if [ "$MODE_ARG" = full ]; then
+  if judges_mode; then
     [ -n "$JUDGE_CAP" ] || stop "no judge cap approved: set JUDGE_CAP (USD); nothing started"
     why=$(panel_cap_why); [ -z "$why" ] || stop "$why; nothing started"
     why=$(panel_why); [ -z "$why" ] || stop "$why"
   fi
-  exp=$(expected_total "$MODE_ARG")
-  node -e "process.exit($CAP >= $exp ? 0 : 1)" || stop "CAP $CAP is under the expected $exp credits: the mode would stop part way; nothing started"
-  for st in $(steps_of "$MODE_ARG"); do run_step "$st"; done
-  if [ "$MODE_ARG" = full ]; then judge_all; for st in $(steps_of full); do report_for "$st"; done; fi
+  if [ "$MODE_ARG" != judge ]; then
+    exp=$(expected_total "$MODE_ARG")
+    node -e "process.exit($CAP >= $exp ? 0 : 1)" || stop "CAP $CAP is under the expected $exp credits: the mode would stop part way; nothing started"
+    for st in $(steps_of "$MODE_ARG"); do run_step "$st"; done
+  fi
+  if judges_mode; then judge_all; for st in $(steps_of full); do report_for "$st"; done; fi
 }
 
 # ---- judging (full only)
 # finished_in ROOT: the finished runs under $RR/ROOT as BATCH/TASK/ARM/rN, one a line.
 finished_in() { find "$RR/$1" -name 'r*.done' 2> /dev/null | sed "s#^$RR/$1/##; s#\\.done\$##" | sort; }
+
+# paired_runs ROOT: finished_in ROOT without the runs whose cell (BATCH/TASK/rN) some arm did not finish, so a judge-only pass pays for no unpaired run.
+paired_runs() {
+  local arms rel n
+  arms=$(finished_in "$1" | cut -d/ -f3 | sort -u | wc -l)
+  while read -r rel; do
+    n=$(find "$RR/$1/$(dirname "$(dirname "$rel")")" -name "$(basename "$rel").done" | wc -l)
+    [ "$n" = "$arms" ] && echo "$rel"
+  done < <(finished_in "$1")
+  return 0
+}
 
 # judge_all: the blind quality pack on every finished lite run, then every standard run; each run once, both under JUDGE_CAP.
 judge_all() {
@@ -559,7 +582,7 @@ judge_all() {
   STEP=judge
   git_checks "the blind-bundle fix D-324" "$BLIND_FIX"; host_checks
   for root in $(steps_of full); do
-    mapfile -t RUNS < <(finished_in "$root")
+    mapfile -t RUNS < <(if [ "$MODE_ARG" = judge ]; then paired_runs "$root"; else finished_in "$root"; fi)
     [ "${#RUNS[@]}" -gt 0 ] || continue
     cue_check "$RR/$root"
     for rel in "${RUNS[@]}"; do
@@ -581,7 +604,7 @@ report_for() {
   [ -n "$runs" ] || return 0
   mkdir -p "$out"
   [ "$(echo "$PANEL" | tr ',' '\n' | wc -l)" -ge 2 ] || echo "second judge pending: judged by $PANEL alone; Ergo rejudge later (run-rerun-v5.sh ergo)" > "$out/SECOND-JUDGE-PENDING.txt"
-  node "$BENCH_JS" report --run "$runs" --baseline vanilla --extra-tasks "$(extra_of x)" --criteria-pack quality --out "$out/kiro" > "$out/kiro.log" 2>&1 || stop "report failed (see $out/kiro.log)"
+  node "$BENCH_JS" report --run "$runs" --baseline vanilla --extra-tasks "$(extra_of x)" --criteria-pack quality ${PAIRS_FLAG:+"$PAIRS_FLAG"} --out "$out/kiro" > "$out/kiro.log" 2>&1 || stop "report failed (see $out/kiro.log)"
   say "report: $out/kiro"
 }
 
@@ -589,6 +612,8 @@ usage() { echo "usage: bash $0 $(echo "$MODES_ALL" | tr ' ' '|') [--plan | --pre
 [ $# -ge 1 ] || usage
 MODE_ARG=$1; shift
 case " $MODES_ALL " in *" $MODE_ARG "*) ;; *) usage ;; esac
+PAIRS_FLAG=
+[ "$MODE_ARG" != judge ] || PAIRS_FLAG=--complete-pairs
 for a in "$@"; do
   case "$a" in --plan) MODE=plan ;; --prepare-only) MODE=prep ;; --foreground) MODE=fg ;; *) usage ;; esac
 done
@@ -606,9 +631,9 @@ case "$MODE" in
     trace_lock; exec 9> "$OWN_LOCK"; flock -n 9 || stop "$RERUN_LOCK_MSG"
     run_mode ;;
   paid)
-    [ -n "$CAP" ] || { echo "STOP: no cap approved: set CAP (see --plan for the proposed cap); nothing started"; exit 1; }
-    [ "$MODE_ARG" != full ] || [ -n "$JUDGE_CAP" ] || { echo "STOP: no judge cap approved: set JUDGE_CAP (USD); nothing started"; exit 1; }
-    [ "$MODE_ARG" != full ] || [ -z "$(panel_cap_why)" ] || { echo "STOP: $(panel_cap_why); nothing started"; exit 1; }
+    [ "$MODE_ARG" = judge ] || [ -n "$CAP" ] || { echo "STOP: no cap approved: set CAP (see --plan for the proposed cap); nothing started"; exit 1; }
+    ! judges_mode || [ -n "$JUDGE_CAP" ] || { echo "STOP: no judge cap approved: set JUDGE_CAP (USD); nothing started"; exit 1; }
+    ! judges_mode || [ -z "$(panel_cap_why)" ] || { echo "STOP: $(panel_cap_why); nothing started"; exit 1; }
     mkdir -p "$S"
     FU_CHILD=1 setsid nohup bash "$0" "$MODE_ARG" --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "$MODE_ARG started (pid $!). Watch: tail -f $LOG" ;;

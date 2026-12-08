@@ -23,7 +23,7 @@ cat > "$T/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
-fs.appendFileSync(process.env.CALLS, `${cmd} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} budget=${opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} py=${opt('python')} kiro=${opt('kiro-bin')} prep=${rest.includes('--prepare-only')} plan=${rest.includes('--plan')} out=${opt('out')} run=${opt('run')} baseline=${opt('baseline')}\n`);
+fs.appendFileSync(process.env.CALLS, `${cmd} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} budget=${opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} py=${opt('python')} kiro=${opt('kiro-bin')} prep=${rest.includes('--prepare-only')} plan=${rest.includes('--plan')} out=${opt('out')} run=${opt('run')} baseline=${opt('baseline')} pairs=${rest.includes('--complete-pairs')}\n`);
 if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); process.exit(0); }
 if (cmd === 'judge' && rest.includes('--plan')) { console.log('arm cues: none (every bundle is blind)\nalready cached: 0 of 3 (free); live calls: 3'); process.exit(0); }
 if (cmd === 'judge') {
@@ -235,12 +235,14 @@ efresh() {
   for rel in b1/t1/vanilla/r1 b1/t1/arm/r1 b2/t2/vanilla/r1; do
     mkdir -p "$E/study/$rel/judge"; : > "$E/study/$rel.done"; echo x > "$E/study/$rel/result.json"; echo luna > "$E/study/$rel/judge/keep.txt"
   done
+  # A finished run luna never judged (a study that stopped at its cap): Ergo leaves it out, so no seeding misses luna's cache.
+  mkdir -p "$E/study/b3/t3/vanilla/r1"; : > "$E/study/b3/t3/vanilla/r1.done"
 }
 erun() { STUDY=$E/study R=$E/R BENCH_JS=$E/bench.js KBIN=${KBIN_T:-$E/kiro} KBIN_PIN=$EKSHA SEED_JS=$E/seed.js ERGO_CAP=${CAP_T:-} CALLS=$ECALLS FAKE_CREDITS=${FAKE_T:-2} FAKE_ROWS=${ROWS_T:-1} FAKE_FAIL=${FAIL_T:-} FAKE_LUNA_LIVE=${LUNA_LIVE_T:-} bash "$SUT" ergo "$@" > "$T/out" 2>&1; }
 ecalls() { grep -c "^$1 " "$ECALLS"; }
 # 14a. --plan: 3 runs, expected 9.6 credits (3.2 a run), high 17.7, low 2.82; no cap and no wrong sha; writes nothing
 efresh; erun --plan || fail "ergo plan exit"
-grep -q '3 finished runs, 0 judged, 3 to judge' "$T/out" && grep -q 'price: expected 9.6 credits' "$T/out" && grep -q 'high 17.7' "$T/out" && grep -q 'low 2.82' "$T/out" && grep -q 'reserved at 11' "$T/out" && grep -q 'no Ergo cap approved' "$T/out" || fail "ergo plan text"
+grep -q '3 finished runs, 0 judged, 3 to judge' "$T/out" && grep -q '1 finished run(s) luna did not judge are left out' "$T/out" && grep -q 'price: expected 9.6 credits' "$T/out" && grep -q 'high 17.7' "$T/out" && grep -q 'low 2.82' "$T/out" && grep -q 'reserved at 11' "$T/out" && grep -q 'no Ergo cap approved' "$T/out" || fail "ergo plan text"
 CAP_T=100 erun --plan; grep -q 'covers about 31 runs at the expected price and 16 at the high price' "$T/out" || fail "ergo plan coverage"
 [ ! -e "$E/study-ergo" ] && [ ! -s "$ECALLS" ] || fail "ergo plan wrote or called"
 ok
@@ -281,6 +283,20 @@ efresh; CAP_T=500 FAKE_T=12 erun --foreground
 efresh; CAP_T=500 ROWS_T=2 erun --foreground; grep -q '^settle .* 4$' "$E/study-ergo/spend.log" || fail "ergo re-asked call not summed"
 efresh; CAP_T=500 FAIL_T=1 erun --foreground; grep -q 'judge exit 1' "$T/out" && grep -q '^settle .* 2$' "$E/study-ergo/spend.log" || fail "ergo failed call not settled"
 CAP_T=500 erun --foreground; [ "$(grep -c '^reserve ' "$E/study-ergo/spend.log")" -ge 2 ] || fail "ergo log"
+ok
+# 12b. judge: the study stopped at its run cap. Judge-only start: no CAP, no run call; judges only the runs of complete pairs; no JUDGE_CAP
+#      refuses; a judge-cap stop resumes with the left runs only; the reports are built with --complete-pairs
+fresh; CAP_T=500 run standard --foreground || fail "judge: study setup"
+rm "$(find "$T/S/rerun/standard-a" -name 'r1.done' -path '*konductor-main*' | sort | head -1)"
+: > "$CALLS"; run judge; grep -q 'STOP: no judge cap approved' "$T/out" && [ ! -s "$CALLS" ] || fail "judge without JUDGE_CAP"
+JUDGE_CAP_T=20 run judge --foreground || fail "judge exit: $(tail -3 "$T/out")"
+[ "$(cruns)" = 0 ] && [ "$(grep -c '^judge .*plan=false' "$CALLS")" = 2 ] || fail "judge: $(cruns) runs, $(grep -c '^judge .*plan=false' "$CALLS") judged (want 0 and 2: only the complete pair)"
+grep -q '^report .*out=.*report-standard-a/kiro .*pairs=true' "$CALLS" || fail "judge report without --complete-pairs"
+fresh; CAP_T=500 run standard --foreground
+: > "$CALLS"; JUDGE_CAP_T=2 FAKE_USD=0.5 run judge --foreground
+grep -q 'STOP: cap' "$T/out" && n1=$(grep -c '^judge .*plan=false' "$CALLS") && [ "$n1" -lt 4 ] || fail "judge cap did not stop"
+: > "$CALLS"; JUDGE_CAP_T=20 run judge --foreground || fail "judge resume exit"
+[ "$(cruns)" = 0 ] && [ $((n1 + $(grep -c '^judge .*plan=false' "$CALLS"))) = 4 ] || fail "judge resume repeated or skipped a run"
 ok
 # 13. no temp file is left behind (the gates made in subshells included)
 [ -z "$(ls -A "$T/tmp")" ] || fail "temp files left: $(ls "$T/tmp" | head -3)"

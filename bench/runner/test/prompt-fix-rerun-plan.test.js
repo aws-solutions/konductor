@@ -6,7 +6,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
-const { cells, perTask, limit, plan, remaining, mayStart, extract, STEPS, VANILLA, V5 } = require('../../ops/prompt-fixes/rerun-plan.js');
+const { cells, perTask, limit, plan, remaining, mayStart, extract, judgeHeadWhy, STEPS, VANILLA, V5 } = require('../../ops/prompt-fixes/rerun-plan.js');
+
+test('judgeHeadWhy: a judge-only checkout may differ from the pin in report, ops, docs and report tests only', () => {
+  assert.equal(judgeHeadWhy(['bench/report/pairs.js', 'bench/ops/README.md', 'bench/docs/reference.md', 'bench/runner/bench.js', 'bench/runner/lib/cli-flags.js', 'bench/runner/test/report-pairs.test.js']), null);
+  assert.equal(judgeHeadWhy([]), null);
+  assert.match(judgeHeadWhy(['bench/report/pairs.js', 'bench/judge/run.js']), /bench\/judge\/run\.js/);
+  assert.match(judgeHeadWhy(['bench/scenarios/t1/task.json']), /scenarios/);
+});
 
 const V5CC = `cc-${V5}`;
 // A gate of 3 tasks in 2 batches (t3 is skipped by the gate and is not in `run`), and an old-credits table with one task of each source.

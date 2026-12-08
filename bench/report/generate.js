@@ -117,10 +117,12 @@ function writeOutputs({ dir, name, blocks, charts, title, format, json }) {
   return written;
 }
 
-function generateRunReport({ run, tasks, baseline, out, detail, format, scoringFile, defaultDir, profile = null, phases = null, qualityPack = null, allowStalePack = false, judgeCalibration = null }) {
+function generateRunReport({ run, tasks, baseline, out, detail, format, scoringFile, defaultDir, profile = null, phases = null, qualityPack = null, allowStalePack = false, judgeCalibration = null, completePairs = false }) {
   enrichOrch(run);
   const { dropNeedsAgent, exclusionNote } = require('./exclude.js');
   const excluded = dropNeedsAgent(run);
+  const pairing = completePairs ? require('./pairs.js') : null;
+  const pairs = pairing ? pairing.dropUnpaired(run) : null;
   const a = analyze({ run, tasks, baseline, scoringFile, qualityPack, allowStalePack });
   const sens = quoteSensitivity({ run, tasks, baseline, scoringFile, qualityPack, primary: a, allowStalePack });
   const d = detailOf(detail);
@@ -129,6 +131,11 @@ function generateRunReport({ run, tasks, baseline, out, detail, format, scoringF
   const staleNote = require('./packscore.js').staleNote(a.packStale, qualityPack);
   if (staleNote) doc.blocks.unshift(require('./doc.js').note(staleNote));
   if (excluded.length) doc.blocks.unshift(require('./doc.js').note(exclusionNote(excluded)));
+  if (pairs) {
+    const pairsNote = pairing.pairsNote(pairs);
+    if (pairsNote) doc.blocks.unshift(require('./doc.js').note(pairsNote));
+    doc.blocks.push(...pairing.pairsBlocks(pairs, a.rows, { baseline: a.base, weights: a.weights, unit: a.scores.unit }));
+  }
   let quality = null;
   if (qualityPack) {
     // Opt-in: without --criteria-pack nothing below runs and the outputs are unchanged.
@@ -137,7 +144,7 @@ function generateRunReport({ run, tasks, baseline, out, detail, format, scoringF
     quality = summarizeQuality({ groups: armIds.map((id) => ({ id, label: id, run, arm: id })), tasks, pack: qualityPack, scoredWeight: a.weights.pack ?? null, calibration: judgeCalibration ? readCalibration(judgeCalibration, qualityPack.revision) : null });
     doc.blocks.push(...qualityBlocks(quality));
   }
-  const json = { ...a.report, ...verdictFields({ judges: a.report.judges, model: a.report.run.model, agentFamily: run.config.agentFamily, aa: a.facts.aa, threeArm: doc.threeArm }), ...(excluded.length ? { excludedTasks: excluded } : {}), detail: d, quoteRule: a.quote, quoteSensitivity: sens, ...(profile ? { profile: { name: profile.name, met: check.met, items: check.items } } : {}), ...(quality ? { qualityDimensions: quality } : {}), ...(a.packStale.length ? { packStale: a.packStale } : {}), scores: a.scores, orchestration: summarizeOrch(run, { phases }), reviewCompliance: reviewCompliance(run, tasks), costSplit: costSplit(run), contextPerArm: contextPerArm(run), promptFloor: promptFloor(run, a.base), diligence: { rating: a.card.rating, counts: a.card.counts, blockers: a.card.blockers, criteria: a.card.criteria, thresholds: a.card.thresholds } };
+  const json = { ...a.report, ...verdictFields({ judges: a.report.judges, model: a.report.run.model, agentFamily: run.config.agentFamily, aa: a.facts.aa, threeArm: doc.threeArm }), ...(excluded.length ? { excludedTasks: excluded } : {}), ...(pairs ? { completePairs: pairs } : {}), detail: d, quoteRule: a.quote, quoteSensitivity: sens, ...(profile ? { profile: { name: profile.name, met: check.met, items: check.items } } : {}), ...(quality ? { qualityDimensions: quality } : {}), ...(a.packStale.length ? { packStale: a.packStale } : {}), scores: a.scores, orchestration: summarizeOrch(run, { phases }), reviewCompliance: reviewCompliance(run, tasks), costSplit: costSplit(run), contextPerArm: contextPerArm(run), promptFloor: promptFloor(run, a.base), diligence: { rating: a.card.rating, counts: a.card.counts, blockers: a.card.blockers, criteria: a.card.criteria, thresholds: a.card.thresholds } };
   const { dir, name } = outPaths(out, defaultDir);
   const { renderMarkdown } = require('./render.js');
   const written = writeOutputs({ dir, name, blocks: doc.blocks, charts: doc.charts, title: doc.title, format: formatOf(format), json });

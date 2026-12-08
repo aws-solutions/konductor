@@ -236,7 +236,8 @@ const USAGE = `Usage:
   node bench/runner/bench.js report --run DIR[,DIR...] [--baseline vanilla|ARM] [--out report.md|DIR] [--detail quick|full] [--format md|html|both]
        [--scoring FILE] [--bench-dir DIR] [--extra-tasks DIR,DIR]
        [--profile quick|detailed] [--verdict platform|orchestrator-pass] [--phases ID,ID|all] [--test-arms ARM,ARM] [--changed-skills NAME,NAME] [--criteria-pack quality]
-       [--allow-stale-pack] [--judge-calibration FILE] [--json]
+       [--allow-stale-pack] [--complete-pairs] [--judge-calibration FILE] [--json]
+       (--complete-pairs scores only the (task, replicate) cells every arm finished, lists the others under "Unpaired tasks" and adds the per-batch table; plain report only. A study that stopped at its cap needs it)
        (--json prints exactly one JSON object on stdout, the same object the command writes to its file, valid against bench/docs/verdict-schema.json; the lines for people go to stderr. A failed command prints nothing on stdout; see its exit code)
        (--criteria-pack quality adds a Quality dimensions table from judgments-quality.json; it is indicative and not part of quality /100.
        --scoring profiles/scoring-all.json scores the checks component as 1 only when every check passed (the old rule); the default is the weighted share of substance checks.

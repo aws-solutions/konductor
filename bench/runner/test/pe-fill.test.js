@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { collect, fill } = require('../../ops/workspace/pe-fill.js');
+
+// A report.json cut down to the fields the fill reads: per arm and scope, hidden tests, judge means, credits.
+const arm = (n, hidden, rubric, credits, extra = {}) => ({
+  n, hidden: { runs: n, meanFraction: hidden }, rubric: { byJudge: Object.fromEntries(Object.entries(rubric).map(([j, mean]) => [j, { n, mean }])) }, credits: { total: credits }, ...extra,
+});
+const report = (o) => ({
+  baseline: 'vanilla', run: { model: 'claude-sonnet-5.5' }, aaNoise: { available: false, floorPts: 5 },
+  arms: { vanilla: { overall: arm(100, 0.8, { luna: 0.7 }, 700), design: arm(40, 0.7, { luna: 0.6 }, 300) }, k7: { overall: arm(100, 0.9, { luna: 0.71 }, 2100), design: arm(40, 0.9, { luna: 0.8 }, 1000) } },
+  completePairs: { pairs: [{}, {}], unpaired: [{ task: 'tX', batch: 't1', rep: 'r3', have: ['vanilla'], missing: ['k7'] }] }, ...o,
+});
+const DRAFT = [
+  '# T', '', 'Status: shell only.', '', '## 1. Answer', '', 'TBD. One paragraph.', 'Fill in this order: x', '', '## 2. What', '',
+  '| Agent | Kiro CLI 3.7.0, model TBD (confirm) |', '| Cost | Credits per run. Actual: TBD. |', '',
+  '## 3. Results (all TBD)', '', '| Measure | Plain Claude | konductor v2.1 | Gap | Noise (A/A) | Reading |', '|---|---|---|---|---|---|',
+  '| Hidden-test pass rate, LITE | TBD | TBD | TBD | TBD | TBD |', '| Hidden-test pass rate, STANDARD | TBD | TBD | TBD | TBD | TBD |',
+  '| Judged quality (Luna) | TBD | TBD | TBD | TBD | TBD |', '| Judged quality (Ergo) | TBD | TBD | TBD | TBD | TBD |', '| Credits per run | TBD | TBD | TBD | TBD | TBD |', '',
+  'By type of work:', '', '| Task type | Tasks | Pass rate gap | Quality gap | Cost gap |', '|---|---|---|---|---|', '| TBD | TBD | TBD | TBD | TBD |', '',
+  '## 4. Each', '', '| #446 | x | TBD: confirm | TBD |', '', '## 5. Limits', '', '- one', '- TBD: cap hit or partial run, skipped.', '',
+].join('\n');
+
+test('collect reads the arms, pooled judged quality and credits per run from two reports', () => {
+  const d = collect({ lite: report(), standard: report(), ergo: null, judgeIds: { luna: 'luna', ergo: 'ergo' } });
+  assert.equal(d.head, 'k7');
+  assert.equal(d.model, 'claude-sonnet-5.5');
+  assert.deepEqual([d.hidden.lite.base, d.hidden.lite.head], [80, 90]);
+  assert.deepEqual([d.quality.luna.base, d.quality.luna.head], [70, 71]);
+  assert.equal(d.quality.ergo, null);
+  assert.deepEqual([d.credits.base, d.credits.head], [7, 21]);
+  assert.equal(d.spent, 5600);
+  assert.equal(d.unpaired.length, 2);
+});
+
+test('fill replaces every slot it has data for, leaves the rest as TBD, and a second fill gives the same text', () => {
+  const d = collect({ lite: report(), standard: report(), ergo: null, judgeIds: { luna: 'luna', ergo: 'ergo' } });
+  const out = fill(DRAFT, d);
+  assert.match(out, /\| Hidden-test pass rate, LITE \| 80\.0 \| 90\.0 \| \+10\.0 \| none \(rule: 5\) \| above the 5-point rule \|/);
+  assert.match(out, /\| Judged quality \(Luna\) \| 70\.0 \| 71\.0 \| \+1\.0 \| none \(rule: 5\) \| inside the 5-point rule: not a result \|/);
+  assert.match(out, /\| Judged quality \(Ergo\) \| TBD \|/);
+  assert.match(out, /\| Credits per run \| 7\.00 \| 21\.00 \| 3\.00x \|/);
+  assert.match(out, /model claude-sonnet-5\.5/);
+  assert.match(out, /Actual: 5,600 credits\./);
+  assert.match(out, /\| design \| 80 runs \| \+20\.0 \| \+20\.0 \| 3\.33x \|/, 'a type row: hidden gap, quality gap, cost ratio');
+  assert.match(out, /^- Run record: 2 unpaired cell\(s\) left out/m);
+  assert.match(out, /## 3\. Results\n/);
+  assert.match(out, /## 1\. Answer\n\nKonductor v2\.1 passed 90\.0% of the hidden tests against 80\.0%/);
+  assert.ok(!/^Fill in this order/m.test(out), 'the old answer instructions are gone');
+  assert.match(out, /#446 \| x \| TBD: confirm \| TBD/, 'a slot with no data is left alone');
+  assert.equal(fill(out, d), out);
+});

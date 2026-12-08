@@ -513,7 +513,7 @@ function cmdReport(opts) {
   if (!run.runs.some((r) => r.armId === baseline)) console.error(`warning: baseline arm "${baseline}" has no runs; pairwise columns will be empty`);
   const profile = optionalProfile(opts.profile);
   const res = generateRunReport({
-    run, tasks: loadTasks(benchDirOf(opts), { extraDirs: extraDirsOf(opts) }), baseline, out: opts.out, detail: opts.detail ?? profile?.report.detail, format: opts.format, scoringFile: scoringOf(opts), defaultDir: dirs[0], profile, phases: phasesOf(opts), qualityPack: packOf(opts), allowStalePack: Boolean(opts['allow-stale-pack']),
+    run, tasks: loadTasks(benchDirOf(opts), { extraDirs: extraDirsOf(opts) }), baseline, out: opts.out, detail: opts.detail ?? profile?.report.detail, format: opts.format, scoringFile: scoringOf(opts), defaultDir: dirs[0], profile, phases: phasesOf(opts), qualityPack: packOf(opts), allowStalePack: Boolean(opts['allow-stale-pack']), completePairs: Boolean(opts['complete-pairs']),
     judgeCalibration: opts['judge-calibration'] && opts['judge-calibration'] !== true ? opts['judge-calibration'] : null,
   });
   const say = sayFor(opts);
