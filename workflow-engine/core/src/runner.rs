@@ -339,8 +339,9 @@ pub struct AbandonedSweep {
 }
 
 /// Ends the session of a run whose owner is dead. The group step is [`sweep_session`]. After it, when the record has a
-/// marker, the launcher ends every process of this user that carries it, so the members of a group whose leader has
-/// ended are found, and so is a member that left the group.
+/// marker, the launcher ends the processes of this user that carry it and are still in the recorded group, so the members
+/// of a group whose leader has ended are found. A process that carries it and left the group is listed in the answer,
+/// and is ended only when the launcher was told to.
 ///
 /// 1. The member step does not run when the group step failed in `end_group`, or when the record has no marker.
 /// 2. A marker that is not valid ([`is_marker`]) makes the member step `Failed` and reads nothing. The group step is
@@ -379,7 +380,7 @@ pub fn sweep_abandoned(group: &ProcessGroup, launcher: &mut dyn ProcessLauncher)
             )),
         };
     }
-    let members = launcher.end_members(marker);
+    let members = launcher.end_members(marker, group.pgid);
     let ended_some = matches!(&members, MemberEnd::Ended { ended, .. } if !ended.is_empty());
     let group_result = match first {
         SweepResult::Failed(_) if ended_some && launcher.group_state(group) == GroupState::Gone => {

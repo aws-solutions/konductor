@@ -25,27 +25,34 @@
 //! GNU `timeout` the kill reaches the whole group, so nothing the session started outlives the limit. With uutils
 //! `timeout` (the default on Ubuntu 26.04) the terminate signal reaches the whole group, but the kill reaches only the
 //! program. A process the session started that ignores the terminate signal can then outlive the limit when the owner
-//! is dead, and its group has no leader, so the sweep leaves it alone. While the owner lives, its loop ends the whole
-//! group itself (terminate, grace period, kill), so the difference matters only after the owner was killed.
+//! is dead, and its group has no leader, so the next run finds it by its marker (see "Markers" below). While the owner
+//! lives, its loop ends the whole group itself (terminate, grace period, kill), so the difference matters only after
+//! the owner was killed.
 //!
 //! `timeout` is the group leader. The launcher starts it as the leader of a new group (`process_group(0)`), and
 //! `timeout` makes itself a group leader, which for a process that already is one changes nothing. So the recorded
 //! group number is the process number of `timeout`, the sweep compares the start time of that process, and a signal to
 //! the group reaches `timeout` and the program.
 //!
-//! **A group without a leader.** The sweep can match a group only while its leader is alive with the recorded start
-//! time. A group loses its leader when the owner is dead and a member outlives the leader: the program exits by itself
-//! while it has a background child (any background process the agent started, not only one that ignores the terminate
-//! signal), `timeout` exits with it, and the child is left in the group. The next run cannot match the group, so it
-//! drops the record with a warning, and the child keeps running with no limit. With GNU `timeout` and a live owner the
-//! whole group is ended, so this needs the owner dead. It is tracked in #388
-//! (https://github.com/aws-solutions/konductor/issues/388).
+//! **A group without a leader.** The group step of the sweep can match a group only while its leader is alive with the
+//! recorded start time. A group loses its leader when the owner is dead and a member outlives the leader: the program
+//! exits by itself while it has a background child (any background process the agent started, not only one that ignores
+//! the terminate signal), `timeout` exits with it, and the child is left in the group. The group cannot be matched
+//! then, so the sweep finds the members another way.
 //!
 //! **Markers.** Where `/proc` can be read (Linux), each launch gets a random token, 32 lower-case hex digits, in its
-//! environment as `KONDUCTOR_SESSION_MARKER`, and the group record keeps it, so a process that the launch started can
-//! be recognised by it after its group lost its leader. The launcher itself does not search for such processes: it
-//! answers [`ProcessLauncher::end_members`] with the default, "not covered". The token is a membership check, not a
-//! secret. Where `/proc` cannot be read, a launch carries no marker and starts as it always did.
+//! environment as `KONDUCTOR_SESSION_MARKER`, and the group record keeps it. A launch that cannot get random bytes
+//! there is not started. After a hard kill, the next run (or a reader that settles the run, such as the canvas) ends
+//! the processes of the same user that still carry the token and are still in the recorded group, through
+//! [`crate::members`]: the terminate signal, the grace period, the kill. It does this after the group step, so it finds
+//! the members of a group whose leader ended. A process that carries the token but left the group (a daemon, a tmux
+//! server, a build daemon) is not ended: the run lists it, with its number, command name and start time, and says how
+//! to end it, because a person may have terminals in it. [`SystemLauncher::with_end_leftovers`] (`--end-leftovers` of
+//! `flow run` and `flow view`) ends those too. A live stop never looks for members. The token is a membership check,
+//! not a secret, and a process that only holds it gains nothing it did not have. What the search cannot find: a
+//! process that built a new environment (`env -i`), one whose environment it cannot read (it is counted and named in a
+//! warning, and never signalled), and, where there is no `/proc` (macOS), any member of a group that lost its leader.
+//! With GNU `timeout` and a live owner the whole group is ended, so the leaderless case needs the owner dead.
 //!
 //! The owner loop keeps its own deadline as a second line. Under `timeout` it comes after the limit, the grace period
 //! and [`AFTER_KILL`], because a terminate signal that reaches `timeout` before its own limit makes `timeout` 8.22 kill
@@ -87,13 +94,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::clock::MonotonicClock;
 use crate::marker;
+use crate::members::{self, ProcessTable, Waits};
 use workflow_core::checks::CheckPorts;
 use workflow_core::events::ConsoleTap;
 use workflow_core::limits::{
     CHECK_TIME_LIMIT_MS, KILL_GRACE_MS, MAX_CHECK_RUN_MS, MAX_SESSION_STDERR_BYTES,
 };
 use workflow_core::ports::{
-    GroupState, Launch, LaunchEnd, Launched, ProcessGroup, ProcessLauncher, MARKER_VAR,
+    GroupState, Launch, LaunchEnd, Launched, MemberEnd, ProcessGroup, ProcessLauncher, MARKER_VAR,
 };
 use workflow_core::runner::keep_tail;
 
@@ -143,6 +151,8 @@ pub struct SystemLauncher {
     /// Whether a launch gets a marker, instead of what `/proc` says. Production never sets it, so it is `None`; only a
     /// test sets it (`with_marker_applies`).
     covered: Option<bool>,
+    /// Whether the sweep of an abandoned run also ends a process that carries the marker but left the recorded group.
+    end_leftovers: bool,
 }
 
 /// What a second signal does when the owner only sets the flag, as `flow run` does.
@@ -170,6 +180,16 @@ impl SystemLauncher {
             second_signal: SECOND_SIGNAL_IGNORED,
             marker_source: marker::random_bytes,
             covered: None,
+            end_leftovers: false,
+        }
+    }
+
+    /// The waits of a sweep for the members of a group: this launcher's grace period, then the wait after the kill.
+    fn waits(&self) -> Waits {
+        Waits {
+            grace: self.grace,
+            after_kill: AFTER_KILL,
+            poll: POLL,
         }
     }
 
@@ -190,6 +210,13 @@ impl SystemLauncher {
     /// Whether a launch gets a marker: `/proc` can be read, so a process that carries it can be recognised later.
     fn marker_applies(&self) -> bool {
         self.covered.unwrap_or_else(proc_is_readable)
+    }
+
+    /// Makes the sweep of an abandoned run end the processes that carry the marker and left the recorded group too. By
+    /// default they are listed and left running.
+    pub fn with_end_leftovers(mut self, end: bool) -> SystemLauncher {
+        self.end_leftovers = end;
+        self
     }
 
     /// Says in the line printed when a stop begins what a second signal does, for an owner whose handler ends the
@@ -427,10 +454,18 @@ impl SystemLauncher {
                     .to_string(),
             );
         }
-        // Where `/proc` can be read, each launch carries a marker that the group record keeps. A launch that gets no marker
-        // (no `/proc`, or no random bytes) starts as it always did.
+        // Where `/proc` can be read, each launch carries a marker that the group record keeps, and a launch that cannot
+        // get one is not started. Where it cannot be read, the launch starts as it always did, with no marker.
         let marker = if self.marker_applies() {
-            (self.marker_source)().ok().map(marker::marker_from)
+            match (self.marker_source)() {
+                Ok(bytes) => Some(marker::marker_from(bytes)),
+                Err(why) => {
+                    return not_started(format!(
+                        "no marker could be made for it ({why}), so the processes it starts could not be found again \
+                         after the owner is killed"
+                    ))
+                }
+            }
         } else {
             None
         };
@@ -702,12 +737,33 @@ impl ProcessLauncher for SystemLauncher {
             Ok(())
         }
     }
+
+    #[cfg(unix)]
+    fn end_members(&mut self, marker: &str, pgid: u32) -> MemberEnd {
+        members::end_members_with(
+            &mut members::ProcTable::new(),
+            marker,
+            pgid,
+            self.end_leftovers,
+            self.waits(),
+        )
+    }
+
+    #[cfg(not(unix))]
+    fn end_members(&mut self, _marker: &str, _pgid: u32) -> MemberEnd {
+        MemberEnd::NotCovered("this platform has no /proc".to_string())
+    }
 }
 
-/// Whether this machine has a readable `/proc`, so that a launch gets a marker.
+/// Whether `/proc` can be searched on this machine, so that a launch gets a marker.
+#[cfg(unix)]
 fn proc_is_readable() -> bool {
-    std::fs::metadata("/proc/self/stat").is_ok()
-        && std::fs::metadata("/proc/sys/kernel/random/boot_id").is_ok()
+    members::ProcTable::new().covered().is_ok()
+}
+
+#[cfg(not(unix))]
+fn proc_is_readable() -> bool {
+    false
 }
 
 impl SystemLauncher {
@@ -939,7 +995,7 @@ fn usable_group(pgid: u32) -> bool {
 }
 
 /// The system `kill` program, by absolute path.
-fn kill_program() -> &'static str {
+pub(crate) fn kill_program() -> &'static str {
     ["/bin/kill", "/usr/bin/kill"]
         .into_iter()
         .find(|path| Path::new(path).is_file())
@@ -1169,6 +1225,15 @@ mod tests {
         assert_eq!(fed("é".as_bytes(), 100, 1, 1).head_text(), "");
     }
 
+    #[test]
+    fn the_wait_after_the_kill_is_the_production_one() {
+        let waits = SystemLauncher::with_grace_ms(1234).waits();
+        assert_eq!(waits.grace, Duration::from_millis(1234));
+        assert_eq!(waits.after_kill, AFTER_KILL);
+        assert_eq!(waits.poll, POLL);
+        assert_eq!(AFTER_KILL, Duration::from_secs(2));
+    }
+
     fn no_random_bytes() -> std::io::Result<[u8; 16]> {
         Err(std::io::Error::other("no random source"))
     }
@@ -1195,14 +1260,18 @@ mod tests {
     }
 
     #[test]
-    fn a_launch_that_gets_no_marker_starts_as_it_always_did() {
-        // Where `/proc` can be read but no random bytes can, the launch still starts, with no marker.
+    fn a_launch_is_refused_where_a_marker_is_wanted_and_none_can_be_made() {
+        // Where `/proc` can be read but no random bytes can, the launch is not started: the session would run with no
+        // marker, and a sweep after a hard kill could not find what it leaves behind.
         let mut launcher = SystemLauncher::with_grace_ms(10)
             .with_marker_applies(true)
             .with_marker_source(no_random_bytes);
         let (end, recorded) = launch_true(&mut launcher);
-        assert_eq!(end, LaunchEnd::Exited(0));
-        assert_eq!(recorded.map(|group| group.marker), Some(None));
+        let LaunchEnd::NotStarted(why) = end else {
+            panic!("{end:?}")
+        };
+        assert!(why.contains("no random source"), "{why}");
+        assert_eq!(recorded, None);
 
         // Where `/proc` cannot be read, no marker is asked for at all.
         let mut launcher = SystemLauncher::with_grace_ms(10)

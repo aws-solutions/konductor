@@ -510,6 +510,14 @@ with the stand-in `kiro-cli`, then `npm run dev` with `WC_API_TARGET` set to the
 open, with the launch code. Open it within 60 seconds; for a new code, stop with Ctrl+C and start again. Ctrl+C stops
 both servers and removes the project. The setup it shares with `scripts/e2e-real.sh` is in `scripts/real-server.sh`.
 
+A read of a run that says `running` while its owner is dead settles the run: the server ends the session that the run
+recorded, and on Linux the processes that still carry its marker and are in the recorded group, and then the run reads
+`halted`. A marked process that left the group is listed in the log and not ended, and the list is shown once. The server holds the
+lock that every start and every other settle takes while it does that, and a process that ignores the terminate signal
+makes it wait for the grace period (2 seconds) and then the kill: up to about 4 seconds, and about 8 when the process group is
+stubborn too. What the sweep did (the processes it ended, one that could not be ended, and how many processes of yours
+could not be read) is written to the standard error of the server, because the run only reads `halted`.
+
 To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` to the `konductor` binary:
 
 ```bash

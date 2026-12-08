@@ -40,7 +40,7 @@ use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
 use workflow_core::run::Run;
-use workflow_core::runner::{execute, start, GuardedHarness, StartError, SweepResult};
+use workflow_core::runner::{execute, start, GuardedHarness, StartError};
 use workflow_core::trust::{decide, ConfigFile, Verdict};
 use workflow_core::{parse_reference, Reference, ReferenceError};
 
@@ -75,6 +75,9 @@ pub(super) struct Args {
     pub harness: Option<String>,
     pub fake_script: Option<PathBuf>,
     pub fake_script_env: Option<OsString>,
+    /// `--end-leftovers`: a run started from the canvas also ends a marked process that left the group of an abandoned run
+    /// that nothing has settled yet. The settle that lists the runs does not carry it.
+    pub end_leftovers: bool,
 }
 
 /// The folder of the built page: `KONDUCTOR_CANVAS_DIR`, else `dist/` next to this program.
@@ -309,6 +312,7 @@ pub(super) fn view(
         cwd: cwd.to_path_buf(),
         home: home.map(Path::to_path_buf),
         choice: choice.clone(),
+        end_leftovers: args.end_leftovers,
         script,
         color,
         run_root: run_root.clone(),
@@ -449,6 +453,8 @@ struct ViewEntry {
     cwd: PathBuf,
     home: Option<PathBuf>,
     choice: HarnessChoice,
+    /// Whether the sweep of an abandoned run, made when a run starts, also ends a marked process that left the group.
+    end_leftovers: bool,
     script: Option<Script>,
     color: ColorMode,
     /// The project root, where the run lock, the run store and the sessions are, as for `flow run`. Or the fix to
@@ -582,7 +588,7 @@ impl RunEntry for ViewEntry {
             .map_err(|error| StartRefusal::Storage(error.0))?
             .with_sink(request.events.clone());
         let mut lock = FileRunLock::new(root);
-        let mut launcher = SystemLauncher::new();
+        let mut launcher = SystemLauncher::new().with_end_leftovers(self.end_leftovers);
         let started = {
             let clock = SimulatedClock::default();
             start(
@@ -601,24 +607,12 @@ impl RunEntry for ViewEntry {
             StartError::Port(error) => StartRefusal::Storage(error.0),
         })?;
         for swept in &started.swept {
-            match &swept.result {
-                SweepResult::Ended => {
-                    let _ = writeln!(
-                        std::io::stderr(),
-                        "note: Run {} left a session running in process group {}. It was ended.",
-                        swept.run_id,
-                        swept.group.pgid
-                    );
-                }
-                SweepResult::Failed(why) => {
-                    let _ = writeln!(
-                        std::io::stderr(),
-                        "warning: Run {} left a session running in process group {}, and it could not be ended: {why}",
-                        swept.run_id,
-                        swept.group.pgid
-                    );
-                }
-                _ => {}
+            for line in workflow_adapters::members::swept_lines(
+                swept,
+                workflow_adapters::members::Audience::Terminal,
+                false,
+            ) {
+                let _ = writeln!(std::io::stderr(), "{line}");
             }
         }
         for ended in &started.recovered {
@@ -1064,6 +1058,7 @@ mod tests {
                     harness: Some("fake".to_string()),
                     fake_script: Some(script.clone()),
                     fake_script_env: None,
+                    end_leftovers: false,
                 },
                 &scratch.repo,
                 Some(&scratch.home),

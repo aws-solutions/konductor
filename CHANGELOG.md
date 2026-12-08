@@ -62,13 +62,24 @@ reference.
   ended when the owner gets Ctrl-C, Ctrl-\, SIGTERM or SIGHUP, and the run halts with exit 1. The session runs under `timeout`
   (or `gtimeout`), which holds the stage limit if the owner is killed with SIGKILL (the whole group ends only with GNU `timeout`); without either program the run
   warns once and the limit lasts only while the owner does. A session left running by an owner that was killed with
-  SIGKILL is ended by the next run if its limit has not ended it. A failed session shows the last 4 KiB of its standard
+  SIGKILL is ended by the next run if its limit has not ended it (on Linux this includes the processes of a session
+  whose group lost its leader, see the entry on the session marker). A failed session shows the last 4 KiB of its standard
   error on the terminal, never in the run state. `konductor doctor` checks the version of `kiro-cli` against the lowest
   version that was tested and warns when it is lower. `--harness claude` runs each stage in a headless Claude Code
   session (`claude -p --output-format json --agent <id>`) with an `--allowedTools` rule for each tool in the agent's
   `tools`, and `konductor doctor` checks the version of `claude` the same way. Each stage gets the stage prompt and passes on a valid `KONDUCTOR_RESULT` line, a blocked stage halts the
   run with exit 1, and the run state is kept in `.konductor/runs/`, which `.konductor/.gitignore` ignores. One run is
   active per workspace, and a second one exits 75.
+- On Linux each launch of a session (and of a `run` check) carries a random marker in its environment
+  (`KONDUCTOR_SESSION_MARKER`), and the run state records it with the process group. After a hard kill, the next run
+  ends the processes of yours that still carry the marker and are still in the recorded process group, also when the
+  group lost its leader (for example a background child after `timeout` ended), and prints a `note:` that names them.
+  A process that carries the marker but is in another group, such as a tmux server or a build daemon that the session
+  started, is listed with its number, command name and start time and is not ended, because you may have terminals in
+  it. `flow run --end-leftovers` and `flow view --end-leftovers` end those too, when their start is the first to find the
+  abandoned run; the canvas settle when it lists the runs never ends them, and the list is shown once. A process whose environment cannot be
+  read is never touched and is counted in a `warning:`. A process that built a new environment is not found. macOS has
+  no `/proc` and is not covered. A live stop never looks for members.
 - `konductor flow trust <name>` shows what a workflow will run and records that you trust it, and `--revoke` removes the
   record. To confirm you type the first 8 characters of the trust hash, so a key pressed before the summary was on
   screen cannot confirm it. `flow run` asks before it runs a project workflow, or any workflow in a repository that has

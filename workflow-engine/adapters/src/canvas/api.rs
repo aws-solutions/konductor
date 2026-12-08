@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
+use std::sync::atomic::Ordering;
 
 use workflow_core::json::Json;
 use workflow_core::limits::{
@@ -14,7 +15,7 @@ use workflow_core::limits::{
 use workflow_core::ports::{Claim, Clock, LockRecord, PortError, RunLock, RunStore};
 use workflow_core::rules::{code_points, decode_file, is_name};
 use workflow_core::run::{Run, RunStatus};
-use workflow_core::runner::{check_param, end_abandoned, prepare, sweep_session};
+use workflow_core::runner::{check_param, end_abandoned, prepare, sweep_abandoned, SweptGroup};
 use workflow_core::time::{format_timestamp, is_run_id};
 use workflow_core::trust::sha256_hex;
 use workflow_core::view::{check_response, checked_view, diagnostics_json, stage_fields};
@@ -24,6 +25,7 @@ use crate::clock::SystemClock;
 use crate::file_source::{Skip, WriteError};
 use crate::launcher::SystemLauncher;
 use crate::lookup::Found;
+use crate::members::{swept_lines, Audience};
 use crate::process::current_owner;
 use crate::run_lock::FileRunLock;
 use crate::run_store::FileRunStore;
@@ -561,7 +563,7 @@ pub(super) fn settle_locked(
         Claim::Held(_) => Ok(Some(run)),
         Claim::Acquired => {
             let now = SystemClock.now_ms();
-            let result = end_one(store, &run.run_id, now);
+            let result = end_one(shared, store, &run.run_id, now);
             lock.release();
             result.map_err(io_error)?;
             read_run(store, &run.run_id).map_err(io_error)
@@ -570,11 +572,17 @@ pub(super) fn settle_locked(
 }
 
 /// Ends the one run `run_id` if its state still says `running`, as the start of a run does for every abandoned run: the
-/// session group it recorded is ended first, and then the run reads `halted`. Any other run in the store is left as it
+/// session group it recorded is ended first (and the processes that still carry its marker, because the owner is dead),
+/// and then the run reads `halted`. Any other run in the store is left as it
 /// is, so a reader that settles the few runs it shows does not rewrite the thousands it does not. A state that
 /// cannot be written (a folder that is read-only) is left as it is, and the run reads `running`, as it did when every
 /// abandoned run was ended at once: one such folder does not fail the whole list.
-fn end_one(store: &mut FileRunStore, run_id: &str, now_ms: u64) -> Result<(), PortError> {
+fn end_one(
+    shared: &Shared,
+    store: &mut FileRunStore,
+    run_id: &str,
+    now_ms: u64,
+) -> Result<(), PortError> {
     let Some(text) = store.read_state(run_id)? else {
         return Ok(());
     };
@@ -585,7 +593,18 @@ fn end_one(store: &mut FileRunStore, run_id: &str, now_ms: u64) -> Result<(), Po
         return Ok(());
     }
     if let Some(group) = run.session_group.clone() {
-        let _ = sweep_session(&group, &mut SystemLauncher::new());
+        let grace_ms = shared.settle_grace_ms.load(Ordering::SeqCst);
+        let swept = sweep_abandoned(&group, &mut SystemLauncher::with_grace_ms(grace_ms));
+        // What the sweep did is written to the server's log, because a reader of the run sees only `halted`: a member
+        // that survived, a group that could not be ended and the count of processes that could not be read would
+        // otherwise leave no trace.
+        let swept = SweptGroup {
+            run_id: run_id.to_string(),
+            group,
+            result: swept.group,
+            members: swept.members,
+        };
+        shared.log_lines(&swept_lines(&swept, Audience::Log, true));
     }
     end_abandoned(&mut run, now_ms);
     let _ = store.write_state(run_id, &run.to_text());

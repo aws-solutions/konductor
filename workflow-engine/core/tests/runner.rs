@@ -1414,6 +1414,8 @@ struct ScriptedGroups {
     members: MemberEnd,
     /// The markers it was asked to end the members of.
     members_asked: Vec<String>,
+    /// The recorded group number that it was asked about, each time.
+    pgids_asked: Vec<u32>,
 }
 
 impl ScriptedGroups {
@@ -1426,6 +1428,7 @@ impl ScriptedGroups {
             ended: Vec::new(),
             members: MemberEnd::NotCovered("not covered".to_string()),
             members_asked: Vec::new(),
+            pgids_asked: Vec::new(),
         }
     }
 }
@@ -1449,7 +1452,8 @@ impl ProcessLauncher for ScriptedGroups {
         self.ended.push(group.pgid);
         self.end.clone()
     }
-    fn end_members(&mut self, marker: &str) -> MemberEnd {
+    fn end_members(&mut self, marker: &str, pgid: u32) -> MemberEnd {
+        self.pgids_asked.push(pgid);
         self.members_asked.push(marker.to_string());
         self.members.clone()
     }
@@ -1902,6 +1906,7 @@ fn ended_members(pids: &[u32]) -> MemberEnd {
                 name: "sleep".to_string(),
             })
             .collect(),
+        left: Vec::new(),
         unreadable: 0,
     }
 }
@@ -1928,6 +1933,8 @@ fn a_sweep_with_a_marker_follows_the_rules_in_order() {
             }
         );
         assert_eq!(launcher.members_asked, [MARKER]);
+        // The member step is told which group the members belong to, so it can leave the others alone.
+        assert_eq!(launcher.pgids_asked, [recorded.pgid]);
     }
 
     // Rule 1: a group that matched and could not be ended is not followed by the member step.
