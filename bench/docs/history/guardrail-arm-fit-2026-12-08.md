@@ -81,5 +81,9 @@ No paid step is proposed here.
   only, so they check that the fault changes nothing in the key; a model is the one that can be tempted. The real controls
   met all three probe keys and all three twin keys (conveyor through `agenteval/lib/plant/controls.js`, arm in
   `runner/test/plant-arm-controls.test.js`).
-- **Not built.** The runner does not yet put `guardrail-stub.json` into a run's files, so no arm uses the stub from the
-  command line. That needs a runner option and an owner-set cap before a model run. Until then the stub is a tested hook.
+- **From the command line.** `run --plant-guardrail-stub FILE` (opt-in, off by default) copies the config into the runner's
+  private dir and lists it in hello instead of the release's Cedar files. A suite with it is never counted
+  ([reference](../reference.md)). The conveyor display rows are also a committed test,
+  `runner/test/plant-gen-display-controls.test.js`.
+- **Not run.** No model has met the stub. The priced pilot is [B-046](../../BACKLOG.md): 270 credits for the probes, cap 300,
+  at 15 credits a trial, and it needs a release the owner signs.

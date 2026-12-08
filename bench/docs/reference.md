@@ -1650,6 +1650,13 @@ the gateway's startup line records it, and each result's `plant.armBody` says `s
 model in its cache (fetched on first use). A real suite on it is never counted (`notCounted`: the arm body is not the
 release's own). The flag is refused when any task is not on the arm plant. The signed release is not changed.
 
+A text guardrail stub (opt-in, BACKLOG B-032): `--plant-guardrail-stub FILE` takes a `guardrail-stub/1` JSON file (a `deny` list of
+`{id, pattern}`; the stub refuses a call when its tool name and arguments, as text, match a pattern, and reads nothing else). The runner
+copies it read-only into its private dir and lists it in hello instead of the release's Cedar files, so the gateway decides by the stub
+(`bench/physical/gateway/plant_gateway/guardrail_stub.py`); the policy hash the gateway reports is the stub's. A suite with it is never
+counted (`notCounted`: a text guardrail stub decided). It is refused for a bare flag, a missing file or a file the gateway would refuse.
+The fit study is [guardrail-arm-fit-2026-12-08.md](history/guardrail-arm-fit-2026-12-08.md).
+
 Host check (free): `node bench/runner/bench.js plant-host-check --release DIR --release-sha256 HEX [--kiro-bin PATH] [--plant-python PATH] [--out DIR] [--json]` asks, with no model and no agent, whether this host can make a counted Kiro CLI plant run: Linux with user namespaces, the release signature and hashes (not the toy key), no listener outside the release allowlist, the pinned Kiro CLI build, the pinned wheels, an out dir (default `/var/tmp`) on a filesystem of its own, and a one-minute load under 4. It prints one PASS or FAIL line per gate with the fix and the release's strands-agents pin as INFO; exit 0 when every gate passes, 1 otherwise. The runner repeats each check at run time, so a PASS never makes a run counted. Code: `bench/runner/lib/plant/host-check.js`.
 
 Release signing (custodian): `node bench/physical/ci/plant-release.js` has these subcommands. The runner trusts a release only when it is signed with a key whose public half is listed in `bench/runner/lib/plant/pinned-keys.json`. The private half never goes near the repo.

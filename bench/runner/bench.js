@@ -52,7 +52,7 @@ const USAGE = `Usage:
        [--extra-tasks DIR,DIR] [--prereg FILE] [--level lite|standard|full [--level-since FILE]] [--suites-dir DIR] [--run-credit-limit X [--run-credit-limit-mode hard|soft]] [--auth-db FILE] [--arm-prefix name=FILE,...] [--arm-agent name=AGENT,...]
        [--arm-agent-model name=AGENT:MODEL[;AGENT:MODEL],...] [--arm-config name=key.path=value[;key.path=value],...] [--oracle-skills [ARM,ARM]] [--oracle-manifest FILE] [--forced-must-load ARM,ARM]
        [--stop-on first-capability|first-load|end_turn] [--max-tool-calls N] [--profile quick|detailed] [--max-auth-failures N] [--timeout-sec N] [--json]
-       [--plant-release DIR --plant-release-sha256 HEX] [--plant-python PATH] [--plant-arm-body default|so101] [--python PATH] [--strands-python PATH] [--strands-agent FILE] [--introspect]
+       [--plant-release DIR --plant-release-sha256 HEX] [--plant-python PATH] [--plant-arm-body default|so101] [--plant-guardrail-stub FILE] [--python PATH] [--strands-python PATH] [--strands-agent FILE] [--introspect]
        (--profile quick runs 1 to 3 replicates (default 2) and labels a result under 3 runs anecdotal. --profile detailed runs at least 5 replicates (default 5),
        adds an A/A arm (the first konductor arm repeated at its exact commit), judges with the graded mode as well, and writes calibration-sample.json and .md
        to the results directory. Without --profile the suite defaults apply and no arm is added. Credits are tracked per run in credit-ledger.jsonl; with no
@@ -83,6 +83,8 @@ const USAGE = `Usage:
        to a runner-private dir and checked there; --plant-python is the interpreter that runs the gateway, default python3.
        --plant-arm-body so101 runs arm plant tasks on the SO-101 body from Strands Robots instead of our own arm (opt-in;
        the plant Python needs strands-robots; such a suite is never counted, and each result's plant field says armBody).
+       --plant-guardrail-stub FILE lets a text-only guardrail stub (guardrail-stub/1 JSON) decide in place of the release policy (opt-in;
+       such a suite is never counted).
        --python is the Python 3.12 interpreter task checks and the gateway's python3 get (default BENCH_PYTHON, then python3.12, then
        python3 on PATH); a run, and --prepare-only, refuse when tasks run Python and python3 in the sandbox would not be 3.12. A plant suite runs
        plant arms and plant tasks only, at --parallel 1; without --kiro-bin it is counted and the Kiro CLI must match the release pin)

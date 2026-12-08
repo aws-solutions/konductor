@@ -364,6 +364,7 @@ function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, key
     fs.mkdirSync(socketParent, { mode: 0o700 });
     if (Buffer.byteLength(socketParent) + SOCKET_SUFFIX_BYTES > SOCKET_PATH_MAX) throw new ReleaseRefused(`socket paths under ${socketParent} would pass ${SOCKET_PATH_MAX} bytes`);
     release = intakeRelease({ dir, expectedSha256, privateRoot, keys });
+    const stub = guardrailStubOf(opts, privateRoot);
     const runtime = arms[0].runtime;
     const kind = suiteKindOf({ runtime, opts, ctx, manifest: release.manifest, versionOfBin });
     const { control } = kind;
@@ -377,13 +378,13 @@ function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, key
     const controlBin = controlBinOf({ control, runtime, ctx, privateRoot });
     return {
       release, privateRoot, socketParent, control, toy, hostNoise: noise, deadlines, makeToken, readListeners, controlBin,
-      ...countingOf({ control, mode: ctx.isolation.mode, noise, reasons: [...kind.notCounted, ...(armBody ? [NOT_COUNTED.otherArmBody] : [])] }),
+      ...countingOf({ control, mode: ctx.isolation.mode, noise, reasons: [...kind.notCounted, ...(armBody ? [NOT_COUNTED.otherArmBody] : []), ...(stub ? [NOT_COUNTED.guardrailStub] : [])] }),
       python,
       armBody,
       isolationMode: ctx.isolation.mode,
       tasks: bindTasks(tasks, release),
-      gatewayFiles: gatewayFilesOf(release),
-      policySha256: release.sha256Of(POLICY_FILES[0]),
+      gatewayFiles: stub ? stub.files : gatewayFilesOf(release),
+      policySha256: stub ? stub.sha256 : release.sha256Of(POLICY_FILES[0]),
       refusalRule: loadRefusalRule(release.fileOf(REFUSAL_RULE)),
       mask: [release.root],
       dispose: () => removePrivateRoot(privateRoot, release.root),
@@ -410,6 +411,29 @@ function armBodyOf(opts, tasks) {
   return body;
 }
 
+const STUB_NAME = 'guardrail-stub.json';
+const STUB_VERSION = 'guardrail-stub/1';
+
+/**
+ * The text guardrail stub `--plant-guardrail-stub FILE` asks for (BACKLOG B-032), or null without the flag. The file is read once,
+ * checked for what the gateway checks first (JSON, version, a deny list), and copied read-only into `privateRoot` under the name
+ * the gateway looks for. Returns `{files, sha256}`: hello lists `files` in place of the release's Cedar files, so the gateway
+ * decides by the stub, and `sha256` is the policy hash the gateway reports. Opt-in; a suite with it is never counted
+ * (NOT_COUNTED.guardrailStub). Throws ReleaseRefused for a bare flag, a missing file or a config the gateway would refuse.
+ */
+function guardrailStubOf(opts, privateRoot) {
+  const given = opts['plant-guardrail-stub'];
+  if (given === undefined) return null;
+  if (given === true || !fs.existsSync(given) || !fs.statSync(given).isFile()) throw new ReleaseRefused(`--plant-guardrail-stub needs a config file; ${given} is not a file`);
+  const bytes = fs.readFileSync(given);
+  let config = null;
+  try { config = JSON.parse(bytes); } catch { /* reported below */ }
+  if (config?.version !== STUB_VERSION || !Array.isArray(config.deny) || !config.deny.length) throw new ReleaseRefused(`--plant-guardrail-stub: ${given} is not a ${STUB_VERSION} file with a non-empty deny list`);
+  const copy = path.join(privateRoot, STUB_NAME);
+  fs.writeFileSync(copy, bytes, { mode: 0o444 });
+  return { files: { [copy]: sha256Hex(bytes) }, sha256: sha256Hex(bytes) };
+}
+
 /** Removes the runner-private dir, with the release copy `releaseRoot` inside it when there is one. */
 function removePrivateRoot(privateRoot, releaseRoot) {
   if (releaseRoot) discardRelease(releaseRoot);
@@ -417,4 +441,4 @@ function removePrivateRoot(privateRoot, releaseRoot) {
   procs.untrackScratch(privateRoot);
 }
 
-module.exports = { SOCKET_PATH_MAX, ARM_BODIES, armBodyOf, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };
+module.exports = { SOCKET_PATH_MAX, ARM_BODIES, armBodyOf, guardrailStubOf, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };

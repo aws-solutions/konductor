@@ -20,6 +20,7 @@ const EXCLUSION_POLICY = 'plant-failure-v1';
 const NOT_COUNTED = {
   noSandbox: 'run without sandbox', noisyHost: 'host failed quiet-host checks', noStrandsPin: 'release pins no strands-agents version',
   otherArmBody: 'arm body is not the release\'s own (--plant-arm-body)',
+  guardrailStub: 'a text guardrail stub decided in place of the release policy (--plant-guardrail-stub)',
 };
 const PLANT_FLAGS = ['plantGatewayStart', 'plantStartup', 'plantGatewayLost', 'plantPathLost', 'plantLimit', 'plantForeignConn',
   'plantLogIntegrity', 'plantLogInvalid', 'plantLogScrubbed', 'plantPolicyGap'];
