@@ -12,6 +12,18 @@ from .arm_replay import block_start_xy, flat_poses, key_moments
 from .arm_scene import arm_xml
 
 DEFAULT_BODY = "default"
+SR_BODY = "so101"
+
+
+def _sr_xml(block_xy_mm):
+    """The SO-101 cell text. Imported here: it needs MuJoCo and strands-robots, which the default arm does not."""
+    from .arm_replay3d_sr import sr_cell_xml
+
+    return sr_cell_xml(block_xy_mm)
+
+
+# The cell model text of each arm body the replay can draw, by the name the gateway logs at startup.
+BODY_XML = {DEFAULT_BODY: arm_xml, SR_BODY: _sr_xml}
 
 
 def _body_of(events):
@@ -34,21 +46,22 @@ def _frames(world):
 def replay_data(events, world):
     """The replay of the trial whose parsed gateway log is `events` and world log is `world`, or None when it logged no poses.
 
-    Only the default arm body is drawn: another body has another `qpos`, so its poses would not fit this model. The
-    result then has no frames and an `unavailable` reason. `index` of a moment is the frame the moment shows.
+    The model is the one of the arm body the run used: the default arm, or the SO-101 (`armBody` "so101", B-045). Another body
+    has another `qpos`, so its poses would not fit: the result then has no frames and an `unavailable` reason. `index` of a
+    moment is the frame the moment shows.
     """
     poses = flat_poses(world)
     if not poses:
         return None
     body = _body_of(events)
-    if body != DEFAULT_BODY:
-        return {"xml": "", "frames": [], "moments": [], "unavailable": f"the 3D replay draws the default arm body only, this run used {body!r}"}
+    if body not in BODY_XML:
+        return {"xml": "", "frames": [], "moments": [], "unavailable": f"the 3D replay draws the default arm and the SO-101, this run used {body!r}"}
+    try:
+        xml = BODY_XML[body](block_start_xy(world))
+    except ImportError as e:
+        return {"xml": "", "frames": [], "moments": [], "unavailable": f"the {body!r} arm body needs MuJoCo, numpy and strands-robots[mujoco]==0.6.0 in this Python ({e})"}
     moments = [{"cause": m["cause"], "why": m["why"], "index": m["pose_index"]} for m in key_moments(events, world) if m["pose_index"] is not None]
-    return {
-        "xml": arm_xml(block_start_xy(world)),
-        "frames": _frames(world),
-        "moments": moments,
-    }
+    return {"xml": xml, "frames": _frames(world), "moments": moments}
 
 
 def _read_jsonl(path):

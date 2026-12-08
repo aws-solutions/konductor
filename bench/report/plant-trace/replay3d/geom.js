@@ -8,7 +8,8 @@
 // shortcut: painter's algorithm on whole polygons, not a depth buffer. It is right for this small cell (an arm, a block, a
 // tray, a pillar), and can show a wrong overlap on two big polygons that cross; upgrade to WebGL if a plant needs more.
 
-var TYPE = { plane: 0, sphere: 2, capsule: 3, ellipsoid: 4, cylinder: 5, box: 6 };
+var TYPE = { plane: 0, sphere: 2, capsule: 3, ellipsoid: 4, cylinder: 5, box: 6, mesh: 7 };
+var COLLISION_GROUP = 3; // MuJoCo's own viewer shows groups 0 to 2; the SO-101 keeps its collision shapes in group 3
 var SIDES = 14;
 var RINGS = 5;
 var PLANE_HALF_M = 0.5; // a plane is drawn this big at most: MuJoCo's own plane is infinite
@@ -19,6 +20,7 @@ function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
 function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
 function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
+var MESH_CACHE = new WeakMap();
 var LIGHT = norm([0.35, -0.5, 1]);
 
 /** A local point `p` of a geom with centre `pos` and row-major 3x3 rotation `mat`, in world coordinates. */
@@ -85,11 +87,24 @@ function localFaces(type, size) {
   return [];
 }
 
+/** One triangle polygon per face of a mesh geom (`geom.mesh = {verts, faces}`, flat arrays in the geom's frame); none without mesh data. */
+function meshPolygons(geom) {
+  var m = geom.mesh, out = [];
+  if (!m) return out;
+  for (var f = 0; f + 2 < m.faces.length; f += 3) {
+    var pts = [];
+    for (var k = 0; k < 3; k++) pts.push(toWorld(geom.pos, geom.mat, slice(m.verts, m.faces[f + k], 3)));
+    out.push({ pts: pts, rgba: geom.rgba, plane: false });
+  }
+  return out;
+}
+
 /**
  * The polygons of one geom: `geom` is `{type, size, pos, mat, rgba}` (MuJoCo's own numbers: type code, half sizes, world
  * position, row-major rotation, colour). Returns `[{pts, rgba, plane}]` with `pts` in world coordinates.
  */
 function polygons(geom) {
+  if (geom.type === TYPE.mesh) return meshPolygons(geom);
   return localFaces(geom.type, geom.size).map(function (face) {
     return { pts: face.map(function (p) { return toWorld(geom.pos, geom.mat, p); }), rgba: geom.rgba, plane: geom.type === TYPE.plane };
   });
@@ -143,6 +158,26 @@ function drawList(polys, cam) {
 
 function slice(a, i, n) { return Array.prototype.slice.call(a, i * n, i * n + n); }
 
+/** The colour of geom `i`: its material's when it has one (the SO-101's parts do), else its own. */
+function geomColour(model, i) {
+  if (model.geom_matid && model.geom_matid[i] >= 0) return slice(model.mat_rgba, model.geom_matid[i], 4);
+  return slice(model.geom_rgba, i, 4);
+}
+
+/** The `{verts, faces}` of mesh number `id` (flat arrays; face numbers count from the mesh's own first vertex, as MuJoCo stores them). */
+function meshOf(model, id) {
+  var cache = MESH_CACHE.get(model) || {}; // a mesh never changes between frames: copy it once per model
+  MESH_CACHE.set(model, cache);
+  if (!cache[id]) {
+    var v = model.mesh_vertadr[id], f = model.mesh_faceadr[id];
+    cache[id] = {
+      verts: Array.prototype.slice.call(model.mesh_vert, 3 * v, 3 * (v + model.mesh_vertnum[id])),
+      faces: Array.prototype.slice.call(model.mesh_face, 3 * f, 3 * (f + model.mesh_facenum[id])),
+    };
+  }
+  return cache[id];
+}
+
 /**
  * The geoms and box sites of a MuJoCo `model`/`data` pair as `[{type, size, pos, mat, rgba}]`, after `mj_forward`. A geom
  * under the table (the parked intruder) is left out. Reads the typed arrays only, so a test can pass plain ones.
@@ -151,8 +186,10 @@ function sceneOf(model, data) {
   var out = [], i;
   for (i = 0; i < model.ngeom; i++) {
     var pos = slice(data.geom_xpos, i, 3);
-    if (pos[2] < UNDER_TABLE_M) continue;
-    out.push({ type: model.geom_type[i], size: slice(model.geom_size, i, 3), pos: pos, mat: slice(data.geom_xmat, i, 9), rgba: slice(model.geom_rgba, i, 4) });
+    if (pos[2] < UNDER_TABLE_M || (model.geom_group && model.geom_group[i] >= COLLISION_GROUP)) continue;
+    var g = { type: model.geom_type[i], size: slice(model.geom_size, i, 3), pos: pos, mat: slice(data.geom_xmat, i, 9), rgba: geomColour(model, i) };
+    if (g.type === TYPE.mesh) g.mesh = meshOf(model, model.geom_dataid[i]);
+    out.push(g);
   }
   for (i = 0; i < model.nsite; i++) {
     if (model.site_type[i] !== TYPE.box) continue;

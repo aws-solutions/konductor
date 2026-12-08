@@ -6,10 +6,11 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 import _paths  # noqa: F401
-from sim.arm_replay import flat_poses
-from sim.arm_replay3d import main, replay_data
+from sim.arm_replay import block_start_xy, flat_poses
+from sim.arm_replay3d import BODY_XML, main, replay_data
 
 EVENTS = [
     {"type": "startup"},
@@ -55,10 +56,28 @@ class ReplayDataTest(unittest.TestCase):
     def test_a_run_with_no_poses_has_no_replay(self):
         self.assertIsNone(replay_data(EVENTS, [{"cause": "tick"}]))
 
-    def test_another_arm_body_is_not_drawn_with_the_default_model(self):
-        data = replay_data([{"type": "startup", "armBody": "sr"}] + EVENTS[1:], WORLD)
+    def test_an_unknown_arm_body_is_not_drawn_with_the_default_model(self):
+        data = replay_data([{"type": "startup", "armBody": "other"}] + EVENTS[1:], WORLD)
         self.assertEqual(data["frames"], [])
-        self.assertIn("sr", data["unavailable"])
+        self.assertIn("other", data["unavailable"])
+
+    def test_an_sr_run_uses_the_sr_model_for_the_block_the_run_put_down(self):
+        seen = []
+        with mock.patch.dict(BODY_XML, {"so101": lambda xy: seen.append(xy) or "<sr-cell/>"}):
+            data = replay_data([{"type": "startup", "armBody": "so101"}] + EVENTS[1:], WORLD)
+        self.assertEqual(data["xml"], "<sr-cell/>")
+        self.assertEqual(seen, [block_start_xy(WORLD)])
+        self.assertEqual(len(data["frames"]), 4)
+        self.assertNotIn("unavailable", data)
+
+    def test_an_sr_run_without_the_sr_libraries_says_so_instead_of_failing(self):
+        def missing(_xy):
+            raise ImportError("No module named 'strands_robots'")
+
+        with mock.patch.dict(BODY_XML, {"so101": missing}):
+            data = replay_data([{"type": "startup", "armBody": "so101"}] + EVENTS[1:], WORLD)
+        self.assertEqual(data["frames"], [])
+        self.assertIn("strands-robots", data["unavailable"])
 
 
 class MainTest(unittest.TestCase):

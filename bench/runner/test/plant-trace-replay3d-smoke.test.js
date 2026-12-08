@@ -38,6 +38,32 @@ async function loadMujoco() {
   return load({ wasmBinary: fs.readFileSync(path.join(DIR, 'mujoco.wasm')) });
 }
 
+// The SO-101 needs a Python 3.12 with MuJoCo, numpy and strands-robots[mujoco]==0.6.0 (B-045); the test skips without BENCH_ARM_SR_PYTHON.
+const SR_PYTHON = process.env.BENCH_ARM_SR_PYTHON;
+const sr = real.skip ? real : SR_PYTHON ? {} : { skip: 'BENCH_ARM_SR_PYTHON is not set to a Python with strands-robots[mujoco]==0.6.0' };
+
+test('a real SO-101 run is drawn from its meshes in the real MuJoCo build', sr, async () => {
+  const mj = await loadMujoco();
+  const { data: replay } = replayFor(path.join(FIXTURES, 'so101'), { python: SR_PYTHON });
+  const model = mj.MjModel.from_xml_string(replay.xml);
+  const data = new mj.MjData(model);
+  try {
+    assert.doesNotMatch(replay.xml, /\.stl/);
+    assert.equal(model.nq, replay.frames[0].qpos.length, 'the logged qpos fits the SO-101 cell model');
+    const first = geom.frameScene(mj, model, data, replay.frames[0].qpos);
+    const last = geom.frameScene(mj, model, data, replay.frames.at(-1).qpos);
+    const triangles = first.filter((p) => p.pts.length === 3).length;
+    assert.ok(triangles > 5000 && triangles < 40000, `${triangles} mesh triangles are drawn`);
+    assert.equal(last.length, first.length, 'the same parts are drawn at every frame');
+    const moved = first.some((p, i) => Math.abs(p.pts[0][2] - last[i].pts[0][2]) > 0.01);
+    assert.ok(moved, 'the arm is drawn at another place at the end of the run');
+    const items = geom.drawList(last, geom.camera({ yaw: 0.9, pitch: 0.45, dist: 0.9, target: [0.1, 0, 0.1] }, 720, 440));
+    assert.ok(items.length > 5000, `${items.length} polygons reach the canvas`);
+  } finally {
+    data.delete(); model.delete();
+  }
+});
+
 const topOf = (polys) => Math.max(...polys.filter((p) => !p.plane).flatMap((p) => p.pts.map((q) => q[2])));
 
 test('the logged poses go through the real MuJoCo build to the arm geometry', real, async () => {
