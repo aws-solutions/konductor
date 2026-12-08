@@ -7,6 +7,10 @@
 #   bash bench/cap/pilot/author-baseline.sh --cap 120          # paid: at most 8 calls, 120 credits at 15 per call
 #   bash bench/cap/pilot/author-baseline.sh --kind sop --unit k-pre-cr-critique --cap 120   # another unit (default:
 #                                                    # context k-orchestrator-shared; its briefs.json must exist)
+#   bash bench/cap/pilot/author-baseline.sh --add-task t18 --from BASELINE --briefs BRIEFS --tree CHECKOUT --cap 15
+#                                                    # paid: ONE call (the writer writes brief t18 into a copy of BASELINE, no
+#                                                    # reviewer; KP_BASELINE_OUT sets the copy, default baseline-v4.json in the unit
+#                                                    # folder); --tree is the checkout whose unit text BASELINE was frozen on
 #   bash bench/cap/pilot/author-baseline.sh --kind sop --unit k-pre-cr-critique --sign-off "NAME"   # free: a person
 #                                                    # who did not write the baseline signs it; run-pilot.sh needs it
 #
@@ -22,7 +26,7 @@
 set -euo pipefail
 
 main() {
-  local here repo dry cap work sha bin authdb out lock kind unit signer stale=""
+  local here repo dry cap work sha bin authdb out lock kind unit signer stale="" add_task="" from="" briefs="" tree=""
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   repo=$(cd "$here/../../.." && pwd)
   . "$here/pilot-unit.sh"
@@ -37,8 +41,12 @@ main() {
       --cap) cap=${2:?--cap needs a number}; shift ;;
       --kind) kind=${2:?--kind needs agent, sop or context}; shift ;;
       --unit) unit=${2:?--unit needs a unit name}; shift ;;
+      --add-task) add_task=${2:?--add-task needs a brief id}; shift ;;
+      --from) from=${2:?--from needs a baseline file}; shift ;;
+      --briefs) briefs=${2:?--briefs needs a briefs file}; shift ;;
+      --tree) tree=${2:?--tree needs a checkout directory}; shift ;;
       --sign-off) signer=${2:-}; [ -n "$signer" ] || { echo "--sign-off needs the name of the person signing" >&2; return 64; }; shift ;;
-      -h|--help) sed -n '2,24p' "$0"; return 0 ;;
+      -h|--help) sed -n '2,29p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
@@ -49,14 +57,18 @@ main() {
   bin=${KP_KIRO_BIN:-$KIRO_PIN_BIN}
   sha=${KP_KIRO_SHA:-$KIRO_PIN_SHA}
   authdb=${KP_AUTH_DB:-}
-  out=${KP_BASELINE_OUT:-$repo/bench/cap/unit-baselines/$kind-$unit/baseline.json}
+  out=${KP_BASELINE_OUT:-$repo/bench/cap/unit-baselines/$kind-$unit/baseline${add_task:+-v4}.json}
   lock=${KP_PILOT_LOCK:-/var/tmp/konductor-kp-pilot.lock}
   if [ -n "$signer" ]; then   # free: no call, no cap; a person who did not write the baseline signs it
     node "$repo/bench/runner/bench.js" cap unit-author --kind "$kind" --unit "$unit" --out "$out" --sign-off "$signer" --repo-root "$repo"
     return
   fi
   local -a cmd=(node "$repo/bench/runner/bench.js" cap unit-author --kind "$kind" --unit "$unit"
-    --work "$work/author" --ledger "$work/author-ledger.jsonl" --out "$out" --kiro-bin "$bin" --kiro-sha "$sha" --repo-root "$repo")
+    --work "$work/author" --ledger "$work/author-ledger.jsonl" --out "$out" --kiro-bin "$bin" --kiro-sha "$sha" --repo-root "${tree:-$repo}")
+  if [ -n "$add_task" ]; then   # D-422: one new task for an existing baseline, one call (the writer family, counted 15)
+    [ -n "$from" ] && [ -n "$briefs" ] || { echo "--add-task needs --from BASELINE and --briefs FILE" >&2; return 64; }
+    cmd+=(--add-task "$add_task" --from "$from" --briefs "$briefs")
+  fi
   [ -n "$cap" ] && cmd+=(--cap "$cap")
   [ -n "$authdb" ] && cmd+=(--auth-db "$authdb")
   if [ "$dry" = 1 ]; then

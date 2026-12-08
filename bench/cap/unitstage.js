@@ -74,12 +74,17 @@ function baselineProblems(b) {
   // A task dropped under the one-fix rule (unitauthor.js) is recorded in source.dropped and leaves its batch one short;
   // the label floor then scales with the task count (labels.js minCounted: 12 of 16, 12 of 15).
   const dropped = Array.isArray(b?.source?.dropped) ? b.source.dropped : [];
+  // A task added to a frozen baseline (unitauthor.js addTask, D-422) is recorded in source.added and puts its batch one over.
+  const added = Array.isArray(b?.source?.added) ? b.source.added : [];
   for (const batch of b?.batches ?? []) {
     const gone = dropped.filter((d) => d.batch === batch.batch);
-    const want = TASKS_PER_BATCH - gone.length;
+    const extra = added.filter((d) => d.batch === batch.batch);
+    const want = TASKS_PER_BATCH - gone.length + extra.length;
     const have = (batch.tasks ?? []).length;
-    if (have !== want) p.push(gone.length ? `batch ${batch.batch} has ${have} tasks; with ${gone.length} dropped (${gone.map((d) => d.id).join(', ')}) it should have ${want}` : `batch ${batch.batch} has ${have} tasks; a unit baseline has ${BATCHES} batches of ${TASKS_PER_BATCH}`);
+    if (have !== want && extra.length) p.push(`batch ${batch.batch} has ${have} tasks; with ${extra.length} added (${extra.map((d) => d.id).join(', ')}) it should have ${want}`);
+    else if (have !== want) p.push(gone.length ? `batch ${batch.batch} has ${have} tasks; with ${gone.length} dropped (${gone.map((d) => d.id).join(', ')}) it should have ${want}` : `batch ${batch.batch} has ${have} tasks; a unit baseline has ${BATCHES} batches of ${TASKS_PER_BATCH}`);
     for (const d of gone) if ((batch.tasks ?? []).some((t) => t.id === d.id)) p.push(`task ${d.id} is recorded as dropped but is still in batch ${batch.batch}`);
+    for (const d of extra) if (!(batch.tasks ?? []).some((t) => t.id === d.id)) p.push(`task ${d.id} is recorded as added but is not in batch ${batch.batch}`);
     for (const t of batch.tasks ?? []) if (typeof t.prompt !== 'string' || !t.prompt || !Array.isArray(t.rubric) || !t.rubric.length) p.push(`task ${t.id} needs a prompt and a rubric`);
   }
   return p;

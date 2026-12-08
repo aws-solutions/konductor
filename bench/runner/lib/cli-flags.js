@@ -80,7 +80,7 @@ const FLAGS = {
   'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root'],
   'cap units': ['kind', 'coverage', 'out', 'repo-root', 'json', 'list', 'sections', 'unit', 'drop-piece'],
   'cap unit-stage': ['kind', 'unit', 'run', 'out', 'provider', 'delegation', 'estimate', 'depth', 'max-units', 'repo-root', 'cap', 'ledger', 'work', 'model', 'judges', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'baselines', 'render', 'controls-only', 'role-line', 'drop-piece', 'whole', 'trim', 'repeat'],
-  'cap unit-author': ['kind', 'unit', 'work', 'ledger', 'cap', 'briefs', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run', 'replace', 'sign-off', 'rewrite', 'from', 'add-pieces', 'repin', 'reviewer', 'reviewed'],
+  'cap unit-author': ['kind', 'unit', 'work', 'ledger', 'cap', 'briefs', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run', 'replace', 'sign-off', 'rewrite', 'from', 'add-pieces', 'repin', 'reviewer', 'reviewed', 'add-task'],
   'cap skill-author': ['skill', 'skill-from', 'from-source', 'from-baseline', 'source-out', 'review-only', 'redo', 'reviewer', 'work', 'ledger', 'cap', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run'],
   'cap unit-baselines': ['dir', 'signoffs', 'json', 'sign', 'kind', 'unit', 'by', 'yes', 'repo-root'],
   'cap delegation': ['agent', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'repo-root', 'json', 'plan', 'run-credit-limit', 'write-queries', 'write-tasks', 'from-run'],

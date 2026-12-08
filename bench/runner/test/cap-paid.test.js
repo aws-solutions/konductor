@@ -192,6 +192,51 @@ test('a dropped task: option B replaces it (other family writes, first family re
   } finally { r.cleanup(); }
 });
 
+test('add one task (D-422): one writer call authors a new brief into a copy of a baseline; the source is untouched and the copy has 17 tasks', () => {
+  const { addTask, freezeDraft } = require('../../cap/unitauthor.js');
+  const r = rig();
+  try {
+    const out = path.join(r.root, 'baseline', 'baseline.json');
+    const args = { kind: 'context', name: 'k-rules', repo: r.repo, briefsFile: briefsFile(r), out, paid: r.paid };
+    authorUnit(args);
+    const v4 = path.join(r.root, 'briefs-v4.json');
+    const base = JSON.parse(fs.readFileSync(args.briefsFile, 'utf8'));
+    write(v4, JSON.stringify({ ...base, briefs: [...base.briefs, { id: 't17', batch: 'b2', section: 'Routing', situation: 'case 17', good: 'asks the user' }] }));
+    const next = path.join(r.root, 'v4', 'baseline.json');
+    const draftFile = path.join(r.root, 'v4', 'baseline.draft.json');
+    const sourceBefore = fs.readFileSync(out, 'utf8');
+    const add = { ...args, briefsFile: v4, fromFile: out, out: next, id: 't17' };
+    const spent = ledgerSpent(r.paid.ledger);
+    const plan = addTask({ ...add, dryRun: true });
+    assert.deepEqual(plan.plan.map((p) => [p.step, p.model]), [['t17.add', 'amazon-ergo']]);
+    assert.equal(plan.worst, 15, 'one call, counted at 15');
+    assert.equal(ledgerSpent(r.paid.ledger), spent, 'the dry run spent nothing');
+    const callsBefore = r.calls().length;
+    const res = withEnv({ FAKE_KP_LOG: r.log }, () => addTask(add));
+    assert.equal(res.status, 'added');
+    assert.deepEqual(r.calls().slice(callsBefore).map((l) => l.split(' ').slice(0, 2).join(' ')), ['amazon-ergo write'], 'one call');
+    const d = JSON.parse(fs.readFileSync(draftFile, 'utf8'));
+    assert.deepEqual(d.batches[1].tasks.map((t) => t.id).slice(-2), ['t16', 't17']);
+    assert.deepEqual(d.source.added.map((x) => [x.id, x.batch, x.writtenBy, x.reviewedBy]), [['t17', 'b2', 'amazon-ergo', null]]);
+    assert.equal(d.source.signedOffBy, undefined, 'a person signs the copy');
+    assert.equal(fs.readFileSync(out, 'utf8'), sourceBefore, 'the source baseline is not touched');
+    assert.equal(freezeDraft({ kind: 'context', name: 'k-rules', repo: r.repo, draftFile, out: next, signedOffBy: 'owner' }), 17);
+    assert.equal(loadUnitBaseline(next).batches[1].tasks.length, 9);
+    assert.throws(() => addTask({ ...add, out: path.join(r.root, 'v5', 'baseline.json'), fromFile: next }), /already has task t17/);
+    assert.throws(() => addTask({ ...add, out: path.join(r.root, 'v6', 'baseline.json'), id: 't99' }), /no brief t99/);
+  } finally { r.cleanup(); }
+});
+
+test('a baseline that records an added task is valid with 9 tasks in its batch; an unrecorded 9th is refused', () => {
+  const { baselineProblems } = require('../../cap/unitstage.js');
+  const task = (id) => ({ id, prompt: 'p', rubric: ['x'] });
+  const ids = (p, n) => Array.from({ length: n }, (_, i) => task(`${p}${i}`));
+  const b = (n, source = {}) => ({ format_version: 1, kind: 'context', unit_sha256: 'a'.repeat(64), source, batches: [{ batch: 'b1', tasks: ids('a', 8) }, { batch: 'b2', tasks: ids('b', n) }] });
+  assert.match(baselineProblems(b(9)).join(';'), /batch b2 has 9 tasks/);
+  assert.deepEqual(baselineProblems(b(9, { added: [{ batch: 'b2', id: 'b8' }] })), []);
+  assert.match(baselineProblems(b(8, { added: [{ batch: 'b2', id: 'b9' }] })).join(';'), /batch b2 has 8 tasks; with 1 added/);
+});
+
 test('a replacement that fails its review stays dropped, with the failure recorded; it gets no fix', () => {
   const { replaceDropped } = require('../../cap/unitauthor.js');
   const r = rig();
@@ -637,6 +682,24 @@ test('the owner scripts: dry runs are free, a paid run needs --cap, and the paid
     assert.equal(signed.status, 0, signed.stderr);
     assert.match(signed.stdout, /wrote .*context-k-orchestrator-shared\.json/);
     assert.ok(ledgerSpent(path.join(env.KP_PILOT_WORK, 'run-ledger.jsonl')) <= 8760);
+  } finally { r.cleanup(); }
+});
+
+test('the owner script takes --add-task: usage errors are 64, and the dry run is one call at 15 and makes none', () => {
+  const r = rig();
+  try {
+    const sha = unitManifest({ repo: REPO, kind: 'context', name: 'k-orchestrator-shared' }).sha256;
+    const from = path.join(r.root, 'from.json');
+    write(from, JSON.stringify({ format_version: 1, kind: 'context', unit_sha256: sha, source: {}, batches: [{ batch: 'b1', tasks: [] }, { batch: 'b2', tasks: [] }] }));
+    const briefs = path.join(r.root, 'briefs-v4.json');
+    write(briefs, JSON.stringify({ unit: 'context:k-orchestrator-shared', briefs: [{ id: 't18', batch: 'b2', section: 'Routing', situation: 's', good: 'g' }] }));
+    const env = { KP_PILOT_WORK: path.join(r.root, 'kp'), KP_KIRO_BIN: FAKE, KP_KIRO_SHA: FAKE_SHA, KP_AUTH_DB: r.paid.authDb, KP_PILOT_LOCK: path.join(r.root, 'kp.lock'), KP_BASELINE_OUT: path.join(r.root, 'v4', 'baseline-v4.json'), FAKE_KP_LOG: r.log };
+    assert.equal(script('author-baseline.sh', ['--add-task', 't18', '--cap', '15'], env).status, 64, 'needs --from and --briefs');
+    const dry = script('author-baseline.sh', ['--add-task', 't18', '--from', from, '--briefs', briefs, '--dry-run', '--cap', '15'], env);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /t18\.add\s+amazon-ergo/);
+    assert.match(dry.stdout, /at most 1 call, worst case 15 credits at 15 per call/);
+    assert.equal(r.calls().length, 0, 'the dry run made no call');
   } finally { r.cleanup(); }
 });
 

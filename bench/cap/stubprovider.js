@@ -24,6 +24,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { createSanitizer } = require('./sanitize.js');
 
 const STUB_VERSION = 'stub';
 /** The stub's default agent and judges: a Claude agent judged by three other families, as SR-24 and the panel rule need. */
@@ -50,6 +51,10 @@ function assertStubRun(runId) {
 }
 
 /** The backticked literals of an item, in order. */
+// The judge input is sanitized (sanitize.js): an agent id in an answer reads without its "k-" ("k-browser" is "browser"),
+// so a literal naming an agent is looked for in that form too.
+const sanitizer = createSanitizer();
+const asJudgeSees = (literal) => sanitizer.sanitize(literal, { skill: '', request: '' }).text;
 const literalsOf = (text) => [...String(text).matchAll(LITERAL)].map((m) => m[1]);
 
 /**
@@ -101,7 +106,7 @@ function createStubProvider({ ladder = null } = {}) {
       return broken ? 'MISSING' : 'MET';
     }
     const literals = literalsOf(item);
-    if (literals.length) return literals.every((l) => text.includes(l)) ? 'MET' : 'MISSING';
+    if (literals.length) return literals.every((l) => text.includes(l) || text.includes(asJudgeSees(l))) ? 'MET' : 'MISSING';
     return text.includes(FULL_ANSWER_MARK) ? 'MET' : 'MISSING';
   };
 

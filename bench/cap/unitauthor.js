@@ -29,6 +29,7 @@ const { addPieces } = require('./unitpieces.js');
 const { repinBaseline } = require('./unitrepin.js');
 const { commitOf, baselineProblems } = require('./unitstage.js');
 const { BENCH_DIR } = require('../runner/lib/tasks.js');
+const { sha256 } = require('../runner/lib/util.js');
 const { familyOf } = require('../judge/family.js');
 
 // The two families that passed judge calibration (kappa 0.45 and 0.44, 2026-12-05), neither of which wrote the first
@@ -300,6 +301,42 @@ function replaceDropped({ kind, name, repo, briefsFile, draftFile, paid, id, dry
 }
 
 /**
+ * D-422: one new task for an existing baseline, one paid call (the writer family writes it, counted 15). The briefs file
+ * (`briefsFile`) holds the extra brief `id`; the batch of that brief gets a 9th task. `fromFile` (a frozen baseline or
+ * a draft) is never changed: a new unsigned draft is written beside `out` as `.draft.json`, with `source.added`
+ * recording who wrote the task and that no reviewer read it (a person reads it before the sign-off), and the next
+ * `source.version`. Returns { status: 'planned' | 'added', file, plan, worst, spent }.
+ */
+function addTask({ kind, name, repo, briefsFile, fromFile, out, paid, id, dryRun = false }) {
+  const unit = unitManifest({ repo, kind, name });
+  const draftFile = out.replace(/\.json$/, '.draft.json');
+  const from = readJsonFile(fromFile);
+  if (from.unit_sha256 !== unit.sha256) throw new Error(`${fromFile} was written for another version of ${unit.id}; add the task to a baseline of this tree`);
+  const briefs = readJsonFile(briefsFile).briefs ?? [];
+  const brief = briefs.find((b) => b.id === id);
+  if (!brief) throw new Error(`${briefsFile} has no brief ${id}`);
+  if (from.batches.some((b) => b.tasks.some((t) => t.id === id))) throw new Error(`${fromFile} already has task ${id}`);
+  const batch = from.batches.find((b) => b.batch === brief.batch);
+  if (!batch) throw new Error(`${fromFile} has no batch ${brief.batch} for brief ${id}`);
+  for (const f of [out, draftFile]) if (fs.existsSync(f)) throw new Error(`${f} already exists; nothing was changed`);
+  const fam = familiesOf(readJsonFile(briefsFile), briefsFile);
+  const stepsDir = path.join(paid.workDir, 'steps');
+  const plan = [{ step: `${id}.add`, model: fam.writer, done: fs.existsSync(path.join(stepsDir, `${id}.add.json`)) }];
+  const spent = paid.ledger ? ledgerSpent(paid.ledger) : 0;
+  if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent };
+  const [task] = paidJson({ ...paid, model: fam.writer, prompt: writePrompt(PAID_FRAME[kind], unit.text, [brief]), out: path.join(stepsDir, `${id}.add`), label: `${unit.id} ${id}.add` }, (j) => readTasks(j, [id], { unitText: unit.text, briefs })).value;
+  const { signedOffBy, signedOffAt, ...kept } = from.source ?? {};
+  const draft = {
+    ...from,
+    source: { ...kept, version: (from.source?.version ?? 1) + 1, from: { file: path.basename(fromFile), sha256: sha256(fs.readFileSync(fromFile, 'utf8')), signedOffBy: signedOffBy ?? null }, added: [...(kept.added ?? []), { id, batch: brief.batch, writtenBy: fam.writer, reviewedBy: null }], ledgerCredits: unitSpent(paid.ledger, unit.id) },
+    batches: from.batches.map((b) => (b === batch ? { ...b, tasks: [...b.tasks, task].sort((x, y) => (x.id < y.id ? -1 : 1)) } : b)),
+  };
+  fs.mkdirSync(path.dirname(draftFile), { recursive: true });
+  fs.writeFileSync(draftFile, `${JSON.stringify(draft, null, 2)}\n`);
+  return { status: 'added', file: draftFile, plan, worst: WORST_PER_CALL, spent };
+}
+
+/**
  * A rewrite file: { unit, families?, review, tasks: [{ id, batch, section, situation, good, why: ["..."] }] }. Each task
  * replaces the task of the same id in a frozen baseline; `why` holds the reviews' reasons it was bad.
  */
@@ -502,6 +539,17 @@ function cmdUnitAuthor(opts) {
     }
     return;
   }
+  if (val(opts['add-task'])) {
+    // D-422: one new task for an existing baseline, one paid call; the source baseline is not changed.
+    if (!val(opts.from)) throw new Error('--add-task ID needs --from BASELINE, the baseline (or draft) the task is added to');
+    if (!opts['dry-run'] && !paid.ledger) throw new Error('--ledger FILE is required for a paid run');
+    const r = addTask({ ...args, fromFile: path.resolve(val(opts.from)), id: val(opts['add-task']), dryRun: Boolean(opts['dry-run']) });
+    if (r.status === 'planned') {
+      for (const p of r.plan) console.log(`${p.step.padEnd(18)} ${p.model}${p.done ? '  done (saved, free on a rerun)' : ''}`);
+      console.log(`dry run, no call made: at most ${r.plan.filter((p) => !p.done).length} call, worst case ${r.worst} credits at ${WORST_PER_CALL} per call; ledger spent ${r.spent}; cap ${Number.isFinite(paid.cap) ? paid.cap : '(none given)'}`);
+    } else console.log(`${val(opts['add-task'])}: added by ${r.plan[0].model}, no reviewer; wrote ${r.file}. A person reads the new task, then: node bench/runner/bench.js cap unit-author --kind ${kind} --unit ${name} --out ${out} --sign-off NAME`);
+    return;
+  }
   if (val(opts.replace)) {
     const r = replaceDropped({ ...args, draftFile, id: val(opts.replace), dryRun: Boolean(opts['dry-run']) });
     if (r.status === 'planned') {
@@ -524,4 +572,4 @@ function cmdUnitAuthor(opts) {
   }
 }
 
-module.exports = { WRITER, REVIEWER, DEFAULT_FAMILIES, familiesOf, planOf, readTasks, readReviews, unsourcedFacts, unitSpent, authorBatch, loadBriefs, authorUnit, loadRewrite, rewriteUnit, replaceDropped, freezeDraft, signBaseline, cmdUnitAuthor, writePrompt, reviewPrompt, fixPrompt };
+module.exports = { WRITER, REVIEWER, DEFAULT_FAMILIES, familiesOf, planOf, readTasks, readReviews, unsourcedFacts, unitSpent, authorBatch, loadBriefs, authorUnit, loadRewrite, rewriteUnit, replaceDropped, addTask, freezeDraft, signBaseline, cmdUnitAuthor, writePrompt, reviewPrompt, fixPrompt };
