@@ -17,6 +17,7 @@ use workflow_adapters::{
     HarnessChoice, HarnessRefusal, InstalledRunners, ProjectDir, Script, SimulatedClock,
     SystemClock, SystemLauncher,
 };
+use workflow_core::checks::Project;
 use workflow_core::limits::STAGE_TIME_LIMIT_MS;
 use workflow_core::ports::{
     Claim, Clock, Harness, LockRecord, Owner, RunLock, RunStore, Session, SessionEnd,
@@ -87,7 +88,7 @@ fn run_hello_plan(project: &Path, script: Script) -> Result<Run, StartError> {
         &mut harness,
         &*clock,
         &mut store,
-        &mut NoFiles,
+        &mut Project::files_only(&mut NoFiles),
         &mut |_, _| {},
     )
     .expect("execute");
@@ -869,7 +870,7 @@ fn run_with_outputs(
         &mut harness,
         &*clock,
         &mut store,
-        &mut ProjectDir::new(project),
+        &mut Project::files_only(&mut ProjectDir::new(project)),
         &mut |stage, detail| {
             if let Some(detail) = detail {
                 details.push((stage.name.clone(), detail.to_string()));
@@ -1245,7 +1246,7 @@ fn a_run_renders_params_and_output_paths_into_the_prompts() {
         &mut harness,
         &*clock,
         &mut store,
-        &mut ProjectDir::new(project.path()),
+        &mut Project::files_only(&mut ProjectDir::new(project.path())),
         &mut |_, _| {},
     )
     .unwrap();

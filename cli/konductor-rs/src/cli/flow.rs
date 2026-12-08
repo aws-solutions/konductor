@@ -42,12 +42,13 @@ use std::sync::Arc;
 
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
-    config_folders, find_program, record_root, resolve_harness, scan_repo_config, ClaudeHarness,
-    FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found, HarnessChoice,
-    InstalledFiles, KiroHarness, Library, Located, Lookup, ProjectDir, Scope, Script, ShippedName,
-    SimulatedClock, Skip, Skipped, StdTerminal, SystemLauncher, FAKE_SCRIPT_ENV,
-    NO_TIMEOUT_WARNING,
+    check_ports, config_folders, find_program, record_root, resolve_harness, scan_repo_config,
+    ClaudeHarness, FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found,
+    HarnessChoice, InstalledFiles, KiroHarness, Library, Located, Lookup, ProjectDir, Scope,
+    Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, SystemLauncher,
+    FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
 };
+use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
 use workflow_core::json::Json;
 use workflow_core::ports::{
@@ -699,7 +700,9 @@ fn run_workflow(
     // From here on a Ctrl-C, SIGTERM or SIGHUP does not end this process by itself on a real harness: it ends the session's
     // group through the launcher and halts the run. The fake harness starts no process, so it keeps the default.
     let interrupt = Arc::new(AtomicBool::new(false));
-    if matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Claude) {
+    // A `run` check starts a program on any harness, so it needs the handler too.
+    let has_run_check = prepared.workflow.has_run_check();
+    if has_run_check || matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Claude) {
         if let Err(error) = flow_interrupt::watch(&interrupt) {
             let message =
                 format!("Interrupts cannot be handled, so the run was not started: {error}");
@@ -707,8 +710,11 @@ fn run_workflow(
         }
     }
     let mut launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
-    // Without `timeout` the stage limit lasts only while this process does. One line says so before the first session.
-    if matches!(choice, HarnessChoice::KiroCli) && !launcher.guards_limit() {
+    // The harness holds a mutable borrow of the launcher above, so the checks get one of their own.
+    let mut check_launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
+    // Without `timeout` the stage limit lasts only while this process does. One line says so before the first session,
+    // and before the first check.
+    if (matches!(choice, HarnessChoice::KiroCli) || has_run_check) && !launcher.guards_limit() {
         let _ = writeln!(err, "warning: {NO_TIMEOUT_WARNING}");
     }
     let started = match start(
@@ -810,13 +816,18 @@ fn run_workflow(
         }
     };
     let mut files = ProjectDir::new(context.project_root);
+    let root_text = context.project_root.to_string_lossy();
+    let mut project = Project {
+        files: &mut files,
+        checks: Some(check_ports(&mut check_launcher, &unchanged, &root_text)),
+    };
     let executed = execute(
         &mut run,
         &prepared,
         &mut harness,
         &*clock,
         &mut store,
-        &mut files,
+        &mut project,
         &mut report,
     );
     lock.release();
@@ -915,7 +926,15 @@ fn stage_line(stage: &StageState) -> String {
 /// `stage plan: DESIGN.md: not there`: what blocked a stage, for a person. The file name comes from the workflow, so it
 /// is made safe to print. The line is never part of the run state.
 pub(super) fn blocked_detail_line(stage: &str, detail: &str) -> String {
-    format!("stage {stage}: {}", workflow_core::trust::plain(detail))
+    // A check's detail goes on over more lines, the last lines of its output. Each is made safe to print on its own.
+    let mut lines = detail.lines().map(workflow_core::trust::plain_long);
+    let first = lines.next().unwrap_or_default();
+    let mut text = format!("stage {stage}: {first}");
+    for line in lines {
+        text.push('\n');
+        text.push_str(&line);
+    }
+    text
 }
 
 fn print_run(run: &Run, context: &Context, out: &mut dyn Write) {
@@ -1565,7 +1584,11 @@ fn assess(
     match scan_config(context, &installed) {
         Ok(config) => Assessment {
             hash: Some(checked.trust_inputs.hash(&config)),
-            needed: needs_trust(found.scope == Scope::Project, &config),
+            needed: needs_trust(
+                found.scope == Scope::Project,
+                checked.workflow.as_ref(),
+                &config,
+            ),
             unreadable: Vec::new(),
             config,
             installed,
@@ -2056,6 +2079,55 @@ mod tests {
         let line = blocked_detail_line("plan", "\u{1b}[2Jx.md: not there");
         assert!(!line.contains('\u{1b}'), "{line:?}");
         assert!(line.starts_with("stage plan: ?[2Jx.md"), "{line:?}");
+    }
+
+    #[test]
+    fn the_gate_asks_for_a_user_workflow_with_a_run_check_and_not_for_one_without() {
+        let scratch = Scratch::new("assess-run-check");
+        let source = workflow_adapters::FileSource::under(&scratch.0);
+        let mut checked = workflow_core::check_text("plan", VALID, &source);
+        let context = Context {
+            cwd: &scratch.0,
+            project_root: &scratch.0,
+            home: Some(&scratch.1),
+            json: false,
+            color: ColorMode::disabled(),
+            library: Library::builtin(),
+        };
+        let found = Found {
+            scope: Scope::User,
+            text: VALID.to_string(),
+            source: source.clone(),
+        };
+        let catalog = agent_catalog(&context);
+        assert!(!assess(&context, &checked, &found, &catalog).needed);
+        checked
+            .workflow
+            .as_mut()
+            .expect("a valid workflow")
+            .intent
+            .accept
+            .push(workflow_core::model::Check {
+                id: "tests-pass".to_string(),
+                kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
+            });
+        assert!(assess(&context, &checked, &found, &catalog).needed);
+    }
+
+    #[test]
+    fn a_failed_check_shows_its_output_lines_under_the_first_and_each_is_safe_to_print() {
+        let line = blocked_detail_line(
+            "build",
+            "check tests-pass: exit 2\n  compiling\n  \u{1b}[2Jrewritten",
+        );
+        assert_eq!(
+            line.lines().collect::<Vec<_>>(),
+            [
+                "stage build: check tests-pass: exit 2",
+                "  compiling",
+                "  ?[2Jrewritten",
+            ]
+        );
     }
 
     #[test]

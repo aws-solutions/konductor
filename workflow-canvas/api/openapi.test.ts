@@ -1323,6 +1323,23 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says in the note of version 1.17.3 that a check that ran and did not pass is deferred', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.3 adds nothing either: .* That check reads `deferred`, and the stage that named it is `blocked` with the reason that says why\. Only a check that passed reads `verified`/,
+      );
+      const run = (
+        spec.components as unknown as {
+          schemas: Record<
+            string,
+            { properties?: Record<string, { description?: string }> }
+          >;
+        }
+      ).schemas.Run;
+      expect(words(run?.properties?.checks?.description ?? '')).toMatch(
+        /A check the server has run and that passed is `verified`, and every other one is `deferred`, a check that failed included/,
+      );
+    });
+
     it('keeps the escape out of the NOT_SUPPORTED row and puts it in the INVALID_VALUE row', () => {
       const text = words(spec.info.description);
       const row = (code: string) =>
@@ -1386,7 +1403,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.2');
+      expect(info.version).toBe('1.17.3');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

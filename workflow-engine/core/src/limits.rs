@@ -36,3 +36,19 @@ pub const KILL_GRACE_MS: u64 = 10_000;
 /// The launcher keeps this many bytes from the end of a session's standard error (4 KiB), to show them under the
 /// failure line. They go to the terminal only and never to the run state.
 pub const MAX_SESSION_STDERR_BYTES: usize = 4096;
+
+/// A check may run for this many milliseconds (10 minutes) before it is stopped.
+pub const CHECK_TIME_LIMIT_MS: u64 = 600_000;
+/// The runner keeps this many bytes from the end of a check's standard output (256 KiB).
+pub const MAX_CHECK_OUTPUT_BYTES: usize = 262_144;
+/// All the checks of one run share this many milliseconds (one hour). A check that would start after it is spent is
+/// `TIMEOUT` with no launch, and a running check gets what is left if that is less than its own limit.
+pub const MAX_CHECK_RUN_MS: u64 = 3_600_000;
+/// A stage may list at most this many check ids in `done_when`. The loader that reads `done_when` (a later part of
+/// this work) is the first to use it.
+pub const MAX_DONE_WHEN_IDS: usize = 64;
+/// A failed check shows the last `ECHO_LINES` lines of its output on the terminal, standard output and standard error
+/// together in the order the check wrote them. Each is cut to `ECHO_WIDTH` characters, so that a line is at most 200 with the two spaces it is indented by.
+pub const ECHO_LINES: usize = 20;
+/// See [`ECHO_LINES`].
+pub const ECHO_WIDTH: usize = 198;

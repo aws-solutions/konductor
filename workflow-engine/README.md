@@ -25,6 +25,11 @@ has no canvas server yet.
   groups that a killed owner left behind (`runner.rs`, `sweep_session`). A harness that cannot get the group recorded
   stops the session, because the callback that records it returns a `Result`. `trust.rs` holds the
   trust hash and its byte layout, the verdict on a `--trust` hash, and the summary the user reads before confirming.
+  `checks.rs` runs the checks that a stage names in `done_when` after its outputs are judged, through the launcher
+  port: a `file` check looks for a regular file, and a `run` check starts a program with no shell, in the project
+  folder, with a 10 minute limit and a one hour total for the run. The trust hash covers the workflow and the tool
+  files, not the program a check starts, so a `run` check can run a file that an earlier stage wrote. The loader does
+  not read `run` or `done_when` yet, so a workflow file cannot declare them until the build honors slice 3a.
 - `adapters` holds what touches the world: the file source and the lookup of a bare name in `.konductor/workflows/` of
   the project and then of the home folder and then among the workflows built into the binary (`shipped.rs`, which embeds
   the files of `library/`, works out whether this build can read each, and is held to the canvas stub's table of the
