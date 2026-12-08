@@ -54,13 +54,12 @@ async function pickArrow(
   from: string,
   to: string,
 ): Promise<void> {
-  // An arrow is a line one pixel wide, so the click is aimed at the middle of
-  // its box, where React Flow keeps the broad path a pointer can hit.
-  const box = await boxOf(arrow(designer, from, to));
-  await designer.page.mouse.click(
-    box.x + box.width / 2,
-    box.y + box.height / 2,
-  );
+  // An arrow is a line one pixel wide. A click lands in the middle of its box,
+  // where React Flow keeps the broad path a pointer can hit. The menu may still
+  // be open from an earlier pick, so the arrow's class is what shows it was hit.
+  const picked = arrow(designer, from, to);
+  await picked.click();
+  await expect(picked).toHaveClass(/\bselected\b/);
   await expect(menu(designer)).toBeVisible();
 }
 
@@ -401,9 +400,7 @@ test('offers no end to drag on a data link', async ({ designer }) => {
   await expect(arrowToReview.locator('[class*="edgeupdater"]')).toHaveCount(2);
 });
 
-test('leaves a refusal beside its own arrow and no other', async ({
-  designer,
-}) => {
+async function refuseThenPickAnother(designer: DesignerPage): Promise<void> {
   await withDataLink(designer);
   await designer.add.click();
 
@@ -414,8 +411,24 @@ test('leaves a refusal beside its own arrow and no other', async ({
   await expect(note(designer)).toContainText('`review` reads `{draft.notes}`');
 
   await pickArrow(designer, 'stage review', 'stage agent-1');
+}
+
+test('leaves a refusal beside its own arrow and no other', async ({
+  designer,
+}) => {
+  await refuseThenPickAnother(designer);
 
   await expect(note(designer)).toHaveCount(0);
+});
+
+test.describe('on a short window', () => {
+  test.use({ viewport: { width: 1280, height: 640 } });
+
+  test('picks an arrow that starts below the window', async ({ designer }) => {
+    await refuseThenPickAnother(designer);
+
+    await expect(note(designer)).toHaveCount(0);
+  });
 });
 
 test('says why Delete does nothing while the recipe takes no change', async ({
