@@ -284,7 +284,7 @@ fn builtin_rows() -> Vec<Row> {
             title: "Design document creation".to_string(),
             summary: "Turn requirements into a reviewed design document.".to_string(),
             waits: Some(
-                "The recipe needs multi-turn human input, approval and revision gates, and capped maker-checker and adversarial loops."
+                "The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop."
                     .to_string(),
             ),
             text: None,
@@ -295,7 +295,7 @@ fn builtin_rows() -> Vec<Row> {
             summary: "Crawl a deployed application and write end-to-end tests for what it found."
                 .to_string(),
             waits: Some(
-                "The recipe needs a user-only start, browser stages that can write their findings, a person's approval of what it generates, and a way to hold a run to the files it may change (#543)."
+                "The recipe needs a user-only start, browser stages that can write their findings, a person's approval of the discovered scope before it generates and commits tests, and a way to hold a run to the files it may change (#543)."
                     .to_string(),
             ),
             text: None,
@@ -316,7 +316,7 @@ fn builtin_rows() -> Vec<Row> {
                 "Take a feature from codebase analysis through design, implementation, review and tests."
                     .to_string(),
             waits: Some(
-                "The recipe needs a user-only start, calls to other workflows, human gates, fix loops, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change."
+                "The recipe needs a user-only start, calls to other workflows, human gates, fix loops, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543)."
                     .to_string(),
             ),
             text: None,
@@ -683,7 +683,7 @@ stages:
         assert_eq!(entry.text, None);
         assert_eq!(
             entry.waits.as_deref(),
-            Some("The recipe needs multi-turn human input, approval and revision gates, and capped maker-checker and adversarial loops.")
+            Some("The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop.")
         );
     }
 

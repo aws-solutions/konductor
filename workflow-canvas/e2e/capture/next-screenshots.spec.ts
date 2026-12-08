@@ -223,17 +223,7 @@ test('capture the recipe fidelity context gathering canvas in the dark mode', as
   );
 });
 
-// The principal engineer design review as a ready row beside the planned rows
-// and their reasons, and the recipe on the canvas.
-async function openDesignReviewRows(canvas: WorkflowCanvasPage) {
-  await canvas.selectTab('Library');
-  await expect(
-    canvas.page.getByRole('button', {
-      name: 'Open Principal engineer design review',
-    }),
-  ).toBeVisible();
-}
-
+// The principal engineer design review recipe on the canvas.
 async function openDesignReview(canvas: WorkflowCanvasPage) {
   await canvas.selectTab('Library');
   await canvas.page
@@ -241,24 +231,6 @@ async function openDesignReview(canvas: WorkflowCanvasPage) {
     .click();
   await expect(canvas.page.getByTestId('read-only-note')).toBeVisible();
 }
-
-test('capture the principal engineer design review Library rows', async ({
-  canvas,
-}) => {
-  await openDesignReviewRows(canvas);
-  await saveFullPageScreenshot(canvas.page, 'next-library-design-review-rows');
-});
-
-test('capture the principal engineer design review Library rows in the dark mode', async ({
-  canvas,
-}) => {
-  await canvas.switchTheme();
-  await openDesignReviewRows(canvas);
-  await saveFullPageScreenshot(
-    canvas.page,
-    'next-library-design-review-rows-dark',
-  );
-});
 
 test('capture the principal engineer design review canvas', async ({
   canvas,

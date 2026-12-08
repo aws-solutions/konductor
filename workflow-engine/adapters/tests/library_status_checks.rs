@@ -24,6 +24,21 @@ struct Case {
     fails: &'static [&'static str],
 }
 
+/// The first lines a review round writes that let the run go on, and ones that halt it. A round file lists its
+/// findings after that line, so the last one quotes a passing line below a halting one.
+const ROUND_PASSES: &[&str] = &[
+    "Round status: ran, quality passed",
+    "Round status: escalated",
+    "Round status: skipped (exit condition met in round 1)",
+];
+const ROUND_FAILS: &[&str] = &[
+    "Round status: ran, quality below 3",
+    "Round status: skipped",
+    "Round status: skipped ()",
+    "Round status: ran",
+    "Round status: ran, quality below 3\nRound status: ran, quality passed",
+];
+
 const CASES: &[Case] = &[
     Case {
         recipe: "k-pre-cr-critique",
@@ -102,6 +117,48 @@ const CASES: &[Case] = &[
         check: "lint-reported",
         passes: &["lint: pass", "lint: fail", "lint: skipped", "lint: not run"],
         fails: &["lint: broken", "lint:"],
+    },
+    Case {
+        recipe: "k-principal-engineer-design-review",
+        check: "document-found",
+        passes: &["document: found"],
+        fails: &["document: missing"],
+    },
+    Case {
+        recipe: "k-principal-engineer-design-review",
+        check: "quality-passed",
+        passes: &["quality: passed"],
+        fails: &["quality: below 3"],
+    },
+    Case {
+        recipe: "k-principal-engineer-design-review",
+        check: "round-1-done",
+        passes: ROUND_PASSES,
+        fails: ROUND_FAILS,
+    },
+    Case {
+        recipe: "k-principal-engineer-design-review",
+        check: "round-2-done",
+        passes: ROUND_PASSES,
+        fails: ROUND_FAILS,
+    },
+    Case {
+        recipe: "k-principal-engineer-design-review",
+        check: "round-3-done",
+        passes: ROUND_PASSES,
+        fails: ROUND_FAILS,
+    },
+    Case {
+        recipe: "k-principal-engineer-design-review",
+        check: "round-4-done",
+        passes: ROUND_PASSES,
+        fails: ROUND_FAILS,
+    },
+    Case {
+        recipe: "k-principal-engineer-design-review",
+        check: "round-5-done",
+        passes: ROUND_PASSES,
+        fails: ROUND_FAILS,
     },
 ];
 

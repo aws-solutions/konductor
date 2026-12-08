@@ -4,9 +4,9 @@
 //!
 //! The port checks clean at this build, so these tests read the checked workflow. The golden files pin every rendered
 //! prompt in full, so the tests here hold what a golden cannot: that every step reaches a stage, that every halt and
-//! every round is a check on a status file its own stage declares, that those checks pass and fail on the right lines,
-//! that rounds 2 to 5 skip after the loop ends and escalate before they correct, that no stage writes the input
-//! document, and that the report pins the lines its SOP writes.
+//! every round is a check on a status file its own stage declares, that rounds 2 to 5 skip after the loop ends and
+//! escalate before they correct, that no stage writes the input document, and that the report pins the lines its SOP
+//! writes. Which lines pass each check is held in `adapters/tests/library_status_checks.rs`.
 //!
 //! Run with `UPDATE_GOLDEN=1` set, the golden test rewrites the golden files from the rendered prompts instead of
 //! failing on a difference. Do that only for a change of the port that is meant to change a prompt, and read the diff.
@@ -15,9 +15,7 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use common::MemorySource;
 use workflow_core::check_text;
@@ -55,50 +53,18 @@ const GATES: &[(&str, &str, &str)] = &[
     ("round-5", "round-5-done", "pe-review/round-5.md"),
 ];
 
-/// The skills each stage loads. The SOP names each one, and the skill is the authority on what it does.
+/// The skills the quality gate and the principles stage load. The SOP names each one, and the skill is the authority
+/// on what it does.
 const SKILLS_OF_STAGE: &[(&str, &[&str])] = &[
     ("quality-gate", &["design-quality-check"]),
     ("principles", &["design-evaluation"]),
-    (
-        "round-1",
-        &[
-            "adversarial-design-review",
-            "argumentation-reference",
-            "design-quality-check",
-        ],
-    ),
-    (
-        "round-2",
-        &[
-            "adversarial-design-review",
-            "argumentation-reference",
-            "design-quality-check",
-        ],
-    ),
-    (
-        "round-3",
-        &[
-            "adversarial-design-review",
-            "argumentation-reference",
-            "design-quality-check",
-        ],
-    ),
-    (
-        "round-4",
-        &[
-            "adversarial-design-review",
-            "argumentation-reference",
-            "design-quality-check",
-        ],
-    ),
-    (
-        "round-5",
-        &[
-            "adversarial-design-review",
-            "argumentation-reference",
-            "design-quality-check",
-        ],
-    ),
+];
+
+/// The skills every round loads: the review, the fallacy check and the quality re-check.
+const ROUND_SKILLS: &[&str] = &[
+    "adversarial-design-review",
+    "argumentation-reference",
+    "design-quality-check",
 ];
 
 const CONTENT_BOUNDARY: &str =
@@ -154,19 +120,6 @@ fn run_check<'a>(workflow: &'a Workflow, id: &str) -> &'a [String] {
         CheckKind::Run(argv) => argv,
         CheckKind::File(path) => panic!("{id} reads {path} instead of running a command"),
     }
-}
-
-/// Whether the check passes on a status file holding `line`, run as the runner runs it but reading stdin.
-fn passes_on(argv: &[String], line: &str) -> bool {
-    let (path, args) = argv.split_last().expect("the check names its file");
-    let mut child = Command::new(&args[0])
-        .args(&args[1..])
-        .arg("-")
-        .stdin(Stdio::piped())
-        .spawn()
-        .unwrap_or_else(|e| panic!("run {args:?} for {path}: {e}"));
-    writeln!(child.stdin.take().expect("stdin"), "{line}").expect("write the line");
-    child.wait().expect("the check exits").success()
 }
 
 /// The numbered steps of the SOP, as `## Steps` heads them: `### 0. Load Document`.
@@ -316,8 +269,14 @@ fn every_halt_and_every_round_is_a_check_on_its_own_status_file() {
             Some(&("status".to_string(), status.to_string())),
             "{name}"
         );
+        // A round file lists findings after its status line, so a round check reads only the first line.
         let argv = run_check(&workflow, id);
-        assert_eq!(&argv[..3], ["grep", "-q", "-E"], "{id}");
+        let program = if name.starts_with("round-") {
+            "awk"
+        } else {
+            "grep"
+        };
+        assert_eq!(argv[0], program, "{id}");
         assert_eq!(argv.last().map(String::as_str), Some(*status), "{id}");
     }
     assert_eq!(
@@ -331,42 +290,16 @@ fn every_halt_and_every_round_is_a_check_on_its_own_status_file() {
 }
 
 #[test]
-fn each_check_passes_only_on_the_lines_that_let_the_run_go_on() {
-    let workflow = workflow();
-    let document = run_check(&workflow, "document-found");
-    assert!(passes_on(document, "document: found"));
-    assert!(!passes_on(document, "document: missing"));
-
-    let quality = run_check(&workflow, "quality-passed");
-    assert!(passes_on(quality, "quality: passed"));
-    assert!(!passes_on(quality, "quality: below 3"));
-
-    for round in 1..=5 {
-        let argv = run_check(&workflow, &format!("round-{round}-done"));
-        for line in [
-            "Round status: ran, quality passed",
-            "Round status: escalated",
-            "Round status: skipped (exit condition met in round 1)",
-        ] {
-            assert!(passes_on(argv, line), "round {round} goes on after: {line}");
-        }
-        for line in [
-            "Round status: ran, quality below 3",
-            "Round status: skipped",
-            "Round status: skipped ()",
-            "Round status: ran",
-        ] {
-            assert!(!passes_on(argv, line), "round {round} halts on: {line}");
-        }
-    }
-}
-
-#[test]
 fn rounds_after_the_first_skip_once_the_loop_ends_and_escalate_before_correcting() {
     let workflow = workflow();
     assert!(
         !prompt(&workflow, "round-1").contains("`Round status: escalated`"),
         "escalation starts at round 2"
+    );
+    assert!(
+        prompt(&workflow, "round-1")
+            .contains("Copy {run.doc_input} to {round-1.copy}, byte for byte"),
+        "round 1 makes the working copy"
     );
     for round in 2..=5 {
         let name = format!("round-{round}");
@@ -385,7 +318,17 @@ fn rounds_after_the_first_skip_once_the_loop_ends_and_escalate_before_correcting
             )),
             "{name} skips after the exit condition",
         );
+        assert!(
+            prompt.contains("the loop has met its exit condition: write only the line"),
+            "{name} skips on the exit condition",
+        );
         if round > 2 {
+            assert!(
+                prompt.contains(
+                    "Where its first line is `Round status: escalated` or starts `Round status: skipped`"
+                ),
+                "{name} reads whether the loop already ended",
+            );
             assert!(
                 prompt.contains(&format!(
                     "`Round status: skipped (the loop ended before round {round})`"
@@ -435,6 +378,13 @@ fn each_stage_loads_the_skills_its_step_names_and_the_review_runs_single_voice()
     assert!(prompt(&workflow, "principles").contains("`single-document`"));
     for name in ROUNDS {
         let prompt = prompt(&workflow, name);
+        for skill in ROUND_SKILLS {
+            assert!(sop.contains(&format!("`{skill}`")), "the SOP names {skill}");
+            assert!(
+                prompt.contains(&format!("`{skill}`")),
+                "the stage {name} loads {skill}"
+            );
+        }
         assert!(
             prompt.contains("do not convene the deliberation panel"),
             "{name} runs single-voice"
@@ -472,6 +422,11 @@ fn the_report_pins_the_lines_its_sop_writes_and_reads_every_round() {
     ] {
         assert!(output.contains(verdict), "the report assigns {verdict}");
     }
+    assert!(
+        output
+            .contains("`FUNDAMENTAL REDESIGN REQUIRED` where a round is `Round status: escalated`"),
+        "an escalated round always gives the redesign verdict"
+    );
     assert_eq!(
         stage(&workflow, "output").outputs,
         vec![(

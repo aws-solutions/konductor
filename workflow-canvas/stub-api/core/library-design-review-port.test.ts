@@ -23,8 +23,8 @@ const byName = new Map(
   (checked.view?.stages ?? []).map((stage) => [stage.name, stage]),
 );
 const ROUNDS = ['round-1', 'round-2', 'round-3', 'round-4', 'round-5'];
-const ROUND_LINE =
-  '^Round status: (ran, quality passed|escalated|skipped [(].+[)])$';
+const ROUND_FIRST_LINE =
+  'NR == 1 { ok = /^Round status: (ran, quality passed|escalated|skipped [(].+[)])$/ } END { exit !ok }';
 
 describe('the shipped principal engineer design review workflow', () => {
   it('is the text of the file the engine ships, byte for byte', () => {
@@ -94,7 +94,7 @@ describe('the shipped principal engineer design review workflow', () => {
       const status = `pe-review/${round}.md`;
       expect(runOf(id)).toEqual({
         id,
-        run: ['grep', '-q', '-E', ROUND_LINE, status],
+        run: ['awk', ROUND_FIRST_LINE, status],
       });
       expect(byName.get(round)?.done_when).toEqual([id]);
       expect(byName.get(round)?.outputs?.['status']).toBe(status);
@@ -115,6 +115,9 @@ describe('the shipped principal engineer design review workflow', () => {
       status: 'pe-review/round-1.md',
       copy: 'pe-review/revised-doc.md',
     });
+    expect(byName.get('round-1')?.prompt).toContain(
+      'Copy {run.doc_input} to {round-1.copy}, byte for byte',
+    );
     for (const stage of [...ROUNDS, 'output']) {
       expect(byName.get(stage)?.prompt?.toLowerCase()).toContain(
         'never edit {run.doc_input}',
@@ -130,9 +133,17 @@ describe('the shipped principal engineer design review workflow', () => {
       const prompt = byName.get(round)?.prompt ?? '';
       const lower = prompt.toLowerCase();
       expect(prompt).toContain('`Round status: skipped (exit condition met');
+      expect(prompt).toContain(
+        'the loop has met its exit condition: write only the line',
+      );
       expect(lower.indexOf('`round status: escalated`')).toBeGreaterThan(-1);
       expect(lower.indexOf('`round status: escalated`')).toBeLessThan(
         lower.indexOf('apply the corrections'),
+      );
+    }
+    for (const round of ROUNDS.slice(2)) {
+      expect(byName.get(round)?.prompt).toContain(
+        'Where its first line is `Round status: escalated` or starts `Round status: skipped`',
       );
     }
   });
@@ -152,5 +163,8 @@ describe('the shipped principal engineer design review workflow', () => {
     });
     expect(byName.get('output')?.done_when).toEqual(['report-written']);
     expect(byName.get('output')?.prompt).toContain('{run.output_file}');
+    expect(byName.get('output')?.prompt).toContain(
+      '`FUNDAMENTAL REDESIGN REQUIRED` where a round is `Round status: escalated`',
+    );
   });
 });

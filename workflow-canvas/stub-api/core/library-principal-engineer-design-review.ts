@@ -26,11 +26,12 @@ export const PRINCIPAL_ENGINEER_DESIGN_REVIEW_TEXT = `# SPDX-License-Identifier:
 # ran from those status lines, not from the stages.
 #
 # Each round reviews and corrects a working copy of the document. The input
-# document is never edited: Step 0 changes no file, round 1 makes the copy, and
-# the report names it. Rounds 2 to 5 check for an architectural CRITICAL before
-# they correct anything. On one, the round writes \`Round status: escalated\`,
-# applies nothing, and every later round skips; the report then says
-# FUNDAMENTAL REDESIGN REQUIRED, which is the SOP's answer to that stop.
+# document is never edited: Step 0 changes no file but its own two, round 1
+# makes the copy, and the report names it. Rounds 2 to 5 check for an
+# architectural CRITICAL before they correct anything. On one, the round writes
+# \`Round status: escalated\`, applies nothing, and every later round skips; the
+# report then says FUNDAMENTAL REDESIGN REQUIRED, which is the SOP's answer to
+# that stop.
 #
 # The SOP is strict: it stops at a gate unless the engineer overrides it. A run
 # has nobody to ask, so the port offers no override. A missing document, a
@@ -39,7 +40,10 @@ export const PRINCIPAL_ENGINEER_DESIGN_REVIEW_TEXT = `# SPDX-License-Identifier:
 # it again after revising. Each check reads a status file that is also its
 # stage's declared output, and the runner blocks a stage whose declared output
 # did not change, so a line an earlier run left behind cannot carry a stage.
-# \`grep\` has to be on PATH for those checks to run.
+# Each round check reads only the first line of its file, because a round file
+# goes on to list findings that may quote a status line. The document and
+# quality checks use \`grep\`, which passes on any line of the file. \`awk\` and
+# \`grep\` have to be on PATH for those checks to run.
 #
 # Step 3 lets the loop run single-voice instead of asking the engineer to opt
 # in to the deliberation panel, and the port does that in every round.
@@ -49,8 +53,11 @@ export const PRINCIPAL_ENGINEER_DESIGN_REVIEW_TEXT = `# SPDX-License-Identifier:
 # corrections need a file to land in, so the port takes a path only.
 #
 # The declared outputs and the files the checks name are fixed paths, because
-# the format defines no reference in either. \`output_file\` is a copy target
-# with the SOP's own default for a run with no path to build one from.
+# the format defines no reference in either. The report is copied to
+# \`output_file\`. \`output_file\` defaults to
+# \`docs/design/principal-engineer-review.md\`, the SOP's default for a run with
+# no path, because a default cannot be built from \`doc_input\`. Pass
+# \`output_file\` to keep the reports of two documents apart.
 format: konductor/1
 version: 0.1.0
 intent:
@@ -72,38 +79,28 @@ intent:
         - pe-review/quality-status.txt
     - id: round-1-done
       run:
-        - grep
-        - -q
-        - -E
-        - '^Round status: (ran, quality passed|escalated|skipped [(].+[)])$'
+        - awk
+        - 'NR == 1 { ok = /^Round status: (ran, quality passed|escalated|skipped [(].+[)])$/ } END { exit !ok }'
         - pe-review/round-1.md
     - id: round-2-done
       run:
-        - grep
-        - -q
-        - -E
-        - '^Round status: (ran, quality passed|escalated|skipped [(].+[)])$'
+        - awk
+        - 'NR == 1 { ok = /^Round status: (ran, quality passed|escalated|skipped [(].+[)])$/ } END { exit !ok }'
         - pe-review/round-2.md
     - id: round-3-done
       run:
-        - grep
-        - -q
-        - -E
-        - '^Round status: (ran, quality passed|escalated|skipped [(].+[)])$'
+        - awk
+        - 'NR == 1 { ok = /^Round status: (ran, quality passed|escalated|skipped [(].+[)])$/ } END { exit !ok }'
         - pe-review/round-3.md
     - id: round-4-done
       run:
-        - grep
-        - -q
-        - -E
-        - '^Round status: (ran, quality passed|escalated|skipped [(].+[)])$'
+        - awk
+        - 'NR == 1 { ok = /^Round status: (ran, quality passed|escalated|skipped [(].+[)])$/ } END { exit !ok }'
         - pe-review/round-4.md
     - id: round-5-done
       run:
-        - grep
-        - -q
-        - -E
-        - '^Round status: (ran, quality passed|escalated|skipped [(].+[)])$'
+        - awk
+        - 'NR == 1 { ok = /^Round status: (ran, quality passed|escalated|skipped [(].+[)])$/ } END { exit !ok }'
         - pe-review/round-5.md
     - id: report-written
       file: pe-review/principal-engineer-review.md
@@ -219,7 +216,8 @@ stages:
       decision is challenged and how a fallacy is found; apply them in full and add no rule of your own. Run the
       review single-voice: do not convene the deliberation panel, and treat its \`consent_confirmed\` as false. Review
       every design decision, trade-off and architectural choice in the copy, check every decision's justification
-      for fallacies, and read {round-1.status} for what the last round found and corrected, so you test whether each
+      for fallacies, give extra attention to the sections {principles.evaluation} lists under \`Adversarial focus:\`,
+      and read {round-1.status} for what the last round found and corrected, so you test whether each
       correction holds rather than repeating it.
       Classify every finding as CRITICAL (architectural) for a wrong architecture choice, a missing security
       boundary or a fundamental scalability flaw; CRITICAL (factual) for an incorrect technical claim or wrong
@@ -256,7 +254,8 @@ stages:
       decision is challenged and how a fallacy is found; apply them in full and add no rule of your own. Run the
       review single-voice: do not convene the deliberation panel, and treat its \`consent_confirmed\` as false. Review
       every design decision, trade-off and architectural choice in the copy, check every decision's justification
-      for fallacies, and read {round-2.status} for what the last round found and corrected, so you test whether each
+      for fallacies, give extra attention to the sections {principles.evaluation} lists under \`Adversarial focus:\`,
+      and read {round-2.status} for what the last round found and corrected, so you test whether each
       correction holds rather than repeating it.
       Classify every finding as CRITICAL (architectural) for a wrong architecture choice, a missing security
       boundary or a fundamental scalability flaw; CRITICAL (factual) for an incorrect technical claim or wrong
@@ -293,7 +292,8 @@ stages:
       decision is challenged and how a fallacy is found; apply them in full and add no rule of your own. Run the
       review single-voice: do not convene the deliberation panel, and treat its \`consent_confirmed\` as false. Review
       every design decision, trade-off and architectural choice in the copy, check every decision's justification
-      for fallacies, and read {round-3.status} for what the last round found and corrected, so you test whether each
+      for fallacies, give extra attention to the sections {principles.evaluation} lists under \`Adversarial focus:\`,
+      and read {round-3.status} for what the last round found and corrected, so you test whether each
       correction holds rather than repeating it.
       Classify every finding as CRITICAL (architectural) for a wrong architecture choice, a missing security
       boundary or a fundamental scalability flaw; CRITICAL (factual) for an incorrect technical claim or wrong
@@ -330,7 +330,8 @@ stages:
       decision is challenged and how a fallacy is found; apply them in full and add no rule of your own. Run the
       review single-voice: do not convene the deliberation panel, and treat its \`consent_confirmed\` as false. Review
       every design decision, trade-off and architectural choice in the copy, check every decision's justification
-      for fallacies, and read {round-4.status} for what the last round found and corrected, so you test whether each
+      for fallacies, give extra attention to the sections {principles.evaluation} lists under \`Adversarial focus:\`,
+      and read {round-4.status} for what the last round found and corrected, so you test whether each
       correction holds rather than repeating it.
       Classify every finding as CRITICAL (architectural) for a wrong architecture choice, a missing security
       boundary or a fundamental scalability flaw; CRITICAL (factual) for an incorrect technical claim or wrong
@@ -371,8 +372,9 @@ stages:
       \`Rounds: {N} adversarial rounds completed\` with N the count of rounds of review. Then the headings
       \`## Quality Score\`, \`## Confidence Scores by Section\`, \`## Adversarial Review History\`,
       \`## Remaining Findings\` with \`### Critical\`, \`### Important\` and \`### Suggestion\` under it, and \`## Verdict\`,
-      in that order. Under \`## Quality Score\` write \`<N>/5\` and a one-line summary. Under
-      \`## Confidence Scores by Section\` write the table \`| Section | Score | Notes |\`. Under
+      in that order. Under \`## Quality Score\` write the Step 1 score and the last round's score from its
+      \`Quality score:\` line, as \`<N>/5\`, and a one-line summary. Under \`## Confidence Scores by Section\` write the
+      table \`| Section | Score | Notes |\`. Under
       \`## Adversarial Review History\` write the table
       \`| Round | CRITICAL | IMPORTANT | SUGGESTION | Corrections Applied |\` with one row per round of review. Under
       \`## Remaining Findings\` give the findings of the last round of review, each marked with whether its correction

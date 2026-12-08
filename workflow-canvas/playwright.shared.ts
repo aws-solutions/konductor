@@ -59,6 +59,9 @@ export const stableRendering: NonNullable<Project['use']> = {
       // which leaves the rounded corner of a card or a button a shade off
       // from one capture of the same view to the next.
       '--disable-partial-raster',
+      // Raster on one thread. Tiles rastered in parallel shade the anti-aliased
+      // edge of a dot under a scaled canvas differently from run to run.
+      '--num-raster-threads=1',
     ],
   },
 };
