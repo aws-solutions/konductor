@@ -21,12 +21,10 @@ mod common;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::MemorySource;
-use workflow_core::diagnostic::Code;
 use workflow_core::model::Stage;
 use workflow_core::source_map::SourceMap;
+use workflow_core::stage_prompt;
 use workflow_core::yaml::{load, Node};
-use workflow_core::{check_text, stage_prompt};
 
 /// One ported SOP: the workflow name, the slug its golden files carry, and the SOP it comes from.
 struct Port {
@@ -1033,27 +1031,5 @@ fn the_stage_prompts_match_their_golden_files() {
                 "{name}"
             );
         }
-    }
-}
-
-#[test]
-fn this_build_refuses_each_port_only_for_the_keys_of_slices_2_and_3a() {
-    for port in [&CODE_REVIEW, &ANALYSIS] {
-        let text = port_text(port);
-        let checked = check_text(port.name, &text, &MemorySource::default());
-
-        let unexpected: Vec<&str> = checked
-            .diagnostics
-            .iter()
-            .filter(|d| d.code != Code::NotSupportedByThisBuild)
-            .map(|d| d.code.as_str())
-            .collect();
-        assert_eq!(unexpected, Vec::<&str>::new(), "{:#?}", checked.diagnostics);
-        assert!(
-            !checked.diagnostics.is_empty(),
-            "this build is at slice 1, so {}'s later keys are still refused; raise BUILD_SLICE and delete this \
-             test",
-            port.name,
-        );
     }
 }

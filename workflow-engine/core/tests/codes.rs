@@ -882,15 +882,15 @@ fn a_stage_with_only_a_later_kind_key_is_reported_for_that_key_alone() {
 fn not_supported_by_this_build_carries_the_slice() {
     let checked = check(&edit(
         "    agent: k-architect",
-        "    agent: k-architect\n    done_when: [a]",
+        "    agent: k-architect\n    on_fail: stop",
     ));
     let d = only(&checked);
     assert_eq!(d.code, Code::NotSupportedByThisBuild);
-    assert_eq!(d.path, "stages.plan.done_when");
-    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("3a"));
+    assert_eq!(d.path, "stages.plan.on_fail");
+    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("4"));
     assert_eq!(
         d.message,
-        "`stages[].done_when` is not supported by this build. Slice 3a adds it."
+        "`stages[].on_fail` is not supported by this build. Slice 4 adds it."
     );
     assert_eq!((d.line, d.column), (8, 5));
 }
@@ -952,20 +952,17 @@ fn a_planned_form_that_a_build_lacks_reports_an_existing_code() {
         "  outcome: Do it.",
         "  outcome: Do it.\n  accept:\n    - id: a\n      run: make test",
     ));
-    assert_eq!(codes(&checked), ["NOT_SUPPORTED_BY_THIS_BUILD"]);
+    assert_eq!(codes(&checked), ["WRONG_TYPE"]);
 }
 
 #[test]
-fn a_check_with_both_file_and_run_is_invalid_and_run_is_also_reported() {
+fn a_check_with_both_file_and_run_is_invalid() {
     let text = edit(
         "  outcome: Do it.",
         "  outcome: Do it.\n  accept:\n    - id: a\n      file: A.md\n      run: [make]",
     );
     let checked = check(&text);
-    assert_eq!(
-        codes(&checked),
-        ["INVALID_VALUE", "NOT_SUPPORTED_BY_THIS_BUILD"]
-    );
+    assert_eq!(codes(&checked), ["INVALID_VALUE"]);
 }
 
 // --- Order, paths and positions --------------------------------------------------------------------------------------

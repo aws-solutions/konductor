@@ -1,0 +1,11 @@
+format: konductor/1
+name: run-too-many-words
+version: 0.1.0
+intent:
+  outcome: Check it
+  accept:
+    - id: tests
+      run: [w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w, w]
+stages:
+  - name: write
+    agent: k-developer

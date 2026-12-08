@@ -64,6 +64,10 @@ export const sharedConfig: PlaywrightTestConfig = {
   forbidOnly: Boolean(process.env.CI),
   // A flaky test must fail the run, not pass on a retry.
   retries: 0,
+  // A test that waits for something that never comes fails after 30 seconds, and a run that stops making progress ends
+  // after 12 minutes with the tests it did not finish named, before the 15 minutes that the job may take.
+  timeout: 30_000,
+  globalTimeout: 12 * 60_000,
   use: { baseURL: APP_URL, trace: 'retain-on-failure' },
   webServer: webServersFor(API_TARGET, APP_PORT),
 };

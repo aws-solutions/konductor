@@ -1,0 +1,12 @@
+format: konductor/1
+name: done-when-too-many
+version: 0.1.0
+intent:
+  outcome: Check it
+  accept:
+    - id: tests
+      run: [make]
+stages:
+  - name: write
+    agent: k-developer
+    done_when: [tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests, tests]

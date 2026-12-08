@@ -32,7 +32,6 @@ const CONSOLE_KEEP =
 const LIBRARY = 'the real server does not serve the workflow library yet';
 const PROMPT_CAP =
   'the real server refuses a rendered prompt over 100 KiB, which the stub does not cap, and a param of 65536 four-byte characters makes one';
-const SLICE_3A = 'the engine does not read check keys yet (slice 3a)';
 
 const SKIPS: Skip[] = [
   {
@@ -100,8 +99,8 @@ const SKIPS: Skip[] = [
     why: PROMPT_CAP,
   },
   {
-    test: /^the checks of a run over HTTP > (defers every declared check|verifies the check of a stage)/,
-    why: SLICE_3A,
+    test: /^the checks of a run over HTTP > defers every declared check while the first stage runs/,
+    why: CLOCK,
   },
   {
     test: /^(GET|POST) \/api\/library(?!\/\{name\}(\/copy)? > answers an unknown entry)|^the library with(?!.*is over the limit by its own count)/,

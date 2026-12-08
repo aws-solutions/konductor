@@ -44,8 +44,16 @@ pub const MAX_CHECK_OUTPUT_BYTES: usize = 262_144;
 /// All the checks of one run share this many milliseconds (one hour). A check that would start after it is spent is
 /// `TIMEOUT` with no launch, and a running check gets what is left if that is less than its own limit.
 pub const MAX_CHECK_RUN_MS: u64 = 3_600_000;
-/// A stage may list at most this many check ids in `done_when`. The loader that reads `done_when` (a later part of
-/// this work) is the first to use it.
+/// A `run` check has at least this many words: the program.
+pub const MIN_RUN_WORDS: usize = 1;
+/// A `run` check has at most this many words (the program and its arguments).
+pub const MAX_RUN_WORDS: usize = 64;
+/// A word of a `run` check has at most this many characters (code points).
+pub const MAX_RUN_WORD_CHARS: usize = 4096;
+/// The words of a `run` check have at most this many characters (code points) in all. The confirmation shows the command
+/// whole, so this keeps what the user reads small.
+pub const MAX_RUN_CHARS: usize = 8192;
+/// A stage may list at most this many check ids in `done_when`.
 pub const MAX_DONE_WHEN_IDS: usize = 64;
 /// A failed check shows the last `ECHO_LINES` lines of its output on the terminal, standard output and standard error
 /// together in the order the check wrote them. Each is cut to `ECHO_WIDTH` characters, so that a line is at most 200 with the two spaces it is indented by.

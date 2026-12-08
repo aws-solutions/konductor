@@ -1,0 +1,43 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 1
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "accept": [
+        {
+          "id": "tests",
+          "run": [
+            "make",
+            "test"
+          ]
+        }
+      ],
+      "outcome": "Check it"
+    },
+    "name": "run-valid",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "done_when": [
+          "tests"
+        ],
+        "kind": "agent",
+        "name": "write",
+        "range": {
+          "end_line": 12,
+          "line": 10
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

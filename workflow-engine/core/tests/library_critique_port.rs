@@ -24,12 +24,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::MemorySource;
-use workflow_core::diagnostic::Code;
 use workflow_core::model::Stage;
 use workflow_core::source_map::SourceMap;
+use workflow_core::stage_prompt;
 use workflow_core::yaml::{load, Node};
-use workflow_core::{check_text, stage_prompt};
 
 const CRITIQUE: &str = "k-pre-cr-critique";
 
@@ -529,30 +527,5 @@ fn the_stage_prompts_match_their_golden_files() {
                 "{file}"
             );
         }
-    }
-}
-
-#[test]
-fn this_build_refuses_the_port_only_for_the_keys_of_slices_2_and_3a() {
-    for (name, _) in ports() {
-        let text = port_text(name);
-        let checked = check_text(name, &text, &MemorySource::default());
-
-        let unexpected: Vec<&str> = checked
-            .diagnostics
-            .iter()
-            .filter(|d| d.code != Code::NotSupportedByThisBuild)
-            .map(|d| d.code.as_str())
-            .collect();
-        assert_eq!(
-            unexpected,
-            Vec::<&str>::new(),
-            "{name}: {:#?}",
-            checked.diagnostics
-        );
-        assert!(
-            !checked.diagnostics.is_empty(),
-            "this build is at slice 1, so {name}'s later keys are still refused; raise BUILD_SLICE and delete this test",
-        );
     }
 }

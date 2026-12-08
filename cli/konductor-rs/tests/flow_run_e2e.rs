@@ -1185,6 +1185,229 @@ fn a_git_folder_with_no_konductor_folder_exits_64_and_says_to_run_init() {
     assert!(!project.root.join(".konductor").exists());
 }
 
+// --- checks ----------------------------------------------------------------------------------------------------------
+
+fn hello_checks() -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../workflow-engine/examples/hello-checks.yml");
+    std::fs::read_to_string(path).expect("read workflow-engine/examples/hello-checks.yml")
+}
+
+/// A script for `hello-checks` whose stage succeeds and writes `content` to `NOTE.md`.
+fn checks_script(content: &str) -> String {
+    format!(
+        r#"{{"stages": {{"note": {{"reply": "{SUCCESS}", "writes": [{{"path": "NOTE.md", "content": "{content}"}}]}}}}}}"#
+    )
+}
+
+impl Project {
+    /// `flow run <name>` on the fake harness with `script`, plus `extra`.
+    fn run_named(&self, name: &str, script: &str, extra: &[&str]) -> Output {
+        let path = self.write("script.json", script);
+        let path = path.to_str().unwrap();
+        let mut args = vec!["run", name, "--harness", "fake", "--fake-script", path];
+        args.extend_from_slice(extra);
+        self.flow(&args)
+    }
+}
+
+fn checks_project(label: &str) -> Project {
+    let project = Project::new(label);
+    project.write(".konductor/workflows/hello-checks.yml", &hello_checks());
+    project
+}
+
+#[test]
+fn a_run_whose_checks_pass_verifies_them() {
+    let project = checks_project("checks-pass");
+    let output = project.run_named("hello-checks", &checks_script("a note"), &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let state = project.only_state();
+    assert_eq!(state["status"], "passed");
+    assert_eq!(state["checks"]["note-exists"], "verified");
+    assert_eq!(state["checks"]["note-has-text"], "verified");
+    assert_eq!(stderr(&output), "");
+}
+
+#[test]
+fn a_failing_check_blocks_the_stage_and_halts_the_run() {
+    let project = checks_project("checks-fail");
+    // The file is there and empty, so the output is judged fine and the `run` check does not pass.
+    let output = project.run_named("hello-checks", &checks_script(""), &[]);
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output).lines().next(),
+        Some("stage note: blocked (CHECK_FAILED)")
+    );
+    let state = project.only_state();
+    assert_eq!(state["status"], "halted");
+    assert_eq!(state["stages"]["note"]["reason"], "CHECK_FAILED");
+    assert_eq!(state["checks"]["note-exists"], "verified");
+    assert_eq!(state["checks"]["note-has-text"], "deferred");
+}
+
+#[test]
+fn a_failed_check_is_named_on_standard_error_with_the_end_of_its_output_and_never_stored() {
+    let project = Project::new("checks-loud");
+    // The program prints two lines and, on standard error, an escape sequence that would clear a screen.
+    let text = hello_checks().replace(
+        "run: [test, -s, NOTE.md]",
+        r#"run: [sh, -c, 'printf "compiling\nboom\n"; printf "\033[2Jgone" >&2; exit 3']"#,
+    );
+    project.write(
+        ".konductor/workflows/loud.yml",
+        &text.replace("hello-checks", "loud"),
+    );
+    let output = project.run_named("loud", &checks_script("a note"), &[]);
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    let err = stderr(&output);
+    assert!(
+        err.contains("stage note: check note-has-text: exit 3\n  compiling\n  boom\n"),
+        "{err}"
+    );
+    assert!(!err.contains('\u{1b}'), "{err:?}");
+    let state_text = project.read(&format!(
+        ".konductor/runs/{}/state.json",
+        project.run_ids()[0]
+    ));
+    assert!(
+        !state_text.contains("boom") && !state_text.contains("exit 3"),
+        "{state_text}"
+    );
+}
+
+#[test]
+fn an_interrupt_during_a_check_blocks_the_stage_with_session_failed() {
+    let project = Project::new("checks-interrupt");
+    // The check says it has begun by making a file, and then waits.
+    let text = hello_checks()
+        .replace(
+            "run: [test, -s, NOTE.md]",
+            "run: [sh, -c, 'echo begun > check-began; sleep 300']",
+        )
+        .replace("hello-checks", "slow");
+    project.write(".konductor/workflows/slow.yml", &text);
+    let script = project.write("script.json", &checks_script("a note"));
+    let script = script.to_str().unwrap().to_string();
+    let hash = project.trust_hash("slow").expect("a hash");
+    let child = project
+        .command(&[
+            "flow",
+            "run",
+            "slow",
+            "--harness",
+            "fake",
+            "--fake-script",
+            &script,
+            "--trust",
+            &hash,
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn konductor");
+    let child_id = child.id();
+    let mut child = InterruptOnDrop(Some(child));
+    let began = project.root.join("check-began");
+    let until = std::time::Instant::now() + Duration::from_secs(30);
+    while !began.exists() {
+        assert!(std::time::Instant::now() < until, "the check never began");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let signalled = Command::new("kill")
+        .args(["-INT", &child_id.to_string()])
+        .status()
+        .expect("kill");
+    assert!(signalled.success());
+    let output = child.0.take().unwrap().wait_with_output().expect("wait");
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    let state = project.only_state();
+    assert_eq!(state["stages"]["note"]["reason"], "SESSION_FAILED");
+    assert_eq!(state["status"], "halted");
+}
+
+/// A run that is still going when a test fails is interrupted, so the program of its check does not outlive the test.
+struct InterruptOnDrop(Option<std::process::Child>);
+
+impl Drop for InterruptOnDrop {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            if child.try_wait().ok().flatten().is_none() {
+                let _ = Command::new("kill")
+                    .args(["-INT", &child.id().to_string()])
+                    .status();
+                let _ = child.wait();
+            }
+        }
+    }
+}
+
+/// The first executable called `name` in the folders of `PATH`.
+fn program_on_path(name: &str) -> PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").expect("PATH"))
+        .map(|folder| folder.join(name))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| panic!("{name} is not on PATH"))
+}
+
+#[test]
+fn a_run_check_with_no_timeout_program_prints_the_warning_and_a_file_only_workflow_does_not() {
+    // A `PATH` that holds `test` and nothing else, so neither `timeout` nor `gtimeout` is found.
+    let bin_dir = scratch_dir("checks-no-timeout-bin");
+    std::os::unix::fs::symlink(program_on_path("test"), bin_dir.join("test")).unwrap();
+    let project = checks_project("checks-warning");
+    let script = project.write("script.json", &checks_script("a note"));
+    let script = script.to_str().unwrap().to_string();
+    let hash = project.trust_hash("hello-checks").expect("a hash");
+    let output = project
+        .command(&[
+            "flow",
+            "run",
+            "hello-checks",
+            "--harness",
+            "fake",
+            "--fake-script",
+            &script,
+            "--trust",
+            &hash,
+        ])
+        .env("PATH", &bin_dir)
+        .output()
+        .expect("spawn konductor");
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("warning: Neither `timeout` nor `gtimeout` was found on PATH"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        stderr(&output).contains("a session or a check"),
+        "{}",
+        stderr(&output)
+    );
+    // A workflow with only file checks runs no program of its own, so it says nothing about `timeout`.
+    let plain = Project::new("checks-no-warning");
+    let script = plain.write("script.json", &passing_script());
+    let output = plain
+        .command(&[
+            "flow",
+            "run",
+            "hello-plan",
+            "--harness",
+            "fake",
+            "--fake-script",
+            script.to_str().unwrap(),
+            "--trust",
+            &plain.trust_hash("hello-plan").expect("a hash"),
+        ])
+        .env("PATH", &bin_dir)
+        .output()
+        .expect("spawn konductor");
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(!stderr(&output).contains("timeout"), "{}", stderr(&output));
+    std::fs::remove_dir_all(&bin_dir).ok();
+}
+
 // --- the git-ignore line for the runs ------------------------------------------------------------------------------
 
 #[test]

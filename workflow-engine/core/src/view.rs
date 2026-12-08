@@ -101,6 +101,15 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
                 }
                 object.insert("outputs", outputs);
             }
+            // Present when the file has the key, even empty, with the ids as the file lists them.
+            let listed = match stage_nodes.and_then(|seq| seq.items.get(index)) {
+                Some(Node::Map(stage_map)) => entry(stage_map, "done_when").is_some(),
+                _ => false,
+            };
+            if listed {
+                let ids = stage.done_when.iter().map(|id| Json::str(id)).collect();
+                object.insert("done_when", Json::Array(ids));
+            }
             object.insert("range", stage_range(stage_nodes, index, text, &source_map));
             object
         })
