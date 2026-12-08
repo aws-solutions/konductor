@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineConfig } from '@playwright/test';
 import {
-  API_TARGET,
   EDITING_PROJECT,
+  MAY_SAVE,
   sharedConfig,
   stableRendering,
 } from './playwright.shared';
@@ -20,9 +20,9 @@ export default defineConfig({
     // project, not just one test at a time within a file: `fullyParallel:
     // false` still lets a second spec file start on another worker, and two
     // workers writing to the one workflow would read each other's saves.
-    // They save over the workflow of a real server too, so they are listed
-    // only for the stub.
-    ...(API_TARGET.isStub
+    // They save over the workflow of a real server too, so against one they
+    // are listed only for the temporary project of `scripts/e2e-real.sh`.
+    ...(MAY_SAVE
       ? [
           {
             name: EDITING_PROJECT,

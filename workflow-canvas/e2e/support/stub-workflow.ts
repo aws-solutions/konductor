@@ -23,7 +23,9 @@ export async function currentWorkflow(
     headers: headers(),
   });
   if (!reply.ok()) {
-    throw new Error(`The stub did not give the workflow (${reply.status()}).`);
+    throw new Error(
+      `The server did not give the workflow (${reply.status()}).`,
+    );
   }
   return (await reply.json()) as { text: string; hash: string };
 }
@@ -43,15 +45,15 @@ export async function overwriteWorkflow(
   });
   if (!reply.ok()) {
     throw new Error(
-      `The stub refused to write the workflow (${reply.status()}).`,
+      `The server refused to write the workflow (${reply.status()}).`,
     );
   }
 }
 
 /**
- * Puts the stub's workflow back as it started. The editing tests save for real
- * and the stub keeps what is saved until it stops, so each one starts and ends
- * from the sample.
+ * Puts the workflow back as it started. The editing tests save for real and
+ * the server keeps what is saved, so each one starts and ends from the sample.
+ * `scripts/e2e-real.sh` writes the same sample to its temporary project.
  */
 export async function restoreSample(request: APIRequestContext): Promise<void> {
   const { text } = await currentWorkflow(request);

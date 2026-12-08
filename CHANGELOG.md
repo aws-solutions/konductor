@@ -124,6 +124,7 @@ reference.
   change.
 - The engine's built-in Library lists every row the canvas stub's Library lists, planned ones included, and a shared
   list keeps the two tables from drifting apart.
+- `workflow-canvas/scripts/e2e-real.sh` also runs the canvas tests that save, on the temporary project it gives the real server.
 
 ### Changed
 

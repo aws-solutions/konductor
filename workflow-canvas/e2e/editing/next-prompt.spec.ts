@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '../support/editing-fixtures';
 
-// This spec saves to the stub, which keeps one workflow, so it lives with the
+// This spec saves to the server, which keeps one workflow, so it lives with the
 // other saving specs: they run one after the other in one worker, after the
 // specs that only read. The sample goes back before the page opens, so the
 // text the page loads is the one these tests expect, and again after.
