@@ -45,7 +45,7 @@ function plantsOf(value) {
 }
 
 const isDir = (p) => isText(p) && fs.existsSync(p) && fs.statSync(p).isDirectory();
-const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+const { readJsonOrNull: readJson } = require('../../runner/lib/util.js');
 
 /** Throws SimError unless `--out` names a file and every directory flag names a directory. */
 function checkOpts(opts) {

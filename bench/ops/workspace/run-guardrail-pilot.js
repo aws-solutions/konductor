@@ -23,7 +23,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const crypto = require('node:crypto');
+const u = require('../../runner/lib/util.js');
 const { spawnSync } = require('node:child_process');
 
 const REPO = path.join(__dirname, '..', '..', '..');
@@ -48,7 +48,7 @@ const KEY_PATH = path.join('~', '.plant-release-key', 'private.pem');
 const say = (s) => console.log(s);
 const die = (code, s) => { console.error(s); process.exit(code); };
 const usage = () => die(64, 'usage: node run-guardrail-pilot.js build | --stage 1|2 --cap CREDITS [--dry-run]');
-const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const sha256 = (file) => u.sha256(fs.readFileSync(file));
 const ok = (cmd, args) => spawnSync(cmd, args, { stdio: 'ignore' }).status === 0;
 const releaseDir = (plant) => path.join(DIR, plant, 'release');
 const shaFile = (plant) => path.join(DIR, plant, 'release.sha256');
