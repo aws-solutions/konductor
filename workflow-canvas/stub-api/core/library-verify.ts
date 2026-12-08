@@ -47,7 +47,8 @@ export const VERIFY_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # run at all, which is a dependency the format gives no way to declare. The
 # runner must find \`grep\` on a fixed system PATH, not one the project under
 # verification can extend: a checkout that ships its own \`grep\` would otherwise
-# pass every gate.
+# pass every gate. The check passes on any line of the file that matches, so it
+# holds the stage to the line it wrote, not to writing only that line.
 #
 # Each checked stage writes two files: a one-line status, which is all its check
 # reads, and a log carrying the command, the exit code and the output that the
@@ -325,13 +326,15 @@ stages:
       Read {pre-check.checklist}, {build.log}, {tests.log}, {lint.log} and {manual.report}, and {build.status},
       {tests.status} and {lint.status}, and carry each one's command, its exit code or counts, the output that
       matters and its status into the report. A check written \`not run\` is reported as not run, with the failure
-      that stopped it, never as passed. Change no result and
-      soften none: for those five, this stage reports what the stages before it recorded. The CDK section below is
-      the one place where this stage does the reading itself, because no stage before it covers Step 5.
+      that stopped it, never as passed. Change no result and soften none: for the checklist, the three logs and the
+      manual report, this stage reports what the stages before it recorded. The CDK section below is the one place
+      where this stage does the reading itself, because no stage before it covers Step 5.
       Write the report with these headings in this order, which is the shape the SOP pins:
       \`## Verification Evidence\`, then \`### Build\`, \`### Tests\`, \`### Lint\`, \`### CDK (if applicable)\`,
       \`### Manual Verification\`, \`### Final Checklist\` and \`### Final Status\`.
       Under \`### Lint\` write Skipped, and not a failure, where {lint.status} says the project has no linter.
+      Where {build.status}, {tests.status} or {lint.status} is \`fail\` or \`not run\`, write \`Not run\` under
+      \`### CDK (if applicable)\`, naming the check that failed, and read no CDK code.
       Under \`### CDK (if applicable)\` first say whether {run.source_dir} holds CDK infrastructure code, and how you
       told. Where it does not, write Not applicable and nothing else under that heading.
       Where it does, write that \`cdk synth\`, \`cdk ls\` and \`cdk diff\` were not run, and why: this workflow has no way

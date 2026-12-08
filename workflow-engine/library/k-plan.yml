@@ -15,6 +15,8 @@
 # `done_when` check fails is blocked, and a blocked stage halts a sequential run,
 # so a run with no testable criterion stops before the task breakdown. The check
 # reads what the stage reported about its own criteria, not the criteria.
+# The check passes on any line of the file that matches, so it holds the stage
+# to the line it wrote, not to writing only that line.
 #
 # Every stage is `k-tpm`. The SOP names an agent for one step only: Step 5
 # delegates its projection to `k-tpm`, which owns the

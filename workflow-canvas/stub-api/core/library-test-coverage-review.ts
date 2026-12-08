@@ -46,8 +46,10 @@ export const TEST_COVERAGE_REVIEW_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # is also its stage's declared output, and the runner blocks a stage whose
 # declared output is unchanged, which is what stops a line an earlier run left
 # behind from carrying a stage: a check in \`intent.accept\` tests the workspace as
-# it is and has no freshness rule of its own. \`grep\` has to be on PATH for those checks to
-# run at all, which is a dependency the format gives no way to declare.
+# it is and has no freshness rule of its own. \`grep\` has to be on PATH for those
+# checks to run at all, which is a dependency the format gives no way to
+# declare. The check passes on any line of the file that matches, so it holds
+# the stage to the line it wrote, not to writing only that line.
 #
 # Three stages name the skill the SOP gives them, and the skill is the authority
 # on what it does. The format has no key for a skill, so the prompt is where a
@@ -194,8 +196,8 @@ stages:
     agent: k-quality-assurance
     prompt: >-
       First read {confirm.status}. Where it is not \`scope: confirmed\`, plan nothing and load no skill: write only
-      the line \`E2E status: not planned (scope not confirmed)\` to {e2e-strategy.plan}, copy it to {run.output_dir}
-      as \`e2e-test-strategy.md\`, and stop. That is the SOP's path for a scope the user did not confirm.
+      the line \`E2E status: not planned (scope not confirmed)\` to {e2e-strategy.plan}, write nothing to
+      {run.output_dir}, and stop. That is the SOP's path for a scope the user did not confirm.
       Otherwise go on. Load the skill \`e2e-test-strategy\` and plan the end-to-end tests for the gaps. That skill is
       the authority on how it prioritises and sequences them; apply it in full and add no rule of your own.
       Give it the paths it needs so that it prompts for nothing it already has: {coverage.analysis} as the gap

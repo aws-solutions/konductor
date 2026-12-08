@@ -52,6 +52,8 @@ export const PRE_CR_CRITIQUE_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # run, so a run with nothing to critique stops at the gather stage and writes no
 # critique document. \`grep\` has to be on PATH for the check to run at all, which
 # is a dependency the format gives no way to declare.
+# The check passes on any line of the file that matches, so it holds the stage
+# to the line it wrote, not to writing only that line.
 #
 # Each stage writes its declared output whatever happens. A declared output
 # that is absent blocks its stage, and a blocked stage halts a sequential run,

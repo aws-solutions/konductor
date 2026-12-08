@@ -49,7 +49,8 @@ export const CODEBASE_ANALYSIS_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # its own it would pass on a line an earlier run left behind; the line being the
 # stage's own declared output is what rules that out. \`grep\` has to be on PATH for
 # the check to run at all, which is a dependency the format gives no way to
-# declare.
+# declare. The check passes on any line of the file that matches, so it
+# holds the stage to the line it wrote, not to writing only that line.
 #
 # Every stage runs on \`k-developer\`. The SOP is its own, it reads repository files
 # and writes one file per section, and it asks for no independent checker, so the

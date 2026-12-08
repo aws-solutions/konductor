@@ -90,7 +90,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     name: 'library/k-pre-cr-critique',
     title: 'Pre-review code critique',
     summary:
-      'Critique local changes across six dimensions and decide each finding, changing no file.',
+      'Critique local changes across six dimensions and decide each finding, changing no file. It decides every finding itself; there is no way to walk them one by one.',
     status: 'ready',
     text: PRE_CR_CRITIQUE_TEXT,
   },
@@ -106,7 +106,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     name: 'library/k-verify',
     title: 'Verification with evidence',
     summary:
-      "Build, test, lint and manually verify a change, and collect the evidence for each into one report. It runs the checkout's own scripts, so use it only on code you trust.",
+      "Build, test, lint and manually verify a change, and collect the evidence for each into one report. It runs the checkout's own scripts, so use it only on code you trust. It runs no CDK command.",
     status: 'ready',
     text: VERIFY_TEXT,
   },

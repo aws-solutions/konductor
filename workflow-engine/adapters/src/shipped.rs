@@ -236,7 +236,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-pre-cr-critique".to_string(),
             title: "Pre-review code critique".to_string(),
             summary:
-                "Critique local changes across six dimensions and decide each finding, changing no file."
+                "Critique local changes across six dimensions and decide each finding, changing no file. It decides every finding itself; there is no way to walk them one by one."
                     .to_string(),
             waits: None,
             text: Some(PRE_CR_CRITIQUE.to_string()),
@@ -254,7 +254,7 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-verify".to_string(),
             title: "Verification with evidence".to_string(),
             summary:
-                "Build, test, lint and manually verify a change, and collect the evidence for each into one report. It runs the checkout's own scripts, so use it only on code you trust."
+                "Build, test, lint and manually verify a change, and collect the evidence for each into one report. It runs the checkout's own scripts, so use it only on code you trust. It runs no CDK command."
                     .to_string(),
             waits: None,
             text: Some(VERIFY.to_string()),

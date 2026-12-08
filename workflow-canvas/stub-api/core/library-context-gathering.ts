@@ -35,6 +35,8 @@ export const CONTEXT_GATHERING_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # gather more; the questions file names what would answer each open question, so
 # the run can be started again with it. \`grep\` has to be on PATH for the check
 # to run at all, which is a dependency the format gives no way to declare.
+# The check passes on any line of the file that matches, so it holds the stage
+# to the line it wrote, not to writing only that line.
 #
 # Step 1 spawns \`k-researcher\` agents for the codebase patterns and for the
 # external library documentation, several at a time, alongside direct searches.
