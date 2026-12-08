@@ -529,8 +529,8 @@ process that holds the workspace lock, a blocked stage is a fake reply that ends
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
 folder, since a scratch project there can see the agent files of the home folder above it. Of the 1287 tests, 1228 pass
-and 59 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that run on the
-real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
+and 59 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why).
+Of the tests that run on the real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
 negative checks (an output that the stage does not declare, and one that is only on the prototype): they pass when
 nothing is blocked, and the others show the server judging the files and the checks. A test that follows a run
 starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
@@ -587,7 +587,8 @@ files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow
 `workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
 
 `scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, except 8 cases that
-need a feature the server does not have: 7 in `functional` and 1 in `editing`, all of the library. The script names each with its reason. It makes a
+need a feature the server does not have: 7 in `functional` and 1 in `editing`, all of the library. The script names
+each with its reason. It makes a
 temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
 first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
 `flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
