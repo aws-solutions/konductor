@@ -493,12 +493,9 @@ launch_background() {
   print_plan "Orchestrator study judging"
   printf -- '---- launched %s ----\n' "$(date -u +%FT%TZ)" >>"$LOG"
   setsid nohup bash "$SELF" --child >>"$LOG" 2>&1 </dev/null &
-  # The child writes the pid file after its own startup; wait for that file, with a cap only as a failure bound.
-  for _ in $(seq 1 120); do
-    [ -s "$PIDFILE" ] && break
-    sleep 0.5
-  done
-  pid=$(cat "$PIDFILE" 2>/dev/null || echo "?")
+  # setsid and nohup exec in place, so $! is the child's own pid. Do not read it back from the pid file:
+  # a child that ends within one poll step has already removed the file, and the report would say "pid ?".
+  pid=$!
   printf '\nStarted in the background (pid %s). It keeps running if you close this terminal.\n' "$pid"
   printf '  Watch:   tail -f %s\n' "$LOG"
   printf '  Status:  bash %s --status\n' "$SELF"
