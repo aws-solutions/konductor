@@ -108,6 +108,21 @@ measured D-427
 D-427 R1 recheck qwen3-coder-next - t6-req-clinic-reminders-v7
 D-427 R2 recheck qwen3-coder-next - t6-req-data-export-v7
 
+# D-256 (owner cap 105, approved 2026-12-08): the non-Claude recheck of the 20 key-only fixes of the STANDARD key audit (task
+# files written by make-version.js, test standard-key-task-files.test.js), seven calls of two or three tasks each. The
+# reviewers are glm-5 and qwen3-coder-next, mate's pick (no model was named; deepseek-3.2 is left out after its judge
+# calibration failed); gpt and deepseek wrote the tasks, Claude edited them, so the families check decides each call.
+# No writer, so FROM is -.
+cap D-256 105
+measured D-256
+D-256 C1 recheck glm-5 - t2-dr-data-erasure-v4 t2-dr-doc-ready-for-review-v2 t2-dr-orders-dynamo-model-v2
+D-256 C2 recheck qwen3-coder-next - t2-dr-plan-start-monday-v2 t2-dr-search-options-v2 t2-gaps-rev3-history-v2
+D-256 C3 recheck glm-5 - t2-pr-catalog-api-v2-v2 t2-pr-ledger-transfer-v2 t2-pr-order-contract-v2
+D-256 C4 recheck qwen3-coder-next - t2-pr-precheck-uncommitted-v2 t2-sec-dr-partner-webhooks-v2 t5-qa-suite-audit-v5
+D-256 C5 recheck glm-5 - t8-inc-memory-leak-v5 t8-nfr-slo-burn-v4 t8-runbook-db-failover-v5
+D-256 C6 recheck qwen3-coder-next - t10-arch-outbox-v4 t2-dr-rate-limits-v4 t2-pr-avatar-upload-v7
+D-256 C7 recheck glm-5 - t2-pr-orders-migration-v4 t12-sdlc-contact-import-v6
+
 # Batch P3 (owner sign-off 2026-12-01, reports/debt-signoff-pack-2026-12-01.md; run by run-debt-p3.sh, cap 575 = 225 + 230 + 120).
 # The writer is qwen3-coder-next: neither the author nor the reviewer family of any of these tasks. One brief per job
 # (prompts/JOB.md). Caps: 23 a write call and 21 a recheck at worst.
