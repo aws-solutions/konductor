@@ -41,7 +41,7 @@ function setup(cfg = {}) {
   return { root, ctx, tasks, outDir, cleanup };
 }
 
-const go = (s, o) => runAll({ tasks: s.tasks, arms: [ARM], prepared: new Map(), prepErrors: new Map(), replicates: 3, parallel: 1, budgetCredits: null, censoredFloor: 1, seed: 1, outDir: s.outDir, ctx: s.ctx, state: { results: [], spent: 0, charged: 0 }, log: () => {}, ...o });
+const go = (s, o) => runAll({ tasks: s.tasks, arms: [ARM], prepared: new Map(), prepErrors: new Map(), replicates: 3, parallel: 1, budgetCredits: null, censoredFloor: 1, seed: 1, outDir: s.outDir, ctx: s.ctx, state: { results: [], spent: 0, charged: 0 }, log: () => {}, worstCredits: 0.001, ...o });
 
 test('every executed run appends one ledger line with its arm, task, replicate and credits', async () => {
   const s = setup({ credits: 0.5 });
@@ -73,7 +73,8 @@ test('a budget stops new runs at 90% and records why', async () => {
     assert.equal(skipped.length, 1, 'two runs reach 1.0 of 1.0, the third never starts');
     assert.equal(results.filter((r) => r.status === 'success').length, 2);
     assert.match(JSON.stringify(skipped[0]), /credit guard|budget/);
-    assert.equal(readLedger(s.outDir).entries.length, 2, 'a skipped run costs nothing and is not a ledger line');
+    assert.equal(readLedger(s.outDir).entries.filter((e) => e.type === 'settle').length, 2, 'a skipped run costs nothing and is not a ledger line');
+    assert.equal(readLedger(s.outDir).entries.filter((e) => e.type === 'reserve').length, 2, 'every settled run was reserved first');
   } finally { s.cleanup(); }
 });
 
@@ -111,7 +112,7 @@ test('a stop at 90% that does not overshoot is not a hard stop, and with no budg
 test('the 90% stop is its own rule: small runs stop at 90% of the budget, where the older headroom rule would let them go on', async () => {
   const s = setup({ credits: 0.04 });
   try {
-    const { results, guard } = await runAll({ tasks: s.tasks, arms: [ARM], prepared: new Map(), prepErrors: new Map(), replicates: 30, parallel: 1, budgetCredits: 1.0, censoredFloor: 1, seed: 1, outDir: s.outDir, ctx: s.ctx, state: { results: [], spent: 0, charged: 0 }, log: () => {} });
+    const { results, guard } = await runAll({ tasks: s.tasks, arms: [ARM], prepared: new Map(), prepErrors: new Map(), replicates: 30, parallel: 1, budgetCredits: 1.0, censoredFloor: 1, seed: 1, outDir: s.outDir, ctx: s.ctx, state: { results: [], spent: 0, charged: 0 }, log: () => {}, worstCredits: 0.001 });
     assert.equal(results.filter((r) => r.status === 'success').length, 23, '22 runs end at 0.88, the 23rd at 0.92, which is past 90%');
     assert.equal(guard, 'stop');
     assert.match(JSON.stringify(results.find((r) => r.status === 'budget_skipped')), /90% of the 1-credit guard/);

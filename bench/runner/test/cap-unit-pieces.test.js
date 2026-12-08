@@ -13,7 +13,7 @@ const { spawnSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
 const { addPieces } = require('../../cap/unitpieces.js');
 const { freezeDraft, cmdUnitAuthor } = require('../../cap/unitauthor.js');
-const { unitManifest, piecesShortOfBriefs } = require('../../cap/units.js');
+const { unitManifest, piecesShortOfBriefs, dropPiece } = require('../../cap/units.js');
 
 const REPO = path.join(__dirname, '..', '..', '..');
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
@@ -116,6 +116,22 @@ test('the real bench.js accepts --add-pieces (its flag is registered)', () => {
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /16 tasks, 14 with a piece/);
   } finally { r.cleanup(); }
+});
+
+test('the pilot unit v4 briefs (D-422): briefs-pieces.json plus t18 only; t18 maps to capability-routing, the only piece that names k-browser', () => {
+  const dir = path.join(REPO, 'bench', 'cap', 'unit-baselines', 'context-k-orchestrator-shared');
+  const v3 = JSON.parse(fs.readFileSync(path.join(dir, 'briefs-pieces.json'), 'utf8')).briefs;
+  const v4 = JSON.parse(fs.readFileSync(path.join(dir, 'briefs-pieces-v4.json'), 'utf8')).briefs;
+  assert.deepEqual(v4.filter((b) => b.id !== 't18'), v3, 'the 16 briefs of v3 are byte for byte the same');
+  assert.equal(v4.length, 17);
+  assert.equal(v4.some((b) => b.id === 't17'), false, 't17 repeats the k-researcher route of t13');
+  const t18 = v4.find((b) => b.id === 't18');
+  assert.equal(t18.piece, 'capability-routing');
+  assert.match(t18.good, /`k-browser`/);
+  const text = unitManifest({ repo: REPO, kind: 'context', name: 'k-orchestrator-shared' }).text;
+  assert.deepEqual(piecesShortOfBriefs(text, v4), []);
+  assert.match(text, /k-browser/, 'the full unit names k-browser');
+  assert.doesNotMatch(dropPiece(text, 'capability-routing'), /k-browser/, 'without the piece no text names k-browser, so t18 cannot pass');
 });
 
 test('the pilot unit: briefs-pieces.json is briefs.json plus piece, and each piece of 500 bytes or more has at least 2 briefs', () => {

@@ -48,7 +48,7 @@ test('a fake run writes runner.log with start, one cell per run, and end', async
     process.env.PATH = `${bin}${path.delimiter}${prev}`;
     process.stderr.write = () => true;
     const out = path.join(root, 'out');
-    await cmdRun({ suite: 'lite', arms: 'vanilla', replicates: '2', 'budget-credits': '5', 'bench-dir': bench, 'repo-root': path.join(__dirname, '..', '..', '..'), out, cache: path.join(root, 'cache'), isolate: 'none', 'allow-unisolated': true, 'auth-db': auth, seed: '1' });
+    await cmdRun({ suite: 'lite', arms: 'vanilla', replicates: '2', 'budget-credits': '500', 'bench-dir': bench, 'repo-root': path.join(__dirname, '..', '..', '..'), out, cache: path.join(root, 'cache'), isolate: 'none', 'allow-unisolated': true, 'auth-db': auth, seed: '1' });
     process.stderr.write = write;
     const code = process.exitCode;
     process.exitCode = undefined;

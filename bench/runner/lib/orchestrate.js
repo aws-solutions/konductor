@@ -8,7 +8,7 @@ const { harnessFor } = require('./harness/index.js');
 const { executeRun } = require('./run-one.js');
 const { skippedResult, errorResult } = require('./result.js');
 const { layoutProblem } = require('./arm-source.js');
-const { openLedger } = require('./credit-ledger.js');
+const { openLedger, UNKNOWN_FLOOR } = require('./credit-ledger.js');
 const { describeChange, judgeBatch, GATE_FILE } = require('./isolation-gates.js');
 const { DEFAULT_MAX_AUTH_FAILURES } = require('./auth-failure.js');
 const { DEFAULT_CHECK_EVERY_MS } = require('./login-check.js');
@@ -387,7 +387,7 @@ function logCellDone({ r, arm, task, replicate, unit, charge, ledger, log }) {
   log.event?.(r.status === 'success' ? 'info' : 'warn', 'cell', { arm: arm.id, task: task.id, replicate, status: r.status, spent, unit, censored: Boolean(censored), charged: charge });
 }
 
-async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel, budgetCredits, censoredFloor, seed, outDir, ctx, state, log, costOf = CREDITS, unit = 'credits', creditLedger = null, gateStrict = false, replicateOffset = 0, resume = null, maxAuthFailures = DEFAULT_MAX_AUTH_FAILURES, loginCheck = null, loginCheckEveryMs = DEFAULT_CHECK_EVERY_MS, throttleRetry = DEFAULT_THROTTLE_RETRY, pairOrder = 'konductor-first', fillBudget = null }) {
+async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel, budgetCredits, censoredFloor, seed, outDir, ctx, state, log, costOf = CREDITS, unit = 'credits', creditLedger = null, gateStrict = false, replicateOffset = 0, resume = null, maxAuthFailures = DEFAULT_MAX_AUTH_FAILURES, loginCheck = null, loginCheckEveryMs = DEFAULT_CHECK_EVERY_MS, throttleRetry = DEFAULT_THROTTLE_RETRY, pairOrder = 'konductor-first', fillBudget = null, worstCredits = UNKNOWN_FLOOR }) {
   const ledger = makeLedger({ budgetCredits, floor: censoredFloor, runsPerReplicate: tasks.length * arms.length, costOf });
   // The study ledger only tracks unless a budget was given; then it also stops new launches at 90% of that budget.
   const study = creditLedger ?? openLedger({ dir: outDir, budget: budgetCredits });
@@ -402,6 +402,18 @@ async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel,
   const plan = batchPlan({ tasks, arms, replicates, seed, replicateOffset, pairOrder, resume, outDir, log });
   const batchWindow = ctx.installsGate ? ctx.installsGate.begin() : null;
   const batchFrom = new Date().toISOString();
+
+  // D-369: a run holds its worst case in the ledger before it starts (`worstCredits`, 15 unless the caller passes a
+  // measured one) and settles it after. Returns the hold id, null when that worst case would pass the guard (guardReason says so), or
+  // undefined when there is nothing to hold (a USD run, or a ledger without reservations).
+  const reserveRun = () => {
+    if (unit === 'usd' || !study.reserve || study.budget === null) return undefined;
+    const worst = worstCredits;
+    const id = study.reserve({ worst });
+    if (id === null) guardReason = `credit guard: one more run could cost ${worst} credits, which would pass the guard (spent and held ${(study.totals().session + study.totals().held).toFixed(2)})`;
+    return id;
+  };
+  const book = (hold, entry) => (hold ? study.settle(hold, entry) : study.record(entry));
 
   const worker = async (item, refill = false) => {
     const { task, arm, replicate } = item;
@@ -430,16 +442,20 @@ async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel,
           active--;
         }
       };
+      let hold = reserveRun();
+      if (hold === null) return onSkip(item);
       r = await runIt();
+      let nextHold;
       // A run the model service refused (a throttle) never reached the task: wait and run it again, up to
       // throttleRetry.max times, while the budget and the guards still allow a launch. Each refused attempt is charged
       // and kept beside the cell as <replicate>.throttled-N (its result in attempt-result.json, so no report reads it).
       // Plant cells are left to the plant runner's own resume.
       const refused = [];
-      while (!arm.plant && r.status !== 'success' && (r.flags || []).includes('throttled') && refused.length < throttleRetry.max && !shouldSkip(item)) {
+      while (!arm.plant && r.status !== 'success' && (r.flags || []).includes('throttled') && refused.length < throttleRetry.max && !shouldSkip(item) && (nextHold = reserveRun()) !== null) {
         const charged = ledger.add(r);
         const seen = costOf(r);
-        study.record({ kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged, censored: seen.censored, throttled: true });
+        book(hold, { kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged, censored: seen.censored, throttled: true });
+        hold = nextHold;
         const aside = `${dir}.throttled-${refused.length + 1}`;
         fs.renameSync(dir, aside);
         fs.rmSync(path.join(aside, 'result.json'), { force: true });
@@ -455,7 +471,7 @@ async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel,
       const charge = ledger.add(r);
       if (unit === 'usd') r.costUsdCharged = charge; else r.creditsCharged = charge;
       const seen = costOf(r);
-      study.record({ kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged: charge, censored: seen.censored, ...(seen.censored && Number.isFinite(r.creditMeasured) ? { measured: r.creditMeasured } : {}), ...(r.authFailure ? { infra: 'auth' } : r.launchFailure ? { infra: 'launch' } : {}) });
+      book(hold, { kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged: charge, censored: seen.censored, ...(seen.censored && Number.isFinite(r.creditMeasured) ? { measured: r.creditMeasured } : {}), ...(r.authFailure ? { infra: 'auth' } : r.launchFailure ? { infra: 'launch' } : {}) });
       log(study.line());
       writeResult(outDir, arm, task, replicate, r);
       Object.assign(state, { spent: ledger.observed, charged: ledger.charged });

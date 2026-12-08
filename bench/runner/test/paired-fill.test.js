@@ -80,7 +80,7 @@ function setup(cfg) {
   const prevPath = process.env.PATH;
   process.env.PATH = `${bin}${path.delimiter}${prevPath}`;
   const ARM = { id: 'vanilla', label: 'vanilla', ref: null, commitSha: null, harness: 'none', agent: null, vanilla: true };
-  const go = (o) => runAll({ tasks: [...loadTasks(bench).values()], arms: [ARM], prepared: new Map(), prepErrors: new Map(), replicates: 3, parallel: 1, censoredFloor: 1, seed: 1, outDir, ctx, state: { results: [], spent: 0, charged: 0 }, log: () => {}, ...o });
+  const go = (o) => runAll({ tasks: [...loadTasks(bench).values()], arms: [ARM], prepared: new Map(), prepErrors: new Map(), replicates: 3, parallel: 1, censoredFloor: 1, seed: 1, outDir, ctx, state: { results: [], spent: 0, charged: 0 }, log: () => {}, worstCredits: 0.001, ...o });
   return { outDir, go, cleanup: () => { process.env.PATH = prevPath; fs.rmSync(root, { recursive: true, force: true }); } };
 }
 
@@ -90,7 +90,7 @@ test('--fill-skipped runs the budget_skipped cell again before the command ends,
     const { results, fill } = await s.go({ budgetCredits: 1.0, fillBudget: 2.0 });
     assert.equal(results.filter((r) => r.status === 'success').length, 3);
     assert.deepEqual(fill, { budget: 2, tried: 1, filled: 1, left: 0 });
-    assert.equal(readLedger(s.outDir).entries.length, 3);
+    assert.equal(readLedger(s.outDir).entries.filter((e) => e.type === 'settle').length, 3);
     const aside = fs.readdirSync(path.join(s.outDir, 'vanilla', 't1')).filter((d) => /\.resumed-1$/.test(d));
     assert.equal(aside.length, 1, 'the skipped cell kept as <rep>.resumed-1');
   } finally { s.cleanup(); }
