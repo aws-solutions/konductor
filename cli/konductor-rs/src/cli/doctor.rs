@@ -4518,12 +4518,12 @@ mod tests {
             );
             manifest::upsert_strategy(dest, manifest).unwrap();
             let canonical = index::canonicalize_target_dir(dest).unwrap();
-            index::write_index(IndexEntry {
-                target_dir: canonical,
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-01T00:00:00Z".to_string(),
-                status: IndexEntryStatus::Complete,
-            })
+            index::write_index(IndexEntry::new(
+                canonical,
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                IndexEntryStatus::Complete,
+            ))
             .unwrap();
         }
 
@@ -5067,12 +5067,12 @@ mod tests {
         let canonical = index::canonicalize_target_dir(&destination).unwrap();
         index::write_index_at_home(
             Some(&home),
-            IndexEntry {
-                target_dir: canonical,
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-01T00:00:00Z".to_string(),
-                status: IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                canonical,
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                IndexEntryStatus::Complete,
+            ),
         )
         .unwrap();
 
@@ -5105,12 +5105,12 @@ mod tests {
         let canonical = index::canonicalize_target_dir(&destination).unwrap();
         index::write_index_at_home(
             Some(&home),
-            IndexEntry {
-                target_dir: canonical,
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-01T00:00:00Z".to_string(),
-                status: IndexEntryStatus::InProgress,
-            },
+            IndexEntry::new(
+                canonical,
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                IndexEntryStatus::InProgress,
+            ),
         )
         .unwrap();
 
@@ -5142,12 +5142,12 @@ mod tests {
         let canonical = index::canonicalize_target_dir(&destination).unwrap();
         index::write_index_at_home(
             Some(&home),
-            IndexEntry {
-                target_dir: canonical,
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-01T00:00:00Z".to_string(),
-                status: IndexEntryStatus::Complete,
-            },
+            IndexEntry::new(
+                canonical,
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                IndexEntryStatus::Complete,
+            ),
         )
         .unwrap();
 
@@ -5198,12 +5198,12 @@ mod tests {
         let canonical = index::canonicalize_target_dir(&destination).unwrap();
         index::write_index_at_home(
             Some(&home),
-            IndexEntry {
-                target_dir: canonical,
-                strategies: vec!["kiro-cli-v2".to_string()],
-                installed_at: "2026-01-01T00:00:00Z".to_string(),
-                status: IndexEntryStatus::InProgress,
-            },
+            IndexEntry::new(
+                canonical,
+                vec!["kiro-cli-v2".to_string()],
+                "2026-01-01T00:00:00Z".to_string(),
+                IndexEntryStatus::InProgress,
+            ),
         )
         .unwrap();
 
@@ -5241,12 +5241,12 @@ mod tests {
         );
         manifest::upsert_strategy(&destination, manifest).unwrap();
         let canonical = index::canonicalize_target_dir(&destination).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         // Manifest::InProgress also makes `check_manifest` itself
@@ -5801,12 +5801,12 @@ mod tests {
         );
         manifest::upsert_strategy(&destination, manifest).unwrap();
         let canonical = index::canonicalize_target_dir(&destination).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_doctor_with(
@@ -5850,12 +5850,12 @@ mod tests {
         );
         manifest::upsert_strategy(&healthy_dest, healthy_manifest).unwrap();
         let healthy_canonical = index::canonicalize_target_dir(&healthy_dest).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: healthy_canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            healthy_canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let broken_manifest = StrategyManifest::new(
@@ -5868,12 +5868,12 @@ mod tests {
         );
         manifest::upsert_strategy(&broken_dest, broken_manifest).unwrap();
         let broken_canonical = index::canonicalize_target_dir(&broken_dest).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: broken_canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::InProgress,
-        })
+        index::write_index(IndexEntry::new(
+            broken_canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::InProgress,
+        ))
         .unwrap();
 
         let index = index::read_index().unwrap().unwrap();
@@ -5926,12 +5926,12 @@ mod tests {
         );
         manifest::upsert_strategy(&destination, manifest).unwrap();
         let canonical = index::canonicalize_target_dir(&destination).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical.clone(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical.clone(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let index = index::read_index().unwrap().unwrap();
@@ -6005,12 +6005,12 @@ mod tests {
         );
         manifest::upsert_strategy(&destination, manifest).unwrap();
         let canonical = index::canonicalize_target_dir(&destination).unwrap();
-        index::write_index(IndexEntry {
-            target_dir: canonical,
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-01T00:00:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        })
+        index::write_index(IndexEntry::new(
+            canonical,
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-01T00:00:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        ))
         .unwrap();
 
         let code = dispatch_doctor_with(

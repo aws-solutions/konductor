@@ -183,6 +183,20 @@ pub fn acquire_named(dir: &Path, file_name: &str) -> Result<ConfigLockGuard, Con
     acquire_named_with(dir, file_name, DEFAULT_TIMEOUT, path_names_open_file)
 }
 
+/// `acquire_named` that gives up after `timeout` instead of the default. The
+/// install index lock uses it so a test can hold the lock and see the failure
+/// without waiting out the default.
+pub(crate) fn acquire_named_within(
+    dir: &Path,
+    file_name: &str,
+    timeout: Duration,
+) -> Result<ConfigLockGuard, ConfigLockError> {
+    acquire_named_with(dir, file_name, timeout, path_names_open_file)
+}
+
+/// How long `acquire_named` waits before it gives up.
+pub(crate) const LOCK_WAIT: Duration = DEFAULT_TIMEOUT;
+
 /// `acquire_named` with the timeout and the path-identity check passed in,
 /// so tests can drive the reopen path without racing real unlinks.
 fn acquire_named_with(

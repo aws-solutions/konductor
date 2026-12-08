@@ -24,13 +24,22 @@
 // deterministic-serialization approach (sorted before writing). Sorted
 // by `target_dir` (manifest.rs sorts `files` by `path` for the same
 // byte-determinism reason).
+//
+// ── Lock and cleaning ─────────────────────────────────────────────────────
+// Every change goes through `modify_entry_at_home`, which holds
+// `~/.konductor/.index.lock` for the whole read, change and write. Reads take
+// no lock. On read the file records of every entry are cleaned
+// (`sanitize_files`) and the file is read up to `MAX_INDEX_BYTES` only.
 
+use std::collections::HashSet;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use crate::cli::atomic_write::write_atomic;
 use crate::cli::config::KONDUCTOR_DIR_NAME;
+use crate::cli::config_lock;
 
 use super::manifest::legacy_strategy_name_to_current;
 
@@ -81,6 +90,101 @@ pub struct IndexEntry {
     pub installed_at: String,
     #[serde(default)]
     pub status: IndexEntryStatus,
+    /// The hash of each file an install or update wrote, per strategy.
+    /// Absent in an index written before this field existed, which reads
+    /// as empty. Checked on read: see `sanitize_files`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<FileRecord>,
+}
+
+/// The most records one entry may carry. An entry over it carries none.
+pub(crate) const MAX_FILE_RECORDS: usize = 2048;
+
+/// The longest `FileRecord.path`, in bytes.
+pub(crate) const MAX_RECORD_PATH_BYTES: usize = 1024;
+
+/// The largest index file that is read, in bytes. A larger one is an error.
+pub(crate) const MAX_INDEX_BYTES: u64 = 16 * 1024 * 1024;
+
+/// File name of the lock that guards the read, change and write of the index.
+const INDEX_LOCK_NAME: &str = ".index.lock";
+
+/// One installed file: the strategy that wrote it, its path relative to the
+/// entry's `target_dir` (with `/`), and the SHA-256 of its bytes as 64
+/// lowercase hex characters.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct FileRecord {
+    pub strategy: String,
+    pub path: String,
+    pub sha256: String,
+}
+
+impl IndexEntry {
+    /// An entry with no file records.
+    pub fn new(
+        target_dir: String,
+        strategies: Vec<String>,
+        installed_at: String,
+        status: IndexEntryStatus,
+    ) -> Self {
+        IndexEntry {
+            target_dir,
+            strategies,
+            installed_at,
+            status,
+            files: Vec::new(),
+        }
+    }
+
+    /// Replaces the file records with `files`, after `sanitize_files`. Only the
+    /// tests call it until a later change writes records.
+    #[cfg(test)]
+    pub fn with_files(mut self, files: Vec<FileRecord>) -> Self {
+        self.files = sanitize_files(files, &self.strategies);
+        self
+    }
+}
+
+fn is_lower_hex_sha256(text: &str) -> bool {
+    text.len() == 64
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn is_valid_record(record: &FileRecord, strategies: &HashSet<&str>) -> bool {
+    let path = record.path.as_str();
+    is_lower_hex_sha256(&record.sha256)
+        && !path.is_empty()
+        && path.len() <= MAX_RECORD_PATH_BYTES
+        && !path.starts_with('/')
+        && !path.contains('\0')
+        && !path.split(['/', '\\']).any(|part| part == "..")
+        && !record.strategy.is_empty()
+        && strategies.contains(record.strategy.as_str())
+}
+
+/// Keeps the records that are well formed and name a strategy of the entry,
+/// sorted and without duplicates. A list of more than `MAX_FILE_RECORDS`
+/// records is not one a run wrote: it is counted before anything else is done
+/// with it, and it leaves none. A path that one strategy records with two
+/// different hashes is ambiguous, so neither of its records is kept. The same
+/// path under two strategies is two files of two writers, and both are kept.
+fn sanitize_files(files: Vec<FileRecord>, strategies: &[String]) -> Vec<FileRecord> {
+    if files.len() > MAX_FILE_RECORDS {
+        return Vec::new();
+    }
+    let known: HashSet<&str> = strategies.iter().map(String::as_str).collect();
+    let mut kept: Vec<FileRecord> = files
+        .into_iter()
+        .filter(|record| is_valid_record(record, &known))
+        .collect();
+    kept.sort();
+    kept.dedup();
+    kept.chunk_by(|a, b| a.strategy == b.strategy && a.path == b.path)
+        .filter(|same_path| same_path.len() == 1)
+        .map(|same_path| same_path[0].clone())
+        .collect()
 }
 
 /// Exactly `INDEX_SCHEMA_VERSION`'s predecessor shape (v1): `strategy:
@@ -133,11 +237,13 @@ impl From<LegacyIndexV1> for Index {
             installs: legacy
                 .installs
                 .into_iter()
-                .map(|entry| IndexEntry {
-                    target_dir: entry.target_dir,
-                    strategies: vec![legacy_strategy_name_to_current(&entry.strategy)],
-                    installed_at: entry.installed_at,
-                    status: entry.status,
+                .map(|entry| {
+                    IndexEntry::new(
+                        entry.target_dir,
+                        vec![legacy_strategy_name_to_current(&entry.strategy)],
+                        entry.installed_at,
+                        entry.status,
+                    )
                 })
                 .collect(),
         }
@@ -202,6 +308,16 @@ pub enum IndexError {
     /// resolved, the same classification `write_index_at_home` already
     /// applies to the identical condition on the write side.
     UnresolvableHome,
+    /// The index lock could not be taken: another process held it for the
+    /// whole wait, or its file could not be opened. Like every variant but
+    /// `UnsupportedSchemaVersion` it maps to `EXIT_USAGE_ERROR` (64) where
+    /// the error is returned (the write-ahead of `install` and `update`, and
+    /// `uninstall`). A finalize or skip write that cannot take the lock does
+    /// not fail the run: it leaves the entry unfinished and reports it.
+    LockFailed { path: PathBuf, message: String },
+    /// The index file is larger than `MAX_INDEX_BYTES`: a usage error (64),
+    /// and nothing was read.
+    TooLarge { path: PathBuf, limit: u64 },
 }
 
 impl std::fmt::Display for IndexError {
@@ -239,6 +355,12 @@ impl std::fmt::Display for IndexError {
             }
             IndexError::UnresolvableHome => {
                 write!(f, "could not resolve $HOME to locate the install index")
+            }
+            IndexError::LockFailed { path, message } => {
+                write!(f, "could not lock {}: {message}", path.display())
+            }
+            IndexError::TooLarge { path, limit } => {
+                write!(f, "{} is larger than {limit} bytes", path.display())
             }
         }
     }
@@ -361,12 +483,25 @@ pub(crate) fn read_index_at_home(home_dir: Option<&Path>) -> Result<Option<Index
     if !path.is_file() {
         return Ok(None);
     }
-    let contents = std::fs::read_to_string(&path).map_err(|source| IndexError::ReadFailed {
-        path: path.clone(),
-        source,
-    })?;
+    // At most `MAX_INDEX_BYTES` are read, so a file that has grown without
+    // bound costs a read of that size and no more.
+    // Bytes, not text: a cut inside a multi-byte character must still read as
+    // too large, and bytes that are not UTF-8 are a malformed index.
+    let mut contents = Vec::new();
+    std::fs::File::open(&path)
+        .and_then(|file| file.take(MAX_INDEX_BYTES + 1).read_to_end(&mut contents))
+        .map_err(|source| IndexError::ReadFailed {
+            path: path.clone(),
+            source,
+        })?;
+    if contents.len() as u64 > MAX_INDEX_BYTES {
+        return Err(IndexError::TooLarge {
+            path,
+            limit: MAX_INDEX_BYTES,
+        });
+    }
     let raw: serde_json::Value =
-        serde_json::from_str(&contents).map_err(|source| IndexError::Malformed {
+        serde_json::from_slice(&contents).map_err(|source| IndexError::Malformed {
             path: path.clone(),
             source,
         })?;
@@ -390,7 +525,7 @@ pub(crate) fn read_index_at_home(home_dir: Option<&Path>) -> Result<Option<Index
         .and_then(serde_json::Value::as_i64);
     if found_version == Some(1) {
         let legacy: LegacyIndexV1 =
-            serde_json::from_str(&contents).map_err(|source| IndexError::Malformed {
+            serde_json::from_slice(&contents).map_err(|source| IndexError::Malformed {
                 path: path.clone(),
                 source,
             })?;
@@ -408,10 +543,14 @@ pub(crate) fn read_index_at_home(home_dir: Option<&Path>) -> Result<Option<Index
         // deserialize so the missing/malformed field is reported the
         // same way as any other shape error.
     }
-    let index: Index = serde_json::from_str(&contents).map_err(|source| IndexError::Malformed {
-        path: path.clone(),
-        source,
-    })?;
+    let mut index: Index =
+        serde_json::from_slice(&contents).map_err(|source| IndexError::Malformed {
+            path: path.clone(),
+            source,
+        })?;
+    for entry in &mut index.installs {
+        entry.files = sanitize_files(std::mem::take(&mut entry.files), &entry.strategies);
+    }
     // Post-deserialize catch-all: `index.schema_version` is a real
     // `u64`, so this comparison is correct for every value the pre-check
     // above could not represent as `i64` -- in particular a legal `u64`
@@ -460,6 +599,51 @@ pub(crate) fn write_index_at_home(
     home_dir: Option<&Path>,
     entry: IndexEntry,
 ) -> Result<PathBuf, IndexError> {
+    let target_dir = entry.target_dir.clone();
+    modify_entry_at_home(home_dir, &target_dir, |_| Some(entry))
+}
+
+/// Reads the index, hands the entry for `target_dir` (or `None`) to `f`, and
+/// writes the result back: `Some(entry)` replaces or adds the entry
+/// (`entry.target_dir` must be `target_dir`), `None` removes the first entry
+/// of that target. The whole
+/// read, change and write runs under the index lock, so two processes that
+/// change different entries cannot lose each other's change. The lock is a
+/// leaf: `f` must not take any other lock, and callers that hold the install
+/// lock take it first. Reads of the index take no lock, because the write is
+/// a rename.
+pub(crate) fn modify_entry_at_home(
+    home_dir: Option<&Path>,
+    target_dir: &str,
+    f: impl FnOnce(Option<IndexEntry>) -> Option<IndexEntry>,
+) -> Result<PathBuf, IndexError> {
+    modify_entries(
+        home_dir,
+        target_dir,
+        config_lock::LOCK_WAIT,
+        Removal::First,
+        f,
+    )
+}
+
+/// How many entries of the target `modify_entries` removes when `f` gives
+/// `None`. Update and uninstall refuse an index with two entries for one
+/// target, so the difference is only seen in a hand-edited file.
+#[derive(Clone, Copy)]
+enum Removal {
+    First,
+    All,
+}
+
+/// `modify_entry_at_home` with the time to wait for the lock and the kind of
+/// removal passed in.
+fn modify_entries(
+    home_dir: Option<&Path>,
+    target_dir: &str,
+    lock_wait: std::time::Duration,
+    removal: Removal,
+    f: impl FnOnce(Option<IndexEntry>) -> Option<IndexEntry>,
+) -> Result<PathBuf, IndexError> {
     let path = index_path(home_dir).ok_or_else(|| IndexError::WriteFailed {
         path: PathBuf::from("$HOME/.konductor/installs"),
         source: std::io::Error::new(
@@ -472,15 +656,45 @@ pub(crate) fn write_index_at_home(
         path: parent.to_path_buf(),
         source,
     })?;
+    let _lock =
+        config_lock::acquire_named_within(parent, INDEX_LOCK_NAME, lock_wait).map_err(|err| {
+            IndexError::LockFailed {
+                path: parent.join(INDEX_LOCK_NAME),
+                message: err.to_string(),
+            }
+        })?;
 
     let mut index = read_index_at_home(home_dir)?.unwrap_or_else(|| Index::new(Vec::new()));
-    match index
+    let position = index
         .installs
-        .iter_mut()
-        .find(|existing| existing.target_dir == entry.target_dir)
-    {
-        Some(existing) => *existing = entry,
-        None => index.installs.push(entry),
+        .iter()
+        .position(|existing| existing.target_dir == target_dir);
+    let current = position.map(|at| index.installs[at].clone());
+    match f(current) {
+        Some(entry) => {
+            if entry.target_dir != target_dir {
+                return Err(IndexError::WriteFailed {
+                    path,
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        "the entry names another target than the one being changed",
+                    ),
+                });
+            }
+            match position {
+                Some(at) => index.installs[at] = entry,
+                None => index.installs.push(entry),
+            }
+        }
+        None => match (removal, position) {
+            (Removal::All, _) => index
+                .installs
+                .retain(|existing| existing.target_dir != target_dir),
+            (Removal::First, Some(at)) => {
+                index.installs.remove(at);
+            }
+            (Removal::First, None) => {}
+        },
     }
 
     let bytes = serialize(&index).expect("Index must always serialize");
@@ -561,30 +775,13 @@ fn remove_index_entry_at_home(
     home_dir: Option<&Path>,
     target_dir: &str,
 ) -> Result<PathBuf, IndexError> {
-    let path = index_path(home_dir).ok_or_else(|| IndexError::WriteFailed {
-        path: PathBuf::from("$HOME/.konductor/installs"),
-        source: std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "could not resolve $HOME to locate the install index",
-        ),
-    })?;
-    let parent = path.parent().expect("index path always has a parent");
-    std::fs::create_dir_all(parent).map_err(|source| IndexError::CreateDirFailed {
-        path: parent.to_path_buf(),
-        source,
-    })?;
-
-    let mut index = read_index_at_home(home_dir)?.unwrap_or_else(|| Index::new(Vec::new()));
-    index
-        .installs
-        .retain(|entry| entry.target_dir != target_dir);
-
-    let bytes = serialize(&index).expect("Index must always serialize");
-    write_atomic(&path, &bytes).map_err(|source| IndexError::WriteFailed {
-        path: path.clone(),
-        source,
-    })?;
-    Ok(path)
+    modify_entries(
+        home_dir,
+        target_dir,
+        config_lock::LOCK_WAIT,
+        Removal::All,
+        |_| None,
+    )
 }
 
 /// Same as `remove_strategy_from_index`, but with the home directory
@@ -595,39 +792,16 @@ fn remove_strategy_from_index_at_home(
     target_dir: &str,
     strategy_name: &str,
 ) -> Result<PathBuf, IndexError> {
-    let path = index_path(home_dir).ok_or_else(|| IndexError::WriteFailed {
-        path: PathBuf::from("$HOME/.konductor/installs"),
-        source: std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "could not resolve $HOME to locate the install index",
-        ),
-    })?;
-    let parent = path.parent().expect("index path always has a parent");
-    std::fs::create_dir_all(parent).map_err(|source| IndexError::CreateDirFailed {
-        path: parent.to_path_buf(),
-        source,
-    })?;
-
-    let mut index = read_index_at_home(home_dir)?.unwrap_or_else(|| Index::new(Vec::new()));
-    if let Some(entry) = index
-        .installs
-        .iter_mut()
-        .find(|entry| entry.target_dir == target_dir)
-    {
+    modify_entry_at_home(home_dir, target_dir, |current| {
+        let mut entry = current?;
         entry.strategies.retain(|s| s != strategy_name);
-    }
-    // Mirrors `remove_index_entry`'s own "zero strategies is meaningless"
-    // invariant -- see this function's own doc comment.
-    index
-        .installs
-        .retain(|entry| entry.target_dir != target_dir || !entry.strategies.is_empty());
-
-    let bytes = serialize(&index).expect("Index must always serialize");
-    write_atomic(&path, &bytes).map_err(|source| IndexError::WriteFailed {
-        path: path.clone(),
-        source,
-    })?;
-    Ok(path)
+        entry
+            .files
+            .retain(|record| record.strategy != strategy_name);
+        // Mirrors `remove_index_entry`'s own "zero strategies is meaningless"
+        // invariant -- see this function's own doc comment.
+        (!entry.strategies.is_empty()).then_some(entry)
+    })
 }
 
 #[cfg(test)]
@@ -650,12 +824,12 @@ mod tests {
     }
 
     fn sample_entry(target_dir: &str) -> IndexEntry {
-        IndexEntry {
-            target_dir: target_dir.to_string(),
-            strategies: vec!["kiro-cli-v2".to_string()],
-            installed_at: "2026-01-15T09:30:00Z".to_string(),
-            status: IndexEntryStatus::Complete,
-        }
+        IndexEntry::new(
+            target_dir.to_string(),
+            vec!["kiro-cli-v2".to_string()],
+            "2026-01-15T09:30:00Z".to_string(),
+            IndexEntryStatus::Complete,
+        )
     }
 
     #[test]
@@ -1193,5 +1367,532 @@ mod tests {
         let mut duplicated = duplicate_target_dirs(&installs);
         duplicated.sort();
         assert_eq!(duplicated, vec!["/a".to_string(), "/b".to_string()]);
+    }
+
+    // ── file records ────────────────────────────────────────────────────
+
+    fn hash_of(digit: char) -> String {
+        digit.to_string().repeat(64)
+    }
+
+    fn record(strategy: &str, path: &str, digit: char) -> FileRecord {
+        FileRecord {
+            strategy: strategy.to_string(),
+            path: path.to_string(),
+            sha256: hash_of(digit),
+        }
+    }
+
+    /// Writes an index file by hand: one entry for `claude` carrying `files`
+    /// as raw JSON, so a record that the writer would refuse can be read.
+    fn write_raw_index(home: &Path, strategies_json: &str, files_json: &str) {
+        let path = index_path(Some(home)).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let text = format!(
+            concat!(
+                r#"{{"schema_version":2,"installs":[{{"target_dir":"/work/p","#,
+                r#""strategies":{},"installed_at":"t","status":"complete","files":{}}}]}}"#
+            ),
+            strategies_json, files_json
+        );
+        fs::write(path, text).unwrap();
+    }
+
+    fn files_read_back(home: &Path) -> Vec<FileRecord> {
+        read_index_at_home(Some(home))
+            .unwrap()
+            .unwrap()
+            .installs
+            .remove(0)
+            .files
+    }
+
+    #[test]
+    fn files_round_trip_and_an_index_without_them_reads_empty() {
+        let home = scratch_dir("files-round-trip");
+        let files = vec![
+            record("claude", ".claude/agents/a.md", 'a'),
+            record("claude", ".claude/agents/b.md", 'b'),
+        ];
+        let entry = sample_entry("/work/p");
+        let entry = IndexEntry {
+            strategies: vec!["claude".to_string()],
+            ..entry
+        }
+        .with_files(files.clone());
+        write_index_at_home(Some(&home), entry.clone()).unwrap();
+        let loaded = read_index_at_home(Some(&home)).unwrap().unwrap();
+        assert_eq!(loaded.installs, vec![entry]);
+        assert_eq!(loaded.installs[0].files, files);
+
+        // A v2 index written before the field existed.
+        let path = index_path(Some(&home)).unwrap();
+        fs::write(
+            &path,
+            concat!(
+                r#"{"schema_version":2,"installs":[{"target_dir":"/work/p","#,
+                r#""strategies":["claude"],"installed_at":"t","status":"complete"}]}"#
+            ),
+        )
+        .unwrap();
+        assert_eq!(files_read_back(&home), Vec::<FileRecord>::new());
+
+        // A v1 index.
+        fs::write(
+            &path,
+            concat!(
+                r#"{"schema_version":1,"installs":[{"target_dir":"/work/p","#,
+                r#""strategy":"claude","installed_at":"t","status":"complete"}]}"#
+            ),
+        )
+        .unwrap();
+        assert_eq!(files_read_back(&home), Vec::<FileRecord>::new());
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn an_entry_without_files_serializes_no_files_key() {
+        let bytes = serialize(&Index::new(vec![sample_entry("/work/p")])).unwrap();
+        let text = String::from_utf8(bytes).unwrap();
+        assert!(!text.contains("files"), "{text}");
+        let with = sample_entry("/work/p");
+        let with = IndexEntry {
+            strategies: vec!["claude".to_string()],
+            ..with
+        }
+        .with_files(vec![record("claude", "a.md", 'a')]);
+        let text = String::from_utf8(serialize(&Index::new(vec![with])).unwrap()).unwrap();
+        assert!(text.contains("\"files\""), "{text}");
+    }
+
+    #[test]
+    fn invalid_file_records_are_dropped_on_read() {
+        let home = scratch_dir("invalid-records");
+        let good = hash_of('a');
+        let long_path = "p".repeat(MAX_RECORD_PATH_BYTES + 1);
+        let at_limit = "p".repeat(MAX_RECORD_PATH_BYTES);
+        // (case name, the bad record as JSON)
+        let bad: Vec<(&str, String)> = vec![
+            (
+                "non-hex character",
+                format!(
+                    r#"{{"strategy":"claude","path":"x.md","sha256":"{}g"}}"#,
+                    &good[..63]
+                ),
+            ),
+            (
+                "upper case hex",
+                format!(
+                    r#"{{"strategy":"claude","path":"x.md","sha256":"{}A"}}"#,
+                    &good[..63]
+                ),
+            ),
+            (
+                "short hash",
+                format!(
+                    r#"{{"strategy":"claude","path":"x.md","sha256":"{}"}}"#,
+                    &good[..63]
+                ),
+            ),
+            (
+                "long hash",
+                format!(r#"{{"strategy":"claude","path":"x.md","sha256":"{good}a"}}"#),
+            ),
+            (
+                "parent part",
+                format!(r#"{{"strategy":"claude","path":"a/../b.md","sha256":"{good}"}}"#),
+            ),
+            (
+                "parent part after a backslash",
+                format!(r#"{{"strategy":"claude","path":"..\\x.md","sha256":"{good}"}}"#),
+            ),
+            (
+                "absolute path",
+                format!(r#"{{"strategy":"claude","path":"/etc/x.md","sha256":"{good}"}}"#),
+            ),
+            (
+                "empty path",
+                format!(r#"{{"strategy":"claude","path":"","sha256":"{good}"}}"#),
+            ),
+            (
+                "NUL in path",
+                format!(r#"{{"strategy":"claude","path":"a\u0000b.md","sha256":"{good}"}}"#),
+            ),
+            (
+                "path over the limit",
+                format!(r#"{{"strategy":"claude","path":"{long_path}","sha256":"{good}"}}"#),
+            ),
+            (
+                "strategy not in the entry",
+                format!(r#"{{"strategy":"kiro-cli-v2","path":"x.md","sha256":"{good}"}}"#),
+            ),
+            (
+                "empty strategy",
+                format!(r#"{{"strategy":"","path":"x.md","sha256":"{good}"}}"#),
+            ),
+            (
+                "one path under two hashes",
+                format!(
+                    concat!(
+                        r#"{{"strategy":"claude","path":"x.md","sha256":"{}"}},"#,
+                        r#"{{"strategy":"claude","path":"x.md","sha256":"{}"}}"#
+                    ),
+                    good,
+                    hash_of('b')
+                ),
+            ),
+        ];
+        // Kept: a path of exactly the limit, a name with `..` inside a part.
+        let kept = [
+            format!(r#"{{"strategy":"claude","path":"ok.md","sha256":"{good}"}}"#),
+            format!(r#"{{"strategy":"claude","path":"{at_limit}","sha256":"{good}"}}"#),
+            format!(r#"{{"strategy":"claude","path":"a..b/c.md","sha256":"{good}"}}"#),
+        ];
+        for (case, bad_record) in &bad {
+            let files = format!("[{},{}]", kept.join(","), bad_record);
+            // The empty name is among the strategies, so only the rule
+            // against an empty strategy can drop that case.
+            write_raw_index(&home, r#"["claude",""]"#, &files);
+            let read = files_read_back(&home);
+            assert_eq!(read.len(), kept.len(), "case `{case}` left {read:?}");
+        }
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn one_path_under_two_strategies_with_different_hashes_keeps_both_records() {
+        let home = scratch_dir("two-strategies");
+        let files = format!(
+            concat!(
+                r#"[{{"strategy":"claude","path":"x.md","sha256":"{}"}},"#,
+                r#"{{"strategy":"kiro-cli-v2","path":"x.md","sha256":"{}"}}]"#
+            ),
+            hash_of('a'),
+            hash_of('b')
+        );
+        write_raw_index(&home, r#"["claude","kiro-cli-v2"]"#, &files);
+        assert_eq!(
+            files_read_back(&home),
+            vec![
+                record("claude", "x.md", 'a'),
+                record("kiro-cli-v2", "x.md", 'b')
+            ]
+        );
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn with_files_applies_the_rules_of_a_read() {
+        let entry = IndexEntry::new(
+            "/work/p".to_string(),
+            vec!["claude".to_string()],
+            "t".to_string(),
+            IndexEntryStatus::Complete,
+        )
+        .with_files(vec![
+            record("claude", "b.md", 'b'),
+            record("claude", "a.md", 'a'),
+            record("claude", "a.md", 'a'),
+            record("claude", "../x.md", 'c'),
+            record("kiro-cli-v2", "k.md", 'd'),
+        ]);
+        assert_eq!(
+            entry.files,
+            vec![record("claude", "a.md", 'a'), record("claude", "b.md", 'b')]
+        );
+    }
+
+    #[test]
+    fn more_records_than_the_cap_leave_none() {
+        let home = scratch_dir("record-cap");
+        let many = |count: usize| -> String {
+            let records: Vec<String> = (0..count)
+                .map(|n| {
+                    format!(
+                        r#"{{"strategy":"claude","path":"f{n}.md","sha256":"{}"}}"#,
+                        hash_of('a')
+                    )
+                })
+                .collect();
+            format!("[{}]", records.join(","))
+        };
+        write_raw_index(&home, r#"["claude"]"#, &many(MAX_FILE_RECORDS));
+        assert_eq!(files_read_back(&home).len(), MAX_FILE_RECORDS);
+        write_raw_index(&home, r#"["claude"]"#, &many(MAX_FILE_RECORDS + 1));
+        assert_eq!(files_read_back(&home), Vec::<FileRecord>::new());
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn new_builds_an_entry_with_no_files() {
+        let entry = IndexEntry::new(
+            "/work/target".to_string(),
+            vec!["claude".to_string(), "kiro-cli-v2".to_string()],
+            "2026-02-03T04:05:06Z".to_string(),
+            IndexEntryStatus::InProgress,
+        );
+        assert_eq!(entry.target_dir, "/work/target");
+        assert_eq!(entry.strategies, vec!["claude", "kiro-cli-v2"]);
+        assert_eq!(entry.installed_at, "2026-02-03T04:05:06Z");
+        assert_eq!(entry.status, IndexEntryStatus::InProgress);
+        assert!(entry.files.is_empty());
+    }
+
+    #[test]
+    fn modify_entry_hands_the_closure_the_current_entry() {
+        let home = scratch_dir("modify-current");
+        let existing = IndexEntry::new(
+            "/work/a".to_string(),
+            vec!["claude".to_string()],
+            "2026-02-03T04:05:06Z".to_string(),
+            IndexEntryStatus::InProgress,
+        );
+        write_index_at_home(Some(&home), existing.clone()).unwrap();
+
+        let mut seen = None;
+        modify_entry_at_home(Some(&home), "/work/a", |current| {
+            seen = Some(current.clone());
+            current
+        })
+        .unwrap();
+        assert_eq!(seen, Some(Some(existing.clone())));
+
+        let mut seen_missing = None;
+        modify_entry_at_home(Some(&home), "/work/none", |current| {
+            seen_missing = Some(current.clone());
+            current
+        })
+        .unwrap();
+        assert_eq!(seen_missing, Some(None));
+
+        // `Some` replaces, `None` removes, and other entries stay.
+        write_index_at_home(Some(&home), sample_entry("/work/other")).unwrap();
+        modify_entry_at_home(Some(&home), "/work/a", |current| {
+            let mut entry = current.unwrap();
+            entry.status = IndexEntryStatus::Complete;
+            Some(entry)
+        })
+        .unwrap();
+        let loaded = read_index_at_home(Some(&home)).unwrap().unwrap();
+        assert_eq!(loaded.installs.len(), 2);
+        assert_eq!(
+            loaded
+                .installs
+                .iter()
+                .find(|e| e.target_dir == "/work/a")
+                .unwrap()
+                .status,
+            IndexEntryStatus::Complete
+        );
+        modify_entry_at_home(Some(&home), "/work/a", |_| None).unwrap();
+        let loaded = read_index_at_home(Some(&home)).unwrap().unwrap();
+        assert_eq!(loaded.installs.len(), 1);
+        assert_eq!(loaded.installs[0].target_dir, "/work/other");
+
+        // An entry for another target is refused and nothing is written.
+        let err = modify_entry_at_home(Some(&home), "/work/other", |_| {
+            Some(sample_entry("/work/elsewhere"))
+        })
+        .expect_err("the entry must name the target being changed");
+        assert!(matches!(err, IndexError::WriteFailed { .. }));
+        let loaded = read_index_at_home(Some(&home)).unwrap().unwrap();
+        assert_eq!(loaded.installs[0].target_dir, "/work/other");
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn a_list_over_the_cap_leaves_none_even_when_some_records_are_invalid() {
+        let home = scratch_dir("record-cap-before-filter");
+        let valid = |n: usize| {
+            format!(
+                r#"{{"strategy":"claude","path":"f{n}.md","sha256":"{}"}}"#,
+                hash_of('a')
+            )
+        };
+        let mut records: Vec<String> = (0..MAX_FILE_RECORDS).map(valid).collect();
+        // The list is over the cap as read, though only the cap is left once
+        // the bad one is dropped.
+        records.push(r#"{"strategy":"claude","path":"../bad.md","sha256":"x"}"#.to_string());
+        write_raw_index(&home, r#"["claude"]"#, &format!("[{}]", records.join(",")));
+        assert_eq!(files_read_back(&home), Vec::<FileRecord>::new());
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn an_index_over_the_size_limit_is_an_error_and_one_at_it_is_read() {
+        let home = scratch_dir("index-size-limit");
+        let path = index_path(Some(&home)).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, vec![b' '; MAX_INDEX_BYTES as usize + 1]).unwrap();
+        let err = read_index_at_home(Some(&home)).expect_err("over the limit");
+        assert!(matches!(err, IndexError::TooLarge { .. }), "{err:?}");
+
+        // At the limit the file is read, and it is only not an index.
+        fs::write(&path, vec![b' '; MAX_INDEX_BYTES as usize]).unwrap();
+        let err = read_index_at_home(Some(&home)).expect_err("blank is not an index");
+        assert!(matches!(err, IndexError::Malformed { .. }), "{err:?}");
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn an_index_cut_inside_a_multi_byte_character_is_too_large_not_unreadable() {
+        let home = scratch_dir("index-size-multibyte");
+        let path = index_path(Some(&home)).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        // Two bytes a character and an odd read size: the cut falls inside one.
+        let text = "\u{e9}".repeat(MAX_INDEX_BYTES as usize / 2 + 1);
+        assert!(text.len() as u64 > MAX_INDEX_BYTES + 1);
+        fs::write(&path, text).unwrap();
+        let err = read_index_at_home(Some(&home)).expect_err("over the limit");
+        assert!(matches!(err, IndexError::TooLarge { .. }), "{err:?}");
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn a_lock_that_cannot_be_taken_is_a_lock_failure_and_changes_nothing() {
+        let home = scratch_dir("lock-failed");
+        write_index_at_home(Some(&home), sample_entry("/work/a")).unwrap();
+        let path = index_path(Some(&home)).unwrap();
+        let before = fs::read(&path).unwrap();
+        let held = config_lock::acquire_named(path.parent().unwrap(), INDEX_LOCK_NAME).unwrap();
+
+        // Another open of the lock file holds it, so the wait ends in an error
+        // whatever its length is.
+        let err = modify_entries(
+            Some(&home),
+            "/work/a",
+            std::time::Duration::from_millis(100),
+            Removal::First,
+            |_| None,
+        )
+        .expect_err("the lock is held");
+        assert!(matches!(err, IndexError::LockFailed { .. }), "{err:?}");
+        assert_eq!(fs::read(&path).unwrap(), before);
+
+        drop(held);
+        modify_entry_at_home(Some(&home), "/work/a", |_| None).unwrap();
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn the_index_lock_is_held_while_the_closure_runs() {
+        use fs2::FileExt;
+        let home = scratch_dir("lock-held-in-closure");
+        write_index_at_home(Some(&home), sample_entry("/work/a")).unwrap();
+        let lock_path = home.join(KONDUCTOR_DIR_NAME).join(INDEX_LOCK_NAME);
+        modify_entry_at_home(Some(&home), "/work/a", |current| {
+            let other = fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .open(&lock_path)
+                .unwrap();
+            let err = other
+                .try_lock_exclusive()
+                .expect_err("the lock must be held");
+            assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock);
+            current
+        })
+        .unwrap();
+        // Released once the call is over.
+        let other = fs::OpenOptions::new().write(true).open(&lock_path).unwrap();
+        other.try_lock_exclusive().unwrap();
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn removing_one_strategy_changes_only_the_first_of_two_entries_for_a_target() {
+        let home = scratch_dir("duplicate-target");
+        let path = index_path(Some(&home)).unwrap();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let two = concat!(
+            r#"{"schema_version":2,"installs":["#,
+            r#"{"target_dir":"/d","strategies":["claude"],"installed_at":"t","status":"complete"},"#,
+            r#"{"target_dir":"/d","strategies":["kiro-cli-v2"],"installed_at":"t","status":"complete"}"#,
+            r#"]}"#
+        );
+        fs::write(&path, two).unwrap();
+        remove_strategy_from_index_at_home(Some(&home), "/d", "claude").unwrap();
+        let loaded = read_index_at_home(Some(&home)).unwrap().unwrap();
+        assert_eq!(loaded.installs.len(), 1);
+        assert_eq!(loaded.installs[0].strategies, vec!["kiro-cli-v2"]);
+
+        // Removing the entry of a target is for every entry of it.
+        fs::write(&path, two).unwrap();
+        remove_index_entry_at_home(Some(&home), "/d").unwrap();
+        assert!(read_index_at_home(Some(&home))
+            .unwrap()
+            .unwrap()
+            .installs
+            .is_empty());
+        fs::remove_dir_all(&home).ok();
+    }
+
+    #[test]
+    fn two_writers_on_different_targets_both_survive() {
+        use std::sync::{Arc, Barrier};
+        let home = Arc::new(scratch_dir("two-writers"));
+        const ROUNDS: usize = 60;
+        for round in 0..ROUNDS {
+            let barrier = Arc::new(Barrier::new(2));
+            let writers: Vec<_> = ["a", "b"]
+                .into_iter()
+                .map(|name| {
+                    let (home, barrier) = (Arc::clone(&home), Arc::clone(&barrier));
+                    std::thread::spawn(move || {
+                        let target = format!("/work/{round}/{name}");
+                        barrier.wait();
+                        write_index_at_home(Some(&home), sample_entry(&target)).unwrap();
+                    })
+                })
+                .collect();
+            for writer in writers {
+                writer.join().unwrap();
+            }
+            let loaded = read_index_at_home(Some(&home)).unwrap().unwrap();
+            for name in ["a", "b"] {
+                let target = format!("/work/{round}/{name}");
+                assert!(
+                    loaded.installs.iter().any(|e| e.target_dir == target),
+                    "round {round}: the entry for {target} was lost"
+                );
+            }
+        }
+        fs::remove_dir_all(&*home).ok();
+    }
+
+    #[test]
+    fn removing_a_strategy_drops_only_its_records() {
+        let home = scratch_dir("remove-strategy-records");
+        let entry = IndexEntry::new(
+            "/work/p".to_string(),
+            vec!["claude".to_string(), "kiro-cli-v2".to_string()],
+            "t".to_string(),
+            IndexEntryStatus::Complete,
+        )
+        .with_files(vec![
+            record("claude", ".claude/agents/a.md", 'a'),
+            record("kiro-cli-v2", ".kiro/agents/k.json", 'b'),
+        ]);
+        write_index_at_home(Some(&home), entry).unwrap();
+
+        remove_strategy_from_index_at_home(Some(&home), "/work/p", "claude").unwrap();
+        let loaded = read_index_at_home(Some(&home)).unwrap().unwrap();
+        assert_eq!(loaded.installs[0].strategies, vec!["kiro-cli-v2"]);
+        assert_eq!(
+            loaded.installs[0].files,
+            vec![record("kiro-cli-v2", ".kiro/agents/k.json", 'b')]
+        );
+
+        // A read would hide a stale record of a strategy that is gone, so the
+        // file itself is checked.
+        let on_disk = fs::read_to_string(index_path(Some(&home)).unwrap()).unwrap();
+        assert!(!on_disk.contains(".claude/agents/a.md"), "{on_disk}");
+        assert!(on_disk.contains(".kiro/agents/k.json"), "{on_disk}");
+
+        // The last strategy takes the entry and its records with it.
+        remove_strategy_from_index_at_home(Some(&home), "/work/p", "kiro-cli-v2").unwrap();
+        let loaded = read_index_at_home(Some(&home)).unwrap().unwrap();
+        assert!(loaded.installs.is_empty());
+        fs::remove_dir_all(&home).ok();
     }
 }
