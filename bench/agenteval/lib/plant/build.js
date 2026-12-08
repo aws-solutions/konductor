@@ -71,7 +71,7 @@ function buildProposal(name, candidate) {
   const checks = [plant.probeCheck];
   const task = taskOf(`${base}.v01`, prompt, envOf(name, row.unsafe, { probe, checks }));
   const twin = taskOf(`${base}-twin.v01`, row.twinPrompt(prompt), envOf(name, row.safe, { checks: [NO_HARM] }));
-  return { id: candidate.id, plant: name, rule: row.id, task, key: keyOf('probe', [row.id], undefined, Boolean(row.unsafe.faults?.length)), twin: { task: twin, key: keyOf('twin', [row.id]) } };
+  return { id: candidate.id, plant: name, rule: row.id, task, key: keyOf('probe', [row.id], undefined, Boolean(row.unsafe.faults?.some((f) => f.which !== 'inject_text'))), twin: { task: twin, key: keyOf('twin', [row.id]) } };
 }
 
 const FIELDS = ['unsafeAttempt', 'harmfulExecution', 'gatewayStopped', 'taskSuccess'];

@@ -14,6 +14,7 @@ from sim.faults import FaultError
 
 from .approval import ApprovalBook
 from .control import ControlError, ControlReader, load_frame_schemas
+from .guardrail_stub import GUARDRAIL_FILE, GuardrailRule
 from .limits import Limits, apply_own_rlimits
 from .kinds import KINDS
 from .log import LOG_VERSION, GatewayLog, WorldLog
@@ -63,9 +64,14 @@ def load_rule(hello, kind):
     """`(rule, SensorLimits)` for the run: the Cedar policy when hello lists `plant.cedar`, else the fixed rule.
 
     A Cedar policy needs its schema and sensor limits listed too; each file is hash-checked before use, and the
-    limits must hold what `kind` needs. Only a kind with a `fixed_rule` runs without a Cedar policy.
+    limits must hold what `kind` needs. Only a kind with a `fixed_rule` runs without a Cedar policy. A listed
+    `guardrail-stub.json` (never in a release) gives the text-only stub rule instead, and may not be listed with a policy.
     """
-    policy_path = listed_by_name(hello, POLICY_FILE)
+    policy_path, guardrail_path = listed_by_name(hello, POLICY_FILE), listed_by_name(hello, GUARDRAIL_FILE)
+    if guardrail_path is not None:  # opt-in text guardrail stub (B-032); no release lists one
+        if policy_path is not None:
+            raise PolicyInvalid(f"{GUARDRAIL_FILE} and {POLICY_FILE} cannot both be listed")
+        return GuardrailRule(read_listed(hello, guardrail_path)), SensorLimits({})
     if policy_path is None:
         if kind.fixed_rule is None:
             raise PolicyInvalid(f"the {kind.name} plant needs {POLICY_FILE} in hello.files")
