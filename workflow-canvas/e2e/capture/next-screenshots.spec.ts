@@ -508,6 +508,54 @@ test('capture that in the dark mode', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-run-waiting-dark');
 });
 
+// A run the page did not start: it was going before the reload, so the Run
+// view gives its goal from the list of past runs. The server cut this goal,
+// and the note says so. The clock is fixed, as for the running capture, so
+// the elapsed time is the same on every capture.
+async function joinedWithCutGoal(canvas: WorkflowCanvasPage) {
+  await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft')],
+    [
+      {
+        ...runRow('running'),
+        goal: 'Write the release note for version 2.1 and list every change to the Run view, the Library and the command line, with a link to the pull request',
+        goal_truncated: true,
+      },
+    ],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Running draft.');
+  await canvas.page.reload();
+  await canvas.title.waitFor();
+  await canvas.selectTab('Run');
+  await expect(canvas.page.getByTestId('run-inputs-note')).toContainText(
+    'too long to show whole',
+  );
+  await expect(canvas.runStatus).toContainText('Elapsed 0:06');
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture the Run view of a run it did not start, with a cut goal', async ({
+  canvas,
+}) => {
+  await joinedWithCutGoal(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-joined-goal');
+});
+
+test('capture the Run view of a run it did not start, in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await joinedWithCutGoal(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-joined-goal-dark');
+});
+
 // With the dialog open, an arm64 host draws the dimmed page behind it one
 // level of colour off, so the committed PNG is the one that CI draws (see
 // Screenshots in the README).
