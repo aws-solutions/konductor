@@ -1304,6 +1304,59 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.17.2 defines the escape and answers INVALID_VALUE for an unknown scope', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.17\.2 adds one refusal of a file that an older engine accepted: a goal `default` longer than 2048 characters, the limit of a goal, is now `INVALID_VALUE`, where an older engine had no limit on it\. It also defines the escape for text that matches the reference pattern/,
+      );
+      expect(description).toMatch(
+        /It is `INVALID_VALUE` at the text, and the message says how to write it as text: put a backslash before the brace/,
+      );
+      expect(description).not.toMatch(
+        /escape for writing such text is still to come/,
+      );
+    });
+
+    it('says in the note of version 1.17.2 that a NUL character in a file prompt or default is invalid', () => {
+      expect(words(spec.info.description)).toMatch(
+        /A NUL character in a `prompt`, in the text of a `prompt_file` or in a param `default` is `INVALID_VALUE`/,
+      );
+    });
+
+    it('keeps the escape out of the NOT_SUPPORTED row and puts it in the INVALID_VALUE row', () => {
+      const text = words(spec.info.description);
+      const row = (code: string) =>
+        text.match(new RegExp(`\\| \`${code}\` +\\|[^|]*\\|[^|]*\\|`))?.[0];
+      const notSupported = row('NOT_SUPPORTED_BY_THIS_BUILD');
+      expect(notSupported).toBeDefined();
+      expect(notSupported).not.toMatch(/escape/);
+      expect(notSupported).not.toMatch(/reference whose first part/);
+      const invalid = row('INVALID_VALUE');
+      expect(invalid).toMatch(/needs the escape/);
+      expect(invalid).toMatch(
+        /A `prompt`, the text of a `prompt_file` or a param `default` holds a NUL character/,
+      );
+    });
+
+    it('states the whole escape rule in the notes and in the TemplateReference schema', () => {
+      const text = words(spec.info.description);
+      expect(text).toMatch(
+        /A run of backslashes directly before a reference-shaped match is the escape: each pair is one backslash of the text, and a backslash left over makes the braces plain text and is dropped\. A backslash anywhere else is plain text\./,
+      );
+      expect(text).toMatch(
+        /a double-quoted YAML string writes each backslash twice\. A param value and a rendered output path are never read again for references\./,
+      );
+      expect(text).toMatch(/At most 20 findings are given for one prompt/);
+      const schema = spec.components.schemas[
+        'TemplateReference'
+      ] as unknown as {
+        description: string;
+      };
+      expect(words(schema.description)).toMatch(
+        /pairs of backslashes are one backslash, and a backslash left over makes the braces plain text/,
+      );
+    });
+
     it('says that version 1.17.1 refuses a param with a NUL character and a prompt over its cap', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.17\.1 adds nothing, in the same sense as 1\.15\.1: a param value that holds a NUL character is refused with 422 `bad_params`, as a goal is, and so is a run whose rendered stage prompt is over 102400 bytes/,
@@ -1333,7 +1386,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.1');
+      expect(info.version).toBe('1.17.2');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1865,6 +1918,13 @@ describe('workflow canvas API contract', () => {
       );
       expect(text).toMatch(
         /a `goal` over 2048 characters or another value over 65536, a value with a NUL character, a param the workflow does not declare, a param it declares as `required`/,
+      );
+    });
+
+    it('holds the default of the goal to the limit of a goal', () => {
+      const row = JSON.stringify(spec);
+      expect(row).toMatch(
+        /A param's `default` is over 65536 characters, or the goal's `default` is over 2048, the limit of a goal, so that a file whose default goal no run could take is refused where it is written/,
       );
     });
 

@@ -27,6 +27,7 @@ reference.
 - The workflow canvas uses the Konductor docs theme, with light and dark modes, and system colours in forced-colors mode.
 - The Execution tab runs the workflow and shows live node states.
 - A launch code trade that gets no answer shows "Still waiting for the server" with a way to stop, and ends with an error after 120 seconds.
+- A workflow can declare `params` and a stage can declare `outputs`, and a prompt can refer to them with `{run.<param>}` and `{<stage>.<output>}`. A stage passes only when each declared file is new or changed, or else it is blocked with `OUTPUT_MISSING` or `OUTPUT_UNCHANGED`. `\{...}` writes a reference as text. A goal `default` longer than 2048 characters is now `INVALID_VALUE`; an older engine had no limit on it, so a file with a long default goal that is always run with `--goal` was accepted. `flow show` lists the `outputs` of a stage in the order of the file.
 - `konductor flow run --param name=value` gives a run the params that its workflow declares, and the canvas run takes them too. A run is refused before it starts when a param is undeclared, missing, too long or holds a NUL character.
 - The Designer tab edits stages (agent, rename, add, delete) and saves with checks while typing.
 - The workflow canvas contract and stub read the first-release workflow format and name the slice of a key they do not read yet. The contract also covers stage evidence, trust and one run per workspace; `STUB_WORKFLOW` picks a stub fixture for each answer of a run.

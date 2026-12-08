@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod check;
+mod check_data;
 pub mod diagnostic;
 pub mod events;
 pub mod evidence;

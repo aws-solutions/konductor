@@ -85,7 +85,7 @@ fn every_code_is_raised_by_some_case() {
             Code::NotSupportedByThisBuild,
             edit(
                 "    agent: k-architect",
-                "    agent: k-architect\n    outputs: {a: B.md}",
+                "    agent: k-architect\n    on_fail: x",
             ),
         ),
     ];
@@ -273,14 +273,20 @@ fn unknown_key_has_no_suggestion_when_nothing_is_near() {
 
 #[test]
 fn unknown_key_suggests_only_keys_the_build_honors() {
-    // `output` is within 1 edit of `outputs`, a key of slice 2, which this build does not honor.
+    // `on_fai` is within 1 edit of `on_fail`, a key of slice 4, which this build does not honor.
     let checked = check(&edit(
         "    agent: k-architect",
-        "    agent: k-architect\n    output: x",
+        "    agent: k-architect\n    on_fai: x",
     ));
     let d = only(&checked);
     assert_eq!(d.code, Code::UnknownKey);
     assert_eq!(d.suggestion, None);
+    // `output` is within 1 edit of `outputs`, a key of slice 2, which this build honors.
+    let checked = check(&edit(
+        "    agent: k-architect",
+        "    agent: k-architect\n    output: x",
+    ));
+    assert_eq!(only(&checked).suggestion.as_deref(), Some("outputs"));
 }
 
 #[test]
@@ -307,7 +313,7 @@ fn a_path_never_holds_a_key_that_looks_like_a_secret_at_any_depth() {
             &format!("    agent: k-architect\n    {secret}: 1"),
         ),
         format!("{VALID}{secret}: 1\n{secret}: 2\n"),
-        format!("{VALID}params:\n  {secret}: {{}}\n"),
+        format!("{VALID}params:\n  {secret}: 5\n"),
         format!("{VALID}x:\n  {secret}: 1\n  {secret}: 2\n"),
     ];
     for text in texts {
@@ -876,15 +882,15 @@ fn a_stage_with_only_a_later_kind_key_is_reported_for_that_key_alone() {
 fn not_supported_by_this_build_carries_the_slice() {
     let checked = check(&edit(
         "    agent: k-architect",
-        "    agent: k-architect\n    outputs:\n      design: DESIGN.md",
+        "    agent: k-architect\n    done_when: [a]",
     ));
     let d = only(&checked);
     assert_eq!(d.code, Code::NotSupportedByThisBuild);
-    assert_eq!(d.path, "stages.plan.outputs");
-    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("2"));
+    assert_eq!(d.path, "stages.plan.done_when");
+    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("3a"));
     assert_eq!(
         d.message,
-        "`stages[].outputs` is not supported by this build. Slice 2 adds it."
+        "`stages[].done_when` is not supported by this build. Slice 3a adds it."
     );
     assert_eq!((d.line, d.column), (8, 5));
 }
@@ -905,21 +911,21 @@ fn the_string_form_of_intent_is_not_supported_and_carries_its_slice() {
 }
 
 #[test]
-fn a_planned_param_is_not_supported_and_the_message_does_not_echo_its_name() {
+fn a_param_type_other_than_string_is_not_supported_and_carries_its_slice() {
     let checked = check(&format!(
-        "{VALID}params:\n  diff_input:\n    description: x\n"
+        "{VALID}params:\n  diff_input:\n    type: integer\n"
     ));
     let d = only(&checked);
     assert_eq!(d.code, Code::NotSupportedByThisBuild);
-    assert!(d.message.contains("`params.<name>`"), "{}", d.message);
-    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("2"));
-    assert_eq!(d.path, "params.diff_input");
+    assert!(d.message.contains("`integer`"), "{}", d.message);
+    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("13"));
+    assert_eq!(d.path, "params.diff_input.type");
 }
 
 #[test]
-fn a_param_is_not_checked_against_the_param_name_pattern_in_this_build() {
+fn a_param_name_follows_the_param_name_pattern() {
     let checked = check(&format!("{VALID}params:\n  Bad-Name: {{}}\n"));
-    assert_eq!(codes(&checked), ["NOT_SUPPORTED_BY_THIS_BUILD"]);
+    assert_eq!(codes(&checked), ["INVALID_NAME"]);
 }
 
 #[test]
@@ -935,12 +941,12 @@ fn goal_may_be_declared_with_a_description_and_a_default() {
 
 #[test]
 fn a_planned_form_that_a_build_lacks_reports_an_existing_code() {
-    // A mapping where `outputs` expects a path: `outputs` itself is slice 2, so the key is reported first.
+    // A mapping where `outputs` expects a path.
     let checked = check(&edit(
         "    agent: k-architect",
         "    agent: k-architect\n    outputs:\n      design:\n        path: DESIGN.md",
     ));
-    assert_eq!(codes(&checked), ["NOT_SUPPORTED_BY_THIS_BUILD"]);
+    assert_eq!(codes(&checked), ["WRONG_TYPE"]);
     // A string where `run` expects a list.
     let checked = check(&edit(
         "  outcome: Do it.",
@@ -1073,37 +1079,40 @@ fn a_list_past_the_stage_limit_is_reported_once_and_the_output_stays_small() {
 // --- Template references -----------------------------------------------------------------------------------------
 
 #[test]
-fn a_template_reference_in_an_inline_prompt_is_not_supported_and_reported_at_the_match() {
+fn a_template_reference_to_an_undeclared_param_is_invalid_and_reported_at_the_match() {
     let checked = check(&edit(
         "agent: k-architect",
-        "agent: k-architect\n    prompt: Plan {run.goal} now",
+        "agent: k-architect\n    prompt: Plan {run.topic} now",
     ));
     let d = only(&checked);
-    assert_eq!(d.code, Code::NotSupportedByThisBuild);
+    assert_eq!(d.code, Code::InvalidValue);
     assert_eq!(d.path, "stages.plan.prompt");
-    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("2"));
-    assert_eq!((d.line, d.column, d.end_column), (8, 18, 28));
-    assert!(!d.message.contains("slice"), "{}", d.message);
+    assert!(d.slice.is_none());
+    assert_eq!((d.line, d.column, d.end_column), (8, 18, 29));
     assert!(
-        d.message.contains("not supported yet") && d.message.ends_with("Slice 2 adds it."),
+        d.message
+            .contains("names a param that the file does not declare"),
         "{}",
         d.message
     );
+    // The goal is a param of every run, declared or not.
+    let goal = check(&edit(
+        "agent: k-architect",
+        "agent: k-architect\n    prompt: Plan {run.goal} now",
+    ));
+    assert_eq!(goal.diagnostics, vec![]);
 }
 
 #[test]
-fn each_reference_in_an_inline_prompt_is_reported_and_a_quoted_prompt_is_found_too() {
+fn each_bad_reference_in_an_inline_prompt_is_reported_and_a_quoted_prompt_is_found_too() {
     let text = edit(
         "agent: k-architect",
-        "agent: k-architect\n    prompt: \"{run.goal} and {plan.design}\"",
+        "agent: k-architect\n    prompt: \"{run.topic} and {run.notes} and {run.goal}\"",
     );
     let checked = check(&text);
-    assert_eq!(
-        codes(&checked),
-        ["NOT_SUPPORTED_BY_THIS_BUILD", "NOT_SUPPORTED_BY_THIS_BUILD"]
-    );
+    assert_eq!(codes(&checked), ["INVALID_VALUE", "INVALID_VALUE"]);
     assert_eq!(checked.diagnostics[0].column, 14);
-    assert_eq!(checked.diagnostics[1].column, 29);
+    assert_eq!(checked.diagnostics[1].column, 30);
 }
 
 #[test]
@@ -1114,7 +1123,7 @@ fn a_block_prompt_with_a_reference_is_reported_on_its_own_line() {
     );
     let checked = check(&text);
     let d = only(&checked);
-    assert_eq!(d.code, Code::NotSupportedByThisBuild);
+    assert_eq!(d.code, Code::InvalidValue);
     assert_eq!((d.line, d.column), (10, 11));
 }
 
@@ -1122,15 +1131,16 @@ fn a_block_prompt_with_a_reference_is_reported_on_its_own_line() {
 fn a_reference_written_as_an_escape_is_reported_at_the_value() {
     let text = edit(
         "agent: k-architect",
-        "agent: k-architect\n    prompt: \"Plan \\x7brun.goal}\"",
+        "agent: k-architect\n    prompt: \"Plan \\x7brun.topic}\"",
     );
     let checked = check(&text);
-    assert_eq!(codes(&checked), ["NOT_SUPPORTED_BY_THIS_BUILD"]);
+    assert_eq!(codes(&checked), ["INVALID_VALUE"]);
     assert_eq!(only(&checked).column, 13);
 }
 
 #[test]
-fn a_template_reference_in_a_prompt_file_is_not_supported_and_reported_at_the_prompt_file_value() {
+fn a_template_reference_in_a_prompt_file_that_does_not_resolve_is_reported_at_the_prompt_file_value(
+) {
     let source = MemorySource::with("plan.md", b"Read {plan.design} first.\n");
     let text = edit(
         "agent: k-architect",
@@ -1138,9 +1148,9 @@ fn a_template_reference_in_a_prompt_file_is_not_supported_and_reported_at_the_pr
     );
     let checked = check_with(&text, &source);
     let d = only(&checked);
-    assert_eq!(d.code, Code::NotSupportedByThisBuild);
+    assert_eq!(d.code, Code::InvalidValue);
     assert_eq!(d.path, "stages.plan.prompt_file");
-    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("2"));
+    assert!(d.slice.is_none());
     assert_eq!((d.line, d.column), (8, 18));
     assert!(
         d.message.contains("has a template reference"),
@@ -1151,14 +1161,17 @@ fn a_template_reference_in_a_prompt_file_is_not_supported_and_reported_at_the_pr
 
 #[test]
 fn several_references_in_a_prompt_file_give_one_finding_that_names_the_count() {
-    let source = MemorySource::with("plan.md", b"Read {plan.design} and {run.goal} and {a.b}.\n");
+    let source = MemorySource::with(
+        "plan.md",
+        b"Read {plan.design} and {run.topic} and {a.b} and {run.goal}.\n",
+    );
     let text = edit(
         "agent: k-architect",
         "agent: k-architect\n    prompt_file: plan.md",
     );
     let checked = check_with(&text, &source);
     let d = only(&checked);
-    assert_eq!(d.code, Code::NotSupportedByThisBuild);
+    assert_eq!(d.code, Code::InvalidValue);
     assert!(
         d.message.contains("has 3 template references"),
         "{}",

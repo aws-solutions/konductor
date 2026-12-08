@@ -1128,18 +1128,25 @@ directory or anything bigger is treated as not there, and a link is never follow
 - `flow check` validates the file and reports every problem with its file, line, column, code and message, and a
   suggestion when it has one. A key that a later release adds is `NOT_SUPPORTED_BY_THIS_BUILD`, and its message says
   it is not supported yet. With `--json` it prints one JSON object with the diagnostics.
-- `flow show` prints the resolved workflow as JSON, with the text of each prompt. Keys are sorted, nothing in it is a
-  machine path, and the bytes are the same whatever order the keys have in the file. `--json` prints the same
+- `flow show` prints the resolved workflow as JSON, with the text of each prompt. Keys are sorted, except that the
+  `outputs` of a stage keep the order of the file. Nothing in it is a machine path, and the bytes are the same
+  whatever order the other keys have in the file. `--json` prints the same
   document and makes a failure JSON as well.
 
 - `flow run` runs the stages in order, each in a fresh session on the harness that `--harness` names. Each session is
   given the stage prompt, and the stage passes when the session exits 0 and its final message ends with a valid
   `KONDUCTOR_RESULT {"status": "success", "outputs": [...]}` line. Otherwise the stage is `blocked` with a reason
   (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `SESSION_FAILED` or `TIMEOUT`), the run is
-  `halted`, and the later stages stay `pending`. The harness decides a time-out: a stage is `TIMEOUT` only when its
-  session reports that it ran past the 30-minute limit. The time a stage took is recorded for information and never
-  blocks a stage that finished. The checks in `intent.accept` are recorded as `deferred`; nothing runs
-  them yet. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is used. A
+  `halted`, and the later stages stay `pending`. A stage that declares `outputs` also needs each file new or changed
+  since before its session: a file that is not there, or is a link, a folder or a pipe, is `OUTPUT_MISSING`, and one
+  with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
+  error and is not part of the run state. An output path may not go through a link, so a repo with `docs -> ../shared`
+  must declare the real path. A file over 16 MiB, or past 64 MiB of outputs in one stage, is judged by its size and
+  time only. A reference such as `{run.topic}` or `{plan.design}` in a prompt is filled in from the params of the
+  run and the declared path of the output, and `\{run.topic}` writes the text as it is. The harness decides a
+  time-out: a stage is `TIMEOUT` only when its session reports that it ran past the 30-minute limit. The time a
+  stage took is recorded for information and never blocks a stage that finished. The checks in `intent.accept` are
+  recorded as `deferred`; nothing runs them yet. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is used. A
   `--goal` that is empty or only white space is a usage error, and so is a rendered stage prompt over 100 KiB.
   `--param name=value` gives a param that the workflow declares, once for each param. A param left out takes its
   default, and a `required` one with no default must be given. An argument with no `=`, a name that is not a param
