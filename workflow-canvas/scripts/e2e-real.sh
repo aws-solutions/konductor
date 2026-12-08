@@ -68,11 +68,9 @@ esac
 origin=${address%%/#*}
 code=${address##*/#}
 
-# Eight cases are left out, each for a feature the real server does not have yet. One whole title per entry, checked
+# Seven cases are left out, each for a feature the real server does not have yet. One whole title per entry, checked
 # against the sources below: a half title split over two shell lines once went on skipping a test that had been
 # renamed, and nothing said so.
-# - "shows what the server says about a param it refuses" (next-run-params.spec.ts): the engine does not read declared
-#   params yet (slice 2); the real server answers "Only a goal is allowed."; removed by a later step.
 # - the six cases of library.spec.ts that list the shipped recipes, open one, copy from one (a copy whose name clashes
 #   included) or run axe over the list, and the one case of library-preview-tray.spec.ts that opens one: the real
 #   server does not serve the workflow library yet; removed by a later step.
@@ -81,7 +79,6 @@ code=${address##*/#}
 # than the run's own session, so it reads the same against either server. The accessibility of a served library is not
 # covered against the real server and cannot be until it serves one.
 skips=(
-  'shows what the server says about a param it refuses'
   'lists and opens a ready library workflow read-only'
   'keeps a planned workflow unavailable with its reason'
   'keeps Start from unavailable while a run is active'
