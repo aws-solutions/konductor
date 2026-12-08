@@ -20,6 +20,7 @@ import {
   running,
 } from '../support/run-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
+import { MAX_GOAL_CHARS } from '../../stub-api/core/contract.ts';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
 import type { DesignerPage } from '../support/designer-page';
 import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
@@ -509,9 +510,15 @@ test('capture that in the dark mode', async ({ canvas }) => {
 });
 
 // A run the page did not start: it was going before the reload, so the Run
-// view gives its goal from the list of past runs. The server cut this goal,
-// and the note says so. The clock is fixed, as for the running capture, so
-// the elapsed time is the same on every capture.
+// view gives its goal from the list of past runs. A server cuts a goal longer
+// than MAX_GOAL_CHARS to that length, so this one is cut there, and the note
+// says so. The clock is fixed, as for the running capture, so the elapsed
+// time is the same on every capture.
+const CUT_GOAL =
+  'Write the release note for version 2.1 and list every change to the Run view, the Library and the command line, with a link to the pull request. '
+    .repeat(15)
+    .slice(0, MAX_GOAL_CHARS);
+
 async function joinedWithCutGoal(canvas: WorkflowCanvasPage) {
   await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
   await answerRunWith(
@@ -520,7 +527,7 @@ async function joinedWithCutGoal(canvas: WorkflowCanvasPage) {
     [
       {
         ...runRow('running'),
-        goal: 'Write the release note for version 2.1 and list every change to the Run view, the Library and the command line, with a link to the pull request',
+        goal: CUT_GOAL,
         goal_truncated: true,
       },
     ],
