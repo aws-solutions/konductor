@@ -16,6 +16,9 @@ import {
   MAX_GOAL_CHARS,
   MAX_INTENT_CHARS,
   MAX_PARAM_CHARS,
+  MAX_DONE_WHEN_IDS,
+  MAX_RUN_ARGV,
+  MAX_RUN_WORD_CHARS,
   MIN_RUN_ARGV,
   MAX_PROMPT_CHARS,
   MAX_STAGES,
@@ -179,12 +182,15 @@ describe('the stub and api/openapi.yaml', () => {
     const run = property(byRun, 'run');
     expect(run.type).toBe('array');
     expect(run.minItems).toBe(MIN_RUN_ARGV);
+    expect(run.maxItems).toBe(MAX_RUN_ARGV);
     expect((run.items as Json).type).toBe('string');
+    expect((run.items as Json).maxLength).toBe(MAX_RUN_WORD_CHARS);
   });
 
   it('name every done_when entry by a check id', () => {
     const doneWhen = property(schemaOf('Stage'), 'done_when');
     expect(doneWhen.type).toBe('array');
+    expect(doneWhen.maxItems).toBe(MAX_DONE_WHEN_IDS);
     expect((doneWhen.items as Json).pattern).toBe(NAME_PATTERN.source);
   });
 

@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Checks that gate a stage: the `file` and `run` checks that a stage names in `done_when`, run in order after its
+//! outputs are judged.
+//!
+//! A `file` check passes when its path is a regular file inside the project. A `run` check starts the program with the
+//! arguments as written, with no shell, in the project folder, and passes when it exits 0. The launcher gives it its own
+//! process group, a time limit and, where `timeout` exists, the guard of that program. All the checks of one run share
+//! [`MAX_CHECK_RUN_MS`], so a run never spends more than that on checks.
+//!
+//! What goes to the state is the check's word, `verified` or `deferred`. What a failed check printed goes to a person
+//! as part of the detail line, never to the state.
+
+use crate::limits::{ECHO_LINES, ECHO_WIDTH, MAX_CHECK_RUN_MS};
+use crate::model::{Check, CheckKind, Stage, Workflow};
+use crate::ports::{
+    Clock, LaunchEnd, PortError, Probe, ProcessGroup, ProcessLauncher, ProjectFiles, RunStore,
+};
+use crate::result::Reason;
+use crate::run::{CheckState, Run};
+use crate::trust::plain_long;
+
+/// How a check ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckEnd {
+    Passed,
+    /// The check did not pass. The text says why, and for a program it holds the last lines of its output.
+    Failed(String),
+    /// The program ran past its limit, or the time for checks was spent.
+    TimedOut(String),
+    /// The owner was interrupted while the program ran.
+    Interrupted,
+}
+
+/// What a `run` check needs from the world: a launcher, a way to find a program, and the guard that runs before a
+/// program starts.
+pub struct CheckPorts<'a> {
+    pub launcher: &'a mut dyn ProcessLauncher,
+    /// The absolute path of a program that is named by a bare word, looked up as the launcher's owner would, and
+    /// `None` when there is none. A word with a `/` is not looked up.
+    pub find_program: &'a dyn Fn(&str) -> Option<String>,
+    /// `Err` with the cause when the repo tool configuration files are not the ones the user confirmed. No program starts
+    /// then.
+    pub unchanged: &'a dyn Fn() -> Result<(), String>,
+    /// The time that the total of the checks is counted in. The adapters give a monotonic clock that starts with the run,
+    /// so that neither a step of the wall clock nor the time a harness adds to the run's own clock changes it.
+    pub clock: Box<dyn Clock + 'a>,
+    /// The project folder, where every program starts.
+    pub root: &'a str,
+    /// How long one check may run.
+    pub limit_ms: u64,
+    /// How long all the checks of the run may take together.
+    pub total_ms: u64,
+}
+
+/// What a stage's evidence is read from: the files of the project, and the world a check runs in. A run with no
+/// `run` check needs only the files.
+pub struct Project<'a> {
+    pub files: &'a mut dyn ProjectFiles,
+    pub checks: Option<CheckPorts<'a>>,
+}
+
+impl<'a> Project<'a> {
+    pub fn files_only(files: &'a mut dyn ProjectFiles) -> Project<'a> {
+        Project {
+            files,
+            checks: None,
+        }
+    }
+}
+
+/// The time that is left for the checks of one run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckBudget {
+    left_ms: u64,
+}
+
+impl CheckBudget {
+    pub fn new(total_ms: u64) -> CheckBudget {
+        CheckBudget { left_ms: total_ms }
+    }
+
+    /// The budget of a run whose limit is the standard one.
+    pub fn standard() -> CheckBudget {
+        CheckBudget::new(MAX_CHECK_RUN_MS)
+    }
+
+    pub fn left_ms(&self) -> u64 {
+        self.left_ms
+    }
+}
+
+/// The ids to run for a stage: its `done_when` ids in order, each once.
+pub fn ids_to_run(stage: &Stage) -> Vec<&str> {
+    let mut ids: Vec<&str> = Vec::new();
+    for id in &stage.done_when {
+        if !ids.contains(&id.as_str()) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+/// The last [`ECHO_LINES`] lines of `text`, each cut to [`ECHO_WIDTH`] characters and made safe to print. A program of
+/// the repo wrote them, so a control character in one must not reach the terminal.
+pub fn echo(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines.len().saturating_sub(ECHO_LINES);
+    lines[start..]
+        .iter()
+        .map(|line| {
+            let cut: String = if line.chars().count() > ECHO_WIDTH {
+                let head: String = line.chars().take(ECHO_WIDTH - 3).collect();
+                format!("{head}...")
+            } else {
+                (*line).to_string()
+            };
+            plain_long(&cut)
+        })
+        .collect()
+}
+
+/// The path of the program to start: a word with a `/` is a path (relative to the project folder when it is not
+/// absolute), and a bare word is looked up with `find_program`.
+fn resolve_program(
+    word: &str,
+    root: &str,
+    find_program: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    if word.contains('/') {
+        return Some(if word.starts_with('/') {
+            word.to_string()
+        } else {
+            format!("{}/{word}", root.trim_end_matches('/'))
+        });
+    }
+    find_program(word)
+}
+
+/// Runs one check. `limit_ms` is how long a program may run. `started` is told about the process group of a program
+/// as soon as it exists.
+pub fn run_check(
+    check: &Check,
+    project: &mut Project,
+    limit_ms: u64,
+    started: &mut dyn FnMut(&ProcessGroup) -> Result<(), String>,
+) -> CheckEnd {
+    match &check.kind {
+        CheckKind::File(path) => match project.files.probe(path, 0) {
+            Probe::File { .. } => CheckEnd::Passed,
+            Probe::Absent => CheckEnd::Failed(format!("{path}: not there")),
+            Probe::Unusable(why) => CheckEnd::Failed(format!("{path}: {why}")),
+        },
+        CheckKind::Run(argv) => {
+            let Some(ports) = project.checks.as_mut() else {
+                return CheckEnd::Failed("this run has no way to start a program".to_string());
+            };
+            let Some((word, args)) = argv.split_first() else {
+                return CheckEnd::Failed("the check has no program to run".to_string());
+            };
+            let Some(program) = resolve_program(word, ports.root, ports.find_program) else {
+                return CheckEnd::Failed(format!("{word}: program not found"));
+            };
+            if let Err(cause) = (ports.unchanged)() {
+                return CheckEnd::Failed(cause);
+            }
+            let launched = ports.launcher.launch(
+                &crate::ports::Launch {
+                    program: &program,
+                    args,
+                    cwd: ports.root,
+                    time_limit_ms: limit_ms,
+                    keep_output_bytes: crate::limits::MAX_CHECK_OUTPUT_BYTES,
+                    keep_head_bytes: 0,
+                    merge_errors: true,
+                },
+                started,
+            );
+            // The launcher merges the two streams in the order they were written, so `errors` is empty. A launcher that
+            // keeps them apart gives standard output first, and its last line must not run into the first of the other.
+            let mut both = launched.output.clone();
+            if !both.is_empty() && !both.ends_with('\n') {
+                both.push('\n');
+            }
+            both.push_str(&launched.errors);
+            let mut shown = echo(&both);
+            let with_output = |first: String, shown: &mut Vec<String>| {
+                let mut text = first;
+                for line in shown.drain(..) {
+                    text.push_str("\n  ");
+                    text.push_str(&line);
+                }
+                text
+            };
+            match launched.end {
+                LaunchEnd::Exited(0) => CheckEnd::Passed,
+                LaunchEnd::Exited(code) => {
+                    CheckEnd::Failed(with_output(format!("exit {code}"), &mut shown))
+                }
+                LaunchEnd::TimedOut => {
+                    CheckEnd::TimedOut(with_output("timed out".to_string(), &mut shown))
+                }
+                LaunchEnd::NotStarted(why) => CheckEnd::Failed(why),
+                LaunchEnd::Interrupted => CheckEnd::Interrupted,
+            }
+        }
+    }
+}
+
+/// The time on the clock of the checks, or 0 when the run has no way to run a check.
+fn now_ms(project: &Project) -> u64 {
+    project
+        .checks
+        .as_ref()
+        .map_or(0, |ports| ports.clock.now_ms())
+}
+
+/// Why a stage is blocked by a check: the code, and a line for a person that names the check.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Blocked {
+    pub reason: Reason,
+    pub detail: String,
+}
+
+/// Runs the checks of `stage` in order and stops at the first that does not pass, as the gate of the stage (spec: "Run,
+/// stage and check states"). Each check that passes is `verified` and the state is written at once. A check that does
+/// not pass stays `deferred`. The outer `Err` is a state that could not be written.
+pub fn gate_stage(
+    stage: &Stage,
+    workflow: &Workflow,
+    run: &mut Run,
+    project: &mut Project,
+    store: &mut dyn RunStore,
+    budget: &mut CheckBudget,
+) -> Result<Result<(), Blocked>, PortError> {
+    for id in ids_to_run(stage) {
+        let Some(check) = workflow.intent.accept.iter().find(|c| c.id == id) else {
+            return Ok(Err(Blocked {
+                reason: Reason::CheckFailed,
+                detail: format!("check {id}: the workflow has no such check"),
+            }));
+        };
+        // Only a `run` check spends the time of the run, so a `file` check is still judged when it is gone.
+        if budget.left_ms == 0 && matches!(check.kind, CheckKind::Run(_)) {
+            return Ok(Err(Blocked {
+                reason: Reason::Timeout,
+                detail: format!("check {id}: not started, the checks of this run used their time"),
+            }));
+        }
+        let per_check = project
+            .checks
+            .as_ref()
+            .map_or(crate::limits::CHECK_TIME_LIMIT_MS, |ports| ports.limit_ms);
+        let limit_ms = per_check.min(budget.left_ms);
+        let begun = now_ms(project);
+        let mut record = |group: &ProcessGroup| {
+            run.session_group = Some(group.clone());
+            store
+                .write_state(&run.run_id, &run.to_text())
+                .map_err(|error| {
+                    run.session_group = None;
+                    error.0
+                })
+        };
+        let end = run_check(check, project, limit_ms, &mut record);
+        run.session_group = None;
+        budget.left_ms = budget
+            .left_ms
+            .saturating_sub(now_ms(project).saturating_sub(begun));
+        let blocked = |reason, what: &str| Blocked {
+            reason,
+            detail: format!("check {id}: {what}"),
+        };
+        match end {
+            CheckEnd::Passed => {
+                run.checks.insert(id.to_string(), CheckState::Verified);
+                store.write_state(&run.run_id, &run.to_text())?;
+            }
+            CheckEnd::Failed(why) => return Ok(Err(blocked(Reason::CheckFailed, &why))),
+            CheckEnd::TimedOut(why) => return Ok(Err(blocked(Reason::Timeout, &why))),
+            CheckEnd::Interrupted => {
+                return Ok(Err(blocked(Reason::SessionFailed, "interrupted")));
+            }
+        }
+    }
+    Ok(Ok(()))
+}

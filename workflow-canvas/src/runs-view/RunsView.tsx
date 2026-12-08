@@ -230,7 +230,8 @@ export function RunsView({
   readEvents: ReadEvents | undefined;
   /**
    * Reads the state of a run, which follows a run opened here when
-   * `readEvents` is undefined; `undefined` without a session.
+   * `readEvents` is undefined and checks for its end when its events stay
+   * quiet; `undefined` without a session.
    */
   readRunState?: ReadRunState | undefined;
   /**
@@ -358,7 +359,7 @@ export function RunsView({
         : run &&
           runProgress(
             run,
-            runTiming(opened, runs, firstSeen.current?.at ?? now()),
+            runTiming(row, firstSeen.current?.at ?? now()),
             () => clockNow,
             { ended },
           );

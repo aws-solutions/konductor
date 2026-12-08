@@ -4,7 +4,7 @@
 //! The document has the fields of the canvas contract's `Run` schema, which step 1g serves, and four more:
 //! `checks` (the state of each check in `intent.accept`), `owner` (the process that runs it), `reported_outputs`
 //! (the files each passed stage said it wrote, which are not proof) and `session_group` (the process group of the
-//! session that is running, present only while it runs).
+//! session or check that is running, present only while it runs).
 
 use std::collections::BTreeMap;
 
@@ -53,7 +53,8 @@ impl StageStatus {
     }
 }
 
-/// `verified`: Konductor ran the check. `deferred`: not checked yet. Slice 1 runs no check, so every check is deferred.
+/// `verified`: Konductor ran the check and it passed. `deferred`: not checked yet, or run and not passed, and the blocked
+/// stage says why.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckState {
     Verified,

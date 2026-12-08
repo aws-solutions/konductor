@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { RunSummaryRow } from '../execution/core/run-history';
 import type { RunParams } from './run-params';
 
 /**
@@ -59,6 +60,46 @@ export function goalIsOfThisRun(
   runFinished: boolean,
 ): boolean {
   return start.kind !== 'going' || !start.joined || runFinished;
+}
+
+/** The most characters of a goal that the note on a joined run quotes. */
+export const NOTE_GOAL_CHARS = 200;
+
+// The first `limit` characters of `goal`, counted in code points as the
+// server counts them, cut back to the last word boundary when that leaves
+// any text.
+function goalStart(goal: string, limit: number): string {
+  const chars = Array.from(goal);
+  if (chars.length <= limit) return goal;
+  const cut = chars.slice(0, limit).join('');
+  const next = chars[limit] ?? '';
+  const start = /\s/.test(next) ? cut : cut.replace(/\s+\S*$/, '');
+  return (start === '' ? cut : start).trimEnd();
+}
+
+/**
+ * What is known of the goal of a run this page did not start, from its row in
+ * `GET /api/runs`. The row may be missing while the list loads. The goal may
+ * be the recipe's default rather than typed text, so the sentence does not
+ * say anyone typed it. A goal the server cut is named as cut and never as
+ * the whole goal. With `limit`, a goal longer than that is quoted only up to
+ * it, and the sentence says the goal starts with that text.
+ */
+export function joinedGoalSentence(
+  row: RunSummaryRow | undefined,
+  limit = Infinity,
+): string {
+  if (row === undefined) {
+    return 'This run was already going, so its goal is not known here.';
+  }
+  if (row.goal === '') return 'This run was already going, with no goal.';
+  const shown = goalStart(row.goal, limit);
+  if (row.goal_truncated) {
+    return `This run was already going, with a goal too long to show whole. It starts "${shown}".`;
+  }
+  return shown === row.goal
+    ? `This run was already going, with the goal "${row.goal}".`
+    : `This run was already going, with a long goal. It starts "${shown}".`;
 }
 
 /**

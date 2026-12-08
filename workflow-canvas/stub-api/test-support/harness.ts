@@ -6,8 +6,14 @@ import {
   type StubOptions,
 } from '../http/server.ts';
 import { countingSuffix, FakeClock } from './fake-clock.ts';
-import { NotApplicable, SERVER_BIN, startRealServer } from './real-server.ts';
+import {
+  BUSY_RUN_ID,
+  NotApplicable,
+  SERVER_BIN,
+  startRealServer,
+} from './real-server.ts';
 import { skipAgainstRealServer } from './real-server-skips.ts';
+import { SettleClock } from './settle-clock.ts';
 import { StubClient } from './stub-client.ts';
 
 export const LAUNCH_CODE = 'test-launch-code';
@@ -48,17 +54,6 @@ export async function openStub(options: StubOptions = {}): Promise<TestStub> {
   };
 }
 
-/**
- * The clock of a test against the real server. The stub's tests move time to
- * let a run get on, so here moving time waits for the fake harness, which
- * finishes a run in a moment.
- */
-class SettleClock extends FakeClock {
-  override advance(): void {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
-  }
-}
-
 // Options that steer the stub's own simulation. The real server has no twin for
 // them: its clock, its run ids and its trust are the real ones.
 const STUB_ONLY = [
@@ -83,7 +78,7 @@ async function openRealServer(
   });
   return {
     stub: server,
-    clock: new SettleClock(),
+    clock: new SettleClock(server.runsDir, [BUSY_RUN_ID]),
     client: new StubClient(server.port),
     release: () => server.release(),
   };

@@ -19,8 +19,6 @@ function pageWith(createSession: WorkflowApi['createSession']) {
     getWorkflow: vi.fn().mockResolvedValue(HELLO_DOCUMENT),
     saveWorkflow: vi.fn(),
     checkWorkflow: vi.fn(),
-    startRun: vi.fn(),
-    getRun: vi.fn(),
   };
   const source = createWorkflowSource(api, 'code-1', freshMemory());
   function Root() {

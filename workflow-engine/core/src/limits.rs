@@ -15,11 +15,15 @@ pub const MAX_STAGES: usize = 40;
 pub const MAX_PROMPT_CHARS: usize = 32_768;
 /// The goal text of a run has at most this many characters (code points). A longer goal is a usage error.
 pub const MAX_GOAL_CHARS: usize = 2048;
-/// A param other than `goal` has at most this many bytes (64 KiB). A longer value is a usage error.
-pub const MAX_PARAM_BYTES: usize = 65_536;
+/// A param other than `goal` has at most this many characters (code points). A longer value is a usage error.
+pub const MAX_PARAM_CHARS: usize = 65_536;
 /// A rendered stage prompt, as the harness is given it, has at most this many bytes (100 KiB). A longer one is a usage
 /// error.
 pub const MAX_PROMPT_BYTES: usize = 102_400;
+/// An output file is hashed only up to this many bytes (16 MiB). A larger file is judged by its size and time.
+pub const OUTPUT_HASH_FILE_BYTES: u64 = 16 * 1024 * 1024;
+/// The outputs of one stage are hashed up to this many bytes in all (64 MiB), before the session and again after it.
+pub const OUTPUT_HASH_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
 /// A stage may run for this many milliseconds of wall-clock time (30 minutes).
 pub const STAGE_TIME_LIMIT_MS: u64 = 30 * 60 * 1000;
 /// The runner keeps this many bytes from the end of a session's stdout (1 MiB), because the result line is the last
@@ -32,3 +36,27 @@ pub const KILL_GRACE_MS: u64 = 10_000;
 /// The launcher keeps this many bytes from the end of a session's standard error (4 KiB), to show them under the
 /// failure line. They go to the terminal only and never to the run state.
 pub const MAX_SESSION_STDERR_BYTES: usize = 4096;
+
+/// A check may run for this many milliseconds (10 minutes) before it is stopped.
+pub const CHECK_TIME_LIMIT_MS: u64 = 600_000;
+/// The runner keeps this many bytes from the end of a check's standard output (256 KiB).
+pub const MAX_CHECK_OUTPUT_BYTES: usize = 262_144;
+/// All the checks of one run share this many milliseconds (one hour). A check that would start after it is spent is
+/// `TIMEOUT` with no launch, and a running check gets what is left if that is less than its own limit.
+pub const MAX_CHECK_RUN_MS: u64 = 3_600_000;
+/// A `run` check has at least this many words: the program.
+pub const MIN_RUN_WORDS: usize = 1;
+/// A `run` check has at most this many words (the program and its arguments).
+pub const MAX_RUN_WORDS: usize = 64;
+/// A word of a `run` check has at most this many characters (code points).
+pub const MAX_RUN_WORD_CHARS: usize = 4096;
+/// The words of a `run` check have at most this many characters (code points) in all. The confirmation shows the command
+/// whole, so this keeps what the user reads small.
+pub const MAX_RUN_CHARS: usize = 8192;
+/// A stage may list at most this many check ids in `done_when`.
+pub const MAX_DONE_WHEN_IDS: usize = 64;
+/// A failed check shows the last `ECHO_LINES` lines of its output on the terminal, standard output and standard error
+/// together in the order the check wrote them. Each is cut to `ECHO_WIDTH` characters, so that a line is at most 200 with the two spaces it is indented by.
+pub const ECHO_LINES: usize = 20;
+/// See [`ECHO_LINES`].
+pub const ECHO_WIDTH: usize = 198;

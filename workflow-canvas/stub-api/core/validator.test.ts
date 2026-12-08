@@ -1063,7 +1063,7 @@ describe('references in a prompt', () => {
     const text = stageWith('prompt: Read {run.nope} and {other.x}.');
     expect(codesOf(text)).toEqual([
       ['INVALID_VALUE', 'stages.write.prompt', 9, 18],
-      ['NOT_SUPPORTED_BY_THIS_BUILD', 'stages.write.prompt', 9, 33],
+      ['INVALID_VALUE', 'stages.write.prompt', 9, 33],
     ]);
   });
 
@@ -1184,23 +1184,24 @@ describe("a param's default", () => {
 });
 
 describe('text in the shape of a reference that names no input', () => {
-  it('is NOT_SUPPORTED_BY_THIS_BUILD, since the escape is not defined yet', () => {
+  it('is INVALID_VALUE, and the message says how to write it as text', () => {
     const text = stageWith('prompt: Send {content.type} with it.');
     const [found, ...rest] = checkWorkflowText(text, 'hello').diagnostics;
     expect(rest).toEqual([]);
     expect(found).toMatchObject({
-      code: 'NOT_SUPPORTED_BY_THIS_BUILD',
+      code: 'INVALID_VALUE',
       path: 'stages.write.prompt',
       line: 9,
       column: 18,
     });
-    expect(found?.message).toContain('escape for it is not defined');
+    expect(found?.message).toContain('put a backslash before the brace');
+    expect(found?.message).toContain('write two backslashes');
   });
 
   it('is the answer for a scope that matches no stage, early or late', () => {
     const text = `${HEAD}stages:\n  - name: plan\n    agent: k-architect\n    prompt: Read {other.thing}.\n  - name: build\n    agent: k-developer\n`;
     expect(codesOf(text)).toEqual([
-      ['NOT_SUPPORTED_BY_THIS_BUILD', 'stages.plan.prompt', 9, 18],
+      ['INVALID_VALUE', 'stages.plan.prompt', 9, 18],
     ]);
   });
 

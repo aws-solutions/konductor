@@ -66,7 +66,7 @@ impl Problem {
 
 /// Whether a value is short and plain enough to show. A longer value, or a value of 12 or more characters with a digit
 /// in it, may be an access key, a token or a hash.
-fn is_shown(text: &str) -> bool {
+pub(crate) fn is_shown(text: &str) -> bool {
     let length = text.chars().count();
     let plain = length > 0
         && length <= 24

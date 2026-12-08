@@ -25,7 +25,7 @@ installTheme(document.body);
 
 const sessions = sessionStorageMemory(window);
 
-// The views need calls that the API client does not have yet. Each loaded
+// The Design, Run and Library views make their own calls. Each loaded
 // workflow gets its own, built from the token that workflow was loaded with,
 // so no call of theirs can address another session.
 const tap = tapSessions(createHttpApi());

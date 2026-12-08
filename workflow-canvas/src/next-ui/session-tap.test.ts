@@ -14,8 +14,6 @@ function apiThat(getWorkflow: WorkflowApi['getWorkflow']): WorkflowApi {
     getWorkflow,
     saveWorkflow: no as unknown as WorkflowApi['saveWorkflow'],
     checkWorkflow: no as unknown as WorkflowApi['checkWorkflow'],
-    startRun: no as unknown as WorkflowApi['startRun'],
-    getRun: no as unknown as WorkflowApi['getRun'],
   };
 }
 
@@ -82,7 +80,7 @@ describe('tapSessions', () => {
 
     const tap = tapSessions(api);
 
-    expect(tap.api.startRun).toBe(api.startRun);
+    expect(tap.api.checkWorkflow).toBe(api.checkWorkflow);
     expect(tap.api.saveWorkflow).toBe(api.saveWorkflow);
   });
 });

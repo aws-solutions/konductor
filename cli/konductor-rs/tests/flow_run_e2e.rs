@@ -281,6 +281,230 @@ fn the_goal_flag_reaches_the_run_and_json_prints_the_state() {
     assert_eq!(stderr(&output), "");
 }
 
+// --- data between stages ---------------------------------------------------------------------------------------------
+
+fn hello_data() -> String {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-engine/examples/hello-data.yml");
+    std::fs::read_to_string(path).expect("read workflow-engine/examples/hello-data.yml")
+}
+
+/// A script for `hello-data` whose stages succeed, with the `writes` of each given as JSON.
+fn data_script(note_writes: &str, summary_writes: &str) -> String {
+    format!(
+        r#"{{"stages": {{"note": {{"reply": "{SUCCESS}", "writes": {note_writes}}},
+            "summary": {{"reply": "{SUCCESS}", "writes": {summary_writes}}}}}}}"#
+    )
+}
+
+const WRITE_NOTE: &str = r#"[{"path": "NOTE.md", "content": "a note"}]"#;
+const WRITE_SUMMARY: &str = r#"[{"path": "SUMMARY.md", "content": "a summary"}]"#;
+
+impl Project {
+    /// `flow run hello-data` on the fake harness with `script`, plus `extra`.
+    fn run_data(&self, script: &str, extra: &[&str]) -> Output {
+        let path = self.write("script.json", script);
+        let path = path.to_str().unwrap();
+        let mut args = vec![
+            "run",
+            "hello-data",
+            "--harness",
+            "fake",
+            "--fake-script",
+            path,
+        ];
+        args.extend_from_slice(extra);
+        self.flow(&args)
+    }
+}
+
+fn data_project(label: &str) -> Project {
+    let project = Project::new(label);
+    project.write(".konductor/workflows/hello-data.yml", &hello_data());
+    project
+}
+
+#[test]
+fn a_run_with_a_param_and_a_declared_output_passes_and_blocks_without_the_file() {
+    let project = data_project("data-run");
+    let script = data_script(WRITE_NOTE, WRITE_SUMMARY);
+    let output = project.run_data(&script, &["--param", "topic=the CHANGELOG"]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(project.root.join("NOTE.md").is_file() && project.root.join("SUMMARY.md").is_file());
+    assert_eq!(project.only_state()["status"], "passed");
+
+    // The param is rendered into the prompt of the stage that uses it: a value that fits as a param (30000 four-byte
+    // characters) and makes that prompt too long for a command line is a usage error, with the stage named.
+    let project = data_project("data-run-long");
+    let long = format!("topic={}", "😀".repeat(30_000));
+    let output = project.run_data(&script, &["--param", &long]);
+    assert_eq!(exit(&output), 64, "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("The prompt of stage `note` has"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(project.run_ids().is_empty());
+
+    // The same run in a project where the stage leaves no file behind.
+    let project = data_project("data-run-missing");
+    let output = project.run_data(&data_script("[]", "[]"), &[]);
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output).lines().next(),
+        Some("stage note: blocked (OUTPUT_MISSING)")
+    );
+    let state = project.only_state();
+    assert_eq!(state["stages"]["note"]["reason"], "OUTPUT_MISSING");
+    assert_eq!(state["stages"]["summary"]["status"], "pending");
+}
+
+#[test]
+fn a_blocked_output_is_named_on_standard_error() {
+    // One case for each way an output can be refused. The stage line is on standard output, and the file that blocked
+    // the stage is on standard error, never in the run state.
+    struct Case {
+        label: &'static str,
+        setup: fn(&Project),
+        reason: &'static str,
+        said: &'static str,
+    }
+    let cases = [
+        Case {
+            label: "not-there",
+            setup: |_| {},
+            reason: "OUTPUT_MISSING",
+            said: "stage note: NOTE.md: not there",
+        },
+        Case {
+            label: "unchanged",
+            setup: |project| {
+                project.write("NOTE.md", "old");
+            },
+            reason: "OUTPUT_UNCHANGED",
+            said: "stage note: NOTE.md: not changed by the stage",
+        },
+        Case {
+            label: "pipe",
+            setup: |project| {
+                let status = Command::new("mkfifo")
+                    .arg(project.root.join("NOTE.md"))
+                    .status()
+                    .unwrap();
+                assert!(status.success());
+            },
+            reason: "OUTPUT_MISSING",
+            said: "stage note: NOTE.md: is not a regular file",
+        },
+        Case {
+            label: "link",
+            setup: |project| {
+                let target = scratch_dir("data-link-target");
+                std::os::unix::fs::symlink(&target, project.root.join("docs")).unwrap();
+            },
+            reason: "OUTPUT_MISSING",
+            said: "stage note: docs/NOTE.md: a link at docs",
+        },
+    ];
+    for case in cases {
+        let project = Project::new(&format!("blocked-{}", case.label));
+        let text = if case.label == "link" {
+            hello_data().replace("note: NOTE.md", "note: docs/NOTE.md")
+        } else {
+            hello_data()
+        };
+        project.write(".konductor/workflows/hello-data.yml", &text);
+        (case.setup)(&project);
+        let output = project.run_data(&data_script("[]", "[]"), &[]);
+        let err = stderr(&output);
+        assert_eq!(exit(&output), 1, "{}: {err}", case.label);
+        assert_eq!(
+            stdout(&output).lines().next(),
+            Some(format!("stage note: blocked ({})", case.reason).as_str()),
+            "{}",
+            case.label
+        );
+        assert!(err.contains(case.said), "{}: {err}", case.label);
+        let state = std::fs::read_to_string(project.root.join(format!(
+            ".konductor/runs/{}/state.json",
+            project.run_ids()[0]
+        )))
+        .unwrap();
+        assert!(state.contains(case.reason), "{}", case.label);
+        // Nothing of the line on standard error is stored: not the file, and not what was wrong with it.
+        for text in [
+            "NOTE.md",
+            "not there",
+            "not changed",
+            "is not a regular file",
+            "a link at",
+        ] {
+            assert!(
+                !state.contains(text),
+                "{}: {text} is in the state",
+                case.label
+            );
+        }
+    }
+}
+
+#[test]
+fn param_flag_refuses_a_bad_argument() {
+    let project = Project::new("param-refused");
+    let over = format!("big={}", "x".repeat(65_537));
+    let cases: [(&[&str], &str); 11] = [
+        (&["--param", "S3CRETVALUE"], "needs `name=value`"),
+        (&["--param", "Topic=S3CRETVALUE"], "is not a param name"),
+        (&["--param", "goal=S3CRETVALUE"], "`--goal`"),
+        (
+            &["--param", "a=S3CRETVALUE", "--param", "a=other"],
+            "more than once",
+        ),
+        (
+            &["--param", "topic=S3CRETVALUE"],
+            "does not declare the param `topic`",
+        ),
+        (&["--param", &over], "65536"),
+        (
+            &["--param", "abcdefghijkl1mnop=S3CRETVALUE"],
+            "does not declare the param (not shown)",
+        ),
+        // A name that is refused by the command line itself is never echoed when it looks like a secret.
+        (
+            &["--param", "AKIAIOSFODNN7EXAMPLE=S3CRETVALUE"],
+            "(not shown) is not a param name",
+        ),
+        (
+            &[
+                "--param",
+                "abcdefghijkl1mnop=a",
+                "--param",
+                "abcdefghijkl1mnop=S3CRETVALUE",
+            ],
+            "The param (not shown) is given more than once",
+        ),
+        // Names that are properties of an object in another language are plain names here.
+        (
+            &["--param", "constructor=S3CRETVALUE"],
+            "does not declare the param `constructor`",
+        ),
+        (
+            &["--param", "__proto__=S3CRETVALUE"],
+            "`__proto__` is not a param name",
+        ),
+    ];
+    for (extra, message) in cases {
+        let output = project.run_with_script(&passing_script(), extra);
+        let err = stderr(&output);
+        assert_eq!(exit(&output), 64, "{extra:?}: {err}");
+        assert!(err.contains(message), "{extra:?}: {err}");
+        assert!(!err.contains("S3CRETVALUE"), "{extra:?}: {err}");
+        assert!(!err.contains("abcdefghijkl1mnop"), "{extra:?}: {err}");
+        assert!(!err.contains("AKIAIOSFODNN7EXAMPLE"), "{extra:?}: {err}");
+        assert!(project.run_ids().is_empty(), "{extra:?}");
+    }
+}
+
 #[test]
 fn the_final_line_of_a_fake_run_names_the_harness_so_it_cannot_pass_for_a_real_run() {
     let project = Project::new("fake-label");
@@ -959,6 +1183,229 @@ fn a_git_folder_with_no_konductor_folder_exits_64_and_says_to_run_init() {
         stderr(&output)
     );
     assert!(!project.root.join(".konductor").exists());
+}
+
+// --- checks ----------------------------------------------------------------------------------------------------------
+
+fn hello_checks() -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../workflow-engine/examples/hello-checks.yml");
+    std::fs::read_to_string(path).expect("read workflow-engine/examples/hello-checks.yml")
+}
+
+/// A script for `hello-checks` whose stage succeeds and writes `content` to `NOTE.md`.
+fn checks_script(content: &str) -> String {
+    format!(
+        r#"{{"stages": {{"note": {{"reply": "{SUCCESS}", "writes": [{{"path": "NOTE.md", "content": "{content}"}}]}}}}}}"#
+    )
+}
+
+impl Project {
+    /// `flow run <name>` on the fake harness with `script`, plus `extra`.
+    fn run_named(&self, name: &str, script: &str, extra: &[&str]) -> Output {
+        let path = self.write("script.json", script);
+        let path = path.to_str().unwrap();
+        let mut args = vec!["run", name, "--harness", "fake", "--fake-script", path];
+        args.extend_from_slice(extra);
+        self.flow(&args)
+    }
+}
+
+fn checks_project(label: &str) -> Project {
+    let project = Project::new(label);
+    project.write(".konductor/workflows/hello-checks.yml", &hello_checks());
+    project
+}
+
+#[test]
+fn a_run_whose_checks_pass_verifies_them() {
+    let project = checks_project("checks-pass");
+    let output = project.run_named("hello-checks", &checks_script("a note"), &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let state = project.only_state();
+    assert_eq!(state["status"], "passed");
+    assert_eq!(state["checks"]["note-exists"], "verified");
+    assert_eq!(state["checks"]["note-has-text"], "verified");
+    assert_eq!(stderr(&output), "");
+}
+
+#[test]
+fn a_failing_check_blocks_the_stage_and_halts_the_run() {
+    let project = checks_project("checks-fail");
+    // The file is there and empty, so the output is judged fine and the `run` check does not pass.
+    let output = project.run_named("hello-checks", &checks_script(""), &[]);
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output).lines().next(),
+        Some("stage note: blocked (CHECK_FAILED)")
+    );
+    let state = project.only_state();
+    assert_eq!(state["status"], "halted");
+    assert_eq!(state["stages"]["note"]["reason"], "CHECK_FAILED");
+    assert_eq!(state["checks"]["note-exists"], "verified");
+    assert_eq!(state["checks"]["note-has-text"], "deferred");
+}
+
+#[test]
+fn a_failed_check_is_named_on_standard_error_with_the_end_of_its_output_and_never_stored() {
+    let project = Project::new("checks-loud");
+    // The program prints two lines and, on standard error, an escape sequence that would clear a screen.
+    let text = hello_checks().replace(
+        "run: [test, -s, NOTE.md]",
+        r#"run: [sh, -c, 'printf "compiling\nboom\n"; printf "\033[2Jgone" >&2; exit 3']"#,
+    );
+    project.write(
+        ".konductor/workflows/loud.yml",
+        &text.replace("hello-checks", "loud"),
+    );
+    let output = project.run_named("loud", &checks_script("a note"), &[]);
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    let err = stderr(&output);
+    assert!(
+        err.contains("stage note: check note-has-text: exit 3\n  compiling\n  boom\n"),
+        "{err}"
+    );
+    assert!(!err.contains('\u{1b}'), "{err:?}");
+    let state_text = project.read(&format!(
+        ".konductor/runs/{}/state.json",
+        project.run_ids()[0]
+    ));
+    assert!(
+        !state_text.contains("boom") && !state_text.contains("exit 3"),
+        "{state_text}"
+    );
+}
+
+#[test]
+fn an_interrupt_during_a_check_blocks_the_stage_with_session_failed() {
+    let project = Project::new("checks-interrupt");
+    // The check says it has begun by making a file, and then waits.
+    let text = hello_checks()
+        .replace(
+            "run: [test, -s, NOTE.md]",
+            "run: [sh, -c, 'echo begun > check-began; sleep 300']",
+        )
+        .replace("hello-checks", "slow");
+    project.write(".konductor/workflows/slow.yml", &text);
+    let script = project.write("script.json", &checks_script("a note"));
+    let script = script.to_str().unwrap().to_string();
+    let hash = project.trust_hash("slow").expect("a hash");
+    let child = project
+        .command(&[
+            "flow",
+            "run",
+            "slow",
+            "--harness",
+            "fake",
+            "--fake-script",
+            &script,
+            "--trust",
+            &hash,
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn konductor");
+    let child_id = child.id();
+    let mut child = InterruptOnDrop(Some(child));
+    let began = project.root.join("check-began");
+    let until = std::time::Instant::now() + Duration::from_secs(30);
+    while !began.exists() {
+        assert!(std::time::Instant::now() < until, "the check never began");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let signalled = Command::new("kill")
+        .args(["-INT", &child_id.to_string()])
+        .status()
+        .expect("kill");
+    assert!(signalled.success());
+    let output = child.0.take().unwrap().wait_with_output().expect("wait");
+    assert_eq!(exit(&output), 1, "{}", stderr(&output));
+    let state = project.only_state();
+    assert_eq!(state["stages"]["note"]["reason"], "SESSION_FAILED");
+    assert_eq!(state["status"], "halted");
+}
+
+/// A run that is still going when a test fails is interrupted, so the program of its check does not outlive the test.
+struct InterruptOnDrop(Option<std::process::Child>);
+
+impl Drop for InterruptOnDrop {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            if child.try_wait().ok().flatten().is_none() {
+                let _ = Command::new("kill")
+                    .args(["-INT", &child.id().to_string()])
+                    .status();
+                let _ = child.wait();
+            }
+        }
+    }
+}
+
+/// The first executable called `name` in the folders of `PATH`.
+fn program_on_path(name: &str) -> PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").expect("PATH"))
+        .map(|folder| folder.join(name))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| panic!("{name} is not on PATH"))
+}
+
+#[test]
+fn a_run_check_with_no_timeout_program_prints_the_warning_and_a_file_only_workflow_does_not() {
+    // A `PATH` that holds `test` and nothing else, so neither `timeout` nor `gtimeout` is found.
+    let bin_dir = scratch_dir("checks-no-timeout-bin");
+    std::os::unix::fs::symlink(program_on_path("test"), bin_dir.join("test")).unwrap();
+    let project = checks_project("checks-warning");
+    let script = project.write("script.json", &checks_script("a note"));
+    let script = script.to_str().unwrap().to_string();
+    let hash = project.trust_hash("hello-checks").expect("a hash");
+    let output = project
+        .command(&[
+            "flow",
+            "run",
+            "hello-checks",
+            "--harness",
+            "fake",
+            "--fake-script",
+            &script,
+            "--trust",
+            &hash,
+        ])
+        .env("PATH", &bin_dir)
+        .output()
+        .expect("spawn konductor");
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("warning: Neither `timeout` nor `gtimeout` was found on PATH"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        stderr(&output).contains("a session or a check"),
+        "{}",
+        stderr(&output)
+    );
+    // A workflow with only file checks runs no program of its own, so it says nothing about `timeout`.
+    let plain = Project::new("checks-no-warning");
+    let script = plain.write("script.json", &passing_script());
+    let output = plain
+        .command(&[
+            "flow",
+            "run",
+            "hello-plan",
+            "--harness",
+            "fake",
+            "--fake-script",
+            script.to_str().unwrap(),
+            "--trust",
+            &plain.trust_hash("hello-plan").expect("a hash"),
+        ])
+        .env("PATH", &bin_dir)
+        .output()
+        .expect("spawn konductor");
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert!(!stderr(&output).contains("timeout"), "{}", stderr(&output));
+    std::fs::remove_dir_all(&bin_dir).ok();
 }
 
 // --- the git-ignore line for the runs ------------------------------------------------------------------------------

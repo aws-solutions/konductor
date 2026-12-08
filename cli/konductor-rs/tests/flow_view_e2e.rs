@@ -409,6 +409,367 @@ fn a_run_of_an_untrusted_workflow_is_refused_and_a_trusted_one_runs_to_the_end()
     assert!(body.contains("trust_required"));
 }
 
+/// The params are judged before trust, so an untrusted workflow with a bad param says what is wrong with the param
+/// and not that it needs trust. The entry is handed the result and does not prepare the run again.
+#[test]
+fn a_bad_param_is_answered_before_trust_on_the_real_entry() {
+    let project = Project::new("bad-param");
+    let mut view = project.view();
+    view.sign_in();
+    let undeclared = "{\"params\":{\"goal\":\"g\",\"topic\":\"S3CRETVALUE\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(undeclared));
+    assert_eq!(status, 422, "{body}");
+    let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(json["code"], "bad_params");
+    assert!(
+        json["error"].as_str().unwrap().contains("`topic`"),
+        "{body}"
+    );
+    assert!(!body.contains("S3CRETVALUE"), "{body}");
+    // The same call with a good body reaches the trust question.
+    let good = "{\"params\":{\"goal\":\"g\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(good));
+    assert_eq!(
+        (status, body.contains("trust_required")),
+        (409, true),
+        "{body}"
+    );
+}
+
+/// A stage that leaves its declared output behind blocks a canvas run, and what blocked it goes to the log of the
+/// server (its standard error) and not to the page: the run the page reads holds the reason code and nothing else.
+#[test]
+fn a_canvas_run_that_leaves_no_output_logs_the_file_and_tells_the_page_only_the_code() {
+    let project = Project::new("blocked-output");
+    let data =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-engine/examples/hello-data.yml");
+    std::fs::write(
+        project.root.join(".konductor/workflows/hello-data.yml"),
+        std::fs::read_to_string(data).unwrap(),
+    )
+    .unwrap();
+    let script = project.home.join("data-script.json");
+    std::fs::write(
+        &script,
+        format!(
+            r#"{{"stages": {{"note": {{"reply": "{SUCCESS}"}}, "summary": {{"reply": "{SUCCESS}"}}}}}}"#
+        ),
+    )
+    .unwrap();
+    let trusted = project.run(&["flow", "trust", "hello-data", "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let mut view = project.view_with_env(
+        &project.root,
+        &["flow", "view", "hello-data", "--harness", "fake"],
+        &[("KONDUCTOR_FAKE_SCRIPT", script.to_str().unwrap())],
+    );
+    view.sign_in();
+    let mut stderr = view.child.stderr.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    let (status, _, body) = view.call("POST", "/api/run", Some("{\"params\":{\"goal\":\"g\"}}"));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    let answer = loop {
+        let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            break body;
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let run: serde_json::Value = serde_json::from_str(&answer).unwrap();
+    assert_eq!(run["run"]["status"], "halted", "{answer}");
+    assert_eq!(
+        run["run"]["stages"]["note"]["reason"], "OUTPUT_MISSING",
+        "{answer}"
+    );
+    for text in ["NOTE.md", "not there"] {
+        assert!(
+            !answer.contains(text),
+            "{text} is in the page's answer: {answer}"
+        );
+    }
+    assert_eq!(view.stop("HUP").code(), Some(0));
+    let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+    assert!(log.contains("stage note: NOTE.md: not there"), "{log}");
+}
+
+/// Starts `flow view` on a project that holds `workflow` as `name`, with the fake harness and a script whose stage
+/// `note` writes `NOTE.md`. The workflow is trusted. Standard error is read on a thread, and its text comes on the
+/// channel when the server ends.
+fn view_of_a_workflow_with_checks(
+    project: &Project,
+    name: &str,
+    workflow: &str,
+) -> (View, mpsc::Receiver<String>) {
+    view_of_a_workflow_with_checks_after(project, name, workflow, "", None)
+}
+
+/// The same, where the first session also has `more` after its `writes`, such as a `wait_for`, and the server has
+/// `path` as its `PATH` when one is given.
+fn view_of_a_workflow_with_checks_after(
+    project: &Project,
+    name: &str,
+    workflow: &str,
+    more: &str,
+    path: Option<&Path>,
+) -> (View, mpsc::Receiver<String>) {
+    std::fs::write(
+        project
+            .root
+            .join(format!(".konductor/workflows/{name}.yml")),
+        workflow,
+    )
+    .unwrap();
+    let script = project.home.join("checks-script.json");
+    std::fs::write(
+        &script,
+        format!(
+            r#"{{"stages": {{"note": {{"reply": "{SUCCESS}", "writes": [{{"path": "NOTE.md", "content": "text"}}]{more}}}}}}}"#
+        ),
+    )
+    .unwrap();
+    let trusted = project.run(&["flow", "trust", name, "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let mut env = vec![("KONDUCTOR_FAKE_SCRIPT", script.to_str().unwrap())];
+    if let Some(path) = path {
+        env.push(("PATH", path.to_str().unwrap()));
+    }
+    let mut view = project.view_with_env(
+        &project.root,
+        &["flow", "view", name, "--harness", "fake"],
+        &env,
+    );
+    view.sign_in();
+    let mut stderr = view.child.stderr.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    (view, rx)
+}
+
+fn checks_example() -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../workflow-engine/examples/hello-checks.yml");
+    std::fs::read_to_string(path).unwrap()
+}
+
+/// A canvas run whose `run` check fails: the page gets the reason code, and the check, how it ended and the end of its
+/// output go to the log of the server.
+#[test]
+fn a_canvas_run_with_a_failing_check_logs_the_check_and_tells_the_page_only_the_code() {
+    let project = Project::new("failing-check");
+    let workflow = checks_example().replace(
+        "run: [test, -s, NOTE.md]",
+        r#"run: [sh, -c, 'echo widget-broke; exit 4']"#,
+    );
+    let (view, rx) = view_of_a_workflow_with_checks(&project, "hello-checks", &workflow);
+    let (status, _, body) = view.call("POST", "/api/run", Some("{\"params\":{\"goal\":\"g\"}}"));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    let answer = loop {
+        let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            break body;
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let run: serde_json::Value = serde_json::from_str(&answer).unwrap();
+    assert_eq!(run["run"]["status"], "halted", "{answer}");
+    assert_eq!(run["run"]["stages"]["note"]["reason"], "CHECK_FAILED");
+    assert_eq!(run["run"]["checks"]["note-exists"], "verified");
+    assert_eq!(run["run"]["checks"]["note-has-text"], "deferred");
+    for text in ["widget-broke", "exit 4", "note-has-text: exit"] {
+        assert!(!answer.contains(text), "{text} is in the answer: {answer}");
+    }
+    assert_eq!(view.stop("HUP").code(), Some(0));
+    let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+    assert!(
+        log.contains("stage note: check note-has-text: exit 4\n  widget-broke"),
+        "{log}"
+    );
+}
+
+/// The signal that stops the server ends the program of a running check too, and the run reads as halted.
+#[test]
+fn a_signal_ends_the_program_of_a_running_check_and_the_server_exits_0() {
+    let project = Project::new("live-check");
+    let pid_file = project.root.join("check.pid");
+    let workflow = checks_example().replace(
+        "run: [test, -s, NOTE.md]",
+        &format!(
+            "run: [sh, -c, 'sleep 300 & echo $! > {}; wait']",
+            pid_file.display()
+        ),
+    );
+    let (view, _log) = view_of_a_workflow_with_checks(&project, "hello-checks", &workflow);
+    let (status, _, body) = view.call("POST", "/api/run", Some("{\"params\":{\"goal\":\"g\"}}"));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    let child = loop {
+        if let Some(pid) = std::fs::read_to_string(&pid_file)
+            .ok()
+            .and_then(|text| text.trim().parse::<u32>().ok())
+        {
+            break pid;
+        }
+        assert!(Instant::now() < until, "the check never started");
+        std::thread::sleep(Duration::from_millis(25));
+    };
+    assert!(alive(child));
+    assert_eq!(view.stop("INT").code(), Some(0));
+    let until = Instant::now() + Duration::from_secs(10);
+    while alive(child) {
+        assert!(Instant::now() < until, "the check outlived the server");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let state = std::fs::read_to_string(
+        project
+            .root
+            .join(format!(".konductor/runs/{run_id}/state.json")),
+    )
+    .unwrap();
+    let state: serde_json::Value = serde_json::from_str(&state).unwrap();
+    assert_eq!(state["status"], "halted", "{state}");
+    assert_eq!(state["checks"]["note-has-text"], "deferred");
+}
+
+/// A canvas run of a workflow with a `run` check, on a `PATH` with no `timeout` program, says so in the log of the server
+/// before the first check, as `flow run` does.
+#[test]
+fn a_canvas_run_with_a_run_check_and_no_timeout_program_says_so_in_the_log() {
+    let bin_dir = scratch_dir("view-no-timeout-bin");
+    let test_program = std::env::split_paths(&std::env::var_os("PATH").expect("PATH"))
+        .map(|folder| folder.join("test"))
+        .find(|path| path.is_file())
+        .expect("test is on PATH");
+    std::os::unix::fs::symlink(test_program, bin_dir.join("test")).unwrap();
+    let project = Project::new("view-no-timeout");
+    let (view, rx) = view_of_a_workflow_with_checks_after(
+        &project,
+        "hello-checks",
+        &checks_example(),
+        "",
+        Some(&bin_dir),
+    );
+    let (status, _, body) = view.call("POST", "/api/run", Some("{\"params\":{\"goal\":\"g\"}}"));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    loop {
+        let (_, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            assert_eq!(json["run"]["status"], "passed", "{body}");
+            break;
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(view.stop("HUP").code(), Some(0));
+    let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+    assert!(
+        log.contains("warning: Neither `timeout` nor `gtimeout` was found on PATH"),
+        "{log}"
+    );
+    std::fs::remove_dir_all(&bin_dir).ok();
+}
+
+/// A signal that comes while the stage is still in its session keeps its check from starting: the run goes on to the
+/// check, which sees the interrupt first and does not run the program.
+#[test]
+fn a_signal_before_a_check_starts_keeps_its_program_from_starting() {
+    let project = Project::new("signal-before-check");
+    let fifo = project.root.join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let workflow = checks_example().replace(
+        "run: [test, -s, NOTE.md]",
+        "run: [sh, -c, 'echo begun > check-began; sleep 300']",
+    );
+    let more = format!(r#", "wait_for": "{}""#, fifo.display());
+    let (mut view, _log) =
+        view_of_a_workflow_with_checks_after(&project, "hello-checks", &workflow, &more, None);
+    let (status, _, body) = view.call("POST", "/api/run", Some("{\"params\":{\"goal\":\"g\"}}"));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // The server is told to stop while the session waits on the pipe. It waits for the run, so it has not exited.
+    let pid = view.child.id().to_string();
+    assert!(Command::new("kill")
+        .args(["-INT", &pid])
+        .status()
+        .unwrap()
+        .success());
+    // Releasing the session lets the run reach its check, which the interrupt keeps from starting.
+    let release = std::thread::spawn(move || std::fs::write(&fifo, "go").unwrap());
+    let until = Instant::now() + Duration::from_secs(30);
+    let status = loop {
+        if let Some(status) = view.child.try_wait().unwrap() {
+            break status;
+        }
+        assert!(Instant::now() < until, "flow view did not stop");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    release.join().unwrap();
+    assert_eq!(status.code(), Some(0));
+    assert!(!project.root.join("check-began").exists());
+    let state = std::fs::read_to_string(
+        project
+            .root
+            .join(format!(".konductor/runs/{run_id}/state.json")),
+    )
+    .unwrap();
+    let state: serde_json::Value = serde_json::from_str(&state).unwrap();
+    assert_eq!(
+        state["stages"]["note"]["reason"], "SESSION_FAILED",
+        "{state}"
+    );
+}
+
 /// Whether a process still runs. A zombie that nobody has reaped yet does not count.
 fn alive(pid: u32) -> bool {
     let output = Command::new("/bin/ps")

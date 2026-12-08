@@ -25,6 +25,11 @@ has no canvas server yet.
   groups that a killed owner left behind (`runner.rs`, `sweep_session`). A harness that cannot get the group recorded
   stops the session, because the callback that records it returns a `Result`. `trust.rs` holds the
   trust hash and its byte layout, the verdict on a `--trust` hash, and the summary the user reads before confirming.
+  `checks.rs` runs the checks that a stage names in `done_when` after its outputs are judged, through the launcher
+  port: a `file` check looks for a regular file, and a `run` check starts a program with no shell, in the project
+  folder, with a 10 minute limit and a one hour total for the run. The trust hash covers the workflow and the tool
+  files, not the program a check starts, so a `run` check can run a file that an earlier stage wrote. `run` and
+  `done_when` are read from slice 3a, which this build honors.
 - `adapters` holds what touches the world: the file source and the lookup of a bare name in `.konductor/workflows/` of
   the project and then of the home folder and then among the workflows built into the binary (`shipped.rs`, which embeds
   the files of `library/`, works out whether this build can read each, and is held to the canvas stub's table of the
@@ -46,7 +51,11 @@ has no canvas server yet.
   (`kiro_harness.rs`), which runs one headless Kiro CLI session for each stage and passes no `--trust-tools`, so the
   agent file alone says what may run without asking; the `claude` harness (`claude_harness.rs`), which runs one headless
   Claude Code session for each stage and maps the agent's `tools` to `--allowedTools` rules; and the `fake` harness,
-  which replays scripted replies and is for tests only.
+  which replays scripted replies and is for tests only. A script entry may have `writes`, a list of files the session
+  writes, so a test can show a stage that leaves its declared outputs behind: `writes` makes the fake harness write
+  files, so a script is code you run. The project files that a stage's evidence looks at (`project_files.rs`) are
+  looked at without following a link: an output path may not go through a link, so a monorepo with
+  `docs -> ../shared/docs` must declare the real path, and a link, a folder or a pipe at an output counts as not there.
   The canvas server (`canvas/`) is the HTTP adapter of step 1g. It adds no port to the core. It binds `127.0.0.1` only,
   answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker, the file source
   and the run state (all but the three operations of the workflow library, which the session leaves out of its

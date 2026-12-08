@@ -1079,7 +1079,7 @@ stdout instead:
 ```bash
 konductor flow check <name> [--json]
 konductor flow show <name> [--json]
-konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--trust <hash>] [--json]
+konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--param name=value]... [--trust <hash>] [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
 konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>]
@@ -1128,20 +1128,41 @@ directory or anything bigger is treated as not there, and a link is never follow
 - `flow check` validates the file and reports every problem with its file, line, column, code and message, and a
   suggestion when it has one. A key that a later release adds is `NOT_SUPPORTED_BY_THIS_BUILD`, and its message says
   it is not supported yet. With `--json` it prints one JSON object with the diagnostics.
-- `flow show` prints the resolved workflow as JSON, with the text of each prompt. Keys are sorted, nothing in it is a
-  machine path, and the bytes are the same whatever order the keys have in the file. `--json` prints the same
+- `flow show` prints the resolved workflow as JSON, with the text of each prompt. Keys are sorted, except that the
+  `outputs` of a stage keep the order of the file. Nothing in it is a machine path, and the bytes are the same
+  whatever order the other keys have in the file. `--json` prints the same
   document and makes a failure JSON as well.
 
 - `flow run` runs the stages in order, each in a fresh session on the harness that `--harness` names. Each session is
   given the stage prompt, and the stage passes when the session exits 0 and its final message ends with a valid
   `KONDUCTOR_RESULT {"status": "success", "outputs": [...]}` line. Otherwise the stage is `blocked` with a reason
   (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `SESSION_FAILED` or `TIMEOUT`), the run is
-  `halted`, and the later stages stay `pending`. The harness decides a time-out: a stage is `TIMEOUT` only when its
-  session reports that it ran past the 30-minute limit. The time a stage took is recorded for information and never
-  blocks a stage that finished. The checks in `intent.accept` are recorded as `deferred`; nothing runs
-  them yet. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is used. A
-  `--goal` that is empty or only white space is a usage error, and so is a rendered stage prompt over 100 KiB. Each
-  stage prints a line such as `stage plan: passed`, and the last line is `run <run-id>: passed` or `halted`. On the
+  `halted`, and the later stages stay `pending`. A stage that declares `outputs` also needs each file new or changed
+  since before its session: a file that is not there, or is a link, a folder or a pipe, is `OUTPUT_MISSING`, and one
+  with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
+  error and is not part of the run state. An output path may not go through a link, so a repo with `docs -> ../shared`
+  must declare the real path. A file over 16 MiB, or past 64 MiB of outputs in one stage, is judged by its size and
+  time only. A reference such as `{run.topic}` or `{plan.design}` in a prompt is filled in from the params of the
+  run and the declared path of the output, and `\{run.topic}` writes the text as it is. The harness decides a
+  time-out: a stage is `TIMEOUT` only when its session reports that it ran past the 30-minute limit. The time a
+  stage took is recorded for information and never blocks a stage that finished. A stage that lists checks in
+  `done_when` runs them in order after its outputs are judged: a `file` check passes for a regular file in the
+  project, and a `run` check starts its command with no shell, in the project folder, in its own process group, and
+  passes when it exits 0. Each check may run for 10 minutes, and all the checks of a run share one hour. A passed
+  check is `verified` in the run state, and one that did not pass, or that no stage names, stays `deferred`. A check
+  that does not pass blocks the stage with `CHECK_FAILED` (or `TIMEOUT`, or `SESSION_FAILED` when you interrupt it),
+  the run halts, and the check and the last 20 lines of its output are on standard error and never in the state. A
+  workflow with a `run` check asks for your confirmation in every scope, and the summary shows the whole command.
+  Where there is no `timeout` or `gtimeout` program, the limit of a check lasts only while this command runs, and a
+  warning says so. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is
+  used. A
+  `--goal` that is empty or only white space is a usage error, and so is a rendered stage prompt over 100 KiB.
+  `--param name=value` gives a param that the workflow declares, once for each param. A param left out takes its
+  default, and a `required` one with no default must be given. An argument with no `=`, a name that is not a param
+  name (`goal` included), a name given twice, a name the workflow does not declare, a value over 65536 characters and a
+  value or prompt that holds a NUL character are usage errors. The limit is in characters, and one command-line
+  argument is limited by the system (about 128 KiB), so a longer value needs the canvas. A message names a param
+  only when its name is short and plain, and never prints a value. Each stage prints a line such as `stage plan: passed`, and the last line is `run <run-id>: passed` or `halted`. On the
   `fake` harness that line ends with ` (harness: fake, no agent ran)`. With `--json` it prints only the run state,
   which names the harness.
 
@@ -1314,8 +1335,12 @@ directory or anything bigger is treated as not there, and a link is never follow
   http://127.0.0.1:34227/#d5f803450de8a39b039fc7a1d5e265e2e4d21fddcf3445438c184c0fe3496b32
   ```
 
-**Trust.** A project workflow runs only after you confirm it, once for each workflow. A user workflow needs no
-confirmation, unless the repository has tool configuration files. A headless run loads some of them without asking, and
+**Trust.** A project workflow runs only after you confirm it, once for each workflow. So does any workflow with a
+`run` check, in every scope, because the check starts a program with your rights. The summary shows each command whole.
+A program named by a relative path is marked "a program in the project". The loader refuses a `..` part in the
+program, but it reads only the text of the first word, so a link inside the repository can still point outside it.
+Read the command and not only the mark. Any other user workflow needs no confirmation, unless the
+repository has tool configuration files. A headless run loads some of them without asking, and
 others can approve a tool or start a program: `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`,
 `.kiro/settings/mcp.json`, and the files under `.kiro/agents/`, `.claude/agents/`, `.claude/commands/`,
 `.claude/skills/` and `.claude/hooks/`. Then every workflow run there needs it. Git usually ignores

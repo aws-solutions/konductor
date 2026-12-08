@@ -1,0 +1,11 @@
+format: konductor/1
+name: param-required-not-boolean
+version: 0.1.0
+intent:
+  outcome: Say hello
+params:
+  topic:
+    required: yes
+stages:
+  - name: write
+    agent: k-developer

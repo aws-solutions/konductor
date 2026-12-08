@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The shipped review workflow, ported from `agent-sops/k-adversarial-pull-request-review.sop.md`.
 //!
-//! The port uses keys of slices 2 and 3a (`params.<name>`, `stages[].outputs`, `stages[].done_when`), which this
-//! build does not know yet, so `check_text` reports each of them as `NOT_SUPPORTED_BY_THIS_BUILD` and gives back no
-//! workflow. These tests therefore read the file with the YAML loader and hold it to what can be held at slice 1:
+//! The port uses keys of slices 2 and 3a (`params.<name>`, `stages[].outputs`, `stages[].done_when`). This build reads
+//! those of slice 2 and not yet `done_when`, so `check_text` reports it as `NOT_SUPPORTED_BY_THIS_BUILD` and gives back
+//! no workflow. These tests therefore read the file with the YAML loader and hold it to what can be held without one:
 //! that the SOP's steps all reach a stage, that each review stage names the skill the SOP gives it, that the
 //! personas stay apart, that every stage marks what it reads as content under review, and that the stage prompts are
 //! the ones in the golden files. Building the file into the binary, raising `BUILD_SLICE` and running the port end to
@@ -22,7 +22,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::MemorySource;
-use workflow_core::diagnostic::Code;
 use workflow_core::model::Stage;
 use workflow_core::source_map::SourceMap;
 use workflow_core::yaml::{load, Node};
@@ -176,6 +175,9 @@ fn stages_of(text: &str) -> Vec<Stage> {
             outcome: text_of(item, "outcome"),
             prompt: text_of(item, "prompt"),
             prompt_file: text_of(item, "prompt_file"),
+            template: None,
+            outputs: Vec::new(),
+            done_when: Vec::new(),
         })
         .collect()
 }
@@ -753,19 +755,9 @@ fn the_stage_prompts_match_their_golden_files() {
 }
 
 #[test]
-fn this_build_refuses_the_port_only_for_the_keys_of_slices_2_and_3a() {
+fn the_port_checks_clean_at_this_build() {
     let text = port_text();
     let checked = check_text(NAME, &text, &MemorySource::default());
-
-    let unexpected: Vec<&str> = checked
-        .diagnostics
-        .iter()
-        .filter(|d| d.code != Code::NotSupportedByThisBuild)
-        .map(|d| d.code.as_str())
-        .collect();
-    assert_eq!(unexpected, Vec::<&str>::new(), "{:#?}", checked.diagnostics);
-    assert!(
-        !checked.diagnostics.is_empty(),
-        "this build is at slice 1, so the port's later keys are still refused; raise BUILD_SLICE and delete this test",
-    );
+    assert_eq!(checked.diagnostics, vec![], "{:#?}", checked.diagnostics);
+    assert!(checked.workflow.is_some());
 }

@@ -2,7 +2,7 @@
 //! The clocks: the system clock, and a clock the fake harness moves forward to stand for the time a session took.
 
 use std::cell::Cell;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use workflow_core::ports::Clock;
 
@@ -20,6 +20,28 @@ impl Clock for SystemClock {
             .map_or(0, |elapsed| {
                 u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
             })
+    }
+}
+
+/// Milliseconds since this clock was made, counted on the monotonic clock of the system. A suspend or a step of the
+/// wall clock does not change it by more than the time that passed, and nothing a harness adds reaches it. The total
+/// time of the checks of a run is counted on it, from the start of the run.
+#[derive(Debug, Clone, Copy)]
+pub struct MonotonicClock {
+    begun: Instant,
+}
+
+impl MonotonicClock {
+    pub fn start() -> MonotonicClock {
+        MonotonicClock {
+            begun: Instant::now(),
+        }
+    }
+}
+
+impl Clock for MonotonicClock {
+    fn now_ms(&self) -> u64 {
+        u64::try_from(self.begun.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 }
 

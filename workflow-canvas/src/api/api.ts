@@ -2,7 +2,6 @@
 import type {
   CheckResult,
   DiagnosticView,
-  RunView,
   SaveResult,
   Session,
   WorkflowDocument,
@@ -37,18 +36,6 @@ export interface WorkflowApi {
     text: string,
     name?: string,
   ): Promise<CheckResult>;
-  /**
-   * Starts a run of the root workflow with the goal; resolves to its id.
-   * Aborting the signal ends the call.
-   */
-  startRun(
-    token: string,
-    goal: string,
-    signal?: AbortSignal,
-    name?: string,
-  ): Promise<string>;
-  /** Reads the state of a run, live or finished. */
-  getRun(token: string, runId: string, signal?: AbortSignal): Promise<RunView>;
 }
 
 /** A call that failed, with a message that is fit to show to a person. */
