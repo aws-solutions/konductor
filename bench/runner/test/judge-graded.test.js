@@ -158,7 +158,7 @@ test('every judge call is a ledger line, and a cached call is a line at 0 credit
 test('a judge budget stops new calls at 90% and the skipped units say so', async () => {
   const { root, runDir, common } = fixture();
   try {
-    const j = await runJudging({ ...common, modes: ['rubric'], judges: ['gpt-test', 'glm-test'], budgetCredits: 0.32, caller: stub((p) => JSON.stringify({ criteria: [{ id: 'c1', verdict: 'pass', evidence: 'a.txt' }, { id: 'c2', verdict: 'pass', evidence: 'a.txt' }] })) });
+    const j = await runJudging({ ...common, modes: ['rubric'], judges: ['gpt-test', 'glm-test'], budgetCredits: 0.32, callWorst: 0.01, caller: stub((p) => JSON.stringify({ criteria: [{ id: 'c1', verdict: 'pass', evidence: 'a.txt' }, { id: 'c2', verdict: 'pass', evidence: 'a.txt' }] })) });
     const skipped = j.rubric.filter((r) => /^budget reached/.test(r.judgeError || ''));
     assert.ok(skipped.length >= 1);
     assert.match(skipped[0].judgeError, /90%/);
@@ -175,6 +175,6 @@ test('runJudging reports the guard state: hard when the budget was passed, ok wi
   const b = fixture();
   try {
     const caller = stub((p) => reply(p, { vanilla: [3, 3], arm: [4, 4] }));
-    assert.equal((await runJudging({ ...b.common, budgetCredits: 0.1, caller })).guardState, 'hard');
+    assert.equal((await runJudging({ ...b.common, budgetCredits: 0.1, callWorst: 0.01, caller })).guardState, 'hard');
   } finally { cleanup(b.root); }
 });

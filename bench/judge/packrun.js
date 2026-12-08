@@ -16,7 +16,7 @@ const { withCache, hasCachedReply } = require('./model.js');
 const { taskRevision, readAnswerKey } = require('./revision.js');
 const { openLedger } = require('../runner/lib/credit-ledger.js');
 const { DEFAULT_BACKEND, checkBackend, planSalt } = require('./backends.js');
-const { judgeOnce, notJudgedReason, runKey, estimateSpend } = require('./run.js');
+const { judgeOnce, notJudgedReason, runKey, estimateSpend, holdFor, bookCalls, REASK_WORST_CREDITS, REASK_WORST_USD } = require('./run.js');
 const { mergeRecords, addSpend } = require('./merge.js');
 const { writeAtomic } = require('../runner/lib/owned.js');
 const pack = require('./pack/index.js');
@@ -136,6 +136,7 @@ async function runPackJudging(o) {
   const units = [];
   for (const judge of judges) for (const p of plan) units.push({ judge, p });
   const maxPromptBytes = promptBytesFor(backend);
+  const callWorst = o.callWorst ?? (usdMode ? REASK_WORST_USD : REASK_WORST_CREDITS);
   let spent = 0;
   let spentUsd = 0;
   const spentByJudge = {};
@@ -145,15 +146,17 @@ async function runPackJudging(o) {
     const judgedItems = judgedItemsOf(p);
     if (!judgedItems.length) return { skipped: true, calls: [], parseFailures: 0 };
     const prompt = packPromptOf(p, redactions, askReason, thePack);
+    // D-369: the unit holds the worst case of its calls (up to two) before the first and settles it with the first row.
+    const hold = holdFor(study, 2 * callWorst);
+    if (hold === null) return onSkip();
     const out = await judgeOnce({ caller: callerOf(p), model: judge, prompt, maxPromptBytes, check: packCheck(judgedItems, askReason) });
     const live = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.credits ?? 0), 0);
     const liveUsd = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.usd || 0), 0);
     spent += live; spentUsd += liveUsd;
     spentByJudge[judge] = (spentByJudge[judge] || 0) + live;
     spentUsdByJudge[judge] = (spentUsdByJudge[judge] || 0) + liveUsd;
-    for (const c of out.calls) {
-      study.record({ kind: 'judge', unit: usdMode ? 'usd' : 'credits', judge, mode: 'quality-pack', arm: p.run.armId, task: p.run.taskId, replicate: p.run.replicate, credits: c.cached ? 0 : c.credits, ...(usdMode ? { usd: c.cached ? 0 : (c.usd ?? null), tokens: c.cached ? null : (c.tokens ?? null) } : {}), cached: Boolean(c.cached), ok: c.ok });
-    }
+    const rowOf = (c) => ({ kind: 'judge', unit: usdMode ? 'usd' : 'credits', judge, mode: 'quality-pack', arm: p.run.armId, task: p.run.taskId, replicate: p.run.replicate, credits: c.cached ? 0 : c.credits, ...(usdMode ? { usd: c.cached ? 0 : (c.usd ?? null), tokens: c.cached ? null : (c.tokens ?? null) } : {}), cached: Boolean(c.cached), ok: c.ok });
+    bookCalls(study, hold, out.calls.map(rowOf), { failed: Boolean(out.error), usdMode });
     log(`judged quality ${judge} ${runKey(p.run)}: ${out.error ? `ERROR ${out.error}` : 'ok'}; ${study.line()}`);
     return out;
   };

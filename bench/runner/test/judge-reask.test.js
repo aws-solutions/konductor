@@ -85,7 +85,7 @@ test('no re-ask when its 15-credit worst case would pass the guard; the first ve
   const s = setup();
   const prompts = [];
   try {
-    const j = await runJudging({ ...s.common, budgetCredits: 10, caller: stub({ id: 'expert:contract', verdict: 'fail', evidence: '(nothing in the output)' }, prompts) });
+    const j = await runJudging({ ...s.common, budgetCredits: 10, callWorst: 1, caller: stub({ id: 'expert:contract', verdict: 'fail', evidence: '(nothing in the output)' }, prompts) });
     const rec = j.rubric[0];
     assert.equal(prompts.length, 1);
     assert.equal(rec.reask.reason, 'blank');

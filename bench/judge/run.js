@@ -69,6 +69,28 @@ function exclusionClass(r) {
   return exclusionClassOfRun(notJudgedReason(r), r.result);
 }
 
+/**
+ * D-369: holds `worst` in the study ledger before a paid unit. Returns the hold id, null when the guard would be passed
+ * (the unit must not start), or undefined when nothing is held (no cap, or a ledger without reservations).
+ */
+function holdFor(study, worst) {
+  if (!study.reserve || study.budget === null) return undefined;
+  return study.reserve({ worst });
+}
+
+/**
+ * Writes the ledger rows of the calls a hold paid for. With a hold, the first row settles it (a unit that made no call
+ * settles at 0; a failed unit whose calls reported no cost settles at the hold) and the rest are plain rows; without
+ * one, every row is plain.
+ */
+function bookCalls(study, hold, rows, { failed = false, usdMode = false } = {}) {
+  if (!hold) { for (const r of rows) study.record(r); return; }
+  const [first = { kind: 'judge', unit: usdMode ? 'usd' : 'credits', credits: 0, ...(usdMode ? { usd: 0 } : {}) }, ...rest] = rows;
+  const noCost = failed && rows.length > 0 && rows.every((r) => r.cached || !(usdMode ? r.usd : r.credits));
+  study.settle(hold, noCost ? { ...first, credits: null, ...(usdMode ? { usd: null } : {}) } : first);
+  for (const r of rest) study.record(r);
+}
+
 // One judged answer: call, validate, retry once with a short correction on a bad reply.
 async function judgeOnce({ caller, model, prompt, check, maxPromptBytes = promptBytesFor(DEFAULT_BACKEND) }) {
   const calls = [];
@@ -287,6 +309,8 @@ async function runJudging(o) {
   const spentByJudge = {};
   const spentUsdByJudge = {};
   const maxPromptBytes = promptBytesFor(backend);
+  // The worst case of one call that a unit holds before it starts: 15 credits (USD 0.05), or the figure a caller measured.
+  const callWorst = o.callWorst ?? (usdMode ? REASK_WORST_USD : REASK_WORST_CREDITS);
   // o.reaskUnquoted (--reask-unquoted): re-ask unquoted pass/partial evidence and reject rubric copies. Off by default,
   // so a pass without it calls and scores as before. textOfTask is the rubric text per criterion id (views.dualCriteria).
   const reaskUnquoted = Boolean(o.reaskUnquoted);
@@ -302,7 +326,15 @@ async function runJudging(o) {
   const worker = async (u) => {
     const { prompt, check } = specOf(u);
     const caller = callerOf(u);
+    const rowOf = (c) => ({
+      kind: 'judge', unit: usdMode ? 'usd' : 'credits', judge: u.judge, mode: u.kind === 'pair' ? 'pairwise' : u.kind, arm: u.run.armId, task: u.run.taskId, replicate: u.run.replicate, ...(u.order ? { order: u.order } : {}),
+      credits: c.cached ? 0 : c.credits, ...(usdMode ? { usd: c.cached ? 0 : (c.usd ?? null), tokens: c.cached ? null : (c.tokens ?? null) } : {}), cached: Boolean(c.cached), ok: c.ok,
+    });
+    // D-369: the unit holds the worst case of its calls (up to two: a reply that fails its check is asked once more) before the first.
+    const hold = holdFor(study, 2 * callWorst);
+    if (hold === null) return onSkip();
     let out = await judgeOnce({ caller, model: u.judge, prompt, maxPromptBytes, check });
+    bookCalls(study, hold, out.calls.map(rowOf), { failed: Boolean(out.error), usdMode });
     // D-149: a rubric reply that failed every expert: item without quoting the deliverable is asked once more before its
     // verdict counts. The re-ask is paid for like any call, so it starts only when its worst case still fits the guard.
     // With --reask-unquoted, a reply that passes the D-149 test but gives a pass or partial evidence that is not in the
@@ -310,12 +342,16 @@ async function runJudging(o) {
     const why = u.kind === 'rubric' && !out.error ? reaskOf(u, out.value.criteria) : null;
     if (why) {
       const first = out.value.criteria.map((c) => ({ id: c.id, verdict: c.verdict, evidence: c.evidence }));
-      const fits = study.canAfford ? study.canAfford(usdMode ? REASK_WORST_USD : REASK_WORST_CREDITS) : !study.shouldStop();
+      const reaskWorst = usdMode ? REASK_WORST_USD : REASK_WORST_CREDITS;
+      const hold2 = holdFor(study, reaskWorst);
+      const fits = hold2 !== undefined ? hold2 !== null : study.canAfford ? study.canAfford(reaskWorst) : !study.shouldStop();
       const named = why.unquoted ? { unquoted: why.unquoted } : {};
       if (!fits || callerStop()) {
+        if (hold2) bookCalls(study, hold2, [], { usdMode });
         out = { ...out, reask: { reason: why.reason, ...named, skipped: callerStop() ?? 'the worst case of one more call does not fit the spend guard', first: null } };
       } else {
         const again = await judgeOnce({ caller, model: u.judge, prompt: prompt + reaskSuffix(why.reason, why.unquoted), maxPromptBytes, check });
+        bookCalls(study, hold2, again.calls.map(rowOf), { failed: Boolean(again.error), usdMode });
         const calls = [...out.calls, ...again.calls.map((c) => ({ ...c, reask: true }))];
         const parseFailures = out.parseFailures + again.parseFailures;
         out = again.error
@@ -329,12 +365,6 @@ async function runJudging(o) {
     const liveUsd = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.usd || 0), 0);
     spentUsd += liveUsd;
     spentUsdByJudge[u.judge] = (spentUsdByJudge[u.judge] || 0) + liveUsd;
-    for (const c of out.calls) {
-      study.record({
-        kind: 'judge', unit: usdMode ? 'usd' : 'credits', judge: u.judge, mode: u.kind === 'pair' ? 'pairwise' : u.kind, arm: u.run.armId, task: u.run.taskId, replicate: u.run.replicate, ...(u.order ? { order: u.order } : {}),
-        credits: c.cached ? 0 : c.credits, ...(usdMode ? { usd: c.cached ? 0 : (c.usd ?? null), tokens: c.cached ? null : (c.tokens ?? null) } : {}), cached: Boolean(c.cached), ok: c.ok,
-      });
-    }
     log(`judged ${u.kind} ${u.judge} ${runKey(u.run)}${u.order ? ` order ${u.order}` : ''}: ${out.error ? `ERROR ${out.error}` : 'ok'}; ${study.line()}`);
     return out;
   };
@@ -455,4 +485,4 @@ function mergeAndWrite(run, { judgeViews, passId, usdMode, judges, modes, baseli
   return out;
 }
 
-module.exports = { runJudging, planJudging, passIdOf, estimateSpend, judgeOnce, notJudgedReason, exclusionClass, exclusionClassOfRun, exclusionClassOfReason, EXCLUSION_CLASS, SCRUB_CAUSE_CLASS, RUBRIC_POLICY, runKey };
+module.exports = { runJudging, planJudging, passIdOf, estimateSpend, judgeOnce, holdFor, bookCalls, REASK_WORST_CREDITS, REASK_WORST_USD, notJudgedReason, exclusionClass, exclusionClassOfRun, exclusionClassOfReason, EXCLUSION_CLASS, SCRUB_CAUSE_CLASS, RUBRIC_POLICY, runKey };

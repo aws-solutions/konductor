@@ -125,7 +125,7 @@ test('USD budget: new calls stop at 90% of --budget-usd and the rest are recorde
   const f = fixture();
   try {
     const caller = usdStub({ usd: 0.01 });
-    const j = await runJudging({ ...f.common, caller, backend: 'opencode', backendInfo: info('deepseek-3.2'), budgetUsd: 0.02 });
+    const j = await runJudging({ ...f.common, caller, backend: 'opencode', backendInfo: info('deepseek-3.2'), budgetUsd: 0.02, callWorst: 0.001 });
     assert.equal(caller.calls.length, 2);
     assert.match(j.rubric.concat(j.pairwise).map((r) => r.judgeError).filter(Boolean)[0], /^budget reached \(usd guard/);
     assert.equal(j.guardState, 'hard');

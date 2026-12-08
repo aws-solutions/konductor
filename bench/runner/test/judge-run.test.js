@@ -177,7 +177,7 @@ test('budget guard stops new judge calls and records the skipped units', async (
   const { root, common } = fixture(['vanilla', 'v1.2.0', 'v1.1.0', 'main']);
   try {
     const caller = stub();
-    const j = await runJudging({ ...common, modes: ['rubric'], concurrency: 1, budgetCredits: 0.15, caller });
+    const j = await runJudging({ ...common, modes: ['rubric'], concurrency: 1, budgetCredits: 0.15, callWorst: 0.01, caller });
     assert.equal(j.rubric.length, 4);
     const skipped = j.rubric.filter((r) => /budget/.test(r.judgeError || ''));
     assert.ok(skipped.length >= 1 && skipped.length < 4);

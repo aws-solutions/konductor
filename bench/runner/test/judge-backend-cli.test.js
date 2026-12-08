@@ -137,9 +137,10 @@ test('mixing backends in one directory is refused both ways and leaves judgments
 test('--budget-usd stops new calls at 90% of the cap and the command exits 3 on a hard stop', () => {
   const s = sandbox();
   try {
-    s.fake.setConfig({ cost: 0.01 });
+    // Each unit holds USD 0.10 (2 calls of 0.05) before it starts, so the cost per call is scaled to the cap.
+    s.fake.setConfig({ cost: 1 });
     const run = s.mkRun('r');
-    const r = s.oc(run, '--mode', 'rubric', '--judges', 'deepseek-3.2,glm-5,gpt-5.6-luna', '--budget-usd', '0.02', '--concurrency', '1');
+    const r = s.oc(run, '--mode', 'rubric', '--judges', 'deepseek-3.2,glm-5,gpt-5.6-luna', '--budget-usd', '2', '--concurrency', '1');
     assert.equal(r.status, 3, r.stderr);
     assert.match(r.stderr, /usd guard: HARD STOP/);
     assert.equal(s.calls().length, 2);
