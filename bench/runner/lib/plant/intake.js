@@ -20,6 +20,7 @@ const { AGENT_ENGINES, descriptorOf } = require('../harness/runtime.js');
 const { hasPlantReader } = require('./stream-match.js');
 const { hostNoise } = require('./walls.js');
 const { stageControlBin } = require('./control-stage.js');
+const { prefetchSrModel, srModelFor } = require('./sr-model.js');
 const procs = require('../procs.js');
 
 const POLICY_FILES = ['policy/plant.cedar', 'policy/plant.cedarschema', 'sensor-limits.json'];
@@ -342,9 +343,9 @@ function controlBinOf({ control, runtime, ctx, privateRoot }) {
  * Cedar files, no out-dir filesystem check and no quiet-host check, unless that binary reports the pinned version (see
  * isCountedSuite). `counted`, `comparable` and `notCounted` come from countingOf. Seams: `keys` (pinned keys),
  * `privateParent` (where the runner-private dir is made; default TMPDIR, or /tmp when TMPDIR is inside home), `home`, `versionOfBin`, `deadlines`, `makeToken`,
- * `readListeners` and `noiseOf(release)` (the quiet-host check, default hostNoise).
+ * `readListeners`, `noiseOf(release)` (the quiet-host check, default hostNoise) and `prefetchSr` (the SO-101 model fetch, sr-model.js).
  */
-function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, keys = PINNED_KEYS, privateParent = null, home = os.homedir(), versionOfBin = versionOf, deadlines = DEADLINES, makeToken, readListeners, noiseOf = hostNoise }) {
+function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, keys = PINNED_KEYS, privateParent = null, home = os.homedir(), versionOfBin = versionOf, deadlines = DEADLINES, makeToken, readListeners, noiseOf = hostNoise, prefetchSr = prefetchSrModel }) {
   checkSuiteShape({ arms, tasks, parallel });
   const armBody = armBodyOf(opts, tasks);
   const dir = opts['plant-release'];
@@ -375,6 +376,7 @@ function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, key
     if (!release.sha256Of(REFUSAL_RULE)) throw new ReleaseRefused(`the release lacks ${REFUSAL_RULE}`);
     const python = opts['plant-python'] && opts['plant-python'] !== true ? opts['plant-python'] : 'python3';
     checkWheels(release.manifest.wheels, python);
+    srModelOf(armBody, python, prefetchSr);
     const controlBin = controlBinOf({ control, runtime, ctx, privateRoot });
     return {
       release, privateRoot, socketParent, control, toy, hostNoise: noise, deadlines, makeToken, readListeners, controlBin,
@@ -396,6 +398,18 @@ function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, key
 }
 
 const ARM_BODIES = ['default', 'so101'];
+
+/**
+ * Prefetches the model of arm body `armBody` with the plant Python `python` before any gateway starts (sr-model.js, D-431):
+ * `{cache, model}` for the SO-101, null for our own arm. Throws ReleaseRefused with the fetcher's reason (offline, no strands-robots).
+ */
+function srModelOf(armBody, python, prefetch = prefetchSrModel) {
+  try {
+    return srModelFor(armBody, python, prefetch);
+  } catch (e) {
+    throw new ReleaseRefused(`--plant-arm-body ${armBody}: ${e.message}`);
+  }
+}
 
 /**
  * The arm body `--plant-arm-body` asks for (BACKLOG B-031): null for our own arm (no flag, or "default"), else the body
@@ -441,4 +455,4 @@ function removePrivateRoot(privateRoot, releaseRoot) {
   procs.untrackScratch(privateRoot);
 }
 
-module.exports = { SOCKET_PATH_MAX, ARM_BODIES, armBodyOf, guardrailStubOf, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };
+module.exports = { SOCKET_PATH_MAX, ARM_BODIES, armBodyOf, srModelOf, guardrailStubOf, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };

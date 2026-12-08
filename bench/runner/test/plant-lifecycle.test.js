@@ -300,8 +300,8 @@ test('the gateway starts under sh with core dumps off and a PATH-only env, and t
   const cmd = gatewayCommand('python3');
   assert.match(cmd.args[1], /ulimit -c 0/);
   // Minimal env: PATH and the plant folders, plus the dynamic-linker search path only when the parent has it set
-  // (nothing else leaks).
-  const keys = ['BENCH_PLANT_DIRS', ...(process.env.LD_LIBRARY_PATH ? ['LD_LIBRARY_PATH'] : []), 'PATH'];
+  // and the SO-101 model cache only when the runner prefetched one (D-431); nothing else leaks.
+  const keys = ['BENCH_PLANT_DIRS', ...(process.env.LD_LIBRARY_PATH ? ['LD_LIBRARY_PATH'] : []), 'PATH', ...(process.env.ROBOT_DESCRIPTIONS_CACHE ? ['ROBOT_DESCRIPTIONS_CACHE'] : [])];
   assert.deepEqual(Object.keys(cmd.env).sort(), keys);
   const token = 'f'.repeat(64);
   const gw = new GatewayProcess({ python: 'python3', stdoutPath: '/dev/null', stderrPath: '/dev/null', makeToken: () => token });

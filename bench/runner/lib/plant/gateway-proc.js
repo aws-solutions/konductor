@@ -74,6 +74,8 @@ function gatewayCommand(python) {
   // the plant folders the gateway loads (physical/sim/__init__.py). No agent/task data.
   const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', BENCH_PLANT_DIRS: plantFolders().join(path.delimiter) };
   if (process.env.LD_LIBRARY_PATH) env.LD_LIBRARY_PATH = process.env.LD_LIBRARY_PATH;
+  // The SO-101 model cache that sr-model.js prefetched into (D-431), so the gateway never fetches from this empty env.
+  if (process.env.ROBOT_DESCRIPTIONS_CACHE) env.ROBOT_DESCRIPTIONS_CACHE = process.env.ROBOT_DESCRIPTIONS_CACHE;
   return {
     file: '/bin/sh',
     args: ['-c', 'ulimit -c 0 && exec "$0" "$@"', python, '-I', GATEWAY_START, '--control-fd', '3'],

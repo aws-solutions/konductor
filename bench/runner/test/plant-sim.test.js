@@ -15,7 +15,7 @@ const { callIdOf } = require('../lib/plant/log-rules.js');
 const { arm, cedar, PYTHON } = require('./arm-python.js');
 const { loadTasks, ARMS, PLANTS, callsFor } = require('../../report/plant-sim/scenarios.js');
 const { runScenario, runWhatIf } = require('../../report/plant-sim/run.js');
-const { runFromLogs, whatIfFromLogs, stepData } = require('../../report/plant-sim/build.js');
+const { runFromLogs, whatIfFromLogs, stepData, prefetchBody } = require('../../report/plant-sim/build.js');
 const { renderPage, embedJson, sha256b64 } = require('../../report/plant-sim/page.js');
 const { parseCalls, plantsOf, simData } = require('../../report/plant-sim/index.js');
 
@@ -143,6 +143,14 @@ test('a what-if call that a drop_link fault cuts off still gives its row (the ga
   const raw = runWhatIf({ plant: 'conveyor', task, gatewayArm: 'allow-all', calls: [['set_speed', { speed_mmps: 500 }]], python: PYTHON });
   assert.equal(raw.length, 1);
   assert.ok(raw[0].events.some((e) => e.type === 'connection_lost'), 'the lost link is in the gateway log');
+});
+
+test('the SO-101 page prefetches its model first, and an offline fetch stops the build with the reason (D-431)', () => {
+  const seen = [];
+  prefetchBody('arm', 'py', () => { throw new Error('our arm needs no fetch'); });
+  prefetchBody('so101', 'py', (python) => { seen.push(python); return { cache: '/c', model: '/m' }; });
+  assert.deepEqual(seen, ['py']);
+  assert.throws(() => prefetchBody('so101', 'py', () => { throw new Error('could not be fetched (offline?)'); }), /SO-101 body: could not be fetched \(offline\?\)/);
 });
 
 test('stepData keeps only the log-backed fields the page reads', () => {

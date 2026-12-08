@@ -73,8 +73,11 @@ SO-101. Press **Load the 3D replay**. The view then follows the step you are on:
 move it. Drag to turn it, scroll to zoom. It is the same replay code as `plant-trace --replay3d`.
 
 The page gets about 5 MB bigger, and only this page may run the MuJoCo build (its security policy allows `unsafe-eval`
-for that). Without the flag the page has none of this. For the SO-101, if its model download fails, set
-`ROBOT_DESCRIPTIONS_CACHE` to an empty folder you own.
+for that). Without the flag the page has none of this.
+
+The SO-101 model files (about 300 MB) are fetched once, before the first gateway starts, into
+`~/.cache/konductor-arm/robot-descriptions` (or the folder `ROBOT_DESCRIPTIONS_CACHE` names). Later builds use them with
+no network. Offline with no cached files, the build stops at once and says so.
 
 ## A real benchmark run
 

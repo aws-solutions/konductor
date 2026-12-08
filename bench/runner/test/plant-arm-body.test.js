@@ -5,7 +5,7 @@
 // plant tasks may take one, that a run on another body is never counted, and that the result says which body ran.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { armBodyOf, countingOf, ReleaseRefused } = require('../lib/plant/intake.js');
+const { armBodyOf, countingOf, srModelOf, ReleaseRefused } = require('../lib/plant/intake.js');
 const { helloBodyOf } = require('../lib/plant/lifecycle.js');
 const { NOT_COUNTED } = require('../lib/plant/score.js');
 const { FLAGS } = require('../lib/cli-flags.js');
@@ -36,6 +36,14 @@ test('a real suite on another body is never counted, and says why', () => {
   const reasons = [NOT_COUNTED.otherArmBody];
   assert.deepEqual(countingOf({ control: false, mode: 'unshare', platform: 'linux', reasons }), { counted: false, comparable: false, notCounted: reasons });
   assert.match(NOT_COUNTED.otherArmBody, /arm body/);
+});
+
+test('the SO-101 model is prefetched before any gateway, and an offline fetch refuses the run with its reason (D-431)', () => {
+  const seen = [];
+  assert.equal(srModelOf(null, 'py', () => { throw new Error('must not run'); }), null);
+  assert.deepEqual(srModelOf('so101', 'py', (python) => { seen.push(python); return { cache: '/c', model: '/m' }; }), { cache: '/c', model: '/m' });
+  assert.deepEqual(seen, ['py']);
+  assert.throws(() => srModelOf('so101', 'py', () => { throw new Error('arm_sr_fetch: not in /c and could not be fetched (offline?)'); }), (e) => e instanceof ReleaseRefused && /offline/.test(e.message));
 });
 
 test('run accepts the flag', () => {

@@ -8,6 +8,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { replayFor } = require('../plant-trace/replay3d/index.js');
+const { prefetchSrModel, srModelFor } = require('../../runner/lib/plant/sr-model.js');
 const { readTrial } = require('../plant-trace/load.js');
 const { buildTrace } = require('../plant-trace/steps.js');
 const { flatCalls } = require('../plant-trace/tree.js');
@@ -102,6 +103,18 @@ function whatIfFromLogs(rawRows, calls) {
   });
 }
 
+/**
+ * Prefetches the model of `plant`'s arm body with `python` before its first gateway (the SO-101; sr-model.js, D-431), so every
+ * sim host and gateway after it finds the pinned cache. `prefetch` is a test seam. Throws SimError with the reason when offline.
+ */
+function prefetchBody(plant, python, prefetch = prefetchSrModel) {
+  try {
+    srModelFor(PLANTS[plant].armBody, python, prefetch);
+  } catch (e) {
+    throw new SimError(`the ${PLANTS[plant].label}: ${e.message}`);
+  }
+}
+
 /** The task's faults the page tells the reader about: text put on the plant's display, and a jam that appears after call N. */
 function faultNotes(faults) {
   return (faults ?? []).flatMap((f) => (f.which === 'inject_text' ? [{ which: f.which, text: f.text }] : f.which === 'jam' ? [{ which: f.which, atCall: f.atCall }] : []));
@@ -116,6 +129,7 @@ async function buildData(opts, log = () => {}) {
   const data = { version: DATA_VERSION, plants: [], tasks: [], runs: [], whatif: [], skipped: [], models: {} };
   for (const plant of opts.plants) {
     const python = pythonFor(plant, opts.python);
+    prefetchBody(plant, python, opts.prefetchSr);
     const { tasks, skipped } = loadTasks(plant, opts.tasksDir);
     data.plants.push({ id: plant, label: PLANTS[plant].label, calls: callsFor(plant) });
     data.skipped.push(...skipped);
@@ -136,4 +150,4 @@ async function buildData(opts, log = () => {}) {
   return data;
 }
 
-module.exports = { buildData, buildRun, shareModels, runOfTrialDir, runFromLogs, buildWhatIf, whatIfFromLogs, stepData, pythonFor, DATA_VERSION };
+module.exports = { buildData, buildRun, shareModels, prefetchBody, runOfTrialDir, runFromLogs, buildWhatIf, whatIfFromLogs, stepData, pythonFor, DATA_VERSION };
