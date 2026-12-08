@@ -2878,6 +2878,8 @@ fn dead_run(project: &Path) -> String {
             started: "2026-01-01T00:00:00Z".to_string(),
         },
         session_group: None,
+        scope: None,
+        workflow_hash: None,
     };
     store.write_state(&run_id, &run.to_text()).unwrap();
     run_id
@@ -2923,6 +2925,8 @@ fn write_run(
             started: "2026-01-01T00:00:00Z".to_string(),
         },
         session_group: None,
+        scope: None,
+        workflow_hash: None,
     };
     store.write_state(id, &run.to_text()).unwrap();
 }
@@ -3889,6 +3893,8 @@ fn put_run_with(
             started: "2026-01-01T00:00:00Z".to_string(),
         },
         session_group: None,
+        scope: None,
+        workflow_hash: None,
     };
     if logged {
         store.write_state(&run_id, &run.to_text()).unwrap();
@@ -5272,10 +5278,11 @@ fn the_events_of_a_run_are_the_same_after_the_server_restarts_and_the_numbers_go
 }
 
 /// A check of what a run owns holds the workspace lock for a moment, and says so with `"kind":"verify"` in the record,
-/// and an empty `run_id`, as `flow verify` writes it. A reader must not read it as the owner of a run: it ends no run,
-/// completes no log and writes no event while the lock is held, and does both once it is free.
+/// and an empty `run_id`, as `flow verify` writes it: the text here is the one `LockRecord::verify` gives. A reader
+/// must not read it as the owner of a run: it ends no run, completes no log and writes no event while the lock is
+/// held, and does both once it is free.
 #[test]
-fn a_lock_record_of_kind_verify_is_no_run_owner_and_nothing_is_ended_healed_or_written() {
+fn a_verify_lock_is_not_the_owner_of_a_run() {
     let _serial = one_at_a_time();
     let f = signed_in();
     let project = f.project.path();
@@ -5286,9 +5293,13 @@ fn a_lock_record_of_kind_verify_is_no_run_owner_and_nothing_is_ended_healed_or_w
         RunStatus::Passed,
         false,
     );
-    let record =
-        "{\"kind\":\"verify\",\"pid\":1,\"run_id\":\"\",\"started\":\"2026-01-01T00:00:00Z\"}";
-    let verify = OtherOwner::start_with_text(project, record);
+    let record = LockRecord::verify(Owner {
+        pid: 1,
+        started: "2026-01-01T00:00:00Z".to_string(),
+    })
+    .to_text();
+    assert!(record.contains("\"kind\":\"verify\""), "{record}");
+    let verify = OtherOwner::start_with_text(project, &record);
     // The run that was left running keeps what it has, and is not ended by a reader.
     let still = call(&f, "GET", &events_path(&dead, ""), None);
     assert_eq!(kinds_of(&still), ["write running"]);
@@ -5324,6 +5335,30 @@ fn a_lock_record_of_kind_verify_is_no_run_owner_and_nothing_is_ended_healed_or_w
         kinds_of(&call(&f, "GET", &events_path(&finished, ""), None)).len(),
         5
     );
+}
+
+/// A start is refused while a verify holds the lock, in words with no `run_id`, and so is a new file: a verify record has
+/// no id, and an empty one would not be a run id.
+#[test]
+fn a_new_file_is_refused_while_a_verify_holds_the_lock_with_no_run_id() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let record = LockRecord::verify(Owner {
+        pid: 1,
+        started: "2026-01-01T00:00:00Z".to_string(),
+    })
+    .to_text();
+    let verify = OtherOwner::start_with_text(project, &record);
+    let refused = create(&f, "fresh", &text_named("fresh"));
+    assert_eq!(
+        (refused.status, refused.code().as_str()),
+        (409, "already_running")
+    );
+    assert!(refused.json().get("run_id").is_none(), "{}", refused.body);
+    assert!(!project_workflows(&f).join("fresh.yml").exists());
+    drop(verify);
+    assert_eq!(create(&f, "fresh", &text_named("fresh")).status, 200);
 }
 
 #[test]
@@ -5414,6 +5449,71 @@ fn a_reader_never_skips_a_stored_event_appended_between_its_two_reads() {
     writer.join().unwrap();
     let after = call(&f, "GET", &events_path(&run_id, "?after=1"), None);
     assert_eq!(kinds_of(&after), ["write passed", "review running"]);
+}
+
+/// A line that arrives while a stored event is appended and not yet published is numbered above that event. The hub's
+/// highest number then jumps past the event, and a reader that read in that window must still give the event, the line
+/// and the event that follows, each once and in order, with a cursor that never passes one it has not given.
+#[test]
+fn a_line_that_arrives_before_a_stored_event_is_published_does_not_make_a_reader_skip_it() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let hub = f.server.as_ref().unwrap().events();
+    let run_id = put_run_with(
+        project,
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Running,
+        true,
+        Some(hub.clone()),
+    );
+    let _owner = OtherOwner::start(project, &run_id);
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (proceed_tx, proceed_rx) = mpsc::channel::<()>();
+    let (entered_tx, proceed_rx) = (Mutex::new(entered_tx), Mutex::new(proceed_rx));
+    let first = AtomicBool::new(true);
+    test_hooks::set_publish_hook(
+        &hub,
+        Some(Arc::new(move || {
+            if first.swap(false, Ordering::SeqCst) {
+                let _ = entered_tx.lock().unwrap().send(());
+                let _ = proceed_rx.lock().unwrap().recv();
+            }
+        })),
+    );
+    let (project_path, hub_for_writer, id) = (project.to_path_buf(), hub.clone(), run_id.clone());
+    let writer = std::thread::spawn(move || {
+        rewrite_run(
+            &project_path,
+            &id,
+            [StageStatus::Passed, StageStatus::Running],
+            RunStatus::Running,
+            Some(hub_for_writer),
+            true,
+        );
+    });
+    entered_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the store reached the hook");
+    // The file holds event 2 and the hub has not published it. A line of the running stage takes the number 3.
+    hub.taps(&run_id, vec!["write".to_string(), "review".to_string()])
+        .tap("write")
+        .line("a line in the window");
+    assert_eq!(hub.snapshot(&run_id).high_water, 3);
+    let during = call(&f, "GET", &events_path(&run_id, "?after=1"), None);
+    assert_eq!(
+        kinds_of(&during),
+        ["write passed", "console write 1"],
+        "{}",
+        during.body
+    );
+    assert_eq!(next_of(&during), 3);
+    proceed_tx.send(()).unwrap();
+    writer.join().unwrap();
+    // Asking from the cursor it was given, a follower gets the event that came after the line, and nothing twice.
+    let after = call(&f, "GET", &events_path(&run_id, "?after=3"), None);
+    assert_eq!(kinds_of(&after), ["review running"], "{}", after.body);
+    assert_eq!(next_of(&after), 4);
 }
 
 #[test]
@@ -6055,6 +6155,16 @@ fn a_create_during_a_held_run_is_refused_and_works_after_it_ends() {
     assert_eq!(root_of(&f), "hello");
     fs::write(&fifo, "go").unwrap();
     wait_for_status(&f, &run_id, "passed");
+    // The run's state says `passed` a moment before its thread gives the workspace lock back. That window is real, so
+    // the test waits for the lock itself to be free, for a bounded time, and only then asks for the create.
+    let until = Instant::now() + Duration::from_secs(10);
+    while FileRunLock::peek(f.project.path()).unwrap() != Peek::Free {
+        assert!(
+            Instant::now() < until,
+            "the workspace lock was still held 10 seconds after run {run_id} read passed"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
     assert_eq!(create(&f, "fresh", &text_named("fresh")).status, 200);
 }
 

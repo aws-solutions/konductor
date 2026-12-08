@@ -163,6 +163,18 @@ describe('GET /api/runs/{id}/events', () => {
     expectError(await events(stub(), runId, '?after=2'), 400, 'bad_request');
   });
 
+  it('answers an after above the last seq of a finished run with no events and finished', async () => {
+    const runId = await start(stub());
+    await stub().release();
+    const seen = await follow(stub(), runId);
+    const last = seen.at(-1)!.seq;
+    expect(await page(stub(), runId, `?after=${last + 50}`)).toEqual({
+      events: [],
+      next: last + 50,
+      finished: true,
+    });
+  });
+
   it.each(['20261024-0412-99999', 'not-a-run-id'])(
     'is not_found for the run %s',
     async (runId) => {

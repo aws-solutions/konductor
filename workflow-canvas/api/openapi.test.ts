@@ -1231,6 +1231,29 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.17.9 only makes the operation text of the events say what the paragraph says', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.9 adds nothing: it makes the operation text of `getRunEvents` and its 400 response say the same as that paragraph for an `after` above the last `seq` of a run that has ended, and no call changes/,
+      );
+    });
+
+    it('says in the operation text and the 400 response of the events that a run that ended answers an after past its end', () => {
+      const operation = (
+        spec.paths['/api/runs/{id}/events'] as unknown as {
+          get: {
+            description: string;
+            responses: Record<string, { description: string }>;
+          };
+        }
+      ).get;
+      expect(words(operation.description)).toMatch(
+        /400 `bad_request` when it is above the last `seq` the run has given out and the run is still running; for a run that has ended it is 200 with no events, `next` equal to `after` and `finished` true when the log holds `run_finished`\)/,
+      );
+      expect(words(operation.responses['400']!.description)).toMatch(
+        /or `after` is above the last `seq` of a run that is still running/,
+      );
+    });
+
     it('answers a create with no project folder as 409 no_project, with a fix', () => {
       const body = jsonBodyOf(spec, 'POST /api/workflows', '409');
       const example = namedExample(body, 'noProject') as {
@@ -1374,6 +1397,27 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says in the note of version 1.17.8 that a verify holds the lock and already_running then has no run_id', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /The lock is held too while `konductor flow verify` runs the checks of a finished run, for at most one hour\. Then `already_running` has no `run_id`, because no run is active/,
+      );
+      expect(description).toMatch(
+        /Version 1\.17\.8 adds nothing a client must handle: `already_running` can come with no `run_id`, which the field already allowed, while a verify holds the lock/,
+      );
+      const error = (
+        spec.components as unknown as {
+          schemas: Record<
+            string,
+            { properties?: Record<string, { description?: string }> }
+          >;
+        }
+      ).schemas.Error;
+      expect(words(error?.properties?.run_id?.description ?? '')).toMatch(
+        /It is left out while `konductor flow verify` holds the lock, and when the owner of the lock is not known/,
+      );
+    });
+
     it('says how a check passes and how it runs', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
@@ -1488,7 +1532,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.7');
+      expect(info.version).toBe('1.17.9');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1807,7 +1851,7 @@ describe('workflow canvas API contract', () => {
     it('says how a server answers an after past the end of a finished run and a log that is behind its state', () => {
       const text = words(spec.info.description);
       expect(text).toMatch(
-        /An `after` above the last `seq` of a run that has ended is not the 400 `bad_request` of the operation text: the answer is 200 with no events, `next` equal to `after` and `finished` true when the log holds `run_finished`\. The 400 stays for a run that is still running/,
+        /An `after` above the last `seq` of a run that has ended gets 200 with no events, `next` equal to `after` and `finished` true when the log holds `run_finished`\. The 400 `bad_request` stays for a run that is still running/,
       );
       expect(text).toMatch(
         /A run that has ended whose log is behind its state is answered at once with no events and `finished` false, for as long as another run holds the workspace lock and for as long as the run folder cannot be written, because the server completes the log only when it holds that lock and can write\. A run made before the log existed starts in this state\. A client that sees no end in such a run asks `getRun`, whose `status` says that the run has ended/,

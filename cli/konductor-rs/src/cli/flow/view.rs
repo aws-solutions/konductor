@@ -587,6 +587,7 @@ impl RunEntry for ViewEntry {
             }
         }
         match FileRunLock::peek(root).map_err(|error| StartRefusal::Storage(error.0))? {
+            Peek::Held(Some(record)) if record.is_verify() => return Err(StartRefusal::Verifying),
             Peek::Held(record) => {
                 return Err(StartRefusal::AlreadyRunning(record.map(|r| r.run_id)))
             }
@@ -608,7 +609,11 @@ impl RunEntry for ViewEntry {
             }
         }
         // The server prepared the inputs before it asked for trust, so a bad param is answered before anything else.
-        let prepared = request.prepared.clone();
+        let mut prepared = request.prepared.clone();
+        prepared.scope = Some(super::scope_name(request.found.scope).to_string());
+        prepared.workflow_hash = Some(workflow_core::trust::sha256_hex(
+            request.found.text.as_bytes(),
+        ));
         let mut store = FileRunStore::open(root)
             .map_err(|error| StartRefusal::Storage(error.0))?
             .with_sink(request.events.clone());
@@ -627,6 +632,7 @@ impl RunEntry for ViewEntry {
             )
         }
         .map_err(|error| match error {
+            StartError::AlreadyRunning(holder) if holder.is_verify() => StartRefusal::Verifying,
             StartError::AlreadyRunning(holder) => StartRefusal::AlreadyRunning(Some(holder.run_id)),
             StartError::UnreadableLock => StartRefusal::AlreadyRunning(None),
             StartError::Port(error) => StartRefusal::Storage(error.0),

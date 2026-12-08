@@ -28,7 +28,8 @@ reference.
 - The Execution tab runs the workflow and shows live node states.
 - A launch code trade that gets no answer shows "Still waiting for the server" with a way to stop, and ends with an error after 120 seconds.
 - A workflow can declare `params` and a stage can declare `outputs`, and a prompt can refer to them with `{run.<param>}` and `{<stage>.<output>}`. A stage passes only when each declared file is new or changed, or else it is blocked with `OUTPUT_MISSING` or `OUTPUT_UNCHANGED`. `\{...}` writes a reference as text. A goal `default` longer than 2048 characters is now `INVALID_VALUE`; an older engine had no limit on it, so a file with a long default goal that is always run with `--goal` was accepted. `flow show` lists the `outputs` of a stage in the order of the file.
-- A workflow can declare checks in `intent.accept` (a `file` check, or a `run` check with a command and its arguments) and a stage can list them in `done_when`. A stage passes only when its checks pass, in order, and is otherwise blocked with `CHECK_FAILED`, `TIMEOUT` or `SESSION_FAILED`. A workflow with a `run` check asks for confirmation in every scope, and the summary shows each command whole. The review workflow still names its diff twice until its own change lands, so a diff over about 50,000 bytes gives `bad_params`.
+- A workflow can declare checks in `intent.accept` (a `file` check, or a `run` check with a command and its arguments) and a stage can list them in `done_when`. A stage passes only when its checks pass, in order, and is otherwise blocked with `CHECK_FAILED`, `TIMEOUT` or `SESSION_FAILED`. A workflow with a `run` check asks for confirmation in every scope, and the summary shows each command whole.
+- `konductor flow verify <run-id>` runs every check of the workflow of a run and says `passed`, `failed` or `unverified`. It records the checks that passed as `verified` in the state of the run, asks for the same confirmation as `flow run` (a yes is not kept as trust), holds the workspace lock while it works, and a `flow run` or a start from the canvas is refused meanwhile. Before it reads the run, it ends every run that a process that is gone left `running`.
 - `konductor flow run --param name=value` gives a run the params that its workflow declares, and the canvas run takes them too. A run is refused before it starts when a param is undeclared, missing, too long or holds a NUL character.
 - The Designer tab edits stages (agent, rename, add, delete) and saves with checks while typing.
 - The workflow canvas contract and stub read the first-release workflow format and name the slice of a key they do not read yet. The contract also covers stage evidence, trust and one run per workspace; `STUB_WORKFLOW` picks a stub fixture for each answer of a run.
@@ -130,7 +131,8 @@ reference.
 - The Run view follows a run by reading `GET /api/runs/{id}` on a server that does not serve the event stream, so stage states and the end of the run still show.
 - Each run folder holds `events.jsonl`, a log of its stage changes and its end, and `konductor flow view` serves it
   with the console lines of `kiro-cli` and fake sessions through `GET /api/runs/{id}/events`, a long poll that the
-  page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk.
+  page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk. An `after` above the last event of a run that has ended
+  gets 200 with no events and `finished` true, and the contract text and the stub now say so (contract version 1.17.9).
 - Eight more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis` and `library/k-test-coverage-review`. The canvas

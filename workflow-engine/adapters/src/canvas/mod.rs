@@ -82,6 +82,8 @@ pub enum StartRefusal {
     TrustImpossible(String),
     /// Another run holds the workspace lock. `Some` is its run, when its record could be read.
     AlreadyRunning(Option<String>),
+    /// A `flow verify` holds the workspace lock. No run is active, so the answer names none.
+    Verifying,
     HarnessUnavailable {
         error: String,
         fix: String,

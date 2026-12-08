@@ -1084,6 +1084,7 @@ stdout instead:
 konductor flow check <name> [--json]
 konductor flow show <name> [--json]
 konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--param name=value]... [--trust <hash>] [--end-leftovers] [--json]
+konductor flow verify <run-id> [--trust <hash>] [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
 konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers]
@@ -1096,6 +1097,29 @@ and `flow show` only read files. `flow run` writes only under `.konductor/`, whi
 `runs/` line of `.konductor/.gitignore`, and in `.konductor/runs/` the lock files `lock` and `claim` and one folder per
 run. A run refused before that (exit `64` or `65`) writes nothing, and one that the lock refuses (exit `75`) leaves only
 those files. `install`, `update` and `uninstall` never write to `.konductor/workflows/`.
+
+`flow verify <run-id>` runs every check of the workflow that a run used, once each, in the order of the file, and none
+is skipped after one that does not pass. It prints one line for each check (`check tests-pass: verified`, `failed
+(exit 2)`, `timed out`, `could not start` for a program that was not found or was refused, or `interrupted` for the
+check that was running when you pressed Ctrl+C), the last 20 lines of the output of a check that did not pass on
+standard error, and then `run <id>: passed`, `failed` or `unverified` (the workflow declares no check). It exits `0`
+for `passed` and `unverified` and `1` for `failed`, and never `2`. With `--json` it prints one object with `run_id`,
+`workflow`, `result` and `checks` (each id is `verified`, `failed`, `timed_out`, `not_started` or `interrupted`). It
+looks up the workflow where the run found it (the folder is kept in the state of the run), uses the file as it is now,
+and says when it changed since the run. It asks for the same confirmation as `flow run`, and `--trust <hash>` or
+`KONDUCTOR_TRUST` give the hash without a question. A yes to a verify is not kept as trust: each verify asks for
+itself, and a later `flow run` asks for its own. The summary has the commands of the `run` checks and no agents,
+because a verify starts no agent, and an agent file that is wrong does not stop it. It looks at the lock and at the
+`timeout` program before it asks, so a verify that would be refused is refused first. It holds the workspace lock while
+it works, for at most one hour, so a `flow run` meanwhile exits `75`, and a start from the canvas is answered
+`already_running` with no run id. Holding the lock proves that no process runs any run, so before it reads the run it
+ends every run in the workspace that was left `running` by a process that is gone, as `flow run` does, and those runs
+become `halted`. A `run` check needs the `timeout` or `gtimeout` program, so that a killed verify cannot leave the
+program running: without one `flow verify` exits `64` for a workflow with a `run` check. A check that passed is
+recorded as `verified` in the state of the run, one that did not as `deferred`, and only for the checks the run already
+holds. A check that failed after it had been `verified` is printed with a note that it went back to `deferred`. Nothing
+else in the run changes, apart from the runs that were settled, and an interrupted verify writes nothing. If the result
+cannot be written, it is printed first and then reported, with exit `1`.
 
 A bare `<name>` is looked up in `.konductor/workflows/` of the current directory, then in `~/.konductor/workflows/`.
 `flow run` and `flow trust` first find their project root. It walks up from the current directory to the git top
@@ -1165,7 +1189,12 @@ directory or anything bigger is treated as not there, and a link is never follow
   default, and a `required` one with no default must be given. An argument with no `=`, a name that is not a param
   name (`goal` included), a name given twice, a name the workflow does not declare, a value over 65536 characters and a
   value or prompt that holds a NUL character are usage errors. The limit is in characters, and one command-line
-  argument is limited by the system (about 128 KiB), so a longer value needs the canvas. A message names a param
+  argument is limited by the system (about 128 KiB), so a longer value needs the canvas. A rendered stage prompt is
+  refused past 102,400 bytes (100 KiB), and that cap counts bytes where the param limit counts characters, so a param
+  that a prompt names leaves less room for the rest of that prompt. In the review workflow every stage that names
+  `diff_input` names it once: a `diff_input` of up to 65536 characters is accepted, and ASCII text of that length fits in every
+  stage. Text with accents, CJK or emoji takes two to four bytes a character, so it can reach the byte cap first, at
+  about 99,000 bytes of diff. A long `pr_url` or `output_file` takes room from the same cap. A message names a param
   only when its name is short and plain, and never prints a value. Each stage prints a line such as `stage plan: passed`, and the last line is `run <run-id>: passed` or `halted`. On the
   `fake` harness that line ends with ` (harness: fake, no agent ran)`. With `--json` it prints only the run state,
   which names the harness.

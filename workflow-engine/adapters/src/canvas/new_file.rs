@@ -15,6 +15,7 @@ use crate::run_lock::{FileRunLock, Peek};
 
 use super::api::{
     document, invalid, io_error, only_fields, text_of, too_large_text, ApiError, Reply,
+    VERIFYING_MESSAGE,
 };
 use super::{Root, Shared};
 
@@ -97,6 +98,8 @@ pub(super) fn adopt_with(
         Peek::Held(record) => {
             let busy = ApiError::new("already_running");
             return Err(match record {
+                // A verify has no run, so its record has no id to name. It is refused in the words that a start is.
+                Some(record) if record.is_verify() => busy.message(VERIFYING_MESSAGE.to_string()),
                 Some(record) => busy.with("run_id", Json::Str(record.run_id)),
                 None => busy,
             });
