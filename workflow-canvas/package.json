@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "dev:stub": "node stub-api/dev.ts",
+    "dev:real": "scripts/dev-real.sh",
     "stub": "node stub-api/main.ts",
     "build": "vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p e2e/tsconfig.json",

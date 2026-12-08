@@ -129,6 +129,7 @@ reference.
   by `..` or a symlink, is refused. Before this a model that loaded a skill had no tool to read the
   reference files the skill names.
 - `workflow-canvas/scripts/e2e-real.sh` also runs the canvas tests that save, on the temporary project it gives the real server.
+- `npm run dev:real <konductor>` in `workflow-canvas/` starts the real server on a temporary project and the dev page against it.
 
 ### Changed
 
