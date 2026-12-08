@@ -47,7 +47,7 @@ export const VERIFY_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # run at all, which is a dependency the format gives no way to declare. The
 # runner must find \`grep\` on a fixed system PATH, not one the project under
 # verification can extend: a checkout that ships its own \`grep\` would otherwise
-# pass every gate. The check passes on any line of the file that matches, so it
+# pass every gate. Each check passes on any line of its file that matches, so it
 # holds the stage to the line it wrote, not to writing only that line.
 #
 # Each checked stage writes two files: a one-line status, which is all its check
@@ -334,9 +334,10 @@ stages:
       \`### Manual Verification\`, \`### Final Checklist\` and \`### Final Status\`.
       Under \`### Lint\` write Skipped, and not a failure, where {lint.status} says the project has no linter.
       Where {build.status}, {tests.status} or {lint.status} is \`fail\` or \`not run\`, write \`Not run\` under
-      \`### CDK (if applicable)\`, naming the check that failed, and read no CDK code.
-      Under \`### CDK (if applicable)\` first say whether {run.source_dir} holds CDK infrastructure code, and how you
-      told. Where it does not, write Not applicable and nothing else under that heading.
+      \`### CDK (if applicable)\`, naming the check that failed, read no CDK code, and write nothing else under that
+      heading. Otherwise, under \`### CDK (if applicable)\` first say whether {run.source_dir} holds CDK
+      infrastructure code, and how you told. Where it does not, write Not applicable and nothing else under that
+      heading.
       Where it does, write that \`cdk synth\`, \`cdk ls\` and \`cdk diff\` were not run, and why: this workflow has no way
       to ask the user to confirm that a CDK app is trusted to execute here, or to be told which credentials a lookup
       may use. Then do the SOP's no-confirmation path, which runs no CDK command and reaches no AWS account, and

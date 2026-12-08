@@ -48,7 +48,7 @@ export const TEST_COVERAGE_REVIEW_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # behind from carrying a stage: a check in \`intent.accept\` tests the workspace as
 # it is and has no freshness rule of its own. \`grep\` has to be on PATH for those
 # checks to run at all, which is a dependency the format gives no way to
-# declare. The check passes on any line of the file that matches, so it holds
+# declare. Each check passes on any line of its file that matches, so it holds
 # the stage to the line it wrote, not to writing only that line.
 #
 # Three stages name the skill the SOP gives them, and the skill is the authority
