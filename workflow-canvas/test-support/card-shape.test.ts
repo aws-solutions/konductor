@@ -57,7 +57,7 @@ describe('the focus ring', () => {
 });
 
 const cssRule = (selector: string) =>
-  new RegExp(`${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`).exec(
+  new RegExp(`${selector.replace(/[\\.:]/g, '\\$&')} \\{([^}]*)\\}`).exec(
     css,
   )?.[1] ?? '';
 
