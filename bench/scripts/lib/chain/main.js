@@ -175,7 +175,8 @@ async function launchDaemon(ctx) {
   child.unref();
   fs.closeSync(fd);
   let dp = null;
-  for (let i = 0; i < 20 && !(dp = daemonPid(c)); i++) await sleepMs(500);
+  // The child claims the pid file after its own preflight, so wait for it (cap 60 s is a failure bound only).
+  for (let i = 0; i < 120 && !(dp = daemonPid(c)); i++) await sleepMs(500);
   if (!dp) { process.stdout.write(`the daemon did not start or was refused; see ${c.log}\n`); return 1; }
   process.stdout.write(`LAUNCHED: pid ${dp}\nlog:     tail -f ${c.log}\nstatus:  bash ${c.self} --status\nstop:    bash ${c.self} --stop     (resume: rerun this script)\n`);
   return 0;

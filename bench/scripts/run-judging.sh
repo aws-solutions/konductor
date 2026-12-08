@@ -493,8 +493,9 @@ launch_background() {
   print_plan "Orchestrator study judging"
   printf -- '---- launched %s ----\n' "$(date -u +%FT%TZ)" >>"$LOG"
   setsid nohup bash "$SELF" --child >>"$LOG" 2>&1 </dev/null &
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    [ -f "$PIDFILE" ] && break
+  # The child writes the pid file after its own startup; wait for that file, with a cap only as a failure bound.
+  for _ in $(seq 1 120); do
+    [ -s "$PIDFILE" ] && break
     sleep 0.5
   done
   pid=$(cat "$PIDFILE" 2>/dev/null || echo "?")
