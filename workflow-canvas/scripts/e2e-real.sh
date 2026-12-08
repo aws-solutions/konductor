@@ -92,7 +92,8 @@ skips=(
   'has no accessibility violations in the Library in both themes' # library: not served yet
   'keeps the tray on a read-only preview, greyed, with the way on' # library: not served yet
   # editing (e2e/editing)
-  # slice 2: stages[].outputs. Failed 2 of 3: it passes only when the check answer lands after the assertion.
+  # slice 2: stages[].outputs. It passes only when the check answer lands after the assertion, so its result
+  # depends on timing.
   'leaves a refusal beside its own arrow and no other'
   'validates, edits and cascades intent checks and done_when' # slice 3a: stages[].done_when
   'leaves an empty argument to the YAML tab' # slice 3a: intent.accept[].run
