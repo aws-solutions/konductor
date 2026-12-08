@@ -520,7 +520,7 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1284 tests, 1225 pass
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1287 tests, 1228 pass
 and 59 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that run on the
 real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
 negative checks (an output that the stage does not declare, and one that is only on the prototype): they pass when
@@ -536,7 +536,7 @@ have); 36 tests of the workflow library (`GET
 /api/library`, `GET /api/library/{name}` and `POST /api/library/{name}/copy`); and 2 tests of `createWorkflow`
 (`POST /api/workflows`), one that reads the stub clock and one that starts the stub with no agent, which the real server
 cannot do. The server does not serve the three operations of the library, so `capabilities` lists the other 10 of the 13
-operations of the contract, and the server answers each of those. Without the variable all 1284 run on the stub.
+operations of the contract, and the server answers each of those. Without the variable all 1287 run on the stub.
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
 "There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
