@@ -92,6 +92,22 @@ D-245 K1 recheck deepseek-3.2 - t8-dec-deploy-strategy-v7 t7-program-brief-v6 t6
 D-245 K2 recheck qwen3-coder-next - t2-dr-notify-fanout-v6 t2-arch-dr-split-checkout-v4 t5-qa-checkout-strategy-v5
 D-245 K3 recheck glm-5 - t5-qa-sync-strategy-v4 t2-dr-notify-fanout-v5
 
+# D-296 (owner cap 45, approved 2026-12-08): the non-Claude recheck of the three prompt-fix split-part tasks, one call each
+# (they were written by hand by a Claude worker). No writer, so FROM is -. The model is mate's pick (deepseek-3.2, the
+# usual recheck family); the families check refuses it if it wrote or edited a task.
+cap D-296 45
+measured D-296
+D-296 R1 recheck deepseek-3.2 - t12-split-three-modules
+D-296 R2 recheck deepseek-3.2 - t12-split-four-jobs
+D-296 R3 recheck deepseek-3.2 - t12-split-shared-file
+
+# D-427 (owner cap 30, approved 2026-12-08): the non-Claude recheck of the two widened t6 task versions, one call each
+# (model mate's pick, as D-296). No writer, so FROM is -.
+cap D-427 30
+measured D-427
+D-427 R1 recheck deepseek-3.2 - t6-req-clinic-reminders-v7
+D-427 R2 recheck deepseek-3.2 - t6-req-data-export-v7
+
 # Batch P3 (owner sign-off 2026-12-01, reports/debt-signoff-pack-2026-12-01.md; run by run-debt-p3.sh, cap 575 = 225 + 230 + 120).
 # The writer is qwen3-coder-next: neither the author nor the reviewer family of any of these tasks. One brief per job
 # (prompts/JOB.md). Caps: 23 a write call and 21 a recheck at worst.
