@@ -34,7 +34,7 @@ const RUBRIC_MAX = 5;
 function briefsProblems(file, unitId) {
   let b;
   try {
-    b = loadBriefs(file, unitId);
+    b = loadBriefs(file, unitId, { allowExtra: path.basename(file) !== 'briefs.json' });
   } catch (e) {
     return { problems: [String(e.message).replace(`${file} needs`, 'needs').replace(`${file}: `, '').replace(`${file} is for`, 'is for')], briefs: [] };
   }

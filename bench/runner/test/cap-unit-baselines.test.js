@@ -51,6 +51,22 @@ function world(root, { withBaseline = false } = {}) {
 
 const check = (w) => verifyUnitBaselines({ dir: w.dir, repo: w.repo, signoffsFile: w.signoffsFile });
 
+test('briefs.json is 2 batches of 8; a briefs-NAME.json file may add briefs to a batch (D-422 v4), and may not drop below 8', () => {
+  const root = tmp();
+  try {
+    const w = world(root);
+    const base = briefs();
+    const extra = { id: 'b2-9', batch: 'b2', section: 'S', situation: 'Situation b2-9', good: 'Good b2-9' };
+    write(path.join(w.folder, 'briefs-v4.json'), JSON.stringify({ ...base, briefs: [...base.briefs, extra] }));
+    assert.deepEqual(check(w).problems, [], 'a 9th brief in a briefs-v4.json file is allowed');
+    write(path.join(w.folder, 'briefs.json'), JSON.stringify({ ...base, briefs: [...base.briefs, extra] }));
+    assert.match(check(w).problems.join(';'), /briefs\.json: needs 2 batches of 8 briefs/, 'briefs.json stays exactly 16');
+    write(path.join(w.folder, 'briefs.json'), JSON.stringify(base));
+    write(path.join(w.folder, 'briefs-v4.json'), JSON.stringify({ ...base, briefs: base.briefs.slice(1) }));
+    assert.match(check(w).problems.join(';'), /briefs-v4\.json: needs 2 batches of at least 8 briefs/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a unit folder with briefs and a request set passes, and a draft request set is a warning', () => {
   const root = tmp();
   try {

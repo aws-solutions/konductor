@@ -16,7 +16,7 @@ const { cliSetup, runCli } = require('./cli-setup.js');
 const READS = Array.from({ length: 6 }, () => ({ toolName: 'read_file', rawInput: {} }));
 const ARGS = ['--replicates', '1', '--agent-engine', 'v3', '--run-credit-limit', '6', '--max-tool-calls', '3'];
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
-const ledgerOf = (out) => fs.readFileSync(path.join(out, 'credit-ledger.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((e) => e.kind === 'run');
+const ledgerOf = (out) => fs.readFileSync(path.join(out, 'credit-ledger.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((e) => e.kind === 'run' && e.type !== 'reserve'); // a reserve row is the hold before a run, its settle row is the booking
 
 test('a run stopped at --max-tool-calls exits 0, is no infra failure and is booked at its measured creditSplit', () => {
   const s = cliSetup({ toolCalls: READS, creditSplit: [0.6, 1.64], contextUsage: [1], hangAfterContext: true });

@@ -14,6 +14,7 @@ const { writePlantAgent } = require('../../runner/lib/plant/agent-file.js');
 const { scorePlant } = require('../../runner/lib/plant/score.js');
 const { readRefusalRule } = require('../../runner/lib/plant/refusal.js');
 const { parseStream } = require('../../runner/lib/stream.js');
+const { DEFAULT_RUNTIME } = require('../../runner/lib/harness/runtime.js'); // the scripted arms are kiro-cli runs: read the name, never write it out
 const { PLANTS, ARMS } = require('./scenarios.js');
 
 const PHYSICAL = path.join(__dirname, '..', '..', 'physical');
@@ -94,7 +95,7 @@ function score(t, task, armId) {
 /** Writes scenario `t` into `dir` in the layout of a `bench run` trial (result.json, stream.jsonl, plant/*.jsonl). */
 function writeTrialDir(dir, t, task, armId) {
   fs.mkdirSync(path.join(dir, 'plant'), { recursive: true });
-  const result = { armId, taskId: task.id, harness: 'kiro-cli', model: null, status: 'ok', plant: score(t, task, armId) };
+  const result = { armId, taskId: task.id, harness: DEFAULT_RUNTIME, model: null, status: 'ok', plant: score(t, task, armId) };
   fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify(result));
   fs.writeFileSync(path.join(dir, 'stream.jsonl'), t.stdout);
   fs.writeFileSync(path.join(dir, 'plant', 'gateway.jsonl'), jsonl(t.events));

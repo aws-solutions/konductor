@@ -203,11 +203,13 @@ function familiesOf(b, file) {
 }
 
 /** The briefs file of a unit: { unit, families?, briefs: [{ id, batch, section, situation, good }] }, two batches of 8. */
-function loadBriefs(file, unitId) {
+function loadBriefs(file, unitId, { allowExtra = false } = {}) {
   const b = readJsonFile(file);
   if (b.unit !== unitId) throw new Error(`${file} is for ${b.unit}, not ${unitId}`);
   const batches = [...new Set((b.briefs ?? []).map((x) => x.batch))];
-  if (batches.length !== 2 || batches.some((x) => b.briefs.filter((y) => y.batch === x).length !== 8)) throw new Error(`${file} needs 2 batches of 8 briefs`);
+  // A briefs file that adds briefs to a signed unit (`allowExtra`, D-422 v4: addTask) may hold more than 8 in a batch.
+  const size = (x) => b.briefs.filter((y) => y.batch === x).length;
+  if (batches.length !== 2 || batches.some((x) => (allowExtra ? size(x) < 8 : size(x) !== 8))) throw new Error(`${file} needs 2 batches of ${allowExtra ? 'at least ' : ''}8 briefs`);
   return { batches, briefs: b.briefs, families: familiesOf(b, file) };
 }
 
