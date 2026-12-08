@@ -5,7 +5,7 @@ import { App } from '../App';
 import type { WorkflowExtras } from '../api/workflow-extras';
 import type { AgentOption } from '../designer-view/field-rules';
 import type { CheckAnswer, ValidateRequest } from '../designer-view/yaml-draft';
-import type { RunMemory, RunPort } from '../execution/core/ports';
+import type { RunMemory } from '../execution/core/ports';
 import type { SwapRisk } from '../launch/swap-guard';
 import { EventWaits, HeldEvents } from '../test-support/held-events';
 import { acceptingEdits } from '../test-support/fake-edits';
@@ -27,9 +27,8 @@ async function openPage({
   // The waits of a long poll and of the run clock are held, so a follower
   // reads only what a test answers.
   const scheduler = new EventWaits();
-  const runs: RunPort = { start: vi.fn(() => Promise.resolve(RUN_ID)) };
   const edits = acceptingEdits();
-  const result = loaded(HELLO_DOCUMENT, runs, edits);
+  const result = loaded(HELLO_DOCUMENT, edits);
   const portsFor = vi.fn(() => ports);
   render(
     <App
@@ -41,7 +40,7 @@ async function openPage({
     />,
   );
   await act(async () => {});
-  return { ports, scheduler, runs, result, portsFor, edits };
+  return { ports, scheduler, result, portsFor, edits };
 }
 
 const runTab = () => screen.getByRole('tab', { name: 'Run' });
@@ -142,15 +141,19 @@ describe('the run lifecycle of the page', () => {
     }
   }
 
-  it('follows a run through the new view only', async () => {
+  it('starts the run of the loaded workflow through its own calls, and follows it', async () => {
     const events = new HeldEvents();
     const ports = fakeNextPorts({ readEvents: events.readEvents });
-    const { runs } = await openPage({ ports });
+    await openPage({ ports });
 
     await startRun(events);
 
     expect(ports.startRun).toHaveBeenCalledTimes(1);
-    expect(runs.start).not.toHaveBeenCalled();
+    expect(ports.startRun).toHaveBeenCalledWith(
+      'hello',
+      expect.anything(),
+      expect.anything(),
+    );
     expect(events.calls.length).toBeGreaterThan(0);
   });
 

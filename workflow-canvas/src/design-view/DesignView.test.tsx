@@ -25,7 +25,7 @@ import {
   SAVED_HASH,
   type FakeEdits,
 } from '../test-support/fake-edits';
-import { HELLO_DOCUMENT, HELLO_TEXT, NO_RUNS } from '../test-support/fixtures';
+import { HELLO_DOCUMENT, HELLO_TEXT } from '../test-support/fixtures';
 import { DesignView, type StageFieldsByKind } from './DesignView';
 import { FINDINGS_PER_PAGE, FINDINGS_SHOWN_MOST } from './findings';
 
@@ -353,7 +353,6 @@ function Harness({
       harness: 'kiro-cli',
       document: workflow,
       edits: editorEdits,
-      runs: NO_RUNS,
     }),
     [workflow, editorEdits],
   );

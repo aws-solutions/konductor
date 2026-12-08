@@ -3,8 +3,8 @@ import { timestampMs } from './timestamp';
 
 /*
  * The event shapes of `GET /api/runs/{id}/events` in `api/openapi.yaml`,
- * narrowed to the fields this reducer reads. They are local until the API
- * client parses run events.
+ * narrowed to the fields this reducer reads, as `parseRunEventsAnswer` in
+ * `run-client/run-events-answer.ts` reads them.
  */
 
 /** A stage moved to `running`, `passed` or `blocked`. */

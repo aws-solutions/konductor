@@ -13,24 +13,17 @@ import {
   SessionLost,
   type EditPort,
 } from '../designer/core';
-import {
-  RunAlreadyActive,
-  RunNeedsTrust,
-  RunStartUnsure,
-  type RunPort,
-} from '../execution/core';
 import type { SessionMemory, SessionRecord } from '../launch/session-memory';
 
 /**
  * A workflow loaded from the server, with the harness that runs its stages
- * and the calls that edit and run it. The calls hold the session token, so no
- * other part of the page does.
+ * and the calls that edit it. The calls hold the session token, so no other
+ * part of the page does.
  */
 export interface LoadedWorkflow {
   harness: Harness;
   document: WorkflowDocument;
   edits: EditPort;
-  runs: RunPort;
   /** What the session said the server serves; see `api/capabilities.ts`. */
   capabilities?: readonly string[];
   /** Rebuilds file-bound calls after the session root changes. */
@@ -66,35 +59,6 @@ const UNSUPPORTED_API =
   'The server speaks a version of the API that this page does not understand.';
 
 const LOAD_FAILED = 'The recipe did not load.';
-
-// The API names the active run in its 409; the core is told as its own error.
-function activeRunOf(error: unknown): RunAlreadyActive | undefined {
-  return error instanceof ApiError &&
-    error.code === 'already_running' &&
-    error.runId !== undefined
-    ? new RunAlreadyActive(error.message, error.runId)
-    : undefined;
-}
-
-// A 409 `trust_required` names, in its `fix`, the command that trusts the
-// workflow; the core is told as its own error. One with no `fix` has nothing
-// to show beyond its sentence, so it stays an ordinary failure.
-function trustNeededOf(error: unknown): RunNeedsTrust | undefined {
-  return error instanceof ApiError &&
-    error.code === 'trust_required' &&
-    error.fix !== undefined
-    ? new RunNeedsTrust(error.message, error.fix)
-    : undefined;
-}
-
-// No answer, or an accepted run in a reply the page cannot read: the run may
-// have started.
-function startUnsureOf(error: unknown): RunStartUnsure | undefined {
-  return error instanceof ApiError &&
-    (error.status === 0 || error.status === 202)
-    ? new RunStartUnsure(error.message)
-    : undefined;
-}
 
 // A new session is a new page, which has no draft.
 const CHANGES_ARE_LOST =
@@ -189,28 +153,6 @@ function guardSession(
   };
 }
 
-function runPortFor(
-  api: WorkflowApi,
-  token: string,
-  guard: SessionGuard,
-  name: string,
-): RunPort {
-  return {
-    start: async (goal, signal) => {
-      try {
-        return await guard(api.startRun(token, goal, signal, name));
-      } catch (error) {
-        throw (
-          trustNeededOf(error) ??
-          activeRunOf(error) ??
-          startUnsureOf(error) ??
-          error
-        );
-      }
-    },
-  };
-}
-
 function failure(message: string): LoadResult {
   return { ok: false, message };
 }
@@ -225,7 +167,6 @@ async function loadWith(
     harness: session.harness,
     document,
     edits: editPortFor(api, session.token, guard, document.name),
-    runs: runPortFor(api, session.token, guard, document.name),
     ...(session.capabilities === undefined
       ? {}
       : { capabilities: session.capabilities }),

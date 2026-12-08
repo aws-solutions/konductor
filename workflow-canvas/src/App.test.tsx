@@ -48,7 +48,7 @@ describe('App, the workflow a run is read against', () => {
     const next = fakeNextPorts();
     render(
       <App
-        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        load={settled(loaded(HELLO_DOCUMENT, edits))}
         nextPortsFor={() => next}
       />,
     );
@@ -87,7 +87,7 @@ describe('App, the workflow a run is read against', () => {
     });
     render(
       <App
-        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        load={settled(loaded(HELLO_DOCUMENT, edits))}
         nextPortsFor={() => next}
       />,
     );
@@ -128,7 +128,7 @@ describe('App, the workflow a run is read against', () => {
     });
     render(
       <App
-        load={settled(loaded(HELLO_DOCUMENT, undefined, edits))}
+        load={settled(loaded(HELLO_DOCUMENT, edits))}
         nextPortsFor={() => next}
       />,
     );
@@ -562,7 +562,7 @@ describe('App', () => {
       });
     render(
       <App
-        load={settled(loaded(HELLO_DOCUMENT, undefined, acceptingEdits()))}
+        load={settled(loaded(HELLO_DOCUMENT, acceptingEdits()))}
         nextPortsFor={() => next}
       />,
     );

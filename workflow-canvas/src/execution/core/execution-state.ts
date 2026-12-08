@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { RunView } from '../../api/types';
 
 /**
  * A trust refusal as the state holds it: the `fix` of the server and the goal
@@ -25,19 +24,6 @@ export type ExecutionState =
       phase: 'starting';
       /** The trust refusals in a row before this start, when there were any. */
       trustRefusals?: number;
-    }
-  | {
-      phase: 'following';
-      runId: string;
-      run: RunView | undefined;
-      /** Set when the page joined a run that was already active. */
-      joined?: true;
-    }
-  | {
-      phase: 'finished';
-      run: RunView;
-      /** Set when the page joined a run that was already active. */
-      joined?: true;
     }
   | {
       phase: 'error';

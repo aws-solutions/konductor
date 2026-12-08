@@ -762,6 +762,24 @@ describe('createNextPorts, the start of a run', () => {
     expect((failed as RunAlreadyActive).runId).toBe(RUN_ID);
   });
 
+  it.each([
+    ['a run id that is not a run id', { run_id: '../etc/passwd' }],
+    ['no run id', {}],
+  ])('follows no run when the 409 carries %s', async (_, extra) => {
+    const { fetchFn } = serverOf({
+      status: 409,
+      body: { error: 'Busy.', code: 'already_running', ...extra },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const failed = await ports
+      .startRun('hello', { goal: 'Add a greeting' }, signal())
+      .catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(ApiError);
+    expect((failed as ApiError).runId).toBeUndefined();
+  });
+
   it('asks for trust with the server fix', async () => {
     const fix =
       'Run `konductor flow trust hello` in a terminal, then try again.';
