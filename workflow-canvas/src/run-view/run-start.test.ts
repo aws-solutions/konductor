@@ -133,16 +133,34 @@ describe('joinedGoalSentence', () => {
       expect(quoted(said).length).toBeLessThanOrEqual(NOTE_GOAL_CHARS);
     });
 
+    it('shows a goal of exactly the limit whole', () => {
+      const goal = `${'a'.repeat(100)} ${'b'.repeat(99)}`;
+
+      expect(joinedGoalSentence(row(goal), NOTE_GOAL_CHARS)).toContain(
+        `with the goal "${goal}".`,
+      );
+    });
+
     it.each([
       [
         'a word that crosses the limit',
-        `${'a'.repeat(199)} bbb`,
-        'a'.repeat(199),
+        `${'a'.repeat(198)} bbb`,
+        'a'.repeat(198),
       ],
       [
         'a word that ends at the limit',
-        `${'a'.repeat(200)} b`,
-        'a'.repeat(200),
+        `x ${'a'.repeat(198)} b`,
+        `x ${'a'.repeat(198)}`,
+      ],
+      [
+        'a goal that starts with a space and has no other',
+        ` ${'a'.repeat(250)}`,
+        ` ${'a'.repeat(199)}`,
+      ],
+      [
+        'spaces on both sides of the limit',
+        `${'a'.repeat(199)}  b`,
+        'a'.repeat(199),
       ],
       ['no word boundary at all', 'a'.repeat(250), 'a'.repeat(200)],
       [

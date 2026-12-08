@@ -51,7 +51,8 @@ function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
  * gives the goal the list of runs names, only its start when it is long, and
  * says its other params are not known, because the boxes that would have held
  * them are behind a Run that a going run replaces with Stop run. The
- * read-only Goal panel, shown once the reads give up, gives it in full.
+ * read-only Goal panel, shown once the reads give up, gives all of it the
+ * list holds.
  *
  * It draws what `controller` holds and fetches nothing; the run is followed by
  * the page, which keeps that controller whether this view is on show or not,

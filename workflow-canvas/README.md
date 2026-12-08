@@ -1238,8 +1238,8 @@ draws the floor of the one that is opened.
   only its first 200 characters, to a word boundary, when it is longer. It
   says when the server cut the goal, and says its other params are not known,
   since no call gives them back. If the reads give up, the read-only Goal
-  panel gives the goal in full. The boxes come back with the typed values or
-  defaults once that run has ended.
+  panel gives all of the goal the list holds. The boxes come back with the
+  typed values or defaults once that run has ended.
 - Resume works after a reload, though the launch code works once: the page
   resumes from the session it kept (see above). The page keeps the id of the
   latest run in the storage of the browser tab (`sessionStorage`; the id is no

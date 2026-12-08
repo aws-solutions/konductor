@@ -878,6 +878,30 @@ describe('RunView after a reload', () => {
     );
   });
 
+  it('quotes only the start of a long goal in the note, and all of it in the Goal panel', async () => {
+    const goal = 'word '.repeat(60).trim();
+    const { events } = drawn({
+      memory: memoryOf(RUN_ID),
+      runs: [historyRow({ goal })],
+    });
+    await settle();
+
+    const note = screen.getByTestId('run-inputs-note').textContent;
+    expect(note).toContain('with a long goal. It starts "word word');
+    expect(note).not.toContain(goal);
+
+    while (events.waiting) {
+      await act(async () => {
+        events.drop();
+      });
+    }
+    openGoal();
+
+    expect(screen.getByTestId('run-goal-panel').textContent).toContain(
+      `with the goal "${goal}"`,
+    );
+  });
+
   it('shows how far the kept run has got', async () => {
     const { events } = drawn({
       memory: memoryOf(RUN_ID),
