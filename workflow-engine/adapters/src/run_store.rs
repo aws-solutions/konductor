@@ -421,12 +421,11 @@ fn random_suffix() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_scratch::Scratch;
 
     #[test]
     fn a_leftover_temp_file_with_this_pid_does_not_block_a_write() {
-        let dir =
-            std::env::temp_dir().join(format!("workflow-run-store-temp-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+        let dir = Scratch::new("workflow-run-store-temp");
         let path = dir.join(STATE_FILE);
         // A writer with this PID died and left its temp file. The next name is free.
         let leftover = dir.join(format!(".{STATE_FILE}.tmp-{}-0", std::process::id()));
@@ -443,7 +442,6 @@ mod tests {
         // The real names are random, so the leftover never blocks one either.
         write_replacing(&path, b"again").unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "again");
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A run folder is made for its owner alone, and so is its state. The `.gitignore` is not private: it is a file of
@@ -453,9 +451,7 @@ mod tests {
     fn a_run_folder_and_its_state_are_private_to_the_owner() {
         use std::os::unix::fs::PermissionsExt;
         let mode_of = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
-        let project =
-            std::env::temp_dir().join(format!("workflow-run-store-mode-{}", std::process::id()));
-        fs::create_dir_all(&project).unwrap();
+        let project = Scratch::new("workflow-run-store-mode");
         let mut store = FileRunStore::open(&project).unwrap();
         let run_id = store.reserve("20261105-1200").unwrap();
         let dir = store.runs_dir().join(&run_id);
@@ -468,14 +464,11 @@ mod tests {
         assert_eq!(mode_of(&dir.join(STATE_FILE)), 0o600);
         let gitignore = mode_of(&project.join(".konductor/.gitignore"));
         assert_eq!(gitignore & 0o004, 0o004, "{gitignore:o}");
-        fs::remove_dir_all(&project).unwrap();
     }
 
     #[test]
     fn a_state_write_removes_temp_files_that_earlier_writes_left() {
-        let project =
-            std::env::temp_dir().join(format!("workflow-run-store-stale-{}", std::process::id()));
-        fs::create_dir_all(&project).unwrap();
+        let project = Scratch::new("workflow-run-store-stale");
         let mut store = FileRunStore::open(&project).unwrap();
         let run_id = store.reserve("20261105-1200").unwrap();
         let dir = store.runs_dir().join(&run_id);
@@ -492,14 +485,11 @@ mod tests {
         fs::write(&gitignore_temp, b"theirs").unwrap();
         store.write_state(&run_id, "{}").unwrap();
         assert!(gitignore_temp.exists());
-        fs::remove_dir_all(&project).unwrap();
     }
 
     #[test]
     fn a_write_with_no_free_temp_name_gives_up() {
-        let dir =
-            std::env::temp_dir().join(format!("workflow-run-store-full-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+        let dir = Scratch::new("workflow-run-store-full");
         let taken = dir.join("taken");
         fs::write(&taken, b"x").unwrap();
         let error = write_replacing_with(&dir.join(STATE_FILE), b"mine", None, |_| taken.clone())
@@ -510,6 +500,5 @@ mod tests {
             error.0
         );
         assert!(!dir.join(STATE_FILE).exists());
-        fs::remove_dir_all(&dir).unwrap();
     }
 }

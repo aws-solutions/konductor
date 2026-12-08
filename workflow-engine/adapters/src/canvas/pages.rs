@@ -117,11 +117,11 @@ fn meta_policy(html: &str) -> Option<&str> {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::test_scratch::Scratch;
     use std::os::unix::fs::symlink;
 
-    fn scratch(label: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("canvas-pages-{label}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+    fn scratch(label: &str) -> Scratch {
+        let dir = Scratch::new(&format!("canvas-pages-{label}"));
         fs::create_dir_all(dir.join("page/assets")).unwrap();
         fs::write(
             dir.join("page/index.html"),

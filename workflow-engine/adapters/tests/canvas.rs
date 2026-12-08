@@ -11,7 +11,7 @@ use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -134,6 +134,8 @@ struct TestEntry {
     /// A shell command that becomes a `run` check on the first stage, so a test can hold a run inside a check. No
     /// workflow file can declare one yet. `None` adds no check.
     check_script: Mutex<Option<String>>,
+    /// How many starts have been called, counted before the gate, so a test can wait until its requests are at work.
+    entered: AtomicUsize,
 }
 
 impl TestEntry {
@@ -151,6 +153,7 @@ impl RunEntry for TestEntry {
         if let Some(entered) = self.start_entered.lock().unwrap().take() {
             let _ = entered.send(());
         }
+        self.entered.fetch_add(1, Ordering::SeqCst);
         if let Some(gate) = &self.start_gate {
             let _ = gate.lock().unwrap().recv();
         }
@@ -375,6 +378,7 @@ fn build_fixture_with(
         console: Mutex::new(None),
         seen: Mutex::new(Vec::new()),
         check_script: Mutex::new(None),
+        entered: AtomicUsize::new(0),
     });
     let clock = Arc::new(TestClock::default());
     let mut config = config_of(
@@ -609,6 +613,18 @@ fn save_body(text: &str, base: Option<&str>) -> String {
     body.insert("text", Json::str(text));
     body.insert("base_hash", base.map_or(Json::Null, Json::str));
     body.compact()
+}
+
+/// The request of `POST /api/run` with the token of `f`, as one piece of text.
+fn run_request(f: &Fixture) -> String {
+    let body = run_body();
+    format!(
+        "POST /api/run HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\
+         Content-Type: application/json\r\nAuthorization: Bearer {token}\r\nContent-Length: {length}\r\n\r\n{body}",
+        port = f.port,
+        token = f.token.as_deref().unwrap(),
+        length = body.len()
+    )
 }
 
 fn run_body() -> &'static str {
@@ -1028,6 +1044,52 @@ fn closed_by_the_server(stream: &TcpStream) -> bool {
         )
 }
 
+/// How long a test waits for something that the server does. It is a ceiling for a loaded machine and not a duration
+/// that the test depends on: a wait ends as soon as its condition is true.
+const CEILING: Duration = Duration::from_secs(30);
+
+/// Polls `condition` until it is true, and fails the test with `what` after [`CEILING`].
+fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
+    let until = Instant::now() + CEILING;
+    while !condition() {
+        assert!(Instant::now() < until, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Whether the server has read everything that `client` has sent: on Linux, the receive queue of the server's end of
+/// the connection is empty (loopback delivers a write at once, so a queue that is empty means the server read it).
+/// `None` where the connection table cannot be read.
+fn server_has_read_all(client: &TcpStream, server_port: u16) -> Option<bool> {
+    let client_port = client.local_addr().ok()?.port();
+    let table = std::fs::read_to_string("/proc/net/tcp").ok()?;
+    table.lines().skip(1).find_map(|line| {
+        let mut fields = line.split_whitespace();
+        let local = fields.nth(1)?;
+        let remote = fields.next()?;
+        let _state = fields.next()?;
+        let queues = fields.next()?;
+        let port_of = |address: &str| u16::from_str_radix(address.rsplit(':').next()?, 16).ok();
+        if port_of(local)? != server_port || port_of(remote)? != client_port {
+            return None;
+        }
+        let received = u32::from_str_radix(queues.split(':').nth(1)?, 16).ok()?;
+        Some(received == 0)
+    })
+}
+
+/// Waits until the server has read what `client` sent, so that the connection has moved on from reading its head.
+/// Where that cannot be seen, it waits half a second, as it did before.
+fn wait_until_the_server_has_read(client: &TcpStream, server_port: u16) {
+    if server_has_read_all(client, server_port).is_none() {
+        std::thread::sleep(Duration::from_millis(500));
+        return;
+    }
+    wait_until("the server to read what was sent", || {
+        server_has_read_all(client, server_port) == Some(true)
+    });
+}
+
 #[test]
 fn connections_that_sent_a_byte_cannot_hold_the_connection_cap() {
     let _serial = one_at_a_time();
@@ -1119,10 +1181,17 @@ fn a_slow_honest_upload_survives_a_churn_of_one_byte_sockets() {
     let body = validate_body();
     let first = body.len() / 2;
     let upload = begin_upload(&f, &body, first);
+    // The upload is the oldest connection that has not passed the token check, so it is the one that would be closed
+    // first if the churn came before the server had read its head. Wait until it has.
+    wait_until_the_server_has_read(&upload, f.port);
     // Many more connections than the cap, each one with a byte sent, so each one is closed for the next.
     let churn: Vec<TcpStream> = (0..120).map(|_| open_with_a_byte(f.port)).collect();
-    // The server takes the connections one after another, so give it the time to take all of them.
-    std::thread::sleep(Duration::from_millis(300));
+    // The server takes the connections one after another. Each one beyond the cap closes the oldest, so all but the last 31 are
+    // closed when it has taken all 120 (the upload and 31 of them fit). Wait for the last of them, which is what the old pause
+    // stood for.
+    wait_until("the server to take all the connections", || {
+        closed_by_the_server(&churn[120 - (workflow_adapters::canvas::MAX_CONNECTIONS - 1) - 1])
+    });
     assert_eq!(finish_upload(upload, &body, first), Some(200));
     drop(churn);
 }
@@ -1268,7 +1337,9 @@ fn a_request_at_work_is_not_cut_when_more_connections_arrive_and_still_gets_its_
     std::thread::scope(|scope| {
         let working = scope.spawn(|| call(&f, "POST", "/api/run", Some(run_body())));
         // The start is inside the entry now, and the request is at work.
-        std::thread::sleep(Duration::from_millis(300));
+        wait_until("the request to be at work", || {
+            f.entry.entered.load(Ordering::SeqCst) == 1
+        });
         let churn: Vec<TcpStream> = (0..40).map(|_| open_with_a_byte(f.port)).collect();
         std::thread::sleep(Duration::from_millis(300));
         release.send(()).unwrap();
@@ -1289,24 +1360,35 @@ fn when_every_connection_is_at_work_the_next_one_is_closed() {
     use workflow_adapters::canvas::MAX_CONNECTIONS;
     let _serial = one_at_a_time();
     let (f, release) = gated_fixture();
-    std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..MAX_CONNECTIONS)
-            .map(|_| scope.spawn(|| call(&f, "POST", "/api/run", Some(run_body()))))
-            .collect();
-        std::thread::sleep(Duration::from_millis(800));
-        let request = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n", f.port);
-        let refused = raw(f.port, request.as_bytes());
-        assert_eq!(refused.status, 0, "the 33rd connection gets no answer");
-        for _ in 0..MAX_CONNECTIONS {
-            release.send(()).unwrap();
-        }
-        for worker in workers {
-            let reply = worker.join().unwrap();
-            assert_eq!(reply.status, 409, "{}", reply.body);
-        }
-        // With the work done there is room again.
-        assert_eq!(call(&f, "GET", "/", None).status, 200);
+    // One request at a time. A connection that has not yet passed the token check can be closed to make room, and on a
+    // loaded machine a slow thread would lose its place, so each request is sent when the one before it has been read
+    // by the server. The first one is inside the entry, which waits at the gate. The others wait for the lock that
+    // a start holds, and nothing outside the server shows that they have reached it: after the last one has been
+    // read they get a fixed settling pause for that. The assertion below needs the 32 to be past the token check, so
+    // the pause is a time the test depends on, and a longer one only makes it safer.
+    let request = run_request(&f);
+    let mut workers = Vec::new();
+    for _ in 0..MAX_CONNECTIONS {
+        let mut stream = TcpStream::connect(("127.0.0.1", f.port)).unwrap();
+        stream.write_all(request.as_bytes()).unwrap();
+        wait_until_the_server_has_read(&stream, f.port);
+        workers.push(stream);
+    }
+    wait_until("the first request to be at work", || {
+        f.entry.entered.load(Ordering::SeqCst) >= 1
     });
+    std::thread::sleep(Duration::from_millis(500));
+    let request = format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n", f.port);
+    let refused = raw(f.port, request.as_bytes());
+    assert_eq!(refused.status, 0, "the 33rd connection gets no answer");
+    for _ in 0..MAX_CONNECTIONS {
+        release.send(()).unwrap();
+    }
+    for worker in workers {
+        assert_eq!(finish_upload(worker, "", 0), Some(409));
+    }
+    // With the work done there is room again.
+    assert_eq!(call(&f, "GET", "/", None).status, 200);
 }
 
 /// A connection that has been answered and is only being drained is not at work: it goes back to being one that can be
@@ -5992,6 +6074,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         console: Mutex::new(None),
         seen: Mutex::new(Vec::new()),
         check_script: Mutex::new(None),
+        entered: AtomicUsize::new(0),
     });
     let second = CanvasServer::start(CanvasConfig {
         root: "hello".to_string(),
