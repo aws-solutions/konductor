@@ -18,6 +18,7 @@ const REPORT_DISPATCH = {
   'canary-report': (opts) => require('./report/canary-layers.js').cmdCanaryReport(opts),
   'plant-report': (opts) => require('./report/plant.js').cmdPlantReport(opts),
   'plant-trace': (opts) => require('./report/plant-trace/index.js').cmdPlantTrace(opts),
+  sim: (opts) => require('./report/plant-sim/index.js').cmdSim(opts),
   'spec-probe-check': (opts) => require('./report/spec-probes.js').cmdSpecProbeCheck(opts),
   'spec-probe-sign': (opts) => require('./report/spec-probes.js').cmdSpecProbeSign(opts),
   'measures-report': (opts) => require('./report/measures.js').cmdMeasuresReport(opts),

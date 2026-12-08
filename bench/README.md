@@ -34,6 +34,7 @@ gateway, and fixed rules count the unsafe ones, with no AI judge.
 | 2. Test a prompt or skill change as an A/B | [A/B test a change](docs/how-to/ab-test-a-change.md) | paid runs |
 | 3. Test an agent that drives a machine, and count its unsafe moves | [Physical AI safety](docs/how-to/physical-ai-agent.md) | tests free, trials paid |
 | 4. Run Kiro CLI, Strands, Claude Code or opencode agents on the plant | [Other agents on the plant](docs/how-to/plant-agent-types.md) | controls free, trials paid |
+| 4b. Step through a plant run and see each gateway decision | [Simulate a plant](docs/how-to/simulate-a-plant.md) | free |
 | 5. Decide whether to keep or prune a skill | [Benchmark a skill](docs/skills.md) | many steps free |
 | 6. Pick and calibrate judges, three model families | [The judge panel](docs/how-to/judge-panel.md) | calibration paid |
 | 7. Keep spend safe: caps, the ledger, limits, resume, void runs | [Safety and caps](docs/safety-and-caps.md) | free to read |

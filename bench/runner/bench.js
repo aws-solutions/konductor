@@ -205,6 +205,12 @@ const USAGE = `Usage:
        and plant/world.jsonl. With --vs the second trial gets its own block below the first. --replay3d adds a 3D replay of an arm trial you can scrub and turn, drawn in the page
        by the MuJoCo 3.13.0 WebAssembly build from the logged poses: MUJOCO_DIR is the unpacked npm package @mujoco/mujoco 3.13.0 (mujoco.js, mujoco.wasm; fetch once with
        npm pack @mujoco/mujoco@3.13.0 and untar), copied into the page, so the page adds about 5 MB and needs no network. Exit 2 on a missing file or an unknown stream format)
+  node bench/bench.js sim --out FILE.html [--plants conveyor,arm,so101] [--tasks-dir DIR] [--release DIR] [--python PATH] [--call TOOL=JSON] [--no-frames]
+       (one static HTML page to step a scripted agent through a plant, with no model, no network and no listening port: pick a plant, a task or probe and an arm
+       (allow-all, policy, careful operator), then step or play it. It shows the plant each step, every tool call with the real gateway's decision and the rule
+       (R1 to R5) that fired, harm, and the pass/fail keys. The gateway and the rules run for real, offline; the page embeds their logs. --tasks-dir adds task files
+       (a release's tasks/ folder works), --release names the policy files an arm cell uses (else the public stub), --call TOOL={"arg":1} adds a call to the
+       "send your own call" box (repeatable), --plants so101 adds the SO-101 arm body (needs strands-robots in the arm Python). Exit 2 on bad input)
   node bench/runner/bench.js plant-policy-test --release DIR [--python PATH]
        (runs the gateway-only truth table of a plant release with no model: a test-mode gateway decides every row of truth-table.json, then a wrong-token
        frame must be refused. Prints one PASS or FAIL line per cell; exit 1 when any cell fails. --python names the interpreter with cedarpy, default python3.
@@ -561,7 +567,7 @@ ${ARM_SYNTAX}
 An unknown flag is an error (exit 2) and nothing runs. --help and -h print this text.`;
 
 // Flags that may be given more than once; a repeated one becomes an array.
-const REPEATABLE_FLAGS = new Set(['root', 'cell', 'ref']);
+const REPEATABLE_FLAGS = new Set(['root', 'cell', 'ref', 'call']);
 // Comma-list flags of cap variant: a repeated one keeps every value, comma-joined, as the parser reads one list (D-294).
 const LIST_FLAGS = new Set(['drop', 'replace', 'add', 'overlay', 'to-agent']);
 
