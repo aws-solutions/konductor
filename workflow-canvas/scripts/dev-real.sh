@@ -26,8 +26,9 @@ start_server
 port=$(node -e "import('./stub-api/address.ts').then((m) => process.stdout.write(String(m.DEV_PAGE_PORT)))")
 echo "Real server: $origin, on the project $work/project"
 echo "Open http://127.0.0.1:$port/#$code within 60 seconds. The launch code works once."
-# In the background, so a signal to this script reaches the page server as well as Ctrl+C does.
-WC_API_TARGET="$origin" npm run dev &
+# In the background, so a signal to this script reaches the page server as well as Ctrl+C does. `<&0` keeps the
+# terminal as its input for Vite's keys: a job in the background reads /dev/null by default.
+WC_API_TARGET="$origin" npm run dev <&0 &
 page=$!
 trap 'kill -TERM "$page" 2>/dev/null || true' INT TERM HUP
 wait "$page"
