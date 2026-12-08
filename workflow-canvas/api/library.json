@@ -41,14 +41,14 @@
     "title": "Design document creation",
     "summary": "Turn requirements into a reviewed design document.",
     "status": "planned",
-    "waits": "The recipe needs human gates."
+    "waits": "The recipe needs multi-turn human input, approval and revision gates, and capped maker-checker and adversarial loops."
   },
   {
     "name": "library/k-e2e-test-generation",
     "title": "End-to-end test generation",
     "summary": "Crawl a deployed application and write end-to-end tests for what it found.",
     "status": "planned",
-    "waits": "The recipe needs a human gate to confirm the scope, and a way to pick one of its two kinds of output."
+    "waits": "The recipe needs a user-only start, browser stages that can write their findings, a person's approval of what it generates, and a way to hold a run to the files it may change (#543)."
   },
   {
     "name": "library/k-existing-design-review",
@@ -62,14 +62,14 @@
     "title": "Full software lifecycle",
     "summary": "Take a feature from codebase analysis through design, implementation, review and tests.",
     "status": "planned",
-    "waits": "The recipe needs to call other workflows, and it needs human gates and fix loops."
+    "waits": "The recipe needs a user-only start, calls to other workflows, human gates, fix loops, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change."
   },
   {
     "name": "library/k-light-ui-testing",
     "title": "Light UI testing",
     "summary": "Discover a deployed page, write test prompts for it, and run them in a browser.",
     "status": "planned",
-    "waits": "The recipe needs human gates, including one to approve the prompts before they run against a live page."
+    "waits": "The recipe needs a user-only start, browser stages that can write their findings, and a person's approval before its prompts run against a live page."
   },
   {
     "name": "library/k-plan",
@@ -86,9 +86,8 @@
   {
     "name": "library/k-principal-engineer-design-review",
     "title": "Principal engineer design review",
-    "summary": "Check a design document against the comments a principal engineer would leave.",
-    "status": "planned",
-    "waits": "The recipe needs a review loop that repeats until no serious finding is left."
+    "summary": "Check a design document against the comments a principal engineer would leave, in up to five review rounds on a working copy.",
+    "status": "ready"
   },
   {
     "name": "library/k-test-coverage-review",
@@ -107,6 +106,6 @@
     "title": "Kiro spec workflow",
     "summary": "Turn requirements and design notes into a spec: requirements, design and tasks.",
     "status": "planned",
-    "waits": "The recipe needs a human approval at each of its three steps, and a loop to revise what is rejected."
+    "waits": "The recipe needs a human approval with a capped revise loop at each of its three steps, a choice of path and order, and a Kiro-native handoff that can resume."
   }
 ]

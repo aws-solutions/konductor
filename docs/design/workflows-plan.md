@@ -466,8 +466,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 ## Slice 11b: later SOP ports
 
 - **Why now:** the first port proved the format carries a procedure. The rest of the ports are what make the Library
-  worth opening, and each one is written and tested on its own, in the state 11a left: served by the stub, refused by
-  the Rust core until the engine raises `BUILD_SLICE`.
+  worth opening, and each one is written and tested on its own. Each is served by the stub and built into the
+  engine's binary, and checks clean at `BUILD_SLICE` 3a.
 - **YAML keys:** none new. Each port uses the keys 11a used.
 - **Done so far:** `library/k-comprehensive-search` and `library/k-context-gathering` are written, as
   `workflow-engine/library/k-comprehensive-search.yml` (4 stages) and `workflow-engine/library/k-context-gathering.yml`
@@ -647,9 +647,25 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   the binary and finds it as `library/<name>` and reports the row as planned until it can read every key. Left for the
   engine: the other ports' list without building the file in and reaching it from the lookup, for this file, including
   a run whose `scope_confirmed` is `false` and one whose security skill writes only a task list.
-- **The ports still to write:** none. Every SOP that is a workflow, needs no later slice and can be held to
-  what it changes is ported. Each planned Library row says what it waits for: slices 4, 5, 7, 12 and 13, and
-  for `k-code-cleanup` a way to hold a run to the files it may change.
+  The principal engineer design review port is written too. `workflow-engine/library/k-principal-engineer-design-review.yml`
+  runs nine stages, load, quality-gate, principles, round-1 to round-5 and output, all on `k-architect`. Step 3's
+  loop of at most five rounds is five round stages rather than one looping stage, because a stage may run for
+  30 minutes and five rounds of review, corrections and a quality re-check can take longer. A round after the loop
+  ends writes only `Round status: skipped (<why>)`, so every run starts nine sessions and a skipped round shows as
+  passed; the report counts rounds from those status lines. Round 1 copies `doc_input` to `pe-review/revised-doc.md`
+  and every round reviews and corrects that copy, so the input document is never edited. Each round re-runs
+  `design-quality-check` on the copy, and from round 2 on an architectural CRITICAL is checked before any
+  correction: the round writes `Round status: escalated`, applies nothing, later rounds skip, and the report says
+  FUNDAMENTAL REDESIGN REQUIRED. A missing document, a quality score under 3 at Step 1 and a score under 3 after a
+  round's corrections each halt the run on a `run` check, with no override. The review runs single-voice, which
+  the SOP allows in place of the deliberation panel. `doc_input` is a path only. `core/tests/library_design_review_port.rs`
+  holds every step to a stage, holds every halt and every round to a check whose status file its own stage declares,
+  holds the input document to never being a stage's output, holds rounds 2 to 5 to the skip and escalation lines,
+  holds each pinned report line out of the SOP that writes it, and holds each stage prompt to a golden file.
+- **The ports still to write:** none that slice 3a can express. Every other SOP waits on something its planned
+  Library row names: a user-only start, browser stages that can write a file, human gates and revise loops,
+  calls to other workflows, per-feature conditions and parallel stages, and for `k-code-cleanup` and
+  `k-e2e-test-generation` a way to hold a run to the files it may change.
 - **Also in this slice:** the `fallback_sop` key, so a harness with no workflows falls back to the SOP.
 
 ## Slices not in the first release

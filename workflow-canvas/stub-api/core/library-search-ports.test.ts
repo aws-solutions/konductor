@@ -253,6 +253,7 @@ describe('the Library rows of this release', () => {
       'library/k-context-gathering',
       'library/k-plan',
       'library/k-pre-cr-critique',
+      'library/k-principal-engineer-design-review',
       'library/k-test-coverage-review',
       'library/k-verify',
       'library/k-code-cleanup',
@@ -261,7 +262,6 @@ describe('the Library rows of this release', () => {
       'library/k-existing-design-review',
       'library/k-full-sdlc',
       'library/k-light-ui-testing',
-      'library/k-principal-engineer-design-review',
       'library/kiro-spec-workflow',
     ]);
   });
@@ -271,7 +271,7 @@ describe('the Library rows of this release', () => {
       (entry) => entry.status === 'planned',
     );
 
-    expect(planned).toHaveLength(8);
+    expect(planned).toHaveLength(7);
     for (const entry of planned) {
       expect(entry.waits).toMatch(/^The recipe needs .+\.$/);
       expect(entry.text).toBeUndefined();
