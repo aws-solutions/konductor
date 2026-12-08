@@ -65,6 +65,8 @@ fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Ru
             started: "s".to_string(),
         },
         session_group: None,
+        scope: None,
+        workflow_hash: None,
     }
 }
 

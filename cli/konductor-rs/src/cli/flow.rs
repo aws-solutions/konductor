@@ -66,6 +66,7 @@ use crate::cli::flow_interrupt;
 use crate::cli::output::{self, status, ColorMode};
 use crate::cli::FlowAction;
 
+mod verify;
 mod view;
 
 /// A run halted: a stage was blocked. Also any failure while a run is under way, such as a state file that cannot be
@@ -228,6 +229,30 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
             out,
             err,
         ),
+        FlowAction::Verify { run_id, trust } => {
+            let project_root = match find_project_root(cwd, home.as_deref()) {
+                Ok(root) => root,
+                Err(error) => return report_root_error(error, json, color, out, err),
+            };
+            let context = Context {
+                cwd,
+                project_root: &project_root,
+                home: home.as_deref(),
+                json,
+                color,
+                library: Library::builtin(),
+            };
+            let offered = trust.or_else(|| {
+                std::env::var(TRUST_ENV)
+                    .ok()
+                    .filter(|value| !value.is_empty())
+            });
+            let mut ports = TrustPorts {
+                store: &mut FileTrustStore::new(context.home),
+                terminal: &mut StdTerminal,
+            };
+            verify::verify(&context, &run_id, offered.as_deref(), &mut ports, out, err)
+        }
         FlowAction::Trust { name, yes, revoke } => {
             // The record is keyed by the repository root, so `flow trust` finds the root the way `flow run` does,
             // including the refusal of a root that is the home folder: no record is kept for it.
@@ -614,10 +639,13 @@ fn run_workflow(
         Ok(params) => params,
         Err(message) => return usage_error(&message, context, out, err),
     };
-    let prepared = match prepare(workflow, args.goal.as_deref(), &params) {
+    let mut prepared = match prepare(workflow, args.goal.as_deref(), &params) {
         Ok(prepared) => prepared,
         Err(error) => return usage_error(&error.message(), context, out, err),
     };
+    // The run keeps where its workflow was found and the hash of the file, so `flow verify` can find the same one.
+    prepared.scope = Some(scope_name(found.scope).to_string());
+    prepared.workflow_hash = Some(workflow_core::trust::sha256_hex(found.text.as_bytes()));
     // Kiro CLI starts in the project root and finds an agent there, then in the home folder, and nowhere else. This one
     // catalog checks the agents, builds the trust summary and the ambiguity check, and is the one the harness runs
     // from, so the file the user is shown is the file that runs.
@@ -945,6 +973,13 @@ fn refused(
 ) -> u8 {
     // Both codes mean that another process holds the lock. Only `already_running` names its run.
     let (code, message) = match error {
+        StartError::AlreadyRunning(holder) if holder.is_verify() => (
+            "already_running",
+            format!(
+                "A `flow verify` is running in this workspace, owned by process {}. Try again when it ends.",
+                holder.owner.pid
+            ),
+        ),
         StartError::AlreadyRunning(holder) => (
             "already_running",
             format!(
@@ -965,7 +1000,10 @@ fn refused(
     if context.json {
         let mut extra = vec![("code", serde_json::Value::from(code))];
         if let StartError::AlreadyRunning(holder) = error {
-            extra.push(("run_id", serde_json::Value::from(holder.run_id.as_str())));
+            // A verify holds the lock and runs no run, so there is no id to give.
+            if !holder.is_verify() {
+                extra.push(("run_id", serde_json::Value::from(holder.run_id.as_str())));
+            }
             extra.push(("pid", serde_json::Value::from(holder.owner.pid)));
         }
         let envelope = crate::cli::report::build_error_json("flow", &message, extra);
@@ -1160,6 +1198,10 @@ struct Assessment {
     /// Whether the question that this assessment leads to should say why it is asked: the folder's install entry exists
     /// and holds no file records.
     records_missing: bool,
+    /// Whether the summary lists the agents. Only `flow verify` leaves them out: it starts none.
+    show_agents: bool,
+    /// Whether the assessment is for `flow verify`, which words its question and its refusals for a verify.
+    for_verify: bool,
 }
 
 impl Assessment {
@@ -1603,6 +1645,8 @@ fn assess(
             ambiguous_agents,
             catalog: catalog.clone(),
             records_missing,
+            show_agents: true,
+            for_verify: false,
         },
         // Nothing can be hashed, and the repo has tool configuration, so the gate must refuse.
         Err(unreadable) => Assessment {
@@ -1614,6 +1658,8 @@ fn assess(
             ambiguous_agents,
             catalog: catalog.clone(),
             records_missing,
+            show_agents: true,
+            for_verify: false,
         },
     }
 }
@@ -1722,6 +1768,7 @@ fn summary_text(subject: &Subject) -> Option<String> {
         inputs: &checked.trust_inputs,
         config: &assessment.config,
         catalog: &assessment.catalog,
+        show_agents: assessment.show_agents,
     });
     // After an upgrade the user is asked about a folder whose install recorded no hashes. Say why, once, at the end.
     if assessment.records_missing {
@@ -1860,6 +1907,11 @@ fn gate(
     let Subject {
         name, assessment, ..
     } = *subject;
+    let nothing = if assessment.for_verify {
+        "nothing was verified"
+    } else {
+        "nothing ran"
+    };
     // An entry the scan could not read has no hash. It refuses the run before anything else is asked, whatever `--trust`
     // says, and whether or not the workflow would need confirmation.
     let Some(hash) = assessment.hash.as_deref() else {
@@ -1882,7 +1934,7 @@ fn gate(
         Verdict::Trusted | Verdict::OfferedHashMatches => Ok(()),
         Verdict::OfferedHashDiffers(given) => {
             let message = format!(
-                "The trust hash you gave does not match the workflow `{name}`, so nothing ran. You gave {}. The \
+                "The trust hash you gave does not match the workflow `{name}`, so {nothing}. You gave {}. The \
                  workflow has {hash}.",
                 workflow_core::trust::plain(&given)
             );
@@ -1915,7 +1967,7 @@ fn gate(
                 String::new()
             };
             let message = format!(
-                "The workflow `{name}` is not trusted, and there is no terminal to ask, so nothing ran.{why} Review \
+                "The workflow `{name}` is not trusted, and there is no terminal to ask, so {nothing}.{why} Review \
                  it and the files it lists with `konductor flow trust {name}` in a terminal. To run it once without \
                  a terminal, pass `--trust <hash>` (or set {TRUST_ENV}=<hash>) with the hash of the version you \
                  reviewed. Do not take the hash from a file in the repository, such as `.envrc`, or work it out in the \
@@ -1924,9 +1976,11 @@ fn gate(
             Err(refuse_without_terminal(&message, context, out, err))
         }
         Verdict::Unconfirmed => {
-            // Fail before the question, so a yes is never followed by a failure to keep it.
-            if let Err(error) = ports.store.can_record() {
-                return Err(record_error(&error.0, context, out, err));
+            // Fail before the question, so a yes is never followed by a failure to keep it. A verify keeps nothing.
+            if !assessment.for_verify {
+                if let Err(error) = ports.store.can_record() {
+                    return Err(record_error(&error.0, context, out, err));
+                }
             }
             let Some(summary) = summary_text(subject) else {
                 return Err(runtime_error(
@@ -1936,9 +1990,19 @@ fn gate(
                     err,
                 ));
             };
-            if !confirmed(ports, &summary, hash, true) {
-                let message = format!("The workflow `{name}` was not trusted, so nothing ran.");
+            let question = if assessment.for_verify {
+                "Trust this workflow and verify it?"
+            } else {
+                "Trust this workflow and run it?"
+            };
+            if !confirmed_with(ports, &summary, hash, question) {
+                let message = format!("The workflow `{name}` was not trusted, so {nothing}.");
                 return Err(not_trusted(&message, hash, context, out, err));
+            }
+            // A verify shows no agents, so its yes does not stand for a trust the user gave to a run. It is asked
+            // again by each verify, and a later `flow run` asks for its own.
+            if assessment.for_verify {
+                return Ok(());
             }
             ports
                 .store
@@ -1952,12 +2016,17 @@ fn gate(
 /// pressed before the summary was on screen is already waiting in the input, and it must not be able to confirm what
 /// the user has not seen.
 fn confirmed(ports: &mut TrustPorts, summary: &str, hash: &str, then_run: bool) -> bool {
-    let code: String = hash.chars().take(CODE_LENGTH).collect();
     let what = if then_run {
         "Trust this workflow and run it?"
     } else {
         "Trust this workflow?"
     };
+    confirmed_with(ports, summary, hash, what)
+}
+
+/// [`confirmed`] with the question as it is put.
+fn confirmed_with(ports: &mut TrustPorts, summary: &str, hash: &str, what: &str) -> bool {
+    let code: String = hash.chars().take(CODE_LENGTH).collect();
     let question = format!(
         "{what} To confirm, type {code} (the first {CODE_LENGTH} characters of the trust hash). Anything else \
          cancels:"
@@ -2166,6 +2235,135 @@ mod tests {
                 kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
             });
         assert!(assess(&context, &checked, &found, &catalog).needed);
+    }
+
+    #[test]
+    fn the_question_of_a_verify_is_about_a_verify_and_its_summary_lists_no_agent() {
+        let scratch = Scratch::new("verify-question");
+        scratch.write("plan.yml", VALID);
+        // A run that the user confirmed, so a record and a run exist.
+        let mut yes = Scripted::new(true, &[true]);
+        assert_eq!(run_trusted(&scratch, &mut yes, None).0, 0);
+        let run_id = fs::read_dir(scratch.0.join(".konductor/runs"))
+            .unwrap()
+            .map(|e| e.unwrap())
+            .find(|e| e.file_type().unwrap().is_dir())
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .into_owned();
+        // The file changes, so the record no longer covers it and the question is put again, now for a verify.
+        scratch.write("plan.yml", &format!("{VALID}# edited\n"));
+        let context = Context {
+            cwd: &scratch.0,
+            project_root: &scratch.0,
+            home: Some(&scratch.1),
+            json: false,
+            color: ColorMode::disabled(),
+            library: Library::builtin(),
+        };
+        let mut store = FileTrustStore::new(Some(&scratch.1));
+        let mut no = Scripted::new(true, &[false]);
+        let mut ports = TrustPorts {
+            store: &mut store,
+            terminal: &mut no,
+        };
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = verify::verify(&context, &run_id, None, &mut ports, &mut out, &mut err);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert_eq!(no.shown.len(), 1);
+        assert!(
+            !no.shown[0].contains("Agents the stages run as"),
+            "{}",
+            no.shown[0]
+        );
+        assert!(
+            no.questions[0].starts_with("Trust this workflow and verify it?"),
+            "{}",
+            no.questions[0]
+        );
+        let err = String::from_utf8(err).unwrap();
+        assert!(err.contains("so nothing was verified"), "{err}");
+    }
+
+    /// A run that the user confirmed, and then a change to the file, so that a verify has to ask.
+    fn confirmed_run_then_edited(label: &str) -> (Scratch, String) {
+        let scratch = Scratch::new(label);
+        scratch.write("plan.yml", VALID);
+        let mut yes = Scripted::new(true, &[true]);
+        assert_eq!(run_trusted(&scratch, &mut yes, None).0, 0);
+        let run_id = fs::read_dir(scratch.0.join(".konductor/runs"))
+            .unwrap()
+            .map(|e| e.unwrap())
+            .find(|e| e.file_type().unwrap().is_dir())
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .into_owned();
+        scratch.write("plan.yml", &format!("{VALID}# edited\n"));
+        (scratch, run_id)
+    }
+
+    #[test]
+    fn a_confirmed_verify_is_asked_again_by_the_next_verify_and_leaves_no_trust_record() {
+        let (scratch, run_id) = confirmed_run_then_edited("verify-no-record");
+        let context = Context {
+            cwd: &scratch.0,
+            project_root: &scratch.0,
+            home: Some(&scratch.1),
+            json: false,
+            color: ColorMode::disabled(),
+            library: Library::builtin(),
+        };
+        let trust_file = scratch.1.join(".konductor/trust.json");
+        let before = fs::read_to_string(&trust_file).unwrap();
+        let mut store = FileTrustStore::new(Some(&scratch.1));
+        let mut yes = Scripted::new(true, &[true, true]);
+        for _ in 0..2 {
+            let mut ports = TrustPorts {
+                store: &mut store,
+                terminal: &mut yes,
+            };
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            verify::verify(&context, &run_id, None, &mut ports, &mut out, &mut err);
+        }
+        assert_eq!(yes.questions.len(), 2, "each verify asks for itself");
+        assert_eq!(fs::read_to_string(&trust_file).unwrap(), before);
+    }
+
+    #[test]
+    fn a_verify_that_the_lock_refuses_does_not_ask_the_question_first() {
+        let (scratch, run_id) = confirmed_run_then_edited("verify-lock-first");
+        let context = Context {
+            cwd: &scratch.0,
+            project_root: &scratch.0,
+            home: Some(&scratch.1),
+            json: false,
+            color: ColorMode::disabled(),
+            library: Library::builtin(),
+        };
+        let mut holder = FileRunLock::new(&scratch.0);
+        workflow_core::runner::acquire(
+            &mut holder,
+            &workflow_core::ports::LockRecord::verify(current_owner()),
+        )
+        .expect("the lock is free");
+        let mut store = FileTrustStore::new(Some(&scratch.1));
+        let mut yes = Scripted::new(true, &[true]);
+        let mut ports = TrustPorts {
+            store: &mut store,
+            terminal: &mut yes,
+        };
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = verify::verify(&context, &run_id, None, &mut ports, &mut out, &mut err);
+        holder.release();
+        assert_eq!(
+            code,
+            EXIT_ALREADY_RUNNING,
+            "{}",
+            String::from_utf8_lossy(&err)
+        );
+        assert!(yes.questions.is_empty(), "{:?}", yes.questions);
     }
 
     #[test]
@@ -5242,6 +5440,8 @@ mod tests {
             ambiguous_agents: Vec::new(),
             catalog: agent_catalog(&context),
             records_missing: false,
+            show_agents: true,
+            for_verify: false,
         };
         let session_check = assessment.session_check(&context, &checked);
         assert_eq!(session_check(), Ok(()));

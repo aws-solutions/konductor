@@ -457,6 +457,8 @@ mod tests {
                 started: "s".to_string(),
             },
             session_group: None,
+            scope: None,
+            workflow_hash: None,
         }
     }
 
