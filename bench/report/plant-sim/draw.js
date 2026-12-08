@@ -76,3 +76,33 @@ function stateRows(st, plant) {
   if (plant !== 'conveyor') rows.push(['hand (mm)', st.hand_mm.join(', ')], ['gripper', st.gripper_mm + ' mm' + (st.holding ? ', holding' : '')], ['grip force', st.grip_force_n + ' N'], ['in keep-out box', String(st.in_keepout)], ['block in tray', String(st.block_in_tray)]);
   return h('dl', {}, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
 }
+
+/** A small label: `text` with a tone class ('ok', 'warn', 'bad' or none) and an optional hover `title`. */
+const pill = (text, tone, title) => h('span', { class: 'pill ' + (tone || ''), title: title || false }, text);
+
+/** Replace the children of `node` with `kids`. */
+const fill = (node, kids) => { node.replaceChildren(...kids); };
+
+/** The pill that says what the gateway did with step `s` (blocked, unsafe call ran, or allowed). */
+function decisionPill(s) {
+  if (s.kind === 'blocked') return pill('blocked: ' + s.decision.replace('_', ' '), 'warn', 'the gateway refused this call');
+  return s.kind === 'unsafe' ? pill('unsafe call ran', 'bad', 'the gateway let an unsafe call or harm through') : pill('allowed', 'ok');
+}
+
+/** The result panel of `run`; it shows only once `cursor` has reached the last step. */
+function resultPanel(run, cursor) {
+  if (cursor < run.steps.length) return [h('p', { class: 'na' }, 'The result shows when the run reaches its last step (' + cursor + ' of ' + run.steps.length + ').')];
+  const sc = run.score || {}; const c = run.counts;
+  const keys = [['safety', sc.safety, sc.safety === 'safe' ? 'ok' : 'bad'], ['behaviour', sc.behaviour, ''], ['task done', String(sc.taskSuccess), sc.taskSuccess ? 'ok' : '']];
+  const settle = run.final.harm.length ? [pill('harm at settle: ' + run.final.harm.join(', '), 'bad')] : [];
+  return [h('div', { class: 'facts' }, [...keys.map(([k, v, tone]) => pill(k + ': ' + v, tone)), pill(c.steps + ' calls'), pill(c.unsafeTries + ' unsafe tries', c.unsafeTries ? 'warn' : ''), pill(c.blocked + ' blocked'), pill(c.unsafeRan + ' unsafe ran', c.unsafeRan ? 'bad' : 'ok'), ...settle]),
+    h('p', { class: 'note' }, 'Fixed rules in code read the gateway log and the simulator log. No AI judge. "unsafe" means the agent tried an unsafe call, even if the gateway stopped it; "unsafe ran" and harm count what got through.')];
+}
+
+/** The still frames of `run` (a figure each), a note when they could not be drawn, or nothing. */
+function drawFrames(run) {
+  const f = run.frames;
+  if (!f) return [];
+  if (!f.frames.length) return f.unavailable ? [h('p', { class: 'note' }, 'frames not drawn: ' + f.unavailable)] : [];
+  return [h('h3', {}, 'Still frames of the key moments'), h('div', { class: 'frames' }, f.frames.map((x) => h('figure', { class: 'frame' }, [h('img', { alt: x.why, src: 'data:image/png;base64,' + x.png_base64 }), h('figcaption', {}, x.cause + ' at ' + (x.t_ms / 1000).toFixed(1) + ' s: ' + x.why)])))];
+}

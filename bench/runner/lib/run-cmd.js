@@ -623,8 +623,7 @@ async function cmdRun(opts, deps = {}) {
   checkOwnFlags(opts, runtimes);
   if (prepareOnly) return prepareOnlyChecked({ opts, arms, runtimes, repo: REPO, agentEngine, tasks, benchDir, parallel });
   if (runtimes.length > 1) throw new Error(`arms from different harnesses cannot share one run (${arms.map((a) => `${a.id}: ${harnessFor(a).id}`).join(', ')}); run them separately with different --out`);
-  const desc = descriptorOf(runtimes[0]);
-  const unit = desc.costUnit;
+  const unit = descriptorOf(runtimes[0]).costUnit;
   const isUsd = unit === 'usd';
   const { budgetFlag, budgetCredits, censoredFloor, runCreditLimit, runCreditLimitMode, stopOn } = checkHarnessFlags({ opts, tasks, runtime: runtimes[0] });
   // A harness whose agent signs its own model calls checks its credentials before anything starts (runCredentials).
@@ -653,9 +652,7 @@ async function cmdRun(opts, deps = {}) {
   const config = modelConfigOf({ runtime: runtimes[0], opts, agentEngine });
   const state = { results: [], spent: 0, charged: 0 };
   let runConfig = { suite: suite.name, armIds, startedAt: new Date().toISOString(), seed };
-  const flush = (signal) => {
-    writeAtomic(path.join(outDir, 'summary.json'), JSON.stringify(summarize(runConfig, state, { interrupted: signal }), null, 2) + '\n');
-  };
+  const flush = (signal) => writeAtomic(path.join(outDir, 'summary.json'), JSON.stringify(summarize(runConfig, state, { interrupted: signal }), null, 2) + '\n');
   const removeHandlers = procs.installSignalHandlers({ flush, log });
   let plantSuite = null;
 
