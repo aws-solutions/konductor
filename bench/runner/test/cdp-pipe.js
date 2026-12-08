@@ -87,7 +87,10 @@ async function withPage(file, body) {
     await tab.until('location.protocol === "file:" && document.readyState === "complete"');
     return await body(tab);
   } finally {
+    // Chromium still writes its profile while it shuts down: remove the profile only after it has exited (ENOTEMPTY otherwise).
+    const exited = child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : new Promise((resolve) => child.once('exit', resolve));
     child.kill();
+    await exited;
     fs.rmSync(profile, { recursive: true, force: true });
   }
 }

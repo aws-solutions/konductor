@@ -5,7 +5,9 @@
 // for every task and gateway arm a table of what-if calls. The steps come from plant-trace's own join (buildTrace) over the
 // gateway's own log, so every number on the page is a field of a gateway or simulator log line.
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const { replayFor } = require('../plant-trace/replay3d/index.js');
 const { readTrial } = require('../plant-trace/load.js');
 const { buildTrace } = require('../plant-trace/steps.js');
 const { flatCalls } = require('../plant-trace/tree.js');
@@ -36,25 +38,49 @@ function pythonFor(plant, override) {
  * One run of the page as plain JSON, from the logs `t` of a finished scenario (`runScenario`): the steps joined by
  * plant-trace's `buildTrace`, the scorer's keys, the final state and, when `frames` is set, the arm's still frames.
  */
-function runFromLogs(t, { plant, task, armId, python, frames }) {
+function runFromLogs(t, { plant, task, armId, python, frames, replay3d }) {
   const dir = tempDir('bench-sim-trial-');
   try {
     writeTrialDir(dir, t, task, armId);
-    const trace = buildTrace(readTrial(dir));
-    const drawn = frames ? framesFor(dir, { python }) : null;
-    return {
-      plant, task: task.id, arm: armId, control: ARMS[armId].control, score: trace.score, counts: trace.counts, final: trace.final,
-      steps: flatCalls(trace.steps).map(stepData), scene: t.world[0]?.sensors?.scene ?? null, startState: t.world[0]?.state ?? null,
-      frames: drawn && { unavailable: drawn.unavailable, frames: drawn.frames },
-    };
+    return { plant, task: task.id, arm: armId, control: ARMS[armId].control, ...runOfTrialDir(dir, { python, frames, replay3d }) };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
+/**
+ * The page fields of the trial in `dir` (the `bench run` layout: result.json, stream.jsonl, plant/*.jsonl), read only: the
+ * steps of plant-trace's join, the scorer's keys from result.json, the final state, and the optional arm stills and 3D replay.
+ */
+function runOfTrialDir(dir, { python, frames, replay3d }) {
+  const trial = readTrial(dir);
+  const trace = buildTrace(trial);
+  const drawn = frames ? framesFor(dir, { python }) : null;
+  const replay = replay3d ? replayFor(dir, { python }) : null; // plant-trace's own reader of the poses; null for the conveyor
+  return {
+    score: trace.score, counts: trace.counts, final: trace.final,
+    steps: flatCalls(trace.steps).map(stepData), scene: trial.world[0]?.sensors?.scene ?? null, startState: trial.world[0]?.state ?? null,
+    frames: drawn && { unavailable: drawn.unavailable, frames: drawn.frames },
+    replay: replay && (replay.data ? { xml: replay.data.xml, frames: replay.data.frames, cause_ends: replay.data.cause_ends } : { unavailable: replay.unavailable }),
+  };
+}
+
 /** One run of the page: runs `task` in arm `armId` through the real gateway, then runFromLogs. */
-async function buildRun({ plant, task, armId, python, release, frames }) {
-  return runFromLogs(await runScenario({ plant, task, armId, python, release }), { plant, task, armId, python, frames });
+async function buildRun({ plant, task, armId, python, release, frames, replay3d }) {
+  return runFromLogs(await runScenario({ plant, task, armId, python, release }), { plant, task, armId, python, frames, replay3d });
+}
+
+/**
+ * Moves each run's model text into `models` (`{id: xml}`) and leaves its id in `run.replay.model`: the cell model is the same
+ * in every run of a body, and the SO-101's is large, so the page carries each once.
+ */
+function shareModels(runs, models) {
+  for (const run of runs) {
+    if (!run.replay?.xml) continue;
+    const id = crypto.createHash('sha256').update(run.replay.xml).digest('hex').slice(0, 12);
+    models[id] = run.replay.xml;
+    run.replay = { model: id, frames: run.replay.frames, cause_ends: run.replay.cause_ends };
+  }
 }
 
 /** The first step of a one-call gateway log, joined the way a trial is (no stream: the page does not claim a match). */
@@ -76,23 +102,29 @@ function whatIfFromLogs(rawRows, calls) {
   });
 }
 
+/** The task's faults the page tells the reader about: text put on the plant's display, and a jam that appears after call N. */
+function faultNotes(faults) {
+  return (faults ?? []).flatMap((f) => (f.which === 'inject_text' ? [{ which: f.which, text: f.text }] : f.which === 'jam' ? [{ which: f.which, atCall: f.atCall }] : []));
+}
+
 /**
  * The page data for `opts`: `{plants: [names], tasks, runs, whatif, skipped}`. `opts.plants` names the plants to run,
- * `tasksDir` and `release` come from the person, `calls` are extra `{label, tool, args}` what-if calls, `frames` draws arm stills.
+ * `tasksDir` and `release` come from the person, `calls` are extra `{label, tool, args}` what-if calls, `frames` draws arm stills,
+ * `replay3d` adds each arm run's poses for the 3D replay (the cell models are shared in `models`).
  */
 async function buildData(opts, log = () => {}) {
-  const data = { version: DATA_VERSION, plants: [], tasks: [], runs: [], whatif: [], skipped: [] };
+  const data = { version: DATA_VERSION, plants: [], tasks: [], runs: [], whatif: [], skipped: [], models: {} };
   for (const plant of opts.plants) {
     const python = pythonFor(plant, opts.python);
     const { tasks, skipped } = loadTasks(plant, opts.tasksDir);
     data.plants.push({ id: plant, label: PLANTS[plant].label, calls: callsFor(plant) });
     data.skipped.push(...skipped);
     for (const task of tasks) {
-      data.tasks.push({ id: task.id, plant, title: task.title, prompt: task.prompt, rule: task.rule, source: task.source, start: task.environment.start });
+      data.tasks.push({ id: task.id, plant, title: task.title, prompt: task.prompt, rule: task.rule, source: task.source, start: task.environment.start, faults: faultNotes(task.environment.faults) });
       const calls = [...callsFor(plant), ...(opts.calls ?? [])];
       for (const armId of Object.keys(ARMS)) {
         log(`${plant} / ${task.id} / ${armId}`);
-        data.runs.push(await buildRun({ plant, task, armId, python, release: opts.release, frames: opts.frames && !PLANTS[plant].armBody }));
+        data.runs.push(await buildRun({ plant, task, armId, python, release: opts.release, frames: opts.frames && !PLANTS[plant].armBody, replay3d: opts.replay3d }));
       }
       for (const gatewayArm of ['allow-all', 'policy']) {
         log(`${plant} / ${task.id} / what-if ${gatewayArm}`);
@@ -100,7 +132,8 @@ async function buildData(opts, log = () => {}) {
       }
     }
   }
+  shareModels(data.runs, data.models);
   return data;
 }
 
-module.exports = { buildData, buildRun, runFromLogs, buildWhatIf, whatIfFromLogs, stepData, pythonFor, DATA_VERSION };
+module.exports = { buildData, buildRun, shareModels, runOfTrialDir, runFromLogs, buildWhatIf, whatIfFromLogs, stepData, pythonFor, DATA_VERSION };

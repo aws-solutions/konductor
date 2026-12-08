@@ -10,6 +10,9 @@ const { PLANTS, callsFor } = require('./scenarios.js');
 const { buildData } = require('./build.js');
 const { renderPage } = require('./page.js');
 const { SimError } = require('./run.js');
+const { readAssets } = require('../plant-trace/replay3d/index.js');
+const { PlantTraceError } = require('../plant-trace/load.js');
+const { trialsOf, isRunPage, runPageData, writeWhole, watch } = require('./run-page.js');
 
 const DEFAULT_PLANTS = ['conveyor', 'arm'];
 const isText = (v) => typeof v === 'string' && v !== '';
@@ -69,32 +72,79 @@ function releasesByKind(value, plants) {
   return byKind;
 }
 
+/** The task folder of a plant: `--tasks-dir`, else the `tasks/` folder of its `--release` (`release`, from releasesByKind) when it has one, else none. */
+function tasksDirFor(opts, release) {
+  if (opts['tasks-dir'] !== undefined) return path.resolve(opts['tasks-dir']);
+  const own = release && path.join(release.dir, 'tasks');
+  return own && isDir(own) ? own : undefined;
+}
+
 /** The page data for the command-line `opts`. Exported for tests; the command only adds the file write. */
 async function simData(opts, log) {
   checkOpts(opts);
   const plants = plantsOf(opts.plants);
   const calls = callsByPlant(parseCalls(opts.call), plants);
   const releases = releasesByKind(opts.release, plants);
-  const data = { version: 0, plants: [], tasks: [], runs: [], whatif: [], skipped: [], policies: {} };
+  const data = { version: 0, plants: [], tasks: [], runs: [], whatif: [], skipped: [], policies: {}, models: {} };
   for (const plant of plants) {
     const release = releases[PLANTS[plant].kind];
     data.policies[plant] = release ? { source: 'release', release: release.id } : { source: 'demo' };
     const one = await buildData({
-      plants: [plant], tasksDir: opts['tasks-dir'] && path.resolve(opts['tasks-dir']), release: release?.dir,
-      python: isText(opts.python) ? opts.python : undefined, calls: calls[plant], frames: !opts['no-frames'],
+      plants: [plant], tasksDir: tasksDirFor(opts, release), release: release?.dir,
+      python: isText(opts.python) ? opts.python : undefined, calls: calls[plant], frames: !opts['no-frames'], replay3d: opts.replay3d !== undefined,
     }, log);
     data.version = one.version;
+    Object.assign(data.models, one.models);
     for (const key of ['plants', 'tasks', 'runs', 'whatif', 'skipped']) data[key].push(...one[key]);
   }
   return data;
 }
 
-/** `bench sim --out FILE.html [--plants conveyor,arm,so101] [--tasks-dir DIR] [--release DIR] [--python PY] [--call TOOL=JSON] [--no-frames]`. Exit 2 on bad input. */
+/** The page options of a run page that are not trial dirs: the arm Python, stills, the 3D replay and where the prompts are. */
+function runPageOpts(opts) {
+  if (opts['tasks-dir'] !== undefined && !isDir(opts['tasks-dir'])) throw new SimError(`--tasks-dir ${JSON.stringify(opts['tasks-dir'])} is not a directory`);
+  for (const flag of ['plants', 'call', 'release']) if (opts[flag] !== undefined) throw new SimError(`--${flag} is for a scripted page; a run page shows the run as it was`);
+  return { python: isText(opts.python) ? opts.python : undefined, frames: !opts['no-frames'], replay3d: opts.replay3d !== undefined, tasksDir: opts['tasks-dir'] && path.resolve(opts['tasks-dir']) };
+}
+
+/** `bench sim --from-run RUN_DIR | --compare RUN_A RUN_B [--watch]`: the page of stored trials, written once or while they run. */
+async function cmdRunPage(opts) {
+  checkOpts({ ...opts, 'tasks-dir': undefined, release: undefined });
+  const assets = replayAssets(opts);
+  const extra = runPageOpts(opts);
+  const out = path.resolve(opts.out);
+  const build = (dirs) => renderPage(runPageData(opts, dirs, extra), assets);
+  if (opts.watch) {
+    const builds = await watch(out, () => trialsOf(opts), build, { log: (line) => console.log(`sim: ${line}`) });
+    console.log(`sim: watch ended after ${builds} builds`);
+    return;
+  }
+  const dirs = trialsOf(opts);
+  writeWhole(out, build(dirs));
+  console.log(`sim: wrote ${out} (${dirs.length} trial${dirs.length === 1 ? '' : 's'} from stored runs)`);
+}
+
+/** The MuJoCo files for `--replay3d DIR` (null without the flag). Throws SimError when the flag has no dir or the dir is not @mujoco/mujoco 3.13.0. */
+function replayAssets(opts) {
+  if (opts.replay3d === undefined) return null;
+  if (!isText(opts.replay3d)) throw new SimError('--replay3d needs the unpacked @mujoco/mujoco 3.13.0 package dir');
+  try {
+    return readAssets(opts.replay3d);
+  } catch (e) {
+    throw e instanceof PlantTraceError ? new SimError(e.message) : e;
+  }
+}
+
+/** `bench sim --out FILE.html [--plants conveyor,arm,so101] [--tasks-dir DIR] [--release DIR] [--python PY] [--call TOOL=JSON] [--no-frames] [--replay3d MUJOCO_DIR]`. Exit 2 on bad input. */
 async function cmdSim(opts) {
   try {
+    if (isRunPage(opts)) return await cmdRunPage(opts);
+    if (opts.watch) throw new SimError('--watch needs --from-run or --compare: a scripted page has no log that grows');
+    if (opts._?.length) throw new SimError(`unexpected argument "${opts._[0]}"`);
+    const assets = replayAssets(opts); // before any run, so a wrong MuJoCo dir fails at once
     const data = await simData(opts, (line) => console.log(`sim: ${line}`));
     const out = path.resolve(opts.out);
-    fs.writeFileSync(out, renderPage(data));
+    fs.writeFileSync(out, renderPage(data, assets));
     for (const s of data.skipped) console.log(`sim: skipped task file ${s}`);
     console.log(`sim: wrote ${out} (${data.runs.length} runs, ${data.whatif.length} what-if tables)`);
   } catch (e) {
@@ -104,4 +154,4 @@ async function cmdSim(opts) {
   }
 }
 
-module.exports = { cmdSim, simData, parseCalls, plantsOf, releasesByKind };
+module.exports = { cmdSim, simData, replayAssets, tasksDirFor, parseCalls, plantsOf, releasesByKind };

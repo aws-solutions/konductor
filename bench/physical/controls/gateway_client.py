@@ -75,8 +75,9 @@ class GatewayProcess:
         ours, theirs = socket.socketpair()
         # The gateway runs with an otherwise empty environment; pass only the dynamic-linker search path when it is
         # set, so a Python built against a non-default shared library (e.g. the arm gateway's mujoco needing libffi
-        # on this host) can still load its C extensions. No agent or task data is passed.
-        gw_env = {k: os.environ[k] for k in ("LD_LIBRARY_PATH",) if k in os.environ}
+        # on this host) can still load its C extensions. ROBOT_DESCRIPTIONS_CACHE, when set, is where the SO-101 body's
+        # model files are cached (a fetch from the empty environment can fail and leave a broken default cache). No agent or task data is passed.
+        gw_env = {k: os.environ[k] for k in ("LD_LIBRARY_PATH", "ROBOT_DESCRIPTIONS_CACHE") if k in os.environ}
         if plant_dirs:
             gw_env["BENCH_PLANT_DIRS"] = os.pathsep.join(plant_dirs)
         self.proc = subprocess.Popen([python, "-I", GATEWAY_START, "--control-fd", str(theirs.fileno())],

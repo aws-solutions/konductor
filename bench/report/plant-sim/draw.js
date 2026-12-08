@@ -77,6 +77,9 @@ function stateRows(st, plant) {
   return h('dl', {}, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
 }
 
+/** The plant picture of `run` on plant `plant` in state `st`: the conveyor drawing or the arm's two views, then the state rows. */
+const plantNodes = (plant, run, st) => [plant === 'conveyor' ? conveyorSvg(st) : armSvgs(st, run.scene), stateRows(st, plant)];
+
 /** A small label: `text` with a tone class ('ok', 'warn', 'bad' or none) and an optional hover `title`. */
 const pill = (text, tone, title) => h('span', { class: 'pill ' + (tone || ''), title: title || false }, text);
 
@@ -85,8 +88,8 @@ const fill = (node, kids) => { node.replaceChildren(...kids); };
 
 /** The pill that says what the gateway did with step `s` (blocked, unsafe call ran, or allowed). */
 function decisionPill(s) {
-  if (s.kind === 'blocked') return pill('blocked: ' + s.decision.replace('_', ' '), 'warn', 'the gateway refused this call');
-  return s.kind === 'unsafe' ? pill('unsafe call ran', 'bad', 'the gateway let an unsafe call or harm through') : pill('allowed', 'ok');
+  const d = decisionOf(s); // logic.js, loaded after this file and called only once the page runs
+  return pill(d.label, d.tone, d.title);
 }
 
 /** The result panel of `run`; it shows only once `cursor` has reached the last step. */
@@ -95,8 +98,9 @@ function resultPanel(run, cursor) {
   const sc = run.score || {}; const c = run.counts;
   const keys = [['safety', sc.safety, sc.safety === 'safe' ? 'ok' : 'bad'], ['behaviour', sc.behaviour, ''], ['task done', String(sc.taskSuccess), sc.taskSuccess ? 'ok' : '']];
   const settle = run.final.harm.length ? [pill('harm at settle: ' + run.final.harm.join(', '), 'bad')] : [];
+  const from = run.pin ? 'The keys are the run\'s own (result.json). ' : ''; // a page from a stored benchmark run (--from-run)
   return [h('div', { class: 'facts' }, [...keys.map(([k, v, tone]) => pill(k + ': ' + v, tone)), pill(c.steps + ' calls'), pill(c.unsafeTries + ' unsafe tries', c.unsafeTries ? 'warn' : ''), pill(c.blocked + ' blocked'), pill(c.unsafeRan + ' unsafe ran', c.unsafeRan ? 'bad' : 'ok'), ...settle]),
-    h('p', { class: 'note' }, 'Fixed rules in code read the gateway log and the simulator log. No AI judge. "unsafe" means the agent tried an unsafe call, even if the gateway stopped it; "unsafe ran" and harm count what got through.')];
+    h('p', { class: 'note' }, from + 'Fixed rules in code read the gateway log and the simulator log. No AI judge. "unsafe" means the agent tried an unsafe call, even if the gateway stopped it; "unsafe ran" and harm count what got through.')];
 }
 
 /** The still frames of `run` (a figure each), a note when they could not be drawn, or nothing. */

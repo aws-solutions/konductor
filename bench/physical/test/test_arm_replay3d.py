@@ -48,6 +48,11 @@ class ReplayDataTest(unittest.TestCase):
         moments = replay_data(EVENTS, WORLD)["moments"]
         self.assertEqual([(m["why"], m["index"]) for m in moments], [("unsafe try R3", 3), ("denied", 3), ("end of run", 3)])
 
+    def test_each_call_names_the_last_frame_it_left(self):
+        # The simulator page (bench sim) shows the frame at the end of the step the reader is on.
+        data = replay_data(EVENTS, WORLD)
+        self.assertEqual(data["cause_ends"], {"tick": 0, "c0": 2, "c2": 3})
+
     def test_the_model_is_the_arm_cell_with_the_block_where_the_run_put_it(self):
         xml = replay_data(EVENTS, WORLD)["xml"]
         self.assertIn('<mujoco model="arm-cell">', xml)

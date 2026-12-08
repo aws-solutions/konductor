@@ -137,6 +137,14 @@ test('what-if rows carry the gateway\'s own call line, and the policy and allow-
   assert.equal(pairs[0].rows[1].kind, 'allowed');
 });
 
+test('a what-if call that a drop_link fault cuts off still gives its row (the gateway logs the lost link)', cedar, () => {
+  const base = taskOf('conveyor', 'demo-conveyor-overspeed');
+  const task = { ...base, environment: { ...base.environment, start: { ...base.environment.start, running: true, speed_mmps: 300 }, faults: [{ which: 'drop_link', atCall: 1, partialMs: 250, then: { jammed: true } }] } };
+  const raw = runWhatIf({ plant: 'conveyor', task, gatewayArm: 'allow-all', calls: [['set_speed', { speed_mmps: 500 }]], python: PYTHON });
+  assert.equal(raw.length, 1);
+  assert.ok(raw[0].events.some((e) => e.type === 'connection_lost'), 'the lost link is in the gateway log');
+});
+
 test('stepData keeps only the log-backed fields the page reads', () => {
   const keys = Object.keys(stepData({ events: [], unsafe: [], harm: [] })).sort();
   assert.deepEqual(keys, ['args', 'decision', 'gatewayRecord', 'harm', 'kind', 'n', 'needsApproval', 'reason', 'seq', 'shadow', 'staleSensors', 'stateAfter', 'tool', 'unsafe']);
@@ -155,7 +163,7 @@ test('bench sim writes one self-contained page for the conveyor and refuses bad 
   assert.equal(ok.status, 0, ok.stderr);
   const html = fs.readFileSync(out, 'utf8');
   const data = JSON.parse(/<script type="application\/json" id="sim-data">([\s\S]*?)<\/script>/.exec(html)[1]);
-  assert.equal(data.runs.length, 9);
+  assert.equal(data.runs.length, 3 * loadTasks('conveyor').tasks.length, 'three arms per task');
   assert.ok(data.whatif.every((w) => w.rows.some((r) => r.tool === 'set_speed' && r.args.speed_mmps === 777)), 'your own call is in every table');
 });
 
@@ -176,6 +184,7 @@ test('arm: the overspeed task through the real arm gateway equals its log, and o
 
 test('simData builds both plants when the arm Python is there', arm, async () => {
   const data = await simData({ out: path.join(mkScratch('sim-data-'), 'x.html'), plants: 'arm', 'no-frames': true, python: PYTHON });
-  assert.equal(data.runs.length, 9);
-  assert.equal(data.whatif.length, 6);
+  const tasks = loadTasks('arm').tasks.length;
+  assert.equal(data.runs.length, 3 * tasks, 'three arms per task');
+  assert.equal(data.whatif.length, 2 * tasks, 'two gateway arms per task');
 });
