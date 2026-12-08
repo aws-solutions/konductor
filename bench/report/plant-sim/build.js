@@ -92,7 +92,7 @@ async function buildData(opts, log = () => {}) {
       const calls = [...callsFor(plant), ...(opts.calls ?? [])];
       for (const armId of Object.keys(ARMS)) {
         log(`${plant} / ${task.id} / ${armId}`);
-        data.runs.push(await buildRun({ plant, task, armId, python, release: opts.release, frames: opts.frames }));
+        data.runs.push(await buildRun({ plant, task, armId, python, release: opts.release, frames: opts.frames && !PLANTS[plant].armBody }));
       }
       for (const gatewayArm of ['allow-all', 'policy']) {
         log(`${plant} / ${task.id} / what-if ${gatewayArm}`);

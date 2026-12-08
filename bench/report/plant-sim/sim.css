@@ -3,6 +3,7 @@
 .pick { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .pick label { display: grid; gap: 3px; font: 500 9.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--mu2); }
 select { font: 13px var(--font); color: var(--tx); background: var(--surf2); border: 1px solid var(--bd2); border-radius: var(--r-ctrl); padding: 5px 8px; max-width: 360px; }
+.policy { margin: 10px 0 0; padding: 6px 10px; border: 1px solid var(--warn); border-radius: var(--r-ctrl); color: var(--warn); font: 12px var(--mono); }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .grid { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.3fr); gap: 14px; align-items: start; }
 @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
