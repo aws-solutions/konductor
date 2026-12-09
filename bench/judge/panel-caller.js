@@ -50,7 +50,9 @@ function reserve({ ledger, unit, cap, judge }) {
 /** Appends the settle row: the real cost, or the reserve when the call reported none (an unknown cost is never 0). */
 function settle({ ledger, unit, judge, id, result }) {
   const { worst, real, field } = UNITS[unit];
-  fs.appendFileSync(ledger, `${JSON.stringify({ type: 'settle', id, unit, judge, [field]: real(result) ?? worst, at: new Date().toISOString() })}\n`);
+  const cost = real(result);
+  // `unsettled`: the call reported no cost (a timeout, a failed turn), so the reserve stands in for it; reports show that part apart from real spend.
+  fs.appendFileSync(ledger, `${JSON.stringify({ type: 'settle', id, unit, judge, [field]: cost ?? worst, ...(cost === null ? { unsettled: true } : {}), at: new Date().toISOString() })}\n`);
 }
 
 /**

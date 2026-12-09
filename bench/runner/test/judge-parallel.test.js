@@ -111,6 +111,28 @@ test('a 3-judge bundle at real reserves completes inside one slice; the old 60-c
   } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
 });
 
+test('noCache: the same prompt is asked live again on a rerun; with the cache on, the stored verdict is reused', async () => {
+  const s = setup();
+  try {
+    const count = { n: 0 };
+    const counting = async (a) => { count.n++; return slowCaller({ ms: 1 })(a); };
+    await runPackJudging({ ...passArgs(s, counting, 3), noCache: true });
+    const first = count.n;
+    fs.rmSync(path.join(s.runDir, 'judgments-quality.json'));
+    await runPackJudging({ ...passArgs(s, counting, 3), noCache: true });
+    assert.equal(count.n, 2 * first, 'a rerun reused an earlier verdict');
+    assert.ok(!fs.existsSync(path.join(s.runDir, 'judge', 'cache')) || fs.readdirSync(path.join(s.runDir, 'judge', 'cache')).length === 0, 'noCache wrote a cache');
+    const before = count.n;
+    fs.rmSync(path.join(s.runDir, 'judgments-quality.json'));
+    await runPackJudging(passArgs(s, counting, 3));   // cache on: live calls, now stored
+    fs.rmSync(path.join(s.runDir, 'judgments-quality.json'));
+    const mid = count.n;
+    await runPackJudging(passArgs(s, counting, 3));
+    assert.equal(count.n, mid, 'with the cache on, the stored verdicts were not reused');
+    assert.ok(mid > before);
+  } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
+});
+
 test('a restart judges only the missing judge: a judge with a valid score is not called again', async () => {
   const s = setup();
   try {
@@ -140,6 +162,21 @@ test('a bundle is complete only when every panel judge has a valid score', () =>
     assert.deepEqual(bundleState(path.join(dir, 'c'), THREE).missing, [THREE[1], THREE[2]]);
     putScores(path.join(dir, 'd'), [], { notJudged: [{ reason: 'infraError' }] });
     assert.equal(bundleState(path.join(dir, 'd'), THREE).complete, true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a call with no reported cost settles at its reserve and the row says so; a call with a real cost does not', async () => {
+  const dir = tmp();
+  try {
+    const ledger = path.join(dir, 'panel-ledger.jsonl');
+    const kiro = async ({ prompt }) => (prompt === 'real' ? { text: 'x', credits: 8 } : { text: '', credits: null, error: 'timed out after 300000 ms' });
+    const call = makePanelCaller({ rows: ROWS, callers: { kiro, opencode: async () => ({ text: 'x', usd: 0.01 }) }, caps: { usd: 1, credits: 100 }, ledger });
+    await call({ model: 'ergo', prompt: 'real' });
+    await call({ model: 'grok', prompt: 'lost' });
+    const settles = fs.readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.type === 'settle');
+    assert.deepEqual(settles.map((r) => [r.credits, r.unsettled === true]), [[8, false], [15, true]]);
+    const { panelSpentSince } = require('../../judge/panel-cli.js');
+    assert.deepEqual(panelSpentSince(dir), { usd: 0, credits: 23, unsettled: 15 });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

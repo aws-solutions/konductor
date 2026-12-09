@@ -97,7 +97,7 @@ function describePackPlan(o) {
     const accept = (text) => { const parsed = parseJsonReply(text); return parsed.ok && packCheck(items, askReasonOf(o, thePack))(parsed.value).ok; };
     for (const judge of judges) {
       if (Buffer.byteLength(prompt) > maxPromptBytes) tooLarge++;
-      else if (hasCachedReply(cacheDir, { model: judge, prompt, salt, accept, parts: p.view.cacheParts(p.input) })) cached++;
+      else if (!o.noCache && hasCachedReply(cacheDir, { model: judge, prompt, salt, accept, parts: p.view.cacheParts(p.input) })) cached++;
       else { liveBy.get(judge).live++; liveBy.get(judge).promptChars += prompt.length; }
     }
   }
@@ -125,7 +125,8 @@ async function runPackJudging(o) {
   const salt = o.cacheSalt ?? (usdMode ? (model) => `${backend}\n${model}` : null);
   const cacheDir = path.join(run.dir, 'judge', 'cache');
   // One cached caller per run: the view calls and audits, and its cache parts join the key (none for the bundle view).
-  const callerOf = (p) => withCache(viewCaller(p.view, o.caller, p.input), cacheDir, { salt, parts: p.view.cacheParts(p.input) });
+  // noCache (owner rule 12-09, "we don't want to cache sessions"): no earlier verdict is served and none is stored, so every call is live and new.
+  const callerOf = (p) => (o.noCache ? viewCaller(p.view, o.caller, p.input) : withCache(viewCaller(p.view, o.caller, p.input), cacheDir, { salt, parts: p.view.cacheParts(p.input) }));
   // A ledger of its own: the study ledger in the results directory feeds the default report, which must not change.
   const study = o.ledger ?? openLedger({ dir: path.join(run.dir, 'judge', 'quality-pack'), budget: usdMode ? budgetUsd : budgetCredits, budgetUnit: usdMode ? 'usd' : 'credits' });
 

@@ -242,6 +242,23 @@ test('parallel calls get separate scratch homes', async () => {
   } finally { s.cleanup(); }
 });
 
+// Owner rule 12-09, "we don't want to cache sessions": the same prompt twice is two live calls, each a new session in its own home.
+test('the same prompt twice is two fresh sessions: separate homes, no session or continue flag, nothing shared', async () => {
+  const s = setup();
+  try {
+    const caller = s.mk();
+    await caller({ model: 'gpt-5.6-luna', prompt: RUBRIC_PROMPT });
+    await caller({ model: 'gpt-5.6-luna', prompt: RUBRIC_PROMPT });
+    const [a, b] = s.calls();
+    assert.notEqual(a.home, b.home);
+    for (const c of [a, b]) {
+      for (const f of ['--continue', '-c', '--session', '-s', '--resume', '--fork']) assert.ok(!c.args.includes(f), `${f} in the opencode argv`);
+      for (const k of ['XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME']) assert.ok(c.env[k].startsWith(c.home), `${k} is outside the call's home`);
+    }
+    assert.deepEqual(fs.readdirSync(s.scratch), []);
+  } finally { s.cleanup(); }
+});
+
 test('a throttled call is retried with exponential backoff and counts its retries', async () => {
   const s = setup({ modes: ['throttle', 'throttle', 'good'] });
   try {

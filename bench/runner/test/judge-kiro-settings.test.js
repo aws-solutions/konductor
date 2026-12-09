@@ -65,6 +65,38 @@ test('a prompt far over the argv limit reaches kiro-cli whole on stdin, byte for
   assert.equal(out.text, `${big.length}:${require('node:crypto').createHash('sha256').update(big).digest('hex')}`);
 });
 
+// 2026-12-09 18:05: Ergo answered "exit 1, status null" three times in a row. The reason was in the stream's runError event
+// ("The model you've selected is temporarily unavailable"), a service outage, not rate limiting by our parallel calls.
+// Owner rule 12-09, "we don't want to cache sessions": the same prompt twice is two live kiro-cli runs, each a new conversation in its own HOME.
+test('the same prompt twice is two fresh kiro-cli sessions: separate scratch HOMEs, removed after, no resume or continue flag', async () => {
+  const root = mkScratch('kbench-judge-fresh-');
+  try {
+    const probe = path.join(root, 'runs.jsonl');
+    const bin = path.join(root, 'kiro-cli');
+    fs.writeFileSync(bin, `#!/usr/bin/env node
+require('fs').appendFileSync(${JSON.stringify(probe)}, JSON.stringify({ args: process.argv.slice(2), home: process.env.HOME, xdg: process.env.XDG_DATA_HOME ?? null, hadStore: require('fs').existsSync(process.env.HOME + '/.kiro/sessions') }) + '\\n');
+${finished('ok')}
+`, { mode: 0o755 });
+    const authDb = path.join(root, 'data.sqlite3');
+    fs.writeFileSync(authDb, '');
+    const call = makeKiroCaller({ authDb, timeoutMs: 20000, scratchRoot: root, kiroBin: bin });
+    await call({ model: 'amazon-ergo', prompt: 'SAME' });
+    await call({ model: 'amazon-ergo', prompt: 'SAME' });
+    const [a, b] = fs.readFileSync(probe, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.notEqual(a.home, b.home);
+    for (const r of [a, b]) {
+      assert.equal(r.hadStore, false, 'a session store existed before the run');
+      for (const f of ['--resume', '-r', '--resume-id', '--resume-picker', '--continue', '-c']) assert.ok(!r.args.includes(f), `${f} in the kiro-cli argv`);
+      assert.ok(!fs.existsSync(r.home), `scratch HOME ${r.home} was not removed`);
+    }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a failed turn reports the stream\'s runError message, not only "exit 1, status null"', async () => {
+  const out = await callWith(`process.stdout.write(JSON.stringify({ type: 'runError', data: { stage: 'prompt', message: "The model you've selected is temporarily unavailable." } }) + '\\n'); process.exit(1);`);
+  assert.match(out.error, /kiro-cli exit 1, status null: .*temporarily unavailable/);
+});
+
 test('banner lines in the reply are dropped before it is parsed; a real stderr message still shows on failure', async () => {
   const ok = await callWith(`${finished(`${BANNER}{"criteria": []}`)}`);
   assert.equal(ok.text, '{"criteria": []}');

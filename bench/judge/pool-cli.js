@@ -46,10 +46,15 @@ function stopOnSignal() {
 
 const stamp = () => new Date().toISOString().slice(11, 16);
 
+// One judge call's time limit. The 300 s default cut grok off on 4 bundles on 12-09: its calls took p50 126 s and at most 175 s one bundle at a time,
+// but p50 225 s and up to 296 s (then 300 s timeouts) with 2 bundles, 6 calls, at once. A call is paid by use, not by time, so the limit only bounds a stuck call.
+// shortcut: one flat limit, not scaled by prompt size; scale it if a larger bundle than 170 KB times out.
+const CALL_TIMEOUT_SEC = 600;
+
 /** The `nice ... bench judge` argv of one bundle's pass (with --plan: the free dry run of the same pass). */
 const passArgs = (o, concurrency, unit, caps, more = []) => ['-n', '10', process.execPath, o.bench, 'judge', '--run', unit.dir, '--judges', o.judges, '--judge-backend', 'panel',
   '--aws-export-profile', o.profile, '--extra-tasks', unit.extra, '--criteria-pack', 'quality', '--cap-usd', String(caps.usd),
-  '--cap-credits', String(caps.credits), '--concurrency', String(concurrency), ...(o['kiro-bin'] ? ['--kiro-bin', o['kiro-bin']] : []), ...more];
+  '--cap-credits', String(caps.credits), '--concurrency', String(concurrency), '--judge-timeout-sec', String(o['judge-timeout-sec'] ?? CALL_TIMEOUT_SEC), '--no-cache', ...(o['kiro-bin'] ? ['--kiro-bin', o['kiro-bin']] : []), ...more];
 
 /** One `bench judge` pass on `dir` under `caps`, its output appended to DIR.judge-quality.log. Resolves `{ok}`. */
 function runPass(o, concurrency, unit, caps) {
@@ -98,6 +103,9 @@ async function printPlan({ units, judges, full, rows, caps, parallel, o, concurr
   console.log(`judge pool plan: ${units.length} bundles: ${complete} complete, ${partly} partly done, ${units.length - complete - partly} to do; a complete bundle is not redone, a partly done one is judged for its missing judges only`);
   const covers = sliceCovers(rows, full) && caps.credits >= full.credits;
   console.log(`per-child slice covers a ${rows.length}-judge bundle: ${covers ? 'yes' : 'no'} (slice ${full.credits} credits, USD ${full.usd}; ${parallel} at once need ${parallel * full.credits} credits of the ${caps.credits} cap)`);
+  // Fresh sessions (owner rule 12-09): every call runs in its own scratch HOME as a new conversation (kiro-cli, opencode), and --no-cache serves no earlier verdict.
+  const fresh = passArgs(o, concurrency, units[0] ?? { dir: '-', extra: '' }, full).includes('--no-cache');
+  console.log(`fresh session per judge call: ${fresh ? 'yes' : 'NO'} (own scratch HOME per call, no resume flag, no stored verdict served; a rerun asks only the judges without a valid score, live)`);
   const todo = units.filter((_, i) => !states[i].complete);
   const plans = await mapLimit(todo, 3, (u) => planBundle(o, concurrency, u, full));
   const refused = plans.map((p, i) => ({ ...p, id: todo[i].id })).filter((p) => p.refused);
@@ -128,7 +136,7 @@ async function main(argv) {
     log: (u, c) => console.log(`[${stamp()}] judge ${path.basename(path.dirname(u.dir))}/${path.basename(u.dir)} (panel, ${o.parallel} at once): child cap USD ${c.usd}, credits ${c.credits}`),
   });
   const s = panelSpentSince(o['spent-dir'], o.since);
-  console.log(`[${stamp()}] judged ${r.done} bundle(s), ${r.skipped} already judged, ${r.left} left; USD ${s.usd} of ${caps.usd}, credits ${s.credits} of ${caps.credits}`);
+  console.log(`[${stamp()}] judged ${r.done} bundle(s), ${r.skipped} already judged, ${r.left} left; USD ${s.usd} of ${caps.usd}, credits ${s.credits} of ${caps.credits}${s.unsettled ? ` (of which ${s.unsettled} unsettled reserve: calls that reported no cost)` : ''}`);
   for (const f of r.failed) console.log(`[${stamp()}] FAILED ${f.id}: ${f.error}`);
   if (r.failed.length) console.log(`[${stamp()}] ${r.failed.length} bundle(s) not judged (listed above); they are not marked, and a rerun judges only their missing judges`);
   if (r.stopped) console.log(`[${stamp()}] ${r.stopped.startsWith('STOP') ? '' : 'stopped: '}${r.stopped}`);
