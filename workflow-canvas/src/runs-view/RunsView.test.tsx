@@ -883,6 +883,22 @@ describe('RunsView, the harness of the run that is opened', () => {
     expect(agent.textContent).toContain(ROW_HARNESS);
   });
 
+  it('keeps the session harness for a run the page started, whatever its row says', async () => {
+    const { readRunHarness } = drawn({
+      runs: RUNS_WITH_END,
+      live: liveRunOf(),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    expect(readRunHarness).not.toHaveBeenCalled();
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(SESSION_HARNESS);
+    expect(agent.textContent).not.toContain(ROW_HARNESS);
+  });
+
   it('says the harness of such a run is the current setting until it is read', async () => {
     drawn({
       live: liveRunOf({ ofThisRun: false }),

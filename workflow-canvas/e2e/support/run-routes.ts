@@ -116,7 +116,7 @@ export function runBody(
   stages: Record<string, RunStageBody>,
   status: 'running' | 'passed' | 'halted' = 'running',
 ) {
-  const over = status === 'running';
+  const going = status === 'running';
   return {
     run: {
       run_id: RUN_ID,
@@ -124,8 +124,8 @@ export function runBody(
       harness: 'kiro-cli',
       status,
       started_at: '2026-10-24T04:12:05Z',
-      finished_at: over ? null : FINISHED_AT,
-      exit_code: over ? null : status === 'passed' ? 0 : 1,
+      finished_at: going ? null : FINISHED_AT,
+      exit_code: going ? null : status === 'passed' ? 0 : 1,
       order: Object.keys(stages),
       stages,
       checks: {},

@@ -1475,8 +1475,9 @@ The code follows the ports-and-adapters split of the graph:
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
 lists the past runs of the open recipe, newest first, with the state, the id,
 the start time and the goal of each, and an **Open** control per row. A row
-also shows how long its run took and its harness when the server lists them. Opening one shows
-its floor: the same drawing and Agent view as the Run view, for that run.
+also shows how long its run took and its harness when the server lists them.
+Opening one shows its floor: the same drawing and Agent view as the Run view,
+for that run.
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 

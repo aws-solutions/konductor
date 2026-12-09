@@ -352,7 +352,8 @@ export function RunsView({
     now,
   });
   // The list already has this run as over and its events have not come yet,
-  // so nothing here can say how far it got or how long it took.
+  // so the floor cannot say how far it got, and its head times a run only
+  // from those events.
   const waiting = !isLive && waitingForRunEvents(row, run);
   const followFailed = follow.status.kind === 'failed';
   // A run opened here has its own clock: the follower can hold one read for

@@ -304,40 +304,16 @@ test('takes the harness of a past run from its row, and reads no run for it', as
     reads.push(route.request().url());
     return route.fulfill({ status: 404, json: { error: 'No such run.' } });
   });
-  await canvas.page.route('**/api/runs', (route) =>
-    route.fulfill({
-      json: {
-        runs: [
-          {
-            run_id: OTHER_RUN,
-            started_at: '2026-10-24T04:00:00Z',
-            finished_at: '2026-10-24T04:00:44Z',
-            harness: 'claude-code',
-            status: 'passed',
-            goal: 'Add a greeting to the README',
-            goal_truncated: false,
-          },
-        ],
-      },
-    }),
-  );
-  await canvas.page.route('**/api/runs/*/events*', (route) =>
-    route.fulfill({
-      json: {
-        events: [passed(1, 'draft'), runPassed(2)],
-        next: 2,
-        finished: true,
-      },
-    }),
-  );
-  await canvas.open(STUB_LAUNCH_CODE);
-  await canvas.selectTab('Runs');
+  await listOnlyOtherRun(canvas, {
+    finished_at: '2026-10-24T04:00:44Z',
+    harness: 'claude',
+  });
   await openRun(canvas, OTHER_RUN).click();
 
   await canvas.stageCard('draft').click();
 
   const agent = canvas.page.getByRole('tabpanel', { name: 'Agent' });
-  await expect(agent).toContainText('claude-code');
+  await expect(agent).toContainText('claude');
   await expect(agent).not.toContainText(
     'The harness this run used could not be read',
   );

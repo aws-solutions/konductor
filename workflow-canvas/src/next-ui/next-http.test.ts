@@ -714,8 +714,8 @@ describe('createNextPorts, the past runs', () => {
     expect(run).toEqual({ ...RUN_ROW, ...more });
   });
 
-  // An older server lists neither field, and its rows must not read as
-  // running, which a null end would say.
+  // An older server lists neither field. A null end would mean the run is
+  // running, and would hide the note to open a run for its length.
   it('leaves the end and harness out of a row that has neither', async () => {
     const { fetchFn } = serverOf({ body: { runs: [RUN_ROW] } });
     const ports = createNextPorts(TOKEN, { fetchFn });
