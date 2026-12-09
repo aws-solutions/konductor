@@ -91,3 +91,9 @@ test('cap baseline-status prints the fresh count for the ref and takes --against
   assert.equal(checkArgs('cap', { _: ['baseline-sign'], from: 'd', skill: 's', against: 'x' }), null);
   assert.equal(checkArgs('cap', { _: ['baseline-freeze'], from: 'd', skill: 's', against: 'x' }), null);
 });
+
+test('real `cap baseline-sign` command line accepts --from-label and --against (no unknown-flag exit)', () => {
+  const bench = path.join(__dirname, '..', '..', 'bench.js');
+  const r = spawnSync(process.execPath, [bench, 'cap', 'baseline-sign', '--from', '/nonexistent-from', '--skill', 'x', '--by', 'n', '--from-label', 'abc:bench/baselines/x', '--against', 'HEAD'], { encoding: 'utf8' });
+  assert.doesNotMatch(r.stderr + r.stdout, /unknown flag/);
+});

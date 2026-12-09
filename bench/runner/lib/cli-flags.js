@@ -76,7 +76,7 @@ const FLAGS = {
   'cap nudge-preview': ['tree', 'tasks', 'extra-tasks', 'json'],
   'cap nudge-check': ['run', 'json'],
   'cap keep-prune': ['skill', 'skill-from', 'run', 'out', 'depth', 'provider', 'subject-model', 'judges', 'replicates', 'rejudge', 'selection', 'repo-root', 'json', 'baselines', 'signoffs', 'cap', 'ledger', 'work', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'controls-only'],
-  'cap baseline-sign': ['from', 'skill', 'by', 'yes', 'signoffs', 'repo-root', 'against'],
+  'cap baseline-sign': ['from', 'skill', 'by', 'yes', 'signoffs', 'repo-root', 'against', 'from-label'],
   'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root', 'against'],
   'cap baseline-status': ['dir', 'repo-root', 'against', 'json'],
   'cap units': ['kind', 'coverage', 'out', 'repo-root', 'json', 'list', 'sections', 'unit', 'drop-piece'],
