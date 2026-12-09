@@ -40,6 +40,18 @@ def test_the_skills_line_names_skills_by_their_trigger_words():
     ) in style
 
 
+def test_the_skills_line_comes_before_any_work_except_the_skip_cases():
+    # change 0, Fable's text (2026-12-09): the exception and coordinator mode's Step 1 stay in the same sentence pair
+    style = _style()
+    sentence = (
+        "Except for a question or a one-line edit, the `Skills:` line comes before any work: read the whole skill list, "
+        "then write it. In `coordinator` mode, the hook's Step 1 still comes first."
+    )
+    assert style.count(sentence) == 1
+    assert style.index("Skip the `Skills:` line only for") < style.index(sentence)
+    assert "is a required first step" not in style
+
+
 def test_the_skills_rule_is_stated_once():
     prompt = _prompt()
     assert prompt.count("Choose from the skill list by its trigger words") == 1
