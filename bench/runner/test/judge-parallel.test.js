@@ -289,6 +289,48 @@ test('one failure in 40 bundles (2.5%) does not stop the pass', async () => {
 const { judgeOnce } = require('../../judge/run.js');
 const okReply = JSON.stringify({ criteria: [] });
 
+test('the kiro, panel and opencode backends take a prompt of the same size: the prompts go on stdin, not in argv', () => {
+  const { maxPromptBytes } = require('../../judge/config.js');
+  assert.equal(maxPromptBytes('kiro'), maxPromptBytes('opencode'));
+  assert.equal(maxPromptBytes('panel'), maxPromptBytes('opencode'));
+  assert.ok(maxPromptBytes('kiro') >= 400000);
+});
+
+test('a prompt over the limit is a local error: no call is made and the result says so', async () => {
+  let called = 0;
+  const out = await judgeOnce({ caller: async () => { called++; return { text: okReply }; }, model: 'm', prompt: 'x'.repeat(50), check: () => ({ ok: true }), maxPromptBytes: 10 });
+  assert.equal(called, 0);
+  assert.equal(out.local, true);
+  assert.match(out.error, /prompt too large/);
+});
+
+test('the pack plan reports the largest prompt and the limit', () => {
+  const s = setup();
+  try {
+    const { describePackPlan } = require('../../judge/packrun.js');
+    const { loadTasks } = require('../lib/tasks.js');
+    const d = describePackPlan({ run: require('../../report/load.js').loadRun(s.runDir), tasks: loadTasks(s.bench), benchDir: s.bench, limits: { maxFileChars: 6000, maxBundleChars: 24000 }, redactions: compileRedactions(DEFAULT_REDACTIONS), thePack: pack, judges: THREE, backend: 'kiro' });
+    assert.ok(d.largestPrompt > 1000 && d.largestPrompt < 200000, `largest ${d.largestPrompt}`);
+    assert.equal(d.promptLimit, require('../../judge/config.js').maxPromptBytes('kiro'));
+    assert.equal(d.tooLarge, 0);
+  } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
+});
+
+test('a bundle whose judges failed before any call (a local error) stops the pass at once, and does not count toward the 3-in-a-row rule', async () => {
+  const dir = tmp();
+  try {
+    const w = world({ ms: 2 });
+    const launch = async (u, caps) => {
+      const r = await w.launch(u, caps);
+      if (u.id === 'b1') putScores(u.dir, THREE.map((j) => ({ judge: j, judgeError: 'prompt too large for one argument', dimensions: null, localError: true, calls: [] })));
+      return r;
+    };
+    const r = await runBundlePool({ units: mkUnits(dir, 8), parallel: 1, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch });
+    assert.match(r.stopped, /^STOP: local error in b1: prompt too large.*our code, not a model failure/);
+    assert.equal(w.started.length, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('an empty reply is a bad reply: judgeOnce re-asks once, and a good second reply wins', async () => {
   const replies = ['', okReply];
   const asked = [];

@@ -39,14 +39,14 @@ const finished = (finalText) => `process.stdout.write(JSON.stringify({ type: 'ru
 
 // 2026-12-09: the unshare judge runs as uid 0, so every call printed the root banner on stderr. A turn that ended with no reply (Ergo, 6.92
 // credits) showed only that banner as its error, which hid the real cause.
-async function callWith(script) {
+async function callWith(script, prompt = 'hi') {
   const root = mkScratch('kbench-judge-banner-');
   try {
     const bin = path.join(root, 'kiro-cli');
     fs.writeFileSync(bin, `#!/usr/bin/env node\n${script}\n`, { mode: 0o755 });
     const authDb = path.join(root, 'data.sqlite3');
     fs.writeFileSync(authDb, '');
-    return await makeKiroCaller({ authDb, timeoutMs: 20000, scratchRoot: root, kiroBin: bin })({ model: 'stub', prompt: 'hi' });
+    return await makeKiroCaller({ authDb, timeoutMs: 20000, scratchRoot: root, kiroBin: bin })({ model: 'stub', prompt });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 
@@ -54,6 +54,15 @@ test('an empty final reply comes back as an empty text with its cost and no erro
   const out = await callWith(`process.stderr.write(${JSON.stringify(BANNER)}); ${finished('')}`);
   assert.equal(out.error, undefined);
   assert.equal(out.text, '');
+});
+
+test('a prompt far over the argv limit reaches kiro-cli whole on stdin, byte for byte', async () => {
+  const big = `${'x'.repeat(300000)}\u00e9end`;
+  const echo = "const s = require('fs').readFileSync(0, 'utf8'); const h = require('crypto').createHash('sha256').update(s).digest('hex');"
+    + " process.stdout.write(JSON.stringify({ type: 'runFinished', data: { status: 'success', finalText: s.length + ':' + h } }) + '\\n');";
+  const out = await callWith(echo, big);
+  assert.equal(out.error, undefined);
+  assert.equal(out.text, `${big.length}:${require('node:crypto').createHash('sha256').update(big).digest('hex')}`);
 });
 
 test('banner lines in the reply are dropped before it is parsed; a real stderr message still shows on failure', async () => {
@@ -72,7 +81,7 @@ test('the kiro judge call for amazon-ergo is headless, trusts no tool, and runs 
     const probe = path.join(root, 'seen.json');
     const bin = path.join(root, 'kiro-cli');
     fs.writeFileSync(bin, `#!/usr/bin/env node
-require('fs').writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ args: process.argv.slice(2), home: process.env.HOME }));
+require('fs').writeFileSync(${JSON.stringify(probe)}, JSON.stringify({ args: process.argv.slice(2), home: process.env.HOME, stdin: require('fs').readFileSync(0, 'utf8') }));
 process.exit(1);
 `, { mode: 0o755 });
     const authDb = path.join(root, 'data.sqlite3');
@@ -80,7 +89,9 @@ process.exit(1);
     const call = makeKiroCaller({ authDb, timeoutMs: 20000, scratchRoot: root, kiroBin: bin });
     await call({ model: 'amazon-ergo', prompt: 'JUDGE PROMPT' });
     const seen = JSON.parse(fs.readFileSync(probe, 'utf8'));
-    assert.deepStrictEqual(seen.args, ['chat', '--no-interactive', '--model', 'amazon-ergo', '--trust-tools=', '--output-format', 'stream-json', 'JUDGE PROMPT']);
+    // The prompt goes on stdin (kiro-cli 3.7.0 reads it there with no INPUT), not as an argument: argv is capped near 128 KiB (E2BIG).
+    assert.deepStrictEqual(seen.args, ['chat', '--no-interactive', '--model', 'amazon-ergo', '--trust-tools=', '--output-format', 'stream-json']);
+    assert.equal(seen.stdin, 'JUDGE PROMPT');
     assert.ok(seen.home.startsWith(root) && seen.home !== require('node:os').homedir(), `HOME ${seen.home} is not a scratch HOME`);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

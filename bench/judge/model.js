@@ -38,10 +38,14 @@ function makeKiroCaller({ authDb, timeoutMs, scratchRoot = os.tmpdir(), kiroBin 
       writeJudgeSettings(home);
       sandbox.copyAuthDb(authDb, home);
       const { env } = buildChildEnv(process.env, { home, tmpdir: path.join(root, 'tmp'), agentEngine: 'v2' });
-      const args = ['chat', '--no-interactive', '--model', model, '--trust-tools=', '--output-format', 'stream-json', prompt];
+      const args = ['chat', '--no-interactive', '--model', model, '--trust-tools=', '--output-format', 'stream-json'];
+      // The prompt goes on stdin, as the agent runs do (kiro-cli 3.7.0 reads it there with no INPUT): one argv string is capped near 128 KiB (E2BIG),
+      // which a large bundle passes. The text is the same, so the cache key and the frozen-judge-input hash do not change.
+      const promptPath = path.join(root, 'prompt.txt');
+      fs.writeFileSync(promptPath, prompt);
       const iso = makeIsolation({ mode: isolation.mode, scratchRoot: root, hide: isolation.hide || [], keep: [kiroBin] });
       const w = iso.wrap(kiroBin, args);
-      const exec = await spawnWithTimeout(w.file, w.args, { cwd, env, timeoutMs, stdoutPath: outPath, stderrPath: errPath });
+      const exec = await spawnWithTimeout(w.file, w.args, { cwd, env, timeoutMs, stdoutPath: outPath, stderrPath: errPath, stdinPath: promptPath });
       keepRaw(rawDir, model, prompt, outPath, errPath);
       const agg = aggregateStream(parseStream(fs.readFileSync(outPath, 'utf8')).events);
       // No metering event at all means the spend is unknown, not zero.

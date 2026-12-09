@@ -16,6 +16,10 @@ const FAKE = `'use strict';
 const fs = require('node:fs'); const path = require('node:path');
 const a = process.argv.slice(2); const v = (k) => a[a.indexOf(k) + 1];
 const run = v('--run');
+if (a.includes('--plan')) {
+  if (run.endsWith('big')) { console.log('largest prompt: 500000 bytes (limit 400000)'); console.log('REFUSED: 1 prompt(s) are over the 400000-byte limit and cannot be sent'); process.exit(1); }
+  console.log('largest prompt: ' + (run.endsWith('c') ? 90000 : 1234) + ' bytes (limit 400000)'); process.exit(0);
+}
 if (run.endsWith('bad')) process.exit(3);
 fs.mkdirSync(path.join(run, 'judge'), { recursive: true });
 const at = new Date().toISOString();
@@ -96,7 +100,19 @@ test('--plan counts complete, partly done and to-do bundles, says whether a slic
   const text = lines.join('\n');
   assert.match(text, /3 bundles: 1 complete, 1 partly done, 1 to do; a complete bundle is not redone/);
   assert.match(text, /per-child slice covers a 3-judge bundle: yes/);
+  assert.match(text, /judge prompts built for 2 bundle\(s\) still to judge: largest 90000 bytes \(limit 400000, bundle [^)]*c\); every one can be sent/);
   assert.ok(!fs.existsSync(`${s.runs[2]}.judge-quality.log`));
+});
+
+test('--plan refuses (exit 1) when a bundle\'s judge prompt cannot be sent, and names it', async () => {
+  const s = setup(['a', 'big']);
+  const lines = [];
+  const log = console.log;
+  console.log = (l) => lines.push(l);
+  try {
+    assert.equal(await main([...s.argv, '--plan', '1']), 1);
+  } finally { console.log = log; fs.rmSync(s.dir, { recursive: true, force: true }); }
+  assert.match(lines.join('\n'), /1 cannot be sent[\s\S]*REFUSED: .*big: REFUSED: 1 prompt\(s\) are over/);
 });
 
 test('a restart judges a luna-only bundle again, whatever its .judged marker says', async () => {

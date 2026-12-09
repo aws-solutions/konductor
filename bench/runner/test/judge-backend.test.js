@@ -161,12 +161,14 @@ test('one backend per results directory: kiro then opencode, opencode then kiro 
   } finally { f.cleanup(); }
 });
 
-test('the argv size limit applies to the kiro path only', async () => {
+test('a prompt of 130000 bytes is sent on the kiro path (stdin, not argv); one over the 400000-byte cap is a local error', async () => {
   const check = (v) => ({ ok: true, value: v });
   const caller = async () => ({ text: '{"a":1}', credits: 0 });
-  const big = 'x'.repeat(130000);
-  assert.match((await judgeOnce({ caller, model: 'm', prompt: big, check })).error, /prompt too large for one argument/);
-  assert.equal((await judgeOnce({ caller, model: 'm', prompt: big, check, maxPromptBytes: Infinity })).error, undefined);
+  assert.equal((await judgeOnce({ caller, model: 'm', prompt: 'x'.repeat(130000), check })).error, undefined);
+  const over = await judgeOnce({ caller, model: 'm', prompt: 'x'.repeat(400001), check });
+  assert.match(over.error, /prompt too large to send/);
+  assert.equal(over.local, true);
+  assert.equal((await judgeOnce({ caller, model: 'm', prompt: 'x'.repeat(400001), check, maxPromptBytes: Infinity })).error, undefined);
 });
 
 test('panel rules run on the logical ids; the GPT subject swaps luna for qwen and every id maps to Bedrock', () => {

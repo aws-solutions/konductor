@@ -98,7 +98,8 @@ async function judgeOnce({ caller, model, prompt, check, maxPromptBytes = prompt
   let p = prompt;
   let reason = '';
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (Buffer.byteLength(p) > maxPromptBytes) return { error: 'prompt too large for one argument; lower the bundle limits', calls, parseFailures };
+    // A local error: our code, before any call (the same prompt would fail again), so a pass stops on it at once instead of counting it as a model failure.
+    if (Buffer.byteLength(p) > maxPromptBytes) return { error: `prompt too large to send (${Buffer.byteLength(p)} bytes, limit ${maxPromptBytes}); raise the backend's maxPromptBytes or the bundle limits`, local: true, calls, parseFailures };
     const r = await caller({ model, prompt: p, accept: (text) => { const parsed = parseJsonReply(text); return parsed.ok && check(parsed.value).ok; } });
     calls.push({
       credits: r.credits === undefined ? 0 : r.credits, latencyMs: r.latencyMs ?? null, cached: Boolean(r.cached), ...(r.cached ? { originalCredits: r.originalCredits ?? null } : {}),

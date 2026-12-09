@@ -13,10 +13,11 @@ const { JUDGE_SYSTEM_PROMPT, systemPromptSha256 } = require('./system-prompt.js'
 // The opencode backend's id, for the code that names it (study scripts, the spend estimate, cached USD replies).
 const OPENCODE_BACKEND = 'opencode';
 const BUILTIN_BACKENDS = Object.freeze([
-  Object.freeze({ id: 'kiro', costUnit: 'credits', label: 'kiro-cli, spend in credits' }),
+  // Both kiro-cli and the opencode judge read the prompt from stdin, so the same 400000-byte cap serves every backend.
+  Object.freeze({ id: 'kiro', costUnit: 'credits', label: 'kiro-cli, spend in credits', maxPromptBytes: 400000 }),
   // A routed panel (judge/panel-route.js): each judge on the backend calibrated-panel.json names, USD and credits apiece.
   // Its pass guard is the credit one (--cap-credits); the USD cap is held by the routed caller itself (--cap-usd).
-  Object.freeze({ id: 'panel', costUnit: 'credits', label: 'a routed panel: each judge on its own backend, spend in its own unit (--cap-usd, --cap-credits)' }),
+  Object.freeze({ id: 'panel', costUnit: 'credits', label: 'a routed panel: each judge on its own backend, spend in its own unit (--cap-usd, --cap-credits)', maxPromptBytes: 400000 }),
 ]);
 const DEFAULT_BACKEND = 'kiro';
 const PLUGINS_DIR = path.resolve(__dirname, '..', 'plugins');
