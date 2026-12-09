@@ -75,6 +75,7 @@ const STABLE_OPERATION_IDS = [
   'listAgents',
   'getRunEvents',
   'getRunWorkflow',
+  'stopRun',
   'listRuns',
   'listLibrary',
   'getLibraryWorkflow',
@@ -98,6 +99,7 @@ const OPERATIONS = [
   'GET /api/runs/{id} getRun',
   'GET /api/runs/{id}/events getRunEvents',
   'GET /api/runs/{id}/workflow getRunWorkflow',
+  'POST /api/runs/{id}/stop stopRun',
 ];
 
 // Each error status and the codes that may come with it.
@@ -110,6 +112,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
   '409': [
     'conflict',
     'already_running',
+    'not_running',
     'harness_unavailable',
     'trust_required',
     'no_project',
@@ -886,7 +889,13 @@ describe('workflow canvas API contract', () => {
       const statuses = answers.map(
         (a) => (a['run'] as { status: string }).status,
       );
-      expect(statuses.sort()).toEqual(['halted', 'passed', 'running']);
+      // One running run is the example of `getRun`, the other the 202 of `stopRun`.
+      expect(statuses.sort()).toEqual([
+        'halted',
+        'passed',
+        'running',
+        'running',
+      ]);
       for (const answer of answers) {
         expect(runProblems(answer['run'] as Record<string, unknown>)).toEqual(
           [],
@@ -1388,6 +1397,48 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.17.14 adds the operation stopRun and the code not_running and that no other call changes', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.14 adds the operation `stopRun` and the error code `not_running`\. A client that does not call `stopRun` is not affected, and one that sees `not_running` treats it like any other 409/,
+      );
+    });
+
+    it('says in the operation text of stopRun what the run does, the order of the checks and what a 409 means', () => {
+      const operation = (
+        spec.paths['/api/runs/{id}/stop'] as unknown as {
+          post: {
+            description: string;
+            responses: Record<string, { description?: string }>;
+          };
+        }
+      ).post;
+      const text = words(operation.description);
+      expect(text).toMatch(
+        /marks that stage `blocked` with the reason `STOPPED`, and ends the run as `halted` with `exit_code` 1\. Stages after it stay `pending`/,
+      );
+      expect(text).toMatch(
+        /The checks come in this order: the body \(400 `bad_request`\), the run \(404 `not_found`, for a malformed id as well\), then the state of the run \(409 `not_running`\), then the holder of the workspace lock \(409 `not_running`\)/,
+      );
+      // The order of the checks is a paragraph of its own: without the blank line, Markdown joins it to the one before.
+      expect(operation.description).toMatch(
+        /for it\.\n\nThe checks come in this order/,
+      );
+      const accepted = words(operation.responses['202']?.description ?? '');
+      expect(accepted).toMatch(
+        /Allow about 12 seconds for the stage to read `blocked`/,
+      );
+      expect(accepted).toMatch(/a second request answers 202 too/);
+      expect(accepted).toMatch(
+        /When the workspace claim is busy or its record cannot be read, the request is still saved, and the run can end with another reason \(for example `SESSION_FAILED`\) if its owner is already gone/,
+      );
+      expect(text).toMatch(
+        /An older konductor reads a state with the reason `STOPPED` as unreadable: the run leaves `listRuns` and `getRun` answers 404 for it/,
+      );
+      expect(words(operation.responses['409']?.description ?? '')).toMatch(
+        /another run or check holds the workspace\. This is a normal answer, not a failure to show: read the run again with `getRun`/,
+      );
+    });
+
     it('says in the operation text and the 400 response of the events that a run that ended answers an after past its end', () => {
       const operation = (
         spec.paths['/api/runs/{id}/events'] as unknown as {
@@ -1683,7 +1734,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.13');
+      expect(info.version).toBe('1.17.14');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

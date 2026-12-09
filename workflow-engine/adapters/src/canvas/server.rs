@@ -194,6 +194,7 @@ pub(super) const OPERATIONS: &[&str] = &[
     "getRun",
     "getRunWorkflow",
     "getRunEvents",
+    "stopRun",
     "listAgents",
     "listRuns",
     "listLibrary",
@@ -213,6 +214,7 @@ enum Route {
     RunStatus(String),
     RunEvents(String),
     RunWorkflow(String),
+    RunStop(String),
     Library,
     /// The raw path segment of `library/<name>`, which carries its `/` as `%2F`.
     LibraryEntry(String),
@@ -243,6 +245,9 @@ fn route_of(path: &str) -> Option<Route> {
                 if let Some(id) = rest.strip_suffix("/workflow").and_then(segment) {
                     return Some(Route::RunWorkflow(id.to_string()));
                 }
+                if let Some(id) = rest.strip_suffix("/stop").and_then(segment) {
+                    return Some(Route::RunStop(id.to_string()));
+                }
                 return rest
                     .strip_suffix("/events")
                     .and_then(segment)
@@ -266,9 +271,12 @@ fn route_of(path: &str) -> Option<Route> {
 fn allowed_methods(route: &Route) -> &'static [&'static str] {
     match route {
         Route::Workflow => &["GET", "PUT"],
-        Route::Session | Route::Create | Route::Validate | Route::Run | Route::LibraryCopy(_) => {
-            &["POST"]
-        }
+        Route::Session
+        | Route::Create
+        | Route::Validate
+        | Route::Run
+        | Route::RunStop(_)
+        | Route::LibraryCopy(_) => &["POST"],
         Route::Agents
         | Route::Runs
         | Route::RunStatus(_)
@@ -447,6 +455,7 @@ fn answer(
         Route::RunStatus(id) => api::get_run(shared, id),
         Route::RunWorkflow(id) => api::get_run_workflow(shared, id),
         Route::RunEvents(id) => super::events::get_run_events(shared, stream, id, query),
+        Route::RunStop(id) => api::stop_run(shared, id, &body),
         Route::Library => library::list_library(shared),
         Route::LibraryEntry(name) => library::get_library_workflow(shared, name),
         Route::LibraryCopy(name) => library::copy_library_workflow(shared, name, &body),

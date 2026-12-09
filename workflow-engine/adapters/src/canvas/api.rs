@@ -30,7 +30,8 @@ use crate::lookup::{Found, Lookup, Scope};
 use crate::members::{swept_lines, Audience};
 use crate::process::current_owner;
 use crate::run_lock::FileRunLock;
-use crate::run_store::FileRunStore;
+use crate::run_store::{FileRunStore, RUNS_DIR};
+use crate::stop::{holder, StopMarker, STOP_FILE};
 
 use super::{Active, Root, Shared, StartRefusal, StartRequest};
 
@@ -61,6 +62,7 @@ impl ApiError {
             "method_not_allowed" => (405, "This path does not accept that method."),
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
+            "not_running" => (409, "The run is not running, so there is nothing to stop."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
             "no_project" => (
@@ -773,6 +775,55 @@ fn differs_from_found(shared: &Shared, run: &Run, copy_hash: &str, only: Option<
         }
         None => true,
     }
+}
+
+/// `stopRun`: the body, the run, the dead-owner rule, the state, and the holder of the lock, in that order. The request
+/// is one empty file in the run folder, and this call never signals a process of its own: the only signalling it can
+/// reach is the settle of a dead owner's run that every read makes, which it never reaches for a run whose lock is
+/// held.
+pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, ApiError> {
+    only_fields(body, &[])?;
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(mut store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    if run.status != RunStatus::Running {
+        return Err(ApiError::new("not_running"));
+    }
+    // One start at a time, held from the settle to the marker. The peek of the lock takes the claim file for a moment,
+    // and a start in this server that met it would fail with `UnreadableLock`.
+    let _quiet = shared
+        .starts
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    settle_locked(shared, &mut store, run)?;
+    // The owner may have ended the run while this call waited, and a settle may have ended it for a dead owner.
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    if run.status != RunStatus::Running {
+        return Err(ApiError::new("not_running"));
+    }
+    let root = &shared.config.project_root;
+    if !holder(root, run_id).map_err(io_error)?.owner_lives() {
+        return Err(ApiError::new("not_running"));
+    }
+    StopMarker::request(root, run_id).map_err(|cause| {
+        // The cause names the path from the project root, and the client gets the same path.
+        io_error(&cause.0).message(format!(
+            "Could not write the stop request at `{RUNS_DIR}/{run_id}/{STOP_FILE}`."
+        ))
+    })?;
+    Ok(Reply {
+        status: 202,
+        body: wrap(&run),
+    })
 }
 
 /// How many runs `listRuns` gives when `limit` is left out, and the most it gives.

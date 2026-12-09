@@ -141,6 +141,10 @@ reference.
 - A run can be stopped by creating an empty `stop` file in its run folder. A stopped run is `halted` with exit code 1,
   and its stage is blocked with the new reason `STOPPED` (contract version 1.17.13). A program older than this reads
   such a run as unreadable and skips its stage events, so do not mix versions on one workspace while stopping runs.
+- The canvas server can stop a run: `POST /api/runs/{id}/stop` saves the stop request and answers 202 with the run, and
+  answers 409 `not_running` for a run that is not running, one whose owner is gone, or one whose workspace another run
+  or check holds (contract version 1.17.14). The page reads the new reason `STOPPED` as "The run was stopped while this
+  stage ran, or before it started."
 - Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis`, `library/k-test-coverage-review` and

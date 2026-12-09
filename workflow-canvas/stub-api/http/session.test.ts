@@ -38,6 +38,7 @@ describe('POST /api/session', () => {
         'listRuns',
         'getRunWorkflow',
         'getRunEvents',
+        'stopRun',
         'listAgents',
       ],
       limits: {
