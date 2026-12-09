@@ -1,6 +1,6 @@
 ---
 name: decision-research
-description: 'Use before an ADR, tool or migration choice to research prior decisions, alternatives and evidence, or after a rubric check. Then doc-accuracy-analyzer checks the claims. Slack counts as a source.'
+description: 'Use before an ADR, design, tool or migration choice to research prior decisions, alternatives and evidence, or after a rubric check. Then doc-accuracy-analyzer checks the claims. Slack counts as a source.'
 ---
 
 # Decision Research
