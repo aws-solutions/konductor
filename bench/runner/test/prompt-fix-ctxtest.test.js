@@ -255,7 +255,7 @@ test('row 52: debt-paid job R52, one doc call by amazon-ergo on the review packe
   assert.match(row.approved, /12-09/);
   assert.equal(row.needs, undefined, 'a review only: it does not wait for row 50 (12-09)');
   const jobs = fs.readFileSync(path.join(__dirname, '../../ops/workspace/debt-paid/jobs.txt'), 'utf8').split('\n');
-  assert.deepEqual(jobs.filter((l) => /^(cap|measured|settle|R52) .*R52|^R52 /.test(l)), ['cap R52 30', 'measured R52', 'settle R52', 'R52 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-09.md']);
+  assert.deepEqual(jobs.filter((l) => /^(cap|measured|settle|docout) R52\b|^R52 /.test(l)), ['cap R52 30', 'measured R52', 'settle R52', 'docout R52 E1 reports/skill-fix-review-ergo-2026-12-09.md', 'R52 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-09.md']);
 });
 
 test('stopArgs: a plan with stopAtFirstLoad stops every run at its first skill load, at most 4 tool calls; others get "-"', () => {

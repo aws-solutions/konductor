@@ -127,6 +127,8 @@ call() {
   shift 4
   w=$WORK/calls/$name
   out=$STATE/results/$name; [ "$kind" = write ] || out=$out.json
+  # A doc call with a 'docout JOB NAME PATH' line also writes its reply to that workspace reports/ file (prep.js keepResult).
+  DOC_OUT=$(awk -v j="$JOB" -v n="$name" '$1 == "docout" && $2 == j && $3 == n { print $4 }' "$JOBS"); export DOC_OUT
   # A call already counted in the ledger whose output is still on disk but kept no result (D-81 W1, 2026-12-03: the writer did the work and
   # left rewrite.json where the engine did not look) is read again first, free: a result found keeps the call, counted once, and no new call is made.
   mkdir -p "$STATE/results"

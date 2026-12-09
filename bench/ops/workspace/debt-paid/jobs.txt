@@ -3,6 +3,7 @@
 #   measured JOB               the job's calls take their worst case from measured.txt (by model, kind and bundle size)
 #   own JOB DIR                the job reads its tasks from its own checkout <workspace>/worktrees/DIR, and --go needs --cap N
 #   settle JOB                 reserve and settle: each call is reserved at its worst case and counts its real credits, no 15 floor
+#   docout JOB NAME PATH       a doc call's reply is also written as markdown to PATH, a file of the workspace reports/ folder
 #   JOB NAME KIND MODEL FROM ID...
 # KIND: map (one map call; the reply is the result), write (the writer changes the bundled tasks and writes
 # rewrite.json; an id written new:<id> is a new task from its batch brief, and the writer writes task-draft.json), or
@@ -244,4 +245,5 @@ D-405 R1 recheck amazon-ergo - t2-dr-doc-ready-for-review-v3
 cap R52 30
 measured R52
 settle R52
+docout R52 E1 reports/skill-fix-review-ergo-2026-12-09.md
 R52 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-09.md

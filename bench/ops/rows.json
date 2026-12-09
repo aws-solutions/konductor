@@ -268,7 +268,7 @@
       "script": "bench/ops/workspace/debt-paid/run.sh", "args": ["R52", "--go", "{caps}"], "planArgs": ["R52", "--plan"],
       "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": "owner 12-09 (message to mate: Ergo review of the packet, cap 30)",
       "needsFile": [{ "path": "{WS}/reports/skill-fix-review-packet-2026-12-09.md", "why": "the review packet is the call's whole prompt" }],
-      "done": { "file": "{WS}/reports/debt-paid/R52/results/E1.json" }
+      "done": { "file": "{WS}/reports/skill-fix-review-ergo-2026-12-09.md" }
     }
   ]
 }

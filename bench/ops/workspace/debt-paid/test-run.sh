@@ -37,8 +37,8 @@
 #            bundle has worst 111 (D-275's 110.061) and is refused under cap 100 before it starts, and runs under cap 130;
 #            a deepseek-3.2 recheck of a small bundle has worst 16; --plan prints each worst case and their sum
 #            (only a job with a 'measured JOB' line in its jobs file uses measured.txt; the others keep the 15 floor)
-#   case 23: a doc review (row 52): the prompt is a workspace reports/ file as it is, the reply is kept with its sha256, a file
-#            outside reports/ is refused at --plan
+#   case 23: a doc review (row 52): the prompt is a workspace reports/ file as it is, the reply is kept with its sha256 and, with a
+#            docout line, written as markdown to that reports/ file; a file outside reports/ is refused at --plan
 set -uo pipefail
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -328,7 +328,7 @@ grep -q '^C1 .* counted=16 settle ' "$T/sn/ledger" && [ "$(counted "$T/sn/ledger
 # case 23: a doc review (run-sheet row 52, owner 12-09): one call whose prompt is a file of the workspace reports/ folder, sent as
 # it is; the reply is kept with the file's sha256. A file outside reports/ is refused at --plan, before any call.
 mkdir -p "$T/ws/reports"; printf '# packet\n\nAnswer per skill.\nverdict: KEEP | CHANGE | DROP\n' > "$T/ws/reports/p.md"
-printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d.txt"
+printf 'cap D 30\nmeasured D\nsettle D\ndocout D E1 reports/out.md\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d.txt"
 : > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d.txt" run dp D --plan; rc=$?
 [ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'would call E1 doc on amazon-ergo (ergo): reports/p.md' "$T/log" && grep -q 'reserve and settle: 1 of 1 calls fit the 30 cap at their reserves (15)' "$T/log" \
   && ok "doc plan: one Ergo call, reserved at the 15 floor (above its measured 7), no call made" || { bad "doc plan: rc $rc"; tail -4 "$T/log"; }
@@ -336,6 +336,9 @@ printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - reports/p.md\n' >
 [ "$rc" = 0 ] && [ "$(calls)" = 1 ] && grep -q ' amazon-ergo doc$' "$T/calls" && [ "$(counted "$T/dg/ledger")" = 1.3 ] \
   && node -e 'const r=require(process.argv[1]);const h=require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[2])).digest("hex");if(r.packetSha256!==h||!/verdict: KEEP/.test(r.reply))process.exit(1)' "$T/dg/results/E1.json" "$T/ws/reports/p.md" \
   && ok "doc go: one call settles at 1.3; the reply is kept with the packet's sha256" || { bad "doc go: rc $rc, calls $(calls), ledger $(cat "$T/dg/ledger" 2>/dev/null)"; tail -4 "$T/log"; }
+# a 'docout JOB NAME PATH' line: the reply is also written as markdown to that workspace reports/ file, under a header naming the packet
+grep -q '^verdict: KEEP$' "$T/ws/reports/out.md" 2>/dev/null && grep -q "Packet sha256 $(sha256sum "$T/ws/reports/p.md" | cut -d' ' -f1)" "$T/ws/reports/out.md" \
+  && ok "doc go: the reply is written to the docout file with the packet's sha256" || bad "docout: $(cat "$T/ws/reports/out.md" 2>/dev/null | head -3)"
 printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - ../outside.md\n' > "$T/jobs-d2.txt"; echo x > "$T/outside.md"
 : > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d2.txt" run do D --plan; rc=$?
 [ "$rc" != 0 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: the prompt or bundle of E1 does not build' "$T/log" && grep -q 'a doc review reads a file under the workspace reports/ folder' "$T/do/plan/E1.err" \

@@ -209,10 +209,16 @@ function liftRewrite(dir) {
  * The prompt of a doc review (run-sheet row 52): the file `rel` of the owner workspace's reports/ folder (KONDUCTOR_WS), sent as
  * it is. A copy goes into DIR, so the result can name the bytes that were sent. Throws for a file outside reports/ or missing.
  */
-function docPrompt(dir, rel) {
+/** The absolute path of `rel` (relative to the workspace) when it lies under the workspace reports/ folder, else null. */
+function reportsPath(rel) {
   const reports = path.join(path.resolve(process.env.KONDUCTOR_WS || '.'), 'reports');
   const file = path.resolve(reports, '..', String(rel));
-  if (!file.startsWith(reports + path.sep) || !fs.existsSync(file)) throw new Error(`${rel}: a doc review reads a file under the workspace reports/ folder`);
+  return file.startsWith(reports + path.sep) ? file : null;
+}
+
+function docPrompt(dir, rel) {
+  const file = reportsPath(rel);
+  if (!file || !fs.existsSync(file)) throw new Error(`${rel}: a doc review reads a file under the workspace reports/ folder`);
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(file, path.join(dir, 'packet.md'));
   return fs.readFileSync(file, 'utf8');
@@ -226,6 +232,12 @@ function keepResult(kind, stream, dir, out) {
     if (!reply || !reply.trim()) return false;
     const packetSha256 = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(dir, 'packet.md'))).digest('hex');
     fs.writeFileSync(out, `${JSON.stringify({ packetSha256, reply }, null, 2)}\n`);
+    // DOC_OUT (run.sh, from a 'docout JOB NAME PATH' line): the reply as markdown in the workspace reports/ folder.
+    if (process.env.DOC_OUT) {
+      const md = reportsPath(process.env.DOC_OUT);
+      if (!md) throw new Error(`${process.env.DOC_OUT}: a doc reply is written under the workspace reports/ folder only`);
+      fs.writeFileSync(md, `# Review reply (debt-paid doc call)\n\nPacket sha256 ${packetSha256}. The reply below is as the reviewer gave it.\n\n${reply.trim()}\n`);
+    }
     return true;
   }
   if (kind === 'map') {
