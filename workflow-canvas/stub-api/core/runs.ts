@@ -141,12 +141,17 @@ export class RunSimulator {
       .filter((run) => run.workflow === workflow)
       .reverse()
       .slice(0, limit)
-      .map((run) => ({
-        run_id: run.runId,
-        started_at: formatTimestamp(run.startedAt),
-        status: this.describe(run).status,
-        ...cappedGoal(run.goal),
-      }));
+      .map((run) => {
+        const { status, finished_at, harness } = this.describe(run);
+        return {
+          run_id: run.runId,
+          started_at: formatTimestamp(run.startedAt),
+          finished_at,
+          harness,
+          status,
+          ...cappedGoal(run.goal),
+        };
+      });
   }
 
   get(runId: string): Run | undefined {
