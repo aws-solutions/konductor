@@ -5,7 +5,7 @@
 # (CTX_MANIFEST, default bench/packs/konductor/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
 # (each test has the owner's approved cap, CAP_MAX: context-fixes 1,600, pr427-tdd 700, pr446-handoffs 500, ctx-s4-s6 1,450, ctx-s1-s25 1,050,
 # skillpr-433-pilot 66, the full skill PR tests skillpr-433-full 150, skillpr-435 379 and skillpr-436 150 (total 679, owner
-# 2026-12-04), pr427-retest 190 (owner 2026-12-04), s1-power at most 3,856, skillpr-433-retest 184, skillpr-435-retest 220, skillpr-436-retest 165 (owner 2026-12-05), ctx-s25b 420 and pr427-final 190, skillpr-433-pair 110, skillpr-435-final 280 and skillpr-436-final 185, pr427-more 380 (owner 2026-12-05), skillpr-433-iam 50 (Fable 2026-12-05); a plan cap
+# 2026-12-04), pr427-retest 190 (owner 2026-12-04), s1-power at most 3,856, skillpr-433-retest 184, skillpr-435-retest 220, skillpr-436-retest 165 (owner 2026-12-05), ctx-s25b 420 and pr427-final 190, skillpr-433-pair 110, skillpr-435-final 280 and skillpr-436-final 185, pr427-more 380 (owner 2026-12-05), skillpr-433-iam 50 (Fable 2026-12-05), skills-line 500 (owner 2026-12-09); a plan cap
 # above it is refused). --cap CREDITS sets the
 # cap of a start (at most CAP_MAX; the plan prints it); a plan with capAtStart (s1-power) starts only with it. --optional runs the
 # plan's optional arms too (s1-power's S1+S1b). A plan with fitGate (the full skill PR tests) checks it after
@@ -173,6 +173,8 @@ case "$TEST" in
   s3-skill-refs-cc) CAP_MAX=22 ;;
   # S3's read cue on one task whose fact lives only in references/pr-workflow.md (D-424): 9 runs, capAtStart (owner approval pending).
   s3-read-cue) CAP_MAX=80 ;;
+  # The Skills line as a required first step (run-sheet row 50): 22 clean-study konductor runs rerun on a live draft arm, capAtStart (owner 2026-12-09 about 14:35 UTC).
+  skills-line) CAP_MAX=500 ;;
   *) CAP_MAX=0 ;;
 esac
 D314_FIX=0edff505f

@@ -279,9 +279,32 @@ function recheckGate(state, m = M()) {
 
 const pilotReport = (m) => { const g = gateOf(m); return path.join(g.pilotFolder ?? planNamed(g.pilot).folder, 'report', 'report.md'); };
 
+/**
+ * A fit gate with `perRun` ({ arm, divisor, factor }; the skills-line test): no pilot, the price is the readAgainst runs of `arm` on
+ * each cell's own task, their mean credits divided by `divisor` (the clean study's recorded credits count each turn twice, D-432)
+ * times `factor`. Fits when the sum of the cells is within `total`; refuses, spending nothing, when a task has no measured run.
+ */
+function fitGatePerRun(m, g) {
+  const p = g.perRun;
+  const r2 = (x) => Math.round(x * 100) / 100;
+  let sum = 0;
+  let runs = 0;
+  for (const c of m.cells) {
+    const files = (m.readAgainst ?? []).filter((e) => e.arm === p.arm).flatMap((e) => results(cellDir(readFolder(e), '', c.task, p.arm)));
+    const credits = files.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).credits).filter((x) => typeof x === 'number');
+    if (!credits.length) return { fits: false, line: `refused: does not fit: no measured ${p.arm} run of ${c.task}; nothing spent` };
+    sum += (c.runs * mean(credits) * p.factor) / p.divisor;
+    runs += c.runs;
+  }
+  const how = p.divisor === 2 ? 'halved' : `divided by ${p.divisor}`;
+  const line = `${runs} runs priced at the measured mean of ${p.arm} on the same tasks, ${how} (D-432) x ${p.factor} = ${r2(sum)}`;
+  return r2(sum) <= g.total ? { fits: true, line: `fits: ${line} of ${g.total}` } : { fits: false, line: `refused: does not fit: ${line} over ${g.total}; nothing spent` };
+}
+
 function fitGate(m = M()) {
   const g = gateOf(m);
   if (!g) return { fits: true, line: 'no fit gate' };
+  if (g.perRun) return fitGatePerRun(m, g);
   const rep = pilotReport(m);
   const folder = path.dirname(path.dirname(rep));
   if (!fs.existsSync(rep)) return { fits: false, line: `refused: does not fit: the pilot ${g.pilot} has no report yet at ${rep}, so there is no measured price; nothing spent` };
@@ -583,6 +606,62 @@ function runByRunLines(runs, tasks, m) {
   return out;
 }
 
+const SKILLS_LINE_WINDOW = 6000;
+/**
+ * Whether the agent wrote a `Skills:` line in its first 6,000 characters of text (the run's stream.jsonl, agent_message_chunk
+ * events); null when the run kept no stream. The same window as the clean-study skill-loading report.
+ * @param {string} resultFile the run's result.json
+ */
+function skillsLineOf(resultFile) {
+  const f = path.join(path.dirname(resultFile), 'stream.jsonl');
+  if (!fs.existsSync(f)) return null;
+  let text = '';
+  for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
+    if (text.length >= SKILLS_LINE_WINDOW) break;
+    let j; try { j = JSON.parse(line); } catch { continue; }
+    const u = j.data?.update;
+    if (u?.sessionUpdate === 'agent_message_chunk') text += u.content?.text ?? '';
+  }
+  return /^\s*Skills:/m.test(text.slice(0, SKILLS_LINE_WINDOW));
+}
+
+/**
+ * The skill-loading counts of a set of runs: runs that loaded any skill, needed units (the load check's mustLoad) and how many
+ * loaded, the same for the `focus` units alone, and runs with a Skills line of those that kept a stream.
+ * @param {string[]} files result.json paths
+ * @param {string[]} focus unit names counted on their own
+ */
+function skillLoad(files, focus = []) {
+  const rs = files.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
+  const need = rs.flatMap((r) => r.loadCheck?.mustLoad ?? []);
+  const named = need.filter((u) => focus.includes(u.unit));
+  const lines = files.map(skillsLineOf);
+  return {
+    runs: files.length, anySkill: rs.filter((r) => (r.skillsLoaded ?? []).length > 0).length,
+    needed: need.length, neededLoaded: need.filter((u) => u.loaded).length, focusNeeded: named.length, focusLoaded: named.filter((u) => u.loaded).length,
+    withStream: lines.filter((x) => x !== null).length, withLine: lines.filter((x) => x === true).length,
+  };
+}
+
+/** The report section of a plan with `report.skillLine` (the focus units): this test's arms and each readAgainst label, on the plan's tasks only. */
+function skillLineLines(runs, tasks, m) {
+  const of = (dirs) => skillLoad(dirs.flatMap(results), m.report.skillLine);
+  const labels = [...new Set((m.readAgainst ?? []).map((e) => e.label))];
+  const groups = [
+    ...[...new Set(m.cells.map((c) => c.arm))].map((arm) => [arm, tasks.map((t) => cellDir(runs, '', t, arm))]),
+    ...labels.map((l) => [l, (m.readAgainst ?? []).filter((e) => e.label === l).flatMap((e) => tasks.map((t) => cellDir(readFolder(e), '', t, e.arm)))]),
+  ];
+  const frac = (n, d) => `${n} of ${d} (${d ? Math.round((100 * n) / d) : 0}%)`;
+  const lines = ['', '## Skill loading', '',
+    `Only the plan's tasks. "Named units" are ${m.report.skillLine.join(' and ')}. "Skills line" counts runs whose first 6,000 characters of agent text hold a Skills: line, of the runs that kept a stream.`, '',
+    '| arm | runs | ran a skill | needed units loaded | named units loaded | Skills line |', '|---|---|---|---|---|---|'];
+  for (const [label, dirs] of groups) {
+    const o = of(dirs);
+    if (o.runs) lines.push(`| ${label} | ${o.runs} | ${o.anySkill} (${Math.round((100 * o.anySkill) / o.runs)}%) | ${frac(o.neededLoaded, o.needed)} | ${frac(o.focusLoaded, o.focusNeeded)} | ${frac(o.withLine, o.withStream)} |`);
+  }
+  return lines;
+}
+
 /** The markdown report: per task, each arm's runs against the pass 9 and vanilla v5q runs. */
 function report(runs, base, r, m = M()) {
   const tasks = [...new Set(m.cells.filter((c) => !c.selection).map((c) => c.task))];
@@ -629,6 +708,7 @@ function report(runs, base, r, m = M()) {
     }
   }
   if (m.report?.runByRun) lines.push(...runByRunLines(runs, tasks, m));
+  if (m.report?.skillLine) lines.push(...skillLineLines(runs, tasks, m));
   // scopeTests is optional: ctx-s1-s25 has none (its report crashed here on 2026-12-04 and stopped the chain behind it).
   for (const [task, sc] of Object.entries(m.scopeTests ?? {})) {
     lines.push('', `## ${task}: the scope tests`, '', `| arm | runs | ${sc.tests.join(' | ')} |`, `|---|---|${sc.tests.map(() => '---').join('|')}|`);
@@ -841,4 +921,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report };
+module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report, skillsLineOf, skillLoad };

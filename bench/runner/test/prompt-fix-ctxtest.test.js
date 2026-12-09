@@ -9,7 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf, skillsLineOf, skillLoad, fitGate } = require('../../ops/prompt-fixes/ctxtest.js');
 
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
 // cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
@@ -138,6 +138,81 @@ test('the s3-read-cue plan (D-424): the S3 live arms on refs-pr-review-pending, 
   assert.ok(m.cells.every((c) => c.mean >= 6.61), 'priced at the highest measured similar run (refs-split, 6.61 credits)');
   assert.ok(forecast(m).withFactor <= m.cap && lastRunCap(m).cap <= m.cap, 'the forecast and the last run fit the cap');
   assert.ok(m.cap <= 80);
+});
+
+/** One finished run at DIR/TASK/ARM/r1/result.json; `text` is the agent's first words, `mustLoad` the load check's needed units. */
+function skillRun(dir, task, arm, { text = null, mustLoad = [], skills = [], credits = 10, rep = 1 } = {}) {
+  const d = path.join(dir, task, arm, `r${rep}`);
+  fs.mkdirSync(d, { recursive: true });
+  const loadCheck = { source: 'loadCheck', loaded: [], mustLoad: mustLoad.map(([unit, loaded]) => ({ unit, loaded })) };
+  fs.writeFileSync(path.join(d, 'result.json'), JSON.stringify({ credits, hiddenTests: { passed: 8, total: 10 }, skillsLoaded: skills.map((name) => ({ name })), loadCheck }));
+  if (text !== null) {
+    const ev = (t) => JSON.stringify({ type: 'sessionUpdate', data: { update: { sessionUpdate: 'agent_message_chunk', content: { text: t } } } });
+    fs.writeFileSync(path.join(d, 'stream.jsonl'), `{"type":"runStarted"}\n${ev(text.slice(0, 5))}\n${ev(text.slice(5))}\n`);
+  }
+  return path.join(d, 'result.json');
+}
+
+test('skillLoad: a Skills line in the agent\'s first words counts, a later or missing one does not, and a run with no stream is not counted', () => {
+  const dir = mkScratch('mate-skline-');
+  const yes = skillRun(dir, 't', 'a', { text: 'Orchestration: auto\nPlan: solo, because x\nSkills: trade-off-evaluator\nWork.' });
+  const late = skillRun(dir, 'u', 'a', { text: `${'word '.repeat(1300)}\nSkills: none fit` });
+  const no = skillRun(dir, 'v', 'a', { text: 'Verdict: PASS. Nothing else.' });
+  const bare = skillRun(dir, 'w', 'a', {});
+  assert.deepEqual([yes, late, no, bare].map(skillsLineOf), [true, false, false, null]);
+  const o = skillLoad([yes, late, no, bare], ['trade-off-evaluator']);
+  assert.deepEqual([o.runs, o.withLine, o.withStream], [4, 1, 3]);
+});
+
+test('skillLoad: needed units loaded of needed (all, then the named ones), and runs that loaded any skill', () => {
+  const dir = mkScratch('mate-skload-');
+  const a = skillRun(dir, 't', 'a', { mustLoad: [['trade-off-evaluator', true], ['verification', false]], skills: ['trade-off-evaluator'] });
+  const b = skillRun(dir, 'u', 'a', { mustLoad: [['trade-off-evaluator', false], ['decision-research', false]] });
+  const o = skillLoad([a, b], ['trade-off-evaluator', 'decision-research']);
+  assert.deepEqual([o.needed, o.neededLoaded, o.focusNeeded, o.focusLoaded, o.anySkill], [4, 1, 3, 1, 1]);
+});
+
+test('report with report.skillLine: a skill-loading table of this test\'s arm and the readAgainst baselines of the same tasks', () => {
+  const runs = mkScratch('mate-skrep-runs-');
+  const old = mkScratch('mate-skrep-old-');
+  skillRun(runs, 't', 'new', { text: 'Skills: x\n', mustLoad: [['x', true]], skills: ['x'] });
+  skillRun(old, 't', 'k5q', { text: 'Done.', mustLoad: [['x', false]] });
+  skillRun(old, 'other-task', 'k5q', { text: 'Skills: y', mustLoad: [['y', true]] });
+  const m = {
+    study: 's', live: true, base: { arm: 'new' }, arms: [{ name: 'new' }], cells: [{ task: 't', arm: 'new', runs: 1, mean: 1 }],
+    readAgainst: [{ folder: old, arm: 'k5q', label: 'clean study konductor' }], report: { skillLine: ['x'] },
+  };
+  const r = report(runs, mkScratch('mate-skrep-base-'), mkScratch('mate-skrep-r-'), m);
+  assert.match(r, /## Skill loading/);
+  assert.match(r, /\| new \| 1 \| 1 \(100%\) \| 1 of 1 \(100%\) \| 1 of 1 \(100%\) \| 1 of 1 \(100%\) \|/);
+  assert.match(r, /\| clean study konductor \| 1 \| 0 \(0%\) \| 0 of 1 \(0%\) \| 0 of 1 \(0%\) \| 0 of 1 \(0%\) \|/, 'only the plan\'s task, not the baseline\'s other task');
+});
+
+test('fitGate perRun: prices each cell at the baseline arm\'s measured mean / divisor x factor, and fits or refuses with the numbers', () => {
+  const old = mkScratch('mate-skfit-');
+  skillRun(old, 't', 'k5q', { credits: 20 });
+  skillRun(old, 't', 'k5q', { credits: 10, rep: 2 });
+  const plan = (total, task = 't') => ({ cells: [{ task, arm: 'new', runs: 4, mean: 1 }], readAgainst: [{ folder: old, arm: 'k5q', label: 'old' }], fitGate: { perRun: { arm: 'k5q', divisor: 2, factor: 2 }, total } });
+  // the mean of 20 and 10 is 15, halved 7.5, x 2 = 15 a run, 4 runs = 60
+  assert.deepEqual(fitGate(plan(60)), { fits: true, line: 'fits: 4 runs priced at the measured mean of k5q on the same tasks, halved (D-432) x 2 = 60 of 60' });
+  assert.match(fitGate(plan(59)).line, /^refused: does not fit: .* = 60 over 59; nothing spent$/);
+  assert.match(fitGate(plan(500, 'zz')).line, /^refused: does not fit: no measured k5q run of zz; nothing spent$/);
+});
+
+test('the skills-line plan (row 50): the 22 clean-study runs that needed trade-off-evaluator or decision-research, one live arm, cap 500', () => {
+  const m = require('../../packs/konductor/suites/skills-line.manifest.json');
+  assert.equal(m.live, true);
+  assert.equal(m.capAtStart, true);
+  assert.equal(m.cap, 500);
+  assert.equal(m.arms.length, 1);
+  assert.match(m.arms[0].base, /^[0-9a-f]{40}$/, 'the draft commit: ab452a31e plus the one Skills-line sentence');
+  assert.equal(cells(m).length, 22);
+  assert.ok(m.cells.every((c) => c.arm === m.arms[0].name));
+  assert.deepEqual(m.report.skillLine, ['trade-off-evaluator', 'decision-research']);
+  assert.deepEqual(m.fitGate.perRun, { arm: 'konductor-adaptive-v5q', divisor: 2, factor: m.forecastFactor });
+  assert.deepEqual([...new Set(m.readAgainst.map((e) => e.arm))].sort(), ['konductor-adaptive-v5q', 'vanilla']);
+  assert.ok(forecast(m).withFactor <= m.cap && lastRunCap(m).cap <= m.cap, 'the forecast and the last run fit the cap');
+  assert.ok(m.cells.every((c) => c.mean * 2 >= 1 && c.mean <= m.runLimit));
 });
 
 test('extraTasksOf: the manifest\'s extra task folders as absolute paths under the checkout, or "-" when it names none', () => {
