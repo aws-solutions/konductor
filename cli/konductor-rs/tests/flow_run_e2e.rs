@@ -712,6 +712,44 @@ fn a_run_killed_while_it_holds_the_lock_reads_halted_and_does_not_block() {
     assert_eq!(project.run_ids().len(), 2);
 }
 
+// --- a stop request ------------------------------------------------------------------------------------------------
+
+#[test]
+fn a_stop_marker_ends_a_held_run_halted_with_the_stage_blocked_stopped_and_gives_the_lock_back() {
+    let project = Project::new("stop-marker");
+    let (mut first, writer) = start_held_run(&project);
+    let run_id = project.only_state()["run_id"].as_str().unwrap().to_string();
+    // What a person does with `touch`: an empty file in the run folder. The pipe is never written to.
+    project.write(&format!(".konductor/runs/{run_id}/stop"), "");
+    // A run that does not look for the marker would wait on the pipe for ever, so the wait has a deadline.
+    let until = std::time::Instant::now() + Duration::from_secs(60);
+    while first.try_wait().expect("wait for the run").is_none() {
+        if std::time::Instant::now() >= until {
+            let _ = first.kill();
+            panic!("the run did not end after its stop marker was made");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let ended = first.wait_with_output().expect("collect the run");
+    drop(writer);
+    assert_eq!(exit(&ended), 1, "{}", stderr(&ended));
+    let out = stdout(&ended);
+    assert!(out.contains("stage plan: blocked (STOPPED)"), "{out}");
+    assert!(out.contains(&format!("run {run_id}: halted")), "{out}");
+    let state = project.state(&run_id);
+    assert_eq!(state["status"], "halted");
+    assert_eq!(state["exit_code"], 1);
+    assert_eq!(state["stages"]["plan"]["reason"], "STOPPED");
+    assert_eq!(state["stages"]["implement"]["status"], "pending");
+    // The lock is free and the marker is still there, so the next run starts and is its own run.
+    assert!(project
+        .root
+        .join(format!(".konductor/runs/{run_id}/stop"))
+        .is_file());
+    assert_eq!(exit(&project.run_with_script(&passing_script(), &[])), 0);
+    assert_eq!(project.run_ids().len(), 2);
+}
+
 // --- one run per workspace -----------------------------------------------------------------------------------------
 
 #[test]

@@ -198,6 +198,15 @@ fn an_interrupt_ends_the_check_and_starts_no_other() {
 }
 
 #[test]
+fn a_check_that_ends_as_stopped_reads_as_an_interrupt() {
+    let accept = vec![run_check("a", "x"), run_check("b", "y")];
+    let (found, seen, _) = verify(accept, vec![Step(LaunchEnd::Stopped, 10), ok()], 1_000_000);
+    assert_eq!(seen, ["x"]);
+    assert_eq!(words(&found), ["interrupted", "not_started"]);
+    assert!(found.interrupted);
+}
+
+#[test]
 fn the_checks_of_a_verify_share_one_total_time() {
     // The third check finds no time left, so it does not start.
     let accept = vec![

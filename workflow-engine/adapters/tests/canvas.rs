@@ -24,6 +24,7 @@ use workflow_adapters::fake_harness::Entry;
 use workflow_adapters::process::current_owner;
 use workflow_adapters::run_events::{test_hooks, RunEvents};
 use workflow_adapters::run_lock::Peek;
+use workflow_adapters::stop::StopMarker;
 use workflow_adapters::EventSink;
 use workflow_adapters::{
     check_ports, FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, Library, Row,
@@ -41,6 +42,8 @@ use workflow_core::runner::{execute, start};
 use workflow_core::time::parse_timestamp;
 use workflow_core::trust::{decide, sha256_hex, Verdict};
 
+/// How often a run of this suite looks for its stop marker.
+const STOP_POLL_FOR_TESTS: Duration = Duration::from_millis(10);
 const CODE: &str = "test-launch-code";
 const SUCCESS: &str = "KONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}";
 const HELLO: &str = "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Say hello\nstages:\n  - name: write\n    agent: k-developer\n  - name: review\n    agent: k-quality-assurance\n";
@@ -106,6 +109,7 @@ impl Harness for LiveHarness {
             LaunchEnd::TimedOut => SessionEnd::TimedOut,
             LaunchEnd::NotStarted(_) => SessionEnd::NotStarted,
             LaunchEnd::Interrupted => SessionEnd::Interrupted,
+            LaunchEnd::Stopped => SessionEnd::Stopped,
         };
         SessionOutcome {
             end,
@@ -223,6 +227,7 @@ impl RunEntry for TestEntry {
         let replies = self.replies.lock().unwrap().clone();
         let cwd = self.project.to_string_lossy().into_owned();
         let cwd_for_checks = cwd.clone();
+        let stop = StopMarker::of_run(&self.project, &run_id).check();
         let handle = std::thread::spawn(move || {
             let mut script = Script::default();
             for (n, stage) in ["write", "review"].iter().enumerate() {
@@ -239,15 +244,22 @@ impl RunEntry for TestEntry {
             let mut harness: Box<dyn Harness> = match live {
                 Some(live) => Box::new(LiveHarness {
                     gate: live.gate,
-                    launcher: SystemLauncher::new(),
+                    launcher: SystemLauncher::with_grace_ms(500)
+                        .with_stop_check(stop.clone())
+                        .with_stop_poll(STOP_POLL_FOR_TESTS),
                     cwd,
                 }),
-                None => {
-                    Box::new(FakeHarness::new(script, Rc::clone(&clock)).with_console(Some(taps)))
-                }
+                None => Box::new(
+                    FakeHarness::new(script, Rc::clone(&clock))
+                        .with_console(Some(taps))
+                        .with_stop_check(stop.clone())
+                        .with_stop_poll(STOP_POLL_FOR_TESTS),
+                ),
             };
             let mut run = started.run;
-            let mut check_launcher = SystemLauncher::new();
+            let mut check_launcher = SystemLauncher::with_grace_ms(500)
+                .with_stop_check(stop)
+                .with_stop_poll(STOP_POLL_FOR_TESTS);
             let unchanged = || Ok(());
             let mut files = NoFiles;
             let mut project = Project {
@@ -7693,4 +7705,191 @@ fn signed_in_with_live(live: Live) -> Fixture {
         .and_then(Json::as_str)
         .map(str::to_string);
     f
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A stop request, as an owner that looks for the marker sees it
+
+/// Waits for the workspace lock to be free, which is a moment after the state of the run reads its end.
+fn wait_for_free_lock(project: &Path) {
+    let until = Instant::now() + Duration::from_secs(10);
+    while FileRunLock::peek(project).unwrap() != Peek::Free {
+        assert!(Instant::now() < until, "the workspace lock stayed held");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn a_marker_ends_a_held_run_with_the_stage_blocked_stopped() {
+    let _serial = one_at_a_time();
+    let held = held();
+    StopMarker::request(held.f.project.path(), &held.run_id).unwrap();
+    let run = wait_for_status(&held.f, &held.run_id, "halted");
+    assert_eq!(run.get("exit_code").and_then(Json::as_u64), Some(1));
+    let state = run_state(held.f.project.path(), &held.run_id);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::Stopped)
+    );
+    assert_eq!(stage_status(&state, "review"), StageStatus::Pending);
+    wait_for_free_lock(held.f.project.path());
+    // The events end with the stage blocked for the stop, then the end of the run.
+    let all = follow(held.f.port, &held.token(), &held.run_id);
+    let kinds: Vec<String> = all.iter().map(kind_of).collect();
+    assert_eq!(
+        kinds[kinds.len() - 2..],
+        ["write blocked", "run_finished halted"],
+        "{kinds:?}"
+    );
+    let blocked = &all[all.len() - 2];
+    assert_eq!(
+        blocked.get("reason").and_then(Json::as_str),
+        Some("STOPPED")
+    );
+    // A new run starts and goes to its end: the stop belonged to the run it was made for.
+    let second = call(&held.f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(second.status, 202, "{}", second.body);
+    let second_id = second
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    // The session of the stopped run left a reader on the pipe, and it takes a write too. A write that the new run
+    // does not see is tried again, so the pipe is written until the new run has read one.
+    let until = Instant::now() + Duration::from_secs(20);
+    loop {
+        let reply = call(&held.f, "GET", &format!("/api/runs/{second_id}"), None);
+        let run = reply.json().get("run").cloned().unwrap();
+        if run.get("status").and_then(Json::as_str) == Some("passed") {
+            break;
+        }
+        assert!(Instant::now() < until, "the new run never passed");
+        use std::os::unix::fs::OpenOptionsExt;
+        if let Ok(mut pipe) = fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&held.fifo)
+        {
+            let _ = pipe.write_all(b"go");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn a_marker_ends_a_check_that_is_running_and_its_program() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_run_held_in_a_check(&f, "echo here > check-started; sleep 300 & wait");
+    let group = wait_for_group(f.project.path(), &run_id);
+    StopMarker::request(f.project.path(), &run_id).unwrap();
+    wait_for_status(&f, &run_id, "halted");
+    let state = run_state(f.project.path(), &run_id);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::Stopped)
+    );
+    assert_eq!(state.checks["gate"], CheckState::Deferred);
+    assert_eq!(state.exit_code, Some(1));
+    wait_for_free_lock(f.project.path());
+    assert_eq!(SystemLauncher::new().group_state(&group), GroupState::Gone);
+}
+
+/// The owner ends the group of the child it started. The group that the state names is not read for a stop: a state
+/// file is text that anything with the folder can edit, and a stop must not signal a process because a file said so.
+#[test]
+fn the_owner_ends_the_group_it_started_not_the_one_in_the_state() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_run_held_in_a_check(&f, "echo here > check-started; sleep 300 & wait");
+    let group = wait_for_group(f.project.path(), &run_id);
+    // A process of its own, in a group of its own, that is no part of the run. It is reaped when it ends, so a signal
+    // that reached it would show as a group that is gone and not as a zombie that still leads it.
+    let bystander = common::leaderless::Decoy::sleeping_and_reaped(&[]);
+    let named = SystemLauncher::identify(bystander.pid()).expect("the bystander's group");
+    assert_eq!(
+        SystemLauncher::new().group_state(&named),
+        GroupState::Matches
+    );
+    // The state now names the bystander's group in place of the check's.
+    let mut store = FileRunStore::existing(f.project.path())
+        .unwrap()
+        .expect("a runs folder");
+    let mut state = run_state(f.project.path(), &run_id);
+    state.session_group = Some(named.clone());
+    store.write_state(&run_id, &state.to_text()).unwrap();
+    StopMarker::request(f.project.path(), &run_id).unwrap();
+    wait_for_status(&f, &run_id, "halted");
+    wait_for_free_lock(f.project.path());
+    assert_eq!(SystemLauncher::new().group_state(&group), GroupState::Gone);
+    assert_eq!(
+        SystemLauncher::new().group_state(&named),
+        GroupState::Matches,
+        "the group that the state named was signalled"
+    );
+}
+
+#[test]
+fn a_marker_ends_a_live_session_with_its_whole_group() {
+    let _serial = one_at_a_time();
+    let f = signed_in_with_live(Live { gate: None });
+    trust(&f);
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let run_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let group = wait_for_group(f.project.path(), &run_id);
+    StopMarker::request(f.project.path(), &run_id).unwrap();
+    wait_for_status(&f, &run_id, "halted");
+    let state = run_state(f.project.path(), &run_id);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::Stopped)
+    );
+    assert_eq!(state.exit_code, Some(1));
+    wait_for_free_lock(f.project.path());
+    assert_eq!(SystemLauncher::new().group_state(&group), GroupState::Gone);
+}
+
+#[test]
+fn a_marker_in_a_finished_run_folder_changes_nothing() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    let first = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(first.status, 202, "{}", first.body);
+    let run_id = first
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &run_id, "passed");
+    wait_for_free_lock(f.project.path());
+    let before = call(&f, "GET", &format!("/api/runs/{run_id}"), None).body;
+    let events_before = call(&f, "GET", &events_path(&run_id, ""), None).body;
+    StopMarker::request(f.project.path(), &run_id).unwrap();
+    assert_eq!(
+        call(&f, "GET", &format!("/api/runs/{run_id}"), None).body,
+        before
+    );
+    assert_eq!(
+        call(&f, "GET", &events_path(&run_id, ""), None).body,
+        events_before
+    );
+    // The next run does not read the marker of the folder before it.
+    let second = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(second.status, 202, "{}", second.body);
+    let second_id = second
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &second_id, "passed");
 }

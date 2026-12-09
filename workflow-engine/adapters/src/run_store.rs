@@ -10,6 +10,9 @@
 //! Nothing is read or written through a link: `.konductor`, `runs`, a run folder, `state.json` and `.gitignore` must
 //! each be what they say, or the store refuses. A state document is replaced as one step: it is written to a new file
 //! in the same folder and renamed over the old one.
+//!
+//! The one thing in a run folder that a process without the workspace lock writes is the stop marker (see
+//! [`crate::stop`]). The store only looks at it.
 
 use std::collections::hash_map::RandomState;
 use std::collections::BTreeSet;
@@ -28,6 +31,7 @@ use workflow_core::time::is_run_id;
 use crate::clock::SystemClock;
 use crate::file_source::same_file;
 use crate::run_events::{append_missing, read_log, EventSink, NoEvents, EVENTS_FILE};
+use crate::stop::StopMarker;
 
 /// The folder under the project root that holds the runs.
 pub const RUNS_DIR: &str = ".konductor/runs";
@@ -226,6 +230,11 @@ impl RunStore for FileRunStore {
         }
         ids.sort();
         Ok(ids)
+    }
+
+    fn stop_requested(&self, run_id: &str) -> bool {
+        self.run_dir(run_id)
+            .is_ok_and(|dir| StopMarker::in_run_dir(&dir).is_requested())
     }
 }
 
@@ -591,6 +600,28 @@ mod tests {
         fs::write(&gitignore_temp, b"theirs").unwrap();
         store.write_state(&run_id, "{}").unwrap();
         assert!(gitignore_temp.exists());
+    }
+
+    /// The marker is the one file that a process without the lock makes, so what the owner does in the folder must leave
+    /// it as it is: a state write sweeps only the temp files of a state write, and a list reads folder names.
+    #[test]
+    fn a_state_write_and_a_list_leave_the_marker_alone() {
+        let project = Scratch::new("workflow-run-store-marker");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        crate::stop::StopMarker::request(&project, &run_id).unwrap();
+        let dir = store.runs_dir().join(&run_id);
+        // The sweep runs in this folder, and it has work to do.
+        let stale = dir.join(format!(".{STATE_FILE}.tmp-4242-abcde"));
+        fs::write(&stale, b"half").unwrap();
+        store.write_state(&run_id, "{}").unwrap();
+        store.write_state(&run_id, "{}").unwrap();
+        assert!(!stale.exists());
+        assert_eq!(store.list().unwrap(), std::slice::from_ref(&run_id));
+        let marker = fs::symlink_metadata(dir.join(crate::stop::STOP_FILE)).unwrap();
+        assert!(marker.is_file());
+        assert_eq!(marker.len(), 0);
+        assert!(store.stop_requested(&run_id));
     }
 
     #[test]

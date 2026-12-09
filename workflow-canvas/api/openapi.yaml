@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.12
+  version: 1.17.13
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -131,7 +131,10 @@ info:
     operation `getRunWorkflow` and the error code `workflow_not_kept`: a run
     now keeps the exact text it started from, and the new operation reads it
     back with whether the saved file has changed since. No field, operation or
-    code is removed, and no call that worked answers differently.
+    code is removed, and no call that worked answers differently. Version
+    1.17.13 adds the reason `STOPPED` to `StageReason`. A client already
+    treats a reason it does not know like any other blocked stage, so no call
+    changes.
 
     **Conventions**
 
@@ -321,6 +324,9 @@ info:
     - `OUTPUT_UNCHANGED`: a declared output exists but the stage did not create
       or change it.
     - `CHECK_FAILED`: a `done_when` check failed.
+    - `STOPPED`: the run was asked to stop while this stage ran, or before it
+      started. A program older than this one reads a run with this reason as
+      unreadable and leaves out its `stage_state` event.
 
     A blocked stage ends the run as `halted`, with `exit_code` 1 in this
     version. The stages after it stay `pending`. When every stage has passed,
@@ -3511,6 +3517,7 @@ components:
         - OUTPUT_MISSING
         - OUTPUT_UNCHANGED
         - CHECK_FAILED
+        - STOPPED
       description: |
         Why a stage is `blocked`, as a stable code. The list under **How a run
         goes** says when each is used. A later release may add reasons, so a

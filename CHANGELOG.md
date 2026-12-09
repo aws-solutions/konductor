@@ -138,6 +138,9 @@ reference.
 - A stage of a run read through `GET /api/runs/{id}` has `outputs`, the project-relative paths its result reported. It is
   empty until the stage passes, and for a run kept from before. A `stage_state` event with the status `passed` carries the same
   list. The server shows what the result reported and does not look at the disk (contract version 1.17.11).
+- A run can be stopped by creating an empty `stop` file in its run folder. A stopped run is `halted` with exit code 1,
+  and its stage is blocked with the new reason `STOPPED` (contract version 1.17.13). A program older than this reads
+  such a run as unreadable and skips its stage events, so do not mix versions on one workspace while stopping runs.
 - Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis`, `library/k-test-coverage-review` and
