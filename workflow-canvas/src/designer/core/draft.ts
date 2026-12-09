@@ -343,8 +343,9 @@ export function renameStage(draft: Draft, id: string, name: string): Draft {
   });
 }
 
-// Moves the references of every stage that waits under an older name to its
-// own name, all in one pass, so two stages can swap names.
+// Moves the references of each waiting stage whose own name is free, all in
+// one pass, so two stages can swap names. The loop drops a stage while a
+// stage that stays waiting still holds its name.
 function followNames(draft: Draft): Draft {
   let moving = draft.stages.filter(
     (one) =>

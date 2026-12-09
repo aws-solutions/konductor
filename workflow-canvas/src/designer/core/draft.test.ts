@@ -199,6 +199,28 @@ describe('renameStage and the references to its outputs', () => {
     expect(draft.stages[2]?.prompt).toBe('Read {sort.diff} and {find.diff}.');
   });
 
+  it('moves no reference into a name whose stage waits behind another one', () => {
+    const CHAIN: StageKeys[] = [
+      { name: 'a', agent: 'k-developer', outputs: { out: 'a.md' } },
+      { name: 'b', agent: 'k-developer', outputs: { out: 'b.md' } },
+      { name: 'c', agent: 'k-developer', outputs: { out: 'c.md' } },
+      { name: 'report', agent: 'k-developer' },
+    ];
+    let draft = draftOf(CHAIN, ['', '', '', '{a.out} {b.out} {c.out}']);
+    for (const [id, name] of [
+      ['s1', 'Q'],
+      ['s2', 'a'],
+      ['s3', 'b'],
+    ] as const) {
+      draft = renameStage(draft, id, name);
+    }
+
+    expect(draft.stages[3]?.prompt).toBe('{a.out} {b.out} {c.out}');
+    expect(renameStage(draft, 's1', 'w').stages[3]?.prompt).toBe(
+      '{w.out} {a.out} {b.out}',
+    );
+  });
+
   it('moves no reference into a name another stage holds its references under', () => {
     const SAME: StageKeys[] = [
       { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },
