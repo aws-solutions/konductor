@@ -394,8 +394,8 @@ describe('RunsView, the stage time of a run that is opened', () => {
       events.answer(
         eventsAnswer(
           [
-            { ...running(1, 'draft'), at: '2026-10-24T04:12:05Z' },
-            { ...passed(2, 'draft'), at: '2026-10-24T04:12:12Z' },
+            running(1, 'draft', '2026-10-24T04:12:05Z'),
+            passed(2, 'draft', '2026-10-24T04:12:12Z'),
             finished(3, 'passed'),
           ],
           { done: true },
@@ -414,12 +414,25 @@ describe('RunsView, the stage time of a run that is opened', () => {
     await settle();
     await act(async () => {
       events.answer(
-        eventsAnswer([{ ...running(1, 'draft'), at: '2026-10-24T04:30:11Z' }]),
+        eventsAnswer([running(1, 'draft', '2026-10-24T04:30:11Z')]),
       );
     });
     await settle();
 
     expect(timeTile()).toBe('Time0:09');
+  });
+
+  it('says a time it watched counts from when it opened the run', async () => {
+    const { events } = drawn();
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([running(1, 'draft')]));
+    });
+    await settle();
+
+    expect(screen.getByText(TIME_FROM_WATCHING)).toBeTruthy();
   });
 
   // Events with no at give a past run no time, and nothing to say about where

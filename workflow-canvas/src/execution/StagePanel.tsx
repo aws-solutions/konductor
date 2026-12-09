@@ -102,7 +102,7 @@ function AgentTab({
   stage: FollowedStage;
   keys: StagePanelView;
   harnessOfThisRun: boolean;
-  /** Whether the time is the page's own, counted from when it joined the run. */
+  /** Whether the time is the page's own, counted from when it came to the run. */
   timeFromJoin: boolean;
   runId: string | undefined;
   runFinished: boolean;
@@ -252,8 +252,9 @@ export function StagePanel({
    */
   harnessOfThisRun?: boolean;
   /**
-   * Whether the page joined this run rather than starting it. A time the page
-   * watched is then counted from the join, which the Agent tab says.
+   * Whether the page came to this run after it started, by joining it or by
+   * opening it in the Runs place. A time the page watched is then counted
+   * from that moment, which the Agent tab says.
    */
   runJoined?: boolean;
   /** The text of the saved file, for the stage's own lines. */

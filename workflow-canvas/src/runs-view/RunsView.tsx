@@ -409,8 +409,8 @@ export function RunsView({
           ended={ended}
           reasonSentence={reasonSentence}
           outputReason={outputReason}
-          // Any run but the live one was started elsewhere, so a time this
-          // place watched is counted from when it opened the run.
+          // Any run but the live one is read here from when this place
+          // opened it, so a time it watched is counted from then.
           runJoined={isLive ? live.joined : true}
           spans={isLive ? live.stageSpans : pastSpans}
           nowMs={isLive ? live.nowMs : clockNow}

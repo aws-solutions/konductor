@@ -167,20 +167,22 @@ export function runStateOf(
   };
 }
 
-/** One `stage_state` event of a stage that is at work. */
-export const running = (seq: number, stage: string) => ({
+/** One `stage_state` event of a stage that is at work, at `at` when given. */
+export const running = (seq: number, stage: string, at?: string) => ({
   seq,
   type: 'stage_state',
   stage,
   status: 'running',
+  ...(at === undefined ? {} : { at }),
 });
 
-/** One `stage_state` event of a stage that passed. */
-export const passed = (seq: number, stage: string) => ({
+/** One `stage_state` event of a stage that passed, at `at` when given. */
+export const passed = (seq: number, stage: string, at?: string) => ({
   seq,
   type: 'stage_state',
   stage,
   status: 'passed',
+  ...(at === undefined ? {} : { at }),
 });
 
 /** One `stage_state` event of a stage that stopped the run. */
@@ -207,7 +209,7 @@ export const finished = (
 
 /** An answer of `GET /api/runs/{id}/events` that carries the events. */
 export function eventsAnswer(
-  events: readonly ({ seq: number } & Record<string, unknown>)[],
+  events: readonly { seq: number }[],
   { done = false } = {},
 ) {
   return {

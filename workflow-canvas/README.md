@@ -1219,8 +1219,8 @@ draws the floor of the one that is opened.
   A run read only through `GET /api/runs/{id}` has no stage times, so there
   `useStageClock` keeps what the page watched: a stage the page never saw
   start shows **Not watched** rather than a `0:00` it cannot claim, and a
-  stage the page did watch in a run it joined says the figure is counted from
-  when it began watching. **Harness** is the one shown on the cards, with the same
+  stage the page did watch in a run it joined, or opened in the Runs place,
+  says the figure is counted from when it began watching. **Harness** is the one shown on the cards, with the same
   note when it is the current setting and not the run's own.
 - Under those tiles is the output the harness streams: live lines only,
   read-only, with nothing to type into. It keeps at most `PANEL_LINE_LIMIT`
