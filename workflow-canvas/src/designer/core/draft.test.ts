@@ -314,6 +314,23 @@ describe('removeStage', () => {
     expect(draft.stages[0]?.refName).toBeUndefined();
   });
 
+  it('keeps two stages waiting when a delete frees the one name both want', () => {
+    const FOUR: StageKeys[] = [
+      { name: 'a', agent: 'k-developer', outputs: { out: 'a.md' } },
+      { name: 'b', agent: 'k-developer', outputs: { out: 'b.md' } },
+      { name: 'x', agent: 'k-developer' },
+      { name: 'c', agent: 'k-developer' },
+    ];
+    let draft = draftOf(FOUR, ['', '', '', 'Read {a.out} and {b.out}.']);
+    draft = renameStage(draft, 's1', 'x');
+    draft = renameStage(draft, 's2', 'x');
+    draft = removeStage(draft, 's3');
+
+    expect(draft.stages[2]?.prompt).toBe('Read {a.out} and {b.out}.');
+    expect(draft.stages[0]?.refName).toBe('a');
+    expect(draft.stages[1]?.refName).toBe('b');
+  });
+
   it('keeps the last stage', () => {
     const one = draftOf([TWO[0]!]);
 
