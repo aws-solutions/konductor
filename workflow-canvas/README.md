@@ -1200,9 +1200,9 @@ draws the floor of the one that is opened.
   before a run the rows are plain items to read, except the one waiting for
   you, which opens what it waits for. Picking a row leaves the keyboard on
   that row: the panel beside it is not rebuilt for the new stage, so focus
-  does not fall to the document body. Every row reads the stage states and the
-  `console` lines the run already streams, and the page's own watch of how
-  long each stage worked; nothing in it is fetched. Before a run the side of
+  does not fall to the document body. Every row reads the stage states, their
+  times and the `console` lines the run already streams; nothing in it is
+  fetched. Before a run the side of
   the floor holds that list on its own, where the Agent view goes once there
   is a run to open one on, with every row saying it has not run. The keys are
   read from the file the run is drawn against, so a save that takes a stage
@@ -1296,8 +1296,8 @@ draws the floor of the one that is opened.
   `GET /api/runs/{id}` when a run starts and as its stages pass, then shows
   **Verified** or **Deferred** beside each check. Verified means the check
   ran and passed. Deferred means it has not passed: it has not run yet, or it
-  failed, and then the stage that waits for it is blocked with
-  `CHECK_FAILED`. A stage also
+  ran and did not pass, and then the stage that waits for it is blocked, with
+  `CHECK_FAILED` or, for a check that ran out of time, `TIMEOUT`. A stage also
   lists the checks named by its `done_when`, in its Agent view. A failed
   check-state read leaves the declarations visible and shows a warning in that
   list; it does not poll the whole run. A recipe that declares no check has no

@@ -40,8 +40,8 @@ const HARNESS_NOT_OF_RUN =
 const OUTPUT_NOT_REPORTED =
   'The run does not report which of these the stage left behind.';
 
-// A run read without its events gives a stage no time, so the page times what
-// it watched. A stage it never saw start then has no time of its own.
+// A stage whose events carry no time is timed by what the page watched. A
+// stage it never saw start then has no time of its own.
 const TIME_NOT_WATCHED = 'Not watched';
 
 const TIME_FROM_WATCHING =

@@ -5,8 +5,9 @@ import type { FollowedRun } from './run-follow';
 /**
  * Whether a check has passed, as a run reports it: `verified` when the server
  * ran it and it passed, `deferred` when it has not passed. A deferred check
- * may not have run yet, or may have run and failed, and then the stage whose
- * `done_when` names it is blocked with `CHECK_FAILED`. A state a later
+ * may not have run yet, or may have run and not passed, and then the stage
+ * whose `done_when` names it is blocked with `CHECK_FAILED`, or `TIMEOUT` for
+ * a check that ran out of time. A state a later
  * version adds is kept as it came and counted as not verified, so a check
  * this page cannot judge never reads as proof.
  */

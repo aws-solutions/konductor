@@ -127,6 +127,22 @@ describe('watchStages, with the times of the events', () => {
     });
   });
 
+  it('puts the end of the events in place of one the page saw', () => {
+    const seen = watchStages(NO_STAGE_SPANS, runOf(timed('passed', 100)), 700);
+
+    expect(watchStages(seen, runOf(timed('passed', 100, 650)), 900)).toEqual({
+      a: { startedAt: 100, endedAt: 650 },
+    });
+  });
+
+  it('drops the watched mark when the events give the same start', () => {
+    const held = { a: { startedAt: 200, watched: true as const } };
+
+    expect(watchStages(held, runOf(timed('running', 200)), 900)).toEqual({
+      a: { startedAt: 200 },
+    });
+  });
+
   it('ends a stage where it was first seen ended when its end had no time', () => {
     const ended = watchStages(NO_STAGE_SPANS, runOf(timed('passed', 100)), 700);
     const again = watchStages(ended, runOf(timed('passed', 100)), 4_000);

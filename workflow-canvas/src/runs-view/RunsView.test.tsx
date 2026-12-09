@@ -385,9 +385,46 @@ describe('RunsView, the stage time of a run that is opened', () => {
     expect(screen.getByText(TIME_FROM_WATCHING)).toBeTruthy();
   });
 
-  // This place watches no run but the live one, so a past run has no time of
-  // its own and nothing to say about where one came from.
-  it('leaves a past run with no time and no note about one', async () => {
+  it('times a past run from the at of its events', async () => {
+    const { events } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer(
+          [
+            { ...running(1, 'draft'), at: '2026-10-24T04:12:05Z' },
+            { ...passed(2, 'draft'), at: '2026-10-24T04:12:12Z' },
+            finished(3, 'passed'),
+          ],
+          { done: true },
+        ),
+      );
+    });
+    await settle();
+
+    expect(timeTile()).toBe('Time0:07');
+  });
+
+  it('times a stage of another run still going up to now', async () => {
+    const { events } = drawn({ now: () => Date.parse('2026-10-24T04:30:20Z') });
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer([{ ...running(1, 'draft'), at: '2026-10-24T04:30:11Z' }]),
+      );
+    });
+    await settle();
+
+    expect(timeTile()).toBe('Time0:09');
+  });
+
+  // Events with no at give a past run no time, and nothing to say about where
+  // one came from.
+  it('leaves a past run with no time when its events carry none', async () => {
     const { events } = drawn();
 
     openRun(PASSED_ID);

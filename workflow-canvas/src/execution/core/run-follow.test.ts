@@ -30,7 +30,7 @@ const PASSING: readonly RunEvent[] = [
   },
 ];
 
-function stageAt(
+function stageEvent(
   seq: number,
   name: string,
   status: 'running' | 'passed',
@@ -128,8 +128,8 @@ describe('applyRunEvents', () => {
 
   it('times each stage from the at of its events', () => {
     const run = follow([
-      { ...stageAt(1, 'draft', 'running'), at: '2026-10-24T04:12:05Z' },
-      { ...stageAt(2, 'draft', 'passed'), at: '2026-10-24T04:12:09Z' },
+      { ...stageEvent(1, 'draft', 'running'), at: '2026-10-24T04:12:05Z' },
+      { ...stageEvent(2, 'draft', 'passed'), at: '2026-10-24T04:12:09Z' },
     ]);
 
     expect(stage(run, 'draft')).toMatchObject({
@@ -140,8 +140,8 @@ describe('applyRunEvents', () => {
 
   it('keeps the start of a stage whose next event has no time', () => {
     const run = follow([
-      { ...stageAt(1, 'draft', 'running'), at: '2026-10-24T04:12:05Z' },
-      stageAt(2, 'draft', 'passed'),
+      { ...stageEvent(1, 'draft', 'running'), at: '2026-10-24T04:12:05Z' },
+      stageEvent(2, 'draft', 'passed'),
     ]);
 
     expect(stage(run, 'draft')?.startedAt).toBe(

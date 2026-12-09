@@ -207,7 +207,7 @@ export const finished = (
 
 /** An answer of `GET /api/runs/{id}/events` that carries the events. */
 export function eventsAnswer(
-  events: readonly { seq: number }[],
+  events: readonly ({ seq: number } & Record<string, unknown>)[],
   { done = false } = {},
 ) {
   return {

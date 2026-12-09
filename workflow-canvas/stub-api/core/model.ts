@@ -51,7 +51,7 @@ export type Check =
       file?: never;
     };
 
-/** Whether the server has run a check yet. */
+/** Whether a check has passed: `verified` once it ran and passed, `deferred` otherwise. */
 export const CHECK_STATES = ['verified', 'deferred'] as const;
 
 export type CheckState = (typeof CHECK_STATES)[number];

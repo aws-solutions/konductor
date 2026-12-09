@@ -49,8 +49,8 @@ const NO_OUTPUT_REPORTED = 'No output reported';
  * the list for, so it is the first thing in it.
  *
  * Everything in a row comes from what the contract already gives: the stage
- * states and the `console` lines of the run's events, and the page's own watch
- * of how long each stage worked (`stage-clock.ts`). Nothing here is fetched.
+ * states, their times and the `console` lines of the run's events, timed by
+ * `stage-clock.ts`. Nothing here is fetched.
  */
 export function stageRows(
   stages: readonly RowStage[],
