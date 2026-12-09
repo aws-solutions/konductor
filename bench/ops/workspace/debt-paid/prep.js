@@ -5,6 +5,7 @@
 //   node prep.js prompt KIND JOB NAME DIR ID...   prints the call's prompt; for write and recheck, fills DIR (the
 //                                                 call's work dir); FROM (env) is the writer's result dir of a recheck,
 //                                                 or, for a write, the earlier writer's result its fix attempt starts from
+//                                                 (doc: ID is a file of the workspace reports/ folder, sent as it is)
 //   node prep.js result KIND STREAM DIR OUT       keeps the call's result at OUT; exit 3 when the call left none
 //   node prep.js credits STREAM                   the call's real credits from its stream, or NaN
 // Needs BENCH_REPO, the pinned checkout. Write, recheck and map follow the bench's own steps: the map prompt and its
@@ -204,8 +205,29 @@ function liftRewrite(dir) {
   return true;
 }
 
+/**
+ * The prompt of a doc review (run-sheet row 52): the file `rel` of the owner workspace's reports/ folder (KONDUCTOR_WS), sent as
+ * it is. A copy goes into DIR, so the result can name the bytes that were sent. Throws for a file outside reports/ or missing.
+ */
+function docPrompt(dir, rel) {
+  const reports = path.join(path.resolve(process.env.KONDUCTOR_WS || '.'), 'reports');
+  const file = path.resolve(reports, '..', String(rel));
+  if (!file.startsWith(reports + path.sep) || !fs.existsSync(file)) throw new Error(`${rel}: a doc review reads a file under the workspace reports/ folder`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(file, path.join(dir, 'packet.md'));
+  return fs.readFileSync(file, 'utf8');
+}
+
 /** Keeps a call's result; false when it left none. Map: the reply's JSON with names outside the catalogue dropped. */
 function keepResult(kind, stream, dir, out) {
+  if (kind === 'doc') {
+    let reply;
+    try { reply = stage().streamInfo(stream).finalText; } catch { return false; }
+    if (!reply || !reply.trim()) return false;
+    const packetSha256 = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(dir, 'packet.md'))).digest('hex');
+    fs.writeFileSync(out, `${JSON.stringify({ packetSha256, reply }, null, 2)}\n`);
+    return true;
+  }
   if (kind === 'map') {
     let r;
     try { r = stage().jsonIn(stage().streamInfo(stream).finalText); } catch { return false; }
@@ -235,7 +257,8 @@ function main() {
   }
   if (cmd === 'prompt') {
     const [kind, job, name, dir, ...ids] = a;
-    const text = kind === 'map' ? mapPrompt(ids[0]) : kind === 'write' ? writePrompt(job, name, dir, ids) : kind === 'recheck' ? recheckPrompt(job, dir, ids) : null;
+    const text = kind === 'map' ? mapPrompt(ids[0]) : kind === 'write' ? writePrompt(job, name, dir, ids) : kind === 'recheck' ? recheckPrompt(job, dir, ids)
+      : kind === 'doc' ? docPrompt(dir, ids[0]) : null;
     if (text === null) throw new Error(`unknown kind ${kind}`);
     process.stdout.write(text);
     return;

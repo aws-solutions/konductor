@@ -37,6 +37,8 @@
 #            bundle has worst 111 (D-275's 110.061) and is refused under cap 100 before it starts, and runs under cap 130;
 #            a deepseek-3.2 recheck of a small bundle has worst 16; --plan prints each worst case and their sum
 #            (only a job with a 'measured JOB' line in its jobs file uses measured.txt; the others keep the 15 floor)
+#   case 23: a doc review (row 52): the prompt is a workspace reports/ file as it is, the reply is kept with its sha256, a file
+#            outside reports/ is refused at --plan
 set -uo pipefail
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -51,7 +53,7 @@ cat > "$T/kiro" <<'SH'
 [ "$1" = whoami ] && exit 0
 model=$5; prompt=$8
 kind=other
-case "$prompt" in *'Reply with one JSON object'*) kind=map ;; *'write `rewrite.json`'*) kind=write ;; *'task-draft.json'*) kind=author ;; *'recheck.json'*) kind=recheck ;; esac
+case "$prompt" in *'verdict: KEEP'*) kind=doc ;; *'Reply with one JSON object'*) kind=map ;; *'write `rewrite.json`'*) kind=write ;; *'task-draft.json'*) kind=author ;; *'recheck.json'*) kind=recheck ;; esac
 printf '%s %s %s\n' "$HOME" "$model" "$kind" >> "$CALLS"
 printf '{"type":"metadata","data":{"meteringUsage":[{"unit":"credit","value":%s}]}}\n' "${STUB_CREDITS:-0.2}"
 [ -n "${STUB_NOJSON:-}" ] && exit 1
@@ -64,6 +66,7 @@ case $kind in
   author) mkdir -p fixture hidden solution; echo x > fixture/README.md; echo y > hidden/a.test.js
           echo '{"id":"stub","prompt":"STUB-NEW","checks":[],"rubric":[]}' > task-draft.json ;;
   recheck) cat tasks/*/task.json > seen.txt; echo '{"tasks":{}}' > recheck.json ;;
+  doc) printf '%s\n' '{"type":"runFinished","data":{"status":"success","finalText":"skill: x\nverdict: KEEP\nreason: stub"}}' ;;
 esac
 exit "${STUB_RC:-0}"
 SH
@@ -321,6 +324,22 @@ printf 'cap S 40\nmeasured S\nsettle S\nS C1 recheck deepseek-3.2 - t9-browser-t
   && ok "settle go: two calls settle at 3 each (no 15 floor), the 111 reserve is refused" || { bad "settle go: rc $rc, calls $(calls), ledger $(cat "$T/sg/ledger" 2>/dev/null)"; tail -4 "$T/log"; }
 : > "$T/calls"; STUB_CREDITS=NaN JOBS="$T/jobs-s.txt" run sn S --go; rc=$?
 grep -q '^C1 .* counted=16 settle ' "$T/sn/ledger" && [ "$(counted "$T/sn/ledger")" = 32 ] && ok "settle go: a call with no cost reading settles at its reserve" || { bad "settle unknown: $(cat "$T/sn/ledger" 2>/dev/null)"; }
+
+# case 23: a doc review (run-sheet row 52, owner 12-09): one call whose prompt is a file of the workspace reports/ folder, sent as
+# it is; the reply is kept with the file's sha256. A file outside reports/ is refused at --plan, before any call.
+mkdir -p "$T/ws/reports"; printf '# packet\n\nAnswer per skill.\nverdict: KEEP | CHANGE | DROP\n' > "$T/ws/reports/p.md"
+printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d.txt"
+: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d.txt" run dp D --plan; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'would call E1 doc on amazon-ergo (ergo): reports/p.md' "$T/log" && grep -q 'reserve and settle: 1 of 1 calls fit the 30 cap at their reserves (15)' "$T/log" \
+  && ok "doc plan: one Ergo call, reserved at the 15 floor (above its measured 7), no call made" || { bad "doc plan: rc $rc"; tail -4 "$T/log"; }
+: > "$T/calls"; STUB_CREDITS=1.3 KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d.txt" run dg D --go; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" = 1 ] && grep -q ' amazon-ergo doc$' "$T/calls" && [ "$(counted "$T/dg/ledger")" = 1.3 ] \
+  && node -e 'const r=require(process.argv[1]);const h=require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[2])).digest("hex");if(r.packetSha256!==h||!/verdict: KEEP/.test(r.reply))process.exit(1)' "$T/dg/results/E1.json" "$T/ws/reports/p.md" \
+  && ok "doc go: one call settles at 1.3; the reply is kept with the packet's sha256" || { bad "doc go: rc $rc, calls $(calls), ledger $(cat "$T/dg/ledger" 2>/dev/null)"; tail -4 "$T/log"; }
+printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - ../outside.md\n' > "$T/jobs-d2.txt"; echo x > "$T/outside.md"
+: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d2.txt" run do D --plan; rc=$?
+[ "$rc" != 0 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: the prompt or bundle of E1 does not build' "$T/log" && grep -q 'a doc review reads a file under the workspace reports/ folder' "$T/do/plan/E1.err" \
+  && ok "doc plan: a file outside reports/ is refused, no call" || { bad "doc outside: rc $rc"; tail -3 "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

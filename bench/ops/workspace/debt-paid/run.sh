@@ -106,7 +106,7 @@ busy() {
 check_line() {
   local name=$1 kind=$2 model=$3 from=$4 wmodel
   case "$model" in *claude*|*anthropic*) stop "$name uses a Claude family ($model)" ;; esac
-  case "$kind" in map|write|recheck) ;; *) stop "$name: unknown kind $kind" ;; esac
+  case "$kind" in map|write|recheck|doc) ;; *) stop "$name: unknown kind $kind" ;; esac
   if [ "$kind" = recheck ] && [ "$from" != - ]; then
     wmodel=$(calls_of | awk -v n="$from" '$2 == n { print $4 }')
     [ -n "$wmodel" ] || stop "$name rechecks $from, which is not a call of $JOB"

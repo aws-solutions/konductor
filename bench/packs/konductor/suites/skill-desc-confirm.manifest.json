@@ -29,7 +29,7 @@
     {
       "name": "sd-b",
       "base": "715c8f2d820585523534d5839d36cd46e3194183",
-      "overlayRef": "c46959f4f1cc907a33fe430bf00e6f68362705ff",
+      "overlayRef": "2d60498978fc710995226786227006d1c67df0d7",
       "overlay": [
         "decision-research",
         "decision-writing",
@@ -40,7 +40,7 @@
         "test-coverage-analysis",
         "trade-off-evaluator"
       ],
-      "fixes": "the 8 description fixes, mate/skill-trigger-all (one commit per skill plus a listing-budget trim)"
+      "fixes": "the 8 description fixes, mate/skill-trigger-all 2d6049897 (one commit per skill plus two listing-budget trims; the text the review packet shows)"
     }
   ],
   "cells": [

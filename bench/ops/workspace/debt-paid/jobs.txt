@@ -6,7 +6,8 @@
 #   JOB NAME KIND MODEL FROM ID...
 # KIND: map (one map call; the reply is the result), write (the writer changes the bundled tasks and writes
 # rewrite.json; an id written new:<id> is a new task from its batch brief, and the writer writes task-draft.json), or
-# recheck (four questions per task, recheck.json). FROM names the write call whose files a recheck reads, or -.
+# recheck (four questions per task, recheck.json), or doc (one review of a file of the workspace reports/ folder, named as the
+# ID and sent as it is; the reply is the result, kept with the file's sha256). FROM names the write call whose files a recheck reads, or -.
 # Calls run in file order; a recheck follows its writer, so one finished task never waits on another's writer.
 
 # D-132: the glm-5 map the CV-E held-out T8 tasks never got (third family; compare with the reviewed targets).
@@ -235,3 +236,12 @@ cap D-405 30
 measured D-405
 own D-405 d405-recheck
 D-405 R1 recheck amazon-ergo - t2-dr-doc-ready-for-review-v3
+
+# R52 (run-sheet row 52, owner 12-09, cap 30): Amazon Ergo, a family that wrote none of it, reviews the 8 skill description
+# fixes from the review packet (Fable reviews the same packet apart). One call, reserved at the 15 floor and settled to its
+# real credits (measured Ergo call 6.071, D-405 R1).
+# Owner: bench run-row 52 (debt-paid/run.sh R52 --go --cap 30).
+cap R52 30
+measured R52
+settle R52
+R52 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-09.md

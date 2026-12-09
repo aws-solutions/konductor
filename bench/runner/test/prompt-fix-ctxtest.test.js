@@ -244,6 +244,17 @@ test('the skill-desc-confirm plan (row 51): 25 study tasks, main against the 8 d
   assert.deepEqual(row.needs, ['50']);
   assert.match(row.approved, /12-09/);
   assert.match(row.blocked, /row 50/);
+  assert.equal(m.arms[1].overlayRef, '2d60498978fc710995226786227006d1c67df0d7', 'the text the review packet shows');
+});
+
+// Run-sheet row 52 (owner 12-09, cap 30): one Amazon Ergo review of the packet through debt-paid's doc kind (test-run.sh case 23).
+test('row 52: debt-paid job R52, one doc call by amazon-ergo on the review packet, cap 30, settle at the measured reserve', () => {
+  const row = require('../../ops/rows.json').rows.find((r) => r.id === '52');
+  assert.deepEqual(row.args, ['R52', '--go', '{caps}']);
+  assert.deepEqual(row.caps, [{ via: 'arg', flag: '--cap', value: 30, unit: 'credits' }]);
+  assert.match(row.approved, /12-09/);
+  const jobs = fs.readFileSync(path.join(__dirname, '../../ops/workspace/debt-paid/jobs.txt'), 'utf8').split('\n');
+  assert.deepEqual(jobs.filter((l) => /^(cap|measured|settle|R52) .*R52|^R52 /.test(l)), ['cap R52 30', 'measured R52', 'settle R52', 'R52 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-09.md']);
 });
 
 test('stopArgs: a plan with stopAtFirstLoad stops every run at its first skill load, at most 4 tool calls; others get "-"', () => {
