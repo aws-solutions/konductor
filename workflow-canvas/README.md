@@ -333,6 +333,23 @@ unanswered scope as a decline. The run cannot tell who set a flag, so each is
 the caller's claim about the user's answer. `dry_run` set to `true` also stops
 the run at the confirm stage.
 
+`library/k-principal-engineer-design-review` is ported the same way, from
+`agent-sops/k-principal-engineer-design-review.sop.md`, with its text in
+[`workflow-engine/library/k-principal-engineer-design-review.yml`](../workflow-engine/library/k-principal-engineer-design-review.yml),
+embedded by `stub-api/core/library-principal-engineer-design-review.ts` and held
+to the file by `stub-api/core/library-design-review-port.test.ts`. It never
+edits the document it is given: round 1 copies it to `pe-review/revised-doc.md`,
+and every round reviews and corrects that copy. The SOP's loop of at most five
+rounds is five round stages, so a run that no check halts starts all nine
+sessions. A round after the loop has ended writes only
+`Round status: skipped (<why>)` and still shows as passed. A missing document, a
+document or `output_file` under `pe-review/`, a document equal to
+`output_file`, a quality score under 3, and a score under 3 after a round's
+corrections each halt the run; there is no override. An
+architectural CRITICAL from round 2 on ends the loop, and the report says
+FUNDAMENTAL REDESIGN REQUIRED. The review runs single-voice, with no
+deliberation panel.
+
 The stub and the engine each hold their own table of the Library's rows.
 [`api/library.json`](api/library.json) is the stub's table written out in name
 order, and both sides are held to it: `stub-api/core/library-parity.test.ts`

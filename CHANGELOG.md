@@ -133,12 +133,12 @@ reference.
   with the console lines of `kiro-cli` and fake sessions through `GET /api/runs/{id}/events`, a long poll that the
   page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk. An `after` above the last event of a run that has ended
   gets 200 with no events and `finished` true, and the contract text and the stub now say so (contract version 1.17.9).
-- Eight more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
+- Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
-  `library/k-code-review-workflow`, `library/k-codebase-analysis` and `library/k-test-coverage-review`. The canvas
-  stub's Library lists each ported SOP as ready, and eight more as planned with a line saying what each waits for. The
-  engine builds each into the binary and finds it as `library/<name>`, and reports it as planned until it can read
-  every key of the file. `k-verify` is the first with `intent.accept[].run` checks, which halt the run on the build,
+  `library/k-code-review-workflow`, `library/k-codebase-analysis`, `library/k-test-coverage-review` and
+  `library/k-principal-engineer-design-review`. The canvas stub's Library lists each ported SOP as ready, and seven
+  more as planned with a line saying what each waits for. The engine builds each into the binary and finds it as
+  `library/<name>`. `k-verify` is the first with `intent.accept[].run` checks, which halt the run on the build,
   test or lint status the stage reports for itself.
 - `library/k-code-cleanup` is listed as planned: it edits source, and nothing yet holds a run to the files it may
   change.
@@ -158,6 +158,7 @@ reference.
 - `library/k-plan` stops when the objective has no defined success criteria.
 - `library/k-pre-cr-critique` stops when there is nothing to critique.
 - `library/k-test-coverage-review` takes `scope_declined` and `dry_run`, and stops when neither scope flag is set.
+- The Library's planned rows say more fully what each waits for, such as a user-only start or a browser that can write.
 - `library/k-verify` writes its evidence report when the build, tests or lint fail, then stops.
 - The workflow canvas shows the workflow's name as its title, with Design and Run as a switch in the page header.
 - The workflow canvas announces "Ready. Press Run to start." only once a workflow has loaded.
