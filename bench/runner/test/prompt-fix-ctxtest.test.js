@@ -253,7 +253,7 @@ test('row 52: debt-paid job R52, one doc call by amazon-ergo on the review packe
   assert.deepEqual(row.args, ['R52', '--go', '{caps}']);
   assert.deepEqual(row.caps, [{ via: 'arg', flag: '--cap', value: 30, unit: 'credits' }]);
   assert.match(row.approved, /12-09/);
-  assert.deepEqual(row.needs, ['50'], 'the owner run order 48, 50, 51, 52');
+  assert.equal(row.needs, undefined, 'a review only: it does not wait for row 50 (12-09)');
   const jobs = fs.readFileSync(path.join(__dirname, '../../ops/workspace/debt-paid/jobs.txt'), 'utf8').split('\n');
   assert.deepEqual(jobs.filter((l) => /^(cap|measured|settle|R52) .*R52|^R52 /.test(l)), ['cap R52 30', 'measured R52', 'settle R52', 'R52 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-09.md']);
 });

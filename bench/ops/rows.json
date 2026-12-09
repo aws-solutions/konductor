@@ -1,5 +1,5 @@
 {
-  "_comment": "`order` is the owner's run order of 12-09 (48, 50, 51, 52); `bench rows` names the next row from it (an id with no row yet is skipped; row 52 must be added with needs [50]). The owner's paid run-sheet rows (reports/owner-run-sheet-2026-12-07.md). `bench run-row ID` starts one, `bench rows` shows their state. Fields are described in runner/lib/rows/registry.js. {WS} is the workspace, {CO} the row's checkout under <WS>/worktrees. `approved` is who approved the caps and when; null refuses a start. A cap with via=fixed is set inside the script (shown, not passed). Row 48 caps are the ones the owner started it with on 12-09. Rows 34, 42 and 49 have no run to start and are not here. `approved` is set only where the run sheet records the owner's words; null otherwise, and a null refuses a start. A row that ran before run-row existed is done from its evidence (`done`: rows 2, 3, 5); rows 1, 4 and 8 have no evidence either way. Row 18 has two lines (18a, 18b) that wait for the owner's panel pick; rows 9, 10, 10b, 11 and 15 are not here (study ended, replaced by row 48, or free).",
+  "_comment": "`order` is the owner's run order of 12-09 (48, 50, 51, 52); `bench rows` names the next row from it (an id with no row yet is skipped; row 52 is a review only and does not wait for row 50, decided 12-09). The owner's paid run-sheet rows (reports/owner-run-sheet-2026-12-07.md). `bench run-row ID` starts one, `bench rows` shows their state. Fields are described in runner/lib/rows/registry.js. {WS} is the workspace, {CO} the row's checkout under <WS>/worktrees. `approved` is who approved the caps and when; null refuses a start. A cap with via=fixed is set inside the script (shown, not passed). Row 48 caps are the ones the owner started it with on 12-09. Rows 34, 42 and 49 have no run to start and are not here. `approved` is set only where the run sheet records the owner's words; null otherwise, and a null refuses a start. A row that ran before run-row existed is done from its evidence (`done`: rows 2, 3, 5); rows 1, 4 and 8 have no evidence either way. Row 18 has two lines (18a, 18b) that wait for the owner's panel pick; rows 9, 10, 10b, 11 and 15 are not here (study ended, replaced by row 48, or free).",
   "order": ["48", "50", "51", "52"],
   "rows": [
     {
@@ -264,10 +264,9 @@
       "running": { "lock": "/var/tmp/konductor-skill-desc-confirm/wait.lock" }
     },
     {
-      "id": "52", "title": "Amazon Ergo reviews the 8 skill description fixes (1 call, the review packet; Fable reviews it apart)", "checkout": "r52-review",
+      "id": "52", "title": "Amazon Ergo reviews the review packet: the Skills-line rule (change 0) and the 8 skill description fixes (1 call; Fable reviews it apart)", "checkout": "r52-review",
       "script": "bench/ops/workspace/debt-paid/run.sh", "args": ["R52", "--go", "{caps}"], "planArgs": ["R52", "--plan"],
       "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": "owner 12-09 (message to mate: Ergo review of the packet, cap 30)",
-      "needs": ["50"],
       "needsFile": [{ "path": "{WS}/reports/skill-fix-review-packet-2026-12-09.md", "why": "the review packet is the call's whole prompt" }],
       "done": { "file": "{WS}/reports/debt-paid/R52/results/E1.json" }
     }
