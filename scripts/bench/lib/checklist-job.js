@@ -55,8 +55,6 @@ const { CallError, SystemicFailureError } = require('./retry');
 const checklists = require('./request-checklist');
 const { baselineSets } = require('./scale-view');
 
-/** Writer calls of one job that may run at once. There is no setting for it; the judge seats have their own. */
-const CHECKLIST_CONCURRENCY = 4;
 const STOP_MESSAGE_CHARS = 400;
 const LISTED_PROBLEMS = 10;
 
@@ -356,7 +354,7 @@ async function runChecklists({
       jobs,
       call,
       model,
-      concurrency: CHECKLIST_CONCURRENCY,
+      concurrency: config.checklist_concurrency,
       log: (line) => log(`  ${line}`),
       now: () => new Date(now()),
       nameOf: jobLabel,
@@ -379,7 +377,6 @@ async function runChecklists({
 }
 
 module.exports = {
-  CHECKLIST_CONCURRENCY,
   RUNNABLE_STATUSES,
   stopFor,
   ladderSets,
