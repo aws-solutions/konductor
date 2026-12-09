@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// `bench rows` and `bench run-row ID`: the owner's one entry point to the paid run-sheet rows (ops/rows.json). Stubs only: no
+// script of the registry runs, no model is called. Each case builds its own registry, workspace and fake process list.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { mkScratch } = require('./scratch.js');
+const { loadRows } = require('../lib/rows/registry.js');
+const { listProcs, rowStates, lockHolder, procStart } = require('../lib/rows/state.js');
+const { buildCommands } = require('../lib/rows/command.js');
+const { cmdRows, cmdRunRow, renderRows } = require('../lib/rows/cmd.js');
+
+const BENCH_JS = path.join(__dirname, '..', 'bench.js');
+const REAL_ROWS = path.join(__dirname, '..', '..', 'ops', 'rows.json');
+
+const row = (id, extra = {}) => ({
+  id, title: `row ${id}`, checkout: 'co', script: 'bench/ops/workspace/run-x.sh', args: ['go', '{caps}'], planArgs: ['--plan'],
+  caps: [{ via: 'arg', flag: '--cap', value: 30, unit: 'credits' }], approved: 'owner test', ...extra,
+});
+
+/** A workspace folder with a registry holding `rows`; returns the paths and the call recorder of a fake spawn. */
+function setUp(rows) {
+  const ws = fs.realpathSync(mkScratch('rows-'));
+  fs.mkdirSync(path.join(ws, 'worktrees', 'co', 'bench', 'ops', 'workspace'), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'worktrees', 'co', 'bench', 'ops', 'workspace', 'run-x.sh'), 'echo stub\n');
+  const rowsFile = path.join(ws, 'rows.json');
+  fs.writeFileSync(rowsFile, JSON.stringify({ rows }));
+  const calls = [];
+  const lines = [];
+  const deps = {
+    ws, rowsFile, procs: () => [], spawn: (cmd, args, o) => { calls.push({ cmd, args, env: o.env }); return { status: 0 }; },
+    out: (l) => lines.push(l), err: (l) => lines.push(l),
+  };
+  return { ws, rowsFile, calls, lines, deps };
+}
+
+const record = (ws, id) => JSON.parse(fs.readFileSync(path.join(ws, 'reports', 'rows', `${id}.json`), 'utf8'));
+const writeRecord = (ws, id, rec) => {
+  fs.mkdirSync(path.join(ws, 'reports', 'rows'), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'reports', 'rows', `${id}.json`), JSON.stringify(rec));
+};
+
+test('the real registry loads, holds every open owner row, and a cap counts as approved only where the note names the owner', () => {
+  const rows = loadRows(REAL_ROWS);
+  const ids = rows.map((r) => r.id);
+  for (const want of ['1', '2', '3', '4', '5', '6', '7', '8', '12', '13', '14a', '14c', '16', '17a', '17d', '18', '19b', '20b', '21a', '21b', '22', '23', '25', '31', '32', '33', '35', '36', '37', '39', '40', '43', '44', '45b', '46b', '47b', '48', '50']) {
+    assert.ok(ids.includes(want), `row ${want} is missing`);
+  }
+  for (const r of rows) {
+    assert.ok(r.approved === null || /^owner \d\d-\d\d/.test(r.approved), `row ${r.id}: approved is null or starts "owner MM-DD"`);
+    if (r.blocked) continue;
+    assert.ok(r.script && r.checkout !== undefined, `row ${r.id} has no script`);
+    if (!r.pinned) assert.ok(fs.existsSync(path.join(__dirname, '..', '..', '..', r.script)), `row ${r.id}: ${r.script} is not in this repository`);
+  }
+});
+
+test('the registry refuses a duplicate id, an unknown dependency, a cap with no value, and a row with no script', () => {
+  const dir = mkScratch('rows-reg-');
+  const load = (rows) => { const f = path.join(dir, 'r.json'); fs.writeFileSync(f, JSON.stringify({ rows })); return loadRows(f); };
+  assert.throws(() => load([row('1'), row('1')]), /duplicate row id 1/);
+  assert.throws(() => load([row('1', { needs: ['9'] })]), /row 1 needs 9, which is not a row/);
+  assert.throws(() => load([row('1', { caps: [{ via: 'arg', flag: '--cap' }] })]), /row 1: cap needs a value/);
+  assert.throws(() => load([row('1', { script: undefined })]), /row 1 has no script and is not blocked/);
+  assert.equal(load([row('1')]).length, 1);
+});
+
+test('listProcs reads cmdline and environ of the processes whose command line holds a needle', () => {
+  const root = mkScratch('rows-proc-');
+  const mk = (pid, cmd) => {
+    fs.mkdirSync(path.join(root, String(pid)));
+    fs.writeFileSync(path.join(root, String(pid), 'cmdline'), cmd.join('\0') + '\0');
+  };
+  mk(41, ['bash', '/w/run-rerun-v5.sh', 'judge']);
+  mk(42, ['sleep', '5']);
+  fs.mkdirSync(path.join(root, 'self'));
+  const found = listProcs(['run-rerun-v5.sh'], root);
+  assert.deepEqual(found, [{ pid: 41, cmd: ['bash', '/w/run-rerun-v5.sh', 'judge'] }]);
+});
+
+test('row states: ready, done, stopped, running, waiting on a row, waiting on a file, locked by a note, locked by a missing approval', () => {
+  const s = setUp([]);
+  const rows = [
+    row('a'), row('b'), row('c'), row('d', { running: { cmd: ['run-x.sh'] } }),
+    row('e', { needs: ['a'] }), row('f', { needsFile: [{ path: '{WS}/nope.flag', why: 'you read stage 1' }] }),
+    row('g', { blocked: 'needs the trim PR' }), row('h', { approved: null }),
+  ];
+  writeRecord(s.ws, 'b', { exit: 0 });
+  writeRecord(s.ws, 'c', { exit: 1 });
+  const procs = [{ pid: 7, cmd: ['bash', '/x/run-x.sh', 'judge'] }];
+  const st = rowStates(rows, { ws: s.ws, procs });
+  const view = Object.fromEntries([...st].map(([k, v]) => [k, v.state]));
+  assert.deepEqual(view, { a: 'ready', b: 'done', c: 'stopped', d: 'running', e: 'waiting', f: 'waiting', g: 'locked', h: 'locked' });
+  assert.match(st.get('e').why, /row a/);
+  assert.match(st.get('f').why, /you read stage 1/);
+  assert.match(st.get('h').why, /cap not approved/);
+  assert.equal(st.get('d').pid, 7);
+});
+
+test('a done-file marks a row done with no record', () => {
+  const s = setUp([]);
+  fs.writeFileSync(path.join(s.ws, 'out.json'), '{}');
+  const st = rowStates([row('a', { done: { file: '{WS}/out.json' } })], { ws: s.ws, procs: [] });
+  assert.equal(st.get('a').state, 'done');
+});
+
+test('a done-file that must contain a word: done only when the word is there', () => {
+  const s = setUp([]);
+  fs.writeFileSync(path.join(s.ws, 'panel.json'), '{"judge":"grok-4.7"}');
+  const rows = [row('a', { done: { file: '{WS}/panel.json', contains: 'grok-4.7' } }), row('b', { done: { file: '{WS}/panel.json', contains: 'other' } })];
+  const st = rowStates(rows, { ws: s.ws, procs: [] });
+  assert.deepEqual([st.get('a').state, st.get('b').state], ['done', 'ready']);
+});
+
+test('lockHolder reads /proc/locks by the lock file inode: the holder pid, or null when no lock is held on it', () => {
+  const s = setUp([]);
+  const lock = path.join(s.ws, 'wait.lock');
+  fs.writeFileSync(lock, '');
+  const ino = fs.statSync(lock).ino;
+  const locks = path.join(s.ws, 'proc-locks');
+  fs.writeFileSync(locks, `1: FLOCK  ADVISORY  WRITE 1929559 fd:01:${ino} 0 EOF\n2: POSIX  ADVISORY  READ  77 fd:01:${ino + 1} 0 EOF\n`);
+  assert.equal(lockHolder(lock, locks), 1929559);
+  fs.writeFileSync(locks, `2: POSIX  ADVISORY  READ  77 fd:01:${ino + 1} 0 EOF\n`);
+  assert.equal(lockHolder(lock, locks), null);
+  assert.equal(lockHolder(path.join(s.ws, 'missing.lock'), locks), null);
+});
+
+test('a row with a lock file is running while the lock is held, whatever the command lines say, and not otherwise', () => {
+  const s = setUp([]);
+  const rows = [row('48', { running: { lock: '{WS}/wait.lock' } })];
+  const held = rowStates(rows, { ws: s.ws, procs: [{ pid: 5, cmd: ['bash', 'run-x.sh'] }], lockHolder: () => 4242 });
+  assert.deepEqual([held.get('48').state, held.get('48').pid], ['running', 4242]);
+  const free = rowStates(rows, { ws: s.ws, procs: [{ pid: 5, cmd: ['bash', 'run-x.sh', 'go'] }], lockHolder: () => null });
+  assert.equal(free.get('48').state, 'ready');
+});
+
+test('a record with a pid is running only while that pid still has the recorded start time (a reused pid is not the row)', () => {
+  const s = setUp([]);
+  writeRecord(s.ws, 'a', { pid: 99, pidStart: '1000' });
+  const rows = [row('a')];
+  assert.equal(rowStates(rows, { ws: s.ws, procs: [], procStart: () => '1000' }).get('a').state, 'running');
+  assert.equal(rowStates(rows, { ws: s.ws, procs: [], procStart: () => '2000' }).get('a').state, 'stopped');
+  assert.equal(rowStates(rows, { ws: s.ws, procs: [], procStart: () => null }).get('a').state, 'stopped');
+  assert.equal(procStart(process.pid), procStart(process.pid));
+  assert.match(procStart(process.pid), /^\d+$/);
+  assert.equal(procStart(2 ** 22 + 12345), null);
+});
+
+test('run-row records the start time of its own pid beside the pid', () => {
+  const s = setUp([row('7')]);
+  let during;
+  s.deps.spawn = () => { during = record(s.ws, '7'); return { status: 0 }; };
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 0);
+  assert.equal(during.pid, process.pid);
+  assert.equal(during.pidStart, procStart(process.pid));
+});
+
+test('run-row refuses a row whose lock is held, naming the holder pid', () => {
+  const s = setUp([row('48', { running: { lock: '{WS}/wait.lock' } })]);
+  s.deps.lockHolder = () => 4242;
+  assert.equal(cmdRunRow({ _: ['48'] }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /already running \(pid 4242\)/);
+  assert.deepEqual(s.calls, []);
+});
+
+test('run-row refuses an unapproved cap, an unmet dependency, a done row, a missing checkout, and an unknown row; nothing starts', () => {
+  const s = setUp([row('1', { approved: null }), row('2', { needs: ['3'] }), row('3'), row('4', { checkout: 'gone' }), row('5')]);
+  writeRecord(s.ws, '5', { exit: 0 });
+  const cases = [['1', /cap not approved/], ['2', /waits for row 3/], ['4', /checkout .*gone/], ['5', /already done.*--again/], ['9', /no row 9/]];
+  for (const [id, re] of cases) {
+    s.lines.length = 0;
+    assert.equal(cmdRunRow({ _: [id] }, s.deps), 1, id);
+    assert.match(s.lines.join('\n'), re, id);
+  }
+  assert.deepEqual(s.calls, []);
+  assert.equal(fs.existsSync(path.join(s.ws, 'reports', 'rows', '1.json')), false);
+});
+
+test('run-row refuses a row that is running, and any second paid row while one runs; a free row still starts', () => {
+  const s = setUp([row('48', { running: { cmd: ['run-x.sh', 'judge'] } }), row('7'), row('8', { paid: false })]);
+  s.deps.procs = () => [{ pid: 1929559, cmd: ['bash', '/w/run-x.sh', 'judge'] }];
+  assert.equal(cmdRunRow({ _: ['48'] }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /already running \(pid 1929559\)/);
+  s.lines.length = 0;
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /row 48 is running \(pid 1929559\): one paid row at a time/);
+  assert.deepEqual(s.calls, []);
+  assert.equal(cmdRunRow({ _: ['8'] }, s.deps), 0);
+  assert.equal(s.calls.length, 1);
+});
+
+test('run-row starts the script from the row checkout with the caps, the fixed env and the workspace, and records start and exit', () => {
+  const s = setUp([row('7', {
+    env: { ARM_FROM: 'abc', PIN: '{CO}/x' }, caps: [{ via: 'arg', flag: '--cap', value: 30 }, { via: 'env', name: 'JUDGE_CAP', value: 16 }, { via: 'fixed', value: 5 }],
+    args: ['go', '{caps}', '--last'],
+  })]);
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 0);
+  const co = path.join(s.ws, 'worktrees', 'co');
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.calls[0].cmd, 'bash');
+  assert.deepEqual(s.calls[0].args, [path.join(co, 'bench/ops/workspace/run-x.sh'), 'go', '--cap', '30', '--last']);
+  assert.equal(s.calls[0].env.KONDUCTOR_WS, s.ws);
+  assert.equal(s.calls[0].env.KONDUCTOR_OPS, co);
+  assert.equal(s.calls[0].env.ARM_FROM, 'abc');
+  assert.equal(s.calls[0].env.PIN, `${co}/x`);
+  assert.equal(s.calls[0].env.JUDGE_CAP, '16');
+  const rec = record(s.ws, '7');
+  assert.equal(rec.exit, 0);
+  assert.ok(rec.started && rec.ended);
+});
+
+test('a failed start is recorded as stopped and a rerun is allowed', () => {
+  const s = setUp([row('7')]);
+  s.deps.spawn = () => ({ status: 3 });
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 3);
+  assert.equal(record(s.ws, '7').exit, 3);
+  assert.equal(rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [] }).get('7').state, 'stopped');
+  s.deps.spawn = () => ({ status: 0 });
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 0);
+});
+
+test('node scripts run with node, and an each-row runs the script once per entry and stops at the first failure', () => {
+  const s = setUp([row('3', { script: 'bench/x.js', args: ['--set', 's', '{each}', '{caps}'], each: [['--skill', 'a'], ['--skill', 'b'], ['--skill', 'c']] })]);
+  fs.writeFileSync(path.join(s.ws, 'worktrees', 'co', 'bench', 'x.js'), '');
+  assert.equal(cmdRunRow({ _: ['3'] }, s.deps), 0);
+  assert.equal(s.calls.length, 3);
+  assert.equal(s.calls[0].cmd, process.execPath);
+  assert.deepEqual(s.calls[1].args.slice(1), ['--set', 's', '--skill', 'b', '--cap', '30']);
+  s.calls.length = 0;
+  let n = 0;
+  s.deps.spawn = (cmd, args, o) => { s.calls.push({ cmd, args, env: o.env }); n += 1; return { status: n === 2 ? 4 : 0 }; };
+  assert.equal(cmdRunRow({ _: ['3'], again: true }, s.deps), 4);
+  assert.equal(s.calls.length, 2);
+});
+
+test('--plan runs the plan args, not the paid ones, starts even where a start would refuse, writes no record, and prints the gate verdict', () => {
+  const s = setUp([row('1', { approved: null, planArgs: ['--plan', '{caps}'] })]);
+  assert.equal(cmdRunRow({ _: ['1'], plan: true }, s.deps), 0);
+  assert.deepEqual(s.calls[0].args.slice(1), ['--plan', '--cap', '30']);
+  assert.match(s.lines.join('\n'), /a start would refuse: cap not approved/);
+  assert.equal(fs.existsSync(path.join(s.ws, 'reports', 'rows')), false);
+  s.lines.length = 0;
+  s.deps.rowsFile = (() => { fs.writeFileSync(s.rowsFile, JSON.stringify({ rows: [row('1')] })); return s.rowsFile; })();
+  assert.equal(cmdRunRow({ _: ['1'], plan: true }, s.deps), 0);
+  assert.match(s.lines.join('\n'), /a start would pass every check/);
+});
+
+test('--parallel is a per-run override that becomes the row\'s env var; a row with no such override refuses it', () => {
+  const s = setUp([row('48', { overrides: { parallel: 'JUDGE_PARALLEL' }, env: { JUDGE_PARALLEL: '2' } }), row('7')]);
+  assert.equal(cmdRunRow({ _: ['48'], parallel: '1' }, s.deps), 0);
+  assert.equal(s.calls[0].env.JUDGE_PARALLEL, '1');
+  s.calls.length = 0;
+  assert.equal(cmdRunRow({ _: ['7'], parallel: '1' }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /row 7 has no --parallel override/);
+  assert.deepEqual(s.calls, []);
+  assert.throws(() => buildCommands(loadRows(s.rowsFile)[0], { ws: s.ws, plan: false, overrides: { parallel: 'x y' } }), /parallel must be a whole number/);
+});
+
+test('rows prints one line per row with its state and cap, names the running row, and the next row to run', () => {
+  const s = setUp([row('48', { running: { cmd: ['run-x.sh'] }, paid: true }), row('3'), row('7', { needs: ['3'] }), row('9', { blocked: 'no start line' })]);
+  s.deps.procs = () => [{ pid: 11, cmd: ['bash', '/x/run-x.sh'] }];
+  assert.equal(cmdRows({}, s.deps), 0);
+  const text = s.lines.join('\n');
+  assert.match(text, /^48 +running +30 credits +row 48/m);
+  assert.match(text, /^3 +ready/m);
+  assert.match(text, /^7 +waiting +.*row 3/m);
+  assert.match(text, /^9 +locked +.*no start line/m);
+  assert.match(text, /next: bench run-row 3 \(row 48 is running, so it waits\)/);
+});
+
+test('renderRows says there is nothing ready when every row is done or locked', () => {
+  const text = renderRows([row('1')], new Map([['1', { state: 'done', why: '' }]]));
+  assert.match(text, /next: nothing is ready/);
+});
+
+test('the CLI: bench rows reads the registry file named by KONDUCTOR_ROWS_FILE; run-row refuses an unknown flag and a missing workspace', () => {
+  const s = setUp([row('3')]);
+  const env = { ...process.env, KONDUCTOR_WS: s.ws, KONDUCTOR_ROWS_FILE: s.rowsFile };
+  const r = spawnSync(process.execPath, [BENCH_JS, 'rows'], { env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^3 +ready/m);
+  const j = spawnSync(process.execPath, [BENCH_JS, 'rows', '--json'], { env, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(j.stdout), [{ id: '3', title: 'row 3', caps: '30 credits', state: 'ready', why: '' }]);
+  const bad = spawnSync(process.execPath, [BENCH_JS, 'run-row', '3', '--cap', '99'], { env, encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /unknown flag --cap/);
+  const noWs = spawnSync(process.execPath, [BENCH_JS, 'run-row', '3', '--plan'], { env: { ...env, KONDUCTOR_WS: '' }, encoding: 'utf8' });
+  assert.equal(noWs.status, 1);
+  assert.match(noWs.stderr, /KONDUCTOR_WS/);
+});
+
+test('the CLI: run-row 3 --plan runs a real stub script from the checkout with the plan args', () => {
+  const s = setUp([row('3', { planArgs: ['--plan', '{caps}'] })]);
+  const co = path.join(s.ws, 'worktrees', 'co', 'bench', 'ops', 'workspace');
+  fs.writeFileSync(path.join(co, 'run-x.sh'), 'echo "stub ws=$KONDUCTOR_WS args=$*"\n');
+  const env = { ...process.env, KONDUCTOR_WS: s.ws, KONDUCTOR_ROWS_FILE: s.rowsFile };
+  const r = spawnSync(process.execPath, [BENCH_JS, 'run-row', '3', '--plan'], { env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, new RegExp(`stub ws=${s.ws} args=--plan --cap 30`));
+});

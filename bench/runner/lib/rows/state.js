@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// What state each row is in, read from the machine and not kept by hand: a live process (running), a done-file, or the record
+// `bench run-row` writes at <workspace>/reports/rows/<id>.json ({started, pid, ended, exit}). A record is plain JSON, so a row
+// that ran before run-row existed is marked done by writing {"exit": 0} there.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { readJsonOrNull, readTextOrNull } = require('../util.js');
+const { expand } = require('./registry.js');
+
+const stateDir = (ws) => path.join(ws, 'reports', 'rows');
+
+function readRecord(ws, id) {
+  return readJsonOrNull(path.join(stateDir(ws), `${id}.json`));
+}
+
+function writeRecord(ws, id, rec) {
+  fs.mkdirSync(stateDir(ws), { recursive: true });
+  fs.writeFileSync(path.join(stateDir(ws), `${id}.json`), `${JSON.stringify(rec)}\n`);
+}
+
+/**
+ * The processes of this user whose command line holds one of `needles`: pid and argv. The environment is not read: the sandbox
+ * hides it for another session's process. `root` is /proc, or a stub tree in tests. The calling process is left out.
+ */
+function listProcs(needles, root = '/proc') {
+  const found = [];
+  for (const name of fs.readdirSync(root)) {
+    const pid = Number(name);
+    if (!Number.isInteger(pid) || pid === process.pid) continue;
+    const raw = readTextOrNull(path.join(root, name, 'cmdline'));
+    if (raw && needles.some((n) => raw.includes(n))) found.push({ pid, cmd: raw.split('\0').filter(Boolean) });
+  }
+  return found;
+}
+
+/**
+ * The pid that holds a lock on `file`, read from /proc/locks by the file's inode (no lock is taken, so a starting job is never
+ * disturbed); null when the file is missing or nothing holds it. `locks` is /proc/locks, or a stub file in tests.
+ */
+function lockHolder(file, locks = '/proc/locks') {
+  let ino;
+  try { ino = fs.statSync(file).ino; } catch { return null; }
+  for (const line of (readTextOrNull(locks) || '').split('\n')) {
+    const f = line.trim().split(/\s+/);
+    if (f.length >= 6 && f[5].split(':')[2] === String(ino)) return Number(f[4]);
+  }
+  return null;
+}
+
+/** The start time (clock ticks since boot, field 22 of /proc/PID/stat) of a process, or null when it is gone: a pid plus this names one process. */
+function procStart(pid, root = '/proc') {
+  const stat = readTextOrNull(path.join(root, String(pid), 'stat'));
+  return stat ? stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] : null;
+}
+
+/** The words a process of this row has in its command line: its `running.cmd`, else the script name and the first plain argument. */
+function matcher(row) {
+  if (row.running) return row.running.cmd;
+  const first = (row.args || []).find((a) => !a.startsWith('-') && !a.startsWith('{'));
+  return [path.basename(row.script || ''), ...(first ? [first] : [])];
+}
+
+/** The first process that matches the row: every word of its matcher is in the process's command line. */
+function runningProc(row, procs) {
+  if (!row.script) return null;
+  const words = matcher(row);
+  return procs.find((p) => words.every((w) => p.cmd.some((c) => c.includes(w)))) || null;
+}
+
+/** The pid that runs the row now, or null: its lock file when the row names one, else a process with its script in the command line. */
+function runningPid(row, ctx) {
+  if (row.running && row.running.lock) return (ctx.lockHolder || lockHolder)(expand(row.running.lock, row, ctx.ws));
+  const proc = runningProc(row, ctx.procs);
+  return proc ? proc.pid : null;
+}
+
+/** True when the row's record says its starter is still the same process: the pid exists and has the recorded start time. */
+function starterAlive(rec, ctx) {
+  const start = (ctx.procStart || procStart)(rec.pid);
+  return rec.exit === undefined && Boolean(rec.pid) && start !== null && start === rec.pidStart;
+}
+
+/** True when the row's done-file exists (and holds `contains`, when the row names a word). */
+function doneByFile(row, ctx) {
+  if (!row.done) return false;
+  const text = readTextOrNull(expand(row.done.file, row, ctx.ws));
+  return text !== null && (!row.done.contains || text.includes(row.done.contains));
+}
+
+/** Running, done or stopped from the machine alone; null when nothing says the row has started. */
+function startedState(row, ctx) {
+  const pid = runningPid(row, ctx);
+  if (pid) return { state: 'running', why: `pid ${pid}`, pid };
+  const rec = readRecord(ctx.ws, row.id);
+  if (rec && starterAlive(rec, ctx)) return { state: 'running', why: `pid ${rec.pid}`, pid: rec.pid };
+  if ((rec && rec.exit === 0) || doneByFile(row, ctx)) return { state: 'done', why: '' };
+  if (rec) return { state: 'stopped', why: rec.exit === undefined ? 'interrupted; a rerun resumes' : `exit ${rec.exit}; a rerun resumes` };
+  return null;
+}
+
+/** The first reason a row cannot start yet (a row it needs, or a file), or null. */
+function waitingFor(row, ctx, done) {
+  const open = (row.needs || []).filter((n) => !done.has(n));
+  if (open.length) return `waits for row ${open.join(', ')}`;
+  const file = (row.needsFile || []).find((f) => !fs.existsSync(expand(f.path, row, ctx.ws)));
+  return file ? `waits for: ${file.why}` : null;
+}
+
+/**
+ * Map of row id to {state, why, pid?}. States: running, done, locked (a note or a cap nobody approved), waiting (a row or file it
+ * needs), stopped (started before and ended without success; a rerun resumes), ready. ctx: {ws, procs, alive?}.
+ */
+function rowStates(rows, ctx) {
+  const out = new Map();
+  for (const r of rows) out.set(r.id, startedState(r, ctx) || { state: 'ready', why: '' });
+  const done = new Set([...out].filter(([, v]) => v.state === 'done').map(([k]) => k));
+  for (const r of rows) {
+    const cur = out.get(r.id);
+    if (cur.state === 'running' || cur.state === 'done') continue;
+    if (r.blocked) out.set(r.id, { state: 'locked', why: r.blocked });
+    else if (!r.approved) out.set(r.id, { state: 'locked', why: 'cap not approved' });
+    else {
+      const wait = waitingFor(r, ctx, done);
+      if (wait) out.set(r.id, { state: 'waiting', why: wait });
+    }
+  }
+  return out;
+}
+
+module.exports = { listProcs, rowStates, runningProc, lockHolder, procStart, readRecord, writeRecord, stateDir };

@@ -13,6 +13,7 @@ const BLOCKS = [
   ['plant-policy-test', require('./plant-policy-test.js')],
   ['plant-host-check', require('./plant-host-check.js')],
   ['plant-report', require('./plant-report.js')],
+  ['rows', require('./rows.js')],
   ['report', require('./report.js')],
   ['report-2x2', require('./report-2x2.js')],
   ['contrast', require('./contrast.js')],

@@ -115,6 +115,8 @@ const DISPATCH = {
   trace: (opts) => evalCommands.cmdTrace(opts),
   'plant-policy-test': (opts) => require('./lib/plant/policy-test.js').cmdPlantPolicyTest(opts),
   'plant-host-check': (opts) => require('./lib/plant/host-check.js').cmdPlantHostCheck(opts),
+  rows: (opts) => { process.exitCode = require('./lib/rows/cmd.js').cmdRows(opts); },
+  'run-row': (opts) => { process.exitCode = require('./lib/rows/cmd.js').cmdRunRow(opts); },
   backfill: (opts) => evalCommands.cmdBackfill(opts),
   compare: (opts) => evalCommands.cmdCompare(opts),
   skills: (opts) => evalCommands.cmdSkills(opts),

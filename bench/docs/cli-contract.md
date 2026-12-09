@@ -129,6 +129,8 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `sim` | A static page that steps a scripted agent through a plant (`--out FILE`) | free |
 | `plant-policy-test` | Runs the plant release's policy test | free |
 | `plant-host-check` | Checks the host is quiet enough for a counted plant run (`--json` allowed) | free |
+| `rows` | Lists the run-sheet rows with their state and the next row to run | free |
+| `run-row` | Starts one run-sheet row from `bench/ops/rows.json`, or with `--plan` runs its free plan check | paid (a start); free with `--plan` |
 | `report-2x2` | The 2x2 pilot table from four run folders | free |
 | `contrast` | One base arm against head arms of one run | free |
 | `pr-plan` | Prints the commands for a PR check; runs nothing | free |

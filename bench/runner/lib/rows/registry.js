@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// The row registry (bench/ops/rows.json): one entry per run-sheet row the owner starts with `bench run-row ID`. Each row names
+// its checkout, script, fixed env, caps and the owner's approval, what must finish first, and how to tell it is running or done.
+//
+// Row fields: id, title, paid (default true), checkout (folder under <workspace>/worktrees), script (path in that checkout),
+// args and planArgs ({caps} and {each} are replaced), env ({WS} and {CO} are replaced), caps [{via: arg|env|fixed, flag|name,
+// value, unit}], approved (who approved the caps; null refuses a start), needs [row ids], needsFile [{path, why}], blocked
+// (a reason that refuses a start), done {file, contains?} (evidence that the row ran: the file exists and holds the word),
+// running {lock} (a lock file the job holds while it runs; read from /proc/locks) or {cmd} (words a live process has in its
+// command line; the default is the script name and the first plain argument), overrides {flag: ENV_NAME}, each [[args]] (one
+// script run per entry), pinned (the checkout is an older tree than this one). A row that `bench run-row` started is also
+// running while the pid in its record still has the recorded start time.
+
+const path = require('node:path');
+const { readJson } = require('../util.js');
+
+const DEFAULT_FILE = path.join(__dirname, '..', '..', '..', 'ops', 'rows.json');
+
+/** The registry file: KONDUCTOR_ROWS_FILE when set (tests), else bench/ops/rows.json. */
+function rowsFilePath(env = process.env) {
+  return env.KONDUCTOR_ROWS_FILE || DEFAULT_FILE;
+}
+
+function checkRow(r, ids) {
+  if (!r.id || !r.title) throw new Error(`a row needs an id and a title: ${JSON.stringify(r).slice(0, 80)}`);
+  if (!r.script && !r.blocked) throw new Error(`row ${r.id} has no script and is not blocked`);
+  for (const c of r.caps || []) {
+    if (c.value === undefined) throw new Error(`row ${r.id}: cap needs a value`);
+    if (c.via === 'arg' && !c.flag) throw new Error(`row ${r.id}: an arg cap needs a flag`);
+    if (c.via === 'env' && !c.name) throw new Error(`row ${r.id}: an env cap needs a name`);
+  }
+  for (const n of r.needs || []) {
+    if (!ids.has(n)) throw new Error(`row ${r.id} needs ${n}, which is not a row`);
+  }
+}
+
+/** Reads and checks the registry; returns its rows in sheet order. Throws a plain message on a bad file. */
+function loadRows(file = rowsFilePath()) {
+  const { rows } = readJson(file);
+  const ids = new Set();
+  for (const r of rows) {
+    if (ids.has(r.id)) throw new Error(`duplicate row id ${r.id}`);
+    ids.add(r.id);
+  }
+  rows.forEach((r) => checkRow(r, ids));
+  return rows;
+}
+
+/** The row's checkout folder under the workspace; the workspace itself for a row with none. */
+function checkoutDir(row, ws) {
+  return row.checkout ? path.join(ws, 'worktrees', row.checkout) : ws;
+}
+
+/** `text` with {WS} (the workspace) and {CO} (the row's checkout) replaced. */
+function expand(text, row, ws) {
+  return String(text).replaceAll('{WS}', ws).replaceAll('{CO}', checkoutDir(row, ws));
+}
+
+module.exports = { loadRows, rowsFilePath, checkoutDir, expand, DEFAULT_FILE };

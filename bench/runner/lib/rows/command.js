@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// The exact process(es) a row starts: the interpreter, the script of the row's checkout with its args, and the env. It mirrors the
+// workspace launchers (scripts/run-rerun-v5.sh): KONDUCTOR_WS is the workspace and KONDUCTOR_OPS the checkout the script is read from.
+
+const path = require('node:path');
+const { checkoutDir, expand } = require('./registry.js');
+
+/** The args the caps add: `--flag value` for each arg cap. Env caps go to the env, fixed caps (set inside the script) add nothing. */
+function capArgs(row) {
+  return (row.caps || []).filter((c) => c.via === 'arg').flatMap((c) => [c.flag, String(c.value)]);
+}
+
+function expandArgs(tokens, row, ws, each) {
+  return tokens.flatMap((t) => {
+    if (t === '{caps}') return capArgs(row);
+    if (t === '{each}') return each;
+    return [expand(t, row, ws)];
+  });
+}
+
+function rowEnv(row, ws, overrides) {
+  const env = { KONDUCTOR_WS: ws, KONDUCTOR_OPS: checkoutDir(row, ws) };
+  for (const [k, v] of Object.entries(row.env || {})) env[k] = expand(v, row, ws);
+  for (const c of row.caps || []) if (c.via === 'env') env[c.name] = String(c.value);
+  for (const [flag, value] of Object.entries(overrides || {})) {
+    if (!/^\d+$/.test(String(value))) throw new Error(`${flag} must be a whole number`);
+    env[row.overrides[flag]] = String(value);
+  }
+  return env;
+}
+
+/**
+ * The invocations of a row, in order: one, or one per `each` entry. plan picks planArgs (the free check) over args.
+ * overrides: {flag: value}, each flag named in the row's `overrides` table (a whole number, given to the script as that env var).
+ */
+function buildCommands(row, { ws, plan, overrides }) {
+  const script = path.join(checkoutDir(row, ws), row.script);
+  const cmd = script.endsWith('.js') ? process.execPath : 'bash';
+  const env = rowEnv(row, ws, overrides);
+  const tokens = (plan ? row.planArgs : row.args) || [];
+  return (row.each || [[]]).map((each) => ({ cmd, args: [script, ...expandArgs(tokens, row, ws, each)], env }));
+}
+
+module.exports = { buildCommands };

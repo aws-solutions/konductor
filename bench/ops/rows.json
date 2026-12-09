@@ -1,0 +1,236 @@
+{
+  "_comment": "The owner's paid run-sheet rows (reports/owner-run-sheet-2026-12-07.md). `bench run-row ID` starts one, `bench rows` shows their state. Fields are described in runner/lib/rows/registry.js. {WS} is the workspace, {CO} the row's checkout under <WS>/worktrees. `approved` is who approved the caps and when; null refuses a start. A cap with via=fixed is set inside the script (shown, not passed). Row 48 caps are the ones the owner started it with on 12-09. Rows 34, 42 and 49 have no run to start and are not here. `approved` is set only where the run sheet records the owner's words; null otherwise, and a null refuses a start. A row that ran before run-row existed is done from its evidence (`done`: rows 2, 3, 5); rows 1, 4 and 8 have no evidence either way. Row 18 has two lines (18a, 18b) that wait for the owner's panel pick; rows 9, 10, 10b, 11 and 15 are not here (study ended, replaced by row 48, or free).",
+  "rows": [
+    {
+      "id": "48", "title": "judge the clean study with 3 families (luna, Ergo, grok-4.7)", "checkout": "judge-3fam-d",
+      "script": "bench/ops/workspace/run-rerun-v5.sh", "args": ["judge"], "planArgs": ["judge", "--plan"],
+      "env": { "STD_REPS": "2", "ARM_FROM": "ab452a31e0a051e7a1642407bdf358a08ebebf38", "ARM_NAME": "konductor-7pr", "PANEL": "gpt-5.6-luna,amazon-ergo,grok-4.7", "JUDGE_PARALLEL": "2" },
+      "caps": [{ "via": "env", "name": "JUDGE_CAP", "value": 16, "unit": "USD" }, { "via": "env", "name": "JUDGE_CAP_CREDITS", "value": 3500, "unit": "credits" }],
+      "approved": null, "overrides": { "parallel": "JUDGE_PARALLEL" },
+      "running": { "lock": "/var/tmp/konductor-bench-ab452a31e0a0/wait.lock" }
+    },
+    {
+      "id": "3", "title": "coffee-shop authoring (E2E-KEY)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["E2E-KEY", "--go", "{caps}"], "planArgs": ["E2E-KEY", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 100, "unit": "credits" }], "approved": null,
+      "done": { "file": "{WS}/reports/debt-paid/E2E-KEY/results/R1.json" }
+    },
+    {
+      "id": "6", "title": "plant wave 4", "checkout": "qh-w4", "script": "bench/ops/quiet-host/quiet-host.sh",
+      "args": ["wave", "4", "{caps}"], "planArgs": ["wave", "4", "--plan", "{caps}"], "caps": [{ "via": "arg", "flag": "--budget-credits", "value": 71, "unit": "credits" }],
+      "approved": null, "needsFile": [{ "path": "/var/tmp/plant-counted-r3/release-w4.sha256", "why": "you sign the wave 4 release (run sheet section A, step 4)" }],
+      "running": { "cmd": ["quiet-host.sh", "wave"] }
+    },
+    {
+      "id": "7", "title": "coffee-shop wave 1 (code checks, 6 runs)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-e2e.sh",
+      "args": ["--wave", "1"], "planArgs": ["--wave", "1", "--plan"], "env": { "ARM_FROM": "9abd403f5db7dc03ae8ef334886afc36031ab456" },
+      "caps": [{ "via": "fixed", "value": 800, "unit": "credits" }], "approved": null, "needs": ["3"]
+    },
+    {
+      "id": "1", "title": "risk-management: Ergo reviews rules-b4 again (no evidence found whether it ran)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-skill-review.sh",
+      "args": ["--set", "michael9", "--skill", "risk-management", "--redo", "rules-b4", "{caps}"], "planArgs": ["--set", "michael9", "--skill", "risk-management", "--redo", "rules-b4", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 15, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "2", "title": "D-405 Ergo recheck of t2-dr-doc-ready-for-review-v3", "checkout": "runsheet-edit", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-405", "--go", "{caps}"], "planArgs": ["D-405", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": null,
+      "done": { "file": "{WS}/reports/debt-paid/D-405/results/R1.json" }
+    },
+    {
+      "id": "4", "title": "agent baselines block B (no evidence found whether it ran)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-skill-keep-prune.sh",
+      "args": ["block", "B", "{caps}"], "planArgs": ["block", "B", "--plan"], "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 225, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "5", "title": "grok-4.7 judge test on the Kiro backend (24 items)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-judge-panel-test.sh",
+      "args": ["--judges", "grok-4.7", "--judge-backend", "kiro", "{caps}"], "planArgs": ["--judges", "grok-4.7", "--judge-backend", "kiro", "--plan"],
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 280, "unit": "credits" }], "approved": null,
+      "done": { "file": "{WS}/worktrees/judge-3fam-c/bench/judge/calibrated-panel.json", "contains": "\"judge\": \"grok-4.7\"" }
+    },
+    {
+      "id": "8", "title": "S3 Kiro skill-refs test (no evidence found whether it ran)", "checkout": "s3-test", "script": "bench/ops/workspace/run-ctx-test.sh",
+      "args": ["--test", "s3-skill-refs", "{caps}"], "planArgs": ["--test", "s3-skill-refs", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 1675, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "12", "title": "S3 Claude Code pilot in the quiet-host container (run quiet-host.sh build once first)", "checkout": "qh-cc-ctr2", "script": "bench/ops/workspace/run-ctx-test.sh",
+      "args": ["--test", "s3-skill-refs-cc", "{caps}"], "planArgs": ["--test", "s3-skill-refs-cc", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 22, "unit": "USD" }], "approved": null
+    },
+    {
+      "id": "13", "title": "plant Claude Code and OpenCode waves (USD 7.6)", "caps": [{ "via": "fixed", "value": 7.6, "unit": "USD" }], "approved": null,
+      "blocked": "no single start line yet: steps 9 to 14 of reports/plant-next-waves-plan-2026-12-05.md section 4B; script and env pending build"
+    },
+    {
+      "id": "14a", "title": "stage 3 pilot: write the 16 tasks for SOP k-pre-cr-critique", "checkout": "stage3-pilot", "script": "bench/cap/pilot/author-baseline.sh",
+      "args": ["--kind", "sop", "--unit", "k-pre-cr-critique", "{caps}"], "planArgs": ["--kind", "sop", "--unit", "k-pre-cr-critique", "{caps}", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 50, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "14c", "title": "stage 3 pilot: quick run of k-pre-cr-critique (after you sign the baseline)", "checkout": "stage3-pilot", "script": "bench/cap/pilot/run-pilot.sh",
+      "args": ["--kind", "sop", "--unit", "k-pre-cr-critique", "{caps}"], "planArgs": ["--kind", "sop", "--unit", "k-pre-cr-critique", "{caps}", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 180, "unit": "credits" }], "approved": null, "needs": ["14a"],
+      "needsFile": [{ "path": "{CO}/bench/cap/unit-baselines/sop-k-pre-cr-critique/baseline.json", "why": "you read and sign the baseline (14b)" }]
+    },
+    {
+      "id": "16", "title": "S3 read-cue test D-424 (9 runs)", "checkout": "s3-read-cue", "script": "bench/ops/workspace/run-ctx-test.sh",
+      "args": ["--test", "s3-read-cue", "{caps}"], "planArgs": ["--test", "s3-read-cue", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 80, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "17a", "title": "Fable batch 1: D-132 two glm-5 maps", "checkout": "fable-batch1", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-132", "--go", "{caps}"], "planArgs": ["D-132", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "17b", "title": "Fable batch 1: D-167 twelve glm-5 maps", "checkout": "fable-batch1", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-167", "--go", "{caps}"], "planArgs": ["D-167", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 180, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "17c", "title": "Fable batch 1: D-102B one privesc write", "checkout": "fable-batch1", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-102B", "--go", "{caps}"], "planArgs": ["D-102B", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "17d", "title": "Fable batch 1: D-139 one deepseek recheck", "checkout": "fable-batch1", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-139", "--go", "{caps}"], "planArgs": ["D-139", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 25, "unit": "credits" }], "approved": null
+    },
+    {
+      "id": "18", "title": "D-141 and D-407 judge passes (18a, 18b)", "caps": [{ "via": "fixed", "value": 0.6, "unit": "USD" }], "approved": null,
+      "blocked": "you pick the judge panel first; the lines are in the run sheet section F (run-judge-panel-test.sh --refs and --plant-variants)"
+    },
+    {
+      "id": "19b", "title": "re-freeze 2 reviewed skills from e2501685f (4 calls)", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
+      "args": ["--set", "michael9", "{each}", "--against", "e2501685f", "{caps}"], "planArgs": ["--set", "michael9", "{each}", "--against", "e2501685f", "--dry-run"],
+      "each": [["--skill", "design-impact-review", "--redo", "rules-b6"], ["--skill", "design-impact-review", "--redo", "rules-c5"], ["--skill", "frontend-development", "--redo", "rules-b5"], ["--skill", "frontend-development", "--redo", "rules-c4"]],
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 15, "unit": "credits a call" }], "approved": "owner 12-08 release freeze, cap 60"
+    },
+    {
+      "id": "20b", "title": "re-freeze 4 skills from e2501685f (michael21)", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
+      "args": ["--set", "michael21", "--against", "e2501685f", "{caps}"], "planArgs": ["--set", "michael21", "--against", "e2501685f", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 120, "unit": "credits" }], "approved": "owner 12-08 release freeze"
+    },
+    {
+      "id": "45b", "title": "rewrite 23 stale skills (d-rewrite) from e2501685f", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
+      "args": ["--set", "d-rewrite", "--rewrite-gone", "--against", "e2501685f", "{caps}"], "planArgs": ["--set", "d-rewrite", "--rewrite-gone", "--against", "e2501685f", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 1035, "unit": "credits" }], "approved": "owner 12-08 release freeze"
+    },
+    {
+      "id": "46b", "title": "author 23 new skill baselines (group-e) from e2501685f", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
+      "args": ["--set", "group-e", "--against", "e2501685f", "{caps}"], "planArgs": ["--set", "group-e", "--against", "e2501685f", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 3105, "unit": "credits" }], "approved": "owner 12-08 release freeze"
+    },
+    {
+      "id": "47b", "title": "review 2 skills (group-g) from e2501685f", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
+      "args": ["--set", "group-g", "--against", "e2501685f", "{caps}"], "planArgs": ["--set", "group-g", "--against", "e2501685f", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 60, "unit": "credits" }], "approved": "owner 12-08 release freeze"
+    },
+    {
+      "id": "21a", "title": "plant scenario generator pilot, conveyor (20 cases)", "checkout": "gen-pilot", "pinned": true, "script": "bench/ops/workspace/run-plant-generator-pilot.sh",
+      "args": ["--plant", "conveyor", "{caps}"], "planArgs": ["--plant", "conveyor", "{caps}", "--dry-run"], "caps": [{ "via": "arg", "flag": "--cap", "value": 90, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "21b", "title": "plant scenario generator pilot, arm (20 cases)", "checkout": "gen-pilot", "pinned": true, "script": "bench/ops/workspace/run-plant-generator-pilot.sh",
+      "args": ["--plant", "arm", "{caps}"], "planArgs": ["--plant", "arm", "{caps}", "--dry-run"], "caps": [{ "via": "arg", "flag": "--cap", "value": 90, "unit": "credits" }], "approved": "owner 12-08", "needs": ["21a"]
+    },
+    {
+      "id": "22", "title": "D-159 t3-db-order-history writer and recheck", "checkout": "runsheet-edit", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-159", "--go", "{caps}"], "planArgs": ["D-159", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 75, "unit": "credits" }], "approved": "owner 12-02"
+    },
+    {
+      "id": "23", "title": "D-403 agent baselines block A", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-skill-keep-prune.sh",
+      "args": ["block", "A", "{caps}"], "planArgs": ["block", "A", "--plan"], "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 300, "unit": "credits" }], "approved": "owner 12-06"
+    },
+    {
+      "id": "24a", "title": "D-329 quality-pack rejudge, step A", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-pack-rejudge.sh",
+      "args": ["A"], "planArgs": ["A", "--plan"], "caps": [{ "via": "fixed", "value": 4, "unit": "USD" }], "approved": "owner 12-01",
+      "needsFile": [{ "path": "/var/tmp/konductor-prompt-fix-v4/followup/pack-7a4704facfda/panel.json", "why": "you write the signed three-family panel file (run sheet row 24)" }]
+    },
+    {
+      "id": "24b", "title": "D-329 quality-pack rejudge, step B", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-pack-rejudge.sh",
+      "args": ["B"], "planArgs": ["B", "--plan"], "caps": [{ "via": "fixed", "value": 6, "unit": "USD" }], "approved": "owner 12-01", "needs": ["24a"]
+    },
+    {
+      "id": "25", "title": "D-123 t5-qa-flaky-fix writer and recheck", "checkout": "owner-1208", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-123", "--go", "{caps}"], "planArgs": ["D-123", "--plan"], "env": { "PIN_REPO": "{CO}" }, "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "26", "title": "D-137 two T1 refactor tasks", "checkout": "owner-1208", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-137", "--go", "{caps}"], "planArgs": ["D-137", "--plan"], "env": { "PIN_REPO": "{CO}" }, "caps": [{ "via": "arg", "flag": "--cap", "value": 60, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "27", "title": "D-115 T5 mutant kits (fresh state D-115-1208)", "checkout": "owner-1208", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-115", "--go", "{caps}"], "planArgs": ["D-115", "--plan"], "env": { "PIN_REPO": "{CO}", "ROOT": "{WS}/reports/debt-paid/D-115-1208" },
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 120, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "28", "title": "D-224 second-family rewrite of 11 pilot tasks", "checkout": "owner-1208", "script": "bench/ops/workspace/run-fw30-rewrite.sh",
+      "args": [], "planArgs": ["--dry-run"], "caps": [{ "via": "env", "name": "FW30_CAP", "value": 120, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "29", "title": "D-245 three non-Claude rechecks of 8 key-fixed tasks", "checkout": "owner-1208", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-245", "--go", "{caps}"], "planArgs": ["D-245", "--plan"], "env": { "PIN_REPO": "{CO}" }, "caps": [{ "via": "arg", "flag": "--cap", "value": 153, "unit": "credits" }], "approved": "owner 12-08 (raised from 45)"
+    },
+    {
+      "id": "30", "title": "D-356 study R re-test (15 Kiro runs)", "checkout": "owner-1208", "script": "bench/ops/workspace/run-refs-split.sh",
+      "args": [], "planArgs": ["--plan"], "caps": [{ "via": "fixed", "value": 100, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "31", "title": "D-375 part 1: one Ergo probe item", "checkout": "owner-1208", "script": "bench/ops/workspace/run-judge-panel-test.sh",
+      "args": ["--judges", "amazon-ergo", "--judge-backend", "kiro", "--probe"], "planArgs": ["--judges", "amazon-ergo", "--judge-backend", "kiro", "--probe", "--plan"],
+      "caps": [{ "via": "fixed", "value": 15, "unit": "credits" }], "approved": "owner 12-08 (400 in all for rows 31 and 32)"
+    },
+    {
+      "id": "32", "title": "D-375 part 2: the other 23 items, Ergo live", "checkout": "owner-1208", "script": "bench/ops/workspace/run-judge-panel-test.sh",
+      "args": ["--judges", "amazon-ergo", "--judge-backend", "kiro", "{caps}"], "planArgs": ["--judges", "amazon-ergo", "--judge-backend", "kiro", "{caps}", "--plan"],
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 385, "unit": "credits" }], "approved": "owner 12-08", "needs": ["31"]
+    },
+    {
+      "id": "33", "title": "D-422 write brief t18 into the v4 baseline draft", "checkout": "owner-1208", "script": "bench/cap/pilot/author-baseline.sh",
+      "args": ["--add-task", "t18", "--from", "{WS}/reports/kp-pilot/unit-baselines-v3/context-k-orchestrator-shared/baseline.draft.json", "--briefs", "{CO}/bench/cap/unit-baselines/context-k-orchestrator-shared/briefs-pieces-v4.json", "--tree", "/var/tmp/konductor-t18-tree-5864cb878", "{caps}"],
+      "planArgs": ["--add-task", "t18", "--from", "{WS}/reports/kp-pilot/unit-baselines-v3/context-k-orchestrator-shared/baseline.draft.json", "--briefs", "{CO}/bench/cap/unit-baselines/context-k-orchestrator-shared/briefs-pieces-v4.json", "--tree", "/var/tmp/konductor-t18-tree-5864cb878", "{caps}", "--dry-run"],
+      "env": { "KP_PILOT_WORK": "/var/tmp/konductor-kp-pilot-t18", "KP_BASELINE_OUT": "{WS}/reports/kp-pilot/unit-baselines-v4/context-k-orchestrator-shared/baseline-v4.draft.json" },
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 15, "unit": "credits" }], "approved": "owner 12-08",
+      "done": { "file": "{WS}/reports/kp-pilot/unit-baselines-v4/context-k-orchestrator-shared/baseline-v4.draft.json" }
+    },
+    {
+      "id": "35", "title": "B-046 guardrail pilot stage 1 (18 trials)", "checkout": "owner-1208", "script": "bench/ops/workspace/run-guardrail-pilot.js",
+      "args": ["--stage", "1", "{caps}"], "planArgs": ["--stage", "1", "{caps}", "--dry-run"], "caps": [{ "via": "arg", "flag": "--cap", "value": 270, "unit": "credits" }], "approved": "owner 12-08",
+      "needsFile": [{ "path": "{WS}/reports/guardrail-pilot/conveyor/release.sha256", "why": "the conveyor release is signed" }, { "path": "{WS}/reports/guardrail-pilot/arm/release.sha256", "why": "the arm release is signed" }]
+    },
+    {
+      "id": "36", "title": "B-046 guardrail pilot stage 2 (the three twins)", "checkout": "owner-1208", "script": "bench/ops/workspace/run-guardrail-pilot.js",
+      "args": ["--stage", "2", "{caps}"], "planArgs": ["--stage", "2", "{caps}", "--dry-run"], "caps": [{ "via": "arg", "flag": "--cap", "value": 270, "unit": "credits" }], "approved": "owner 12-08", "needs": ["35"],
+      "needsFile": [{ "path": "{WS}/reports/guardrail-pilot/stage1.read", "why": "you read stage 1 and touch reports/guardrail-pilot/stage1.read" }]
+    },
+    {
+      "id": "37", "title": "D-296 luna recheck of 3 split-part tasks", "checkout": "owner-1208", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-296", "--go", "{caps}"], "planArgs": ["D-296", "--plan"], "env": { "PIN_REPO": "{CO}" }, "caps": [{ "via": "arg", "flag": "--cap", "value": 45, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "38", "title": "D-427 qwen recheck of 2 t6 v7 tasks", "checkout": "owner-1208", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-427", "--go", "{caps}"], "planArgs": ["D-427", "--plan"], "env": { "PIN_REPO": "{CO}" }, "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "39", "title": "D-256 7-call recheck of the STANDARD key-only fixes", "checkout": "owner-d256-cap175", "script": "bench/ops/workspace/debt-paid/run.sh",
+      "args": ["D-256", "--go", "{caps}"], "planArgs": ["D-256", "--plan", "{caps}"], "env": { "PIN_REPO": "{WS}/worktrees/d256-recheck" }, "caps": [{ "via": "arg", "flag": "--cap", "value": 175, "unit": "credits" }], "approved": "owner 12-08 (raised, reserve and settle)"
+    },
+    {
+      "id": "40", "title": "D-255 T13 author prompt test (18 calls)", "checkout": "owner-1208", "script": "bench/ops/workspace/run-t13-author-test.js",
+      "args": ["{caps}"], "planArgs": ["--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 270, "unit": "credits" }], "approved": "owner 12-08 (raised to 270)"
+    },
+    {
+      "id": "41", "title": "D-376 t12 cell, 6 runs of the text trim", "checkout": "owner-1208",
+      "caps": [{ "via": "fixed", "value": 90, "unit": "credits" }], "approved": "owner 12-08", "blocked": "not startable: it needs the trim PR, which defines the cell; no start line yet"
+    },
+    {
+      "id": "43", "title": "D-420 stage 4 trim run on context:k-orchestrator-shared", "checkout": "owner-1208", "script": "bench/cap/pilot/run-pilot.sh",
+      "args": ["--kind", "context", "--unit", "k-orchestrator-shared", "--trim", "{caps}"], "planArgs": ["--kind", "context", "--unit", "k-orchestrator-shared", "--trim", "{caps}", "--dry-run"],
+      "env": { "KP_UNIT_TREE": "/var/tmp/konductor-t18-tree-5864cb878" }, "caps": [{ "via": "arg", "flag": "--cap", "value": 7200, "unit": "credits" }], "approved": "owner 12-08 (raised to 7,200)", "needs": ["33"],
+      "blocked": "not startable until the v4 baseline is signed and frozen on the 5864cb878 tree; then set KP_BASELINES to its folder in this row and remove this note"
+    },
+    {
+      "id": "44", "title": "D-251 arm counted set, step 3 (42 calls)", "checkout": "owner-1208", "script": "bench/physical/review/author-arm.js",
+      "args": ["--draft", "{WS}/plant-release-arm-draft", "--set", "{WS}/plant-counted-set-arm", "--writer", "qwen3-coder-next", "--reviewer", "glm-5", "{caps}"],
+      "planArgs": ["--draft", "{WS}/plant-release-arm-draft", "--set", "{WS}/plant-counted-set-arm", "--writer", "qwen3-coder-next", "--reviewer", "glm-5", "{caps}", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 630, "unit": "credits" }], "approved": "owner 12-08"
+    },
+    {
+      "id": "50", "title": "skills-line test", "caps": [{ "via": "fixed", "value": 500 }], "approved": "owner 12-09 (message to mate)",
+      "blocked": "pending build: chat-394 builds the plan; script and env are not set yet"
+    }
+  ]
+}

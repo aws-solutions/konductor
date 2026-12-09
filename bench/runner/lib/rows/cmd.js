@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+
+// `bench rows` (what is ready, waiting, running or done, and the next row) and `bench run-row ID [--plan] [--again] [--parallel N]`
+// (the free plan check, or the start). A start refuses while the row's cap is not approved, a row it needs has not finished, the row
+// or any other paid row is running, or it is done already. Rows come from ops/rows.json; see lib/rows/registry.js.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { loadRows, rowsFilePath, checkoutDir } = require('./registry.js');
+const { listProcs, rowStates, writeRecord, procStart } = require('./state.js');
+const { buildCommands } = require('./command.js');
+
+/** The cap column: each cap as "value unit", joined with " + ", or "-" for a row with none. */
+function capText(row) {
+  const caps = (row.caps || []).map((c) => `${c.value}${c.unit ? ` ${c.unit}` : ''}`);
+  return caps.length ? caps.join(' + ') : '-';
+}
+
+/** One line a row, then the next row to run (the first ready one in sheet order). */
+function renderRows(rows, states) {
+  const pad = (s, n) => String(s).padEnd(n);
+  const lines = rows.map((r) => {
+    const st = states.get(r.id);
+    return `${pad(r.id, 5)} ${pad(st.state, 8)} ${pad(capText(r), 22)} ${r.title}${st.why ? ` (${st.why})` : ''}`;
+  });
+  const next = rows.find((r) => states.get(r.id).state === 'ready');
+  const busy = rows.find((r) => r.paid !== false && states.get(r.id).state === 'running');
+  if (!next) lines.push('next: nothing is ready');
+  else lines.push(`next: bench run-row ${next.id}${busy && next.paid !== false ? ` (row ${busy.id} is running, so it waits)` : ''}`);
+  return lines.join('\n');
+}
+
+function context(deps) {
+  const ws = deps.ws !== undefined ? deps.ws : process.env.KONDUCTOR_WS;
+  if (!ws) throw new Error('set KONDUCTOR_WS to the workspace folder (the owner scripts/ launchers do)');
+  const rows = loadRows(deps.rowsFile || rowsFilePath());
+  const needles = [...new Set(rows.filter((r) => r.script).map((r) => path.basename(r.script)))];
+  const procs = deps.procs ? deps.procs() : listProcs(needles);
+  return { ws, rows, procs, states: rowStates(rows, { ws, procs, lockHolder: deps.lockHolder, procStart: deps.procStart }) };
+}
+
+/** Why a start of `row` would refuse now, as a list of plain sentences (empty when it would start). */
+function refusals(row, { ws, rows, states }, opts) {
+  const st = states.get(row.id);
+  const out = [];
+  if (st.state === 'running') out.push(`row ${row.id} is already running (pid ${st.pid})`);
+  if (st.state === 'done' && !opts.again) out.push(`row ${row.id} is already done; run it again with --again`);
+  if (st.state === 'locked' || st.state === 'waiting') out.push(st.why);
+  const other = rows.find((r) => r.id !== row.id && r.paid !== false && states.get(r.id).state === 'running');
+  if (other && row.paid !== false) out.push(`row ${other.id} is running (pid ${states.get(other.id).pid}): one paid row at a time`);
+  if (row.script) {
+    if (!fs.existsSync(checkoutDir(row, ws))) out.push(`checkout ${checkoutDir(row, ws)} is missing`);
+    else if (!fs.existsSync(path.join(checkoutDir(row, ws), row.script))) out.push(`${row.script} is not in checkout ${checkoutDir(row, ws)}`);
+  }
+  return out;
+}
+
+const shown = (c) => `${Object.entries(c.env).filter(([k]) => !k.startsWith('KONDUCTOR_')).map(([k, v]) => `${k}=${v}`).join(' ')} ${c.cmd === 'bash' ? 'bash' : 'node'} ${c.args.join(' ')}`.trim();
+
+/** Runs each invocation in turn (inherited stdio), stopping at the first failure; returns that exit code, or 0. */
+function runAll(cmds, ws, deps) {
+  const spawn = deps.spawn || spawnSync;
+  for (const c of cmds) {
+    deps.out(`> ${shown(c)}`);
+    const r = spawn(c.cmd, c.args, { env: { ...process.env, ...c.env }, stdio: 'inherit', cwd: ws });
+    if (r.status !== 0) return r.status === null || r.status === undefined ? 1 : r.status;
+  }
+  return 0;
+}
+
+function startRow(row, c, cmds, deps) {
+  const rec = { started: new Date().toISOString(), pid: process.pid, pidStart: procStart(process.pid) };
+  writeRecord(c.ws, row.id, rec);
+  const exit = runAll(cmds, c.ws, deps);
+  writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit });
+  return exit;
+}
+
+/** `bench rows [--json]`: prints the table (or the same rows as JSON); returns the exit code. */
+function cmdRows(opts, deps = {}) {
+  const out = deps.out || console.log;
+  try {
+    const c = context(deps);
+    if (opts.json) out(JSON.stringify(c.rows.map((r) => ({ id: r.id, title: r.title, caps: capText(r), ...c.states.get(r.id) })), null, 2));
+    else out(renderRows(c.rows, c.states));
+    return 0;
+  } catch (e) {
+    (deps.err || console.error)(`rows: ${e.message}`);
+    return 1;
+  }
+}
+
+/** `bench run-row ID`: the plan check (--plan) or the start; returns the exit code (the script's, or 1 on a refusal). */
+function cmdRunRow(opts, deps = {}) {
+  const out = deps.out || console.log;
+  const err = deps.err || console.error;
+  const refuse = (lines) => { lines.forEach((l) => err(`run-row: ${l}`)); err('nothing was started'); return 1; };
+  try {
+    const c = context({ ...deps, out });
+    const row = c.rows.find((r) => r.id === String(opts._[0]));
+    if (!row) return refuse([`no row ${opts._[0]}; \`bench rows\` lists them`]);
+    if (opts.parallel !== undefined && !(row.overrides || {}).parallel) return refuse([`row ${row.id} has no --parallel override`]);
+    const cmds = row.blocked ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
+    const why = refusals(row, c, opts);
+    if (opts.plan) {
+      if (!cmds.length) return refuse(why);
+      const exit = runAll(cmds, c.ws, { ...deps, out });
+      out(why.length ? `a start would refuse: ${why.join('; ')}` : 'a start would pass every check');
+      return exit;
+    }
+    if (why.length) return refuse(why);
+    out(`row ${row.id}: ${row.title}`);
+    return startRow(row, c, cmds, { ...deps, out });
+  } catch (e) {
+    return refuse([e.message]);
+  }
+}
+
+module.exports = { cmdRows, cmdRunRow, renderRows };
