@@ -486,3 +486,40 @@ describe('params writer refusal boundary', () => {
     ).toEqual({ ok: false, reason: LAYOUT_REASON });
   });
 });
+
+describe('quoted keys with long runs of escapes', () => {
+  const RUN = '\\!'.repeat(50_000);
+  const LIMIT_MS = 500;
+
+  function timed(text: string) {
+    const start = performance.now();
+    const reason = paramsInPlaceBlocker(text, true);
+    return { reason, elapsed: performance.now() - start };
+  }
+
+  it('reads an unterminated quoted top-level key without backtracking', () => {
+    const { elapsed } = timed(`"${RUN}\nstages:\n  - name: draft\n`);
+
+    expect(elapsed).toBeLessThan(LIMIT_MS);
+  });
+
+  it('reads an unterminated quoted parameter key without backtracking', () => {
+    const { elapsed } = timed(
+      `params:\n  goal:\n    type: string\n  "${RUN}\nstages:\n  - name: draft\n`,
+    );
+
+    expect(elapsed).toBeLessThan(LIMIT_MS);
+  });
+
+  it('still reports a quoted parameter key that holds escapes', () => {
+    expect(
+      timed('params:\n  "go\\"al": {}\nstages:\n  - name: draft\n').reason,
+    ).toBe(QUOTED_REASON);
+  });
+
+  it('still reports a quoted top-level params key written with escapes', () => {
+    expect(
+      timed('"par\\u0061ms":\n  goal: {}\nstages:\n  - name: draft\n').reason,
+    ).toBe(QUOTED_REASON);
+  });
+});

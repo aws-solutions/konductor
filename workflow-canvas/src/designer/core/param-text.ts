@@ -76,13 +76,13 @@ const STAGES_KEY = /^(?:stages|"stages"|'stages'):[ \t]*(?:#.*)?$/;
 const TOP_LEVEL = /^(?:[^\s#-]|---|\.\.\.)/;
 const PARAM_HEADER = /^([ \t]+)([a-z][a-z0-9_]{0,63})[ \t]*:[ \t]*(.*)$/;
 const FIELD = /^([ \t]+)(type|description|default|required)[ \t]*:[ \t]*(.*)$/;
-const QUOTED_KEY = /^([ \t]+)(?:(?:"(?:\\.|[^"])*")|'[^']*')[ \t]*:/;
+const QUOTED_KEY = /^([ \t]+)(?:(?:"(?:\\.|[^"\\])*")|'[^']*')[ \t]*:/;
 const FILLER = /^[ \t]*(?:#.*)?$/;
 const METADATA = /^[ \t]*[&*!]/;
 
 function quotedTopLevelParams(text: string): boolean {
   if (/^'params'[ \t]*:/.test(text)) return true;
-  const match = /^"((?:\\.|[^"])*)"[ \t]*:/.exec(text);
+  const match = /^"((?:\\.|[^"\\])*)"[ \t]*:/.exec(text);
   if (!match) return false;
   const decoded = match[1]!
     .replace(/\\x([0-9a-f]{2})/gi, (_, hex: string) =>

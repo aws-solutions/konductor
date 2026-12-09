@@ -177,7 +177,7 @@ describe('WorkflowCanvas stage diagnostics', () => {
     expect(screen.getByText(problem)).toBeDefined();
     expect(
       screen.getByRole('group', {
-        name: new RegExp(problem.replace(/[{}]/g, '\\$&')),
+        name: new RegExp(problem.replace(/[\\{}]/g, '\\$&')),
       }),
     ).toBeDefined();
     const action = screen.getByRole('button', {
