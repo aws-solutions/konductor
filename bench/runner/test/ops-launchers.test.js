@@ -109,6 +109,18 @@ test('a folded script keeps its launcher: the host script runs with the mode fir
   assert.equal(named.status, 0, named.stdout);
 });
 
+// An old checkout still has the folded script: the launcher runs it, with no mode argument.
+test('a folded launcher runs the old script when the checkout still has it', (t) => {
+  const { ws, stub } = setUp(t);
+  assert.equal(make(ws, stub).status, 0);
+  const old = path.join(stub, 'bench', 'ops', 'workspace', 'sign-agent-baselines.sh');
+  fs.writeFileSync(old, 'echo "ran old ws=$KONDUCTOR_WS args=$*"\n');
+  const env = { ...process.env, KONDUCTOR_OPS: stub };
+  delete env.KONDUCTOR_WS;
+  const s = spawnSync('bash', [path.join(ws, 'scripts', 'sign-agent-baselines.sh'), '--by', 'Ana', 'k-a'], { env, encoding: 'utf8' });
+  assert.equal(s.stdout.trim(), `ran old ws=${ws} args=--by Ana k-a`);
+});
+
 /**
  * The file names the README's table rows start with: the first word of a first cell in backticks, so
  * "| `run-x.sh` |" and "| `run-x.sh lite\|full [--plan]` |" both name run-x.sh.

@@ -9,7 +9,7 @@
 # a .js launcher runs it with node; any other file (JSON, prompt, queue) becomes a symlink to the versioned copy.
 # The versioned scripts read the workspace from KONDUCTOR_WS, so no committed file names a host path.
 # Launchers run the copy in KONDUCTOR_OPS (default <ws>/worktrees/ops, a checkout of feat/bench-pilot-nk).
-# A script folded into another one (FOLDED below, DEBT D-352) keeps its launcher name: it execs the host script with the mode first.
+# A script folded into another one (FOLDED below, DEBT D-352) keeps its launcher name: it execs the host script with the mode first, or the old script itself when the checkout in KONDUCTOR_OPS still has it.
 # Usage: bench/ops/make-launchers.sh <workspace> [--replace|--check] [REL...]
 #   REL...      write only these launchers (paths under bench/ops, e.g. workspace/run-owner-queue.sh); default all.
 #   --replace   overwrite a file that is not yet a launcher (back it up first); without it such a file is refused.
@@ -76,7 +76,11 @@ write_one() {   # write_one REL
   case "$name" in
     *.sh)
       read -r host mode <<< "$(folded_of "$rel")"
-      if [ -n "$host" ]; then body="exec bash \"$OPS_EXPR/bench/ops/$host\" $mode \"\$@\""; rel=$host
+      if [ -n "$host" ]; then
+        # an older checkout still has the script that was folded: run it as before, else the host with the mode first
+        body="old=\"$OPS_EXPR/bench/ops/$rel\"
+if [ -f \"\$old\" ]; then exec bash \"\$old\" \"\$@\"; fi
+exec bash \"$OPS_EXPR/bench/ops/$host\" $mode \"\$@\""; rel=$host
       elif [[ $SOURCED == *" $name "* ]]; then body=". \"$OPS_EXPR/bench/ops/$rel\""
       else body="exec bash \"$OPS_EXPR/bench/ops/$rel\" \"\$@\""; fi
       rm -f "$dest"
