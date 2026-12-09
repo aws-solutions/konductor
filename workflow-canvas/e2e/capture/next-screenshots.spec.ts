@@ -540,7 +540,8 @@ test('capture that in the dark mode', async ({ canvas }) => {
 // view gives its goal from the list of past runs. A server cuts a goal longer
 // than MAX_GOAL_CHARS to that length, so this one is cut there, and the note
 // says so. The clock is fixed, as for the running capture, so the elapsed
-// time is the same on every capture.
+// time is the same on every capture. Its event has no `at`, so the stage
+// time is the one the page watched since the reload.
 const CUT_GOAL =
   'Write the release note for version 2.1 and list every change to the Run view, the Library and the command line, with a link to the pull request. '
     .repeat(15)
@@ -588,6 +589,45 @@ test('capture the Run view of a run it did not start, in the dark mode', async (
   await joinedWithCutGoal(canvas);
 
   await saveFullPageScreenshot(canvas.page, 'next-run-joined-goal-dark');
+});
+
+// The same run taken up after a reload, with the `at` a server sends on each
+// stage event, so the stage is timed from its own start and not from the
+// reload.
+async function joinedWithStageTimes(canvas: WorkflowCanvasPage) {
+  await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft', '2026-10-24T04:12:05Z')],
+    [runRow('running')],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Running draft.');
+  await canvas.page.reload();
+  await canvas.title.waitFor();
+  await canvas.selectTab('Run');
+  await expect(canvas.stageTile('Time')).toContainText('0:06');
+  await expect(canvas.runStatus).toContainText('Elapsed 0:06');
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture a run it did not start, timed from its events', async ({
+  canvas,
+}) => {
+  await joinedWithStageTimes(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-joined-timed');
+});
+
+test('capture a run it did not start, timed from its events, in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await joinedWithStageTimes(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-joined-timed-dark');
 });
 
 // With the dialog open, an arm64 host draws the dimmed page behind it one

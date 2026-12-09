@@ -3,10 +3,13 @@ import type { WorkflowChecks } from '../../api/types';
 import type { FollowedRun } from './run-follow';
 
 /**
- * Whether the server has run a check yet, as a run reports it: `verified`
- * when it has, `deferred` when it has not. A state a later version adds is
- * kept as it came and counted as not verified, so a check this page cannot
- * judge never reads as proof.
+ * Whether a check has passed, as a run reports it: `verified` when the server
+ * ran it and it passed, `deferred` when it has not passed. A deferred check
+ * may not have run yet, or may have run and not passed, and then the stage
+ * whose `done_when` names it is blocked with `CHECK_FAILED`, or `TIMEOUT` for
+ * a check that ran out of time. A state a later
+ * version adds is kept as it came and counted as not verified, so a check
+ * this page cannot judge never reads as proof.
  */
 export type CheckState = 'verified' | 'deferred' | (string & {});
 
@@ -29,13 +32,13 @@ export const DEFERRED = 'deferred';
 export interface CheckRow {
   readonly id: string;
   readonly state: CheckState;
-  /** Whether the server has run it. */
+  /** Whether the server ran it and it passed. */
   readonly verified: boolean;
   /** The stages whose `done_when` names it, in run order. */
   readonly stages: readonly string[];
 }
 
-/** Whether the state says the server has run the check. */
+/** Whether the state says the check ran and passed. */
 export function isVerified(state: CheckState): boolean {
   return state === 'verified';
 }

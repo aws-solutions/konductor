@@ -25,6 +25,24 @@ describe('applyRunState', () => {
     ]);
   });
 
+  it('keeps the start its events gave a stage when the state moves it on', () => {
+    const at = '2026-10-24T04:12:05Z';
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'running', at },
+    ]);
+    const run = applyRunState(
+      followed,
+      stateOf({
+        stages: { draft: { status: 'passed' }, review: { status: 'running' } },
+      }),
+    );
+
+    expect(run.stages[0]).toMatchObject({
+      status: 'passed',
+      startedAt: Date.parse(at),
+    });
+  });
+
   it('counts every stage the run names as reported', () => {
     const run = applyRunState(startFollowing(ORDER), stateOf());
 

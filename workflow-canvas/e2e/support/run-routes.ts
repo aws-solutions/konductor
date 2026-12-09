@@ -17,20 +17,30 @@ export async function refuseRunsWith(
 /** One event of a run, as `GET /api/runs/{id}/events` sends it. */
 export type RunEventBody = Record<string, unknown> & { seq: number };
 
-/** The `stage_state` event of a stage that passed. */
-export const passed = (seq: number, stage: string): RunEventBody => ({
+/** The `stage_state` event of a stage that passed, at `at` when given. */
+export const passed = (
+  seq: number,
+  stage: string,
+  at?: string,
+): RunEventBody => ({
   seq,
   type: 'stage_state',
   stage,
   status: 'passed',
+  ...(at === undefined ? {} : { at }),
 });
 
-/** The `stage_state` event of a stage that is at work. */
-export const running = (seq: number, stage: string): RunEventBody => ({
+/** The `stage_state` event of a stage that is at work, at `at` when given. */
+export const running = (
+  seq: number,
+  stage: string,
+  at?: string,
+): RunEventBody => ({
   seq,
   type: 'stage_state',
   stage,
   status: 'running',
+  ...(at === undefined ? {} : { at }),
 });
 
 /** One `console` event: line `n` of the standard output of a stage. */

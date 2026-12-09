@@ -345,7 +345,7 @@ describe('RunsView, a run that is opened', () => {
 
 describe('RunsView, the stage time of a run that is opened', () => {
   const TIME_FROM_WATCHING =
-    'The API gives a stage no start time, so the time above is counted from when this page began watching the run, not from when the stage began.';
+    'The server sent no start time for this stage, so the time above is counted from when this page began watching the run, not from when the stage began.';
 
   const timeTile = () =>
     [
@@ -374,7 +374,7 @@ describe('RunsView, the stage time of a run that is opened', () => {
     drawn({
       live: liveRunOf({
         joined: true,
-        stageSpans: { review: { startedAt: 2_000 } },
+        stageSpans: { review: { startedAt: 2_000, watched: true } },
         nowMs: 9_000,
       }),
     });
@@ -385,9 +385,59 @@ describe('RunsView, the stage time of a run that is opened', () => {
     expect(screen.getByText(TIME_FROM_WATCHING)).toBeTruthy();
   });
 
-  // This place watches no run but the live one, so a past run has no time of
-  // its own and nothing to say about where one came from.
-  it('leaves a past run with no time and no note about one', async () => {
+  it('times a past run from the at of its events', async () => {
+    const { events } = drawn();
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer(
+          [
+            running(1, 'draft', '2026-10-24T04:12:05Z'),
+            passed(2, 'draft', '2026-10-24T04:12:12Z'),
+            finished(3, 'passed'),
+          ],
+          { done: true },
+        ),
+      );
+    });
+    await settle();
+
+    expect(timeTile()).toBe('Time0:07');
+  });
+
+  it('times a stage of another run still going up to now', async () => {
+    const { events } = drawn({ now: () => Date.parse('2026-10-24T04:30:20Z') });
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer([running(1, 'draft', '2026-10-24T04:30:11Z')]),
+      );
+    });
+    await settle();
+
+    expect(timeTile()).toBe('Time0:09');
+  });
+
+  it('says a time it watched counts from when it opened the run', async () => {
+    const { events } = drawn();
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer(eventsAnswer([running(1, 'draft')]));
+    });
+    await settle();
+
+    expect(screen.getByText(TIME_FROM_WATCHING)).toBeTruthy();
+  });
+
+  // Events with no at give a past run no time, and nothing to say about where
+  // one came from.
+  it('leaves a past run with no time when its events carry none', async () => {
     const { events } = drawn();
 
     openRun(PASSED_ID);

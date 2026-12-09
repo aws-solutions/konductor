@@ -103,10 +103,9 @@ export function joinedGoalSentence(
 }
 
 /**
- * Whether the page took up a run the server already had, so every stage time
- * it shows is counted from the moment it joined and not from the stage's own
- * start. A run this page started is timed from its start, and a run it never
- * followed has no time at all.
+ * Whether the page took up a run the server already had, so a stage time it
+ * watched, rather than read from the run's events, is counted from the moment
+ * it joined and not from the stage's own start.
  */
 export function runWasJoined(start: RunStart): boolean {
   return start.kind === 'going' && start.joined;

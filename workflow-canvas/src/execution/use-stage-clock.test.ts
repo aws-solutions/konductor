@@ -40,7 +40,19 @@ describe('useStageClock', () => {
       }),
     );
 
-    expect(result.current).toEqual({ a: { startedAt: 500 } });
+    expect(result.current).toEqual({ a: { startedAt: 500, watched: true } });
+  });
+
+  it('takes the start of a stage from its events, not from the clock', () => {
+    const { result } = renderHook(() =>
+      useStageClock({
+        runId: 'r1',
+        run: runOf({ ...stage('a', 'running'), startedAt: 42 }),
+        now: () => 500,
+      }),
+    );
+
+    expect(result.current).toEqual({ a: { startedAt: 42 } });
   });
 
   it('keeps the start it read, however far the clock has moved since', () => {
@@ -52,7 +64,7 @@ describe('useStageClock', () => {
     clock.set(700);
     rerender();
 
-    expect(result.current).toEqual({ a: { startedAt: 100 } });
+    expect(result.current).toEqual({ a: { startedAt: 100, watched: true } });
   });
 
   it('grows the spans as the run moves on', () => {
@@ -67,8 +79,8 @@ describe('useStageClock', () => {
     rerender({ run: runOf(stage('a', 'passed'), stage('b', 'running')) });
 
     expect(result.current).toEqual({
-      a: { startedAt: 100, endedAt: 400 },
-      b: { startedAt: 400 },
+      a: { startedAt: 100, endedAt: 400, watched: true },
+      b: { startedAt: 400, watched: true },
     });
   });
 
@@ -83,6 +95,6 @@ describe('useStageClock', () => {
     clock.set(900);
     rerender({ runId: 'r2' });
 
-    expect(result.current).toEqual({ a: { startedAt: 900 } });
+    expect(result.current).toEqual({ a: { startedAt: 900, watched: true } });
   });
 });

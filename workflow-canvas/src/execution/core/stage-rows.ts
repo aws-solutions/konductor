@@ -20,7 +20,7 @@ export interface StageRow {
   readonly word: string;
   /** The latest line of its output, or where it is when it has printed none. */
   readonly latest: string;
-  /** How long the page watched it work; absent for a stage it never saw start. */
+  /** How long it has been at work; absent for a stage with no span. */
   readonly elapsed?: string;
   /**
    * The state the row is coloured by. `none` is a recipe with no run behind
@@ -49,8 +49,8 @@ const NO_OUTPUT_REPORTED = 'No output reported';
  * the list for, so it is the first thing in it.
  *
  * Everything in a row comes from what the contract already gives: the stage
- * states and the `console` lines of the run's events, and the page's own watch
- * of how long each stage worked (`stage-clock.ts`). Nothing here is fetched.
+ * states, their times and the `console` lines of the run's events, timed by
+ * `stage-clock.ts`. Nothing here is fetched.
  */
 export function stageRows(
   stages: readonly RowStage[],

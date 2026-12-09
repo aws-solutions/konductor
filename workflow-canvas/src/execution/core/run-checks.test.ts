@@ -122,7 +122,7 @@ describe('checkStateWord', () => {
 });
 
 describe('isVerified', () => {
-  it('is true only for the state that says the check was run', () => {
+  it('is true only for the state that says the check ran and passed', () => {
     expect(isVerified('verified')).toBe(true);
     expect(isVerified('deferred')).toBe(false);
     expect(isVerified('reported')).toBe(false);

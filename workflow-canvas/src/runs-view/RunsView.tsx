@@ -28,8 +28,9 @@ import {
   waitingForRunEvents,
   type ReadRunHarness,
 } from '../execution/core/runs-place';
-import { NO_STAGE_SPANS, type StageSpans } from '../execution/core/stage-clock';
+import type { StageSpans } from '../execution/core/stage-clock';
 import type { ReasonSentence } from '../execution/core/stage-detail';
+import { useStageClock } from '../execution/use-stage-clock';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { FollowStatus } from '../run-client/use-follow-run';
 import { useFollowRun } from '../run-client/use-follow-run';
@@ -63,7 +64,7 @@ export interface LiveRun {
   readonly status: FollowStatus;
   /** Whether the page joined that run instead of starting it. */
   readonly joined: boolean;
-  /** What the page watched of each stage of that run, from `useStageClock`. */
+  /** The span of each stage of that run, from `useStageClock`. */
   readonly stageSpans: StageSpans;
   /** The time its elapsed figures are read against, in milliseconds. */
   readonly nowMs: number;
@@ -324,6 +325,11 @@ export function RunsView({
   const drawn = isLive ? live.source : { view: workflow, text };
   const ended = isLive ? live.ended : follow.status.kind === 'finished';
   const over = ended || run?.outcome !== undefined;
+  const pastSpans = useStageClock({
+    runId: isLive ? undefined : opened,
+    run: isLive ? undefined : run,
+    now,
+  });
   const row = rowOf(runs, opened);
   // The list already has this run as over and its events have not come yet,
   // so nothing here can say how far it got or how long it took.
@@ -403,12 +409,11 @@ export function RunsView({
           ended={ended}
           reasonSentence={reasonSentence}
           outputReason={outputReason}
-          // Only the live run is watched from here, so only that one has
-          // stage times. Any other run shows Time: Not watched, with nothing
-          // said about where a time came from.
-          runJoined={isLive && live.joined}
-          spans={isLive ? live.stageSpans : NO_STAGE_SPANS}
-          nowMs={isLive ? live.nowMs : 0}
+          // Any run but the live one is read here from when this place
+          // opened it, so a time it watched is counted from then.
+          runJoined={isLive ? live.joined : true}
+          spans={isLive ? live.stageSpans : pastSpans}
+          nowMs={isLive ? live.nowMs : clockNow}
         />
       </OpenedRun>
     );

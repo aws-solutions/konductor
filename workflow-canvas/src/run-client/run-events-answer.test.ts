@@ -72,7 +72,13 @@ describe('parseRunEventsAnswer', () => {
 
     expect(answer).toEqual({
       events: [
-        { seq: 1, type: 'stage_state', stage: 'a', status: 'running' },
+        {
+          seq: 1,
+          type: 'stage_state',
+          stage: 'a',
+          status: 'running',
+          at: '2026-10-24T04:12:05Z',
+        },
         { seq: 2, type: 'console', stage: 'a', n: 1, text: 'hi' },
         {
           seq: 3,
@@ -80,6 +86,7 @@ describe('parseRunEventsAnswer', () => {
           stage: 'a',
           status: 'blocked',
           reason: 'TIMEOUT',
+          at: '2026-10-24T04:12:05Z',
         },
         {
           seq: 4,
@@ -92,6 +99,15 @@ describe('parseRunEventsAnswer', () => {
       next: 4,
       finished: true,
     });
+  });
+
+  it.each([
+    ['no at', without(STAGE, 'at')],
+    ['an at that is not a time', { ...STAGE, at: 'soon' }],
+  ])('reads a stage event with %s, without a time', (_, event) => {
+    expect(parseRunEventsAnswer(one(event))?.events).toEqual([
+      { seq: 1, type: 'stage_state', stage: 'a', status: 'running' },
+    ]);
   });
 
   it('keeps an event of a later type as its seq and type only', () => {
