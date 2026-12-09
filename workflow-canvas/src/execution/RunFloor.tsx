@@ -105,11 +105,12 @@ export function RunFloor({
   /** Why the states of those checks could not be read, if that happened. */
   checksFailure?: string | undefined;
   /**
-   * Whether the page joined the run rather than starting it, so its stage
-   * times are counted from the join.
+   * Whether the page came to the run after it started, by joining it or by
+   * opening it in the Runs place, so a stage time it watched is counted
+   * from then.
    */
   runJoined?: boolean;
-  /** What the page watched of each stage, from `useStageClock`. */
+  /** The span of each stage, from `useStageClock`. */
   spans?: StageSpans;
   /** The time the elapsed figures are read against, in milliseconds. */
   nowMs?: number;

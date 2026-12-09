@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FollowedRun, FollowedStage, RunOutcome } from './run-follow';
+import {
+  stageTimes,
+  type FollowedRun,
+  type FollowedStage,
+  type RunOutcome,
+} from './run-follow';
 
 /** The state of one stage of a run, as `GET /api/runs/{id}` reports it. */
 export interface RunStageState {
@@ -47,6 +52,7 @@ function stageWith(
     status: reported.status,
     console: stage.console,
     dropped: stage.dropped,
+    ...stageTimes(stage),
     ...(reported.reason === undefined ? {} : { reason: reported.reason }),
   };
 }

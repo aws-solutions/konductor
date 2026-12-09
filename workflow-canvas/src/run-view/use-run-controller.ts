@@ -150,14 +150,13 @@ export interface RunController {
   /** The id of the run being followed, so a view can key its state on it. */
   readonly runId: string | undefined;
   /**
-   * How long the page has watched each stage of the run be at work. The
-   * contract times the run and not its stages, so these are the page's own
-   * record of what it saw; `watchStages` says what it leaves out.
+   * When each stage of the run started and ended; `watchStages` says where
+   * each time comes from.
    */
   readonly stageSpans: StageSpans;
   /**
-   * Whether the page joined a run the server already had, so the stage times
-   * it holds start from the join. The Agent tab says so beside them.
+   * Whether the page joined a run the server already had, so a stage time it
+   * watched starts from the join. The Agent tab says so beside it.
    */
   readonly runJoined: boolean;
   /**

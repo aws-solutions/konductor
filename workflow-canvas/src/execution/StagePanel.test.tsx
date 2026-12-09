@@ -93,7 +93,7 @@ const HARNESS_IS_CURRENT =
   'The harness this run used could not be read, so the one above is the current setting.';
 
 const TIME_FROM_WATCHING =
-  'The API gives a stage no start time, so the time above is counted from when this page began watching the run, not from when the stage began.';
+  'The server sent no start time for this stage, so the time above is counted from when this page began watching the run, not from when the stage began.';
 
 const tab = (name: string) => screen.getByRole('tab', { name });
 const panel = (name: string) => screen.getByRole('tabpanel', { name });
@@ -187,11 +187,21 @@ describe('StagePanel', () => {
   });
 
   it('says the time is counted from the join for a run it joined', () => {
-    renderPanel({ runJoined: true });
+    renderPanel({
+      runJoined: true,
+      spans: { draft: { startedAt: 2_000, watched: true } },
+    });
     const shown = panel('Agent');
 
     expect(within(shown).getByText(TIME_FROM_WATCHING)).toBeTruthy();
     expect(within(shown).queryByText(HARNESS_IS_CURRENT)).toBeNull();
+  });
+
+  it('says nothing about where the time came from when the events gave it', () => {
+    renderPanel({ runJoined: true, spans: { draft: { startedAt: 2_000 } } });
+
+    expect(tiles()[1]).not.toBe('TimeNot watched');
+    expect(within(panel('Agent')).queryByText(TIME_FROM_WATCHING)).toBeNull();
   });
 
   // A stage of a joined run that ended before the join has no time, so the

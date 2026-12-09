@@ -15,6 +15,8 @@ export interface StageStateEvent {
   readonly status: 'running' | 'passed' | 'blocked';
   /** Set when `status` is `blocked`. */
   readonly reason?: string;
+  /** When the stage moved, as `2026-10-24T04:12:05Z`. */
+  readonly at?: string;
 }
 
 /** One line of the standard output of a stage, live only. */
@@ -71,6 +73,23 @@ export interface FollowedStage {
    * run-wide cap dropped it, or a line arrived after a gap in `n`.
    */
   readonly dropped: boolean;
+  /**
+   * When the stage started, in milliseconds since the epoch: the `at` of its
+   * `running` event.
+   */
+  readonly startedAt?: number;
+  /** When the stage passed or stopped the run: the `at` of that event. */
+  readonly endedAt?: number;
+}
+
+/** The times the events gave a stage, to carry over when it changes. */
+export function stageTimes(
+  stage: FollowedStage,
+): Pick<FollowedStage, 'startedAt' | 'endedAt'> {
+  return {
+    ...(stage.startedAt === undefined ? {} : { startedAt: stage.startedAt }),
+    ...(stage.endedAt === undefined ? {} : { endedAt: stage.endedAt }),
+  };
 }
 
 /** How the run ended. */
@@ -195,11 +214,20 @@ function withReported(run: FollowedRun, name: string): FollowedRun {
 
 function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
   if (isStageState(event)) {
+    const at = event.at === undefined ? undefined : timestampMs(event.at);
+    const time =
+      at === undefined
+        ? {}
+        : event.status === 'running'
+          ? { startedAt: at }
+          : { endedAt: at };
     return withStage(withReported(run, event.stage), event.stage, (stage) => ({
       name: stage.name,
       status: event.status,
       console: stage.console,
       dropped: stage.dropped,
+      ...stageTimes(stage),
+      ...time,
       ...(event.reason === undefined ? {} : { reason: event.reason }),
     }));
   }

@@ -42,8 +42,10 @@ function isTimestamp(value: unknown): value is string {
   return isText(value) && timestampMs(value) !== undefined;
 }
 
+// The contract requires `at`, but an event without a readable one still moves
+// the stage: only its time is lost, and the page then times what it watched.
 function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
-  const { stage, status, reason } = fields;
+  const { stage, status, reason, at } = fields;
   if (!isText(stage) || !STAGE_STATUSES.has(status)) return undefined;
   if (status === 'blocked' && !isText(reason)) return undefined;
   if (status !== 'blocked' && reason !== undefined) return undefined;
@@ -53,6 +55,7 @@ function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
     stage,
     status: status as 'running' | 'passed' | 'blocked',
     ...(isText(reason) ? { reason } : {}),
+    ...(isTimestamp(at) ? { at } : {}),
   };
 }
 

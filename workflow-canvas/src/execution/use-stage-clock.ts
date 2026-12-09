@@ -20,10 +20,8 @@ const NOTHING_WATCHED: Watched = {
 };
 
 /**
- * The span of every stage of `run` the page has watched, grown by one read
- * each time the run changes. The contract gives a stage no timestamp, so this
- * is the page's own record of what it saw: `watchStages` says what it holds
- * and what it leaves out.
+ * The span of every stage of `run`, grown by one read each time the run
+ * changes. `watchStages` says where each time comes from.
  *
  * Another run starts afresh, because runs of one workflow share stage names
  * and a span of one run says nothing about the next. The spans are read
