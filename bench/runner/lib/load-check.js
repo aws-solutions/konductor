@@ -44,9 +44,10 @@ function loadOrderOf(events, runtime) {
 /**
  * The result.json `loadCheck` block. `order` is loadOrderOf's answer, `extraction` the shared extractor's (its
  * skillsLoaded decides whether a skill or SOP call loaded), `task` the loaded task (its loadCheck, else its v3 targets),
- * `isSop(name)` the catalog's SOP test. Null for a vanilla arm or when nothing was captured.
+ * `isSop(name)` the catalog's SOP test, `reachable(unit)` whether the arm offers the unit (false drops a skill from the needed
+ * list, so a skill the agent was never given is not counted as a miss; default true). Null for a vanilla arm or when nothing was captured.
  */
-function loadCheckOf({ order, extraction, task, arm, isSop = () => false }) {
+function loadCheckOf({ order, extraction, task, arm, isSop = () => false, reachable = () => true }) {
   if (!order || !extraction || arm?.vanilla) return null;
   const okSkills = new Set((extraction.skillsLoaded ?? []).map((s) => unitKey(s.name)));
   const units = new Map();
@@ -60,7 +61,9 @@ function loadCheckOf({ order, extraction, task, arm, isSop = () => false }) {
   const before = (u) => order.firstWriteAt === null || u.firstAt < order.firstWriteAt;
   const t = task?.targets ?? {};
   const fromTask = Array.isArray(task?.loadCheck?.mustLoad);
-  const mustLoad = fairMustLoad(task?.id, (fromTask ? task.loadCheck.mustLoad : [...(t.targetSkills ?? []), t.targetSop].filter(Boolean)).map(unitKey));
+  // A unit the arm never offers (a skill outside its skill filter) cannot be needed; an SOP is not filtered by it.
+  const mustLoad = fairMustLoad(task?.id, (fromTask ? task.loadCheck.mustLoad : [...(t.targetSkills ?? []), t.targetSop].filter(Boolean)).map(unitKey))
+    .filter((unit) => isSop(unit) || reachable(unit));
   const mustNotLoad = (task?.loadCheck?.mustNotLoad ?? []).map(unitKey);
   const loaded = [...units.values()].map((u) => ({ ...u, beforeFirstWrite: before(u) }));
   const must = mustLoad.map((unit) => { const u = units.get(unit); return { unit, loaded: Boolean(u), beforeFirstWrite: u ? before(u) : false }; });

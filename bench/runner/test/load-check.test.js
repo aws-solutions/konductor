@@ -99,6 +99,26 @@ test('Kiro: a forced SOP read of the installed k-plan.sop.md is a loaded SOP k-p
   }
 });
 
+// A skill the arm's skill filter does not list is never offered to the agent, so the load check does not need it.
+// SOPs and agents are not skills: they stay needed whatever the filter says.
+test('a needed skill outside the arm\'s skill filter is dropped from mustLoad; SOPs and agents stay', () => {
+  const t = task({ loadCheck: { mustLoad: ['backend-review', 'frontend-review', 'k-plan', 'k-architect'] } });
+  const base = { order: loadOrderOf(kiroStream, 'kiro-cli'), extraction: extractSkills(kiroStream, 'kiro-cli'), task: t, arm: { vanilla: false } };
+  const isSop = (n) => n === 'k-plan';
+  const reachable = (u) => u !== 'frontend-review';
+  assert.deepEqual(loadCheckOf({ ...base, isSop, reachable }).mustLoad.map((m) => m.unit), ['backend-review', 'k-plan', 'k-architect']);
+  assert.deepEqual(loadCheckOf({ ...base, isSop }).mustLoad.map((m) => m.unit), ['backend-review', 'frontend-review', 'k-plan', 'k-architect'], 'no filter known: nothing dropped');
+});
+
+test('resultFields passes the startup skill filter to the load check', () => {
+  const startup = { runtime: 'kiro-cli', skillFilter: ['backend-review'] };
+  const catalog = { skills: ['backend-review', 'frontend-review'], sops: null, agents: ['k-architect'] };
+  const t = task({ loadCheck: { mustLoad: ['backend-review', 'frontend-review', 'k-architect'] } });
+  const run = (info) => resultFields({ extraction: extractSkills(kiroStream, 'kiro-cli'), info, task: t, arm: { vanilla: false }, order: loadOrderOf(kiroStream, 'kiro-cli') }).loadCheck.mustLoad.map((m) => m.unit);
+  assert.deepEqual(run({ startup, catalog }), ['backend-review', 'k-architect']);
+  assert.deepEqual(run({ startup, catalog: { ...catalog, skills: null } }), ['backend-review', 'frontend-review', 'k-architect'], 'no skill list: nothing dropped');
+});
+
 test('unitKey drops kind and sop- prefixes', () => {
   assert.deepEqual(['skill:Backend-Review', 'sop-k-plan', 'agent:k-tpm', 'k-plan'].map(unitKey), ['backend-review', 'k-plan', 'k-tpm', 'k-plan']);
 });

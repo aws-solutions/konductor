@@ -938,7 +938,7 @@
         "object",
         "null"
       ],
-      "description": "The load check (load-check.js): konductor units the run loaded with the stream index of their first load, and whether each unit the task needs (loadCheck.mustLoad, else its target skills and SOP) loaded before the first file write. Null for vanilla arms and runs saved before it existed.",
+      "description": "The load check (load-check.js): konductor units the run loaded with the stream index of their first load, and whether each unit the task needs (loadCheck.mustLoad, else its target skills and SOP) loaded before the first file write. A skill the arm's skill filter does not list is left out of the needed units (results saved before 2026-12-09 still list it). Null for vanilla arms and runs saved before it existed.",
       "required": [
         "source",
         "firstWriteAt",

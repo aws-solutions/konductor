@@ -34,6 +34,7 @@
 //   node ctxtest.js selection-cells              one "task skill" line per selection task
 //   node ctxtest.js recheck-gate STATE           a plan with needsRecheck: 'passed: ...' exit 0, 'wait: ...' exit 3, 'refused: ...' exit 1
 //                                                (STATE: the debt-paid results root); 'no recheck gate' exit 0 without one
+//   node ctxtest.js stop-args                    a plan with stopAtFirstLoad: the stop flags of every run, else "-"
 //   node ctxtest.js early-floor RUNS             a plan with earlyStopFloor: the --censored-floor of the next run (that floor or the
 //                                                largest finished run under RUNS, the larger), else "-"
 // RUNS is the test's runs folder (RUNS/TASK/ARM/rN); BASE is the frozen v5q folder (plan.json, runs/V5Q/TASK/ARM/rN).
@@ -301,6 +302,12 @@ function fitGatePerRun(m, g) {
   return r2(sum) <= g.total ? { fits: true, line: `fits: ${line} of ${g.total}` } : { fits: false, line: `refused: does not fit: ${line} over ${g.total}; nothing spent` };
 }
 
+/**
+ * The stop flags every run of a plan with `stopAtFirstLoad` gets (row 51: study tasks read only for which skill loads first),
+ * the ones a selection cell gets; "-" for any other plan.
+ */
+const stopArgs = (m = M()) => (m.stopAtFirstLoad ? '--stop-on first-load --max-tool-calls 4' : '-');
+
 function fitGate(m = M()) {
   const g = gateOf(m);
   if (!g) return { fits: true, line: 'no fit gate' };
@@ -316,7 +323,7 @@ function fitGate(m = M()) {
   const runs = cells(planNamed(g.priced)).length;
   const caps = g.capped.map((n) => planNamed(n).cap);
   const total = r2(runs * price + caps.reduce((a, b) => a + b, 0));
-  const sum = `${runs} #433 runs at ${price} (largest pilot run ${largest} x ${g.factor}) = ${r2(runs * price)} + caps ${caps.join(' + ')} = ${total}`;
+  const sum = `${runs} ${g.label ?? '#433'} runs at ${price} (largest pilot run ${largest} x ${g.factor}) = ${r2(runs * price)} + caps ${caps.join(' + ')} = ${total}`;
   return total <= g.total ? { fits: true, line: `fits: ${sum} of ${g.total}` } : { fits: false, line: `refused: does not fit: ${sum} over ${g.total}; nothing spent` };
 }
 
@@ -911,6 +918,7 @@ function main(argv) {
   else if (cmd === 'selection' && a.length === 1) console.log(selectionOf(a[0], m));
   else if (cmd === 'extra-tasks' && a.length === 1) console.log(extraTasksOf(a[0], m));
   else if (cmd === 'early-floor' && a.length === 1) console.log(earlyFloor(a[0], m) ?? '-');
+  else if (cmd === 'stop-args' && a.length === 0) console.log(stopArgs(m));
   else if (cmd === 'recheck-gate' && a.length === 1) { const g = recheckGate(a[0], m); console.log(g.line); return g.state === 'refused' ? 1 : g.state === 'wait' ? 3 : 0; }
   else if (cmd === 'selection-skills' && a.length === 0) for (const s of selectionSkills(m)) console.log(s);
   else if (cmd === 'selection-args' && a.length === 2) for (const x of selectionArgs(a[0], m, a[1])) console.log(x);
@@ -921,4 +929,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report, skillsLineOf, skillLoad };
+module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, stopArgs, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report, skillsLineOf, skillLoad };

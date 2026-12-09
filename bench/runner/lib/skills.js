@@ -557,7 +557,11 @@ function resultFields({ extraction, info, task, arm, extras = null, order = null
     sopNameSource: catalog.sopSource,
     // Which sessions' loads the stream shows (streams.skillsScope; opencode's parent session only).
     skillsScope: streamsOf({ runtime: extraction.runtime }).skillsScope ?? 'all-sessions',
-    loadCheck: safe(() => loadCheckOf({ order, extraction, task, arm, isSop: (n) => isSopName(n, catalog) })),
+    loadCheck: safe(() => loadCheckOf({
+      order, extraction, task, arm, isSop: (n) => isSopName(n, catalog),
+      // Only a unit the catalog lists as a skill is dropped; agents and unknown names stay needed.
+      reachable: (n) => !(catalog.skills && has(catalog.skills, n)) || reachable('skill', n, startup) !== false,
+    })),
     ...cc,
   };
 }

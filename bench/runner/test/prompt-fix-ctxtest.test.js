@@ -9,7 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf, skillsLineOf, skillLoad, fitGate } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf, skillsLineOf, skillLoad, fitGate, stopArgs } = require('../../ops/prompt-fixes/ctxtest.js');
 
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
 // cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
@@ -213,6 +213,42 @@ test('the skills-line plan (row 50): the 22 clean-study runs that needed trade-o
   assert.deepEqual([...new Set(m.readAgainst.map((e) => e.arm))].sort(), ['konductor-adaptive-v5q', 'vanilla']);
   assert.ok(forecast(m).withFactor <= m.cap && lastRunCap(m).cap <= m.cap, 'the forecast and the last run fit the cap');
   assert.ok(m.cells.every((c) => c.mean * 2 >= 1 && c.mean <= m.runLimit));
+});
+
+// Run-sheet row 51 (owner 12-09, cap 580): the 8 description fixes read on the clean study's own tasks, each run stopped at its
+// first skill load (at most 4 tool calls), priced at the largest measured #433 selection run x 1.2, under a fit gate of 580.
+test('the skill-desc-confirm plan (row 51): 25 study tasks, main against the 8 description fixes, 3 runs a cell, first-load stop, fits 580', () => {
+  const m = require('../../packs/konductor/suites/skill-desc-confirm.manifest.json');
+  assert.equal(m.live, true);
+  assert.equal(m.capAtStart, true);
+  assert.equal(m.cap, 580);
+  assert.equal(m.stopAtFirstLoad, true);
+  assert.deepEqual(m.arms.map((a) => a.name), ['sd-a', 'sd-b']);
+  assert.equal(m.arms[0].base, m.arms[1].base, 'both arms start from the same konductor commit');
+  assert.deepEqual(m.arms[1].overlay, ['decision-research', 'decision-writing', 'design-impact-review', 'kiro-requirements-generation', 'risk-management', 'system-design-patterns', 'test-coverage-analysis', 'trade-off-evaluator']);
+  assert.equal(new Set(m.cells.map((c) => c.task)).size, 25);
+  assert.equal(cells(m).length, 150);
+  assert.ok(m.cells.every((c) => !c.selection && c.runs === 3), 'the study tasks run with their own fixtures, not a selection set');
+  for (const t of new Set(m.cells.map((c) => c.task))) {
+    const f = path.join(__dirname, '../../packs/konductor/scenarios', t.split('-')[0], `${t}.json`);
+    assert.ok(fs.existsSync(f), `${t} is a pack task`);
+  }
+  assert.deepEqual(m.fitGate, { pilot: 'skillpr-433-retest', priced: 'skill-desc-confirm', capped: [], factor: 1.2, total: 580, label: 'first-load' });
+  assert.deepEqual(m.report.skillLine, m.arms[1].overlay, 'the readout counts the 8 skills on their own');
+  assert.ok(forecast(m).withFactor <= m.cap && lastRunCap(m).cap <= m.cap, 'the forecast and the last run fit the cap');
+  const sh = fs.readFileSync(path.join(__dirname, '../../ops/workspace/run-ctx-test.sh'), 'utf8');
+  assert.match(sh, /^ {2}skill-desc-confirm\) CAP_MAX=580 ;;/m);
+  assert.match(sh, /stopArgs|stop-args/, 'the runner passes the plan\'s stop flags');
+  const row = require('../../ops/rows.json').rows.find((r) => r.id === '51');
+  assert.deepEqual(row.caps, [{ via: 'arg', flag: '--cap', value: 580, unit: 'credits' }]);
+  assert.deepEqual(row.needs, ['50']);
+  assert.match(row.approved, /12-09/);
+  assert.match(row.blocked, /row 50/);
+});
+
+test('stopArgs: a plan with stopAtFirstLoad stops every run at its first skill load, at most 4 tool calls; others get "-"', () => {
+  assert.equal(stopArgs({ stopAtFirstLoad: true }), '--stop-on first-load --max-tool-calls 4');
+  assert.equal(stopArgs({}), '-');
 });
 
 test('extraTasksOf: the manifest\'s extra task folders as absolute paths under the checkout, or "-" when it names none', () => {
