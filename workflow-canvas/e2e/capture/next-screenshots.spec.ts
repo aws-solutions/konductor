@@ -113,6 +113,8 @@ test('capture the start screen in the dark mode', async ({ page }) => {
 // A real copy would move the root of the one stub session that every other
 // capture reads, so the copy is answered with the Library entry under its new
 // name.
+const COPY_NAME = 'review-from-library';
+
 async function startFromLibraryOnRun(canvas: WorkflowCanvasPage) {
   const page = canvas.page;
   await page.route('**/api/library/*/copy', async (route) => {
@@ -123,9 +125,14 @@ async function startFromLibraryOnRun(canvas: WorkflowCanvasPage) {
         .replace(/\/copy$/, ''),
       method: 'GET',
     });
-    const body = (await entry.json()) as Record<string, unknown>;
+    const body = (await entry.json()) as { view: Record<string, unknown> };
     await route.fulfill({
-      json: { ...body, name: 'review-this-change', read_only: false },
+      json: {
+        ...body,
+        name: COPY_NAME,
+        read_only: false,
+        view: { ...body.view, name: COPY_NAME },
+      },
     });
   });
   await page.getByRole('button', { name: 'Start from Library' }).click();
@@ -133,7 +140,7 @@ async function startFromLibraryOnRun(canvas: WorkflowCanvasPage) {
     .getByRole('button', { name: 'Start from Adversarial pull request review' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Start from this recipe' });
-  await dialog.getByLabel('Recipe name').fill('review-this-change');
+  await dialog.getByLabel('Recipe name').fill(COPY_NAME);
   await dialog.getByRole('button', { name: 'Create copy' }).click();
   await expect(page.getByText('Trust it before the first run')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Run' })).toHaveAttribute(
