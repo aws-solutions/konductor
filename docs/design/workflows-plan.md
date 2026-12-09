@@ -466,8 +466,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 ## Slice 11b: later SOP ports
 
 - **Why now:** the first port proved the format carries a procedure. The rest of the ports are what make the Library
-  worth opening, and each one is written and tested on its own, in the state 11a left: served by the stub, refused by
-  the Rust core until the engine raises `BUILD_SLICE`.
+  worth opening, and each one is written and tested on its own. Each is served by the stub and built into the
+  engine's binary, and checks clean at `BUILD_SLICE` 3a.
 - **YAML keys:** none new. Each port uses the keys 11a used.
 - **Done so far:** `library/k-comprehensive-search` and `library/k-context-gathering` are written, as
   `workflow-engine/library/k-comprehensive-search.yml` (4 stages) and `workflow-engine/library/k-context-gathering.yml`
@@ -507,9 +507,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   referencing its own outputs, holds each scoped search to reading the scope and writing its status line, holds both
   documentation stages to the AWS documentation and away from the open web, holds the context summary to carrying what
   the left-out step gated on, and holds each stage prompt to a golden file. Each port has a row in
-  `adapters/src/shipped.rs`, so the engine builds its file into the binary and finds it as `library/<name>`, and this
-  build reports the row as planned until it can read every key of the file. Left for the engine: 11a's list without
-  building the file in and reaching it from the lookup, for these two files.
+  `adapters/src/shipped.rs`, so the engine builds its file into the binary and finds it as `library/<name>`, and it
+  checks clean at 3a. Left for the engine: run them on the fake and the real harnesses.
   `library/k-pre-cr-critique` is written too, as `workflow-engine/library/k-pre-cr-critique.yml` (six stages: resolve,
   gather, critique, resolve-issues, finalize, present). Every stage runs on `k-developer`: the SOP is its own, and it
   asks for no independent checker, so the port does not split the personas the way the review port does. The SOP stops
@@ -523,10 +522,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   line to reaching the last stage, holds every stage to the SOP's read-only rule, holds the critique document to the
   SOP's own template lines, and holds each stage prompt to a golden file. The canvas stub serves the port's text for one
   new ready Library row, with a test that holds the embedded copy byte-identical to its file, and it has a row in
-  `adapters/src/shipped.rs`, so the engine builds the file into the binary and finds it as `library/<name>` and reports
-  the row as planned until it can read every key. Left for the engine: raise `BUILD_SLICE` past 3a so its
-  `params.<name>`, `stages[].outputs` and `stages[].done_when` are honored rather than reported as
-  `NOT_SUPPORTED_BY_THIS_BUILD`, and run it on the fake and the real harnesses, including a critique run over 500
+  `adapters/src/shipped.rs`, so the engine builds the file into the binary and finds it as `library/<name>` and it
+  checks clean at 3a. Left for the engine: run it on the fake and the real harnesses, including a critique run over 500
   lines.
   `k-code-cleanup` was ported alongside it and stays a planned Library row. It is the first port that would change
   source files, and the only thing limiting what it changes was its own prompts: shipped recipes run without a trust
@@ -570,9 +567,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   every gate of the verification SOP to a check whose status file its own stage declares, and holds each stage prompt to
   a golden file. The canvas stub serves both ports' text for two more ready Library rows, each held byte-identical to
   its file by its own test, and each port has a row in `adapters/src/shipped.rs`, so the engine builds both files into
-  the binary and finds each as `library/<name>` and reports the rows as planned until it can read every key. Left for
-  the engine: raise `BUILD_SLICE` past 3a so their `params.<name>`, `stages[].outputs`, `stages[].done_when` and
-  `intent.accept[].run` are honored rather than reported as `NOT_SUPPORTED_BY_THIS_BUILD`, run the argv checks for real,
+  the binary and finds each as `library/<name>` and it checks clean at 3a. Left for
+  the engine: run the argv checks for real,
   which needs `grep` on the host's PATH, and run both ports on the fake and the real harnesses, including a verification
   run whose build fails and halts before the tests. The golden files then gain the `Files this stage must write:` line
   of slice 2 and are regenerated. The review-and-analysis ports are written too.
@@ -619,7 +615,7 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   stub serves both ports' text for two more ready Library rows, held byte-identical to their files by their own test,
   and the stub's ready rows are listed before its planned ones, each group by workflow name rather than by the title a
   card shows. Each port has a row in `adapters/src/shipped.rs`, so the engine builds both files into the binary and
-  finds each as `library/<name>` and reports the rows as planned until it can read every key. Left for the engine: the
+  finds each as `library/<name>` and it checks clean at 3a. Left for the engine: the
   plan and verification ports' list without building the files in and reaching them from the lookup, for these two
   files, including a review run with no backend files and an analysis run against a path that holds no source.
   The coverage port is written too. `workflow-engine/library/k-test-coverage-review.yml` runs seven stages,
@@ -644,12 +640,30 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   reading as a clean one, reads each pinned report heading out of the SOP that writes it, and holds each stage
   prompt to a golden file. The canvas stub serves the port's text for one more ready Library row, held byte-identical
   to its file by its own test, and the port has a row in `adapters/src/shipped.rs`, so the engine builds the file into
-  the binary and finds it as `library/<name>` and reports the row as planned until it can read every key. Left for the
+  the binary and finds it as `library/<name>` and it checks clean at 3a. Left for the
   engine: the other ports' list without building the file in and reaching it from the lookup, for this file, including
   a run whose `scope_confirmed` is `false` and one whose security skill writes only a task list.
-- **The ports still to write:** none. Every SOP that is a workflow, needs no later slice and can be held to
-  what it changes is ported. Each planned Library row says what it waits for: slices 4, 5, 7, 12 and 13, and
-  for `k-code-cleanup` a way to hold a run to the files it may change.
+  The principal engineer design review port is written too. `workflow-engine/library/k-principal-engineer-design-review.yml`
+  runs nine stages, load, quality-gate, principles, round-1 to round-5 and output, all on `k-architect`. Step 3's
+  loop of at most five rounds is five round stages rather than one looping stage, because a stage may run for
+  30 minutes and five rounds of review, corrections and a quality re-check can take longer. A round after the loop
+  ends writes only `Round status: skipped (<why>)` and shows as passed, and a run that no check halts starts all nine
+  sessions; the report counts rounds from those status lines. Round 1 copies `doc_input` to `pe-review/revised-doc.md`
+  and every round reviews and corrects that copy, so the input document is never edited. Each round re-runs
+  `design-quality-check` on the copy, and from round 2 on an architectural CRITICAL is checked before any
+  correction: the round writes `Round status: escalated`, applies nothing, later rounds skip, and the report says
+  FUNDAMENTAL REDESIGN REQUIRED. A missing document, a document or `output_file` under `pe-review/`, a document
+  equal to `output_file`, a quality score under 3 at Step 1 and a score under 3 after a round's corrections each halt
+  the run on a `run` check, with no override.
+  The review runs single-voice, which the SOP allows in place of the deliberation panel. `doc_input` is a path only.
+  `core/tests/library_design_review_port.rs` holds every step to a stage, holds every halt and every round to a check
+  whose status file its own stage declares, holds the input document to never being a stage's output, holds rounds 2
+  to 5 to the skip and escalation lines, holds each pinned report line out of the SOP that writes it, and holds each
+  stage prompt to a golden file.
+- **The ports still to write:** none that slice 3a can express. Every other SOP waits on what its planned Library row
+  names, such as a user-only start, browser stages that can write a file, human gates and revise loops, calls to
+  other workflows, and, for `k-code-cleanup`, `k-e2e-test-generation` and `k-full-sdlc`, a way to hold a run to the
+  files it may change.
 - **Also in this slice:** the `fallback_sop` key, so a harness with no workflows falls back to the SOP.
 
 ## Slices not in the first release

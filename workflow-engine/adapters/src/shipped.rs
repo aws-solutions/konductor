@@ -25,6 +25,8 @@ const COMPREHENSIVE_SEARCH: &str = include_str!("../../library/k-comprehensive-s
 const CONTEXT_GATHERING: &str = include_str!("../../library/k-context-gathering.yml");
 const PLAN: &str = include_str!("../../library/k-plan.yml");
 const PRE_CR_CRITIQUE: &str = include_str!("../../library/k-pre-cr-critique.yml");
+const PRINCIPAL_ENGINEER_DESIGN_REVIEW: &str =
+    include_str!("../../library/k-principal-engineer-design-review.yml");
 const TEST_COVERAGE_REVIEW: &str = include_str!("../../library/k-test-coverage-review.yml");
 const VERIFY: &str = include_str!("../../library/k-verify.yml");
 
@@ -242,6 +244,15 @@ fn builtin_rows() -> Vec<Row> {
             text: Some(PRE_CR_CRITIQUE.to_string()),
         },
         Row {
+            stem: "k-principal-engineer-design-review".to_string(),
+            title: "Principal engineer design review".to_string(),
+            summary:
+                "Check a design document against the comments a principal engineer would leave, in up to five review rounds on a working copy."
+                    .to_string(),
+            waits: None,
+            text: Some(PRINCIPAL_ENGINEER_DESIGN_REVIEW.to_string()),
+        },
+        Row {
             stem: "k-test-coverage-review".to_string(),
             title: "Test coverage review".to_string(),
             summary:
@@ -272,7 +283,10 @@ fn builtin_rows() -> Vec<Row> {
             stem: "k-design-doc-creation".to_string(),
             title: "Design document creation".to_string(),
             summary: "Turn requirements into a reviewed design document.".to_string(),
-            waits: Some("The recipe needs human gates.".to_string()),
+            waits: Some(
+                "The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop."
+                    .to_string(),
+            ),
             text: None,
         },
         Row {
@@ -281,7 +295,7 @@ fn builtin_rows() -> Vec<Row> {
             summary: "Crawl a deployed application and write end-to-end tests for what it found."
                 .to_string(),
             waits: Some(
-                "The recipe needs a human gate to confirm the scope, and a way to pick one of its two kinds of output."
+                "The recipe needs a user-only start, browser stages that can write their findings, a person's approval of the discovered scope before it generates and commits tests, and a way to hold a run to the files it may change (#543)."
                     .to_string(),
             ),
             text: None,
@@ -302,7 +316,7 @@ fn builtin_rows() -> Vec<Row> {
                 "Take a feature from codebase analysis through design, implementation, review and tests."
                     .to_string(),
             waits: Some(
-                "The recipe needs to call other workflows, and it needs human gates and fix loops."
+                "The recipe needs a user-only start, calls to other workflows, human gates, fix loops, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543)."
                     .to_string(),
             ),
             text: None,
@@ -313,18 +327,7 @@ fn builtin_rows() -> Vec<Row> {
             summary: "Discover a deployed page, write test prompts for it, and run them in a browser."
                 .to_string(),
             waits: Some(
-                "The recipe needs human gates, including one to approve the prompts before they run against a live page."
-                    .to_string(),
-            ),
-            text: None,
-        },
-        Row {
-            stem: "k-principal-engineer-design-review".to_string(),
-            title: "Principal engineer design review".to_string(),
-            summary: "Check a design document against the comments a principal engineer would leave."
-                .to_string(),
-            waits: Some(
-                "The recipe needs a review loop that repeats until no serious finding is left."
+                "The recipe needs a user-only start, browser stages that can write their findings, and a person's approval before its prompts run against a live page."
                     .to_string(),
             ),
             text: None,
@@ -335,7 +338,7 @@ fn builtin_rows() -> Vec<Row> {
             summary: "Turn requirements and design notes into a spec: requirements, design and tasks."
                 .to_string(),
             waits: Some(
-                "The recipe needs a human approval at each of its three steps, and a loop to revise what is rejected."
+                "The recipe needs a human approval with a capped revise loop at each of its three steps, a choice of path and order, and a Kiro-native handoff that can resume."
                     .to_string(),
             ),
             text: None,
@@ -680,7 +683,7 @@ stages:
         assert_eq!(entry.text, None);
         assert_eq!(
             entry.waits.as_deref(),
-            Some("The recipe needs human gates.")
+            Some("The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop.")
         );
     }
 

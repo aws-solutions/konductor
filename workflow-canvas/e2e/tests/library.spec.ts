@@ -37,7 +37,11 @@ test('keeps a planned workflow unavailable with its reason', async ({
 
   await expect(canvas.page.getByText(PLANNED)).toBeVisible();
   await expect(
-    canvas.page.getByText('The recipe needs human gates.').last(),
+    canvas.page
+      .getByText(
+        'The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop.',
+      )
+      .last(),
   ).toBeVisible();
   await expect(
     canvas.page.getByRole('button', { name: `Start from ${PLANNED}` }),

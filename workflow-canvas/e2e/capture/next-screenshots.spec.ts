@@ -279,6 +279,30 @@ test('capture the recipe fidelity context gathering canvas in the dark mode', as
   );
 });
 
+// The principal engineer design review recipe on the canvas.
+async function openDesignReview(canvas: WorkflowCanvasPage) {
+  await canvas.selectTab('Library');
+  await canvas.page
+    .getByRole('button', { name: 'Open Principal engineer design review' })
+    .click();
+  await expect(canvas.page.getByTestId('read-only-note')).toBeVisible();
+}
+
+test('capture the principal engineer design review canvas', async ({
+  canvas,
+}) => {
+  await openDesignReview(canvas);
+  await saveFullPageScreenshot(canvas.page, 'next-library-design-review');
+});
+
+test('capture the principal engineer design review canvas in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await openDesignReview(canvas);
+  await saveFullPageScreenshot(canvas.page, 'next-library-design-review-dark');
+});
+
 test('capture a read-only Library workflow', async ({ canvas }) => {
   await canvas.selectTab('Library');
   await canvas.page

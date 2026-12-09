@@ -9,6 +9,7 @@ import { COMPREHENSIVE_SEARCH_TEXT } from './library-comprehensive-search.ts';
 import { CONTEXT_GATHERING_TEXT } from './library-context-gathering.ts';
 import { PLAN_TEXT } from './library-plan.ts';
 import { PRE_CR_CRITIQUE_TEXT } from './library-pre-cr-critique.ts';
+import { PRINCIPAL_ENGINEER_DESIGN_REVIEW_TEXT } from './library-principal-engineer-design-review.ts';
 import { REVIEW_TEXT } from './library-review.ts';
 import { TEST_COVERAGE_REVIEW_TEXT } from './library-test-coverage-review.ts';
 import { VERIFY_TEXT } from './library-verify.ts';
@@ -95,6 +96,14 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     text: PRE_CR_CRITIQUE_TEXT,
   },
   {
+    name: 'library/k-principal-engineer-design-review',
+    title: 'Principal engineer design review',
+    summary:
+      'Check a design document against the comments a principal engineer would leave, in up to five review rounds on a working copy.',
+    status: 'ready',
+    text: PRINCIPAL_ENGINEER_DESIGN_REVIEW_TEXT,
+  },
+  {
     name: 'library/k-test-coverage-review',
     title: 'Test coverage review',
     summary:
@@ -124,7 +133,8 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     title: 'Design document creation',
     summary: 'Turn requirements into a reviewed design document.',
     status: 'planned',
-    waits: 'The recipe needs human gates.',
+    waits:
+      'The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop.',
   },
   {
     name: 'library/k-e2e-test-generation',
@@ -133,7 +143,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Crawl a deployed application and write end-to-end tests for what it found.',
     status: 'planned',
     waits:
-      'The recipe needs a human gate to confirm the scope, and a way to pick one of its two kinds of output.',
+      "The recipe needs a user-only start, browser stages that can write their findings, a person's approval of the discovered scope before it generates and commits tests, and a way to hold a run to the files it may change (#543).",
   },
   {
     name: 'library/k-existing-design-review',
@@ -150,7 +160,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Take a feature from codebase analysis through design, implementation, review and tests.',
     status: 'planned',
     waits:
-      'The recipe needs to call other workflows, and it needs human gates and fix loops.',
+      'The recipe needs a user-only start, calls to other workflows, human gates, fix loops, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543).',
   },
   {
     name: 'library/k-light-ui-testing',
@@ -159,16 +169,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Discover a deployed page, write test prompts for it, and run them in a browser.',
     status: 'planned',
     waits:
-      'The recipe needs human gates, including one to approve the prompts before they run against a live page.',
-  },
-  {
-    name: 'library/k-principal-engineer-design-review',
-    title: 'Principal engineer design review',
-    summary:
-      'Check a design document against the comments a principal engineer would leave.',
-    status: 'planned',
-    waits:
-      'The recipe needs a review loop that repeats until no serious finding is left.',
+      "The recipe needs a user-only start, browser stages that can write their findings, and a person's approval before its prompts run against a live page.",
   },
   {
     name: 'library/kiro-spec-workflow',
@@ -177,7 +178,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Turn requirements and design notes into a spec: requirements, design and tasks.',
     status: 'planned',
     waits:
-      'The recipe needs a human approval at each of its three steps, and a loop to revise what is rejected.',
+      'The recipe needs a human approval with a capped revise loop at each of its three steps, a choice of path and order, and a Kiro-native handoff that can resume.',
   },
 ];
 
