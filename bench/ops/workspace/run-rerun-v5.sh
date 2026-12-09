@@ -501,6 +501,7 @@ rerun_plan_mode() {
   if judges_mode; then
     echo "judges (after both runs): $(panel_text), $runs runs, USD $(calc "$runs * 0.0204") mean to $(calc "$runs * 0.0297") at p90; proposed JUDGE_CAP USD $(node -p "Math.ceil($runs * 0.0297 * 1.3)"); JUDGE_CAP ${JUDGE_CAP:-not set}"
     if [ -n "$PANEL" ] && [ "$(panel_backends)" != opencode ]; then
+      echo "judge parallel: JUDGE_PARALLEL=${JUDGE_PARALLEL:-2} bundles at once, the judges of a bundle at once (a bundle takes about the slowest judge, not the sum); each pass gets a slice of the caps, a judged bundle is skipped on restart"
       echo "judge routing (bench judge --judge-backend panel; USD cap JUDGE_CAP for the opencode judges, credit cap JUDGE_CAP_CREDITS ${JUDGE_CAP_CREDITS:-not set} for the kiro-cli ones, pinned kiro-cli):"
       node "$PCLI" route "$PANEL"
     fi
@@ -593,13 +594,19 @@ paired_runs() {
 
 # judge_all: the blind quality pack on every finished lite run, then every standard run; each run once, both under JUDGE_CAP.
 judge_all() {
-  local root rel j others jcap total=0
+  local root rel j others jcap total=0 manifest=
   STEP=judge
   git_checks "the blind-bundle fix D-324" "$BLIND_FIX"; host_checks
+  # A panel with a kiro-cli judge goes through judge_pool: JUDGE_PARALLEL bundles at once, the judges of a bundle at once.
+  [ "$(panel_backends)" = opencode ] || { manifest=$FU/judge-manifest.tsv; mkdir -p "$FU"; : > "$manifest"; }
   for root in $(steps_of full); do
     mapfile -t RUNS < <(if [ "$MODE_ARG" = judge ]; then paired_runs "$root"; else finished_in "$root"; fi)
     [ "${#RUNS[@]}" -gt 0 ] || continue
     cue_check "$RR/$root"
+    if [ -n "$manifest" ]; then
+      for rel in "${RUNS[@]}"; do printf '%s\t%s\n' "$RR/$root/$rel" "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" >> "$manifest"; total=$((total + 1)); done
+      continue
+    fi
     for rel in "${RUNS[@]}"; do
       others=0
       for j in $(steps_of full); do [ "$j" = "$root" ] || others=$(calc "$others + $(node "$HELPER" spent "$RR/$j" "$(since)")"); done
@@ -610,6 +617,20 @@ judge_all() {
     say "judged the $root runs"
   done
   [ "$total" -gt 0 ] || stop "no finished run under $RR to judge"
+  [ -z "$manifest" ] || judge_pool "$manifest"
+}
+
+# judge_pool MANIFEST: judge-pool CLI (judge/pool-cli.js) over the manifest, JUDGE_PARALLEL bundles at once (default 2), the caps JUDGE_CAP (USD)
+# and JUDGE_CAP_CREDITS for the whole step: each pass gets a slice of them, so parallel passes cannot pass a cap. A judged bundle (.judged) is skipped,
+# so a restart resumes; the spend counts from the step's first start, as in the one-at-a-time path.
+judge_pool() {
+  local rc=0 par=${JUDGE_PARALLEL:-2}
+  [ -n "${JUDGE_CAP_CREDITS:-}" ] || stop "a panel with a kiro-cli judge needs JUDGE_CAP_CREDITS (credits); nothing more started"
+  case "$par" in ''|*[!0-9]*|0) stop "JUDGE_PARALLEL is a whole number of 1 or more, not $par" ;; esac
+  say "judge pool: $par bundle(s) at once, caps USD $JUDGE_CAP and $JUDGE_CAP_CREDITS credits ($(wc -l < "$1") bundles listed, judged ones are skipped)"
+  node "$POOL_CLI" --manifest "$1" --parallel "$par" --judges "$PANEL" --bench "$BENCH_JS" --profile "$PROFILE" \
+    --cap-usd "$JUDGE_CAP" --cap-credits "$JUDGE_CAP_CREDITS" --since "$(since)" --spent-dir "$RR" >> "$LOG" 2>&1 || rc=$?
+  [ "$rc" = 0 ] || stop "the judge pool stopped (see above); rerun to resume"
 }
 
 # report_for ROOT: the bench report of one run step against vanilla, with the quality pack. No model call; rebuilt on every pass.
