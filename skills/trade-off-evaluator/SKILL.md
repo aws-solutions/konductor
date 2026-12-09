@@ -1,6 +1,6 @@
 ---
 name: trade-off-evaluator
-description: 'Scores 2-5 options for a design decision on cost, latency, complexity, scalability and operability, then picks one. Use when a design, data-model or ADR task has competing options (alternatives, tradeoffs) and one must be chosen, or when a side-by-side comparison is asked.'
+description: 'Scores 2-5 design options and picks one. Use when a design, data-model or ADR task must choose between options or tradeoffs, or a side-by-side comparison is asked.'
 version: 1.0.2
 tags: [skill, design, trade-offs, evaluation, decision, architecture]
 ---
