@@ -8,7 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { loadRows, rowsFilePath, checkoutDir } = require('./registry.js');
+const { loadRegistry, rowsFilePath, checkoutDir } = require('./registry.js');
 const { listProcs, rowStates, writeRecord, procStart } = require('./state.js');
 const { buildCommands } = require('./command.js');
 
@@ -18,27 +18,44 @@ function capText(row) {
   return caps.length ? caps.join(' + ') : '-';
 }
 
-/** One line a row, then the next row to run (the first ready one in sheet order). */
-function renderRows(rows, states) {
+/** One line a row, then the next row to run (see nextLine). `order` is the owner's run order, row ids. */
+function renderRows(rows, states, order = []) {
   const pad = (s, n) => String(s).padEnd(n);
   const lines = rows.map((r) => {
     const st = states.get(r.id);
     return `${pad(r.id, 5)} ${pad(st.state, 8)} ${pad(capText(r), 22)} ${r.title}${st.why ? ` (${st.why})` : ''}`;
   });
+  lines.push(nextLine(rows, states, order));
+  return lines.join('\n');
+}
+
+/**
+ * The last line of the table. The owner's `order` comes first: the first unfinished row of it, or the one after it when that row
+ * is running ("next: bench run-row 50 (after 48)"). With the order finished or empty, the first ready row of the sheet.
+ */
+function nextLine(rows, states, order) {
+  const known = new Set(rows.map((r) => r.id));
+  const queue = order.filter((id) => known.has(id) && !['done', 'superseded'].includes(states.get(id).state));
+  const head = queue[0];
+  const target = head && states.get(head).state === 'running' ? queue[1] : head;
+  if (target) {
+    const st = states.get(target);
+    const after = target !== head ? ` (after ${head})` : '';
+    return st.state === 'ready' ? `next: bench run-row ${target}${after}` : `next in order: ${target} is ${st.state}${st.why ? ` (${st.why})` : ''}`;
+  }
   const next = rows.find((r) => r.script && states.get(r.id).state === 'ready');
   const busy = rows.find((r) => r.paid !== false && states.get(r.id).state === 'running');
-  if (!next) lines.push('next: nothing is ready');
-  else lines.push(`next: bench run-row ${next.id}${busy && next.paid !== false ? ` (row ${busy.id} is running, so it waits)` : ''}`);
-  return lines.join('\n');
+  if (!next) return 'next: nothing is ready';
+  return `next: bench run-row ${next.id}${busy && next.paid !== false ? ` (row ${busy.id} is running, so it waits)` : ''}`;
 }
 
 function context(deps) {
   const ws = deps.ws !== undefined ? deps.ws : process.env.KONDUCTOR_WS;
   if (!ws) throw new Error('set KONDUCTOR_WS to the workspace folder (the owner scripts/ launchers do)');
-  const rows = loadRows(deps.rowsFile || rowsFilePath());
+  const { rows, order } = loadRegistry(deps.rowsFile || rowsFilePath());
   const needles = [...new Set(rows.filter((r) => r.script).map((r) => path.basename(r.script)))];
   const procs = deps.procs ? deps.procs() : listProcs(needles);
-  return { ws, rows, procs, states: rowStates(rows, { ws, procs, lockHolder: deps.lockHolder, procStart: deps.procStart }) };
+  return { ws, rows, order, procs, states: rowStates(rows, { ws, procs, lockHolder: deps.lockHolder, procStart: deps.procStart }) };
 }
 
 /** Why a start of `row` would refuse now, as a list of plain sentences (empty when it would start). */
@@ -85,7 +102,7 @@ function cmdRows(opts, deps = {}) {
   try {
     const c = context(deps);
     if (opts.json) out(JSON.stringify(c.rows.map((r) => ({ id: r.id, title: r.title, caps: capText(r), ...c.states.get(r.id) })), null, 2));
-    else out(renderRows(c.rows, c.states));
+    else out(renderRows(c.rows, c.states, c.order));
     return 0;
   } catch (e) {
     (deps.err || console.error)(`rows: ${e.message}`);

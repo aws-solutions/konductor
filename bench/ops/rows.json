@@ -1,5 +1,6 @@
 {
-  "_comment": "The owner's paid run-sheet rows (reports/owner-run-sheet-2026-12-07.md). `bench run-row ID` starts one, `bench rows` shows their state. Fields are described in runner/lib/rows/registry.js. {WS} is the workspace, {CO} the row's checkout under <WS>/worktrees. `approved` is who approved the caps and when; null refuses a start. A cap with via=fixed is set inside the script (shown, not passed). Row 48 caps are the ones the owner started it with on 12-09. Rows 34, 42 and 49 have no run to start and are not here. `approved` is set only where the run sheet records the owner's words; null otherwise, and a null refuses a start. A row that ran before run-row existed is done from its evidence (`done`: rows 2, 3, 5); rows 1, 4 and 8 have no evidence either way. Row 18 has two lines (18a, 18b) that wait for the owner's panel pick; rows 9, 10, 10b, 11 and 15 are not here (study ended, replaced by row 48, or free).",
+  "_comment": "`order` is the owner's run order of 12-09 (48, 50, 51, 52); `bench rows` names the next row from it (an id with no row yet is skipped; row 52 must be added with needs [50]). The owner's paid run-sheet rows (reports/owner-run-sheet-2026-12-07.md). `bench run-row ID` starts one, `bench rows` shows their state. Fields are described in runner/lib/rows/registry.js. {WS} is the workspace, {CO} the row's checkout under <WS>/worktrees. `approved` is who approved the caps and when; null refuses a start. A cap with via=fixed is set inside the script (shown, not passed). Row 48 caps are the ones the owner started it with on 12-09. Rows 34, 42 and 49 have no run to start and are not here. `approved` is set only where the run sheet records the owner's words; null otherwise, and a null refuses a start. A row that ran before run-row existed is done from its evidence (`done`: rows 2, 3, 5); rows 1, 4 and 8 have no evidence either way. Row 18 has two lines (18a, 18b) that wait for the owner's panel pick; rows 9, 10, 10b, 11 and 15 are not here (study ended, replaced by row 48, or free).",
+  "order": ["48", "50", "51", "52"],
   "rows": [
     {
       "id": "48", "title": "judge the clean study with 3 families (luna, Ergo, grok-4.7)", "checkout": "judge-3fam-d",
@@ -36,7 +37,7 @@
       "done": { "file": "{WS}/reports/debt-paid/D-405/results/R1.json" }
     },
     {
-      "id": "4", "title": "agent baselines block B (no evidence found whether it ran)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-skill-keep-prune.sh",
+      "id": "4", "title": "agent baselines block B: k-media-analyzer fresh, k-browser and k-tpm resumed (checked 12-09: not run; no ledger-B.jsonl in KP/blocks, no baselines-v2 for these three, no baseline.json in their unit folders, no B commit after 12-07)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-skill-keep-prune.sh",
       "args": ["block", "B", "{caps}"], "planArgs": ["block", "B", "--plan"], "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 225, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {

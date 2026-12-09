@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { loadRows } = require('../lib/rows/registry.js');
+const { loadRows, loadRegistry } = require('../lib/rows/registry.js');
 const { listProcs, rowStates, lockHolder, procStart } = require('../lib/rows/state.js');
 const { buildCommands } = require('../lib/rows/command.js');
 const { cmdRows, cmdRunRow, renderRows } = require('../lib/rows/cmd.js');
@@ -285,6 +285,24 @@ test('rows prints one line per row with its state and cap, names the running row
   assert.match(text, /^7 +waiting +.*row 3/m);
   assert.match(text, /^9 +locked +.*no start line/m);
   assert.match(text, /next: bench run-row 3 \(row 48 is running, so it waits\)/);
+});
+
+test('the owner order decides next: the running row first, then the next unfinished one named after it, whatever the sheet order', () => {
+  const rows = [row('3'), row('48'), row('50'), row('51', { needs: ['50'] })];
+  const of = (a, b, c, d) => new Map([['3', { state: a, why: '' }], ['48', { state: b, why: '' }], ['50', { state: c, why: '' }], ['51', { state: d, why: d === 'waiting' ? 'waits for row 50' : '' }]]);
+  const order = ['48', '50', '51', '52'];
+  assert.match(renderRows(rows, of('ready', 'running', 'ready', 'waiting'), order), /next: bench run-row 50 \(after 48\)$/);
+  assert.match(renderRows(rows, of('ready', 'done', 'ready', 'waiting'), order), /next: bench run-row 50$/);
+  assert.match(renderRows(rows, of('ready', 'done', 'running', 'waiting'), order), /next in order: 51 is waiting \(waits for row 50\)$/);
+  assert.match(renderRows(rows, of('ready', 'done', 'done', 'done'), order), /next: bench run-row 3$/);
+  assert.match(renderRows(rows, of('ready', 'ready', 'ready', 'waiting'), []), /next: bench run-row 3$/);
+});
+
+test('the real registry names the owner order 48, 50, 51, 52, and row 51 waits on row 50', () => {
+  const { order } = loadRegistry(REAL_ROWS);
+  assert.deepEqual(order, ['48', '50', '51', '52']);
+  const rows = loadRows(REAL_ROWS);
+  assert.deepEqual(rows.find((r) => r.id === '51').needs, ['50']);
 });
 
 test('renderRows says there is nothing ready when every row is done or locked', () => {

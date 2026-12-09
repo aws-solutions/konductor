@@ -37,17 +37,22 @@ function checkRow(r, ids) {
   }
 }
 
-/** Reads and checks the registry; returns its rows in sheet order. Throws a plain message on a bad file. */
-function loadRows(file = rowsFilePath()) {
-  const { rows } = readJson(file);
+/**
+ * Reads and checks the registry: `rows` in sheet order and `order`, the owner's run order (row ids; an id with no row yet is
+ * skipped). Throws a plain message on a bad file.
+ */
+function loadRegistry(file = rowsFilePath()) {
+  const { rows, order = [] } = readJson(file);
   const ids = new Set();
   for (const r of rows) {
     if (ids.has(r.id)) throw new Error(`duplicate row id ${r.id}`);
     ids.add(r.id);
   }
   rows.forEach((r) => checkRow(r, ids));
-  return rows;
+  return { rows, order };
 }
+
+const loadRows = (file) => loadRegistry(file).rows;
 
 /** The row's checkout folder under the workspace; the workspace itself for a row with none. */
 function checkoutDir(row, ws) {
@@ -59,4 +64,4 @@ function expand(text, row, ws) {
   return String(text).replaceAll('{WS}', ws).replaceAll('{CO}', checkoutDir(row, ws));
 }
 
-module.exports = { loadRows, rowsFilePath, checkoutDir, expand, DEFAULT_FILE };
+module.exports = { loadRows, loadRegistry, rowsFilePath, checkoutDir, expand, DEFAULT_FILE };
