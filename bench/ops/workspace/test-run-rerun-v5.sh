@@ -25,6 +25,7 @@ const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
 fs.appendFileSync(process.env.CALLS, `${cmd} arms=${opt('arms')} tasks=${opt('tasks')} off=${opt('replicate-offset')} budget=${opt('budget-credits')} limit=${opt('run-credit-limit')} mode=${opt('run-credit-limit-mode')} py=${opt('python')} kiro=${opt('kiro-bin')} prep=${rest.includes('--prepare-only')} plan=${rest.includes('--plan')} out=${opt('out')} run=${opt('run')} baseline=${opt('baseline')} pairs=${rest.includes('--complete-pairs')} jb=${opt('judge-backend')}\n`);
 if (cmd === 'report') { fs.mkdirSync(opt('out'), { recursive: true }); process.exit(0); }
+if (cmd === 'judge' && process.env.FAKE_HANG && !rest.includes('--plan')) { fs.appendFileSync(process.env.FAKE_HANG, process.pid + '\n'); setInterval(() => {}, 1000); return; }
 if (cmd === 'judge' && rest.includes('--plan')) { console.log('arm cues: none (every bundle is blind)\nalready cached: 0 of 3 (free); live calls: 3'); process.exit(0); }
 if (cmd === 'judge') {
   const d = path.join(opt('run'), 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
@@ -217,6 +218,20 @@ ok
 #      "no Bedrock mapping for judge amazon-ergo on the opencode backend"); --plan refuses a judge whose mapping fails (the stub record sends Ergo to opencode)
 fresh; CAP_T=2000 JUDGE_CAP_T=20 JUDGE_CAP_CREDITS=100 PANEL_T=gpt-5.6-luna,amazon-ergo,grok-4.7 run full --foreground || fail "kiro panel full exit: $(tail -3 "$T/out") / $(tail -4 "$T/S/rerun.log" | cut -c1-300)"
 [ "$(grep -c '^judge .*plan=true.*jb=panel' "$CALLS")" -gt 0 ] && ! grep -q '^judge .*jb=opencode' "$CALLS" && grep -q '^judge .*plan=false.*jb=panel' "$CALLS" || fail "a kiro-cli panel did not use --judge-backend panel for the cue check and the judge calls"
+# 12e. stopping the script (TERM, as Ctrl-C does) ends the whole tree: the pool and every judge pass under it, for the pool path and the one-at-a-time path
+for PN in gpt-5.6-luna,amazon-ergo,grok-4.7 gpt-5.6-luna; do
+  fresh; HANG=$T/hang.pids; : > "$HANG"
+  (FAKE_HANG=$HANG CAP_T=2000 JUDGE_CAP_T=20 JUDGE_CAP_CREDITS=100 PANEL_T=$PN run full --foreground) &
+  for _ in $(seq 1 100); do [ -s "$HANG" ] && break; sleep 0.2; done
+  [ -s "$HANG" ] || fail "12e $PN: no judge pass started"
+  p=$(head -1 "$HANG"); SUTPID=
+  while [ "$p" -gt 1 ]; do tr '\0' ' ' < "/proc/$p/cmdline" | grep -q 'run-rerun-v5.sh' && { SUTPID=$p; break; }; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
+  [ -n "$SUTPID" ] || fail "12e $PN: the script is not above the judge pass"
+  kill -TERM "$SUTPID"
+  for _ in $(seq 1 100); do alive=0; for q in $(cat "$HANG") "$SUTPID"; do kill -0 "$q" 2> /dev/null && alive=1; done; [ "$alive" = 0 ] && break; sleep 0.1; done
+  if [ "$alive" != 0 ]; then for q in $(cat "$HANG") "$SUTPID"; do kill "$q" 2> /dev/null; done; fail "12e $PN: stopping the script left a process running"; fi
+  wait
+done
 fresh; PANEL_T=gpt-5.6-luna,amazon-ergo JUDGE_CAP_CREDITS=100 JUDGE_CAP_T=20 run full --plan; ! grep -q 'no Bedrock mapping' "$T/out" || fail "a good panel was refused on its mapping"
 sed 's/"judge": "amazon-ergo", "family": "ergo", "kappa": 0.45, "backend": "kiro"/"judge": "amazon-ergo", "family": "ergo", "kappa": 0.45, "backend": "opencode"/' "$R_REAL/bench/judge/calibrated-panel.json" > "$T/bad-panel.json"
 fresh; BENCH_PANEL_FILE=$T/bad-panel.json PANEL_T=gpt-5.6-luna,amazon-ergo JUDGE_CAP_CREDITS=100 JUDGE_CAP_T=20 run full --plan
