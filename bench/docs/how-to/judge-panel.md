@@ -31,8 +31,8 @@ accepted for the agent model, else the reason it is refused:
 node -e "const f=require('./bench/judge/family.js');console.log(f.panelRefusal({subjectModel:'claude-sonnet-5.5',judges:['gpt-5.6-luna','amazon-ergo']}))"
 ```
 
-The default panel is the calibrated judges in `bench/judge/calibrated-panel.json`: `gpt-5.6-luna` and `amazon-ergo`.
-The third seat is pending (grok-4.7 on kiro-cli), so a three-judge run stops until it is filled. Claude models are never judges.
+The default panel is the calibrated judges in `bench/judge/calibrated-panel.json`: `gpt-5.6-luna`, `amazon-ergo` and `grok-4.7` (kappa 0.63 against Fable on 2026-12-09, run on kiro-cli).
+All three seats are filled. Claude models are never judges.
 
 Callable, but `deepseek-3.2` failed calibration (kappa 0.09 against the 0.4 bar, 2026-12-05), as did `qwen3-coder-next`
 (0.06), `glm-5` (0.07) and `minimax-m2.5` (0.0). Do not seat them; old reports keep the panels they used.
@@ -78,7 +78,7 @@ Each judge goes to the backend named for it in `bench/judge/calibrated-panel.jso
 judge and backend too). USD judges stop at `--cap-usd`; kiro-cli judges stop at `--cap-credits` and run on the pinned
 kiro-cli 3.7.0 (its sha256 is checked before any call; `--kiro-bin` with `--kiro-sha` only for a test). Each call holds
 its worst case first (15 credits for kiro-cli) and settles at the real cost, in `<run-dir>/judge/panel-ledger.jsonl`.
-A missing cap refuses before any call, and `--plan` (free) prints the routing with grok-4.7 marked PENDING. A judge with
+A missing cap refuses before any call, and `--plan` (free) prints the routing, one line per judge (a seat still open would be marked PENDING). A judge with
 no backend on record is refused. Add `--mode graded` for 1 to 5 grades of
 each pair, asked in both orders; graded grades are shown beside the quality score and never feed it.
 

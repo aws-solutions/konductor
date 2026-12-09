@@ -176,8 +176,8 @@ test('the shipped suites resolve to the gpt, deepseek and glm panel', () => {
     assert.equal(r.small, false);
   }
   // Shipped suites keep their own recorded panel; the built-in default (no suite panel) is the calibrated judges of
-  // judge/calibrated-panel.json (luna and Ergo; deepseek, qwen and glm failed the bar but stay callable with --judges).
-  assert.deepEqual(DEFAULT_JUDGES, ['gpt-5.6-luna', 'amazon-ergo']);
+  // judge/calibrated-panel.json (luna, Ergo and grok; deepseek, qwen and glm failed the bar but stay callable with --judges).
+  assert.deepEqual(DEFAULT_JUDGES, ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7']);
 });
 
 test('fewer than 3 model families is refused unless --allow-small-panel; --judges overrides the suite', () => {
@@ -189,9 +189,8 @@ test('fewer than 3 model families is refused unless --allow-small-panel; --judge
   const small = resolveJudges({ cliJudges: 'gpt-5.6-luna', suiteJudges, allowSmallPanel: true });
   assert.deepEqual(small, { judges: ['gpt-5.6-luna'], small: true });
   assert.deepEqual(resolveJudges({ cliJudges: 'qwen3-coder-next,deepseek-3.2,glm-5', suiteJudges }).judges, ['qwen3-coder-next', 'deepseek-3.2', 'glm-5']);
-  // A suite with no panel falls back to the calibrated default, which is two judges while a seat is pending (D-354).
-  assert.throws(() => resolveJudges({ suiteJudges: [] }), /at least 3/);
-  assert.deepEqual(resolveJudges({ suiteJudges: [], allowSmallPanel: true }).judges, DEFAULT_JUDGES);
+  // A suite with no panel falls back to the calibrated default: three judges (D-354).
+  assert.deepEqual(resolveJudges({ suiteJudges: [] }).judges, DEFAULT_JUDGES);
 });
 
 test('judge CLI refuses a small panel and records the override in judgments.json', () => {

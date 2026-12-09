@@ -444,19 +444,13 @@
   "parallel": 1,
   "judges": [
     "gpt-5.6-luna",
-    "amazon-ergo"
+    "amazon-ergo",
+    "grok-4.7"
   ],
   "judgeBackends": {
     "gpt-5.6-luna": "opencode",
-    "amazon-ergo": "kiro"
+    "amazon-ergo": "kiro",
+    "grok-4.7": "kiro"
   },
-  "judgePending": [
-    {
-      "seat": 3,
-      "judge": "grok-4.7",
-      "backend": "kiro",
-      "test": "grok-4.7 on kiro-cli",
-      "source": "owner run sheet row 5"
-    }
-  ]
+  "judgePending": []
 }

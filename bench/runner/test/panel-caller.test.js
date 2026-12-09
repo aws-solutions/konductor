@@ -43,12 +43,12 @@ test('a judge the record routes nowhere is refused', () => {
   assert.throws(() => routePanel(['mystery-1'], FILE), /mystery-1 has no backend/);
 });
 
-test('the repo record routes luna and Ergo, and marks grok-4.7 pending on kiro-cli', () => {
+test('the repo record routes luna to opencode, and Ergo and grok-4.7 to kiro-cli, all calibrated', () => {
   const rows = routePanel(PANEL);
-  assert.deepEqual(rows.map((r) => [r.judge, r.backend, r.state]), [['gpt-5.6-luna', 'opencode', 'calibrated'], ['amazon-ergo', 'kiro', 'calibrated'], ['grok-4.7', 'kiro', 'pending']]);
+  assert.deepEqual(rows.map((r) => [r.judge, r.backend, r.state]), [['gpt-5.6-luna', 'opencode', 'calibrated'], ['amazon-ergo', 'kiro', 'calibrated'], ['grok-4.7', 'kiro', 'calibrated']]);
 });
 
-test('bench judge --plan --judge-backend panel passes the routing with no cap and marks grok pending', () => {
+test('bench judge --plan --judge-backend panel passes the routing with no cap and lists grok as calibrated', () => {
   const s = sandbox();
   try {
     const run = s.mkRun('r');
@@ -57,7 +57,7 @@ test('bench judge --plan --judge-backend panel passes the routing with no cap an
     assert.match(r.stdout, /backend: panel/);
     assert.match(r.stdout, /gpt-5\.6-luna \(gpt\): calibrated, opencode \(Bedrock\), usd/);
     assert.match(r.stdout, /amazon-ergo \(ergo\): calibrated, kiro-cli, credits/);
-    assert.match(r.stdout, /grok-4\.7 \(grok\): PENDING seat 3, kiro-cli, credits/);
+    assert.match(r.stdout, /grok-4\.7 \(grok\): calibrated, kiro-cli, credits/);
   } finally { s.cleanup(); }
 });
 

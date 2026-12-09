@@ -6,7 +6,8 @@
   "source": "reports/judge-panel-after-ergo-fable-2026-12-05.md in the mate workspace",
   "calibrated": [
     { "judge": "gpt-5.6-luna", "family": "gpt", "kappa": 0.44, "backend": "opencode", "testedOn": "2026-12-05" },
-    { "judge": "amazon-ergo", "family": "ergo", "kappa": 0.45, "backend": "kiro", "testedOn": "2026-12-05" }
+    { "judge": "amazon-ergo", "family": "ergo", "kappa": 0.45, "backend": "kiro", "testedOn": "2026-12-05" },
+    { "judge": "grok-4.7", "family": "grok", "kappa": 0.63, "backend": "kiro", "testedOn": "2026-12-09" }
   ],
   "failed": [
     { "judge": "deepseek-3.2", "family": "deepseek", "kappa": 0.09, "testedOn": "2026-12-05" },
@@ -14,7 +15,5 @@
     { "judge": "glm-5", "family": "glm", "kappa": 0.07, "testedOn": "2026-12-02" },
     { "judge": "minimax-m2.5", "family": "minimax", "kappa": 0.0, "testedOn": "2026-12-02" }
   ],
-  "pending": [
-    { "seat": 3, "judge": "grok-4.7", "backend": "kiro", "test": "grok-4.7 on kiro-cli", "source": "owner run sheet row 5" }
-  ]
+  "pending": []
 }

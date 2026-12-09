@@ -22,14 +22,17 @@ const PENDING = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 
 test('the record lists only judges at or above its bar, and the failed ones below it', () => {
   for (const j of record.calibrated) assert.ok(j.kappa >= record.bar, `${j.judge} kappa ${j.kappa}`);
   for (const j of record.failed) assert.ok(j.kappa < record.bar, `${j.judge} kappa ${j.kappa}`);
-  assert.deepEqual(record.calibrated.map((j) => j.judge), ['gpt-5.6-luna', 'amazon-ergo']);
+  assert.deepEqual(record.calibrated.map((j) => j.judge), ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7']);
+  assert.deepEqual(record.pending, [], 'all three seats are filled');
+  const grok = record.calibrated.find((j) => j.judge === 'grok-4.7');
+  assert.deepEqual([grok.family, grok.kappa, grok.backend, grok.testedOn], ['grok', 0.63, 'kiro', '2026-12-09']);
 });
 
-test('the pack suite carries the calibrated judges with their backends and the pending seat', () => {
+test('the pack suite carries the three calibrated judges with their backends and no pending seat', () => {
   const suite = packSuite();
-  assert.deepEqual(suite.judges, ['gpt-5.6-luna', 'amazon-ergo']);
-  assert.deepEqual(suite.judgeBackends, { 'gpt-5.6-luna': 'opencode', 'amazon-ergo': 'kiro' });
-  assert.deepEqual(suite.judgePending, PENDING);
+  assert.deepEqual(suite.judges, ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7']);
+  assert.deepEqual(suite.judgeBackends, { 'gpt-5.6-luna': 'opencode', 'amazon-ergo': 'kiro', 'grok-4.7': 'kiro' });
+  assert.deepEqual(suite.judgePending, []);
   for (const failed of ['deepseek-3.2', 'qwen3-coder-next', 'glm-5']) assert.ok(!suite.judges.includes(failed), failed);
 });
 
@@ -56,15 +59,15 @@ test('the helper prints the judges when there are three and stops with exit 3 an
   assert.match(stop.stderr, /pending: grok-4\.7/);
 });
 
-test('the real pack.json stops the helper today, and says which test it waits for', () => {
+test('the real pack.json gives the helper the three judges', () => {
   const r = spawnSync(process.execPath, [HELPER, path.join(BENCH, 'suites', 'pack.json')], { encoding: 'utf8' });
-  assert.equal(r.status, 3, r.stdout + r.stderr);
-  assert.match(r.stderr, /grok-4\.7/);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout.trim(), 'gpt-5.6-luna,amazon-ergo,grok-4.7');
 });
 
 test('DEFAULT_JUDGES is the record\'s calibrated judges: no failed judge is a default', () => {
   const { DEFAULT_JUDGES } = require('../eval-commands.js');
-  assert.deepEqual(DEFAULT_JUDGES, ['gpt-5.6-luna', 'amazon-ergo']);
+  assert.deepEqual(DEFAULT_JUDGES, ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7']);
   for (const f of record.failed) assert.ok(!DEFAULT_JUDGES.includes(f.judge), f.judge);
 });
 
@@ -80,24 +83,23 @@ test('the docs name no failed judge as a default or in an example judge command,
   assert.match(docs[0].text, /deepseek-3\.2[^\n]*failed calibration[^\n]*0\.09/, 'judge-panel.md keeps the one failed-calibration line');
 });
 
-test('with no suite panel and no --judges the default is two judges: refused with the pending seat, allowed small on request', () => {
+test('with no suite panel and no --judges the default is the three calibrated judges', () => {
   const { resolveJudges } = require('../eval-commands.js');
-  assert.throws(() => resolveJudges({ subjectModel: 'claude-sonnet-5.5' }), /SR-24[\s\S]*third judge family is pending: grok-4\.7 on kiro-cli/);
-  const small = resolveJudges({ subjectModel: 'claude-sonnet-5.5', allowSmallPanel: true });
-  assert.deepEqual(small.judges, ['gpt-5.6-luna', 'amazon-ergo']);
-  assert.equal(small.small, true);
+  const r = resolveJudges({ subjectModel: 'claude-sonnet-5.5' });
+  assert.deepEqual(r.judges, ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7']);
+  assert.notEqual(r.small, true);
 });
 
 test('a default panel for a GPT subject never swaps in a judge that failed calibration', () => {
   const { resolveJudges } = require('../eval-commands.js');
   const r = resolveJudges({ subjectModel: 'gpt-5.6-luna', allowSmallPanel: true });
-  assert.deepEqual(r.judges, ['amazon-ergo']);
+  assert.deepEqual(r.judges, ['amazon-ergo', 'grok-4.7']);
   for (const f of record.failed) assert.ok(!r.judges.includes(f.judge), f.judge);
 });
 
 test('the helper --pass accepts judges the record passes and names one it does not', () => {
   const run = (list) => spawnSync(process.execPath, [HELPER, '--pass', list], { encoding: 'utf8' });
-  assert.equal(run('gpt-5.6-luna,amazon-ergo').status, 0);
+  assert.equal(run('gpt-5.6-luna,amazon-ergo,grok-4.7').status, 0);
   const bad = run('gpt-5.6-luna,deepseek-3.2');
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /deepseek-3\.2 did not pass the calibration bar/);

@@ -61,7 +61,7 @@ sed '/"skipped"/d' "$T/gate.json" > "$T/gate-full.json"
 fresh() { rm -rf "$T/S" "$T/rr" "$T/rt" "$T/db" "$T/td"; : > "$CALLS"; rm -f "$T/lock" "$T/qlock"; }
 ARMSPEC=konductor-main=dir:/x/main
 run() {
-  S=${S_T-$T/S} R=$T/R BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
+  S=${S_T-$T/S} R=${R_T-$T/R} BENCH_JS=$T/bench.js HOST_CHECK=0 GIT_CHECK=0 KBIN=$T/kiro KBIN_PIN=${KBIN_PIN_T:-$KSHA} OWN_LOCK=$T/lock CACHE=$T/cache CALLS=$CALLS \
     PY312=$T/py ARM_SPEC=${ARM_SPEC_T-$ARMSPEC} ARM_FROM=${ARM_FROM_T:-} GATE_LITE=${GATE_LITE_T:-$T/gate-full.json} GATE_STD=$T/gate-full.json STAGE_JS=$T/stage.js \
     HEAVY_LOCK=$T/heavy WAIT_MAX=0 WAIT_STEP=0 QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest QW_RR=$T/rr QW_RT=$T/rt DBROOT=$T/db TEST_DIRS=${TD_T:-$T/none} POLL_S=0 QWAIT_MAX=1 \
     FAKE_CREDITS=${FAKE_CREDITS:-10} FAKE_USD=${FAKE_USD:-0.5} FAKE_STAGE_BAD=${FAKE_STAGE_BAD:-} FAKE_REFUSE=${FAKE_REFUSE:-} \
@@ -69,10 +69,15 @@ run() {
 }
 mkdir -p "$T/tmp"
 # PANEL defaults to a stub three-judge list here: the script's own default is the calibrated panel of judge/calibrated-panel.json (D-354),
-# which has two judges and a pending third seat, so it cannot give the three judges these cases read.
+# which is luna, Ergo and grok-4.7 (grok is a kiro-cli judge and would need a credit cap), not the stub judges these cases read.
 cruns() { grep -c '^run .*prep=false' "$CALLS"; }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
+# $T/Rp: the same bench with a pack.json that has two judges and a pending third seat, to cover the stop a pending seat causes (D-354).
+mkdir -p "$T/Rp/bench/suites"
+for e in "$R_REAL"/bench/*; do [ "$(basename "$e")" = suites ] || ln -s "$e" "$T/Rp/bench/"; done
+for e in "$R_REAL"/bench/suites/*; do [ "$(basename "$e")" = pack.json ] || ln -s "$e" "$T/Rp/bench/suites/"; done
+node -e "const s = require('$R_REAL/bench/suites/pack.json'); s.judges = s.judges.slice(0, 2); s.judgePending = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 on kiro-cli' }]; require('fs').writeFileSync('$T/Rp/bench/suites/pack.json', JSON.stringify(s))"
 
 # 1. lite --plan: 12 runs (2 tasks x 2 arms x 3 reps), forecast against the cap, limits, the skipped task refused (D-334), no cap; writes nothing
 fresh
@@ -205,7 +210,7 @@ grep -q 'no judge credit cap approved: the panel gpt-5.6-luna,amazon-ergo has a 
 grep -q 'amazon-ergo (ergo): calibrated, kiro-cli, credits' "$T/out" || fail "the routing lines are missing from the plan"
 ok
 # 12c. PANEL unset (D-425): the calibrated panel of judge/calibrated-panel.json shows with the pending seat and the steps that stop, in the plan and in the refusals
-fresh; PANEL_T= JUDGE_CAP_T=20 run full --plan || fail "PANEL unset: exit"
+fresh; R_T=$T/Rp PANEL_T= JUDGE_CAP_T=20 run full --plan || fail "PANEL unset: exit"
 grep -q 'judges (after both runs): no three-judge panel yet' "$T/out" && grep -q 'gpt-5.6-luna, amazon-ergo' "$T/out" && grep -q 'grok-4.7 on kiro-cli' "$T/out" && grep -q 'judge lite, judge standard' "$T/out" && ! grep -q 'panel , ' "$T/out" || fail "PANEL unset: plan names no panel or reason"
 grep -q '  - the judge steps would stop: no three-judge panel' "$T/out" || fail "PANEL unset: not under the refusals"
 ok

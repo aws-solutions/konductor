@@ -902,7 +902,7 @@ node bench/tasks/validate-tasks.js --only-extra --extra-tasks DIR/NAME/tasks
 - Judges run as a separate headless `kiro-cli chat --no-interactive --trust-tools=` call in their own
   scratch HOME and empty cwd, inside the same read-only namespace as the agent (`--isolate`, `--hide`).
   `--kiro-bin PATH` picks the binary; each call's raw stream is kept in `<out>/judge/raw/`.
-- Judges come from `--judges`, else the calibrated judges in `judge/calibrated-panel.json` (`gpt-5.6-luna`, `amazon-ergo`; the third seat is pending).
+- Judges come from `--judges`, else the calibrated judges in `judge/calibrated-panel.json` (`gpt-5.6-luna`, `amazon-ergo`, `grok-4.7`).
   `deepseek-3.2`, `glm-5`, `qwen3-coder-next` and `minimax-m2.5` can still be named in `--judges`, but they failed calibration (see `how-to/judge-panel.md`). `amazon-ergo` (Amazon Ergo) is the `ergo` family, apart from `nova`. A judge counts as calibrated only after `calibrate.js` passes it. It runs on the kiro backend as `--model amazon-ergo` (kiro-cli 3.7.0, the pinned build, lists it at 1.2 credits per unit); its Bedrock route is parked and disabled (see the Judge backends section). The judge phase refuses a panel with fewer than 3 eligible
   families (SR-24, `judge/family.js`: a known family, not the agent's, one judge each) unless `--allow-small-panel`
   (recorded in `judgments.json`, flagged in the report). Claude models and the subject model's family are refused.
