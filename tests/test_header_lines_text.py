@@ -40,6 +40,17 @@ def test_the_skills_line_names_skills_by_their_trigger_words():
     ) in style
 
 
+def test_the_skills_line_is_a_required_first_step():
+    style = _style()
+    sentence = (
+        "The `Skills:` line is a required first step: do not start the work until you have written it, and read the "
+        "whole skill list before you do."
+    )
+    assert style.count(sentence) == 1
+    # it follows the skip rule, so the rule it qualifies is read first
+    assert style.index("Skip the `Skills:` line only for") < style.index(sentence)
+
+
 def test_the_skills_rule_is_stated_once():
     prompt = _prompt()
     assert prompt.count("Choose from the skill list by its trigger words") == 1
