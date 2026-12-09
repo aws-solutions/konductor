@@ -96,17 +96,14 @@ test('the committed bench/exclusions.json passes the public exclusions reader an
     assert.deepEqual(row.scales, ['outcome']);
     assert.match(row.date, /^\d{4}-\d{2}-\d{2}$/);
     assert.match(row.reason, /checklist writer/);
-    assert.ok(
-      row.id.startsWith(`${row.id.replace(/-rules-\d+$/, '')}-rules-`),
-      row.id,
-    );
+    assert.match(row.id, new RegExp(`-rules-${row.batch.replace(/^rules-/, '')}-\\d+$`));
   }
   assert.deepEqual(
     rows.map((row) => `${row.batch}/${row.id}`),
     [
-      'rules-b7/security-test-generation-rules-1',
-      'rules-b7/security-test-generation-rules-3',
-      'rules-c3/security-test-generation-rules-8',
+      'rules-b7/security-test-generation-rules-b7-1',
+      'rules-b7/security-test-generation-rules-b7-3',
+      'rules-c3/security-test-generation-rules-c3-8',
     ],
   );
 });
