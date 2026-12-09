@@ -89,6 +89,7 @@ async function main(argv) {
   const s = panelSpentSince(o['spent-dir'], o.since);
   console.log(`[${stamp()}] judged ${r.done} bundle(s), ${r.skipped} already judged, ${r.left} left; USD ${s.usd} of ${caps.usd}, credits ${s.credits} of ${caps.credits}`);
   for (const f of r.failed) console.log(`[${stamp()}] FAILED ${f.id}: ${f.error}`);
+  if (r.failed.length) console.log(`[${stamp()}] ${r.failed.length} bundle(s) not judged (listed above); they are not marked, and a rerun judges only their missing judges`);
   if (r.stopped) console.log(`[${stamp()}] ${r.stopped.startsWith('STOP') ? '' : 'stopped: '}${r.stopped}`);
   return r.failed.length || r.stopped ? 1 : 0;
 }

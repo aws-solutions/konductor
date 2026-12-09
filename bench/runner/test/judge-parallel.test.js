@@ -155,7 +155,7 @@ function world({ cost = 8, ms = 10, failOn = null } = {}) {
     const spend = Math.min(cost, caps.credits - (w.own.get(u.dir) ?? 0));
     w.own.set(u.dir, (w.own.get(u.dir) ?? 0) + spend); w.spent.credits += spend;
     w.inFlight--;
-    if (u.id === failOn) return { ok: false };
+    if ([].concat(failOn ?? []).includes(u.id)) return { ok: false };
     putScores(u.dir, THREE.map((j) => rec(j)));
     return { ok: true };
   };
@@ -241,15 +241,67 @@ test('with a pass in flight and the cap under a second slice, the pool waits for
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a failed bundle stops new launches, lets the one in flight finish, and is reported', async () => {
+const runPool = (dir, n, w, parallel = 2) => runBundlePool({ units: mkUnits(dir, n), parallel, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
+
+test('one failed bundle is recorded, left unmarked and the pass goes on with the other bundles', async () => {
   const dir = tmp();
   try {
-    const w = world({ failOn: 'b1', ms: 20 });
-    const r = await runBundlePool({ units: mkUnits(dir, 6), parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
+    const w = world({ failOn: 'b1', ms: 5 });
+    const r = await runPool(dir, 6, w);
     assert.deepEqual(r.failed.map((f) => f.id), ['b1']);
-    assert.ok(w.started.length < 6);
+    assert.equal(r.stopped, null);
+    assert.equal(r.done, 5);
     assert.equal(w.inFlight, 0);
-    assert.equal(fs.existsSync(path.join(dir, 'b0.judged')), true);
     assert.equal(fs.existsSync(path.join(dir, 'b1.judged')), false);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('three bundles failing in a row stop the pass with a STOP line', async () => {
+  const dir = tmp();
+  try {
+    const w = world({ failOn: ['b2', 'b3', 'b4'], ms: 5 });
+    const r = await runPool(dir, 12, w, 1);
+    assert.match(r.stopped, /^STOP: 3 bundles in a row failed/);
+    assert.deepEqual(r.failed.map((f) => f.id), ['b2', 'b3', 'b4']);
+    assert.ok(w.started.length < 12);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('failures that are not in a row stop the pass when more than 5% of the bundles judged so far failed (checked from 20 bundles on)', async () => {
+  const dir = tmp();
+  try {
+    const w = world({ failOn: ['b4', 'b9'], ms: 2 });
+    const r = await runPool(dir, 60, w, 1);
+    assert.match(r.stopped, /^STOP: 2 of 20 bundles .* more than 5%/);
+    assert.equal(w.started.length, 20);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('one failure in 40 bundles (2.5%) does not stop the pass', async () => {
+  const dir = tmp();
+  try {
+    const r = await runPool(dir, 40, world({ failOn: ['b7'], ms: 2 }), 1);
+    assert.equal(r.stopped, null);
+    assert.equal(r.done, 39);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+const { judgeOnce } = require('../../judge/run.js');
+const okReply = JSON.stringify({ criteria: [] });
+
+test('an empty reply is a bad reply: judgeOnce re-asks once, and a good second reply wins', async () => {
+  const replies = ['', okReply];
+  const asked = [];
+  const out = await judgeOnce({ caller: async ({ prompt }) => { asked.push(prompt); return { text: replies.shift(), credits: 7 }; }, model: 'm', prompt: 'P', check: () => ({ ok: true }) });
+  assert.equal(asked.length, 2);
+  assert.ok(asked[1].startsWith('P') && asked[1].length > 1);
+  assert.equal(out.error, undefined);
+  assert.equal(out.calls.length, 2);
+});
+
+test('two empty replies end as an error on that judge, after exactly two calls', async () => {
+  let n = 0;
+  const out = await judgeOnce({ caller: async () => { n++; return { text: '', credits: 7 }; }, model: 'm', prompt: 'P', check: () => ({ ok: true }) });
+  assert.equal(n, 2);
+  assert.match(out.error, /unusable after retry/);
 });
