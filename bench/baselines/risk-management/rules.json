@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "risk-management",
-  "skill_md_sha256": "5bfe42a7802e4ce5107b50eca601f3e84ea1ce379482075ca98725752ef8b55a",
+  "skill_md_sha256": "28e12dbbd13d7faa27aa271c25a7c7518e27ffd7905cabf1af8d2a4e120d6d09",
   "request_context": "A request to identify, assess and document the risks, assumptions, issues and dependencies of a program, with mitigation plans, owners and escalation, so that the team and leadership can track them.",
   "rules": [
     {
@@ -100,5 +100,16 @@
       "why": "",
       "scenario_hint": "Any request to assess and document program risks."
     }
-  ]
+  ],
+  "source": {
+    "commit": "56d24291c3fbfdc9d6d9984aa47363d62c5fb972",
+    "tree": "51371419b46d990fad5a26bcd435d4bb7f007259",
+    "subject": {
+      "sha256": "4c5ed131ae1c0b497b1c27bd152aab9d7680294afb0725d509e788fc763f4863",
+      "paths": [
+        "risk-management/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

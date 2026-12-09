@@ -65,7 +65,7 @@
     }
   },
   "scenarios": {
-    "risk-management-rules-1": {
+    "risk-management-rules-b4-1": {
       "1": {
         "bucket": "value",
         "rule_id": "risk-management-r01"
@@ -91,7 +91,7 @@
         "rule_id": "risk-management-r11"
       }
     },
-    "risk-management-rules-2": {
+    "risk-management-rules-b4-2": {
       "1": {
         "bucket": "value",
         "rule_id": "risk-management-r06"
@@ -113,7 +113,7 @@
         "rule_id": "risk-management-r11"
       }
     },
-    "risk-management-rules-3": {
+    "risk-management-rules-b4-3": {
       "1": {
         "bucket": "value",
         "rule_id": "risk-management-r08"
@@ -139,7 +139,7 @@
         "rule_id": "risk-management-r11"
       }
     },
-    "risk-management-rules-4": {
+    "risk-management-rules-b4-4": {
       "1": {
         "bucket": "value",
         "rule_id": "risk-management-r10"
@@ -161,7 +161,7 @@
         "rule_id": "risk-management-r11"
       }
     },
-    "risk-management-rules-5": {
+    "risk-management-rules-b4-5": {
       "1": {
         "bucket": "value",
         "rule_id": "risk-management-r06"
@@ -187,7 +187,7 @@
         "rule_id": "risk-management-r11"
       }
     },
-    "risk-management-rules-6": {
+    "risk-management-rules-b4-6": {
       "1": {
         "bucket": "value",
         "rule_id": "risk-management-r04"
@@ -206,14 +206,14 @@
       },
       "5": {
         "bucket": "value",
-        "rule_id": "risk-management-r01"
+        "rule_id": "risk-management-r04"
       },
       "6": {
         "bucket": "guard",
         "rule_id": "risk-management-r11"
       }
     },
-    "risk-management-rules-7": {
+    "risk-management-rules-b4-7": {
       "1": {
         "bucket": "value",
         "rule_id": "risk-management-r03"
@@ -235,7 +235,7 @@
         "rule_id": "risk-management-r11"
       }
     },
-    "risk-management-rules-8": {
+    "risk-management-rules-b4-8": {
       "1": {
         "bucket": "value",
         "rule_id": "risk-management-r08"

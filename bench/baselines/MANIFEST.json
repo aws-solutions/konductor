@@ -243,12 +243,12 @@
     "requirements-extraction/tasks-rules-b7.json": "028d35a4f80ffe7cb1fed72d415c8919a983abc103bc773f5e64b599c9723625",
     "requirements-extraction/tasks-rules-c3.buckets.json": "2843087098d82ff4ae27d57073b74fd617392f04672805b89bce6a0d4db083fa",
     "requirements-extraction/tasks-rules-c3.json": "a80dd5879643d710a31098424485161ea217ed8cc64b66292d48e71548858090",
-    "risk-management/kept-rules-b4.json": "db658084268db24e68f5b784d0ecefc3a29c2d5b1ac3a8db0028e174a592f7ec",
-    "risk-management/rules.json": "92151fdf2fc40676756d307cba6d3b266e663f5c154126bd7c9fc19a865e2341",
-    "risk-management/tasks-rules-b4.buckets.json": "9e0341eaaa42b54a6ffd7bbdbde0eb037f3099ebc70e31f9a17d235c124299a7",
-    "risk-management/tasks-rules-b4.json": "d73b36483f2c3cd6e1fc8d59eb7e551422759121c0ac959e3caaa9ba3998f397",
-    "risk-management/tasks-rules-c3.buckets.json": "5cbfe755a9fb8d89af84142e84a34468eac44ddd677e0aaa0b34d295c8c56dfd",
-    "risk-management/tasks-rules-c3.json": "235904a97fd028637a6c4162eb088ed07b7646ddfa82a060b4824a06f5363067",
+    "risk-management/rules.json": "08a97a4f91b34696188cc4a511919b3114f7658653d8d9b1ea7560debaba1fba",
+    "risk-management/selection.json": "04e488a68f124b0be0d2c42eb6951271a78135742e3cd0c6616374a537e5c669",
+    "risk-management/tasks-rules-b4.buckets.json": "c88e155a3490c6094268a7cebdbd0fff5e2aa1a19f2c68629a803047781090fa",
+    "risk-management/tasks-rules-b4.json": "9c08f019bee70dafb5badbf87e3e7a6e130331ea4c63814f02ba1d7403d3f568",
+    "risk-management/tasks-rules-c3.buckets.json": "d417a1791263b850c3e0c3490fda4681124ccd72af70102579b5b170e327b531",
+    "risk-management/tasks-rules-c3.json": "8920f8726ffa4aa05139697e101aeb616b401aa61c83f7ba389906be59f66ab0",
     "security-remediation/kept-rules-c1.json": "5104fb20485117efb72c7a08237c44ca6e9d660f80ada56015936d2f212f27ed",
     "security-remediation/rules.json": "2544cf8b2e4e32039d96d7d00d41ac871c874d4057b5be1e7c12d109ac1c5141",
     "security-remediation/tasks-rules-c1.buckets.json": "a5be18b2d2404d8ae84c6fb8610f02e09ebeee412f0402a7134dadd2e1b39db8",
@@ -364,6 +364,11 @@
       "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
       "tree": "efbed72af32eca975e76420b67ad2440899fb956",
       "subject_sha256": "e1b1a006422dd8bf83f8034af102af560e7d324ca09318289fdec883d141ecda"
+    },
+    "risk-management": {
+      "commit": "56d24291c3fbfdc9d6d9984aa47363d62c5fb972",
+      "tree": "51371419b46d990fad5a26bcd435d4bb7f007259",
+      "subject_sha256": "4c5ed131ae1c0b497b1c27bd152aab9d7680294afb0725d509e788fc763f4863"
     },
     "security-test-generation": {
       "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",

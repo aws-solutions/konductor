@@ -73,6 +73,12 @@
       "date": "2026-12-07",
       "from": "../../../../../../../../../../tmp/sign-skill.yRUF/program-planning"
     },
+    "risk-management": {
+      "sha256": "1e4fc84c36155fbca1fa989c226836b0cfff1d417cb5ed21e062643c1849f4d5",
+      "by": "nihitkas",
+      "date": "2026-12-09",
+      "from": "8f8cad0bd76c:bench/baselines/risk-management"
+    },
     "security-test-generation": {
       "sha256": "e5fd5acd8279c2ab41daeb6403170777f8c2148ead27b897d78e555d7e28046e",
       "by": "nihitkas",
