@@ -615,7 +615,7 @@ test('skillpr-433-pair: 10 requests of policy-validation paired with infra-valid
   assert.equal(m.arms[0].name, 'skillpr-433'); assert.equal(m.arms[0].with, 'v5q');
   assert.match(m.arms[0].draft, /^d3b49c4e5[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-433-final');
   assert.notEqual(m.folder, old.folder);
-  assert.deepEqual(m.selectionSets, { 'policy-validation': { requests: 'bench/packs/konductor/suites/selection/skillpr-433-pair.policy-validation.json', fixture: 'trigger-iac' } });
+  assert.deepEqual(m.selectionSets, { 'policy-validation': { requests: 'bench/suites/selection/skillpr-433-pair.policy-validation.json', fixture: 'trigger-iac' } });
   // the request set passes the selection.json checks: 5 load (IAM files, IAM in the stack) and 5 none (stack checks, no IAM)
   const { data: set } = loadChecked('selection', PAIR_SET, { skill: 'policy-validation' });
   assert.deepEqual(['load', 'none'].map((k) => set.requests.filter((r) => r.expect === k).length), [5, 5]);
@@ -637,7 +637,18 @@ test('skillpr-433-pair: 10 requests of policy-validation paired with infra-valid
 
 test('selectionArgs: a plan\'s selectionSets entry gives cap select its --requests file (under the checkout) and --fixture; none gives nothing', () => {
   const m = load('skillpr-433-pair');
-  assert.deepEqual(selectionArgs('policy-validation', m), ['--requests', 'bench/packs/konductor/suites/selection/skillpr-433-pair.policy-validation.json', '--fixture', 'trigger-iac']);
+  assert.deepEqual(selectionArgs('policy-validation', m), ['--requests', 'bench/suites/selection/skillpr-433-pair.policy-validation.json', '--fixture', 'trigger-iac']);
+  // The frozen plan names the request file by its pre-move path; a checkout root maps it to the pack when that path is gone.
+  const root = tmp();
+  try {
+    const rel = 'suites/selection/skillpr-433-pair.policy-validation.json';
+    fs.mkdirSync(path.dirname(path.join(root, 'bench/packs/konductor', rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, 'bench/packs/konductor', rel), '[]');
+    assert.equal(selectionArgs('policy-validation', m, root)[1], path.join(root, 'bench/packs/konductor', rel), 'after the move');
+    fs.mkdirSync(path.dirname(path.join(root, 'bench', rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, 'bench', rel), '[]');
+    assert.equal(selectionArgs('policy-validation', m, root)[1], path.join(root, 'bench', rel), 'a checkout from before the move keeps its path');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
   assert.deepEqual(selectionArgs('design-quality-check', load('skillpr-433-retest')), []);
 });
 

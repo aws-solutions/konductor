@@ -31,11 +31,12 @@ test('every task has its fixture, hidden tests and reference, and its ids match'
   for (const id of ids) {
     const task = JSON.parse(fs.readFileSync(path.join(DIR, `${id}.json`), 'utf8'));
     assert.equal(task.id, id);
-    assert.equal(task.hidden, id);
+    // A versioned task (make-version.js) may keep its base task's hidden dir and reference.
+    assert.ok([id, id.replace(/-v\d+$/, '')].includes(task.hidden), `${id} names hidden ${task.hidden}`);
     // A twin or a negative control may run on another task's fixture.
-    assert.equal(task.fixture, task.controlKind === 'none' ? id : task.fixture);
+    assert.equal(task.fixture, task.controlKind === 'none' ? task.hidden : task.fixture);
     assert.ok(fs.existsSync(path.join(DIR, 'fixtures', task.fixture)), `fixtures/${task.fixture}`);
-    for (const d of ['hidden', 'solutions']) assert.ok(fs.existsSync(path.join(DIR, d, id)), `${d}/${id}`);
+    for (const d of ['hidden', 'solutions']) assert.ok(fs.existsSync(path.join(DIR, d, task.hidden)), `${d}/${task.hidden}`);
   }
 });
 
@@ -53,8 +54,9 @@ test('no task file or fixture names a host path or an internal tool', () => {
   const bad = /\/home\/|\/local\/|\/var\/tmp|@amazon|midway|brazil|kiro-cli|konductor/i;
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
   for (const id of ids) {
-    const extra = ['answers'].filter((d) => fs.existsSync(path.join(DIR, d, id)));
-    const files = [path.join(DIR, `${id}.json`), ...['hidden', 'solutions', ...extra].flatMap((d) => walk(path.join(DIR, d, id))), ...(fs.existsSync(path.join(DIR, 'fixtures', id)) ? walk(path.join(DIR, 'fixtures', id)) : [])];
+    const { hidden, fixture } = JSON.parse(fs.readFileSync(path.join(DIR, `${id}.json`), 'utf8'));
+    const extra = ['answers'].filter((d) => fs.existsSync(path.join(DIR, d, hidden)));
+    const files = [path.join(DIR, `${id}.json`), ...['hidden', 'solutions', ...extra].flatMap((d) => walk(path.join(DIR, d, hidden))), ...(fs.existsSync(path.join(DIR, 'fixtures', fixture)) ? walk(path.join(DIR, 'fixtures', fixture)) : [])];
     for (const f of files) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), bad, f);
   }
 });

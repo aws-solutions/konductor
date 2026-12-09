@@ -171,6 +171,13 @@ const selectionOf = (task, m = M()) => m.cells.find((c) => c.task === task)?.sel
  */
 const extraTasksOf = (root, m = M()) => (m.extraTasks?.length ? m.extraTasks.map((d) => path.join(root, 'bench', 'packs', 'konductor', d)).join(',') : '-');
 const selectionSkills = (m = M()) => [...new Set(m.cells.map((c) => c.selection).filter(Boolean))];
+// A frozen plan names a file by its path under the checkout as it was when the plan was written (bench/suites/...); after the corpus
+// moved into bench/packs/konductor the same file sits under that folder, so a path that is gone there is looked up in the pack.
+function underCheckout(root, rel) {
+  const at = path.join(root, rel);
+  return fs.existsSync(at) || !rel.startsWith('bench/') ? at : path.join(root, 'bench', 'packs', 'konductor', rel.slice('bench/'.length));
+}
+
 /**
  * The extra `cap select --write-tasks` flags of a skill whose plan names its own request set (`selectionSets.SKILL`: `requests`, a
  * path under the checkout, and `fixture`, a bench/packs/konductor/fixtures folder; the #433 pair test), or [] for the frozen set on trigger-docs.
@@ -178,7 +185,7 @@ const selectionSkills = (m = M()) => [...new Set(m.cells.map((c) => c.selection)
 function selectionArgs(skill, m = M(), root = '') {
   const s = m.selectionSets?.[skill];
   if (!s) return [];
-  return [...(s.requests ? ['--requests', root ? path.join(root, s.requests) : s.requests] : []), ...(s.fixture ? ['--fixture', s.fixture] : [])];
+  return [...(s.requests ? ['--requests', root ? underCheckout(root, s.requests) : s.requests] : []), ...(s.fixture ? ['--fixture', s.fixture] : [])];
 }
 
 /** '' when every task's scenario folder at R is the one at the pass 9 bench commit, so its v5q runs stay the baseline; else why not. */

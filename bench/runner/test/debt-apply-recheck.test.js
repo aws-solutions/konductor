@@ -15,8 +15,9 @@ const items = (verdicts = {}) => CHECKS.map((c) => ({ check: c, verdict: verdict
 function fixture() {
   const repo = mkScratch('applyrc-');
   const sc = path.join(repo, 'bench/packs/konductor/scenarios');
-  fs.mkdirSync(path.join(sc, 'lib'), { recursive: true });
-  fs.writeFileSync(path.join(sc, 'lib/stage.js'), "module.exports = { FAMILY: { 'deepseek-3.2': 'deepseek', 'glm-5': 'zhipu', 'claude-x': 'claude' } };\n");
+  const lib = path.join(repo, 'bench/scenarios/lib');
+  fs.mkdirSync(lib, { recursive: true });
+  fs.writeFileSync(path.join(lib, 'stage.js'), "module.exports = { FAMILY: { 'deepseek-3.2': 'deepseek', 'glm-5': 'zhipu', 'claude-x': 'claude' } };\n");
   for (const [batch, id, version] of [['t1', 't1-a', 4], ['t1', 't1-b', 6], ['t5', 't5-c', 3]]) {
     fs.mkdirSync(path.join(sc, batch), { recursive: true });
     fs.writeFileSync(path.join(sc, batch, `${id}.json`), `${JSON.stringify({ id, version, prompt: 'p', review: { family: 'zhipu', recheck: { family: 'zhipu', items: [] } }, handEdited: { version } })}\n`);
