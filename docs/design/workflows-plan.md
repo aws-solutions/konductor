@@ -652,7 +652,7 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   and every round reviews and corrects that copy, so the input document is never edited. Each round re-runs
   `design-quality-check` on the copy, and from round 2 on an architectural CRITICAL is checked before any
   correction: the round writes `Round status: escalated`, applies nothing, later rounds skip, and the report says
-  FUNDAMENTAL REDESIGN REQUIRED. A missing document, a document or `output_file` under `pe-review/`, or a document
+  FUNDAMENTAL REDESIGN REQUIRED. A missing document, a document or `output_file` under `pe-review/`, a document
   equal to `output_file`, a quality score under 3 at Step 1 and a score under 3 after a round's corrections each halt
   the run on a `run` check, with no override.
   The review runs single-voice, which the SOP allows in place of the deliberation panel. `doc_input` is a path only.

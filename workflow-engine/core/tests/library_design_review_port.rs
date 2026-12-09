@@ -246,13 +246,14 @@ fn no_stage_writes_the_input_document() {
             "the stage {name} must leave the input document alone",
         );
     }
-    // The run writes under `pe-review/` and copies the report to `output_file`, so load halts on a document at either.
+    // The run writes under `pe-review/` and copies the report to `output_file`, so load halts on a document at
+    // either and on an `output_file` under `pe-review/`.
     let load = prompt(&workflow, "load");
     assert!(
         load.contains(
             "{run.doc_input} or {run.output_file} resolves to a path inside the project's `pe-review/` folder"
         ),
-        "load halts where the document is under pe-review/"
+        "load halts where the document or output_file is under pe-review/"
     );
     assert!(
         load.contains("or {run.output_file} resolves to the same path as {run.doc_input}"),
@@ -293,6 +294,17 @@ fn write_rule(prompt: &str) -> Vec<&str> {
         .filter_map(|stop| rest.find(stop))
         .min()
         .unwrap_or(rest.len());
+    let tail = &rest[end..];
+    assert!(
+        [
+            ". ",
+            ", and run no build and no test.",
+            ", and never edit {run.doc_input}."
+        ]
+        .iter()
+        .any(|allowed| tail.starts_with(allowed)),
+        "the write rule names every file it allows: {tail:.60}"
+    );
     rest[..end].trim_end_matches('.').split(" and ").collect()
 }
 

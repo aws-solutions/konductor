@@ -27,7 +27,7 @@
 #
 # The SOP is strict: it stops at a gate unless the engineer overrides it. A
 # run has nobody to ask, so the port offers no override. A missing document, a
-# document or `output_file` under `pe-review/`, or a document equal to
+# document or `output_file` under `pe-review/`, a document equal to
 # `output_file`, a quality score under 3 at Step 1, and a score under 3 after
 # a round's corrections each halt the run on a `done_when` check, and the
 # engineer starts it again after revising. Each check reads a status file that
@@ -111,15 +111,15 @@ stages:
   - name: load
     agent: k-architect
     prompt: >-
-      Check that {run.doc_input} is a file, that it is not under `pe-review/`, and that {run.output_file} is not that
-      same file, then take stock of it. Change no file other than the files this stage must write, and run no
-      build and no test.
+      Check that {run.doc_input} is a file, that neither it nor {run.output_file} is inside `pe-review/`, and that the
+      two are not the same file, then take stock of the document. Change no file other than the files this stage must
+      write, and run no build and no test.
       Write {load.status} with exactly one line and nothing else: `document: missing` where {run.doc_input} is not a
       file you can read, `document: conflict` where {run.doc_input} or {run.output_file} resolves to a path inside the
       project's `pe-review/` folder, ignoring case where the file system does, or {run.output_file} resolves to the same
       path as {run.doc_input}, or `document: found` where none of these holds. The check this stage is judged by passes
-      only on `found`, so a run pointed at a path that is not there, at a file the run itself writes, or with a report
-      copy that would overwrite the document, halts here. Say in {load.inventory} which path was missing or which
+      only on `found`, so a run whose document is not there, whose document or report copy is inside `pe-review/`, or
+      whose report copy would overwrite the document halts here. Say in {load.inventory} which path was missing or which
       conflict held, so the run can be started again with the right one.
       Where the document is there, write to {load.inventory} its title, its section count, its approximate word
       count, and every section heading in order. Then list every verifiable claim it makes, the AWS service
