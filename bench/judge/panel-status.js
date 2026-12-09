@@ -8,7 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { familyOf, MIN_PANEL_FAMILIES } = require('./family.js');
 
-const PANEL_FILE = path.join(__dirname, 'calibrated-panel.json');
+// BENCH_PANEL_FILE points the ops stub tests at another record; a study never sets it.
+const PANEL_FILE = process.env.BENCH_PANEL_FILE || path.join(__dirname, 'calibrated-panel.json');
 
 /** The calibration record: `file` as a parsed object, or the bench's own calibrated-panel.json. */
 const loadPanel = (file = null) => file ?? JSON.parse(fs.readFileSync(PANEL_FILE, 'utf8'));

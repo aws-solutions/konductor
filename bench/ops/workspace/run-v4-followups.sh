@@ -215,12 +215,16 @@ host_checks() {
   aws sts get-caller-identity --profile "$PROFILE" > /dev/null 2>&1 || stop "AWS profile $PROFILE is missing or expired; refresh it and rerun"
 }
 
+# plan_backend: the --judge-backend of a plan call: "panel" (each judge on the backend calibrated-panel.json names) when the PANEL has a
+# kiro-cli judge, as judge_one does for the paid calls, else "opencode". A plan on opencode alone refuses a kiro-cli judge (no Bedrock mapping).
+plan_backend() { [ "$(panel_backends)" = opencode ] && echo opencode || echo panel; }
+
 # cue_check ROOT: stops unless every bundle of the runs under ROOT (RUNS, as ROOT-relative paths) is blind (bench judge --plan
 # prints `arm cues: none` or the count). No model call.
 cue_check() {
   local rel out bad=0
   for rel in "${RUNS[@]}"; do
-    out=$(node "$BENCH_JS" judge --run "$1/$rel" --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" \
+    out=$(node "$BENCH_JS" judge --run "$1/$rel" --judges "$PANEL" --judge-backend "$(plan_backend)" --aws-export-profile "$PROFILE" \
       --extra-tasks "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" --criteria-pack quality --concurrency 1 --plan 2>&1) || stop "the cue check failed on $rel: $(echo "$out" | tail -1)"
     echo "$out" | grep -q '^arm cues: none' || { say "arm cues still in the bundle of $rel: $(echo "$out" | grep -m1 '^arm cues')"; bad=$((bad + 1)); }
   done

@@ -9,7 +9,8 @@
 #   ARM_FROM=<main sha> bash run-rerun-v5.sh lite|standard|full --prepare-only  free: one bench call a gate that installs both arms; no agent
 #   ARM_FROM=<main sha> CAP=<credits> [JUDGE_CAP=<USD>] [JUDGE_CAP_CREDITS=<credits>] bash run-rerun-v5.sh lite|standard|full
 #                                         (JUDGE_CAP_CREDITS is needed when PANEL has a kiro-cli judge, e.g. PANEL=gpt-5.6-luna,amazon-ergo,grok-4.7:
-#                                         the judge step then runs `bench judge --judge-backend panel`, each judge on the backend calibrated-panel.json names)
+#                                         the cue check, the judge calls and the spend all go through `bench judge --judge-backend panel`, each judge on the backend
+#                                         calibrated-panel.json names; --plan runs `panel-cli.js check PANEL` (a free dry resolve) and refuses a judge that does not resolve)
 #                                         PAID: detaches (setsid nohup) and logs to $LOG; --foreground runs it in this terminal
 # MODE:
 #   lite      the LITE tasks the current gate lets run (run-lite-konductor-v2.sh's list; a reduced LITE is refused, D-334), 3 reps
@@ -454,6 +455,7 @@ refusals() {
     why=$(panel_why); [ -z "$why" ] || echo "$why"
     [ -z "$PANEL_STOP" ] || echo "the judge steps would stop: no three-judge panel (the runs and reports do not)"
   fi
+  if judges_mode && [ -n "$PANEL" ] && node "$PCLI" backends "$PANEL" > /dev/null 2>&1; then why=$(node "$PCLI" check "$PANEL" 2>&1) || echo "the judge panel $PANEL does not resolve: ${why#REFUSED: }"; fi
   why=$(arm_why); [ -z "$why" ] || echo "$why"
   why=$(runner_why); [ -z "$why" ] || echo "$why"
   why=$(fixes_why); [ -z "$why" ] || echo "$why"
