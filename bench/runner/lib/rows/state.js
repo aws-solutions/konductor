@@ -96,9 +96,16 @@ function startedState(row, ctx) {
   if (pid) return { state: 'running', why: `pid ${pid}`, pid };
   const rec = readRecord(ctx.ws, row.id);
   if (rec && starterAlive(rec, ctx)) return { state: 'running', why: `pid ${rec.pid}`, pid: rec.pid };
-  if ((rec && rec.exit === 0) || doneByFile(row, ctx)) return { state: 'done', why: '' };
+  if (doneByFile(row, ctx) || (rec && rec.exit === 0 && !row.detaches)) return { state: 'done', why: '' };
+  if (rec && row.detaches && rec.exit === 0) return { state: 'stopped', why: `${statusLine(row, ctx) || 'the launcher detached the job and the job has not finished'}; a rerun resumes` };
   if (rec) return { state: 'stopped', why: rec.exit === undefined ? 'interrupted; a rerun resumes' : `exit ${rec.exit}; a rerun resumes` };
   return null;
+}
+
+/** The first line of a detaching row's status file (how its job ended), else ''. */
+function statusLine(row, ctx) {
+  const text = row.done ? readTextOrNull(expand(row.done.file, row, ctx.ws)) : null;
+  return text ? text.split('\n')[0].trim() : '';
 }
 
 /** The first reason a row cannot start yet (a row it needs, or a file), or null. */

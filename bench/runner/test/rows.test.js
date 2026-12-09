@@ -131,6 +131,44 @@ test('a done-file that must contain a word: done only when the word is there', (
   assert.deepEqual([st.get('a').state, st.get('b').state], ['done', 'ready']);
 });
 
+// A launcher that detaches the paid job exits 0 at once, so its record's exit 0 means "started", not "finished" (row 48, 12-09: a pass
+// that stopped at 16:15 read as done and `run-row 48` refused). Such a row is done only by its status file.
+test('a detaching row is not done on a record exit 0: it is stopped, with the status line and a resume hint, until its status file says complete', () => {
+  const s = setUp([]);
+  const status = path.join(s.ws, 'pool.status');
+  const rows = [row('a', { detaches: true, done: { file: status, contains: 'STATUS complete' } })];
+  writeRecord(s.ws, 'a', { exit: 0 });
+  let st = rowStates(rows, { ws: s.ws, procs: [] }).get('a');
+  assert.equal(st.state, 'stopped');
+  assert.match(st.why, /detached.*rerun resumes/);
+  fs.writeFileSync(status, 'STATUS stopped: STOP: 3 bundles in a row failed (last b4)\n');
+  st = rowStates(rows, { ws: s.ws, procs: [] }).get('a');
+  assert.equal(st.state, 'stopped');
+  assert.match(st.why, /3 bundles in a row failed.*rerun resumes/);
+  fs.writeFileSync(status, 'STATUS partial: 2 bundle(s) not judged\n');
+  assert.match(rowStates(rows, { ws: s.ws, procs: [] }).get('a').why, /STATUS partial: 2 bundle/);
+  fs.writeFileSync(status, 'STATUS complete: 460 bundles judged\n');
+  assert.equal(rowStates(rows, { ws: s.ws, procs: [] }).get('a').state, 'done');
+});
+
+test('run-row starts a stopped detaching row again without --again, and still refuses it once its status says complete', () => {
+  const status = '{WS}/pool.status';
+  const s = setUp([row('a', { detaches: true, done: { file: status, contains: 'STATUS complete' } })]);
+  writeRecord(s.ws, 'a', { exit: 0 });
+  assert.equal(cmdRunRow({ _: ['a'] }, s.deps), 0);
+  assert.equal(s.calls.length, 1);
+  fs.writeFileSync(path.join(s.ws, 'pool.status'), 'STATUS complete: all\n');
+  assert.equal(cmdRunRow({ _: ['a'] }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /already done/);
+});
+
+test('the real registry marks row 48 as a detaching row that is done only by the judge pool status file', () => {
+  const r48 = loadRows(REAL_ROWS).find((r) => r.id === '48');
+  assert.equal(r48.detaches, true);
+  assert.match(r48.done.file, /judge-pool\.status$/);
+  assert.equal(r48.done.contains, 'STATUS complete');
+});
+
 test('lockHolder reads /proc/locks by the lock file inode: the holder pid, or null when no lock is held on it', () => {
   const s = setUp([]);
   const lock = path.join(s.ws, 'wait.lock');

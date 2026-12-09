@@ -33,9 +33,13 @@ function parse(argv) {
 /** The `bench judge` passes now running; a stop signal ends them so none outlives the pool. */
 const passes = new Set();
 
+/** The --status-file of this run: its one line says how the pass ended (`bench run-row` reads it: only STATUS complete means done). */
+let statusFile = null;
+const writeStatus = (line) => { if (statusFile) fs.writeFileSync(statusFile, `${line}\n`); };
+
 /** On SIGTERM or SIGINT: ends every running pass, then exits 143. shortcut: a pass's own kiro-cli children are left to the pass; ops scripts kill the whole process group. */
 function stopOnSignal() {
-  const stop = (sig) => () => { for (const c of passes) c.kill('SIGTERM'); console.log(`[${stamp()}] STOP: ${sig} received; ${passes.size} judge pass(es) ended`); process.exit(143); };
+  const stop = (sig) => () => { for (const c of passes) c.kill('SIGTERM'); writeStatus(`STATUS stopped: STOP: ${sig} received`); console.log(`[${stamp()}] STOP: ${sig} received; ${passes.size} judge pass(es) ended`); process.exit(143); };
   process.on('SIGTERM', stop('SIGTERM'));
   process.on('SIGINT', stop('SIGINT'));
 }
@@ -69,6 +73,7 @@ function printPlan({ units, judges, full, rows, caps, parallel }) {
 
 async function main(argv) {
   const o = parse(argv);
+  if (!o.plan) statusFile = o['status-file'] ?? null;
   const rows = routePanel(o.judges.split(','));
   const concurrency = Number(o.concurrency ?? rows.length);
   const units = fs.readFileSync(o.manifest, 'utf8').split('\n').filter(Boolean).map((l) => {
@@ -91,6 +96,9 @@ async function main(argv) {
   for (const f of r.failed) console.log(`[${stamp()}] FAILED ${f.id}: ${f.error}`);
   if (r.failed.length) console.log(`[${stamp()}] ${r.failed.length} bundle(s) not judged (listed above); they are not marked, and a rerun judges only their missing judges`);
   if (r.stopped) console.log(`[${stamp()}] ${r.stopped.startsWith('STOP') ? '' : 'stopped: '}${r.stopped}`);
+  if (r.stopped) writeStatus(`STATUS stopped: ${r.stopped}`);
+  else if (r.failed.length || r.left) writeStatus(`STATUS partial: ${r.failed.length} bundle(s) not judged, ${r.left} not tried; a rerun judges their missing judges`);
+  else writeStatus(`STATUS complete: ${r.done + r.skipped} of ${units.length} bundle(s) judged`);
   return r.failed.length || r.stopped ? 1 : 0;
 }
 

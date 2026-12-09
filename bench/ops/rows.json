@@ -8,6 +8,7 @@
       "env": { "STD_REPS": "2", "ARM_FROM": "ab452a31e0a051e7a1642407bdf358a08ebebf38", "ARM_NAME": "konductor-7pr", "PANEL": "gpt-5.6-luna,amazon-ergo,grok-4.7", "JUDGE_PARALLEL": "2" },
       "caps": [{ "via": "env", "name": "JUDGE_CAP", "value": 16, "unit": "USD" }, { "via": "env", "name": "JUDGE_CAP_CREDITS", "value": 4500, "unit": "credits" }],
       "approved": "owner 12-09 (this chat: 'Approve 3-judge scoring, credits 3,500' at 05:20, then 'Raise scoring cap to 4,500' at 13:43)", "overrides": { "parallel": "JUDGE_PARALLEL" },
+      "detaches": true, "done": { "file": "/var/tmp/konductor-bench-ab452a31e0a0/followup/judge-pool.status", "contains": "STATUS complete" },
       "running": { "lock": "/var/tmp/konductor-bench-ab452a31e0a0/wait.lock" }
     },
     {
