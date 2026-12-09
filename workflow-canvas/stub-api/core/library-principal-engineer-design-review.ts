@@ -28,16 +28,19 @@ export const PRINCIPAL_ENGINEER_DESIGN_REVIEW_TEXT = `# SPDX-License-Identifier:
 #
 # Each round reviews and corrects a working copy of the document. The input
 # document is never edited: Step 0 changes no file but its own two, round 1
-# makes the copy, and the report names it. Rounds 2 to 5 check for an
-# architectural CRITICAL before they correct anything. On one, the round writes
-# \`Round status: escalated\`, applies nothing, and every later round skips; the
-# report then says FUNDAMENTAL REDESIGN REQUIRED, which is the SOP's answer to
-# that stop.
+# makes the copy, and the report names it. Step 0 halts the run where
+# \`output_file\` is the document, so the report copy cannot overwrite it.
+# Rounds 2 to 5 check for an architectural CRITICAL before they correct
+# anything. On one, the round writes \`Round status: escalated\`, applies
+# nothing, and every later round skips; the report then says FUNDAMENTAL
+# REDESIGN REQUIRED, which is the SOP's answer to that stop. Round 1 does not
+# escalate, because the SOP escalates on a CRITICAL present after round 2.
 #
 # The SOP is strict: it stops at a gate unless the engineer overrides it. A run
-# has nobody to ask, so the port offers no override. A missing document, a
-# quality score under 3 at Step 1, and a score under 3 after a round's
-# corrections each halt the run on a \`done_when\` check, and the engineer starts
+# has nobody to ask, so the port offers no override. A missing document, an
+# \`output_file\` that is the document, a quality score under 3 at Step 1, and a
+# score under 3 after a round's corrections each halt the run on a \`done_when\`
+# check, and the engineer starts
 # it again after revising. Each check reads a status file that is also its
 # stage's declared output, and the runner blocks a stage whose declared output
 # did not change, so a line an earlier run left behind cannot carry a stage.
@@ -119,11 +122,13 @@ stages:
   - name: load
     agent: k-architect
     prompt: >-
-      Check that {run.doc_input} is a file, then take stock of it. Change no file other than the two this stage
-      writes, and run no build and no test.
-      Write {load.status} with exactly one line and nothing else: \`document: found\` where {run.doc_input} is a file
-      you can read, or \`document: missing\` where it is not. The check this stage is judged by reads that line, so a
-      run pointed at a path that is not there halts here. Say in {load.inventory} which path was missing, so the run
+      Check that {run.doc_input} is a file and that {run.output_file} is not that same file, then take stock of it.
+      Change no file other than the two this stage writes, and run no build and no test.
+      Write {load.status} with exactly one line and nothing else: \`document: missing\` where {run.doc_input} is not a
+      file you can read, \`document: conflict\` where {run.output_file} resolves to the same path as
+      {run.doc_input}, or \`document: found\` where neither holds. The check this stage is judged by passes only on
+      \`found\`, so a run pointed at a path that is not there, or one whose report copy would overwrite the document,
+      halts here. Say in {load.inventory} which path was missing, or that the two paths are the same, so the run
       can be started again with the right one.
       Where the document is there, write to {load.inventory} its title, its section count, its approximate word
       count, and every section heading in order. Then list every verifiable claim it makes, the AWS service

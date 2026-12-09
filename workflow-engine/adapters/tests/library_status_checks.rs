@@ -126,7 +126,7 @@ const CASES: &[Case] = &[
         recipe: "k-principal-engineer-design-review",
         check: "document-found",
         passes: &["document: found"],
-        fails: &["document: missing"],
+        fails: &["document: missing", "document: conflict"],
     },
     Case {
         recipe: "k-principal-engineer-design-review",

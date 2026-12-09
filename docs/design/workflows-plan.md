@@ -652,12 +652,13 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   and every round reviews and corrects that copy, so the input document is never edited. Each round re-runs
   `design-quality-check` on the copy, and from round 2 on an architectural CRITICAL is checked before any
   correction: the round writes `Round status: escalated`, applies nothing, later rounds skip, and the report says
-  FUNDAMENTAL REDESIGN REQUIRED. A missing document, a quality score under 3 at Step 1 and a score under 3 after a
-  round's corrections each halt the run on a `run` check, with no override. The review runs single-voice, which
-  the SOP allows in place of the deliberation panel. `doc_input` is a path only. `core/tests/library_design_review_port.rs`
-  holds every step to a stage, holds every halt and every round to a check whose status file its own stage declares,
-  holds the input document to never being a stage's output, holds rounds 2 to 5 to the skip and escalation lines,
-  holds each pinned report line out of the SOP that writes it, and holds each stage prompt to a golden file.
+  FUNDAMENTAL REDESIGN REQUIRED. A missing document, an `output_file` that is the document, a quality score under 3
+  at Step 1 and a score under 3 after a round's corrections each halt the run on a `run` check, with no override.
+  The review runs single-voice, which the SOP allows in place of the deliberation panel. `doc_input` is a path only.
+  `core/tests/library_design_review_port.rs` holds every step to a stage, holds every halt and every round to a check
+  whose status file its own stage declares, holds the input document to never being a stage's output, holds rounds 2
+  to 5 to the skip and escalation lines, holds each pinned report line out of the SOP that writes it, and holds each
+  stage prompt to a golden file.
 - **The ports still to write:** none that slice 3a can express. Every other SOP waits on what its planned Library row
   names, such as a user-only start, browser stages that can write a file, human gates and revise loops, calls to
   other workflows, and, for `k-code-cleanup`, `k-e2e-test-generation` and `k-full-sdlc`, a way to hold a run to the

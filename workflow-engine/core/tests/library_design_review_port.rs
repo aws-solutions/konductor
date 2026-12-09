@@ -245,6 +245,13 @@ fn no_stage_writes_the_input_document() {
             "the stage {name} must leave the input document alone",
         );
     }
+    // The output stage copies the report to `output_file`, so load halts the run where that path is the document.
+    assert!(
+        prompt(&workflow, "load").contains(
+            "`document: conflict` where {run.output_file} resolves to the same path as {run.doc_input}"
+        ),
+        "load halts where output_file is the document"
+    );
     assert_eq!(workflow.params["doc_input"].required, Some(true));
     assert_eq!(
         workflow.params["output_file"].default.as_deref(),
