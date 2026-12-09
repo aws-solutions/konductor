@@ -229,8 +229,9 @@
       "caps": [{ "via": "arg", "flag": "--cap", "value": 630, "unit": "credits" }], "approved": "owner 12-08"
     },
     {
-      "id": "50", "title": "skills-line test", "caps": [{ "via": "fixed", "value": 500 }], "approved": "owner 12-09 (message to mate)",
-      "blocked": "pending build: chat-394 builds the plan; script and env are not set yet"
+      "id": "50", "title": "skills-line test: 22 clean-study runs with the Skills line as a required first step (live draft arm 5e3b28f80)", "checkout": "skills-line", "script": "bench/ops/workspace/run-ctx-test.sh",
+      "args": ["--test", "skills-line", "{caps}"], "planArgs": ["--test", "skills-line", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 500, "unit": "credits" }],
+      "approved": "owner 12-09 about 14:35 UTC: 'Approve skills-line test, cap 500'"
     }
   ]
 }
