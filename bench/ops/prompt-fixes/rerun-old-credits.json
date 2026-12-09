@@ -3,8 +3,7 @@
  "sources": {
   "lite": "$KONDUCTOR_WS/reports/lite-run-2026-11-21/runs",
   "standard": "/var/tmp/konductor-standard-v2/runs",
-  "v4": "/var/tmp/konductor-prompt-fix-v4/runs",
-  "cc": "/var/tmp/konductor-standard-v2/claude/runs"
+  "v4": "/var/tmp/konductor-prompt-fix-v4/runs"
  },
  "tasks": {
   "t1-nfr-report-queries": {
@@ -2325,10 +2324,5 @@
     "ratio": 3.57
    }
   ]
- },
- "cc": {
-  "usdPerCredit": 0.09,
-  "tasks": 34,
-  "runs": 34
  }
 }

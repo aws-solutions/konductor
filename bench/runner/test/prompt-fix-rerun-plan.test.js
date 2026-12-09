@@ -32,7 +32,6 @@ test('judgeHead: a judge-only checkout must hold the commit the study was frozen
   assert.match(judgeHead(repo, pin), /does not hold the frozen bench commit/);
 });
 
-const V5CC = `cc-${V5}`;
 // A gate of 3 tasks in 2 batches (t3 is skipped by the gate and is not in `run`), and an old-credits table with one task of each source.
 const GATE = {
   run: [{ id: 't1-a', batch: 't1', credits: 2 }, { id: 't1-b', batch: 't1' }, { id: 't2-c', batch: 't2', credits: 9 }],
@@ -40,7 +39,6 @@ const GATE = {
 };
 const TABLE = {
   ratio: { median: 3 },
-  cc: { usdPerCredit: 0.1 },
   tasks: {
     't1-a': { standard: { vanilla: { n: 2, mean: 4, max: 5 } }, v4: { adaptive: { n: 3, mean: 10, max: 14 } } },
     't1-b': { lite: { vanilla: { n: 3, mean: 2, max: 3 } } },
@@ -56,8 +54,8 @@ test('cells: rep, then batch, then task; vanilla then v5q, so a stop leaves whol
   assert.equal(cells('lite', GATE).length, 18, 'lite: 3 reps of 6');
   assert.deepEqual([...new Set(cells('lite', GATE).map((x) => x.rep))], [1, 2, 3]);
   assert.deepEqual([...new Set(cells('standard-b', GATE).map((x) => x.rep))], [2]);
-  assert.deepEqual([...new Set(cells('claude-a', GATE).map((x) => x.arm))], ['cc-vanilla', V5CC]);
   assert.throws(() => cells('nope', GATE), /step must be/);
+  assert.throws(() => cells('claude-a', GATE), /step must be/, 'no script runs a Claude Code step (D-355)');
 });
 
 test('perTask: vanilla from the old runs of the step first, v5q from v4 (3 runs or more) else vanilla times the median ratio, both with the review factor', () => {
@@ -69,20 +67,17 @@ test('perTask: vanilla from the old runs of the step first, v5q from v4 (3 runs 
   assert.ok(Math.abs(p['t1-b'].v5 - 7.2) < 1e-9, '2 x 3 x 1.2');
   assert.equal(p['t2-c'].vanilla, 9, 'no old run: the gate pilot cost');
   assert.equal(perTask('lite', GATE, TABLE)['t1-b'].vanilla, 2);
-  const cc = perTask('claude-a', GATE, TABLE);
-  assert.ok(Math.abs(cc['t1-a'].vanilla - 0.4) < 1e-9 && Math.abs(cc['t1-a'].v5 - 1.2) < 1e-9, 'Claude Code: the Kiro forecast times the USD a credit');
 });
 
-test('limit: the base unless twice the forecast is more (up to 5, at most 150); Claude Code keeps its USD 8', () => {
+test('limit: the base unless twice the forecast is more (up to 5, at most 150)', () => {
   assert.equal(limit('standard-a', GATE, 't1-a', VANILLA, TABLE), 30);
   assert.equal(limit('standard-a', GATE, 't1-a', V5, TABLE), 80);
   const big = { ...TABLE, tasks: { ...TABLE.tasks, 't2-c': { standard: { vanilla: { n: 1, mean: 40, max: 40 } } } } };
   assert.equal(limit('standard-a', GATE, 't2-c', V5, big), 150, '2 x 40 x 3 x 1.2 is over 150');
   assert.equal(limit('standard-a', GATE, 't2-c', VANILLA, big), 80, '2 x 40');
-  assert.equal(limit('claude-a', GATE, 't1-a', V5CC, TABLE), 8);
 });
 
-test('plan: forecast, high, ceiling, cap in steps of 50 (USD 5 for Claude Code), the 60% stop and the time', () => {
+test('plan: forecast, high, ceiling, cap in steps of 50, the 60% stop and the time', () => {
   const p = plan('standard-a', GATE, TABLE);
   assert.equal(p.runs, 6);
   assert.deepEqual(p.expected, { vanilla: 15, v5q: 51.6, total: 66.6 });
@@ -92,11 +87,7 @@ test('plan: forecast, high, ceiling, cap in steps of 50 (USD 5 for Claude Code),
   assert.equal(p.ceiling, 3 * 30 + 3 * 80);
   assert.equal(p.unit, 'credits');
   assert.ok(p.hours.mid > 0 && p.hours.low < p.hours.mid && p.hours.mid < p.hours.high);
-  const c = plan('claude-a', GATE, TABLE);
-  assert.equal(c.unit, 'USD');
-  assert.equal(c.cap % 5, 0);
-  assert.equal(c.ceiling, 6 * 8);
-  assert.equal(c.judge.runs, 6);
+  assert.equal(p.judge.runs, 6);
 });
 
 test('remaining and mayStart: a done run leaves the forecast; a run starts only with its limit left, and from 60% only while the rest fits', () => {
@@ -112,23 +103,20 @@ test('remaining and mayStart: a done run leaves the forecast; a run starts only 
   assert.equal(mayStart('standard-a', GATE, d, 60, VANILLA, 't1-b', 200, TABLE), null, 'under 60% of a larger cap');
 });
 
-test('extract: per task and arm runs, mean and max from the ledgers; the v4 ratio is the median over tasks with 3 runs in both arms; the Claude Code USD a credit', () => {
+test('extract: per task and arm runs, mean and max from the ledgers; the v4 ratio is the median over tasks with 3 runs in both arms', () => {
   const root = mkScratch('rerunext-');
   const put = (dir, lines) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'credit-ledger.jsonl'), `${lines.map((l) => JSON.stringify({ kind: 'run', unit: 'credits', ...l })).join('\n')}\n{broken`); };
-  const dirs = { lite: path.join(root, 'lite'), standard: path.join(root, 'std'), v4: path.join(root, 'v4'), cc: path.join(root, 'cc') };
+  const dirs = { lite: path.join(root, 'lite'), standard: path.join(root, 'std'), v4: path.join(root, 'v4') };
   put(path.join(dirs.standard, 'r1/t1'), [{ arm: 'vanilla', task: 'x', credits: 2, charged: 4 }, { arm: 'vanilla', task: 'x', credits: 2 }, { arm: 'konductor', task: 'x', credits: 9 }]);
   put(path.join(dirs.lite, 'r1/t1'), [{ arm: 'vanilla', task: 'y', credits: 5 }]);
   put(path.join(dirs.v4, 'A'), [1, 2, 3].flatMap((i) => [{ arm: 'vanilla', task: 'z', credits: 2 }, { arm: 'konductor-adaptive', task: 'z', credits: 6 + i }]));
-  const ccRun = path.join(dirs.cc, 'r1/t1/cc-vanilla/x/1');
-  fs.mkdirSync(ccRun, { recursive: true });
-  fs.writeFileSync(path.join(ccRun, 'result.json'), JSON.stringify({ armId: 'cc-vanilla', taskId: 'x', costUsd: 0.3 }));
   const out = path.join(root, 'table.json');
   const t = extract(out, dirs);
   assert.deepEqual(t.tasks.x.standard.vanilla, { n: 2, mean: 3, max: 4 }, 'charged wins over credits');
   assert.deepEqual(t.tasks.y.lite.vanilla, { n: 1, mean: 5, max: 5 });
   assert.equal(t.tasks.z.v4.adaptive.mean, 8);
   assert.equal(t.ratio.median, 4);
-  assert.equal(t.cc.usdPerCredit, 0.1, '0.3 USD over 3 credits');
+  assert.equal(t.cc, undefined, 'no Claude Code table (D-355)');
   assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')).ratio.tasks, [{ task: 'z', ratio: 4 }]);
 });
 
@@ -143,6 +131,6 @@ test('extract with the default sources needs KONDUCTOR_WS, and the table names t
 
 test('the committed old-credits table covers the current gates and every step name has a config', () => {
   const t = JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/prompt-fixes/rerun-old-credits.json'), 'utf8'));
-  assert.ok(t.ratio.median > 1 && t.cc.usdPerCredit > 0 && Object.keys(t.tasks).length > 60);
-  assert.deepEqual(Object.keys(STEPS), ['lite', 'standard-a', 'standard-b', 'claude-a', 'claude-b']);
+  assert.ok(t.ratio.median > 1 && t.cc === undefined && Object.keys(t.tasks).length > 60);
+  assert.deepEqual(Object.keys(STEPS), ['lite', 'standard-a', 'standard-b']);
 });
