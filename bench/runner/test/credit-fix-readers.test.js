@@ -31,6 +31,15 @@ test('refs report: a recorded-2x run scores at its single credits', () => {
   assert.equal(R.scoreRun(dir, { manifest: R.loadManifest() }).credits, 1.5);
 });
 
+test('planonly scoreRun and study results: a recorded-2x run reads as its single credits', () => {
+  const dir = doubledRun(mkScratch('credfix-ops-'), 'plan-arm', 'plan-task');
+  fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ armId: 'plan-arm', taskId: 'plan-task', status: 'success', credits: 3, creditsCharged: 3, checks: [], finalText: '' }));
+  assert.equal(require('../../ops/prompt-fixes/planonly.js').scoreRun(dir).credits, 1.5);
+  const study = require('../../ops/prompt-fixes/study.js');
+  assert.ok(study.results, 'study exports results');
+  assert.equal(study.results(path.dirname(path.dirname(path.dirname(dir))))[0].credits, 1.5);
+});
+
 test('probe report: a recorded-2x run scores at its single credits', () => {
   const dir = doubledRun(mkScratch('credfix-probes-'), 'k-canary', 'probe-u3-circuit-breaker');
   assert.equal(P.scoreRun(dir, { manifest: P.loadManifest() }).credits, 1.5);

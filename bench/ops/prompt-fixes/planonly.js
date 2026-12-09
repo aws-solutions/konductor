@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sha256 } = require('../../runner/lib/util.js');
 const { layout } = require('../../runner/lib/paths.js');
+const { fixRunCredits } = require('../../runner/lib/credit-fix.js');
 const { livePackRecord } = require('../../runner/lib/pack.js');
 
 const TASK = 'plan-only-export-limit';
@@ -43,7 +44,7 @@ function holdsPlan(text) {
 
 /** One finished run's facts from its result.json directory. */
 function scoreRun(dir) {
-  const r = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
+  const r = fixRunCredits(JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')), dir);
   const checks = Array.isArray(r.checks) ? r.checks : [];
   const treeUnchanged = checks.length > 0 && checks.every((c) => c.passed === true);
   const plan = holdsPlan(r.finalText);

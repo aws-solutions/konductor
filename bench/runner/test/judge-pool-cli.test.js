@@ -57,6 +57,15 @@ test('a failing pass exits 1 and the others still finish', async () => {
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 
+test('a flag with no value, or a value with no flag, is refused instead of shifting the later pairs (D-438)', () => {
+  const s = setup(['a']);
+  try {
+    assert.throws(() => parse([...s.argv, '--parallel']), /no value|odd/);
+    assert.throws(() => parse(['stray', ...s.argv]), /--flag|odd|not a flag/);
+    assert.throws(() => parse([...s.argv, 'cap', '5']), /not a flag/);
+  } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
+});
+
 test('JUDGE_PARALLEL below 1 or not a whole number is refused', () => {
   const s = setup(['a']);
   try {

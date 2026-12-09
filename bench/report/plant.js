@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { runDirsUnder, runRootsFrom, groupConfigOf } = require('./probes.js');
 const { wilson } = require('./probes-stats.js');
+const { fixRunCredits } = require('../runner/lib/credit-fix.js');
 const { readPlantField, mainFailure, tallyMeasures, PlantFormatError, EXCLUSION_POLICY, NOT_COUNTED } = require('../runner/lib/plant/score.js');
 const { readManifest, sha256Hex, isToyKey, ReleaseRefused, MANIFEST_FILE } = require('../runner/lib/plant/manifest.js');
 const { isPlantArmId } = require('../runner/lib/arms.js');
@@ -83,7 +84,7 @@ const isPlantRun = (result) => isPlantArmId(result.armId);
 
 /** The plant row of the run in `dir`, with its suite's run config, null for a non-plant run. Throws on a plant run with no plant field or an unknown schemaVersion. */
 function plantRowOf(root, dir) {
-  const result = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
+  const result = fixRunCredits(JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')), dir);
   if (!isPlantRun(result)) return null;
   // A budget_skipped cell never ran, so it carries no plant field; skip it instead of refusing the whole report
   // (DEBT D-19). A genuine plant run still missing its plant field is an error below.

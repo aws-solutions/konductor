@@ -22,6 +22,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { fixRunCredits } = require('../../runner/lib/credit-fix.js');
 const { EXPECT } = require('../../runner/lib/plan-call.js');
 const { sumLedgers, ledgerDirs } = require('../../runner/lib/credit-ledger.js');
 const { makeSplitReader } = require('../../runner/lib/credit-watch.js');
@@ -165,7 +166,7 @@ function largest(dir) {
 
 /** Results under DIR: [{ task, arm, credits }] from every result.json. */
 function results(dir) {
-  return filesNamed(dir, 'result.json').map((p) => JSON.parse(fs.readFileSync(p, 'utf8')));
+  return filesNamed(dir, 'result.json').map((p) => fixRunCredits(JSON.parse(fs.readFileSync(p, 'utf8')), path.dirname(p)));
 }
 
 /**
@@ -285,4 +286,4 @@ function main([cmd, a, b, c]) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { ARMS, STEPS, CX, PANEL, filesNamed, cells, forecast, spent, rebook, usdSpent, mayStart, judgeMayStart, judgePerRun, gate, largest };
+module.exports = { ARMS, STEPS, CX, PANEL, filesNamed, cells, forecast, spent, rebook, usdSpent, mayStart, judgeMayStart, judgePerRun, gate, largest, results };

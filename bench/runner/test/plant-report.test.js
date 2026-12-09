@@ -310,6 +310,18 @@ test('plant-report carries the cost of the runs it counts, by unit, and counts t
   assert.deepEqual(validate(SCHEMA.$defs.plantReport, report), []);
 }));
 
+test('plant-report cost reads a run recorded at 2x (D-432) as its single credits (D-437)', () => withRoot((root) => {
+  const rel = fakeRelease(root);
+  const suite = writeSuite(root, 's', [plant(rel)], { costs: [{ credits: 3 }] });
+  const turn = { sessionUpdate: 'session_info_update', _meta: { kiro: { promptTurnSummaries: [{ unit: 'credit', usage: 1.5 }], kind: 'turn_completion', executionId: 'e1', turnId: 'e1', requestIds: ['r'] } } };
+  const meta = { sessionId: 's', meteringUsage: [{ value: 1.5, unit: 'credit' }], turnDurationMs: 10 };
+  const stream = [{ type: 'sessionUpdate', data: { sessionId: 's', update: turn } }, { type: 'metadata', data: meta }, { type: 'runFinished', data: { status: 'success' } }];
+  fs.writeFileSync(path.join(suite, 'plant-policy', 'task-0', 'rep-1', 'stream.jsonl'), stream.map((e) => JSON.stringify(e)).join('\n'));
+  const out = path.join(root, 'cost-out');
+  cmdPlantReport({ run: suite, release: rel.dir, out });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'plant-report.json'), 'utf8')).cost.credits, 1.5);
+}));
+
 test('bench.js plant-report --json on bad input prints nothing on stdout and exits 2', () => withRoot((root) => {
   const r = spawnSync(process.execPath, [BENCH_JS, 'plant-report', '--run', root, '--out', path.join(root, 'o'), '--json'], { encoding: 'utf8' });
   assert.equal(r.status, 2);

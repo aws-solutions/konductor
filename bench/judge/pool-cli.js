@@ -17,7 +17,11 @@ const { runBundlePool, sliceOf } = require('./bundle-pool.js');
 
 function parse(argv) {
   const o = {};
-  for (let i = 0; i < argv.length; i += 2) o[argv[i].replace(/^--/, '')] = argv[i + 1];
+  for (let i = 0; i < argv.length; i += 2) {
+    if (!argv[i].startsWith('--')) throw new Error(`${argv[i]} is not a flag (each flag is --name VALUE)`);
+    if (i + 1 >= argv.length) throw new Error(`${argv[i]} has no value`);
+    o[argv[i].slice(2)] = argv[i + 1];
+  }
   for (const k of ['manifest', 'judges', 'bench', 'profile', 'cap-usd', 'cap-credits', 'spent-dir']) if (o[k] === undefined) throw new Error(`--${k} is needed`);
   const parallel = Number(o.parallel ?? 2);
   if (!Number.isInteger(parallel) || parallel < 1) throw new Error(`--parallel is a whole number of 1 or more, not ${o.parallel}`);
