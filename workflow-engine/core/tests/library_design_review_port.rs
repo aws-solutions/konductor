@@ -6,7 +6,8 @@
 //! prompt in full, so the tests here hold what a golden cannot: that every step reaches a stage, that every halt and
 //! every round is a check on a status file its own stage declares, that rounds 2 to 5 skip after the loop ends and
 //! escalate before they correct, that no stage writes the input document, that each prompt lets its stage change only
-//! its own files under `pe-review/` and the report copy, and that the report pins the lines its SOP writes. Which lines pass each check is held in `adapters/tests/library_status_checks.rs`.
+//! its own files, plus the working copy in rounds 2 to 5 and the report copy in the output stage, and that the report
+//! pins the lines its SOP writes. Which lines pass each check is held in `adapters/tests/library_status_checks.rs`.
 //!
 //! Run with `UPDATE_GOLDEN=1` set, the golden test rewrites the golden files from the rendered prompts instead of
 //! failing on a difference. Do that only for a change of the port that is meant to change a prompt, and read the diff.
@@ -249,7 +250,7 @@ fn no_stage_writes_the_input_document() {
     let load = prompt(&workflow, "load");
     assert!(
         load.contains(
-            "`document: conflict` where {run.doc_input} resolves to a path under `pe-review/`"
+            "{run.doc_input} or {run.output_file} resolves to a path inside the project's `pe-review/` folder"
         ),
         "load halts where the document is under pe-review/"
     );
@@ -264,81 +265,61 @@ fn no_stage_writes_the_input_document() {
     );
 }
 
-/// The files a stage may change besides its own declared outputs: rounds 2 to 5 correct round 1's copy, and the
-/// output stage copies the report to the path the run asked for.
-const OTHER_WRITES: &[(&str, &[&str])] = &[
-    ("round-2", &["{round-1.copy}"]),
-    ("round-3", &["{round-1.copy}"]),
-    ("round-4", &["{round-1.copy}"]),
-    ("round-5", &["{round-1.copy}"]),
-    ("output", &["{run.output_file}"]),
+/// How a write rule names a stage's own outputs: the runner lists them on the prompt's `Files this stage must write`
+/// line, so the rule draws no output link of its own.
+const OWN_FILES: &str = "the files this stage must write";
+
+/// The files a stage may change besides its own outputs: rounds 2 to 5 correct round 1's copy, and the output stage
+/// copies the report to the path the run asked for.
+const OTHER_WRITES: &[(&str, &str)] = &[
+    ("round-2", "the working copy"),
+    ("round-3", "the working copy"),
+    ("round-4", "the working copy"),
+    ("round-5", "the working copy"),
+    ("output", "{run.output_file}"),
 ];
 
-/// The files a prompt's `Change no file other than A and B` rule names, as the references it writes them with.
-fn write_rule(prompt: &str) -> Vec<String> {
-    let (_, rest) = prompt
-        .split_once("Change no file other than ")
-        .expect("the stage states its write rule");
+/// The files a prompt's one `Change no file other than A and B` rule names.
+fn write_rule(prompt: &str) -> Vec<&str> {
+    const RULE: &str = "Change no file other than ";
+    assert_eq!(
+        prompt.matches(RULE).count(),
+        1,
+        "the stage states one write rule"
+    );
+    let (_, rest) = prompt.split_once(RULE).unwrap_or_default();
     let end = [", ", ". "]
         .iter()
         .filter_map(|stop| rest.find(stop))
         .min()
         .unwrap_or(rest.len());
-    rest[..end]
-        .trim_end_matches('.')
-        .split(" and ")
-        .map(str::to_string)
-        .collect()
+    rest[..end].trim_end_matches('.').split(" and ").collect()
 }
 
 #[test]
-fn every_stage_may_change_only_its_own_files_under_pe_review_and_the_report_copy() {
+fn every_stage_may_change_only_its_own_files_and_its_named_extra() {
     let workflow = workflow();
     for stage in &workflow.stages {
-        let mut named = write_rule(stage.prompt.as_deref().unwrap_or_default());
-        named.sort();
-        let mut expected: Vec<String> = stage
-            .outputs
+        let prompt = stage.prompt.as_deref().unwrap_or_default();
+        let extra = OTHER_WRITES
             .iter()
-            .map(|(name, _)| format!("{{{}.{name}}}", stage.name))
-            .chain(
-                OTHER_WRITES
-                    .iter()
-                    .filter(|(name, _)| *name == stage.name)
-                    .flat_map(|(_, files)| files.iter().map(|file| file.to_string())),
-            )
-            .collect();
-        expected.sort();
+            .find(|(name, _)| *name == stage.name)
+            .map(|(_, file)| *file);
+        let expected: Vec<&str> = [OWN_FILES].into_iter().chain(extra).collect();
         assert_eq!(
-            named, expected,
+            write_rule(prompt),
+            expected,
             "the stage {} may change only these",
             stage.name
         );
-        for reference in &named {
-            if reference == "{run.output_file}" {
-                continue;
-            }
-            let (owner, output) = reference
-                .trim_matches(|c| c == '{' || c == '}')
-                .split_once('.')
-                .unwrap_or_else(|| panic!("{reference} names a stage output"));
-            let path = &stage_output(&workflow, owner, output);
+        if extra == Some("the working copy") {
             assert!(
-                path.starts_with("pe-review/"),
-                "the stage {} may change {reference}, which is {path}",
+                prompt.contains("{round-1.copy}, the working copy"),
+                "the stage {} names its working copy",
                 stage.name
             );
         }
     }
-}
-
-fn stage_output(workflow: &Workflow, owner: &str, output: &str) -> String {
-    stage(workflow, owner)
-        .outputs
-        .iter()
-        .find(|(name, _)| name == output)
-        .map(|(_, path)| path.clone())
-        .unwrap_or_else(|| panic!("{owner} declares {output}"))
 }
 
 #[test]
