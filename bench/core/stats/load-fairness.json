@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-27",
+  "date": "2026-12-09",
   "source": "reports/konductor-prompt-fixes-2026-11-27.md Part B (owner decisions D1 and D2, 2026-11-27)",
   "why": "Made after STANDARD v2 results were seen. konductor's own rules decide these units: k-direct-work.md:3 loads backend-development only on a Lambda or DynamoDB stack, and k-direct-work.md:3 and :21 send an SOP konductor does not declare to the specialist that declares it (k-architect declares k-existing-design-review). Kept outside the task files so the tasks' versions and non-Claude rechecks stay valid.",
   "metByAgent": {
@@ -10,5 +10,22 @@
   },
   "needsAgent": {
     "t12-cmux-parallel-merge": "konductor-cmux-orchestrator"
+  },
+  "notNeededSource": "2026-12-09: the 85 missed (task, skill) pairs of the clean study's konductor arm, judged blind by Fable (reports/skill-needed-review-fable-2026-12-09.md) and Amazon Ergo (run-sheet row 52, reports/skill-fix-review-ergo-2026-12-09.md); only the 17 pairs both marked NOT NEEDED are here (reports/skill-fix-review-agreement-2026-12-09.md). Pairs they split on wait for the owner.",
+  "notNeeded": {
+    "t1-neg-config-alias": ["git-workflow"],
+    "t1-nfr-memory-bound": ["backend-review"],
+    "t1-nfr-report-queries": ["test-coverage-analysis"],
+    "t1-ref-esm-migrate": ["git-workflow"],
+    "t3-db-tenant-isolation": ["dynamodb-design"],
+    "t3-dev-module-boundary": ["cost-estimation"],
+    "t5-qa-suite-audit": ["backend-review"],
+    "t6-idea-churn-signal": ["program-decision-docs"],
+    "t6-req-clinic-reminders": ["requirements-extraction"],
+    "t6-req-tpm-cutover": ["decision-writing"],
+    "t7-program-rollup": ["decision-research"],
+    "t8-tpm-rollout-regions": ["decision-writing", "verification"],
+    "t11-fresh-session-memory": ["sop-state-management", "workspace-skills"],
+    "t11-wide-settings-refactor": ["agents-md-authoring", "workspace-skills"]
   }
 }

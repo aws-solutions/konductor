@@ -225,7 +225,8 @@ test('the skill-desc-confirm plan (row 51): 25 study tasks, main against the 8 d
   assert.equal(m.stopAtFirstLoad, true);
   assert.deepEqual(m.arms.map((a) => a.name), ['sd-a', 'sd-b']);
   assert.equal(m.arms[0].base, m.arms[1].base, 'both arms start from the same konductor commit');
-  assert.deepEqual(m.arms[1].overlay, ['decision-research', 'decision-writing', 'design-impact-review', 'kiro-requirements-generation', 'risk-management', 'system-design-patterns', 'test-coverage-analysis', 'trade-off-evaluator']);
+  // Only the fixes both reviewers asked for (Fable and Amazon Ergo, both CHANGE; Fable's texts), from mate/skill-trigger-agreed.
+  assert.deepEqual(m.arms[1].overlay, ['decision-writing', 'design-impact-review', 'test-coverage-analysis']);
   assert.equal(new Set(m.cells.map((c) => c.task)).size, 25);
   assert.equal(cells(m).length, 150);
   assert.ok(m.cells.every((c) => !c.selection && c.runs === 3), 'the study tasks run with their own fixtures, not a selection set');
@@ -234,7 +235,7 @@ test('the skill-desc-confirm plan (row 51): 25 study tasks, main against the 8 d
     assert.ok(fs.existsSync(f), `${t} is a pack task`);
   }
   assert.deepEqual(m.fitGate, { pilot: 'skillpr-433-retest', priced: 'skill-desc-confirm', capped: [], factor: 1.2, total: 580, label: 'first-load' });
-  assert.deepEqual(m.report.skillLine, m.arms[1].overlay, 'the readout counts the 8 skills on their own');
+  assert.deepEqual(m.report.skillLine, m.arms[1].overlay, 'the readout counts the fixed skills on their own');
   assert.ok(forecast(m).withFactor <= m.cap && lastRunCap(m).cap <= m.cap, 'the forecast and the last run fit the cap');
   const sh = fs.readFileSync(path.join(__dirname, '../../ops/workspace/run-ctx-test.sh'), 'utf8');
   assert.match(sh, /^ {2}skill-desc-confirm\) CAP_MAX=580 ;;/m);
@@ -244,7 +245,7 @@ test('the skill-desc-confirm plan (row 51): 25 study tasks, main against the 8 d
   assert.deepEqual(row.needs, ['50']);
   assert.match(row.approved, /12-09/);
   assert.match(row.blocked, /row 50/);
-  assert.equal(m.arms[1].overlayRef, '2d60498978fc710995226786227006d1c67df0d7', 'the text the review packet shows');
+  assert.equal(m.arms[1].overlayRef, '8769557d659761ef71f78ce568544f7b0a3b69f9', 'the agreed fixes (mate/skill-trigger-agreed)');
 });
 
 // Run-sheet row 52 (owner 12-09, cap 30): one Amazon Ergo review of the packet through debt-paid's doc kind (test-run.sh case 23).
