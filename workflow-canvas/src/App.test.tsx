@@ -313,6 +313,66 @@ describe('App', () => {
     expect(title.querySelector('.wf-title-file')?.textContent).toBe('hello');
   });
 
+  it('titles the page with the outcome typed into the intent, and not with it once another recipe opens', async () => {
+    const broken = {
+      ...HELLO_DOCUMENT,
+      name: 'broken-copy',
+      text: 'format: konductor/1\nname: broken-copy\n',
+      view: null,
+    };
+    const next = fakeNextPorts({
+      listLibrary: async () => [
+        {
+          name: 'library/k-adversarial-pull-request-review',
+          title: 'Adversarial pull request review',
+          summary: 'Review a pull request.',
+          status: 'ready',
+        },
+      ],
+      copyLibrary: async () => broken,
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(
+      <App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={() => next} />,
+    );
+    const main = screen.getByRole('main');
+    await within(main).findByRole('heading', {
+      level: 1,
+      name: /Add a greeting to the README/,
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('node-intent'));
+    });
+    const outcome = within(
+      screen.getByRole('tabpanel', { name: 'Properties' }),
+    ).getByRole('textbox', { name: 'outcome' });
+    await act(async () => {
+      fireEvent.change(outcome, {
+        target: { value: 'Say hello in the README' },
+      });
+    });
+    expect(
+      within(main).getByRole('heading', { level: 1 }).textContent,
+    ).toContain('Say hello in the README');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Start from Adversarial pull request review',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+    // The copy's file does not parse, so the title falls back to its default
+    // rather than keep the outcome typed into the recipe before it.
+    const title = await within(main).findByRole('heading', {
+      level: 1,
+      name: /Workflow canvas/,
+    });
+
+    expect(title.textContent).not.toContain('Say hello in the README');
+    confirm.mockRestore();
+  });
+
   it('keeps "Workflow canvas" as the title when the load failed', async () => {
     render(
       <App

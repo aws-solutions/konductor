@@ -138,6 +138,8 @@ function chain(nodes: readonly GraphNode[]): GraphEdge[] {
   });
 }
 
+// The same pattern as `designer/core/reference-pattern.ts`, which the graph
+// core may not import: change both together.
 const REFERENCE = /\{([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9-]*)\}/g;
 
 function dataLinks(stages: readonly StageSpec[]): GraphEdge[] {

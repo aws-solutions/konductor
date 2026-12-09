@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
-import { draftOf } from './draft';
+import { draftOf, renameStage } from './draft';
 import {
   declaredOutputLinkError,
   linkSourceNameError,
@@ -21,6 +21,20 @@ it('rejects a duplicate source stage name', () => {
     { name: 'same', agent: 'k-developer' },
   ]);
   expect(linkSourceNameError(draft, 's1')).toContain('unique');
+});
+
+it('rejects a source stage name that waiting references still hold', () => {
+  const draft = renameStage(
+    draftOf([
+      { name: 'plan', agent: 'k-architect', outputs: { design: 'd.md' } },
+      { name: 'build', agent: 'k-developer' },
+    ]),
+    's1',
+    'Plan',
+  );
+  const taken = renameStage(draft, 's2', 'plan');
+
+  expect(linkSourceNameError(taken, 's2')).toContain('wait under this name');
 });
 
 it.each(['../DESIGN.md', '/tmp/x', 'a\\b', 'a//b', 'C:x'])(

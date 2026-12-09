@@ -146,6 +146,7 @@ export type EditEvent =
   | { type: 'rename'; id: string; name: string }
   | { type: 'set-agent'; id: string; agent: string }
   | { type: 'set-prompt'; id: string; prompt: string }
+  | { type: 'set-outcome'; outcome: string }
   | {
       type: 'set-output';
       stageId: string;
@@ -234,6 +235,7 @@ export function openDocument(
     prompts,
     document.view.params,
     document.view.intent.accept,
+    document.view.intent.outcome,
   );
   return {
     saved: document,

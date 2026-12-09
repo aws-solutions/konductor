@@ -37,12 +37,21 @@ test('copies a library workflow, edits it, and saves the copy', async ({
 
   await canvas.page.getByRole('tab', { name: 'Design' }).click();
   await canvas.page.getByRole('tab', { name: 'Properties' }).click();
-  // The prompt, not the stage name: later stages name this one's outputs, so
-  // renaming it alone would leave those references pointing at nothing and
-  // the editor would refuse the save.
-  await canvas.page
-    .getByRole('textbox', { name: 'prompt', exact: true })
-    .fill('Read the change and write down what it touches.');
+  // Later stages read this stage's outputs, and the rename takes those
+  // references with it.
+  const name = canvas.page.getByRole('textbox', { name: 'name', exact: true });
+  await name.fill('read-change');
+  await name.press('Enter');
+  const links = canvas.page.getByRole('group', {
+    name: /^Output .* from stage /,
+  });
+  await expect(
+    canvas.page.getByRole('group', { name: / from stage read-change to / }),
+  ).not.toHaveCount(0);
+  await expect(
+    canvas.page.getByRole('group', { name: / from stage ingest to / }),
+  ).toHaveCount(0);
+  const drawn = await links.count();
   await canvas.page.getByRole('button', { name: 'Save' }).click();
   await expect(canvas.page.getByTestId('save-status')).toContainText('Saved');
 
@@ -50,9 +59,18 @@ test('copies a library workflow, edits it, and saves the copy', async ({
   await expect(canvas.title.locator('.wf-title-file')).toHaveText(
     'library-e2e-copy',
   );
-  await expect(canvas.page.getByTestId('node-stage-ingest')).toBeVisible();
-  await canvas.page.getByRole('tab', { name: 'Properties' }).click();
-  await expect(
-    canvas.page.getByRole('textbox', { name: 'prompt', exact: true }),
-  ).toHaveValue('Read the change and write down what it touches.');
+  await expect(canvas.page.getByTestId('node-stage-read-change')).toBeVisible();
+  await expect(links).toHaveCount(drawn);
+  await canvas.page.getByRole('tab', { name: 'YAML' }).click();
+  const text = await canvas.page
+    .getByRole('tabpanel', { name: 'YAML' })
+    .getByRole('textbox')
+    .inputValue();
+  expect(text).toContain('{read-change.changes}');
+  // A comment is not a reference, so the file's own comments keep the name.
+  const stale = text
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .filter((line) => line.includes('{ingest.'));
+  expect(stale).toEqual([]);
 });

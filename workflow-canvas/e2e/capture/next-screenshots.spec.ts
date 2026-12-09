@@ -953,3 +953,78 @@ test('capture the Design view with a stage that reads its prompt from a file', a
 
   await saveFullPageScreenshot(designer.page, 'next-design-prompt-file');
 });
+
+async function openIntentKeys(designer: DesignerPage) {
+  await designer.page
+    .getByTestId('node-intent')
+    .click({ position: { x: 40, y: 12 } });
+  await expect(
+    designer.page
+      .getByRole('tabpanel', { name: 'Properties' })
+      .getByRole('textbox', { name: 'outcome' }),
+  ).toHaveValue('Add a greeting to the README');
+}
+
+test('capture the keys of the intent', async ({ designer }) => {
+  await openIntentKeys(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-intent');
+});
+
+test('capture the keys of the intent in the dark mode', async ({
+  canvas,
+  designer,
+}) => {
+  await canvas.switchTheme();
+  await openIntentKeys(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-intent-dark');
+});
+
+// The draft stage declares an output and the review stage reads its prompt
+// from a file the page cannot rewrite, so the name field says a rename leaves
+// that file alone.
+async function openRenameNote(
+  canvas: WorkflowCanvasPage,
+  designer: DesignerPage,
+  request: Parameters<typeof overwriteWorkflow>[0],
+) {
+  await overwriteWorkflow(
+    request,
+    SAMPLE_TEXT.replace(
+      '    outcome: Add the greeting to README.md\n',
+      '    outcome: Add the greeting to README.md\n    outputs:\n      note: NOTE.md\n',
+    ).replace(
+      '    agent: k-quality-assurance\n',
+      '    agent: k-quality-assurance\n    prompt_file: review.md\n',
+    ),
+  );
+  await canvas.page.reload();
+  await designer.openProperties();
+  await expect(
+    designer.page.getByText(
+      'A rename does not change the prompt files of review (review.md); edit them by hand.',
+    ),
+  ).toBeVisible();
+}
+
+test('capture the note on a rename that leaves a prompt file alone', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await openRenameNote(canvas, designer, request);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-rename-note');
+});
+
+test('capture the note on a rename that leaves a prompt file alone in the dark mode', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await canvas.switchTheme();
+  await openRenameNote(canvas, designer, request);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-rename-note-dark');
+});

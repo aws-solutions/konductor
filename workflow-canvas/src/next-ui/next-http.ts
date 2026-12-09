@@ -18,6 +18,7 @@ import {
   parseWorkflowExtras,
   type WorkflowExtras,
 } from '../api/workflow-extras';
+import { OUTCOME_LONGEST } from '../designer/core/outcome-text';
 import type { AgentOption } from '../designer-view/field-rules';
 import type { CheckAnswer, ValidateRequest } from '../designer-view/yaml-draft';
 import {
@@ -441,9 +442,6 @@ function harnessOf(body: unknown): string {
 
 /** The most stages a workflow may have, as the contract allows. */
 const STAGES_MOST = 40;
-
-/** The longest outcome of an intent, in characters, as the contract allows. */
-const OUTCOME_LONGEST = 300;
 
 // The intent of a workflow, whose outcome says what the run is for: one line
 // of at most three hundred characters, as the contract gives it. A character

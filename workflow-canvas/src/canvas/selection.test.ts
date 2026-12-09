@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { buildGraph } from '../graph';
+import { buildGraph, INTENT_ID } from '../graph';
 import { markSelectable } from './selection';
 
 const GRAPH = buildGraph(
@@ -18,8 +18,14 @@ const GRAPH = buildGraph(
 describe('markSelectable', () => {
   const nodes = markSelectable(GRAPH.nodes, 'stage-s2');
 
-  it('lets only the stages be selected', () => {
-    expect(nodes.map((node) => node.selectable)).toEqual([false, true, true]);
+  it('lets the intent and the stages be selected', () => {
+    expect(nodes.map((node) => node.selectable)).toEqual([true, true, true]);
+  });
+
+  it('marks the intent as selected when its id is given', () => {
+    const picked = markSelectable(GRAPH.nodes, INTENT_ID);
+    expect(picked.map((node) => node.selected)).toEqual([true, false, false]);
+    expect(picked[0]?.ariaLabel).toBe('Intent: Say hi, selected');
   });
 
   it('marks the node with the id as selected, and no other', () => {
