@@ -47,11 +47,15 @@ function makeKiroCaller({ authDb, timeoutMs, scratchRoot = os.tmpdir(), kiroBin 
       // No metering event at all means the spend is unknown, not zero.
       const base = { credits: agg.meteringEntries ? agg.credits : null, latencyMs: exec.wallClockMs };
       if (exec.timedOut) return { ...base, text: '', error: `timed out after ${timeoutMs} ms` };
-      if (exec.exitCode !== 0 || agg.runFinishedStatus !== 'success' || !agg.finalText) {
-        const tail = fs.readFileSync(errPath, 'utf8').trim().slice(-200);
+      const text = stripBanners(agg.finalText ?? '');
+      if (exec.exitCode === 0 && agg.runFinishedStatus === 'success' && !text) {
+        return { ...base, text: '', error: 'kiro-cli exit 0, status success, empty reply (the turn ended with no final text)' };
+      }
+      if (exec.exitCode !== 0 || agg.runFinishedStatus !== 'success') {
+        const tail = stripBanners(fs.readFileSync(errPath, 'utf8')).slice(-200);
         return { ...base, text: '', error: `kiro-cli exit ${exec.exitCode}, status ${agg.runFinishedStatus}${tail ? `: ${tail}` : ''}` };
       }
-      return { ...base, text: agg.finalText };
+      return { ...base, text };
     } finally {
       sandbox.removeAuthCopy(home);
       fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
@@ -60,12 +64,21 @@ function makeKiroCaller({ authDb, timeoutMs, scratchRoot = os.tmpdir(), kiroBin 
   };
 }
 
-/** Writes the judge's kiro-cli settings into the scratch `home`: auto compaction off, so a judge reply never reads a summary of its bundle (D-279). */
+/**
+ * Writes the judge's kiro-cli settings into the scratch `home`: auto compaction off, so a judge reply never reads a summary of its bundle (D-279),
+ * and the elevated-privileges warning off (the unshare isolation maps the judge to uid 0, so kiro-cli warned on every call).
+ */
 function writeJudgeSettings(home) {
   const dir = path.join(home, '.kiro', 'settings');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'cli.json'), `${JSON.stringify({ 'chat.disableAutoCompaction': true }, null, 2)}\n`);
+  fs.writeFileSync(path.join(dir, 'cli.json'), `${JSON.stringify({ 'chat.disableAutoCompaction': true, 'app.warnOnElevatedPrivileges': false }, null, 2)}\n`);
 }
+
+// The two lines kiro-cli prints when it runs as root. A pinned build that does not know the setting still prints them.
+const BANNER_LINE = /^(Warning: Kiro CLI is running as root\b|Hide this warning: kiro-cli settings )/;
+
+/** `text` without kiro-cli's known banner lines, trimmed. */
+const stripBanners = (text) => text.split('\n').filter((l) => !BANNER_LINE.test(l.trim())).join('\n').trim();
 
 function keepRaw(rawDir, model, prompt, outPath, errPath) {
   if (!rawDir) return;
