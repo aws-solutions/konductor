@@ -235,6 +235,7 @@ cue_check() {
 # panel_backends: the backends the PANEL judges route to (judge/panel-cli.js, from calibrated-panel.json), comma separated; "opencode"
 # alone for a panel it does not route (candidates, failed judges), which keeps the opencode-only path below.
 PCLI=$HERE/../../judge/panel-cli.js
+POOL_CLI=$HERE/../../judge/pool-cli.js
 panel_backends() { node "$PCLI" backends "$PANEL" 2> /dev/null || echo opencode; }
 
 # judge_one_panel ROOT REL CAP: judge_one for a panel that has a kiro-cli judge: one `bench judge --judge-backend panel` pass, USD

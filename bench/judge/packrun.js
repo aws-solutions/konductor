@@ -149,7 +149,9 @@ async function runPackJudging(o) {
     // D-369: the unit holds the worst case of its calls (up to two) before the first and settles it with the first row.
     const hold = holdFor(study, 2 * callWorst);
     if (hold === null) return onSkip();
-    const out = await judgeOnce({ caller: callerOf(p), model: judge, prompt, maxPromptBytes, check: packCheck(judgedItems, askReason) });
+    // A caller that throws fails this judge's unit only: the pool's other lanes finish and their records are written.
+    const out = await judgeOnce({ caller: callerOf(p), model: judge, prompt, maxPromptBytes, check: packCheck(judgedItems, askReason) })
+      .catch((e) => ({ error: e.message, calls: [], parseFailures: 0 }));
     const live = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.credits ?? 0), 0);
     const liveUsd = out.calls.filter((c) => !c.cached).reduce((s, c) => s + (c.usd || 0), 0);
     spent += live; spentUsd += liveUsd;

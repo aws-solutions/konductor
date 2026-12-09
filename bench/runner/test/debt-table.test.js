@@ -113,12 +113,13 @@ test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their
   assert.match(rows['D-56'].next, /factsUnlocked \[F1\][^]*Closed 2026-12-03 \(free read\): stream-2\.jsonl[^]*session 6a37678f/);
   assert.match(rows['D-56'].proof, /Proof 2026-12-03: factsUnlocked \[F1\]/);
   assert.match(rows['D-101'].next, /Re-dated 2026-12-03 02:40 UTC from 2026-12-03: no batch covers it/);
-  // D-50 needs shellcheck on the host and D-159 an unapproved paid job: no batch reaches them by 2026-12-03.
-  for (const id of ['D-50', 'D-159']) {
-    assert.ok(rows[id].due > '2026-12-03', `${id} due ${rows[id].due}`);
-    assert.match(rows[id].next, /Re-dated 2026-12-02 \(was 2026-12-03\): /, id);
-    assert.notEqual(rows[id].status, 'closed', id);
-  }
+  // D-159 is an unapproved paid job: no batch reaches it by 2026-12-03.
+  assert.ok(rows['D-159'].due > '2026-12-03', `D-159 due ${rows['D-159'].due}`);
+  assert.match(rows['D-159'].next, /Re-dated 2026-12-02 \(was 2026-12-03\): /);
+  assert.notEqual(rows['D-159'].status, 'closed');
+  // D-50 closed 2026-12-09 once shellcheck ran the kit test (pip shellcheck-py in a scratch venv).
+  assert.equal(rows['D-50'].status, 'closed');
+  assert.match(rows['D-50'].next, /CLOSED 2026-12-09: shellcheck 0\.11\.0/);
   // D-159's cap 75 was approved by the owner on 2026-12-02; it runs after the paid chain. Re-dated 2026-12-06 to 2026-12-08:
   // a paid skill review held the host and the job had not run.
   assert.match(rows['D-159'].next, /^Cap 75 approved by the owner 2026-12-02\. Next: after the paid chain, the owner runs `bash <workspace>\/scripts\/debt-paid\/run\.sh D-159 --plan`, then `--go`/);
