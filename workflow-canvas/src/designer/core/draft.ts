@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { EditableCheck, ParamView, StageKeys } from '../../api/types';
-import { linkSourceNameError } from './link-validation';
+import { holdsName, referenceNameError } from './link-validation';
 import { REFERENCE_SOURCE } from './reference-pattern';
 import { movedStages, placeOf } from './stage-order';
 
@@ -268,11 +268,12 @@ export function canRemoveStage(draft: Draft): boolean {
   return draft.stages.length > 1;
 }
 
-/** The first `agent-N` that no stage has, counting from 1: the next new stage's name. */
+/** The first `agent-N` that no stage holds, counting from 1: the next new stage's name. */
 export function nextStageName(draft: Draft): string {
-  const taken = new Set(draft.stages.map((stage) => stage.name));
+  const held = (name: string) =>
+    draft.stages.some((stage) => holdsName(stage, name));
   let number = 1;
-  while (taken.has(`agent-${number}`)) number += 1;
+  while (held(`agent-${number}`)) number += 1;
   return `agent-${number}`;
 }
 
@@ -331,7 +332,7 @@ const ESCAPABLE_REFERENCE = new RegExp(
  * `{old.output}` of an output the stage declares follows it into every inline
  * prompt. A name that a reference cannot name, that another stage has, or
  * that another stage's references wait under, moves no reference yet: they
- * wait under the old name and follow once a rename frees the name.
+ * wait under the old name and follow once a rename or a delete frees the name.
  */
 export function renameStage(draft: Draft, id: string, name: string): Draft {
   if (!draft.stages.some((one) => one.id === id)) return draft;
@@ -347,16 +348,19 @@ export function renameStage(draft: Draft, id: string, name: string): Draft {
 // one pass, so two stages can swap names. The loop drops a stage while a
 // stage that stays waiting still holds its name.
 function followNames(draft: Draft): Draft {
+  const others = (one: DraftStage) =>
+    draft.stages.filter((other) => other !== one);
   let moving = draft.stages.filter(
     (one) =>
       one.refName !== undefined &&
-      linkSourceNameError(draft, one.id) === undefined,
+      referenceNameError(one.name) === undefined &&
+      !others(one).some((other) => other.name === one.name),
   );
   for (;;) {
     const free = moving.filter(
       (one) =>
-        !draft.stages.some(
-          (other) => other.refName === one.name && !moving.includes(other),
+        !others(one).some(
+          (other) => !moving.includes(other) && holdsName(other, one.name),
         ),
     );
     if (free.length === moving.length) break;
@@ -692,11 +696,16 @@ export function removeParam(draft: Draft, id: string): Draft {
   };
 }
 
-/** Deletes the stage; the last one stays, and an unknown id changes nothing. */
+/**
+ * Deletes the stage; the last one stays, and an unknown id changes nothing.
+ * References that waited for a name the stage held follow now.
+ */
 export function removeStage(draft: Draft, id: string): Draft {
   if (!canRemoveStage(draft)) return draft;
   const stages = draft.stages.filter((stage) => stage.id !== id);
-  return stages.length === draft.stages.length ? draft : { ...draft, stages };
+  return stages.length === draft.stages.length
+    ? draft
+    : followNames({ ...draft, stages });
 }
 
 /**

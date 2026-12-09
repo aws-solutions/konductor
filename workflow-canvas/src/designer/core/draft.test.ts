@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StageKeys } from '../../api/types';
 import {
+  addOutput,
   addParam,
   addStage,
   canAddStage,
@@ -17,6 +18,7 @@ import {
   sameStages,
   setAgent,
   setOutcome,
+  setOutput,
   setParam,
   setPrompt,
   stagesOf,
@@ -243,6 +245,32 @@ describe('renameStage and the references to its outputs', () => {
     }
   });
 
+  it('gives a new stage no name that waiting references still hold', () => {
+    const HELD: StageKeys[] = [
+      { name: 'agent-1', agent: 'k-developer', outputs: { out: 'a.md' } },
+      { name: 'report', agent: 'k-developer' },
+    ];
+    let draft = renameStage(
+      draftOf(HELD, ['', 'Read {agent-1.out}.']),
+      's1',
+      'Bad',
+    );
+    draft = addStage(draft);
+    const added = draft.stages.at(-1)!;
+    draft = addOutput(draft, added.id);
+    draft = setOutput(draft, added.id, `${added.id}-o1`, {
+      name: 'out',
+      path: 'z.md',
+    });
+    draft = renameStage(draft, added.id, 'z');
+
+    expect(added.name).toBe('agent-2');
+    expect(draft.stages[1]?.prompt).toBe('Read {agent-1.out}.');
+    expect(renameStage(draft, 's1', 'w').stages[1]?.prompt).toBe(
+      'Read {w.out}.',
+    );
+  });
+
   it('moves the references kept under the old name at the next good rename', () => {
     const held = renameStage(draftOf(READS, prompts), 's1', 'sort');
     const draft = renameStage(held, 's1', 'discover');
@@ -266,6 +294,24 @@ describe('setOutcome', () => {
 describe('removeStage', () => {
   it('removes the stage with the id', () => {
     expect(stagesOf(removeStage(draftOf(TWO), 's1'))).toEqual([TWO[1]]);
+  });
+
+  it('moves the references of a stage that waited for the name of the deleted one', () => {
+    const ABC: StageKeys[] = [
+      { name: 'a', agent: 'k-developer', outputs: { out: 'a.md' } },
+      { name: 'b', agent: 'k-developer' },
+      { name: 'c', agent: 'k-developer' },
+    ];
+    const waiting = renameStage(
+      draftOf(ABC, ['', '', 'Read {a.out}.']),
+      's1',
+      'b',
+    );
+    const draft = removeStage(waiting, 's2');
+
+    expect(waiting.stages[2]?.prompt).toBe('Read {a.out}.');
+    expect(draft.stages[1]?.prompt).toBe('Read {b.out}.');
+    expect(draft.stages[0]?.refName).toBeUndefined();
   });
 
   it('keeps the last stage', () => {
