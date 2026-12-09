@@ -14,28 +14,21 @@
   "stopPoints": 10,
   "driftPoints": 10,
   "order": "interleave",
-  "base": { "arm": "skills-line" },
+  "ruling": "owner 2026-12-09: 'Use Fable's Skills-line wording for row 50.' Change 0 was split between the blind reviewers (Fable CHANGE, Ergo KEEP; reports/skill-fix-review-agreement-2026-12-09.md); the arm is Fable's text, pinned. The draft Ergo kept (5e3b28f80, crew/mate/skills-line-arm) is not run.",
+  "base": { "arm": "skills-line-fable" },
   "arms": [
-    { "name": "skills-line", "base": "5e3b28f805ec985c47896de40fe243650afbbca3", "fixes": "the Skills: line is a required first step (one sentence), over ab452a31e (v2.1.0 e2501685f + 7 PRs)" }
+    { "name": "skills-line-fable", "base": "a343e76f4afb8a3186295d91baa6410fbf3020b7", "fixes": "change 0, Fable's text: the Skills line comes before any work except a question or a one-line edit; coordinator Step 1 still first (crew/mate/skills-line-arm-fable, over ab452a31e = v2.1.0 e2501685f + 7 PRs)" }
   ],
-  "variant": {
-    "env": "CHANGE0", "default": "fable", "replaces": "skills-line",
-    "why": "change 0 was split between the two blind reviewers (2026-12-09, reports/skill-fix-review-agreement-2026-12-09.md): Fable CHANGE, Ergo KEEP. The owner picks the text with row 50's CHANGE0 setting; each pick is its own arm.",
-    "arms": {
-      "fable": { "name": "skills-line-fable", "base": "a343e76f4afb8a3186295d91baa6410fbf3020b7", "fixes": "change 0, Fable's text: the Skills line comes before any work except a question or a one-line edit; coordinator Step 1 still first (crew/mate/skills-line-arm-fable, over ab452a31e)" },
-      "ergo": { "name": "skills-line", "base": "5e3b28f805ec985c47896de40fe243650afbbca3", "fixes": "change 0, the draft Ergo kept: the Skills line is a required first step (crew/mate/skills-line-arm, over ab452a31e)" }
-    }
-  },
   "rescored": { "runs": "/var/tmp/konductor-bench-ab452a31e0a0/rerun", "out": "/var/tmp/konductor-bench-ab452a31e0a0-rescored-2026-12-09", "why": "the stored clean-study runs counted the old needed list; this is their report/recheck-load.js rescore under load-fairness.json of 2026-12-09, so the baseline counts needed skills as this test's own runs do" },
   "cells": [
-    { "arm": "skills-line", "task": "t3-db-tenant-isolation", "runs": 3, "mean": 7.11 },
-    { "arm": "skills-line", "task": "t3-tpm-migration-cutover", "runs": 5, "mean": 1.23 },
-    { "arm": "skills-line", "task": "t7-program-brief", "runs": 3, "mean": 5.39 },
-    { "arm": "skills-line", "task": "t8-dec-deploy-strategy", "runs": 3, "mean": 16.25 },
-    { "arm": "skills-line", "task": "t3-adr-multiregion-dr", "runs": 2, "mean": 5.62 },
-    { "arm": "skills-line", "task": "t3-db-order-history", "runs": 2, "mean": 20.65 },
-    { "arm": "skills-line", "task": "t6-req-tpm-cutover", "runs": 2, "mean": 20.75 },
-    { "arm": "skills-line", "task": "t7-program-rollup", "runs": 2, "mean": 7.44 }
+    { "arm": "skills-line-fable", "task": "t3-db-tenant-isolation", "runs": 3, "mean": 7.11 },
+    { "arm": "skills-line-fable", "task": "t3-tpm-migration-cutover", "runs": 5, "mean": 1.23 },
+    { "arm": "skills-line-fable", "task": "t7-program-brief", "runs": 3, "mean": 5.39 },
+    { "arm": "skills-line-fable", "task": "t8-dec-deploy-strategy", "runs": 3, "mean": 16.25 },
+    { "arm": "skills-line-fable", "task": "t3-adr-multiregion-dr", "runs": 2, "mean": 5.62 },
+    { "arm": "skills-line-fable", "task": "t3-db-order-history", "runs": 2, "mean": 20.65 },
+    { "arm": "skills-line-fable", "task": "t6-req-tpm-cutover", "runs": 2, "mean": 20.75 },
+    { "arm": "skills-line-fable", "task": "t7-program-rollup", "runs": 2, "mean": 7.44 }
   ],
   "readAgainst": [
     { "folder": "/var/tmp/konductor-bench-ab452a31e0a0/rerun/lite/t3", "arm": "konductor-adaptive-v5q", "label": "clean study konductor" },

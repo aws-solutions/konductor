@@ -59,24 +59,7 @@ function withOptional(m, on = process.env.CTX_OPTIONAL === '1') {
   if (!off.size) return m;
   return { ...m, arms: m.arms.filter((a) => !off.has(a.name)), cells: m.cells.filter((c) => !off.has(c.arm)) };
 }
-/**
- * A plan with `variant` ({ env, default, replaces, arms: { PICK: { name, base, fixes? } } }; row 50's change 0 in Fable's or
- * Ergo's text) runs one arm, picked by the env setting `env` (else `default`): it takes the place of the arm named `replaces`
- * in arms, cells and base. Each pick has its own arm name, so each builds, freezes and runs apart. Throws on an unknown pick.
- */
-function withVariant(m, env = process.env) {
-  const v = m.variant;
-  if (!v) return m;
-  const pick = env[v.env] || v.default;
-  const a = v.arms[pick];
-  if (!a) throw new Error(`${v.env}=${pick}: not one of ${Object.keys(v.arms).join(', ')}`);
-  const swap = (n) => (n === v.replaces ? a.name : n);
-  return {
-    ...m, variantPick: pick, base: { ...m.base, arm: swap(m.base?.arm) },
-    arms: m.arms.map((x) => (x.name === v.replaces ? { ...x, ...a } : x)), cells: m.cells.map((c) => ({ ...c, arm: swap(c.arm) })),
-  };
-}
-const M = () => withOptional(withVariant(JSON.parse(fs.readFileSync(MANIFEST, 'utf8'))));
+const M = () => withOptional(JSON.parse(fs.readFileSync(MANIFEST, 'utf8')));
 const round1 = (x) => Math.round(x * 10) / 10;
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const armDir = (spec) => spec.slice(spec.indexOf('=dir:') + 5);
@@ -958,4 +941,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, stopArgs, withVariant, rescoredOf, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report, skillsLineOf, skillLoad };
+module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, stopArgs, rescoredOf, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report, skillsLineOf, skillLoad };

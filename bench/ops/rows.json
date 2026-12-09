@@ -252,10 +252,9 @@
       "caps": [{ "via": "arg", "flag": "--cap", "value": 630, "unit": "credits" }], "approved": "owner 12-08"
     },
     {
-      "id": "50", "title": "skills-line test: 22 clean-study runs with the Skills line as a required first step (live draft arm 5e3b28f80)", "checkout": "skills-line", "script": "bench/ops/workspace/run-ctx-test.sh",
+      "id": "50", "title": "skills-line test: 22 clean-study runs with the Skills line before any work, Fable's wording (live draft arm a343e76f4)", "checkout": "skills-line", "script": "bench/ops/workspace/run-ctx-test.sh",
       "args": ["--test", "skills-line", "{caps}"], "planArgs": ["--test", "skills-line", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 500, "unit": "credits" }],
-      "approved": "owner 12-09 about 14:35 UTC: 'Approve skills-line test, cap 500'",
-      "env": { "CHANGE0": "fable" }
+      "approved": "owner 12-09 about 14:35 UTC: 'Approve skills-line test, cap 500'; wording ruled 12-09: 'Use Fable's Skills-line wording for row 50.'"
     },
     {
       "id": "51", "title": "selection-only confirm of the 8 skill description fixes (150 runs, first-load stop)", "checkout": "skill-desc-confirm",

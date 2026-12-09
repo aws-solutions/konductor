@@ -9,7 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf, skillsLineOf, skillLoad, fitGate, stopArgs, withVariant } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf, skillsLineOf, skillLoad, fitGate, stopArgs } = require('../../ops/prompt-fixes/ctxtest.js');
 
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
 // cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
@@ -215,30 +215,16 @@ test('the skills-line plan (row 50): the 22 clean-study runs that needed trade-o
   assert.ok(m.cells.every((c) => c.mean * 2 >= 1 && c.mean <= m.runLimit));
 });
 
-// Change 0 in both reviewers' texts (2026-12-09): the owner's pick is one setting, CHANGE0=fable|ergo (row 50's env), default fable.
-test('withVariant: the plan\'s variant picks one arm by its env setting, default first, renaming the arm in arms, cells and base', () => {
-  const m = {
-    base: { arm: 'x' }, arms: [{ name: 'x', base: 'a'.repeat(40) }], cells: [{ arm: 'x', task: 't', runs: 1, mean: 1 }],
-    variant: { env: 'CHANGE0', default: 'fable', replaces: 'x', arms: { fable: { name: 'x-fable', base: 'f'.repeat(40) }, ergo: { name: 'x-ergo', base: 'e'.repeat(40) } } },
-  };
-  const f = withVariant(m, {});
-  assert.deepEqual([f.base.arm, f.arms[0].name, f.arms[0].base, f.cells[0].arm, f.variantPick], ['x-fable', 'x-fable', 'f'.repeat(40), 'x-fable', 'fable']);
-  const e = withVariant(m, { CHANGE0: 'ergo' });
-  assert.deepEqual([e.base.arm, e.arms[0].base, e.cells[0].arm], ['x-ergo', 'e'.repeat(40), 'x-ergo']);
-  assert.throws(() => withVariant(m, { CHANGE0: 'other' }), /CHANGE0=other: not one of fable, ergo/);
-  assert.equal(withVariant({ arms: [] }, {}).arms.length, 0, 'a plan without variant is unchanged');
-});
-
-test('the skills-line plan offers change 0 in both texts: fable a343e76f4 (default), ergo 5e3b28f80, both over ab452a31e', () => {
+// Owner ruling 2026-12-09, "Use Fable's Skills-line wording for row 50": the arm is pinned to Fable's change-0 text, no switch.
+test('the skills-line plan is pinned to Fable\'s change-0 text (a343e76f4), with the ruling recorded and no CHANGE0 switch', () => {
   const m = require('../../packs/konductor/suites/skills-line.manifest.json');
-  assert.deepEqual(m.variant.env, 'CHANGE0');
-  assert.equal(m.variant.default, 'fable');
-  assert.equal(m.variant.replaces, m.arms[0].name);
-  assert.equal(m.variant.arms.fable.base, 'a343e76f4afb8a3186295d91baa6410fbf3020b7');
-  assert.equal(m.variant.arms.ergo.base, '5e3b28f805ec985c47896de40fe243650afbbca3');
-  assert.notEqual(m.variant.arms.fable.name, m.variant.arms.ergo.name, 'each text builds and freezes its own arm');
+  assert.deepEqual(m.arms.map((a) => [a.name, a.base]), [['skills-line-fable', 'a343e76f4afb8a3186295d91baa6410fbf3020b7']]);
+  assert.equal(m.base.arm, 'skills-line-fable');
+  assert.ok(m.cells.every((c) => c.arm === 'skills-line-fable'));
+  assert.equal(m.variant, undefined);
+  assert.match(m.ruling, /Use Fable's Skills-line wording for row 50/);
   const row = require('../../ops/rows.json').rows.find((r) => r.id === '50');
-  assert.equal(row.env.CHANGE0, 'fable');
+  assert.equal(row.env?.CHANGE0, undefined);
 });
 
 // Like with like: the stored clean-study runs counted the old needed list; the plan reads their rescore (report/recheck-load.js).
