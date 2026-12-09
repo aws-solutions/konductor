@@ -5,7 +5,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const REPO = process.env.BENCH_REPO;
-const SC = path.join(REPO, 'bench/packs/konductor/scenarios');
+const { inCheckout } = require('../../../runner/lib/paths.js');
+const SC = inCheckout(REPO, 'scenarios'); // the pinned checkout may be from before the corpus moved
 const LIB = path.join(REPO, 'bench/scenarios/lib/hidden');
 const { ANSWER_KEY } = require(path.join(REPO, 'bench/runner/lib/check-matcher.js'));
 const [out, ...ids] = process.argv.slice(2);
@@ -32,9 +33,11 @@ function editsFor(batchDir, id) {
 for (const id of ids) {
   const batch = id.split('-')[0];
   // The e2e tasks live in bench/packs/konductor/e2e (suite e2e), outside the scenario pack; every other batch in bench/scenarios/<batch>.
-  const bd = batch === 'e2e' ? path.join(REPO, 'bench/packs/konductor/e2e') : path.join(SC, batch);
+  const bd = batch === 'e2e' ? inCheckout(REPO, 'e2e') : path.join(SC, batch);
   const task = JSON.parse(fs.readFileSync(path.join(bd, `${id}.json`), 'utf8'));
   const dst = path.join(out, 'tasks', id);
+  // A rerun over an earlier plan folder starts the task dir clean: copying a symlink (the e2e fixture's pinned node_modules) onto itself fails.
+  fs.rmSync(dst, { recursive: true, force: true });
   fs.mkdirSync(dst, { recursive: true });
   const { review, pilot, handEdited, authorship, ...shown } = task;
   fs.writeFileSync(path.join(dst, 'task.json'), `${JSON.stringify(shown, null, 2)}\n`);
@@ -42,7 +45,7 @@ for (const id of ids) {
   // The fixture is copied the way sandbox.copyFixture copies it for the agent: without the grader's answer key.
   const agentSees = (p) => path.basename(p) !== ANSWER_KEY;
   const fx = task.fixture || id;
-  if (!cp(path.join(bd, 'fixtures', fx), path.join(dst, 'fixture'), agentSees) && !cp(path.join(REPO, 'bench/packs/konductor/fixtures', fx), path.join(dst, 'fixture'), agentSees)) {
+  if (!cp(path.join(bd, 'fixtures', fx), path.join(dst, 'fixture'), agentSees) && !cp(inCheckout(REPO, 'fixtures', fx), path.join(dst, 'fixture'), agentSees)) {
     throw new Error(`${id}: no fixture ${fx}`);
   }
   cp(path.join(bd, 'hidden', task.hidden || id), path.join(dst, 'hidden'));

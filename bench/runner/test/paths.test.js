@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
-const { layout, mapRecordedPath, mapRecordedSettings, applyPackFlag, usePackRoot, CORPUS_DIRS, BENCH_DIR } = require('../lib/paths.js');
+const { layout, inCheckout, mapRecordedPath, mapRecordedSettings, applyPackFlag, usePackRoot, CORPUS_DIRS, BENCH_DIR } = require('../lib/paths.js');
 const { hashTree, hashTrees } = require('../lib/runconfig.js');
 
 const scratch = () => mkScratch('paths-');
@@ -78,6 +78,31 @@ test('mapRecordedPath: keeps a path that exists; maps a missing recorded bench p
     assert.equal(mapRecordedPath('/gone/elsewhere/tasks', bench, { warn }), '/gone/elsewhere/tasks', 'a path with no bench segment is left alone');
     assert.equal(mapRecordedPath('/gone/bench/nothing-here', bench, { warn }), '/gone/bench/nothing-here', 'no live twin: unchanged');
   } finally { fs.rmSync(bench, { recursive: true, force: true }); }
+});
+
+test('inCheckout: a corpus path of another checkout, in the pack when it has one and in the old folder when it is from before the move', () => {
+  const repo = scratch();
+  try {
+    put(path.join(repo, 'bench', 'e2e', 'a.json'));
+    assert.equal(inCheckout(repo, 'e2e'), path.join(repo, 'bench', 'e2e'), 'a checkout from before the move');
+    put(path.join(repo, 'bench', 'packs', 'konductor', 'e2e', 'a.json'));
+    assert.equal(inCheckout(repo, 'e2e'), path.join(repo, 'bench', 'packs', 'konductor', 'e2e'), 'the pack wins');
+    assert.equal(inCheckout(repo, 'complex'), path.join(repo, 'bench', 'packs', 'konductor', 'complex'), 'neither exists: the pack path, for the error message');
+    assert.equal(inCheckout(repo, 'scenarios/t1', 'x.json'), path.join(repo, 'bench', 'packs', 'konductor', 'scenarios', 't1', 'x.json'));
+  } finally { fs.rmSync(repo, { recursive: true, force: true }); }
+});
+
+test('mapRecordedPath: an old corpus folder that only holds moved-script stubs maps to its twin in the pack (D-433)', () => {
+  const root = scratch();
+  const bench = path.join(root, 'bench');
+  try {
+    put(path.join(bench, 'e2e', 'report.js'));
+    put(path.join(bench, 'packs', 'konductor', 'e2e', 'e2e-coffee-shop.json'));
+    const twin = path.join(bench, 'packs', 'konductor', 'e2e');
+    assert.equal(mapRecordedPath(path.join(bench, 'e2e'), bench, { warn: () => {} }), twin);
+    put(path.join(bench, 'e2e', 'e2e-coffee-shop.json'));
+    assert.equal(mapRecordedPath(path.join(bench, 'e2e'), bench, { warn: () => {} }), path.join(bench, 'e2e'), 'a folder with task files is a real one');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('mapRecordedPath: a missing recorded bench directory maps to the live one', () => {

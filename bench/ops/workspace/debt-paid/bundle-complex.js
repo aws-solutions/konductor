@@ -12,7 +12,7 @@ const path = require('node:path');
 
 const REPO = process.env.BENCH_REPO;
 if (!REPO) throw new Error('set BENCH_REPO to the pinned checkout');
-const COMPLEX = path.join(REPO, 'bench/packs/konductor/complex');
+const COMPLEX = require('../../../runner/lib/paths.js').inCheckout(REPO, 'complex'); // the pinned checkout may be from before the move
 const { ANSWER_KEY } = require(path.join(REPO, 'bench/runner/lib/check-matcher.js'));
 
 const [out, ...ids] = process.argv.slice(2);

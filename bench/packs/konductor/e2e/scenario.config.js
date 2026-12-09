@@ -48,7 +48,7 @@ function alt(ws) {
 /** Stops the dry run when the pinned CDK (2.278.0) is absent: without it the infra checks score 0 and the result looks like a weak answer. */
 function requirePinnedCdk() {
   const r = spawnSync('bash', [path.join(DIR, 'cdk', 'install.sh'), '--check'], { encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`the pinned CDK is missing (${String(r.stderr).trim()}): run bash bench/e2e/cdk/install.sh (free, npm) first`);
+  if (r.status !== 0) throw new Error(`the pinned CDK is missing (${String(r.stderr).trim()}): run bash bench/packs/konductor/e2e/cdk/install.sh (free, npm) first`);
 }
 
 module.exports = {

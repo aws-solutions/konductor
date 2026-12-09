@@ -16,6 +16,9 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const REPO = process.env.BENCH_REPO;
+const { inCheckout } = require('../../../runner/lib/paths.js');
+// A scenario file of the pinned checkout, which may be from before the corpus moved into the pack.
+const scen = (...p) => inCheckout(REPO, 'scenarios', ...p);
 const HERE = __dirname;
 const RECHECK = path.join(HERE, '..', 'standard-recheck');
 const stage = () => require(path.join(REPO, 'bench/scenarios/lib/stage.js'));
@@ -31,12 +34,12 @@ const node = (args, env = {}) => {
 
 /** Names and descriptions of every skill, SOP and agent of the pinned tree, as stage.js map shows them. */
 function catalog() {
-  return JSON.parse(node([path.join(REPO, 'bench/packs/konductor/scenarios/t1/catalog-descriptions.js'), REPO]));
+  return JSON.parse(node([scen('t1', 'catalog-descriptions.js'), REPO]));
 }
 
 /** The map prompt of one task: its request, checks and rubric against the catalogue (stage.js map's template). */
 function mapPrompt(id) {
-  const task = readJson(path.join(REPO, 'bench/packs/konductor/scenarios', batchOf(id), `${id}.json`));
+  const task = readJson(scen(batchOf(id), `${id}.json`));
   const text = JSON.stringify({ request: task.prompt, checks: task.checks, rubric: task.rubric }, null, 1);
   const list = catalog().map((c) => `- ${c.kind} ${c.name}${c.description ? `: ${c.description}` : ''}`).join('\n');
   const tmpl = fs.readFileSync(path.join(REPO, 'bench/scenarios/lib/prompts/map.md'), 'utf8');
@@ -60,7 +63,7 @@ function writePrompt(job, name, dir, ids) {
   fs.mkdirSync(dir, { recursive: true });
   if (fresh.length) {
     const id = fresh[0];
-    const cfg = path.join(REPO, 'bench/packs/konductor/scenarios', batchOf(id), 'scenario.config.js');
+    const cfg = scen(batchOf(id), 'scenario.config.js');
     return `${node([path.join(REPO, 'bench/scenarios/lib/prompt.js'), '--config', cfg, id])}\n\n${brief}`;
   }
   node([path.join(RECHECK, 'bundle.js'), dir, ...old], { BENCH_REPO: REPO });
@@ -92,7 +95,7 @@ function fixAttempt(id, dir, from) {
 function goodPlay(id, dir, hidden) {
   const { loadConfig } = require(path.join(REPO, 'bench/scenarios/lib/config.js'));
   const { playWorkspace } = require(path.join(REPO, 'bench/scenarios/lib/dry-run.js'));
-  const cfg = loadConfig(require(path.join(REPO, 'bench/packs/konductor/scenarios', batchOf(id), 'scenario.config.js')));
+  const cfg = loadConfig(require(scen(batchOf(id), 'scenario.config.js')));
   const good = path.join(dir, 'good-play', id);
   const { workspace, finalText } = playWorkspace(id, cfg, 'good', good);
   // The writer's tests on a copy of the good play, as the bench runs them: hidden/ laid over the workspace, cwd at its root.
@@ -164,7 +167,7 @@ function ownBriefRecheck(brief, dir, ids) {
   if (text.includes('good-play/')) for (const id of ids) goodPlay(id, dir, path.join(dir, 'tasks', id, 'hidden', 'hidden'));
   if (!text.includes('proof.md')) return text;
   for (const id of ids) {
-    const task = readJson(path.join(REPO, 'bench/packs/konductor/scenarios', batchOf(id), `${id}.json`));
+    const task = readJson(scen(batchOf(id), `${id}.json`));
     const d = task.pilot?.dryRun;
     if (!d || typeof d.reference !== 'number' || typeof d.shallow !== 'number') throw new Error(`${id}: no pilot.dryRun with reference and shallow scores; run the dry run with --record first`);
     const gates = task.checks.map((c, i) => (c.gate ? `check #${i} (${c.cmd}): ${d.checks?.reference?.[i] ? 'passed' : 'not passed'} on the reference` : null)).filter(Boolean);

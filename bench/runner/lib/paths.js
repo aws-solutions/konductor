@@ -76,6 +76,20 @@ function layout(benchDir = BENCH_DIR, packRoot = resolvePackRoot(benchDir, packO
   };
 }
 
+// An old corpus folder (bench/e2e, bench/tasks) now holds only stubs of moved scripts, so it carries no task file: it is not a task folder.
+const holdsOnlyStubs = (dir) => fs.statSync(dir).isDirectory() && !fs.readdirSync(dir).some((f) => f.endsWith('.json'));
+
+/**
+ * A corpus path inside another checkout of the repository (a pinned worktree that ops scripts read): `rel` is the path under the
+ * pack (`e2e`, `scenarios/t1`, `fixtures`), `more` joins on after it. A checkout from after the move holds it in bench/packs/konductor, one
+ * from before in bench/; when neither has it the pack path comes back, for the error message.
+ */
+function inCheckout(repoRoot, rel, ...more) {
+  const pack = path.join(repoRoot, 'bench', DEFAULT_PACK_DIR, rel);
+  const old = path.join(repoRoot, 'bench', rel);
+  return path.join(fs.existsSync(pack) || !fs.existsSync(old) ? pack : old, ...more);
+}
+
 const warnedOnce = new Set();
 const defaultWarn = (m) => console.error(m);
 
@@ -85,7 +99,7 @@ const defaultWarn = (m) => console.error(m);
  * A path that exists, has no `bench` segment or has no live twin comes back unchanged. Each mapping is logged once.
  */
 function mapRecordedPath(p, benchDir = BENCH_DIR, { warn = defaultWarn } = {}) {
-  if (typeof p !== 'string' || fs.existsSync(p)) return p;
+  if (typeof p !== 'string' || (fs.existsSync(p) && !holdsOnlyStubs(p))) return p;
   const cut = p.endsWith('/bench') ? p.length - '/bench'.length : p.lastIndexOf('/bench/');
   if (cut < 0) return p;
   const rest = p.slice(cut + '/bench'.length).replace(/^\//, '');
@@ -107,4 +121,4 @@ function mapRecordedSettings(settings, { warn, liveBenchDir = BENCH_DIR } = {}) 
   return out;
 }
 
-module.exports = { layout, resolvePackRoot, usePackRoot, applyPackFlag, MANIFEST_NAME, mapRecordedPath, mapRecordedSettings, CORPUS_DIRS, TASK_SECRETS, BENCH_DIR, DEFAULT_PACK_DIR };
+module.exports = { layout, resolvePackRoot, usePackRoot, applyPackFlag, MANIFEST_NAME, inCheckout, mapRecordedPath, mapRecordedSettings, CORPUS_DIRS, TASK_SECRETS, BENCH_DIR, DEFAULT_PACK_DIR };
