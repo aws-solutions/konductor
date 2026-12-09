@@ -1,6 +1,6 @@
 ---
 name: test-coverage-analysis
-description: 'Analyzes test coverage across unit, integration, and E2E tests to identify gaps. Use after implementation to find missing test scenarios before release. Has two modes: coverage analysis and release readiness.'
+description: 'Analyzes test coverage across unit, integration, and E2E tests to identify gaps. Use to audit or strengthen an existing test suite, or after implementation, to find untested risks and missing scenarios before release.'
 version: 1.0.1
 tags: [skill, testing, coverage, gap-analysis, quality-assurance]
 ---

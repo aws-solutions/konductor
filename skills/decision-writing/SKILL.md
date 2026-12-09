@@ -1,6 +1,6 @@
 ---
 name: decision-writing
-description: 'Use when drafting or reviewing a decision record (ADR, PDR, UXDR). ADR Mode writes Context, Decision, Status, Alternatives, Consequences. Triggers: "generate an ADR", "create an ADR for X over Y".'
+description: 'Use when writing or reviewing a decision record or ADR (also PDR, UXDR): the choice, its alternatives and consequences.'
 version: 1.1.1
 tags: [skill, adr, decision, architecture, design-doc, writing]
 ---
