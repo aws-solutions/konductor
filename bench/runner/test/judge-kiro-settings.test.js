@@ -50,10 +50,10 @@ async function callWith(script) {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 
-test('an empty final reply is named as such, and the root banner on stderr is not the error', async () => {
+test('an empty final reply comes back as an empty text with its cost and no error, so judgeOnce treats it as a bad reply', async () => {
   const out = await callWith(`process.stderr.write(${JSON.stringify(BANNER)}); ${finished('')}`);
-  assert.match(out.error, /empty reply/);
-  assert.ok(!/root|Hide this warning/.test(out.error), out.error);
+  assert.equal(out.error, undefined);
+  assert.equal(out.text, '');
 });
 
 test('banner lines in the reply are dropped before it is parsed; a real stderr message still shows on failure', async () => {

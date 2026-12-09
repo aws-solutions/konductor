@@ -35,6 +35,11 @@ function sliceCovers(rows, slice) {
   return slice.credits >= need.credits && slice.usd >= need.usd;
 }
 
+// A bundle that fails (a judge with no usable reply after its one re-ask) is left unmarked and the pass goes on. It stops on 3 failures in a row,
+// or when more than 5% of the bundles tried in this pass failed. shortcut: the 5% rule starts at 20 tried bundles (one failure of one is 100%); raise it for a pass of thousands.
+const MAX_STREAK = 3;
+const MIN_SAMPLE = 20;
+const MAX_FAIL_SHARE = 0.05;
 const BUDGET_ERROR = /budget reached|\bcap\b/i;
 
 /**
@@ -60,8 +65,8 @@ function bundleState(dir, judges) {
  * `launch(unit, caps)` runs one pass under `caps` (its ledger's earlier spend plus its slice) and returns `{ok}`.
  * A bundle is judged only when every one of `judges` has a valid score in it (bundleState); the done marker is written for
  * a complete bundle but never read, so a restart skips by scores. A pass that leaves a judge unscored fails the bundle; a
- * budget or cap error on a judge stops the whole pass with a STOP line. A failure or a cap stops new launches, lets the
- * passes in flight finish, and is reported.
+ * budget or cap error on a judge stops the whole pass with a STOP line. Any other failed bundle is recorded and the pass goes
+ * on; 3 failures in a row or more than 5% failed stop it. A stop lets the passes in flight finish; every failure is reported.
  */
 async function runBundlePool({ units, parallel, caps, full, judges, spentOf, ledgerOf, launch, log = () => {} }) {
   const pending = units.filter((u) => !bundleState(u.dir, judges).complete);
@@ -69,6 +74,7 @@ async function runBundlePool({ units, parallel, caps, full, judges, spentOf, led
   const inflight = new Map();
   const failed = [];
   let done = 0;
+  let streak = 0;
   let stopped = null;
 
   const grant = () => {
@@ -90,7 +96,7 @@ async function runBundlePool({ units, parallel, caps, full, judges, spentOf, led
   };
 
   while (pending.length || inflight.size) {
-    if (!stopped && !failed.length && pending.length && inflight.size < parallel) {
+    if (!stopped && pending.length && inflight.size < parallel) {
       const g = grant();
       if (g.stop) stopped = g.stop;
       else if (!g.wait && (g.whole || !inflight.size)) {
@@ -108,9 +114,15 @@ async function runBundlePool({ units, parallel, caps, full, judges, spentOf, led
     const { u, r } = await Promise.race([...inflight.values()].map((f) => f.p));
     inflight.delete(u.id);
     const st = bundleState(u.dir, judges);
-    if (r.ok && st.complete) { fs.writeFileSync(u.done, ''); done++; continue; }
-    failed.push({ id: u.id, error: r.error ?? `not judged: no valid score from ${st.missing.join(', ')}` });
-    if (st.budget && !stopped) stopped = `STOP: ${u.id} hit a budget or cap error (${st.budget}); the pass stops, nothing is marked judged, and a restart re-judges only the missing judges`;
+    if (r.ok && st.complete) { fs.writeFileSync(u.done, ''); done++; streak = 0; } else {
+      failed.push({ id: u.id, error: r.error ?? `not judged: no valid score from ${st.missing.join(', ')}` });
+      streak++;
+    }
+    const attempts = done + failed.length;
+    if (stopped) continue;
+    if (st.budget && !st.complete) stopped = `STOP: ${u.id} hit a budget or cap error (${st.budget}); the pass stops, nothing is marked judged, and a restart re-judges only the missing judges`;
+    else if (streak >= MAX_STREAK) stopped = `STOP: ${MAX_STREAK} bundles in a row failed (last ${u.id}); not marked judged, a restart re-judges their missing judges`;
+    else if (attempts >= MIN_SAMPLE && failed.length / attempts > MAX_FAIL_SHARE) stopped = `STOP: ${failed.length} of ${attempts} bundles judged in this pass failed, more than ${MAX_FAIL_SHARE * 100}%; not marked judged, a restart re-judges their missing judges`;
   }
   return { done, skipped, failed, stopped, left: pending.length };
 }

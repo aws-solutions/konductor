@@ -48,9 +48,8 @@ function makeKiroCaller({ authDb, timeoutMs, scratchRoot = os.tmpdir(), kiroBin 
       const base = { credits: agg.meteringEntries ? agg.credits : null, latencyMs: exec.wallClockMs };
       if (exec.timedOut) return { ...base, text: '', error: `timed out after ${timeoutMs} ms` };
       const text = stripBanners(agg.finalText ?? '');
-      if (exec.exitCode === 0 && agg.runFinishedStatus === 'success' && !text) {
-        return { ...base, text: '', error: 'kiro-cli exit 0, status success, empty reply (the turn ended with no final text)' };
-      }
+      // A turn that ended with no final text (Ergo, 12-09) is a bad reply, not a failed call: judgeOnce re-asks once, then records the error.
+      if (exec.exitCode === 0 && agg.runFinishedStatus === 'success' && !text) return { ...base, text: '' };
       if (exec.exitCode !== 0 || agg.runFinishedStatus !== 'success') {
         const tail = stripBanners(fs.readFileSync(errPath, 'utf8')).slice(-200);
         return { ...base, text: '', error: `kiro-cli exit ${exec.exitCode}, status ${agg.runFinishedStatus}${tail ? `: ${tail}` : ''}` };
