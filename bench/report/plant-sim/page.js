@@ -49,7 +49,7 @@ function cspFor(script, css, replay) {
  * variant; without it the page has none of the replay's markup, script or CSP rights.
  */
 function renderPage(data, assets) {
-  const script = [read('draw.js'), read('logic.js'), ...(assets ? [...replay3d.scriptSources(), read('replay.js')] : []), read('client.js')].join('\n');
+  const script = [read('draw.js'), read('logic.js'), read('views.js'), ...(assets ? [...replay3d.scriptSources(), read('replay.js')] : []), read('client.js')].join('\n');
   const css = `${read('..', 'plant-trace', 'theme.css')}\n${read('sim.css')}`;
   const csp = cspFor(script, css, Boolean(assets));
   return `<!doctype html>

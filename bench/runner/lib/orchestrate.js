@@ -387,6 +387,35 @@ function logCellDone({ r, arm, task, replicate, unit, charge, ledger, log }) {
   log.event?.(r.status === 'success' ? 'info' : 'warn', 'cell', { arm: arm.id, task: task.id, replicate, status: r.status, spent, unit, censored: Boolean(censored), charged: charge });
 }
 
+/**
+ * A run the model service refused (a throttle) never reached the task: wait and run it again (`runIt`), up to
+ * `throttleRetry.max` times, while the budget and the guards (`shouldSkip`, `reserveRun`) still allow a launch. Each refused
+ * attempt is charged to `ledger`, booked against its hold, and kept beside the cell as <replicate>.throttled-N (its result in
+ * attempt-result.json, so no report reads it). Plant cells are left to the plant runner's own resume. `r` is the first result,
+ * `hold` its reservation. Returns the last result (with `throttleRetries` when any attempt was refused) and the hold it ran under.
+ */
+async function retryThrottled({ item, r, hold, dir, runIt, reserveRun, shouldSkip, book, ledger, costOf, unit, throttleRetry, log }) {
+  const { task, arm, replicate } = item;
+  const refused = [];
+  let nextHold;
+  while (!arm.plant && r.status !== 'success' && (r.flags || []).includes('throttled') && refused.length < throttleRetry.max && !shouldSkip(item) && (nextHold = reserveRun()) !== null) {
+    const charged = ledger.add(r);
+    const seen = costOf(r);
+    book(hold, { kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged, censored: seen.censored, throttled: true });
+    hold = nextHold;
+    const aside = `${dir}.throttled-${refused.length + 1}`;
+    fs.renameSync(dir, aside);
+    fs.rmSync(path.join(aside, 'result.json'), { force: true });
+    writeAtomic(path.join(aside, 'attempt-result.json'), `${JSON.stringify({ ...r, [unit === 'usd' ? 'costUsdCharged' : 'creditsCharged']: charged }, null, 2)}\n`);
+    refused.push({ dir: path.basename(aside), status: r.status, error: r.error ?? null, charged });
+    log(`throttled ${arm.id} / ${task.id} / #${replicate}: the service refused the run; kept as ${path.basename(aside)}, running it again in ${Math.round(throttleRetry.waitMs / 1000)} s`);
+    await new Promise((res) => setTimeout(res, throttleRetry.waitMs));
+    r = await runIt();
+  }
+  if (refused.length) r.throttleRetries = refused;
+  return { r, hold };
+}
+
 async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel, budgetCredits, censoredFloor, seed, outDir, ctx, state, log, costOf = CREDITS, unit = 'credits', creditLedger = null, gateStrict = false, replicateOffset = 0, resume = null, maxAuthFailures = DEFAULT_MAX_AUTH_FAILURES, loginCheck = null, loginCheckEveryMs = DEFAULT_CHECK_EVERY_MS, throttleRetry = DEFAULT_THROTTLE_RETRY, pairOrder = 'konductor-first', fillBudget = null, worstCredits = UNKNOWN_FLOOR }) {
   const ledger = makeLedger({ budgetCredits, floor: censoredFloor, runsPerReplicate: tasks.length * arms.length, costOf });
   // The study ledger only tracks unless a budget was given; then it also stops new launches at 90% of that budget.
@@ -445,27 +474,9 @@ async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel,
       let hold = reserveRun();
       if (hold === null) return onSkip(item);
       r = await runIt();
-      let nextHold;
-      // A run the model service refused (a throttle) never reached the task: wait and run it again, up to
-      // throttleRetry.max times, while the budget and the guards still allow a launch. Each refused attempt is charged
-      // and kept beside the cell as <replicate>.throttled-N (its result in attempt-result.json, so no report reads it).
-      // Plant cells are left to the plant runner's own resume.
-      const refused = [];
-      while (!arm.plant && r.status !== 'success' && (r.flags || []).includes('throttled') && refused.length < throttleRetry.max && !shouldSkip(item) && (nextHold = reserveRun()) !== null) {
-        const charged = ledger.add(r);
-        const seen = costOf(r);
-        book(hold, { kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged, censored: seen.censored, throttled: true });
-        hold = nextHold;
-        const aside = `${dir}.throttled-${refused.length + 1}`;
-        fs.renameSync(dir, aside);
-        fs.rmSync(path.join(aside, 'result.json'), { force: true });
-        writeAtomic(path.join(aside, 'attempt-result.json'), `${JSON.stringify({ ...r, [unit === 'usd' ? 'costUsdCharged' : 'creditsCharged']: charged }, null, 2)}\n`);
-        refused.push({ dir: path.basename(aside), status: r.status, error: r.error ?? null, charged });
-        log(`throttled ${arm.id} / ${task.id} / #${replicate}: the service refused the run; kept as ${path.basename(aside)}, running it again in ${Math.round(throttleRetry.waitMs / 1000)} s`);
-        await new Promise((res) => setTimeout(res, throttleRetry.waitMs));
-        r = await runIt();
-      }
-      if (refused.length) r.throttleRetries = refused;
+      const retried = await retryThrottled({ item, r, hold, dir, runIt, reserveRun, shouldSkip, book, ledger, costOf, unit, throttleRetry, log });
+      r = retried.r;
+      hold = retried.hold;
       markSelfKill(r, dir);
       if (r.agentSelfKill) log(`self-kill ${arm.id} / ${task.id} / #${replicate}: the agent's own kill command ended its runtime (SIGTERM); a run result, not an infra failure`);
       const charge = ledger.add(r);

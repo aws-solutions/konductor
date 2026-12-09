@@ -136,5 +136,63 @@ echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; : > "$T/calls"
 NC_FLAG=--not-counted run NOISY=1 ST_LOADAVG="$T/loadavg" WAIT_MAX=1 WAIT_STEP=1; rc=$?
 [ "$rc" = 1 ] && [ ! -s "$T/calls" ] && ok "--not-counted still stops on a high load" || { bad "nc load (rc $rc)"; cat "$T/log"; }
 
+# `generator` mode (the scenario generator pilot of one plant, BACKLOG B-040; it was run-plant-generator-pilot.sh): a fake
+# generator binary, a fake aws and a fake plant Python replace the real ones, so no model call, no credential and no spend
+# happens. The paid path with a stub generator and stub controls is covered by bench/agenteval/test/plant-gen.test.js. Cases:
+# bad arguments exit 64; --dry-run prints the planned calls and the worst case of both plants and writes nothing; a missing
+# generator, a failing AWS profile and a busy host each stop a paid start before any call; the mode never names a credential file.
+(
+  G=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/test-plant-gen.XXXX"); trap 'rm -rf "$G"' EXIT
+  SUT=$SELF/strands-counted-trial.sh
+  gfail() { echo "FAIL (generator): $*"; echo "--- out"; cat "$G/out" 2>/dev/null; exit 1; }
+  printf '#!/bin/sh\nexit 0\n' > "$G/bin"; chmod +x "$G/bin"
+  printf '#!/bin/sh\nexit 0\n' > "$G/py"; chmod +x "$G/py"
+  printf '#!/bin/sh\nexit 1\n' > "$G/aws-bad"; chmod +x "$G/aws-bad"
+  echo "0.50 0.50 0.50 1/100 1" > "$G/load-ok"
+  echo "6.00 5.00 4.00 1/100 1" > "$G/load-busy"
+  export KONDUCTOR_WS=$G/ws GEN_BIN=$G/bin GEN_PY=$G/py PLANT_PY=$G/py GEN_AWS=$G/aws-bad GEN_LOADAVG=$G/load-ok
+  grun() { bash "$SUT" generator "$@" > "$G/out" 2>&1; echo $? > "$G/code"; }
+  gcode() { cat "$G/code"; }
+
+  grun; [ "$(gcode)" = 64 ] || gfail "no arguments should exit 64"
+  grun --plant crane --cap 90; [ "$(gcode)" = 64 ] || gfail "a bad plant should exit 64"
+  grun --plant conveyor; [ "$(gcode)" = 64 ] || gfail "a missing cap should exit 64"
+
+  grun --plant conveyor --cap 90 --dry-run
+  [ "$(gcode)" = 0 ] || gfail "dry run should exit 0"
+  grep -q '20 generator call(s). Flat worst case 300 credits (15 each' "$G/out" || gfail "conveyor flat worst case missing"
+  grep -q 'expected real total about [0-9.]* credits' "$G/out" || gfail "the expected real total is missing"
+  grep -q 'cap 90, spent 0: all 20 fit at the expected cost' "$G/out" || gfail "the fit statement is missing"
+  grep -q "output: $G/ws/reports/plant-generator-pilot/conveyor " "$G/out" || gfail "output folder not named"
+  [ ! -e "$G/ws" ] || gfail "a dry run must write nothing"
+
+  grun --plant arm --cap 90 --count 4 --dry-run
+  grep -q '4 generator call(s). Flat worst case 60 credits' "$G/out" || gfail "arm plan line missing"
+  grep -q 'do not all fit' "$G/out" && gfail "4 calls fit in 90"
+
+  GEN_BIN=$G/missing GEN_PY=$G/missing grun --plant arm --cap 90 --dry-run
+  grep -q 'FAIL  generator binary' "$G/out" || gfail "a missing generator is reported in the dry run"
+  grep -q 'FAIL  strands_evals importable' "$G/out" || gfail "a missing generator Python is reported in the dry run"
+  grep -q 'install: python3.12 -m venv' "$G/out" || gfail "the install line is missing"
+
+  GEN_BIN=$G/missing grun --plant arm --cap 90
+  [ "$(gcode)" = 1 ] || gfail "a missing generator should stop a paid start"
+  grep -q 'STOP: not started' "$G/out" || gfail "stop message missing"
+  [ ! -e "$G/ws" ] || gfail "nothing is written before the checks pass"
+
+  grun --plant conveyor --cap 90
+  [ "$(gcode)" = 1 ] || gfail "a failing AWS profile should stop a paid start"
+  grep -q 'FAIL  AWS profile bench-strands valid' "$G/out" || gfail "the AWS gate line is missing"
+  [ ! -e "$G/ws" ] || gfail "no call is made after a failed gate"
+
+  GEN_AWS=true GEN_LOADAVG=$G/load-busy grun --plant conveyor --cap 90
+  [ "$(gcode)" = 1 ] || gfail "a busy host should stop a paid start"
+  grep -q 'FAIL  host load under 4' "$G/out" || gfail "the load gate line is missing"
+
+  sed -n '/^generator_pilot()/,/^}/p' "$SUT" | grep -nE '\.aws|credentials|secret|private\.pem' > "$G/out" && gfail "the generator mode must not name a credential file"
+  [ -s "$G/out" ] || sed -n '/^generator_pilot()/,/^}/p' "$SUT" | grep -q . || gfail "generator_pilot function not found"
+  true
+) && ok "generator mode: 9 cases" || bad "generator mode"
+
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"

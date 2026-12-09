@@ -89,6 +89,26 @@ test('every launcher runs its own versioned script with the arguments and the wo
   }
 });
 
+// D-352: a script folded into another keeps its launcher; it runs the host script with the mode as the first argument.
+test('a folded script keeps its launcher: the host script runs with the mode first and the same arguments', (t) => {
+  const { ws, stub } = setUp(t);
+  const r = make(ws, stub);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const folded = [
+    ['sign-agent-baselines.sh', 'workspace/sign-spec-probes.sh', 'baselines'],
+    ['run-plant-generator-pilot.sh', 'workspace/strands-counted-trial.sh', 'generator'],
+  ];
+  const env = { ...process.env, KONDUCTOR_OPS: stub };
+  delete env.KONDUCTOR_WS;
+  for (const [name, host, mode] of folded) {
+    assert.ok(!fs.existsSync(path.join(OPS, 'workspace', name)), `${name} is folded: its file is gone from bench/ops`);
+    const s = spawnSync('bash', [path.join(ws, 'scripts', name), '--by', 'Ana', 'k-a'], { env, encoding: 'utf8' });
+    assert.equal(s.stdout.trim(), `ran ${host} ws=${ws} args=${mode} --by Ana k-a`, name);
+  }
+  const named = make(ws, stub, '--check');
+  assert.equal(named.status, 0, named.stdout);
+});
+
 /**
  * The file names the README's table rows start with: the first word of a first cell in backticks, so
  * "| `run-x.sh` |" and "| `run-x.sh lite\|full [--plan]` |" both name run-x.sh.

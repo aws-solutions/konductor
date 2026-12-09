@@ -9,6 +9,7 @@
 # a .js launcher runs it with node; any other file (JSON, prompt, queue) becomes a symlink to the versioned copy.
 # The versioned scripts read the workspace from KONDUCTOR_WS, so no committed file names a host path.
 # Launchers run the copy in KONDUCTOR_OPS (default <ws>/worktrees/ops, a checkout of feat/bench-pilot-nk).
+# A script folded into another one (FOLDED below, DEBT D-352) keeps its launcher name: it execs the host script with the mode first.
 # Usage: bench/ops/make-launchers.sh <workspace> [--replace|--check] [REL...]
 #   REL...      write only these launchers (paths under bench/ops, e.g. workspace/run-owner-queue.sh); default all.
 #   --replace   overwrite a file that is not yet a launcher (back it up first); without it such a file is refused.
@@ -17,6 +18,17 @@
 # A file that a running process names on its command line is never replaced (bash reads a script as it runs).
 # Exit 0 when every launcher is written; 1 when any file was refused or skipped.
 set -euo pipefail
+
+# Scripts folded into another one (DEBT D-352) keep their old launcher: REL=HOST:MODE makes the launcher at REL's path run
+# the versioned HOST with MODE as its first argument, so the old command line works unchanged.
+FOLDED=' workspace/sign-agent-baselines.sh=workspace/sign-spec-probes.sh:baselines workspace/run-plant-generator-pilot.sh=workspace/strands-counted-trial.sh:generator '
+# folded_of REL: "HOST MODE" when REL was folded into another script, else nothing
+folded_of() {
+  local e
+  for e in $FOLDED; do
+    if [ "${e%%=*}" = "$1" ]; then e=${e#*=}; echo "${e%%:*} ${e#*:}"; fi
+  done
+}
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 WS=${1:?usage: make-launchers.sh <workspace> [--replace|--check] [REL...]}
@@ -29,7 +41,7 @@ for a in "$@"; do
     --replace) REPLACE=1 ;;
     --check) CHECK=1 ;;
     workspace/*|next-experiment-2026-11-22/*)
-      [ -f "$HERE/$a" ] || { echo "not a versioned file under bench/ops: $a" >&2; exit 2; }
+      [ -f "$HERE/$a" ] || [ -n "$(folded_of "$a")" ] || { echo "not a versioned file under bench/ops: $a" >&2; exit 2; }
       ONLY+=("$a") ;;
     *) echo "usage: make-launchers.sh <workspace> [--replace|--check] [REL...]" >&2; exit 2 ;;
   esac
@@ -63,7 +75,9 @@ write_one() {   # write_one REL
   mkdir -p "$(dirname "$dest")"
   case "$name" in
     *.sh)
-      if [[ $SOURCED == *" $name "* ]]; then body=". \"$OPS_EXPR/bench/ops/$rel\""
+      read -r host mode <<< "$(folded_of "$rel")"
+      if [ -n "$host" ]; then body="exec bash \"$OPS_EXPR/bench/ops/$host\" $mode \"\$@\""; rel=$host
+      elif [[ $SOURCED == *" $name "* ]]; then body=". \"$OPS_EXPR/bench/ops/$rel\""
       else body="exec bash \"$OPS_EXPR/bench/ops/$rel\" \"\$@\""; fi
       rm -f "$dest"
       printf '#!/usr/bin/env bash\n# %s; the script is bench/ops/%s in konductor.\nexport KONDUCTOR_WS=${KONDUCTOR_WS:-%s}\n%s\n' \
@@ -95,7 +109,8 @@ if [ "$CHECK" = 1 ]; then
     if [ -L "$f" ]; then
       [ -e "$f" ] || { echo "broken symlink (no versioned file): $f"; status=1; }
     elif grep -qF -- "$MARK" "$f"; then
-      [ -e "$HERE/$src" ] || { echo "launcher with no versioned script bench/ops/$src: $f"; status=1; }
+      host=$(folded_of "$src"); host=${host%% *}
+      [ -e "$HERE/${host:-$src}" ] || { echo "launcher with no versioned script bench/ops/${host:-$src}: $f"; status=1; }
     elif [ -e "$HERE/$src" ]; then
       echo "plain copy of bench/ops/$src (it can drift; run make-launchers.sh $WS --replace after landing any edit): $f"; status=1
     else
@@ -109,6 +124,6 @@ fi
 if [ "${#ONLY[@]}" -gt 0 ]; then
   for rel in "${ONLY[@]}"; do write_one "$rel"; done
 else
-  while IFS= read -r rel; do write_one "$rel"; done < <(cd "$HERE" && find workspace next-experiment-2026-11-22 -type f | sort)
+  while IFS= read -r rel; do write_one "$rel"; done < <(cd "$HERE" && { find workspace next-experiment-2026-11-22 -type f; for e in $FOLDED; do echo "${e%%=*}"; done; } | sort)
 fi
 exit "$status"
