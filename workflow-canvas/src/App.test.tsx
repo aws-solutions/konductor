@@ -1258,6 +1258,40 @@ describe('App, the start screen of a freshly opened page', () => {
     expect(keepGreyed()).toBeNull();
   });
 
+  it('greys both Library starts when the server cannot copy from the Library', async () => {
+    const base = loaded(HELLO_DOCUMENT);
+    const load = settled(
+      base.ok
+        ? {
+            ...base,
+            workflow: {
+              ...base.workflow,
+              capabilities: [
+                'listLibrary',
+                'getLibraryWorkflow',
+                'createWorkflow',
+                'listAgents',
+              ],
+            },
+          }
+        : base,
+    );
+    render(
+      <App load={load} startScreen nextPortsFor={() => fakeNextPorts()} />,
+    );
+    await startHeading();
+    for (const name of ['Copy from Library', 'Start from Library']) {
+      expect(
+        screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+      ).toBe('true');
+    }
+    expect(
+      screen
+        .getByRole('button', { name: 'Start blank' })
+        .getAttribute('aria-disabled'),
+    ).toBeNull();
+  });
+
   it('greys every start while a run is active, but not Keep editing', async () => {
     render(
       <App

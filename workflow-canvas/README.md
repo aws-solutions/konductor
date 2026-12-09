@@ -208,9 +208,9 @@ recipe it showed. The screen offers four ways to start:
   server lists no agent (then with the fix too).
 - **Copy from Library** opens the Library. The copy made there opens in Design.
 - **Start from Library** opens the Library too, but the copy opens in Run, with
-  a note giving the `konductor flow trust` command for it. The note can be closed. A
-  run can only use the recipe the session is on, so a Library recipe runs
-  through a copy. **New recipe** in the Library still opens in Design.
+  a note giving the `konductor flow trust` command for it. The note can be
+  closed. A run can only use the recipe the session is on, so a Library recipe
+  runs through a copy. **New recipe** in the Library still opens in Design.
 - **Open yours** keeps the recipe the page was opened on. The API lists no
   other recipe of the project, so that is the only one offered.
 
