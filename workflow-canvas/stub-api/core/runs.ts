@@ -10,6 +10,7 @@ import type {
   StageReason,
 } from './model.ts';
 import { scriptOf, type TimedEvent } from './run-events.ts';
+import { servedOutputs } from './served-outputs.ts';
 import { formatTimestamp, runIdPrefix } from './timestamp.ts';
 
 /** How long each simulated stage takes. */
@@ -44,6 +45,8 @@ export interface RunPlan {
   unwritten?: { stage: string; output: string };
   /** The checks of the workflow. A run without them reports none. */
   checks?: RunChecks;
+  /** The paths each stage declares, by stage name, in file order. A stage that passes reports all of them. */
+  outputs?: Readonly<Record<string, readonly string[]>>;
 }
 
 interface StartedRun {
@@ -128,6 +131,7 @@ export class RunSimulator {
         stageMs: this.stageMs,
         block: normal.block,
         neverEnds: normal.neverEnds,
+        outputs: normal.outputs,
       }),
     };
     this.runs.set(run.runId, run);
@@ -203,18 +207,22 @@ export class RunSimulator {
 
   private stageState(run: StartedRun, index: number, done: boolean): RunStage {
     const { block } = run.plan;
+    const passed = (): RunStage => ({
+      status: 'passed',
+      outputs: servedOutputs(run.plan.outputs?.[run.order[index] ?? ''] ?? []),
+    });
     if (done && block) {
-      if (index < block.at) return { status: 'passed' };
+      if (index < block.at) return passed();
       if (index === block.at)
-        return { status: 'blocked', reason: block.reason };
-      return { status: 'pending' };
+        return { status: 'blocked', reason: block.reason, outputs: [] };
+      return { status: 'pending', outputs: [] };
     }
-    if (done) return { status: 'passed' };
+    if (done) return passed();
     const elapsed = Math.max(0, this.clock.now() - run.startedAt);
     // A run that never ends stays in its first stage.
     const current = run.plan.neverEnds ? 0 : Math.floor(elapsed / this.stageMs);
-    if (index < current) return { status: 'passed' };
-    return { status: index === current ? 'running' : 'pending' };
+    if (index < current) return passed();
+    return { status: index === current ? 'running' : 'pending', outputs: [] };
   }
 
   // A run ends when its last timed stage ends: the blocked one, or the last.

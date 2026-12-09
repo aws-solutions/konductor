@@ -1309,6 +1309,20 @@ fn a_state_document_from_before_the_goal_was_recorded_or_with_a_goal_that_is_not
 }
 
 #[test]
+fn a_state_document_with_no_reported_outputs_reads_with_none_for_every_stage() {
+    let (run, _, _) = run_through(&["plan", "build"], &[("plan", reply(SUCCESS))]);
+    assert_eq!(run.stages[0].reported_outputs, ["PLAN.md"]);
+    let old = run.to_text().replace(
+        "  \"reported_outputs\": {\n    \"plan\": [\n      \"PLAN.md\"\n    ]\n  },\n",
+        "",
+    );
+    assert!(!old.contains("reported_outputs"), "{old}");
+    let read = Run::from_text(&old).expect("an old document reads");
+    assert!(read.stages.iter().all(|s| s.reported_outputs.is_empty()));
+    assert_eq!(read.stages[0].status, run.stages[0].status);
+}
+
+#[test]
 fn a_state_document_that_breaks_the_rules_does_not_read() {
     let (run, _, _) = run_through(&["plan"], &[("plan", reply(SUCCESS))]);
     let good = run.to_text();

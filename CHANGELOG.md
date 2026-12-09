@@ -135,6 +135,9 @@ reference.
   gets 200 with no events and `finished` true, and the contract text and the stub now say so (contract version 1.17.9).
 - A run in the list of `GET /api/runs` has `finished_at` (`null` while it runs) and `harness`, with the values that
   `GET /api/runs/{id}` gives for the same run, on the real server and the stub (contract version 1.17.10).
+- A stage of a run read through `GET /api/runs/{id}` has `outputs`, the project-relative paths its result reported. It is
+  empty until the stage passes, and for a run kept from before. A `stage_state` event with the status `passed` carries the same
+  list. The server shows what the result reported and does not look at the disk (contract version 1.17.11).
 - Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis`, `library/k-test-coverage-review` and

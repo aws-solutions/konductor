@@ -13,8 +13,10 @@ use workflow_core::limits::{
     MAX_FILE_BYTES, MAX_GOAL_CHARS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES,
 };
 use workflow_core::ports::{Claim, Clock, LockRecord, PortError, RunLock, RunStore};
-use workflow_core::rules::{code_points, decode_file, is_name};
-use workflow_core::run::{Run, RunStatus};
+use workflow_core::rules::{
+    code_points, decode_file, is_name, path_problem, MAX_SERVED_OUTPUTS, MAX_SERVED_PATH_BYTES,
+};
+use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{check_param, end_abandoned, prepare, sweep_abandoned, SweptGroup};
 use workflow_core::time::{format_timestamp, is_run_id};
 use workflow_core::trust::sha256_hex;
@@ -528,7 +530,57 @@ fn run_json(run: &Run) -> Json {
             out.insert(key, value.clone());
         }
     }
+    out.insert("stages", stages_json(run, state.get("stages")));
     out
+}
+
+/// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported. A stage
+/// that has not passed has none.
+fn stages_json(run: &Run, kept: Option<&Json>) -> Json {
+    let mut stages = Json::object();
+    for stage in &run.stages {
+        let mut entry = kept
+            .and_then(|kept| kept.get(&stage.name))
+            .cloned()
+            .unwrap_or_else(Json::object);
+        let paths = served_outputs(&run.run_id, stage)
+            .iter()
+            .map(|p| Json::str(p))
+            .collect();
+        entry.insert("outputs", Json::Array(paths));
+        stages.insert(&stage.name, entry);
+    }
+    stages
+}
+
+/// The paths a stage is shown with: what its result reported once it passed, and none before. A path that breaks the
+/// path rules is left out, so a state that was edited by hand cannot make the server serve a path that leaves the
+/// project. So is a path of more than `MAX_SERVED_PATH_BYTES` bytes, and every path after the first
+/// `MAX_SERVED_OUTPUTS`. What a result may report is not limited here: the cap is on what is served. When a path is
+/// left out, the server says so on its standard error, once for the stage in each answer, and names the run and the
+/// stage but never the path.
+pub(super) fn served_outputs(run_id: &str, stage: &StageState) -> Vec<String> {
+    if stage.status != StageStatus::Passed {
+        return Vec::new();
+    }
+    let kept: Vec<String> = stage
+        .reported_outputs
+        .iter()
+        .filter(|path| path.len() <= MAX_SERVED_PATH_BYTES && path_problem(path).is_none())
+        .take(MAX_SERVED_OUTPUTS)
+        .cloned()
+        .collect();
+    if kept.len() < stage.reported_outputs.len() {
+        eprintln!("{}", dropped_outputs_line(run_id, &stage.name));
+    }
+    kept
+}
+
+/// The line for a stage whose reported paths were left out. It takes no path, so it cannot hold one.
+fn dropped_outputs_line(run_id: &str, stage: &str) -> String {
+    format!(
+        "konductor: run {run_id}: stage {stage}: reported paths were left out of what is served"
+    )
 }
 
 pub(super) fn read_run(store: &FileRunStore, run_id: &str) -> Result<Option<Run>, PortError> {
@@ -857,4 +909,69 @@ pub fn create_session(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     );
     session.insert("limits", limits_json());
     ok(session)
+}
+
+#[cfg(test)]
+mod outputs_tests {
+    use super::*;
+
+    fn stage(status: StageStatus, reported: &[&str]) -> StageState {
+        StageState {
+            name: "write".to_string(),
+            status,
+            reported_outputs: reported.iter().map(|p| p.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn a_path_that_breaks_the_rules_is_not_served() {
+        let served = served_outputs(
+            "20261024-0412-ab12",
+            &stage(StageStatus::Passed, &["../secret", "/etc/passwd", "a.md"]),
+        );
+        assert_eq!(served, vec!["a.md".to_string()]);
+    }
+
+    #[test]
+    fn a_stage_serves_at_most_256_paths_and_keeps_the_first_ones() {
+        let reported: Vec<String> = (0..300).map(|n| format!("f{n}.md")).collect();
+        let refs: Vec<&str> = reported.iter().map(String::as_str).collect();
+        let served = served_outputs("20261024-0412-ab12", &stage(StageStatus::Passed, &refs));
+        assert_eq!(served.len(), MAX_SERVED_OUTPUTS);
+        assert_eq!(served.first().map(String::as_str), Some("f0.md"));
+        assert_eq!(served.last().map(String::as_str), Some("f255.md"));
+    }
+
+    #[test]
+    fn the_length_of_a_path_counts_in_bytes_not_characters() {
+        // 513 two-byte characters are 1026 bytes, and only 513 characters.
+        let wide = "é".repeat(513);
+        let served = served_outputs(
+            "20261024-0412-ab12",
+            &stage(StageStatus::Passed, &[&wide, "a.md"]),
+        );
+        assert_eq!(served, vec!["a.md".to_string()]);
+    }
+
+    #[test]
+    fn a_path_of_more_than_1024_bytes_is_dropped_and_its_neighbours_are_served() {
+        let long = "x".repeat(MAX_SERVED_PATH_BYTES + 1);
+        let at_limit = "y".repeat(MAX_SERVED_PATH_BYTES);
+        let served = served_outputs(
+            "20261024-0412-ab12",
+            &stage(StageStatus::Passed, &["a.md", &long, &at_limit, "b.md"]),
+        );
+        assert_eq!(
+            served,
+            vec!["a.md".to_string(), at_limit, "b.md".to_string()]
+        );
+    }
+
+    #[test]
+    fn the_line_for_a_dropped_path_names_the_run_and_the_stage_and_holds_no_path() {
+        let line = dropped_outputs_line("20261024-0412-ab12", "write");
+        assert!(line.contains("20261024-0412-ab12"), "{line}");
+        assert!(line.contains("write"), "{line}");
+        assert!(!line.contains("secret"), "{line}");
+    }
 }
