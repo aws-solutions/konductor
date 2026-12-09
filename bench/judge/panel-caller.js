@@ -94,4 +94,4 @@ function infoOf(rows, callers) {
   return { ...Object.assign({}, ...infos.map(([, c]) => c.info)), models };
 }
 
-module.exports = { makePanelCaller, WORST_USD, HOLD_MS };
+module.exports = { makePanelCaller, WORST_USD, HOLD_MS, UNITS };
