@@ -62,7 +62,7 @@ test('applyArmOptions refuses an unknown arm and the vanilla arm', () => {
 
 test('the flag is accepted by run and spelled in the usage', () => {
   assert.equal(checkArgs('run', { _: [], 'arm-config': 'a=b.c=d' }), null);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'bench.js'), 'utf8'), /--arm-config/);
+  assert.match(require('../bench.js').USAGE, /--arm-config/);
 });
 
 test('writeArmConfig writes ~/.konductor/config.yml in the scratch home and refuses to overwrite one', () => {
