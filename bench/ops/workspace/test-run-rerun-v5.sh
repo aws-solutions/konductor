@@ -75,7 +75,10 @@ R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
 # $T/Rp: the same bench with a pack.json that has two judges and a pending third seat, to cover the stop a pending seat causes (D-354).
 mkdir -p "$T/Rp/bench/packs/konductor/suites"
-for e in "$R_REAL"/bench/*; do [ "$(basename "$e")" = suites ] || ln -s "$e" "$T/Rp/bench/"; done
+# packs is built below (a real folder in $T/Rp, so the edited pack.json never lands in the repo tree); suites only exists in an old layout.
+for e in "$R_REAL"/bench/*; do case "$(basename "$e")" in suites|packs) ;; *) ln -s "$e" "$T/Rp/bench/" ;; esac; done
+for e in "$R_REAL"/bench/packs/*; do [ "$(basename "$e")" = konductor ] || ln -s "$e" "$T/Rp/bench/packs/"; done
+for e in "$R_REAL"/bench/packs/konductor/*; do [ "$(basename "$e")" = suites ] || ln -s "$e" "$T/Rp/bench/packs/konductor/"; done
 for e in "$R_REAL"/bench/packs/konductor/suites/*; do [ "$(basename "$e")" = pack.json ] || ln -s "$e" "$T/Rp/bench/packs/konductor/suites/"; done
 node -e "const s = require('$R_REAL/bench/packs/konductor/suites/pack.json'); s.judges = s.judges.slice(0, 2); s.judgePending = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 on kiro-cli' }]; require('fs').writeFileSync('$T/Rp/bench/packs/konductor/suites/pack.json', JSON.stringify(s))"
 
