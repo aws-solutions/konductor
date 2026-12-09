@@ -155,7 +155,7 @@ test('the opencode judge is a judge-backend part of plugins/opencode, with its p
   assert.equal(part.entry, path.join(BENCH, 'plugins', 'opencode', 'judge.js'));
   assert.equal(part.meta.costUnit, 'usd');
   assert.equal(maxPromptBytes('opencode'), 400000);
-  assert.equal(maxPromptBytes('kiro'), 120000);
+  assert.equal(maxPromptBytes('kiro'), 400000, 'the kiro judge prompt goes on stdin since 1a6b4fb79, so it has the same cap as opencode');
   const mod = require(part.entry);
   for (const k of ['makeCaller', 'cacheSalt', 'checkJudges']) assert.equal(typeof mod[k], 'function', k);
   assert.equal(fs.existsSync(path.join(BENCH, 'judge', 'opencode.js')), false, 'the core judge/opencode.js is gone');

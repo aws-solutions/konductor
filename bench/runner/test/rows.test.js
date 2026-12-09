@@ -336,9 +336,9 @@ test('the owner order decides next: the running row first, then the next unfinis
   assert.match(renderRows(rows, of('ready', 'ready', 'ready', 'waiting'), []), /next: bench run-row 3$/);
 });
 
-test('the real registry names the owner order 48, 50, 51, 52, and row 51 waits on row 50', () => {
+test('the real registry names the owner order 48, 50, 51, 52, 53, and row 51 waits on row 50', () => {
   const { order } = loadRegistry(REAL_ROWS);
-  assert.deepEqual(order, ['48', '50', '51', '52']);
+  assert.deepEqual(order, ['48', '50', '51', '52', '53']);
   const rows = loadRows(REAL_ROWS);
   assert.deepEqual(rows.find((r) => r.id === '51').needs, ['50']);
 });

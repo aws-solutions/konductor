@@ -1,6 +1,6 @@
 {
   "_comment": "`order` is the owner's run order of 12-09 (48, 50, 51, 52); `bench rows` names the next row from it (an id with no row yet is skipped; row 52 is a review only and does not wait for row 50, decided 12-09). The owner's paid run-sheet rows (reports/owner-run-sheet-2026-12-07.md). `bench run-row ID` starts one, `bench rows` shows their state. Fields are described in runner/lib/rows/registry.js. {WS} is the workspace, {CO} the row's checkout under <WS>/worktrees. `approved` is who approved the caps and when; null refuses a start. A cap with via=fixed is set inside the script (shown, not passed). Row 48 caps are the ones the owner started it with on 12-09. Rows 34, 42 and 49 have no run to start and are not here. `approved` is set only where the run sheet records the owner's words; null otherwise, and a null refuses a start. A row that ran before run-row existed is done from its evidence (`done`: rows 2, 3, 5); rows 1, 4 and 8 have no evidence either way. Row 18 has two lines (18a, 18b) that wait for the owner's panel pick; rows 9, 10, 10b, 11 and 15 are not here (study ended, replaced by row 48, or free).",
-  "order": ["48", "50", "51", "52"],
+  "order": ["48", "50", "51", "52", "53"],
   "rows": [
     {
       "id": "48", "title": "judge the clean study with 3 families (luna, Ergo, grok-4.7)", "checkout": "judge-3fam-d",
@@ -270,6 +270,18 @@
       "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": "owner 12-09 (message to mate: Ergo review of the packet, cap 30)",
       "needsFile": [{ "path": "{WS}/reports/skill-fix-review-packet-2026-12-09.md", "why": "the review packet is the call's whole prompt" }],
       "done": { "file": "{WS}/reports/skill-fix-review-ergo-2026-12-09.md" }
+    },
+    {
+      "id": "53", "title": "Amazon Ergo deep dive into 4 skill files, blind (4 doc calls, one packet each: task-decomposition, sprint-planning, frontend-development, e2e-test-strategy; Fable reviews apart; waits for owner cap approval, 60 credits)", "checkout": "doc-ergo",
+      "script": "bench/ops/workspace/debt-paid/run.sh", "args": ["R53", "--go", "{caps}"], "planArgs": ["R53", "--plan"],
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 60, "unit": "credits" }], "approved": null,
+      "needsFile": [
+        { "path": "{WS}/reports/skill-deep-dive-ergo-packet-task-decomposition-2026-12-09.md", "why": "packet 1 is call E1's whole prompt" },
+        { "path": "{WS}/reports/skill-deep-dive-ergo-packet-sprint-planning-2026-12-09.md", "why": "packet 2 is call E2's whole prompt" },
+        { "path": "{WS}/reports/skill-deep-dive-ergo-packet-frontend-development-2026-12-09.md", "why": "packet 3 is call E3's whole prompt" },
+        { "path": "{WS}/reports/skill-deep-dive-ergo-packet-e2e-test-strategy-2026-12-09.md", "why": "packet 4 is call E4's whole prompt" }
+      ],
+      "done": { "file": "{WS}/reports/skill-deep-dive-ergo-reply-e2e-test-strategy-2026-12-09.md" }
     }
   ]
 }

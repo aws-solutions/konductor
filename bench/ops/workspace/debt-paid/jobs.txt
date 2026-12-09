@@ -247,3 +247,20 @@ measured R52
 settle R52
 docout R52 E1 reports/skill-fix-review-ergo-2026-12-09.md
 R52 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-09.md
+
+# R53 (run-sheet row 53, 12-09; cap 60 NOT approved yet, waits for the owner): the blind Amazon Ergo half of a two-reviewer deep dive
+# into 4 konductor skill files (Fable reviews the same questions apart and never sees these packets or replies). One doc call per
+# packet, each reserved at the 15 floor (60 = 4 x 15) and settled to its real credits (measured Ergo doc call 6.071, D-405 R1).
+# A packet is one skill's SKILL.md and references at konductor f7a7ae861 with line numbers, the A gap, and the 3 worst and 2 best tasks.
+# It does not wait for row 50. Owner: bench run-row 53 (debt-paid/run.sh R53 --go --cap 60), once the cap is approved.
+cap R53 60
+measured R53
+settle R53
+docout R53 E1 reports/skill-deep-dive-ergo-reply-task-decomposition-2026-12-09.md
+docout R53 E2 reports/skill-deep-dive-ergo-reply-sprint-planning-2026-12-09.md
+docout R53 E3 reports/skill-deep-dive-ergo-reply-frontend-development-2026-12-09.md
+docout R53 E4 reports/skill-deep-dive-ergo-reply-e2e-test-strategy-2026-12-09.md
+R53 E1 doc amazon-ergo - reports/skill-deep-dive-ergo-packet-task-decomposition-2026-12-09.md
+R53 E2 doc amazon-ergo - reports/skill-deep-dive-ergo-packet-sprint-planning-2026-12-09.md
+R53 E3 doc amazon-ergo - reports/skill-deep-dive-ergo-packet-frontend-development-2026-12-09.md
+R53 E4 doc amazon-ergo - reports/skill-deep-dive-ergo-packet-e2e-test-strategy-2026-12-09.md

@@ -286,6 +286,27 @@ test('row 52: debt-paid job R52, one doc call by amazon-ergo on the review packe
   assert.deepEqual(jobs.filter((l) => /^(cap|measured|settle|docout) R52\b|^R52 /.test(l)), ['cap R52 30', 'measured R52', 'settle R52', 'docout R52 E1 reports/skill-fix-review-ergo-2026-12-09.md', 'R52 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-09.md']);
 });
 
+// Run-sheet row 53 (12-09): the blind Amazon Ergo half of the four-skill deep dive, one doc call per packet, cap 60, not approved yet.
+test('row 53: debt-paid job R53, four Ergo doc calls (one per skill packet), cap 60 at a 15 reserve each, not approved, no wait on row 50', () => {
+  const row = require('../../ops/rows.json').rows.find((r) => r.id === '53');
+  assert.deepEqual(row.args, ['R53', '--go', '{caps}']);
+  assert.deepEqual(row.planArgs, ['R53', '--plan']);
+  assert.deepEqual(row.caps, [{ via: 'arg', flag: '--cap', value: 60, unit: 'credits' }]);
+  assert.equal(row.approved, null, 'the owner has not approved the cap');
+  assert.equal(row.blocked, undefined, 'a blocked row cannot run its free --plan; approved null refuses the start instead');
+  assert.match(row.title, /waits for owner cap approval/);
+  assert.equal(row.needs, undefined, 'it does not wait for row 50');
+  assert.equal(row.needsFile.length, 4);
+  const skills = ['task-decomposition', 'sprint-planning', 'frontend-development', 'e2e-test-strategy'];
+  const jobs = fs.readFileSync(path.join(__dirname, '../../ops/workspace/debt-paid/jobs.txt'), 'utf8').split('\n').filter((l) => /^(cap|measured|settle|docout) R53\b|^R53 /.test(l));
+  const packet = (s) => `skill-deep-dive-ergo-packet-${s}-2026-12-09.md`;
+  assert.deepEqual(jobs, ['cap R53 60', 'measured R53', 'settle R53',
+    ...skills.map((s, i) => `docout R53 E${i + 1} reports/skill-deep-dive-ergo-reply-${s}-2026-12-09.md`),
+    ...skills.map((s, i) => `R53 E${i + 1} doc amazon-ergo - reports/${packet(s)}`)]);
+  assert.deepEqual(row.needsFile.map((f) => f.path), skills.map((s) => `{WS}/reports/${packet(s)}`));
+  assert.deepEqual(require('../../ops/rows.json').order.slice(-2), ['52', '53']);
+});
+
 test('stopArgs: a plan with stopAtFirstLoad stops every run at its first skill load, at most 4 tool calls; others get "-"', () => {
   assert.equal(stopArgs({ stopAtFirstLoad: true }), '--stop-on first-load --max-tool-calls 4');
   assert.equal(stopArgs({}), '-');
