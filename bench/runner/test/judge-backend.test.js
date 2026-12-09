@@ -170,9 +170,9 @@ test('the argv size limit applies to the kiro path only', async () => {
 });
 
 test('panel rules run on the logical ids; the GPT subject swaps luna for qwen and every id maps to Bedrock', () => {
-  // The default panel holds only calibrated judges (D-354), so a GPT subject leaves it small: Ergo alone, no swap-in.
+  // The default panel holds only calibrated judges (D-354), so a GPT subject leaves it small: Ergo and grok-4.7, no swap-in.
   const r = resolveJudges({ subjectModel: 'gpt-5.6-sol', allowSmallPanel: true });
-  assert.deepEqual(r.judges, ['amazon-ergo']);
+  assert.deepEqual(r.judges, ['amazon-ergo', 'grok-4.7']);
   assert.deepEqual(r.substituted.dropped, ['gpt-5.6-luna']);
   // amazon-ergo has no Bedrock id yet (open), so the opencode backend refuses a panel that holds it; the kiro backend takes it as --model.
   assert.throws(() => checkOpencodeJudges(r.judges), /no Bedrock mapping for judge "amazon-ergo"/);
@@ -180,7 +180,7 @@ test('panel rules run on the logical ids; the GPT subject swaps luna for qwen an
   assert.doesNotThrow(() => checkOpencodeJudges(mapped.judges));
   assert.deepEqual(mapped.judges.map((j) => opencodeModel(j).bedrockId), ['deepseek.v3.2', 'zai.glm-5', 'qwen.qwen3-coder-next']);
   const claude = resolveJudges({ subjectModel: 'claude-sonnet-5.5', allowSmallPanel: true });
-  assert.deepEqual(claude.judges, ['gpt-5.6-luna', 'amazon-ergo']);
+  assert.deepEqual(claude.judges, ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7']);
   assert.throws(() => resolveJudges({ cliJudges: 'gpt-5.6-luna,gpt-5.6-sol,glm-5', subjectModel: 'claude-sonnet-5.5' }), /both gpt models/);
   assert.throws(() => resolveJudges({ cliJudges: 'claude-sonnet-4.6,glm-5,deepseek-3.2', subjectModel: 'gpt-5.6-sol' }), /Claude model/);
   assert.throws(() => resolveJudges({ cliJudges: 'gpt-5.6-luna,glm-5,deepseek-3.2', subjectModel: 'gpt-5.6-sol' }), /same family as the subject/);

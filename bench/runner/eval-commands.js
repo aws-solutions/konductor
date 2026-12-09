@@ -14,7 +14,7 @@ const { loadRedactions } = require('../judge/redact.js');
 const { makeCmdCaller } = require('../judge/model.js');
 const { DEFAULT_BACKEND, backendHook, checkBackend, makeBackendCaller } = require('../judge/backends.js');
 const { runJudging, planJudging } = require('../judge/run.js');
-const { isPanel, panelOpts, checkRoutedPanel, panelPlanLines, panelSpendLine, makePanelFor } = require('../judge/panel-cli.js');
+const { isPanel, panelOpts, checkRoutedPanel, checkPanelMappings, panelPlanLines, panelSpendLine, makePanelFor } = require('../judge/panel-cli.js');
 const { routePanel } = require('../judge/panel-route.js');
 const { kiroCallerFor } = require('../judge/kiro-caller.js');
 const { rescoreQuotes, formatRescore } = require('../judge/rescore.js');
@@ -175,8 +175,9 @@ function judgeBackendOf(opts, judges) {
     budgetCredits: opts['budget-credits'] ?? null, budgetUsd: opts['budget-usd'] ?? null,
   });
   if (backend !== DEFAULT_BACKEND && opts['judge-cmd']) throw new Error(`--judge-cmd and --judge-backend ${backend} cannot be used together`);
+  if (isPanel(opts)) return { backend, part, rows: checkPanelMappings(judges) };   // each judge checked on the backend the record names, in a plan too
   backendHook(part, 'checkJudges')?.(judges);
-  return { backend, part, ...(isPanel(opts) ? { rows: routePanel(judges) } : {}) };
+  return { backend, part };
 }
 
 // One line naming where the calls go and who answers them, printed before any call (and in a plan).

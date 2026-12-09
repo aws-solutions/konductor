@@ -8,6 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { loadTasks, loadSuite, suiteExtraDirs, SUITE_NAMES, BENCH_DIR } = require('../lib/tasks.js');
 
@@ -112,6 +113,26 @@ test('the threat key never names a decoy, and the fixture link points at the pin
   const pin = require(path.join(E2E, 'cdk', 'package.json')).dependencies['aws-cdk-lib'];
   assert.equal(link, `/var/tmp/konductor-e2e-cdk/${pin}/node_modules`);
   assert.equal(JSON.parse(fs.readFileSync(path.join(E2E, 'fixtures', 'coffee-shop', 'infra', 'package.json'), 'utf8')).dependencies['aws-cdk-lib'], pin);
+});
+
+test('the dry-run config stops loudly when the pinned CDK is missing, and says how to install it', () => {
+  const cfg = require(path.join(E2E, 'scenario.config.js'));
+  const saved = process.env.E2E_CDK_ROOT;
+  process.env.E2E_CDK_ROOT = path.join(os.tmpdir(), 'mate-e2e-no-cdk-pin');
+  try {
+    assert.throws(() => cfg.modes({ id: 'e2e-coffee-shop' }, {}), /pinned CDK is missing.*cdk\/install\.sh/);
+  } finally {
+    if (saved === undefined) delete process.env.E2E_CDK_ROOT; else process.env.E2E_CDK_ROOT = saved;
+  }
+});
+
+test('the signed-off rubric: six criteria, weights 3 5 2 2 2 4, no draft text, and the key asks for quotes', () => {
+  const task = JSON.parse(fs.readFileSync(path.join(E2E, 'e2e-coffee-shop.json'), 'utf8'));
+  assert.deepEqual(task.rubric.map((r) => r.weight), [3, 5, 2, 2, 2, 4]);
+  for (const r of task.rubric) assert.ok(/^Pass:/.test(r.criterion) && !/DRAFT/.test(r.criterion), r.id);
+  const key = fs.readFileSync(path.join(E2E, 'fixtures', 'coffee-shop', '.bench-answer-key.md'), 'utf8');
+  assert.ok(!/DRAFT/.test(key));
+  assert.match(key, /quote/i);
 });
 
 test('wave 1 is code only, 6 runs, cap 800, and every run starts at its high case', () => {
