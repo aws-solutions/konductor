@@ -175,6 +175,33 @@ test('capture a run followed by reading the run in the dark mode', async ({
   await capturePolledRun(page, 'next-run-polled-dark', true);
 });
 
+// One of the ported recipes on the canvas, with its checks and params.
+async function openContextGathering(canvas: WorkflowCanvasPage) {
+  await canvas.selectTab('Library');
+  await canvas.page
+    .getByRole('button', { name: 'Open Context gathering' })
+    .click();
+  await expect(canvas.page.getByTestId('read-only-note')).toBeVisible();
+}
+
+test('capture the recipe fidelity context gathering canvas', async ({
+  canvas,
+}) => {
+  await openContextGathering(canvas);
+  await saveFullPageScreenshot(canvas.page, 'next-library-context-gathering');
+});
+
+test('capture the recipe fidelity context gathering canvas in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await openContextGathering(canvas);
+  await saveFullPageScreenshot(
+    canvas.page,
+    'next-library-context-gathering-dark',
+  );
+});
+
 test('capture a read-only Library workflow', async ({ canvas }) => {
   await canvas.selectTab('Library');
   await canvas.page

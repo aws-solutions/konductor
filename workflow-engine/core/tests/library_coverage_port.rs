@@ -15,6 +15,8 @@
 
 mod common;
 
+use common::header_prose;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -50,14 +52,15 @@ const SKILL_OF_STAGE: &[(&str, &str)] = &[
     ("security-tests", "security-test-generation"),
 ];
 
-/// The two gates of the SOP: the stage, its check, and the status file the check reads.
+/// The two halts of the port, Step 1's missing directory and Step 3's stop on a dry run, a conflict or a scope nobody
+/// answered: the stage, its check, and the status file the check reads.
 const GATES: &[(&str, &str, &str)] = &[
     (
         "discover",
         "directories-found",
         "coverage/discover-status.txt",
     ),
-    ("confirm", "scope-confirmed", "coverage/scope-status.txt"),
+    ("confirm", "scope-decided", "coverage/scope-status.txt"),
 ];
 
 /// The seven security domains the SOP will not let the port cover fewer of.
@@ -312,26 +315,72 @@ fn every_step_of_the_sop_reaches_a_stage() {
 }
 
 #[test]
-fn the_port_declares_no_param_it_then_ignores() {
-    // `dry_run` stops the run at step 3 and `scope_declined` turns step 4 off. No key ends a run early and none
-    // decides whether a stage runs, so neither param is declared rather than declared and read by nothing.
+fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
+    // The SOP's three Step 3 flags are all read by the confirm stage.
     let text = port_text();
-    for param in ["dry_run", "scope_declined"] {
+    let confirm = prompt_of(&text, "confirm");
+    for param in ["scope_confirmed", "scope_declined", "dry_run"] {
         assert!(
-            !text.lines().any(|line| line.trim() == format!("{param}:")),
-            "the port must not declare {param}",
+            text.lines().any(|line| line.trim() == format!("{param}:")),
+            "the port declares {param}",
+        );
+        assert!(
+            confirm.contains(&format!("{{run.{param}}}")),
+            "the confirm stage reads {param}",
         );
     }
-
-    // `scope_confirmed` is the one the SOP requires of an unattended caller, so the port requires it.
-    assert!(
-        text.lines().any(|line| line.trim() == "scope_confirmed:"),
-        "the port declares the authorisation its SOP asks an unattended caller for",
-    );
+    // None is required, and each defaults to false: only a caller's explicit `true` counts.
+    for param in ["scope_confirmed", "scope_declined", "dry_run"] {
+        let declared: Vec<&str> = text
+            .lines()
+            .skip_while(|line| line.trim() != format!("{param}:"))
+            .skip(1)
+            .take_while(|line| line.starts_with("    "))
+            .collect();
+        assert!(
+            declared.contains(&"    default: 'false'"),
+            "{param} defaults to false"
+        );
+        assert!(
+            !declared.iter().any(|line| line.contains("required")),
+            "{param} is optional"
+        );
+    }
     assert!(
         sop_text().contains("A parallel or unattended caller MUST set this"),
         "the SOP is what asks an unattended caller for it",
     );
+    assert!(
+        sop_text().contains("Leaving both false is not equivalent to declining"),
+        "the SOP is what keeps an unanswered scope apart from a declined one",
+    );
+    let header = header_prose(&text);
+    assert!(
+        header.contains("Steps 6 and 7 still run"),
+        "the header says which steps the declined path still runs",
+    );
+    assert!(
+        header.contains("leaving both `false` is not the same as declining"),
+        "the header keeps an unanswered scope apart from a declined one",
+    );
+}
+
+#[test]
+fn a_declined_scope_still_reaches_the_report() {
+    // The SOP's decline path skips Step 4. Step 5's skill would ask questions nobody can answer, so the security
+    // stage runs no skill and records NOT EVALUATED, and Steps 6 and 7 still run. The two planning stages read the
+    // confirm stage's line and write their own not-planned status instead of halting the run.
+    let text = port_text();
+    assert_eq!(done_when_of(&text, "e2e-strategy"), Vec::<String>::new());
+    assert_eq!(done_when_of(&text, "security-tests"), Vec::<String>::new());
+    for stage in ["e2e-strategy", "security-tests"] {
+        assert!(
+            prompt_of(&text, stage).contains("Where it is not `scope: confirmed`"),
+            "the stage {stage} reads the scope line and skips its planning",
+        );
+    }
+    assert!(prompt_of(&text, "security-tests")
+        .contains("`Security findings: NOT EVALUATED (scope declined)`"));
 }
 
 #[test]
@@ -459,20 +508,27 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
         );
     }
 
-    // Step 3's gate is the user's own authorisation, read off the run rather than asked for inside it.
+    // Step 3 reads the scope off the run rather than asking inside it. A dry run, a conflict and a scope nobody
+    // answered halt there; only a confirmed or a declined scope goes on.
     let confirm = prompt_of(&text, "confirm");
     assert!(
         confirm.contains("{run.scope_confirmed}"),
-        "the confirm stage reads the authorisation off the run",
+        "the confirm stage reads the scope off the run",
     );
-    for line in ["`scope: confirmed`", "`scope: not confirmed`"] {
+    for line in [
+        "`scope: confirmed`",
+        "`scope: declined`",
+        "`scope: not answered`",
+        "`scope: conflicting`",
+        "`scope: dry run`",
+    ] {
         assert!(
             confirm.contains(line),
             "the confirm stage must pin its status line: {line}",
         );
     }
     assert!(
-        confirm.contains("do not set it yourself"),
+        confirm.contains("do not set one yourself"),
         "the confirm stage must refuse to authorise the run on its own, as the SOP requires",
     );
 }

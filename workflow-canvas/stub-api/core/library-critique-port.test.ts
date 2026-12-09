@@ -107,6 +107,7 @@ describe('the shipped pre-review critique workflow', () => {
       context: 'pre-cr-critique/context.md',
     });
     expect(byName.get('gather')?.outputs).toEqual({
+      status: 'pre-cr-critique/scope-status.txt',
       changes: 'pre-cr-critique/changes.md',
     });
     expect(byName.get('critique')?.outputs).toEqual({
@@ -130,9 +131,24 @@ describe('the shipped pre-review critique workflow', () => {
     expect(finalize?.outputs).toEqual({ critique: 'pre-cr-critique.md' });
     expect(finalize?.done_when).toEqual(['critique-written']);
     expect(checked.view?.intent.accept).toEqual([
+      {
+        id: 'scope-not-empty',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^scope: [1-9][0-9]* files?$',
+          'pre-cr-critique/scope-status.txt',
+        ],
+      },
       { id: 'critique-written', file: 'pre-cr-critique.md' },
     ]);
     expect(finalize?.prompt).toContain('{run.output_dir}');
+  });
+
+  it('halts at the gather stage when nothing is in scope', () => {
+    expect(byName.get('gather')?.done_when).toEqual(['scope-not-empty']);
+    expect(byName.get('finalize')?.prompt).not.toContain('Scope status:');
   });
 
   it('holds every stage to reading only, as the SOP requires', () => {

@@ -123,16 +123,34 @@ const CDK_COMMANDS: &[&str] = &["cdk synth", "cdk ls", "cdk diff"];
 /// the shape the SOP's own report gives a command it did not run.
 const NOT_RUN: &str = "write that `cdk synth`, `cdk ls` and `cdk diff` were not run, and why";
 
-/// The gates of the verification SOP: the stage, its check, and the status file the check reads.
-const GATES: &[(&str, &str, &str)] = &[
+/// The gates of the verification SOP: the stage that reports, the check its own `done_when` names, the check that
+/// holds the gate, and the status file both read. The pre-check's gate halts its own stage. The other three are
+/// held by the evidence stage, after the report is written, so a failure still reaches Step 7's report.
+const GATES: &[(&str, &str, &str, &str)] = &[
     (
         "pre-check",
         "prerequisites-met",
+        "prerequisites-met",
         "verification/pre-check-status.txt",
     ),
-    ("build", "build-passed", "verification/build-status.txt"),
-    ("tests", "tests-passed", "verification/tests-status.txt"),
-    ("lint", "lint-passed", "verification/lint-status.txt"),
+    (
+        "build",
+        "build-reported",
+        "build-passed",
+        "verification/build-status.txt",
+    ),
+    (
+        "tests",
+        "tests-reported",
+        "tests-passed",
+        "verification/tests-status.txt",
+    ),
+    (
+        "lint",
+        "lint-reported",
+        "lint-passed",
+        "verification/lint-status.txt",
+    ),
 ];
 
 /// The fence each SOP writes its expected output in.
@@ -585,6 +603,31 @@ fn the_criteria_stage_writes_the_groups_the_planning_sop_pins() {
 }
 
 #[test]
+fn the_planning_sop_stop_on_undefined_criteria_is_a_check() {
+    // Step 1 will not have the work broken down without defined success criteria, so the criteria stage is judged by
+    // a check on its own status line, and the run halts there before the task breakdown.
+    let text = port_text(&PLAN);
+    assert!(sop_text(&PLAN)
+        .contains("You MUST NOT proceed to task breakdown without defined success criteria"));
+    assert_eq!(
+        done_when_of(&text, "criteria"),
+        vec!["criteria-defined".to_string()]
+    );
+    let check = accept_of(&text)
+        .into_iter()
+        .find(|check| check.id == "criteria-defined")
+        .expect("the port declares criteria-defined");
+    assert_eq!(check.run.first().map(String::as_str), Some("grep"));
+    assert_eq!(
+        check.run.last().map(String::as_str),
+        Some("plan/criteria-status.txt")
+    );
+    assert!(outputs_of(&text, "criteria")
+        .iter()
+        .any(|(_, path)| path == "plan/criteria-status.txt"));
+}
+
+#[test]
 fn the_plan_pins_the_sections_its_sop_writes() {
     let sop = sop_text(&PLAN);
     let prompt = prompt_of(&port_text(&PLAN), "plan");
@@ -670,31 +713,45 @@ fn every_gate_the_verification_sop_forbids_proceeding_past_is_a_check() {
     let text = port_text(&VERIFY);
     let checks = accept_of(&text);
 
-    // Steps 1 to 4 each forbid proceeding when their own step did not pass. A stage whose `done_when` check fails
-    // is blocked, and a blocked stage halts a sequential run, so each of those four steps halts the run on the
-    // status its own stage reported. The check greps that status line; it does not build, test or lint anything
-    // itself, so what it holds is the report and not the work.
-    for (stage, id, status) in GATES {
+    // Steps 1 to 4 each forbid proceeding when their own step did not pass. Each check greps a status line; it does
+    // not build, test or lint anything itself, so what it holds is the report and not the work. The pre-check's gate
+    // halts its own stage. The build, tests and lint stages are judged on having reported, a later one runs nothing
+    // after a failure, and the evidence stage holds the three gates after its own report check, so a failed gate
+    // halts the run with the evidence report written.
+    let evidence = done_when_of(&text, "evidence");
+    assert_eq!(
+        evidence.first().map(String::as_str),
+        Some("evidence-written")
+    );
+    for (stage, reported, gate, status) in GATES {
         assert_eq!(
             done_when_of(&text, stage),
-            vec![id.to_string()],
-            "the stage {stage} is judged by {id}",
+            vec![reported.to_string()],
+            "the stage {stage} is judged by {reported}",
         );
-        let check = checks
-            .iter()
-            .find(|check| check.id == *id)
-            .unwrap_or_else(|| panic!("the port declares the check {id}"));
-        assert_eq!(check.file, None, "{id} runs a command, it reads no file");
-        assert_eq!(
-            check.run.first().map(String::as_str),
-            Some("grep"),
-            "{id} reads the status line with grep",
-        );
-        assert_eq!(
-            check.run.last().map(String::as_str),
-            Some(*status),
-            "{id} reads {status}",
-        );
+        if reported != gate {
+            assert!(
+                evidence.iter().any(|id| id == gate),
+                "the evidence stage holds {gate} after writing its report",
+            );
+        }
+        for id in [reported, gate] {
+            let check = checks
+                .iter()
+                .find(|check| check.id == *id)
+                .unwrap_or_else(|| panic!("the port declares the check {id}"));
+            assert_eq!(check.file, None, "{id} runs a command, it reads no file");
+            assert_eq!(
+                check.run.first().map(String::as_str),
+                Some("grep"),
+                "{id} reads the status line with grep",
+            );
+            assert_eq!(
+                check.run.last().map(String::as_str),
+                Some(*status),
+                "{id} reads {status}",
+            );
+        }
 
         // The file the check reads is the stage's own declared output, so the runner's own evidence rule covers
         // what a check in `intent.accept` has no freshness rule for: a status line an earlier run left behind is
@@ -819,7 +876,11 @@ fn the_report_check_holds_whatever_output_file_says() {
             vec![path],
             "the declared output of {stage} is the fixed path its check names",
         );
-        assert_eq!(done_when_of(&text, stage), vec![id.to_string()]);
+        assert_eq!(
+            done_when_of(&text, stage).first(),
+            Some(&id.to_string()),
+            "{stage} is judged first on its own report",
+        );
         assert!(
             accept_of(&text)
                 .iter()

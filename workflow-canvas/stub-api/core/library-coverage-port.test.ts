@@ -53,35 +53,37 @@ describe('the shipped test coverage review workflow', () => {
     expect(checked.view?.name).toBe(NAME);
   });
 
-  it('requires the scope the SOP will not let an unattended run assume', () => {
+  it('takes each scope flag as an optional claim that defaults to false', () => {
     const params = checked.view?.params ?? {};
     expect(Object.keys(params)).toEqual([
       'goal',
       'source_dir',
       'test_dir',
       'scope_confirmed',
+      'scope_declined',
+      'dry_run',
       'stories_file',
       'design_file',
       'output_dir',
     ]);
     expect(params['source_dir']?.required).toBe(true);
     expect(params['test_dir']?.required).toBe(true);
-    expect(params['scope_confirmed']?.required).toBe(true);
+    expect(params['scope_confirmed']?.required).toBeUndefined();
+    expect(params['scope_confirmed']?.default).toBe('false');
+    expect(params['scope_declined']?.required).toBeUndefined();
+    expect(params['scope_declined']?.default).toBe('false');
+    expect(params['dry_run']?.required).toBeUndefined();
+    expect(params['dry_run']?.default).toBe('false');
     expect(params['stories_file']?.required).toBeUndefined();
     expect(params['design_file']?.required).toBeUndefined();
     expect(params['output_dir']?.default).toBe('test-coverage-review/');
-    // No boolean type exists, so the description names the literal it reads.
+    // No boolean type exists, so the description names the literal it reads,
+    // and says the run cannot tell who set it.
     expect(params['scope_confirmed']?.description).toContain(
-      'as the literal true',
+      'The literal true',
     );
-  });
-
-  it('declares no param it then ignores', () => {
-    // `dry_run` ends the run early and `scope_declined` turns a stage off, and
-    // no key does either yet, so neither is declared.
-    expect(Object.keys(checked.view?.params ?? {})).not.toContain('dry_run');
-    expect(Object.keys(checked.view?.params ?? {})).not.toContain(
-      'scope_declined',
+    expect(params['scope_confirmed']?.description).toContain(
+      'the run cannot tell who did',
     );
   });
 
@@ -141,19 +143,19 @@ describe('the shipped test coverage review workflow', () => {
         ],
       },
       {
-        id: 'scope-confirmed',
+        id: 'scope-decided',
         run: [
           'grep',
           '-q',
           '-E',
-          '^scope: confirmed$',
+          '^scope: (confirmed|declined)$',
           'coverage/scope-status.txt',
         ],
       },
       { id: 'report-written', file: 'test-coverage-review-report.md' },
     ]);
     expect(byName.get('discover')?.done_when).toEqual(['directories-found']);
-    expect(byName.get('confirm')?.done_when).toEqual(['scope-confirmed']);
+    expect(byName.get('confirm')?.done_when).toEqual(['scope-decided']);
     expect(byName.get('report')?.done_when).toEqual(['report-written']);
   });
 
@@ -169,7 +171,9 @@ describe('the shipped test coverage review workflow', () => {
     const confirm = byName.get('confirm')?.prompt ?? '';
     expect(confirm).toContain('{run.scope_confirmed}');
     expect(confirm).toContain('`scope: confirmed`');
-    expect(confirm).toContain('`scope: not confirmed`');
+    expect(confirm).toContain('`scope: declined`');
+    expect(confirm).toContain('`scope: not answered`');
+    expect(confirm).toContain('{run.scope_declined}');
   });
 
   it('tells an unevaluated security pass apart from a clean one', () => {

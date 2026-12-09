@@ -94,6 +94,36 @@ describe('the shipped verification workflow', () => {
         ],
       },
       {
+        id: 'build-reported',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^build: (pass|fail)$',
+          'verification/build-status.txt',
+        ],
+      },
+      {
+        id: 'tests-reported',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^tests: (pass|fail|not run)$',
+          'verification/tests-status.txt',
+        ],
+      },
+      {
+        id: 'lint-reported',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^lint: (pass|fail|skipped|not run)$',
+          'verification/lint-status.txt',
+        ],
+      },
+      {
         id: 'build-passed',
         run: [
           'grep',
@@ -133,10 +163,17 @@ describe('the shipped verification workflow', () => {
     );
 
     expect(byName.get('pre-check')?.done_when).toEqual(['prerequisites-met']);
-    expect(byName.get('build')?.done_when).toEqual(['build-passed']);
-    expect(byName.get('tests')?.done_when).toEqual(['tests-passed']);
-    expect(byName.get('lint')?.done_when).toEqual(['lint-passed']);
-    expect(byName.get('evidence')?.done_when).toEqual(['evidence-written']);
+    // Steps 2 to 4 are judged on having reported, and the evidence stage holds
+    // their gates after it writes the report, so a failure still gets one.
+    expect(byName.get('build')?.done_when).toEqual(['build-reported']);
+    expect(byName.get('tests')?.done_when).toEqual(['tests-reported']);
+    expect(byName.get('lint')?.done_when).toEqual(['lint-reported']);
+    expect(byName.get('evidence')?.done_when).toEqual([
+      'evidence-written',
+      'build-passed',
+      'tests-passed',
+      'lint-passed',
+    ]);
     // Step 6 has no gate between stages: its status is prose the SOP shapes.
     expect(byName.get('manual')?.done_when).toBeUndefined();
   });

@@ -84,8 +84,25 @@ describe('the shipped planning workflow', () => {
     expect(plan?.outputs).toEqual({ document: 'work-plan.md' });
     expect(plan?.done_when).toEqual(['plan-written']);
     expect(checked.view?.intent.accept).toEqual([
+      {
+        id: 'criteria-defined',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^criteria: defined$',
+          'plan/criteria-status.txt',
+        ],
+      },
       { id: 'plan-written', file: 'work-plan.md' },
     ]);
+  });
+
+  it('halts before the task breakdown when no criterion is defined', () => {
+    const criteria = checked.view?.stages.find(
+      (stage) => stage.name === 'criteria',
+    );
+    expect(criteria?.done_when).toEqual(['criteria-defined']);
   });
 
   it('passes each stage its predecessors through declared outputs', () => {
@@ -94,6 +111,7 @@ describe('the shipped planning workflow', () => {
     );
 
     expect(byName.get('criteria')?.outputs).toEqual({
+      status: 'plan/criteria-status.txt',
       'success-criteria': 'plan/success-criteria.md',
     });
     expect(byName.get('tasks')?.outputs).toEqual({

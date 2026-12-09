@@ -33,7 +33,7 @@
   {
     "name": "library/k-context-gathering",
     "title": "Context gathering",
-    "summary": "Gather the context an implementation needs, and say how complex the work is.",
+    "summary": "Gather the context an implementation needs, and say how complex the work is. It stops on an unanswered question and writes no plan or success criteria.",
     "status": "ready"
   },
   {
@@ -80,7 +80,7 @@
   {
     "name": "library/k-pre-cr-critique",
     "title": "Pre-review code critique",
-    "summary": "Critique local changes across six dimensions and decide each finding, changing no file.",
+    "summary": "Critique local changes across six dimensions and decide each finding, changing no file. It decides every finding itself; there is no way to walk them one by one.",
     "status": "ready"
   },
   {
@@ -93,13 +93,13 @@
   {
     "name": "library/k-test-coverage-review",
     "title": "Test coverage review",
-    "summary": "Find the gaps in the test coverage, plan the end-to-end and security tests for them, and say whether the work is ready for release.",
+    "summary": "Find the gaps in the test coverage, plan the end-to-end and security tests for them when the scope is confirmed, and say whether the work is ready for release.",
     "status": "ready"
   },
   {
     "name": "library/k-verify",
     "title": "Verification with evidence",
-    "summary": "Build, test, lint and manually verify a change, and collect the evidence for each into one report.",
+    "summary": "Build, test, lint and manually verify a change, and collect the evidence for each into one report. It runs the checkout's own scripts, so use it only on code you trust. It runs no CDK command.",
     "status": "ready"
   },
   {
