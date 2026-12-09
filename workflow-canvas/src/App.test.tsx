@@ -1234,6 +1234,31 @@ describe('App, the start screen of a freshly opened page', () => {
     expect(screen.queryByText('Trust it before the first run')).toBeNull();
   });
 
+  it('lands a Library copy on Design after leaving the Library that Start from Library opened', async () => {
+    openFresh(libraryPorts());
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
+    await screen.findByRole('button', {
+      name: `Start from ${READY_ENTRY.title}`,
+    });
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
+    await startHeading();
+    fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Start from ${READY_ENTRY.title}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
+    expect(
+      screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+  });
+
   it('opens a New recipe on Design even after Start from Library', async () => {
     openFresh(
       fakeNextPorts({

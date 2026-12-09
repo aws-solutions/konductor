@@ -531,6 +531,7 @@ export function App({
         place={isPlace(view) ? view : 'canvas'}
         onPlace={(place) => {
           setLibraryAnnouncement('');
+          if (place !== 'library') setLanding('designer');
           setView(place === 'canvas' ? canvasView : place);
         }}
         onToggle={toggleMode}
