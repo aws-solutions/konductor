@@ -18,6 +18,8 @@ const ENCRYPTED_HEADERS = ['age-encryption.org/v1', '-----BEGIN PGP MESSAGE-----
 // Shorter lines are too generic to hash: a brace, a field name, a common JSON pair.
 const MIN_LINE_CHARS = 40;
 const MAX_OUTPUT = 1024 * 1024 * 1024;
+// Blobs are read in groups of about this many bytes: the history is already near MAX_OUTPUT (1.0 GB of blobs on 2026-12-09), so one read of all of them failed with no message.
+const CHUNK_BYTES = 128 * 1024 * 1024;
 
 /** The form a line is hashed in: trimmed, inner whitespace runs as one space. */
 const normalLine = (line) => line.trim().replace(/\s+/g, ' ');
@@ -48,7 +50,7 @@ function contentFinding(data, hashes) {
 /** Runs git in `repo` and returns stdout as a Buffer. Throws with git's message on a failure. */
 function git(repo, args, input) {
   const r = spawnSync('git', ['-C', repo, ...args], { input, maxBuffer: MAX_OUTPUT });
-  if (r.status !== 0) throw new Error(`git ${args[0]} failed: ${r.stderr.toString().trim()}`);
+  if (r.status !== 0) throw new Error(`git ${args[0]} failed: ${r.error?.message ?? r.stderr.toString().trim()}`);
   return r.stdout;
 }
 
@@ -68,34 +70,47 @@ function historyBlobs(repo) {
     const [sha, ...name] = r.split(' ');
     return { sha, path: name.join(' ') };
   });
-  const types = git(repo, ['cat-file', '--batch-check=%(objecttype)'], named.map((n) => n.sha).join('\n') + '\n').toString().split('\n');
-  return named.filter((n, i) => types[i] === 'blob');
+  const info = git(repo, ['cat-file', '--batch-check=%(objecttype) %(objectsize)'], named.map((n) => n.sha).join('\n') + '\n').toString().split('\n');
+  return named.flatMap((n, i) => {
+    const [type, size] = info[i].split(' ');
+    return type === 'blob' ? [{ ...n, size: Number(size) }] : [];
+  });
 }
 
-/** Calls `onBlob(sha, data)` for each blob in `shas`, read in one `git cat-file --batch`. */
-function eachBlob(repo, shas, onBlob) {
-  const out = git(repo, ['cat-file', '--batch'], shas.join('\n') + '\n');
-  let at = 0;
-  for (const sha of shas) {
-    const eol = out.indexOf(0x0a, at);
-    const size = Number(out.subarray(at, eol).toString().split(' ')[2]);
-    onBlob(sha, out.subarray(eol + 1, eol + 1 + size));
-    at = eol + 1 + size + 1;
+/**
+ * Calls `onBlob(sha, data)` for each blob in `blobs` ({sha, size}). The blobs are read in groups of about `chunkBytes`
+ * (one `git cat-file --batch` each; a blob larger than that is read alone), so the history's total size never has to fit one output buffer.
+ */
+function eachBlob(repo, blobs, onBlob, chunkBytes = CHUNK_BYTES) {
+  for (let from = 0; from < blobs.length;) {
+    let to = from;
+    let bytes = 0;
+    while (to < blobs.length && (to === from || bytes + blobs[to].size <= chunkBytes)) bytes += blobs[to++].size;
+    const group = blobs.slice(from, to);
+    const out = git(repo, ['cat-file', '--batch'], group.map((b) => b.sha).join('\n') + '\n');
+    let at = 0;
+    for (const b of group) {
+      const eol = out.indexOf(0x0a, at);
+      const size = Number(out.subarray(at, eol).toString().split(' ')[2]);
+      onBlob(b.sha, out.subarray(eol + 1, eol + 1 + size));
+      at = eol + 1 + size + 1;
+    }
+    from = to;
   }
 }
 
 /** Every finding `{path, blob, why}` in the full history of `repo`, given the release line `hashes` (a Set). */
-function scanHistory(repo, hashes) {
+function scanHistory(repo, hashes, chunkBytes = CHUNK_BYTES) {
   const findings = historyPaths(repo).flatMap((p) => {
     const why = pathFinding(p);
     return why ? [{ path: p, blob: null, why }] : [];
   });
   const blobs = historyBlobs(repo);
   const pathOf = new Map(blobs.map((b) => [b.sha, b.path]));
-  eachBlob(repo, blobs.map((b) => b.sha), (sha, data) => {
+  eachBlob(repo, blobs, (sha, data) => {
     const why = contentFinding(data, hashes);
     if (why) findings.push({ path: pathOf.get(sha), blob: sha, why });
-  });
+  }, chunkBytes);
   return findings;
 }
 
@@ -143,4 +158,4 @@ function main(argv, out = process.stdout, err = process.stderr) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, scanHistory, hashRelease, lineHashes, pathFinding, contentFinding, MIN_LINE_CHARS };
+module.exports = { main, scanHistory, historyBlobs, eachBlob, hashRelease, lineHashes, pathFinding, contentFinding, MIN_LINE_CHARS };

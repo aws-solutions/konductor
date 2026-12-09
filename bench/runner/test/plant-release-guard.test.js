@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { main, pathFinding, lineHashes, MIN_LINE_CHARS } = require('../../physical/ci/release-guard.js');
+const { main, pathFinding, lineHashes, MIN_LINE_CHARS, historyBlobs, eachBlob, scanHistory } = require('../../physical/ci/release-guard.js');
 const { mkScratch } = require('./scratch.js');
 
 const STUB_RELEASE = {
@@ -86,6 +86,22 @@ test('a release file type or a release directory is refused by path', () => {
 test('an encrypted bundle is refused by its header whatever its name', () => {
   const r = check(repoWith([{ add: { 'blob.bin': 'age-encryption.org/v1\n-> X25519 stub\n' } }]));
   assert.match(r.out, /blob\.bin .*encrypted bundle/);
+});
+
+test('blobs are read in chunks of bounded size, so a large history never fills one output buffer', () => {
+  const repo = repoWith([{ add: { 'a.txt': 'alpha\n', 'b.txt': 'bravo bravo\n', 'c.txt': 'c\n' } }]);
+  const blobs = historyBlobs(repo).filter((b) => /\.txt$/.test(b.path));
+  assert.deepEqual(blobs.map((b) => b.size).sort((a, b) => a - b), [2, 6, 12]);
+  const seen = {};
+  eachBlob(repo, blobs, (sha, data) => { seen[sha] = data.toString(); }, 1);
+  assert.deepEqual(Object.values(seen).sort(), ['alpha\n', 'bravo bravo\n', 'c\n']);
+});
+
+test('a finding is still reported when every blob is read in its own chunk', () => {
+  const repo = repoWith([{ add: { 'docs/notes.txt': STUB_RELEASE['truth-table.json'], 'x.txt': 'x\n' } }]);
+  const hashes = new Set(lineHashes(STUB_RELEASE['truth-table.json']));
+  const found = scanHistory(repo, hashes, 1);
+  assert.match(found.map((f) => `${f.path} ${f.why}`).join('\n'), /docs\/notes\.txt .*hashed release line/);
 });
 
 test('a synthetic test fixture that shares only short generic lines passes', () => {
