@@ -195,6 +195,7 @@ test('checks a changed stage and marks its lines in the text', async ({
     .getByLabel('name', { exact: true });
 
   await name.fill('drafting');
+  await name.press('Enter');
 
   await expect(canvas.page.getByTestId('yaml-check-status')).toContainText(
     'Flow valid',
@@ -238,6 +239,10 @@ test('shows a diagnostic when the server refuses a save', async ({
     .getByRole('tabpanel', { name: 'Properties' })
     .getByLabel('name', { exact: true })
     .fill('drafting');
+  await canvas.page
+    .getByRole('tabpanel', { name: 'Properties' })
+    .getByLabel('name', { exact: true })
+    .press('Enter');
 
   await canvas.page.getByRole('button', { name: 'Save' }).click();
 
@@ -257,6 +262,7 @@ test('takes the whole recipe back a step, and forward again', async ({
     .getByRole('tabpanel', { name: 'Properties' })
     .getByLabel('name', { exact: true });
   await name.fill('drafting');
+  await name.press('Enter');
   await expect(canvas.page.getByTestId('node-stage-drafting')).toBeVisible();
 
   await canvas.page.getByRole('button', { name: 'Undo' }).click();

@@ -89,8 +89,11 @@ const errorOf = (label: string) =>
   field(label).findError()?.getElement().textContent;
 const textbox = (label: string) =>
   screen.getByRole('textbox', { name: label }) as HTMLInputElement;
-const type = (label: string, value: string) =>
+// Types a value and leaves the field, which is when the name takes effect.
+const type = (label: string, value: string) => {
   fireEvent.change(textbox(label), { target: { value } });
+  fireEvent.focusOut(textbox(label));
+};
 
 function chooseAgent(id: string) {
   const select = field('agent').findControl()!.findSelect()!;
@@ -132,6 +135,53 @@ describe('FieldForm', () => {
         name: 'Use lower-case letters, digits and hyphens, starting with a letter or a digit.',
       },
     });
+  });
+
+  it('holds a typed name until the field is left, and judges it at once', () => {
+    const changes = renderForm();
+    fireEvent.change(textbox('name'), { target: { value: 'Draft' } });
+
+    expect(textbox('name').value).toBe('Draft');
+    expect(errorOf('name')).toBe(
+      'Use lower-case letters, digits and hyphens, starting with a letter or a digit.',
+    );
+    expect(changes).toEqual([]);
+
+    fireEvent.change(textbox('name'), { target: { value: 'write' } });
+    fireEvent.focusOut(textbox('name'));
+    expect(changes.map((change) => change.values.name)).toEqual(['write']);
+  });
+
+  it('passes on a typed name when Enter is pressed', () => {
+    const changes = renderForm();
+    fireEvent.change(textbox('name'), { target: { value: 'write' } });
+    fireEvent.keyDown(textbox('name'), { key: 'Enter' });
+
+    expect(changes.map((change) => change.values.name)).toEqual(['write']);
+  });
+
+  it('passes on the other keys at once', () => {
+    const changes = renderForm();
+    fireEvent.change(textbox('prompt'), { target: { value: 'Plan it.' } });
+
+    expect(changes.at(-1)?.values.prompt).toBe('Plan it.');
+  });
+
+  it('shows a note under its key, after the rule', () => {
+    render(
+      <FieldForm
+        stageName="draft"
+        rules={RULES}
+        agents={AGENTS}
+        values={{ name: 'draft', agent: 'k-developer' }}
+        notes={{ name: 'Edit review.md by hand.' }}
+        onChange={() => {}}
+      />,
+    );
+
+    expect(field('name').findConstraint()?.getElement().textContent).toBe(
+      'Required. At most 64 characters. Edit review.md by hand.',
+    );
   });
 
   it('refuses a reserved name', () => {

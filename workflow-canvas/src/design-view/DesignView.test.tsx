@@ -265,7 +265,11 @@ function goodAnswer(text: string): CheckAnswer {
       format: 'konductor/1',
       version: '0.1.0',
       name: 'hello',
-      intent: { outcome: 'Add a greeting to the README' },
+      intent: {
+        outcome:
+          /^ {2}outcome: (.+)$/m.exec(text)?.[1] ??
+          'Add a greeting to the README',
+      },
       stages: stagesOf(text),
     },
     diagnostics: [],
@@ -509,9 +513,14 @@ async function checkNow(scheduler: FakeScheduler) {
   await act(async () => {});
 }
 
+// The stage name takes effect when the field is left, so each typing ends
+// there, as a person moving on to the next control does.
 async function typeInto(input: HTMLElement, value: string) {
   await act(async () => {
     fireEvent.change(input, { target: { value } });
+  });
+  await act(async () => {
+    fireEvent.focusOut(input);
   });
 }
 
@@ -2686,6 +2695,144 @@ describe('DesignView, a stage renamed to the name of another one', () => {
 
     // The contract's range covers every line of the item, the prompt included.
     expect(panelOf('YAML').textContent).toContain('Lines 7 to 9 are stage');
+  });
+});
+
+describe('DesignView, the intent', () => {
+  const intentCard = () => screen.getByTestId('node-intent');
+  const outcomeInput = () =>
+    within(panelOf('Properties')).getByRole('textbox', {
+      name: 'outcome',
+    }) as HTMLInputElement;
+  const pickIntent = async () => {
+    await act(async () => {
+      fireEvent.click(intentCard());
+    });
+  };
+
+  it('opens the keys of the intent when its card is picked', async () => {
+    drawn();
+    await settle();
+    await pickIntent();
+
+    expect(tab('Properties').getAttribute('aria-selected')).toBe('true');
+    expect(outcomeInput().value).toBe('Add a greeting to the README');
+    expect(
+      within(panelOf('Properties')).queryByRole('form', {
+        name: 'Keys of draft',
+      }),
+    ).toBeNull();
+  });
+
+  it('draws and saves an outcome typed into the intent keys', async () => {
+    const { edits } = drawn();
+    await settle();
+    await pickIntent();
+    await typeInto(outcomeInput(), 'Say hello in the README');
+    await settle();
+
+    expect(intentCard().textContent).toContain('Say hello in the README');
+    await act(async () => {
+      fireEvent.click(button('Save'));
+    });
+    await settle();
+    expect(edits.save.mock.calls.at(-1)?.[0]).toContain(
+      '  outcome: Say hello in the README\n',
+    );
+  });
+
+  it('opens the checks and the parameters from the intent keys', async () => {
+    drawn();
+    await settle();
+    await pickIntent();
+    await act(async () => {
+      fireEvent.click(button('Checks (1)'));
+    });
+    expect(button('Add check')).toBeTruthy();
+
+    await pickIntent();
+    await act(async () => {
+      fireEvent.click(button('Params (1)'));
+    });
+    expect(button('Add parameter')).toBeTruthy();
+  });
+
+  it('draws an outcome typed over the YAML once the check finds it valid, before a save', async () => {
+    const { scheduler } = drawn();
+    await settle();
+    await typeInto(
+      screen.getByTestId('yaml-text'),
+      HELLO_TEXT.replace(
+        '  outcome: Add a greeting to the README',
+        '  outcome: Say hello in the README',
+      ),
+    );
+    expect(intentCard().textContent).toContain('Add a greeting to the README');
+
+    await checkNow(scheduler);
+    expect(intentCard().textContent).toContain('Say hello in the README');
+    expect(screen.getByTestId('save-status').textContent).toContain(
+      'Unsaved changes',
+    );
+  });
+
+  it('shows a block outcome read-only, with the reason', async () => {
+    const block: WorkflowDocument = {
+      ...HELLO_DOCUMENT,
+      text: HELLO_TEXT.replace(
+        '  outcome: Add a greeting to the README',
+        '  outcome: >-\n    Add a greeting to the README',
+      ),
+    };
+    drawn({ document: block });
+    await settle();
+    await pickIntent();
+
+    expect(outcomeInput().readOnly).toBe(true);
+    expect(panelOf('Properties').textContent).toContain(
+      'The outcome uses a layout the editor cannot keep byte for byte.',
+    );
+  });
+
+  it('says a rename leaves the prompt files alone when a stage with outputs is picked', async () => {
+    const withOutput: WorkflowDocument = {
+      ...HELLO_DOCUMENT,
+      text: HELLO_TEXT.replace(
+        '    prompt: Write the greeting to README.md.\n',
+        '    prompt: Write the greeting to README.md.\n    outputs:\n      note: NOTE.md\n',
+      ),
+      view: {
+        ...HELLO_DOCUMENT.view!,
+        stages: [
+          { ...HELLO_DOCUMENT.view!.stages[0]!, outputs: { note: 'NOTE.md' } },
+          { ...HELLO_DOCUMENT.view!.stages[1]!, prompt_file: 'review.md' },
+        ],
+      },
+    };
+    drawn({ document: withOutput });
+    await settle();
+    await openProperties();
+
+    expect(
+      wrapper()
+        .findAllFormFields()
+        .find((one) => one.findLabel()?.getElement().textContent === 'name')!
+        .findConstraint()
+        ?.getElement().textContent,
+    ).toContain(
+      'A rename does not change the prompt files of review (review.md); edit them by hand.',
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('node-stage-review'));
+    });
+    expect(
+      wrapper()
+        .findAllFormFields()
+        .find((one) => one.findLabel()?.getElement().textContent === 'name')!
+        .findConstraint()
+        ?.getElement().textContent,
+    ).not.toContain('A rename does not change');
   });
 });
 

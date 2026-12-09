@@ -861,3 +861,17 @@
     stroke: Highlight;
   }
 }
+
+/* The intent card is filled with the colour a stage's outline takes, so a
+   picked intent is ringed outside its edge instead. */
+.react-flow__node-intent.selected .wf-node-intent {
+  border-radius: 12px;
+  outline: 3px solid var(--wf-focus);
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  .react-flow__node-intent.selected .wf-node-intent {
+    outline-color: Highlight;
+  }
+}

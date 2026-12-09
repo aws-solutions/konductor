@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import type { StageKeys } from '../../api/types';
 import {
+  addOutput,
   addParam,
   addStage,
   canAddStage,
@@ -15,6 +17,8 @@ import {
   renameStage,
   sameStages,
   setAgent,
+  setOutcome,
+  setOutput,
   setParam,
   setPrompt,
   stagesOf,
@@ -152,9 +156,179 @@ describe('renameStage and setAgent', () => {
   });
 });
 
+describe('renameStage and the references to its outputs', () => {
+  const READS: StageKeys[] = [
+    { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },
+    { name: 'sort', agent: 'k-developer', outputs: { list: 'l.md' } },
+    { name: 'report', agent: 'k-developer' },
+    { name: 'paths', agent: 'k-developer' },
+  ];
+  const prompts = [
+    'Write {find.diff}.',
+    'Read {find.diff} and {find.other}, then write {sort.list}.',
+    'Read {find.diff}, \\{find.diff} and {sort.list}.',
+    'Path C:\\\\{find.diff} and \\\\\\{find.diff}',
+  ];
+  const promptsOf = (draft: ReturnType<typeof draftOf>) =>
+    draft.stages.map((stage) => stage.prompt);
+
+  it('moves each declared output reference to the new name, in every inline prompt', () => {
+    const draft = renameStage(draftOf(READS, prompts), 's1', 'discover');
+
+    expect(promptsOf(draft)).toEqual([
+      'Write {discover.diff}.',
+      'Read {discover.diff} and {find.other}, then write {sort.list}.',
+      'Read {discover.diff}, \\{find.diff} and {sort.list}.',
+      'Path C:\\\\{discover.diff} and \\\\\\{find.diff}',
+    ]);
+  });
+
+  it('keeps each reference on its stage when two stages swap names through a spare one', () => {
+    const SAME: StageKeys[] = [
+      { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },
+      { name: 'sort', agent: 'k-developer', outputs: { diff: 'e.patch' } },
+      { name: 'report', agent: 'k-developer' },
+    ];
+    let draft = draftOf(SAME, ['', '', 'Read {find.diff} and {sort.diff}.']);
+    for (const [id, name] of [
+      ['s1', 'Find'],
+      ['s2', 'find'],
+      ['s1', 'sort'],
+    ] as const) {
+      draft = renameStage(draft, id, name);
+    }
+
+    expect(draft.stages[2]?.prompt).toBe('Read {sort.diff} and {find.diff}.');
+  });
+
+  it('moves no reference into a name whose stage waits behind another one', () => {
+    const CHAIN: StageKeys[] = [
+      { name: 'a', agent: 'k-developer', outputs: { out: 'a.md' } },
+      { name: 'b', agent: 'k-developer', outputs: { out: 'b.md' } },
+      { name: 'c', agent: 'k-developer', outputs: { out: 'c.md' } },
+      { name: 'report', agent: 'k-developer' },
+    ];
+    let draft = draftOf(CHAIN, ['', '', '', '{a.out} {b.out} {c.out}']);
+    for (const [id, name] of [
+      ['s1', 'Q'],
+      ['s2', 'a'],
+      ['s3', 'b'],
+    ] as const) {
+      draft = renameStage(draft, id, name);
+    }
+
+    expect(draft.stages[3]?.prompt).toBe('{a.out} {b.out} {c.out}');
+    expect(renameStage(draft, 's1', 'w').stages[3]?.prompt).toBe(
+      '{w.out} {a.out} {b.out}',
+    );
+  });
+
+  it('moves no reference into a name another stage holds its references under', () => {
+    const SAME: StageKeys[] = [
+      { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },
+      { name: 'sort', agent: 'k-developer', outputs: { diff: 'e.patch' } },
+      { name: 'report', agent: 'k-developer' },
+    ];
+    const prompts = ['', '', 'Read {find.diff} and {sort.diff}.'];
+    const parked = renameStage(draftOf(SAME, prompts), 's1', 'Find');
+    const draft = renameStage(parked, 's2', 'find');
+
+    expect(draft.stages[2]?.prompt).toBe('Read {find.diff} and {sort.diff}.');
+  });
+
+  it('moves no reference for a name a reference cannot name, nor one another stage has', () => {
+    for (const name of ['', 'Not A Name', 'run', 'sort']) {
+      const draft = renameStage(draftOf(READS, prompts), 's1', name);
+
+      expect(draft.stages[0]?.name).toBe(name);
+      expect(promptsOf(draft)).toEqual(prompts);
+    }
+  });
+
+  it('gives a new stage no name that waiting references still hold', () => {
+    const HELD: StageKeys[] = [
+      { name: 'agent-1', agent: 'k-developer', outputs: { out: 'a.md' } },
+      { name: 'report', agent: 'k-developer' },
+    ];
+    let draft = renameStage(
+      draftOf(HELD, ['', 'Read {agent-1.out}.']),
+      's1',
+      'Bad',
+    );
+    draft = addStage(draft);
+    const added = draft.stages.at(-1)!;
+    draft = addOutput(draft, added.id);
+    draft = setOutput(draft, added.id, `${added.id}-o1`, {
+      name: 'out',
+      path: 'z.md',
+    });
+    draft = renameStage(draft, added.id, 'z');
+
+    expect(added.name).toBe('agent-2');
+    expect(draft.stages[1]?.prompt).toBe('Read {agent-1.out}.');
+    expect(renameStage(draft, 's1', 'w').stages[1]?.prompt).toBe(
+      'Read {w.out}.',
+    );
+  });
+
+  it('moves the references kept under the old name at the next good rename', () => {
+    const held = renameStage(draftOf(READS, prompts), 's1', 'sort');
+    const draft = renameStage(held, 's1', 'discover');
+
+    expect(promptsOf(draft)[2]).toBe(
+      'Read {discover.diff}, \\{find.diff} and {sort.list}.',
+    );
+    expect(draft.stages[0]?.refName).toBeUndefined();
+  });
+});
+
+describe('setOutcome', () => {
+  it('gives the draft the outcome, and the same draft back for the same one', () => {
+    const draft = draftOf(TWO, [], {}, [], 'Say hi');
+
+    expect(setOutcome(draft, 'Say hello').outcome).toBe('Say hello');
+    expect(setOutcome(draft, 'Say hi')).toBe(draft);
+  });
+});
+
 describe('removeStage', () => {
   it('removes the stage with the id', () => {
     expect(stagesOf(removeStage(draftOf(TWO), 's1'))).toEqual([TWO[1]]);
+  });
+
+  it('moves the references of a stage that waited for the name of the deleted one', () => {
+    const ABC: StageKeys[] = [
+      { name: 'a', agent: 'k-developer', outputs: { out: 'a.md' } },
+      { name: 'b', agent: 'k-developer' },
+      { name: 'c', agent: 'k-developer' },
+    ];
+    const waiting = renameStage(
+      draftOf(ABC, ['', '', 'Read {a.out}.']),
+      's1',
+      'b',
+    );
+    const draft = removeStage(waiting, 's2');
+
+    expect(waiting.stages[2]?.prompt).toBe('Read {a.out}.');
+    expect(draft.stages[1]?.prompt).toBe('Read {b.out}.');
+    expect(draft.stages[0]?.refName).toBeUndefined();
+  });
+
+  it('keeps two stages waiting when a delete frees the one name both want', () => {
+    const FOUR: StageKeys[] = [
+      { name: 'a', agent: 'k-developer', outputs: { out: 'a.md' } },
+      { name: 'b', agent: 'k-developer', outputs: { out: 'b.md' } },
+      { name: 'x', agent: 'k-developer' },
+      { name: 'c', agent: 'k-developer' },
+    ];
+    let draft = draftOf(FOUR, ['', '', '', 'Read {a.out} and {b.out}.']);
+    draft = renameStage(draft, 's1', 'x');
+    draft = renameStage(draft, 's2', 'x');
+    draft = removeStage(draft, 's3');
+
+    expect(draft.stages[2]?.prompt).toBe('Read {a.out} and {b.out}.');
+    expect(draft.stages[0]?.refName).toBe('a');
+    expect(draft.stages[1]?.refName).toBe('b');
   });
 
   it('keeps the last stage', () => {

@@ -33,6 +33,7 @@ export interface Editor {
   rename(id: string, name: string): void;
   setAgent(id: string, agent: string): void;
   setPrompt(id: string, prompt: string): void;
+  setOutcome(outcome: string): void;
   setOutput(
     stageId: string,
     outputId: string,
@@ -151,6 +152,7 @@ export function useEditor(
         rename: (id, name) => dispatch({ type: 'rename', id, name }),
         setAgent: (id, agent) => dispatch({ type: 'set-agent', id, agent }),
         setPrompt: (id, prompt) => dispatch({ type: 'set-prompt', id, prompt }),
+        setOutcome: (outcome) => dispatch({ type: 'set-outcome', outcome }),
         setOutput: (stageId, outputId, output) =>
           dispatch({ type: 'set-output', stageId, outputId, output }),
         addOutput: (stageId) => dispatch({ type: 'add-output', stageId }),

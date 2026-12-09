@@ -71,6 +71,7 @@ describe('a read-only workflow', () => {
     ['rename', { type: 'rename', id: 's1', name: 'other' }],
     ['set-agent', { type: 'set-agent', id: 's1', agent: 'k-tpm' }],
     ['remove', { type: 'remove', id: 's1' }],
+    ['set-outcome', { type: 'set-outcome', outcome: 'Say hello' }],
   ] as const)('takes no %s', (_, event) => {
     const state = readOnly();
 
@@ -104,6 +105,94 @@ describe('open', () => {
     expect(
       reduce(undefined, { type: 'open', document: HELLO_DOCUMENT }),
     ).toBeDefined();
+  });
+});
+
+describe('the intent outcome', () => {
+  it('changes the outcome of the draft, and a save writes it', () => {
+    const state = run(opened(), {
+      type: 'set-outcome',
+      outcome: 'Say hello in the README',
+    });
+
+    expect(state.draft.outcome).toBe('Say hello in the README');
+    expect(state.revision).toBe(1);
+    expect(textOf(state)).toBe(
+      HELLO_TEXT.replace(
+        '  outcome: Add a greeting to the README',
+        '  outcome: Say hello in the README',
+      ),
+    );
+    expect(canSave(state)).toBe(true);
+  });
+
+  it('takes no outcome over a text typed over the file', () => {
+    const typed = run(opened(), { type: 'set-text', text: `${HELLO_TEXT}\n` });
+
+    expect(run(typed, { type: 'set-outcome', outcome: 'Say hello' })).toBe(
+      typed,
+    );
+  });
+});
+
+describe('renaming a stage whose outputs are read', () => {
+  const TEXT = [
+    'format: konductor/1',
+    'name: hello',
+    'version: 0.1.0',
+    'intent:',
+    '  outcome: Add a greeting to the README',
+    'stages:',
+    '  - name: draft',
+    '    agent: k-developer',
+    '    prompt: Write the greeting.',
+    '    outputs:',
+    '      note: NOTE.md',
+    '  - name: review',
+    '    agent: k-quality-assurance',
+    '    prompt: Read {draft.note}.',
+    '',
+  ].join('\n');
+  const linked = (): EditState => {
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text: TEXT,
+      view: {
+        ...HELLO_VIEW,
+        intent: { outcome: 'Add a greeting to the README' },
+        params: {},
+        stages: [
+          { ...HELLO_VIEW.stages[0]!, outputs: { note: 'NOTE.md' } },
+          HELLO_VIEW.stages[1]!,
+        ],
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+    return state;
+  };
+
+  it('writes the new name and the references that follow it in one revision', () => {
+    const start = linked();
+    const state = run(start, { type: 'rename', id: 's1', name: 'write' });
+
+    expect(state.revision).toBe(start.revision + 1);
+    expect(textOf(state)).toBe(
+      TEXT.replace('- name: draft', '- name: write').replace(
+        'prompt: Read {draft.note}.',
+        'prompt: "Read {write.note}."',
+      ),
+    );
+  });
+
+  it('takes the name and the references back together in one step', () => {
+    const start = linked();
+    const renamed = run(start, { type: 'rename', id: 's1', name: 'write' });
+    const back = run(renamed, {
+      type: 'restore',
+      point: { shown: TEXT, draft: start.draft, selectedId: 's1' },
+    });
+
+    expect(textOf(back)).toBe(TEXT);
   });
 });
 

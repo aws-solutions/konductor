@@ -251,6 +251,13 @@ export function App({
   // to start from a Library recipe as it is.
   const [landing, setLanding] = useState<CanvasView>('designer');
   const [trustNoteFor, setTrustNoteFor] = useState<string>();
+  // The outcome the Design view draws, kept with the load it is of so a
+  // title never shows the outcome of the recipe open before.
+  const [drawn, setDrawn] = useState<{ of: unknown; outcome: string }>();
+  const onOutcome = useCallback(
+    (outcome: string) => setDrawn({ of: loaded, outcome }),
+    [loaded],
+  );
   const workflowName = openWorkflowName(saved);
   const next = useNextData({
     ports: nextPorts,
@@ -347,6 +354,7 @@ export function App({
                 agents={next.agents}
                 submittedText={submittedText}
                 controlsInPageHeader
+                onOutcome={onOutcome}
               />
             ),
           },
@@ -577,7 +585,11 @@ export function App({
                   'How do you want to start?'
                 ) : (
                   <PageTitle
-                    outcome={editor?.state.saved.view.intent.outcome ?? ''}
+                    outcome={
+                      drawn && drawn.of === loaded
+                        ? drawn.outcome
+                        : (editor?.state.saved.view.intent.outcome ?? '')
+                    }
                     file={workflowName ?? 'Workflow canvas'}
                   />
                 )}

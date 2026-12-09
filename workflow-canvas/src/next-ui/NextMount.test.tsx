@@ -265,9 +265,13 @@ describe('the check of a text', () => {
     });
   };
 
+  // A rename takes effect when the name field is left.
   const type = async (text: string) => {
     await act(async () => {
       fireEvent.change(nameBox(), { target: { value: text } });
+    });
+    await act(async () => {
+      fireEvent.focusOut(nameBox());
     });
   };
 

@@ -81,6 +81,9 @@ scripts/e2e-real.sh <konductor>  # Playwright against `flow view` with a stand-i
 npm run screenshots # Regenerate e2e/screenshots/*.png
 ```
 
+`dev:stub` and `dev:real` open the sample recipe `hello`; for a blank one, use
+Library > New recipe > Blank.
+
 ## API contract
 
 `api/openapi.yaml` is the OpenAPI 3.1 description of the HTTP API that the
@@ -853,7 +856,8 @@ edit it**: the cards are the only sign that a recipe is something to build
 from, so taking them away would leave nothing to say so. The words of a
 disabled control keep the muted text colour, which reaches AA on the page and
 on a card, so a greyed card still names its agent. The drawing in the
-middle shows the intent and each stage. The intent's `params` chip opens the
+middle shows the intent and each stage. Picking the intent card opens its
+`outcome` in Properties. The intent's `params` chip opens the
 parameter declarations in the side panel, where you can edit their names,
 descriptions, defaults and required state. The `goal` parameter stays present.
 The side column has two panes: **YAML**, the text of
@@ -937,11 +941,15 @@ the box's own undo takes back the keystrokes.
 - **Add stage** adds a stage at the end, named `agent-1` (the first free
   `agent-N`) with the agent `k-developer`, selects it and moves focus to its
   name. It is off at 40 stages, the most the API allows.
-- Typing in **name** renames the stage, and the node changes at once. The name
-  is taken as typed; the API is what says whether it is a good name. The
-  **Complete** or **Needs a fix** mark of a stage shows only for a draft that a
-  check has answered for, so it never says a draft is complete before it was
-  checked.
+- Typing in **name** renames the stage when the field is left or Enter is
+  pressed, and every `{old.output}` reference in an inline prompt moves to the
+  new name in the same step. A name that is not valid, that another stage has,
+  or that another stage's references wait under, moves no reference until a
+  later rename frees the name. A `prompt_file` is not rewritten, and the field
+  says so. The name is taken as typed; the API is what says whether it is a good
+  name. The **Complete** or **Needs a fix** mark of a stage shows only for a
+  draft that a check has answered for, so it never says a draft is complete
+  before it was checked.
 - **agent** is a list of the agents the server names (`listAgents`), each
   with a line on what it is for. While that list loads, or when it fails, the
   page offers the agents Konductor ships (`designer/core/agents.ts`). A file

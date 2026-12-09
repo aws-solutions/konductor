@@ -24,6 +24,7 @@ import {
 } from './link-validation';
 import { checkCollectionBlocker, withAcceptanceChecks } from './checks-spots';
 import { doneWhenEditBlocker, withDoneWhen } from './done-when-text';
+import { outcomeLayoutBlocker, withOutcome } from './outcome-text';
 
 /** The words that say why a read-only workflow cannot be changed. */
 export const READ_ONLY_REASON = 'The recipe is read-only.';
@@ -251,8 +252,16 @@ function outputRequests(state: EditState) {
   });
 }
 
-// Whether the stages, params, outputs, checks or prompts differ from the file.
+/** Whether the draft's `intent.outcome` differs from the saved view. */
+export function outcomeDirty(state: EditState): boolean {
+  const { outcome } = state.draft;
+  return outcome !== undefined && outcome !== state.saved.view.intent.outcome;
+}
+
+// Whether the outcome, stages, params, outputs, checks or prompts differ from
+// the file.
 function formDirty(state: EditState): boolean {
+  if (outcomeDirty(state)) return true;
   if (!sameStages(stagesOf(state.draft), state.saved.view.stages)) return true;
   if (paramsDirty(state)) return true;
   if (outputsDirty(state)) return true;
@@ -354,8 +363,12 @@ export function writtenOf(state: EditState): Written {
           saved.view.params !== undefined,
         )
       : withCompletionChecks;
-  written.set(draft, { saved, bases, result });
-  return result;
+  const withIntent =
+    result.ok && outcomeDirty(state)
+      ? withOutcome(result.text, draft.outcome!)
+      : result;
+  written.set(draft, { saved, bases, result: withIntent });
+  return withIntent;
 }
 
 /** Why source and target YAML cannot carry a proposed data link. */
@@ -482,6 +495,11 @@ export function paramsBlocker(state: EditState): string | undefined {
       state.saved.view.params !== undefined,
     )
   );
+}
+
+/** Why the intent outcome cannot be changed now. */
+export function outcomeBlocker(state: EditState): string | undefined {
+  return changeBlocker(state) ?? outcomeLayoutBlocker(state.saved.text);
 }
 
 /** Why the intent acceptance checks cannot make this kind of edit. */

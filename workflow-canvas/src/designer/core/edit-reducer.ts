@@ -26,6 +26,7 @@ import {
   setAgent,
   setCheck,
   setDoneWhen,
+  setOutcome,
   setOutput,
   setParam,
   setPrompt,
@@ -481,6 +482,12 @@ function step(
       return agentSet(state, event.id, event.agent);
     case 'set-prompt':
       return promptSet(state, event.id, event.prompt);
+    case 'set-outcome':
+      return edited(
+        state,
+        setOutcome(state.draft, event.outcome),
+        state.selectedId,
+      );
     case 'set-output':
       return outputSet(state, event.stageId, event.outputId, event.output);
     case 'add-output':

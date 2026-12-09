@@ -138,6 +138,7 @@ describe('DesignerLayout', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'name' }), {
       target: { value: 'draft' },
     });
+    fireEvent.focusOut(screen.getByRole('textbox', { name: 'name' }));
 
     expect(changes.at(-1)?.values).toEqual({
       name: 'draft',

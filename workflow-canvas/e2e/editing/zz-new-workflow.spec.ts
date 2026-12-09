@@ -37,6 +37,7 @@ test('creates a workflow from a starter, edits it, saves and runs it', async ({
   await canvas.page.getByRole('tab', { name: 'Properties' }).click();
   const properties = canvas.page.getByRole('tabpanel', { name: 'Properties' });
   await properties.getByLabel('name', { exact: true }).fill('write-it');
+  await properties.getByLabel('name', { exact: true }).press('Enter');
   await canvas.page.getByRole('button', { name: 'Save' }).click();
   await expect(canvas.page.getByTestId('save-status')).toContainText('Saved');
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { referencePattern } from './reference-pattern';
 
 /** What the order check reads of a stage. */
 export interface OrderedStage {
@@ -7,13 +8,6 @@ export interface OrderedStage {
   readonly prompt: string;
   readonly outputs?: readonly { readonly name: string }[];
 }
-
-/**
- * An output reference in a prompt, as `{stage.output}`. It is the same shape
- * the drawing reads its data links from, so a reference the drawing draws as
- * a link is one this finds.
- */
-const REFERENCE = /\{([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9-]*)\}/g;
 
 /**
  * `stages` with the one at `from` at `to`, counting both in the list as it
@@ -74,7 +68,7 @@ export function orderBlocker(
     ]),
   );
   for (const [at, stage] of stages.entries()) {
-    for (const [, name, output] of stage.prompt.matchAll(REFERENCE)) {
+    for (const [, name, output] of stage.prompt.matchAll(referencePattern())) {
       const source = places.get(name!);
       if (source === undefined || source <= at) continue;
       if (!declared.get(name!)?.has(output!)) continue;
