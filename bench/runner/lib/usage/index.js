@@ -38,4 +38,19 @@ function buildUsage(armSyntax) {
   return ['Usage:', ...BLOCKS.map(([, text]) => text), '', armSyntax, '', CLOSING].join('\n');
 }
 
-module.exports = { BLOCKS, buildUsage };
+const COMMAND_HEAD = /^ {2}node bench\/(?:runner\/)?bench\.js ([a-z0-9-]+)/;
+
+/**
+ * The block of one command in `usage` (the text buildUsage returns): from its first "node ... <cmd>" line up to the next line
+ * that opens another command or is blank. Null when no line opens `cmd`.
+ */
+function commandUsage(usage, cmd) {
+  const lines = usage.split('\n');
+  const first = lines.findIndex((l) => (l.match(COMMAND_HEAD) || [])[1] === cmd);
+  if (first < 0) return null;
+  let end = first + 1;
+  while (end < lines.length && lines[end] !== '' && !(COMMAND_HEAD.test(lines[end]) && lines[end].match(COMMAND_HEAD)[1] !== cmd)) end++;
+  return lines.slice(first, end).join('\n');
+}
+
+module.exports = { BLOCKS, buildUsage, commandUsage };

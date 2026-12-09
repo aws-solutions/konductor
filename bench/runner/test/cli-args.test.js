@@ -214,7 +214,7 @@ test('calibrate takes exactly one subcommand; the flags of the other subcommand 
 });
 
 test('every flag in the usage text is accepted, and every accepted flag is in the usage text', () => {
-  const usage = spawnSync(process.execPath, [BENCH_JS, 'run', '--help'], { env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: tmp() }, encoding: 'utf8' }).stdout;
+  const usage = spawnSync(process.execPath, [BENCH_JS, '--help'], { env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: tmp() }, encoding: 'utf8' }).stdout;
   const entry = String.raw`node bench/(?:runner/)?bench\.js `; // the runner entry or the top entry (D-342)
   const blocks = usage.split(new RegExp(String.raw`\n(?=  ${entry})`)).filter((b) => new RegExp(`^  ${entry}`).test(b));
   const documented = {};

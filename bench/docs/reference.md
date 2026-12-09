@@ -129,6 +129,7 @@ your home (exit 2, "under the real HOME; use a directory under TMPDIR"), so the 
 
 ```bash
 node bench/runner/bench.js --help                                   # every command and flag
+node bench/runner/bench.js cap --help                               # one command's flags (any command name works)
 node bench/runner/bench.js cap list --base main                     # agents, skills and SOPs, who reaches them, linked tasks, gaps
 node bench/runner/bench.js cap audit --base main --out /tmp/audit   # description lint, size, near duplicates, reachability
 node bench/runner/bench.js cap scenarios --cap skill:backend-review --dry-run --out /tmp/scn   # writes the prompt to /tmp/scn/scenarios/, no model call

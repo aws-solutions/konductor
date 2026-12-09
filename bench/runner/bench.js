@@ -40,9 +40,18 @@ const { cmdScenarios } = require('../authoring/cli.js');
 const { BOOLEAN_FLAGS, COMMANDS: COMMAND_NAMES, checkArgs } = require('./lib/cli-flags.js');
 const cleanup = require('./lib/cleanup-cmd.js');
 const { cmdPack } = require('./lib/pack-cmd.js');
-const { buildUsage } = require('./lib/usage/index.js');
+const { buildUsage, commandUsage } = require('./lib/usage/index.js');
 
 const USAGE = buildUsage(ARM_SYNTAX);
+// Commands whose help also prints the arm syntax: they take an arm list.
+const ARM_COMMANDS = new Set(['run', 'list-arms', 'pr-plan']);
+
+/** What `<cmd> --help` prints: "Usage:", the command's block, and the arm syntax for the commands that take arms. */
+function commandHelp(cmd) {
+  const block = commandUsage(USAGE, cmd);
+  if (block === null) return USAGE;
+  return `Usage:\n${block}${ARM_COMMANDS.has(cmd) ? `\n\n${ARM_SYNTAX}` : ''}`;
+}
 
 // Flags that may be given more than once; a repeated one becomes an array.
 const REPEATABLE_FLAGS = new Set(['root', 'cell', 'ref', 'call', 'release']);
@@ -126,7 +135,7 @@ async function main(argv, dispatch = DISPATCH) {
   const [cmd, ...rest] = argv;
   if (cmd === '--help' || cmd === '-h' || cmd === 'help') { console.log(USAGE); return; }
   const opts = parseArgs(rest);
-  if (opts.help !== undefined && COMMAND_NAMES.includes(cmd)) { console.log(USAGE); return; }
+  if (opts.help !== undefined && COMMAND_NAMES.includes(cmd)) { console.log(commandHelp(cmd)); return; }
   const problem = COMMAND_NAMES.includes(cmd) ? checkArgs(cmd, opts) : null;
   if (problem) { console.error(`bench: ${problem}`); process.exitCode = 2; return; }
   if (Object.hasOwn(dispatch, cmd)) return dispatch[cmd](opts);
