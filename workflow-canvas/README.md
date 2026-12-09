@@ -81,8 +81,8 @@ scripts/e2e-real.sh <konductor>  # Playwright against `flow view` with a stand-i
 npm run screenshots # Regenerate e2e/screenshots/*.png
 ```
 
-`dev:stub` and `dev:real` open the sample recipe `hello`; for a blank one, use
-Library > New recipe > Blank.
+`dev:stub` and `dev:real` open on the start screen, with the sample recipe `hello`
+to keep. **Blank** there, or Library > New recipe > Blank, makes a blank one.
 
 ## API contract
 
