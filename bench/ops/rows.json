@@ -272,9 +272,9 @@
       "done": { "file": "{WS}/reports/skill-fix-review-ergo-2026-12-09.md" }
     },
     {
-      "id": "53", "title": "Amazon Ergo deep dive into 4 skill files, blind (4 doc calls, one packet each: task-decomposition, sprint-planning, frontend-development, e2e-test-strategy; Fable reviews apart; waits for owner cap approval, 60 credits)", "checkout": "doc-ergo",
+      "id": "53", "title": "Amazon Ergo deep dive into 4 skill files, blind (4 doc calls, one packet each: task-decomposition, sprint-planning, frontend-development, e2e-test-strategy; Fable reviews apart; 60 credits)", "checkout": "doc-ergo",
       "script": "bench/ops/workspace/debt-paid/run.sh", "args": ["R53", "--go", "{caps}"], "planArgs": ["R53", "--plan"],
-      "caps": [{ "via": "arg", "flag": "--cap", "value": 60, "unit": "credits" }], "approved": null,
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 60, "unit": "credits" }], "approved": "owner 12-09 about 22:10 UTC: 'Approve row 53 Ergo deep dive, cap 60'",
       "needsFile": [
         { "path": "{WS}/reports/skill-deep-dive-ergo-packet-task-decomposition-2026-12-09.md", "why": "packet 1 is call E1's whole prompt" },
         { "path": "{WS}/reports/skill-deep-dive-ergo-packet-sprint-planning-2026-12-09.md", "why": "packet 2 is call E2's whole prompt" },
