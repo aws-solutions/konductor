@@ -66,6 +66,7 @@ use crate::cli::flow_interrupt;
 use crate::cli::output::{self, status, ColorMode};
 use crate::cli::FlowAction;
 
+mod stop;
 mod verify;
 mod view;
 
@@ -252,6 +253,21 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
                 terminal: &mut StdTerminal,
             };
             verify::verify(&context, &run_id, offered.as_deref(), &mut ports, out, err)
+        }
+        FlowAction::Stop { run_id } => {
+            let project_root = match find_project_root(cwd, home.as_deref()) {
+                Ok(root) => root,
+                Err(error) => return report_root_error(error, json, color, out, err),
+            };
+            let context = Context {
+                cwd,
+                project_root: &project_root,
+                home: home.as_deref(),
+                json,
+                color,
+                library: Library::builtin(),
+            };
+            stop::stop(&context, &run_id, out, err)
         }
         FlowAction::Trust { name, yes, revoke } => {
             // The record is keyed by the repository root, so `flow trust` finds the root the way `flow run` does,
