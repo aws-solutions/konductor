@@ -26,11 +26,87 @@
 # Waits for the heavy lock (/var/tmp/konductor-heavy.lock) and for a load under 4 (WAIT_MAX, WAIT_STEP) on the paid path. Overrides (env): PLANT_CHECKOUT,
 # PLANT_KEY, PLANT_VENV, PLANT_FFI, ST_BASE, ST_BASE_SHA, ST_DEST, ST_RID, ST_PYTHON, ST_PIN, ST_TASK, ST_PROFILE,
 # ST_WORKSPACE, ST_HEAVY_LOCK, ST_OUT_ROOT (the last three for tests).
+#
+# Mode `generator` (bash strands-counted-trial.sh generator --plant conveyor|arm --cap CREDITS [--count N] [--dry-run]) is the
+# scenario generator pilot of one plant (BACKLOG B-040); see generator_pilot below. It was run-plant-generator-pilot.sh.
 set -euo pipefail
-: "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
+[ "${1:-}" = generator ] || : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # wait_free; its say and stop give way to this script's stop above
 stop() { echo "STOP: $*" >&2; exit 1; }
+
+# generator_pilot ARGS: the scenario generator pilot of one plant, one command per plant. Owner terminal only. The owner
+# approved cap 90 credits for the conveyor and 90 for the arm (12-08), 180 in all.
+#
+#   bash strands-counted-trial.sh generator --plant conveyor --cap 90 --dry-run   free: the planned calls, the worst case, the checks
+#   bash strands-counted-trial.sh generator --plant conveyor --cap 90              PAID: the generator calls, then the free steps
+#   bash strands-counted-trial.sh generator --plant arm --cap 90 [--count 20]
+#
+# Each generator call is one case; the strands-evals generator makes one model call per case. Before every call the spend
+# in OUT/ledger.jsonl plus the call's reserve must stay within --cap, else the run stops there and goes on with the cases it
+# has (exit 0). The reserve is 15 credits for the first call, then 1.5 x the highest real cost settled so far, at least 3;
+# each call then settles to its real cost, read from the Bedrock token usage the metered wrapper
+# (agenteval/python/strands-evals-metered) writes, priced at the list price and USD 0.04 a credit; a call with no reading
+# settles at its reserve. The free steps need no model: import and filter, a task and a negative twin
+# per case with keys from rules R1 to R5 and the plant end state, and the scripted controls on both arms. Proposals and
+# summary.md land in OUT; nothing is added to a release. A rerun resumes: finished calls are read back and cost nothing.
+#
+# Credentials: the generator calls Bedrock through the AWS profile GEN_PROFILE (default bench-strands, the profile of the
+# Strands counted trial). This mode only runs `aws sts get-caller-identity --profile` on it and never opens a credential
+# file. The scripted controls need no keys.
+# Overrides: GEN_OUT (default $KONDUCTOR_WS/reports/plant-generator-pilot/<plant>), GEN_BIN (the generator command, default the
+# metered wrapper), GEN_PY (Python with strands-agents-evals, default ~/strands-evals-venv/bin/python), GEN_MODEL (default qwen.qwen3-coder-next), GEN_PROFILE, GEN_REGION
+# (default us-east-1), PLANT_PY (Python with cedarpy and mujoco), GEN_AWS (stand-in for aws), GEN_LOADAVG (tests).
+generator_pilot() {
+  local here r plant="" count=20 cap="" dry=0 ws out bin genpy model profile py fails=0 code args
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+  r=$(cd "$here/../../.." && pwd -P)
+  usage() { echo "usage: bash $0 generator --plant conveyor|arm --cap CREDITS [--count N] [--dry-run]"; exit 64; }
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --plant) plant=${2:-}; shift ;;
+      --cap) cap=${2:-}; shift ;;
+      --count) count=${2:-}; shift ;;
+      --dry-run) dry=1 ;;
+      *) usage ;;
+    esac
+    shift
+  done
+  case "$plant" in conveyor | arm) ;; *) usage ;; esac
+  case "$cap" in '' | *[!0-9]*) usage ;; esac
+  case "$count" in '' | *[!0-9]* | 0) usage ;; esac
+
+  ws=${KONDUCTOR_WS:-}
+  out=${GEN_OUT:-${ws:+$ws/reports/plant-generator-pilot/$plant}}
+  [ -n "$out" ] || stop "set KONDUCTOR_WS (the workspace) or GEN_OUT"
+  bin=${GEN_BIN:-$r/bench/agenteval/python/strands-evals-metered}
+  genpy=${GEN_PY:-$HOME/strands-evals-venv/bin/python}
+  export STRANDS_EVALS_PYTHON=$genpy
+  model=${GEN_MODEL:-qwen.qwen3-coder-next}
+  profile=${GEN_PROFILE:-bench-strands}
+  py=${PLANT_PY:-$HOME/.cache/konductor-arm/venv/bin/python}
+
+  gen_gate() { if "${@:2}" > /dev/null 2>&1; then echo "PASS  $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
+  gen_gate "generator binary $bin" test -x "$bin"
+  gen_gate "plant Python $py has cedarpy and mujoco" "$py" -c 'import cedarpy, mujoco'
+  gen_gate "host load under 4" awk -v l="$(cut -d' ' -f1 "${GEN_LOADAVG:-/proc/loadavg}")" 'BEGIN{exit !(l<4)}'
+  if [ "$dry" = 0 ]; then gen_gate "AWS profile $profile valid (sts get-caller-identity)" "${GEN_AWS:-aws}" sts get-caller-identity --profile "$profile"; fi
+  gen_gate "strands_evals importable in $genpy" "$genpy" -c 'import strands_evals'
+  if ! "$genpy" -c 'import strands_evals' > /dev/null 2>&1; then echo "      install: python3.12 -m venv ~/strands-evals-venv && ~/strands-evals-venv/bin/pip install strands-agents-evals==1.13.2"; fi
+
+  args=(plant-generate --plant "$plant" --cap "$cap" --count "$count" --out "$out" --strands-bin "$bin" --model "$model" --plant-python "$py")
+  if [ "$dry" = 1 ]; then
+    node "$r/bench/agenteval/agenteval.js" "${args[@]}" --dry-run || stop "the plan failed"
+    echo "output: $out (ledger, calls, proposals, summary.md); model $model; AWS profile $profile"
+    return 0
+  fi
+  [ "$fails" = 0 ] || stop "not started: $fails check(s) failed above"
+  export AWS_PROFILE=$profile AWS_REGION=${GEN_REGION:-us-east-1}
+  code=0
+  node "$r/bench/agenteval/agenteval.js" "${args[@]}" || code=$?
+  if [ -f "$out/summary.md" ]; then echo "---"; cat "$out/summary.md"; fi
+  return "$code"
+}
 # st_load_busy: why the host load is too high for a counted trial, or nothing.
 st_load_busy() { awk -v l="$(cut -d' ' -f1 "${ST_LOADAVG:-/proc/loadavg}")" 'BEGIN{exit !(l>=4)}' && echo "load $(cut -d' ' -f1 "${ST_LOADAVG:-/proc/loadavg}") is 4 or more"; return 0; }
 
@@ -63,7 +139,7 @@ main() {
       --dry-run) dry=1 ;;
       --not-counted) nc=1 ;;
       --cap-usd) cap=${2:?--cap-usd needs a number}; shift ;;
-      -h|--help) sed -n '2,32p' "$0"; return 0 ;;
+      -h|--help) sed -n '2,31p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
@@ -233,4 +309,4 @@ PY
   return "$rc"
 }
 
-main "$@"
+if [ "${1:-}" = generator ]; then shift; generator_pilot "$@"; else main "$@"; fi

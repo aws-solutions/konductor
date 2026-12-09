@@ -93,8 +93,8 @@ test('the 2026-12-03 triage (2026-12-02): rows the debt chain reaches keep their
   const rows = Object.fromEntries(parseRows(fs.readFileSync(DEBT_FILE, 'utf8')).map((r) => [r.cells.id, r.cells]));
   // D-56 is batch P2 and D-81 batch P3: both ran after P1. Re-dated 2026-12-03 02:40 UTC (none closed): P2 ran D-56's task (the read
   // of its stream-2.jsonl is left), P3 waits for study T (restarted 02:34 UTC, about 3 to 4 h) and resumes D-81 at 15 of 225 counted;
-  // D-101 needs a run from the owner's terminal after the paid chain.
-  for (const [id, due, status] of [['D-56', '2026-12-04', 'closed'], ['D-81', '2026-12-03', 'closed'], ['D-101', '2026-12-09', 'blocked']]) {
+  // D-101 needs a run from the owner's terminal after the paid chain (re-dated 2026-12-09 to 2026-12-16: the wait is the quiet-host container).
+  for (const [id, due, status] of [['D-56', '2026-12-04', 'closed'], ['D-81', '2026-12-03', 'closed'], ['D-101', '2026-12-16', 'blocked']]) {
     assert.equal(rows[id].due, due, id);
     assert.equal(rows[id].status, status, id);
   }

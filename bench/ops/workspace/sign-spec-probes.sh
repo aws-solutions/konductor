@@ -9,7 +9,118 @@
 # runs node bench/scenarios/content-lock.js --write once (when at least one set was signed) and lists which sets are signed.
 # A person signs: run it in your own terminal and read each set before you answer.
 # Test overrides: BENCH_JS, CONTENT_LOCK_JS.
+#
+# Mode `baselines` (bash sign-spec-probes.sh baselines [--kind agent|skill] --by NAME UNIT [UNIT...]) is the owner's
+# sign-off of agent and skill baselines (keep-or-prune, DEBT D-172); see sign_baselines below. It was sign-agent-baselines.sh.
 set -u -o pipefail
+
+# BASELINES-MODE-DOC-START
+# The owner's sign-off of agent baselines (keep-or-prune stage 2, DEBT D-172). Free: no model call, no network.
+#   bash sign-spec-probes.sh baselines --by NAME UNIT [UNIT...]
+# UNIT is an agent name, for example k-architect. Read each unit's baseline.json first: a person signs.
+# Per unit, in order, it runs the three steps and stops on the first error (a unit already signed is refused by step 1):
+#   1. bench.js cap unit-author --kind agent --unit U --sign-off NAME --out <BASELINES>/agent-U/baseline.json ...
+#      (prints "signed off ...: N tasks, by NAME")
+#   2. cp that file into <CHECKOUT>/bench/cap/unit-baselines/agent-U/baseline.json
+#   3. bench.js cap unit-baselines --sign --kind agent --unit U --by NAME --yes
+#      (prints "sign-off recorded in ...baseline-signoffs.json: agent:U ...")
+# Afterwards commit the copied baseline.json files and bench/cap/baseline-signoffs.json from a branch checkout.
+# Overrides (env): SIGN_CHECKOUT (agent default $KONDUCTOR_WS/worktrees/kp-blocks; skill default the tree this script
+# is in), BASELINES (default
+# /var/tmp/konductor-debt/KP/baselines-v2), AUTHOR_WORK (default /var/tmp/konductor-debt/KP/author/work), BENCH_JS (test).
+#
+# --kind skill (default agent): UNIT is a skill name with a reviewed draft folder in SKILL_DRAFTS (default
+# /var/tmp/konductor-skill-review-michael9/reviewed: skill folders plus MANIFEST.json). Per skill, in order:
+#   1. bench.js cap baseline-sign --from <staged folder> --skill U --by NAME --yes --from-label <commit>:bench/baselines/U
+#      (pins the draft's bytes; the label, not the deleted staging path, goes into baseline-signoffs.json `from`)
+#   2. bench.js cap baseline-freeze --from <staged folder> --skill U                 (copies it into bench/baselines/)
+# The staged folder holds only that skill and its MANIFEST.json entries, so another skill's stale draft cannot fail
+# the verifier. The skill text must match <CHECKOUT>/skills (the verifier checks it). Afterwards commit
+# bench/baselines/<skill>/, bench/baselines/MANIFEST.json and bench/cap/baseline-signoffs.json from a branch checkout.
+# BASELINES-MODE-DOC-END
+
+# baselines_stage_skill SKILL DEST: copy skill SKILL and its manifest entries into the staged folder DEST (prints nothing;
+# non-zero on failure). Reads SKILL_DRAFTS.
+baselines_stage_skill() {
+  rm -rf "$2" && mkdir -p "$2" && cp -r "$SKILL_DRAFTS/$1" "$2/$1" || return 1
+  node -e '
+    const fs = require("fs"), path = require("path");
+    const [src, dst, skill] = process.argv.slice(1);
+    const m = JSON.parse(fs.readFileSync(path.join(src, "MANIFEST.json")));
+    const mine = (k) => k.split("/")[0] === skill;
+    const out = { ...m, files: Object.fromEntries(Object.entries(m.files).filter(([k]) => mine(k))) };
+    if (m.sources) out.sources = Object.fromEntries(Object.entries(m.sources).filter(([k]) => k === skill));
+    fs.writeFileSync(path.join(dst, "MANIFEST.json"), JSON.stringify(out, null, 2) + "\n");
+  ' "$SKILL_DRAFTS" "$2" "$1"
+}
+
+# sign_baselines ARGS: the `baselines` mode, described in the block above. Exits the script on any error.
+sign_baselines() {
+  local by="" kind=agent units=() default_checkout u stage commit
+  usage() { echo "usage: bash $0 baselines [--kind agent|skill] --by NAME UNIT [UNIT...]" >&2; exit 64; }
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --by) [ $# -ge 2 ] || usage; by=$2; shift 2 ;;
+      --kind) [ $# -ge 2 ] || usage; kind=$2; shift 2 ;;
+      -h|--help) sed -n '/^# BASELINES-MODE-DOC-START/,/^# BASELINES-MODE-DOC-END/p' "$0" | sed '1d;$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
+      -*) usage ;;
+      *) units+=("$1"); shift ;;
+    esac
+  done
+  [ -n "$by" ] && [ "${#units[@]}" -gt 0 ] || usage
+  case "$kind" in agent|skill) ;; *) usage ;; esac
+
+  : "${KONDUCTOR_WS:=}"
+  if [ "$kind" = skill ]; then
+    # A skill sign-off writes bench/baselines and the sign-off file, so it defaults to the tree this script runs from
+    # (never to a worktree that may sit on an old commit, which lost a sign run on 2026-12-07).
+    default_checkout=$(cd "$(dirname "$0")/../../.." && pwd)
+  else
+    default_checkout=$KONDUCTOR_WS/worktrees/kp-blocks
+  fi
+  CHECKOUT=${SIGN_CHECKOUT:-$default_checkout}
+  BASELINES=${BASELINES:-/var/tmp/konductor-debt/KP/baselines-v2}
+  local author_work=${AUTHOR_WORK:-/var/tmp/konductor-debt/KP/author/work}
+  SKILL_DRAFTS=${SKILL_DRAFTS:-/var/tmp/konductor-skill-review-michael9/reviewed}
+  local bench_js=${BENCH_JS:-$CHECKOUT/bench/runner/bench.js}
+  [ -f "$bench_js" ] || { echo "STOP: no bench.js at $bench_js (set SIGN_CHECKOUT or KONDUCTOR_WS)"; exit 1; }
+
+  if [ "$kind" = skill ]; then
+    for u in "${units[@]}"; do
+      case "$u" in *[!a-z0-9-]*|-*|'') echo "STOP: not a skill name: $u"; exit 64 ;; esac
+      [ -f "$SKILL_DRAFTS/$u/rules.json" ] || { echo "STOP: no reviewed draft $SKILL_DRAFTS/$u/rules.json"; exit 1; }
+    done
+    stage=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/sign-skill.XXXX") || exit 1
+    trap 'rm -rf "$stage"' EXIT
+    # The sign-off's `from` records this commit and the frozen folder: the staging folder above is deleted at exit.
+    commit=$(git -C "$CHECKOUT" rev-parse --short=12 HEAD 2>/dev/null) || commit=unknown
+    for u in "${units[@]}"; do
+      echo "== $u"
+      baselines_stage_skill "$u" "$stage/$u" || { echo "STOP: staging $u failed"; exit 1; }
+      node "$bench_js" cap baseline-sign --from "$stage/$u" --skill "$u" --by "$by" --yes --from-label "$commit:bench/baselines/$u" --repo-root "$CHECKOUT" || { echo "STOP: sign-off of $u failed; later skills not signed"; exit 1; }
+      node "$bench_js" cap baseline-freeze --from "$stage/$u" --skill "$u" --repo-root "$CHECKOUT" || { echo "STOP: freeze of $u failed; it is signed but not frozen"; exit 1; }
+    done
+    echo "done: ${units[*]}"
+    echo "Next: commit bench/baselines/<skill>/, bench/baselines/MANIFEST.json and bench/cap/baseline-signoffs.json from a branch checkout."
+    exit 0
+  fi
+
+  for u in "${units[@]}"; do
+    case "$u" in *[!a-z0-9-]*|-*|'') echo "STOP: not an agent name: $u"; exit 64 ;; esac
+    [ -f "$BASELINES/agent-$u/baseline.json" ] || { echo "STOP: $BASELINES/agent-$u/baseline.json does not exist"; exit 1; }
+    [ -d "$CHECKOUT/bench/cap/unit-baselines/agent-$u" ] || { echo "STOP: $CHECKOUT/bench/cap/unit-baselines/agent-$u does not exist"; exit 1; }
+  done
+  for u in "${units[@]}"; do
+    echo "== $u"
+    node "$bench_js" cap unit-author --kind agent --unit "$u" --sign-off "$by" --out "$BASELINES/agent-$u/baseline.json" --work "$author_work/$u" --repo-root "$CHECKOUT" || { echo "STOP: sign-off of $u failed; later units not signed"; exit 1; }
+    cp "$BASELINES/agent-$u/baseline.json" "$CHECKOUT/bench/cap/unit-baselines/agent-$u/baseline.json" || { echo "STOP: copy of $u failed"; exit 1; }
+    node "$bench_js" cap unit-baselines --sign --kind agent --unit "$u" --by "$by" --yes --repo-root "$CHECKOUT" || { echo "STOP: pin of $u failed; its baseline.json is signed but not pinned"; exit 1; }
+  done
+  echo "done: ${units[*]}"
+  echo "Next: commit bench/cap/unit-baselines/agent-*/baseline.json and bench/cap/baseline-signoffs.json from a branch checkout."
+  exit 0
+}
+if [ "${1:-}" = baselines ]; then shift; sign_baselines "$@"; fi
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 R=$(cd "$HERE/../../.." && pwd -P)
