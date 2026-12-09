@@ -12,8 +12,8 @@
 #
 # Exit status, so a watcher can tell the outcomes apart:
 #   0   done: every job finished and the report was written
-#   1   a required setting (SKILLS, RUN, MAX_USD, MAX_MINUTES) is missing, or MAX_PASSES is not a whole number of 1
-#       or more; nothing ran
+#   1   a required setting (SKILLS, RUN, MAX_USD, MAX_MINUTES) is missing, or MAX_PASSES is not a whole number from
+#       1 to 999999999; nothing ran
 #   10  stop: `next` stopped on a spend or time limit, or refused the plan
 #   11  `next` failed without a stop (for example a usage error), or printed nothing or a line that is not JSON
 #   12  no progress: `next` named the same job twice
@@ -21,11 +21,11 @@
 #       job with no command
 #   14  the script is not inside a benchmark checkout (no scripts/bench/job.js above it)
 #   15  done, but partial: a judgment is blocked by the provider and no job can finish it; the report names it
-#   16  the loop ended as above, but writing the report failed
+#   16  the loop ended done or partial (0 or 15), but writing the report failed; any other status is kept
 #   17  pass limit: MAX_PASSES passes were made and work is left; restart to continue
 #
-# Every line the script adds to stdout starts with `=== run <id>`. A reason that a job could not start is also one
-# of those lines.
+# Every status line the script writes starts with `=== run <id>`, the reason a job could not start included. The
+# JSON lines of `next` and `report`, and a job's own output, are printed as they are.
 #
 # Bash reads a script as it runs it, so an edit to this file during a run would change what the run reads next. The
 # whole body is one function, and the call and the `exit` share the last line, so bash has read every line before
@@ -42,8 +42,9 @@ run_loop() {
   local opts="${OPTS:-}"
   local max_passes="${MAX_PASSES:-12}"
   case "$max_passes" in
-    '' | *[!0-9]* | 0 | 0*)
-      echo "MAX_PASSES must be a whole number of 1 or more, got '$max_passes'" >&2
+    # Ten digits or more is refused, so the value stays inside what `[ -ge ]` can compare.
+    *[!0-9]* | 0* | ??????????*)
+      echo "MAX_PASSES must be a whole number from 1 to 999999999, got '$max_passes'" >&2
       return 1
       ;;
   esac
@@ -61,6 +62,9 @@ run_loop() {
 
   local start line previous="" code final=0 passes=0 why_file
   why_file=$(mktemp)
+  # The path is expanded now, so the trap still has it after the function returns or when a signal ends the script.
+  # shellcheck disable=SC2064
+  trap "rm -f '$why_file'" EXIT
   start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   echo "=== run $run start $start"
   while true; do
@@ -106,7 +110,9 @@ run_loop() {
     fi
     previous=$line
     # The reason a job does not run is written to a file of its own, so the job keeps stdout and the reason
-    # becomes one `=== run <id>` line.
+    # becomes one `=== run <id>` line. The file is emptied first, so a job that exits 21 to 24 itself is not read as
+    # one of these reasons.
+    : >"$why_file"
     printf '%s' "$line" | WHY_FILE="$why_file" node -e 'const fs = require("fs");
 const say = (text, code) => {
   fs.writeFileSync(process.env.WHY_FILE, text);
@@ -118,7 +124,7 @@ try {
 } catch {
   say("next printed a line that is not JSON", 21);
 }
-if (!Array.isArray(step.command) || step.command.length === 0) say("next named a job with no command to run", 22);
+if (!Array.isArray(step?.command) || step.command.length === 0) say("next named a job with no command to run", 22);
 const result = require("child_process").spawnSync(step.command[0], step.command.slice(1), { stdio: "inherit" });
 if (result.error) say(`the job could not start: ${result.error.message}`, 23);
 if (result.signal) say(`the job was killed by ${result.signal}`, 24);
@@ -129,11 +135,21 @@ process.exit(result.status ?? 1);'
       # Exit 3 is "partial": the work made is kept and the next pass picks up the rest.
       3) echo "=== run $run job partial 3, continuing" ;;
       21)
+        [ -s "$why_file" ] || {
+          echo "=== run $run job exit $code"
+          final=13
+          break
+        }
         echo "=== run $run $(cat "$why_file")"
         final=11
         break
         ;;
       22 | 23 | 24)
+        [ -s "$why_file" ] || {
+          echo "=== run $run job exit $code"
+          final=13
+          break
+        }
         echo "=== run $run $(cat "$why_file")"
         final=13
         break
@@ -148,9 +164,9 @@ process.exit(result.status ?? 1);'
   # shellcheck disable=SC2086
   if ! node scripts/bench/bench.js report --skills "$skills" --run "$run" $opts; then
     echo "=== run $run report failed"
-    final=16
+    # A failed report must not hide why the loop ended, so 16 replaces only a done or partial ending.
+    if [ "$final" = 0 ] || [ "$final" = 15 ]; then final=16; fi
   fi
-  rm -f "$why_file"
   echo "=== run $run end $(date -u +%Y-%m-%dT%H:%M:%SZ) status $final"
   return "$final"
 }

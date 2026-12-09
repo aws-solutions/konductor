@@ -72,6 +72,13 @@ switch (process.env.MODE) {
   case 'job-fails':
     print(job(1, 5));
     break;
+  case 'job-exits-21':
+    print(job(1, 21));
+    break;
+  case 'null':
+    process.stdout.write('null\n');
+    process.exit(0);
+    break;
   case 'stop':
     print({ next: 'stop', kind: 'spend', reason: 'max_usd is reached' }, 1);
     break;
@@ -219,6 +226,43 @@ test(
         report: false,
       },
       { mode: 'job-fails', status: 13, lines: ['job exit 5'] },
+      { mode: 'job-exits-21', status: 13, lines: ['job exit 21'] },
+      {
+        mode: 'null',
+        status: 13,
+        lines: ['next named a job with no command to run'],
+      },
+      {
+        mode: 'partial-done',
+        status: 16,
+        lines: ['report failed'],
+        env: { REPORT_FAILS: '1' },
+        report: false,
+      },
+      {
+        mode: 'stop',
+        status: 10,
+        lines: [/^STOP \{"next":"stop","kind":"spend"/, 'report failed'],
+        env: { REPORT_FAILS: '1' },
+        report: false,
+      },
+      {
+        mode: 'next-fails',
+        status: 11,
+        lines: ['next exit 64', 'report failed'],
+        env: { REPORT_FAILS: '1' },
+        report: false,
+      },
+      {
+        mode: 'growing',
+        status: 17,
+        lines: [
+          'pass limit: 2 passes made, restart to continue',
+          'report failed',
+        ],
+        env: { MAX_PASSES: '2', REPORT_FAILS: '1' },
+        report: false,
+      },
       {
         mode: 'stop',
         status: 10,
@@ -240,6 +284,7 @@ test(
           line.replace(/^=== run stub-x /, ''),
         );
         assert.match(seen[0], /^start /, mode);
+        assert.doesNotMatch(ran.stderr, /TypeError|at Object/, mode);
         assert.match(
           seen.at(-1),
           new RegExp(`^end .* status ${status}$`),
@@ -281,12 +326,20 @@ test(
 );
 
 test(
-  'run-loop.sh refuses a MAX_PASSES that is not a whole number of 1 or more, and exits 1',
+  'run-loop.sh refuses a MAX_PASSES that is not a whole number from 1 to 999999999, and exits 1',
   needsBash,
   () =>
     helpers.withTmp((dir) => {
       const script = stubCheckout(dir);
-      for (const value of ['abc', '0', '-1', '1.5', '07']) {
+      for (const value of [
+        'abc',
+        '0',
+        '-1',
+        '1.5',
+        '07',
+        '1000000000',
+        '9223372036854775808',
+      ]) {
         const ran = runScript(script, {
           SKILLS: 's',
           ...SETTINGS,
@@ -296,7 +349,7 @@ test(
         assert.equal(ran.status, 1, value);
         assert.match(
           ran.stderr,
-          /MAX_PASSES must be a whole number of 1 or more/,
+          /MAX_PASSES must be a whole number from 1 to 999999999/,
           value,
         );
         assert.ok(!ran.stdout.includes('=== run'), value);
@@ -414,3 +467,39 @@ test('run-loop.sh keeps its body in one function, with the call and the exit on 
   );
   assert.deepEqual(outside, []);
 });
+
+for (const signal of ['SIGTERM', 'SIGHUP'])
+  test(
+    `run-loop.sh removes its temp file when ${signal} ends it`,
+    needsBash,
+    () =>
+      helpers.withTmpAsync(async (dir) => {
+        const script = stubCheckout(dir);
+        const tmp = path.join(dir, 'tmp');
+        fs.mkdirSync(tmp);
+        const child = spawn('bash', [script], {
+          cwd: dir,
+          env: {
+            ...process.env,
+            PATH: nodePath,
+            TMPDIR: tmp,
+            SKILLS: 's',
+            ...SETTINGS,
+            MODE: 'slow',
+          },
+        });
+        let stdout = '';
+        child.stdout.on('data', (chunk) => (stdout += chunk));
+        const ended = new Promise((resolve) => child.on('close', resolve));
+        while (!stdout.includes('"job":"judge"') && child.exitCode === null)
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.equal(
+          fs.readdirSync(tmp).length,
+          1,
+          'the temp file exists while the job runs',
+        );
+        child.kill(signal);
+        await ended;
+        assert.deepEqual(fs.readdirSync(tmp), []);
+      }),
+  );
