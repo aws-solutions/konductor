@@ -43,6 +43,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { treeHash } = require('./carddemo-git.js');
+const { inCheckout } = require('../../runner/lib/paths.js');
 const { shellWrites, shellReads, workPath } = require('../../runner/lib/shell-writes.js');
 const { storyLines } = require('../../scenarios/lib/hidden/doc-key.js');
 
@@ -173,10 +174,7 @@ const extraTasksOf = (root, m = M()) => (m.extraTasks?.length ? m.extraTasks.map
 const selectionSkills = (m = M()) => [...new Set(m.cells.map((c) => c.selection).filter(Boolean))];
 // A frozen plan names a file by its path under the checkout as it was when the plan was written (bench/suites/...); after the corpus
 // moved into bench/packs/konductor the same file sits under that folder, so a path that is gone there is looked up in the pack.
-function underCheckout(root, rel) {
-  const at = path.join(root, rel);
-  return fs.existsSync(at) || !rel.startsWith('bench/') ? at : path.join(root, 'bench', 'packs', 'konductor', rel.slice('bench/'.length));
-}
+const underCheckout = (root, rel) => (rel.startsWith('bench/') ? inCheckout(root, rel.slice('bench/'.length)) : path.join(root, rel));
 
 /**
  * The extra `cap select --write-tasks` flags of a skill whose plan names its own request set (`selectionSets.SKILL`: `requests`, a

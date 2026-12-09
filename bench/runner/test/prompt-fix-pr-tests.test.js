@@ -645,10 +645,14 @@ test('selectionArgs: a plan\'s selectionSets entry gives cap select its --reques
     fs.mkdirSync(path.dirname(path.join(root, 'bench/packs/konductor', rel)), { recursive: true });
     fs.writeFileSync(path.join(root, 'bench/packs/konductor', rel), '[]');
     assert.equal(selectionArgs('policy-validation', m, root)[1], path.join(root, 'bench/packs/konductor', rel), 'after the move');
-    fs.mkdirSync(path.dirname(path.join(root, 'bench', rel)), { recursive: true });
-    fs.writeFileSync(path.join(root, 'bench', rel), '[]');
-    assert.equal(selectionArgs('policy-validation', m, root)[1], path.join(root, 'bench', rel), 'a checkout from before the move keeps its path');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  const before = tmp();
+  try {
+    const rel = 'suites/selection/skillpr-433-pair.policy-validation.json';
+    fs.mkdirSync(path.dirname(path.join(before, 'bench', rel)), { recursive: true });
+    fs.writeFileSync(path.join(before, 'bench', rel), '[]');
+    assert.equal(selectionArgs('policy-validation', m, before)[1], path.join(before, 'bench', rel), 'a checkout from before the move keeps its path');
+  } finally { fs.rmSync(before, { recursive: true, force: true }); }
   assert.deepEqual(selectionArgs('design-quality-check', load('skillpr-433-retest')), []);
 });
 

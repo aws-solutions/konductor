@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { layout } = require('../runner/lib/paths.js');
 const { kiroTimeline } = require('../runner/lib/trace.js');
+const { fixRunCredits } = require('../runner/lib/credit-fix.js');
 const { wilson } = require('../cap/score.js');
 
 const BENCH = path.resolve(__dirname, '..');
@@ -256,7 +257,7 @@ function groupConfigOf(runDir) {
 /** Everything the report needs from one run directory. Never throws on a thin or partial run: it records what is missing. */
 function scoreRun(runDir, ctx) {
   const { manifest, T = THRESHOLDS } = ctx;
-  const result = readJson(path.join(runDir, 'result.json')) || {};
+  const result = fixRunCredits(readJson(path.join(runDir, 'result.json')) || {}, runDir);
   const events = readJsonl(path.join(runDir, 'stream.jsonl'));
   const config = groupConfigOf(runDir);
   const armId = result.armId ?? path.basename(path.dirname(path.dirname(runDir)));
