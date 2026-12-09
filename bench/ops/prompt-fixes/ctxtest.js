@@ -59,7 +59,24 @@ function withOptional(m, on = process.env.CTX_OPTIONAL === '1') {
   if (!off.size) return m;
   return { ...m, arms: m.arms.filter((a) => !off.has(a.name)), cells: m.cells.filter((c) => !off.has(c.arm)) };
 }
-const M = () => withOptional(JSON.parse(fs.readFileSync(MANIFEST, 'utf8')));
+/**
+ * A plan with `variant` ({ env, default, replaces, arms: { PICK: { name, base, fixes? } } }; row 50's change 0 in Fable's or
+ * Ergo's text) runs one arm, picked by the env setting `env` (else `default`): it takes the place of the arm named `replaces`
+ * in arms, cells and base. Each pick has its own arm name, so each builds, freezes and runs apart. Throws on an unknown pick.
+ */
+function withVariant(m, env = process.env) {
+  const v = m.variant;
+  if (!v) return m;
+  const pick = env[v.env] || v.default;
+  const a = v.arms[pick];
+  if (!a) throw new Error(`${v.env}=${pick}: not one of ${Object.keys(v.arms).join(', ')}`);
+  const swap = (n) => (n === v.replaces ? a.name : n);
+  return {
+    ...m, variantPick: pick, base: { ...m.base, arm: swap(m.base?.arm) },
+    arms: m.arms.map((x) => (x.name === v.replaces ? { ...x, ...a } : x)), cells: m.cells.map((c) => ({ ...c, arm: swap(c.arm) })),
+  };
+}
+const M = () => withOptional(withVariant(JSON.parse(fs.readFileSync(MANIFEST, 'utf8'))));
 const round1 = (x) => Math.round(x * 10) / 10;
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const armDir = (spec) => spec.slice(spec.indexOf('=dir:') + 5);
@@ -638,8 +655,8 @@ function skillsLineOf(resultFile) {
  * @param {string[]} files result.json paths
  * @param {string[]} focus unit names counted on their own
  */
-function skillLoad(files, focus = []) {
-  const rs = files.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
+function skillLoad(files, focus = [], m = {}) {
+  const rs = files.map((f) => ({ ...JSON.parse(fs.readFileSync(f, 'utf8')), ...rescoredOf(f, m) }));
   const need = rs.flatMap((r) => r.loadCheck?.mustLoad ?? []);
   const named = need.filter((u) => focus.includes(u.unit));
   const lines = files.map(skillsLineOf);
@@ -650,9 +667,21 @@ function skillLoad(files, focus = []) {
   };
 }
 
+/**
+ * `{ loadCheck }` from the rescore of a stored baseline run, or {} (use the stored one). A plan's `rescored` ({ runs, out }) names
+ * a report/recheck-load.js output: a result.json under `runs` has its loadCheck.v2.json at the same relative path under `out`,
+ * scored against today's needed list (load-fairness.json), so a baseline counts needed skills as this test's own runs do.
+ */
+function rescoredOf(file, m) {
+  const r = m.rescored;
+  if (!r || !file.startsWith(`${r.runs}/`)) return {};
+  const v2 = path.join(r.out, path.relative(r.runs, path.dirname(file)), 'loadCheck.v2.json');
+  return fs.existsSync(v2) ? { loadCheck: JSON.parse(fs.readFileSync(v2, 'utf8')) } : {};
+}
+
 /** The report section of a plan with `report.skillLine` (the focus units): this test's arms and each readAgainst label, on the plan's tasks only. */
 function skillLineLines(runs, tasks, m) {
-  const of = (dirs) => skillLoad(dirs.flatMap(results), m.report.skillLine);
+  const of = (dirs) => skillLoad(dirs.flatMap(results), m.report.skillLine, m);
   const labels = [...new Set((m.readAgainst ?? []).map((e) => e.label))];
   const groups = [
     ...[...new Set(m.cells.map((c) => c.arm))].map((arm) => [arm, tasks.map((t) => cellDir(runs, '', t, arm))]),
@@ -929,4 +958,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, stopArgs, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report, skillsLineOf, skillLoad };
+module.exports = { lastRunCap, recheckGate, earlyFloor, fitGate, stopArgs, withVariant, rescoredOf, pilotReport, sessionEvents, writesOf, writersOf, docShape, withOptional, armLines, futilityWhy, selectionOf, extraTasksOf, selectionSkills, selectionArgs, after, rulesCheck, agentLines, testFirst, cells, forecast, remaining, freeze, check, spec, baseline, stopWhy, driftWhy, readsOf, overhead, scopeResults, report, skillsLineOf, skillLoad };

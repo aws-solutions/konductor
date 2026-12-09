@@ -9,7 +9,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf, skillsLineOf, skillLoad, fitGate, stopArgs } = require('../../ops/prompt-fixes/ctxtest.js');
+const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, freeze, report, extraTasksOf, skillsLineOf, skillLoad, fitGate, stopArgs, withVariant } = require('../../ops/prompt-fixes/ctxtest.js');
 
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
 // cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
@@ -213,6 +213,47 @@ test('the skills-line plan (row 50): the 22 clean-study runs that needed trade-o
   assert.deepEqual([...new Set(m.readAgainst.map((e) => e.arm))].sort(), ['konductor-adaptive-v5q', 'vanilla']);
   assert.ok(forecast(m).withFactor <= m.cap && lastRunCap(m).cap <= m.cap, 'the forecast and the last run fit the cap');
   assert.ok(m.cells.every((c) => c.mean * 2 >= 1 && c.mean <= m.runLimit));
+});
+
+// Change 0 in both reviewers' texts (2026-12-09): the owner's pick is one setting, CHANGE0=fable|ergo (row 50's env), default fable.
+test('withVariant: the plan\'s variant picks one arm by its env setting, default first, renaming the arm in arms, cells and base', () => {
+  const m = {
+    base: { arm: 'x' }, arms: [{ name: 'x', base: 'a'.repeat(40) }], cells: [{ arm: 'x', task: 't', runs: 1, mean: 1 }],
+    variant: { env: 'CHANGE0', default: 'fable', replaces: 'x', arms: { fable: { name: 'x-fable', base: 'f'.repeat(40) }, ergo: { name: 'x-ergo', base: 'e'.repeat(40) } } },
+  };
+  const f = withVariant(m, {});
+  assert.deepEqual([f.base.arm, f.arms[0].name, f.arms[0].base, f.cells[0].arm, f.variantPick], ['x-fable', 'x-fable', 'f'.repeat(40), 'x-fable', 'fable']);
+  const e = withVariant(m, { CHANGE0: 'ergo' });
+  assert.deepEqual([e.base.arm, e.arms[0].base, e.cells[0].arm], ['x-ergo', 'e'.repeat(40), 'x-ergo']);
+  assert.throws(() => withVariant(m, { CHANGE0: 'other' }), /CHANGE0=other: not one of fable, ergo/);
+  assert.equal(withVariant({ arms: [] }, {}).arms.length, 0, 'a plan without variant is unchanged');
+});
+
+test('the skills-line plan offers change 0 in both texts: fable a343e76f4 (default), ergo 5e3b28f80, both over ab452a31e', () => {
+  const m = require('../../packs/konductor/suites/skills-line.manifest.json');
+  assert.deepEqual(m.variant.env, 'CHANGE0');
+  assert.equal(m.variant.default, 'fable');
+  assert.equal(m.variant.replaces, m.arms[0].name);
+  assert.equal(m.variant.arms.fable.base, 'a343e76f4afb8a3186295d91baa6410fbf3020b7');
+  assert.equal(m.variant.arms.ergo.base, '5e3b28f805ec985c47896de40fe243650afbbca3');
+  assert.notEqual(m.variant.arms.fable.name, m.variant.arms.ergo.name, 'each text builds and freezes its own arm');
+  const row = require('../../ops/rows.json').rows.find((r) => r.id === '50');
+  assert.equal(row.env.CHANGE0, 'fable');
+});
+
+// Like with like: the stored clean-study runs counted the old needed list; the plan reads their rescore (report/recheck-load.js).
+test('skillLoad reads a rescored load check for a baseline run when the plan names one, else the stored one', () => {
+  const runs = mkScratch('mate-rs-runs-');
+  const out = mkScratch('mate-rs-out-');
+  const f = skillRun(runs, 't', 'k5q', { mustLoad: [['git-workflow', false], ['verification', true]] });
+  const rel = path.relative(runs, path.dirname(f));
+  fs.mkdirSync(path.join(out, rel), { recursive: true });
+  fs.writeFileSync(path.join(out, rel, 'loadCheck.v2.json'), JSON.stringify({ mustLoad: [{ unit: 'verification', loaded: true }] }));
+  const plan = { rescored: { runs, out } };
+  assert.deepEqual([skillLoad([f]).needed, skillLoad([f], [], plan).needed, skillLoad([f], [], plan).neededLoaded], [2, 1, 1]);
+  const m = require('../../packs/konductor/suites/skills-line.manifest.json');
+  assert.deepEqual([m.rescored.runs, m.rescored.out], ['/var/tmp/konductor-bench-ab452a31e0a0/rerun', '/var/tmp/konductor-bench-ab452a31e0a0-rescored-2026-12-09']);
+  assert.ok(m.readAgainst.every((e) => e.folder.startsWith(`${m.rescored.runs}/`)), 'every baseline folder is under the rescored runs');
 });
 
 // Run-sheet row 51 (owner 12-09, cap 580): the 8 description fixes read on the clean study's own tasks, each run stopped at its
