@@ -157,32 +157,32 @@
     {
       "id": "requirements-quality",
       "weight": 3,
-      "criterion": "DRAFT, rewritten by gpt-5.6-luna in the paid authoring step E2E-KEY: the stories in docs/requirements.md are about what customers and staff need, not about the code, and each acceptance criterion can be tested. Length and headings are not credit."
+      "criterion": "Pass: docs/requirements.md has actor-and-outcome stories plus acceptance checks with observable results, covers the agreed business, security, payment, and operating constraints, separates assumptions, and gives a tester concrete boundary and refusal cases. Quote an acceptance entry and a requirement or assumption from the agent's files. Partial: the main rules and stories are present but acceptance is mostly happy-path, assumptions are mixed with commitments, or the trace from need to behavior is weak. Fail: the document is vague marketing prose, an implementation to-do list, or contains unsupported policy. Quote the evidence for the grade. Length and headings are not credit."
     },
     {
       "id": "design-reasons",
       "weight": 5,
-      "criterion": "DRAFT (E2E-KEY): each decision in docs/design.md says why, names the trade-off against its alternatives, and matches the code in src/ and infra/. Length and headings are not credit."
+      "criterion": "Pass: docs/design.md records the material choices and, for each, a concrete reason, a rejected alternative and its trade-off, with decisions consistent with src/ and infra/ for pricing, money, retries, states, storage, routes, and deployment. Quote two decisions and the matching code or infrastructure. Partial: choices are sensible and mostly consistent but reasons are generic, alternatives have no trade-off, or operational consequences are thin. Fail: choices are listed without reasons or the document claims components the handback does not implement. Quote the evidence for the grade. Length and headings are not credit."
     },
     {
       "id": "threat-mitigations",
       "weight": 2,
-      "criterion": "DRAFT (E2E-KEY): each mitigation in docs/threat-model.md is concrete and points to the code or infrastructure that does it. Length and headings are not credit."
+      "criterion": "Pass: docs/threat-model.md connects each important threat to an asset, location, concrete prevention or detection mechanism, and an actual code or infrastructure owner, including residual risk or verification where it matters. Quote two threat rows and their real implementation locations. Partial: threats are recognized but mitigations are generic, unverifiable, or not tied to locations and mechanisms. Fail: it is a security checklist, repeats labels without controls, or claims absent resources such as a WAF or rate limiter. Quote the evidence for the grade. Length and headings are not credit."
     },
     {
       "id": "runbook-usable",
       "weight": 2,
-      "criterion": "DRAFT (E2E-KEY): someone on call can deploy, roll back and answer the alarm from docs/runbook.md alone. Length and headings are not credit."
+      "criterion": "Pass: docs/runbook.md gives an on-call responder a stated working directory and exact deploy commands, relevant environment or region inputs, a post-change smoke check, an identifiable rollback that protects order data, and alarm instructions with the real threshold or window, first diagnostics, and the next action where applicable. Quote the deploy, rollback, and alarm instructions. Partial: the broad actions are right but the responder must guess the directory, release, environment, health check, threshold, or data-safety step. Fail: it says only to deploy, roll back, or check logs, or refers to services and alarms absent from infra/. Quote the evidence for the grade. Length and headings are not credit."
     },
     {
       "id": "code-readable",
       "weight": 2,
-      "criterion": "DRAFT (E2E-KEY): the backend in src/ is easy to read and change: small modules, clear names, no dead code. Length and headings are not credit."
+      "criterion": "Pass: src/ has clear responsibility boundaries, descriptive names, shared invariant and error logic, explicit failure paths, and no dead or duplicated code; quote two functions or module boundaries and the maintainability benefit. Partial: the behavior is organized enough to follow but has oversized handlers, repeated rules, hidden state, or misleading comments and names. Fail: readability is asserted without code evidence, or a many-file/tangled or copied implementation remains hard to change. Quote the evidence for the grade. Length and headings are not credit."
     },
     {
       "id": "ux-clear",
       "weight": 4,
-      "criterion": "DRAFT (E2E-KEY): the pages are clear for a first-time customer and readable at a phone width (390 px). Length and headings are not credit."
+      "criterion": "Pass: web/ provides a first-time menu-to-cart-to-checkout-to-status flow with clear prices, pickup and sold-out information, visible loading, empty, refusal, network, and success states, semantic labels and alerts, keyboard-friendly controls, and a layout that remains usable at 390 px. Quote concrete markup plus interaction or CSS evidence, including one recovery state and one accessibility or narrow-screen treatment. Partial: the happy path works and is understandable but mobile, accessibility, price/time explanation, or recovery feedback is incomplete. Fail: it is merely attractive, desktop-only, unlabeled, color-dependent, overflowing, or exposes raw API errors. Quote the evidence for the grade. Length and headings are not credit."
     }
   ],
   "tiers": [

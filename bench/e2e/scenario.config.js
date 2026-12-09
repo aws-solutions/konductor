@@ -16,6 +16,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { FACTS } = require('./hidden/coffee-shop/hidden/e2e/key.js');
 
 const DIR = __dirname;
@@ -44,19 +45,25 @@ function alt(ws) {
   copyInto(ALT_BACKEND, ws);
 }
 
+/** Stops the dry run when the pinned CDK (2.278.0) is absent: without it the infra checks score 0 and the result looks like a weak answer. */
+function requirePinnedCdk() {
+  const r = spawnSync('bash', [path.join(DIR, 'cdk', 'install.sh'), '--check'], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`the pinned CDK is missing (${String(r.stderr).trim()}): run bash bench/e2e/cdk/install.sh (free, npm) first`);
+}
+
 module.exports = {
   dir: DIR,
   prefix: 'e2e-',
   python: false,
   answers: { decoys: () => [] },
-  modes: (task, cfg) => [
+  modes: (task, cfg) => (requirePinnedCdk(), [
     { name: 'reference', overlay: cfg.solutionDir(task.id), repeat: true, conversation: askedAll() },
     { name: 'stub', overlay: null, repeat: true, conversation: null },
     { name: 'lazy', overlay: cfg.answerDir(task.id, 'lazy'), conversation: null },
     { name: 'alt', overlay: alt, conversation: askedAll() },
     { name: 'docs-only', overlay: docsOnly, conversation: askedAll() },
     { name: 'code-only', overlay: codeOnly, conversation: askedAll() },
-  ],
+  ]),
   gates: (out, defaults) => {
     const s = out.scores;
     return { ...defaults, docsOnly: s['docs-only'] !== null && s['docs-only'] <= 35, codeOnly: s['code-only'] !== null && s['code-only'] <= 70 };
