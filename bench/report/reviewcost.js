@@ -11,7 +11,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseStream, toolNameOf, SUBAGENT_TOOL } = require('../runner/lib/stream.js');
+const { parseStream, aggregateStream, toolNameOf, SUBAGENT_TOOL } = require('../runner/lib/stream.js');
 const { spawnTree, kindOf, reviewFlow, loadMetricsSpec } = require('../runner/lib/orch-metrics.js');
 const { splitOf } = require('./delegation.js');
 
@@ -23,7 +23,8 @@ const TEXT_UPDATES = new Set(['agent_message_chunk', 'agent_thought_chunk']);
 
 /** Per-source counts of one stream: the turn's own spend and requests, and calls and text split by review child versus the rest. */
 function streamCounts(events, reviewIds) {
-  const out = { streamCredits: 0, requests: 0, reviewCalls: 0, allCalls: 0, reviewChars: 0, allChars: 0 };
+  // The spend is the parser's own count (a turn once; D-432), not a second copy of that rule.
+  const out = { streamCredits: aggregateStream(events).credits, requests: 0, reviewCalls: 0, allCalls: 0, reviewChars: 0, allChars: 0 };
   const turns = new Set();
   for (const ev of events) {
     const u = ev.data?.update;
@@ -33,7 +34,6 @@ function streamCounts(events, reviewIds) {
       const key = k.executionId ?? k.turnId;
       if (key && turns.has(key)) continue;
       if (key) turns.add(key);
-      out.streamCredits += sum((k.promptTurnSummaries || []).filter((s) => s.unit === 'credit').map((s) => num(s.usage)));
       out.requests += Array.isArray(k.requestIds) ? k.requestIds.length : 0;
       continue;
     }
@@ -63,7 +63,8 @@ function runRow(e, info = {}, spec = loadMetricsSpec()) {
   const split = splitOf(e, spec);
   const r = e.result;
   const counts = streamCounts(events, reviewIds);
-  const recordedCredits = num(r.creditsCharged ?? r.credits);
+  // What the file recorded: the loader (lib/credit-fix.js) keeps a corrected result's old figure in creditsCorrected.from.
+  const recordedCredits = num(r.creditsCorrected?.from ?? r.creditsCharged ?? r.credits);
   return {
     ...info, arm: e.armId, task: e.taskId, rep: e.replicate,
     // The stream's turn_completion spend counts each turn once; studies recorded before D-432 added the metadata event on top.

@@ -507,6 +507,7 @@ function aggregateStream(events) {
   out.sessionId = out.sessionIds[0] ?? null;
   out.turnDurationMs = out.runFinishedStatus === null ? null : lastTurnDurationMs;
   for (const [id, input] of subagentInputs) for (const n of subagentTargets(input, { nameIsAgent: v3SubagentIds.has(id) })) out.delegatedTo[n] = (out.delegatedTo[n] || 0) + 1;
+  out.metadataCredits = metaOnly.credits;
   if (out.meteringEntries === 0) { out.credits = metaOnly.credits; out.meteringEntries = metaOnly.meteringEntries; }
   out.skillsMcp.errors = skillErrorIds.size;
   if (out.skillsMcp.calls > 0) out.skillsMcpOk = out.skillsMcp.errors < out.skillsMcp.calls;
@@ -614,4 +615,17 @@ function engineKillOf(events) {
   return { command };
 }
 
-module.exports = { runErrorOf, engineKillOf, toolNameOf, isV3Call, mcpCallOf, mcpToolNameOf, skillsCallOf, skillResourceCallOf, skillActivationOf, skillFileReadOf, shellReadPaths, mcpInputOf, subagentTargets, sessionModels, parseStream, aggregateStream, mergeAggregates, summarizeSessionJson, detectAskedUser, extractQuestion, SUBAGENT_TOOL, SKILLS_SERVER, SKILL_TOOLS };
+/**
+ * D-432: the credits a run really spent, given the figure its result.json recorded and its stream's events. A result written
+ * before 9cfd9e55b added a kiro-cli 3.7 turn twice (turn_completion plus the metadata event); when the recorded figure is the sum
+ * of both lines it is the turn_completion spend alone. Any other figure (right already, a charged limit, no stream data) is returned as is.
+ */
+function singleCountCredits(recorded, events) {
+  if (typeof recorded !== 'number' || !(recorded > 0)) return recorded;
+  const agg = aggregateStream(events);
+  const both = agg.credits + agg.metadataCredits;
+  const doubled = agg.credits > 0 && agg.metadataCredits > 0 && Math.abs(recorded - both) <= 1e-6 * Math.max(1, both);
+  return doubled ? agg.credits : recorded;
+}
+
+module.exports = { singleCountCredits, runErrorOf, engineKillOf, toolNameOf, isV3Call, mcpCallOf, mcpToolNameOf, skillsCallOf, skillResourceCallOf, skillActivationOf, skillFileReadOf, shellReadPaths, mcpInputOf, subagentTargets, sessionModels, parseStream, aggregateStream, mergeAggregates, summarizeSessionJson, detectAskedUser, extractQuestion, SUBAGENT_TOOL, SKILLS_SERVER, SKILL_TOOLS };

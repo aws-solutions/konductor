@@ -13,7 +13,8 @@ function readJson(file) {
 // Run layout: <runDir>/<arm>/<task>/<replicate>/result.json. Other directories
 // (probes, caches) have no result.json at that depth and are ignored.
 // `harnessOf(result)` names the harness that wrote a result; a run that mixes two is refused.
-function readRun(runDir, harnessOf) {
+// `fixResult(result, runFolder)` returns the result as it should be read (runner/lib/credit-fix.js corrects D-432 credits); the file is not touched.
+function readRun(runDir, harnessOf, fixResult = (result) => result) {
   const dir = path.resolve(runDir);
   if (!fs.existsSync(dir)) throw new Error(`run directory not found: ${runDir}`);
   const subdirs = (d) => fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
@@ -23,7 +24,7 @@ function readRun(runDir, harnessOf) {
       for (const rep of subdirs(path.join(dir, arm, task))) {
         const file = path.join(dir, arm, task, rep, 'result.json');
         if (fs.existsSync(file)) {
-          runs.push({ armId: arm, taskId: task, replicate: Number(rep), dir: path.dirname(file), result: readJson(file) });
+          runs.push({ armId: arm, taskId: task, replicate: Number(rep), dir: path.dirname(file), result: fixResult(readJson(file), path.dirname(file)) });
         }
       }
     }
@@ -54,9 +55,9 @@ const keyOf = (arm, task, rep) => `${arm}\u0000${task}\u0000${rep}`;
  * One directory gives exactly what loadRun gives. `rubricPolicy` is the current policy name: the merged judgment set
  * keeps it only when every directory has it.
  */
-function readRuns(dirs, harnessOf, rubricPolicy) {
-  if (dirs.length === 1) return readRun(dirs[0], harnessOf);
-  const loaded = dirs.map((d) => readRun(d, harnessOf));
+function readRuns(dirs, harnessOf, rubricPolicy, fixResult) {
+  if (dirs.length === 1) return readRun(dirs[0], harnessOf, fixResult);
+  const loaded = dirs.map((d) => readRun(d, harnessOf, fixResult));
   const harnesses = [...new Set(loaded.map((r) => r.harness))];
   if (harnesses.length > 1) throw new Error(`run directories mix harnesses (${harnesses.join(', ')}); report each harness from its own run`);
   const used = new Map();
@@ -121,9 +122,9 @@ function readRuns(dirs, harnessOf, rubricPolicy) {
  * @param {string} o.rubricPolicy the current rubric policy name.
  * @returns {{ loadRun: (dir: string) => object, loadRuns: (dirs: string[]) => object, readJson: (file: string) => any }}
  */
-function makeRunLoader({ harnessOf, rubricPolicy }) {
+function makeRunLoader({ harnessOf, rubricPolicy, fixResult }) {
   if (typeof harnessOf !== 'function' || typeof rubricPolicy !== 'string') throw new Error('makeRunLoader needs harnessOf and rubricPolicy');
-  return { loadRun: (dir) => readRun(dir, harnessOf), loadRuns: (dirs) => readRuns(dirs, harnessOf, rubricPolicy), readJson };
+  return { loadRun: (dir) => readRun(dir, harnessOf, fixResult), loadRuns: (dirs) => readRuns(dirs, harnessOf, rubricPolicy, fixResult), readJson };
 }
 
 module.exports = { makeRunLoader, readJson };

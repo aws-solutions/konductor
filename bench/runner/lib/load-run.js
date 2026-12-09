@@ -8,4 +8,6 @@ const { makeRunLoader } = require('../../core/load-run.js');
 const { runtimeOf } = require('./harness/runtime.js');
 const { RUBRIC_POLICY } = require('../../judge/exclusion.js');
 
-module.exports = makeRunLoader({ harnessOf: runtimeOf, rubricPolicy: RUBRIC_POLICY });
+const { fixRunCredits } = require('./credit-fix.js');
+
+module.exports = makeRunLoader({ harnessOf: runtimeOf, rubricPolicy: RUBRIC_POLICY, fixResult: fixRunCredits });

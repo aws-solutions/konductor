@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const nudge = require('./nudge.js');
 const { parseStream } = require('../runner/lib/stream.js');
+const { fixRunCredits } = require('../runner/lib/credit-fix.js');
 const { extractSkills } = require('../runner/lib/skills.js');
 const { STUDY_RUNTIME } = require('./runtimes.js');
 const { isSelfKill } = require('../runner/lib/self-kill.js');
@@ -82,7 +83,7 @@ function checkRuns(runs) {
   const rows = [];
   for (const root of runs) {
     for (const dir of resultDirs(root)) {
-      const r = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
+      const r = fixRunCredits(JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')), dir);
       const events = parseStream(readLines(path.join(dir, 'stream.jsonl'))).events;
       const x = extractSkills(events, STUDY_RUNTIME);
       // A cell the runner skipped (budget) or that left no stream and no session record never reached the agent, so

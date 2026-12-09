@@ -9,6 +9,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { parseStream, aggregateStream } = require('../runner/lib/stream.js');
 const { runtimeOf } = require('../runner/lib/harness/runtime.js');
+const { fixRunCredits } = require('../runner/lib/credit-fix.js');
 // A run of a runtime other than these two is read as the filter runtime's, as before.
 const { CAP_RUNTIME_IDS, FILTER_RUNTIME, INDEX_RUNTIME } = require('./runtimes.js');
 const { extractSkills, startupKiro, has } = require('../runner/lib/skills.js');
@@ -66,7 +67,7 @@ function scanRunDirs(dirs, { harnesses = CAP_RUNTIME_IDS } = {}) {
       for (const task of subdirs(path.join(dir, arm))) {
         for (const rep of subdirs(path.join(dir, arm, task))) {
           const runPath = path.join(dir, arm, task, rep);
-          const result = readJson(path.join(runPath, 'result.json'));
+          const result = fixRunCredits(readJson(path.join(runPath, 'result.json')), runPath);
           const vanilla = rec ? rec.ref == null : result ? result.ref == null : /(^|-)vanilla$/.test(arm);
           const skip = (reason) => { skipped[reason]++; info.skipped++; };
           if (vanilla) { skip('vanilla'); continue; }
