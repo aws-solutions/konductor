@@ -46,6 +46,21 @@ function checkRoutedPanel(opts, judges, file = null) {
   return rows;
 }
 
+/**
+ * Free dry resolve of a routed panel: every judge has a backend in the record, every backend is installed, and each
+ * plugin backend accepts its own judges (opencode: a Bedrock mapping). Throws the first failure; builds no caller.
+ * `file` is a parsed calibration record (tests), else the bench's own.
+ */
+function checkPanelMappings(judges, file = null, registry = backendRegistry()) {
+  const rows = routePanel(judges, file);
+  checkBackendsKnown(rows, registry);
+  for (const b of backendsOf(rows)) {
+    if (b === 'kiro') continue;
+    backendHook(registry.part(b), 'checkJudges')?.(rows.filter((r) => r.backend === b).map((r) => r.judge));
+  }
+  return rows;
+}
+
 /** One line per judge for a plan or a start: backend, unit, calibration (a pending seat is marked). */
 const panelPlanLines = (rows) => routeLines(rows).map((l) => `  ${l}`);
 
@@ -102,10 +117,11 @@ function panelSpentSince(dir, since = '') {
   return { usd: +(t.usd + h.usd).toFixed(6), credits: +(t.credits + h.credits).toFixed(4) };
 }
 
-module.exports = { panelSpentSince, panelSpendLine, PANEL_BACKEND, PANEL_FLAGS, isPanel, panelOpts, checkRoutedPanel, panelPlanLines, makePanelFor };
+module.exports = { checkPanelMappings, panelSpentSince, panelSpendLine, PANEL_BACKEND, PANEL_FLAGS, isPanel, panelOpts, checkRoutedPanel, panelPlanLines, makePanelFor };
 
 // For the ops scripts (free, no model call):
 //   node panel-cli.js route A,B,C     one line per judge (backend, unit, calibration; pending seats marked); exit 1 and the reason when a judge has no backend
+//   node panel-cli.js check A,B,C     free dry resolve: "ok: ..." or "REFUSED: <reason>" (exit 1) when a judge has no backend or no mapping on it
 //   node panel-cli.js backends A,B,C  the distinct backends, comma separated (opencode, kiro)
 //   node panel-cli.js judges BACKEND A,B,C   the judges of the list that route to BACKEND, comma separated
 //   node panel-cli.js spent DIR [SINCE]   "USD CREDITS" the routed passes under DIR counted at or after SINCE
@@ -113,8 +129,9 @@ if (require.main === module) {
   const [cmd, a, b] = process.argv.slice(2);
   try {
     if (cmd === 'route') console.log(panelPlanLines(routePanel(a.split(','))).join('\n'));
+    else if (cmd === 'check') { checkPanelMappings(a.split(',')); console.log('ok: every judge resolves on its backend'); }
     else if (cmd === 'backends') console.log(backendsOf(routePanel(a.split(','))).join(','));
     else if (cmd === 'judges') console.log(routePanel(b.split(',')).filter((r) => r.backend === a).map((r) => r.judge).join(','));
-    else if (cmd === 'spent') { const s = panelSpentSince(a, b ?? ''); console.log(`${s.usd} ${s.credits}`); } else { console.error('usage: panel-cli.js route|backends A,B,C | judges BACKEND A,B,C | spent DIR [SINCE]'); process.exitCode = 64; }
-  } catch (e) { (cmd === 'route' ? console.log : console.error)(`REFUSED: ${e.message}`); process.exitCode = 1; }
+    else if (cmd === 'spent') { const s = panelSpentSince(a, b ?? ''); console.log(`${s.usd} ${s.credits}`); } else { console.error('usage: panel-cli.js route|check|backends A,B,C | judges BACKEND A,B,C | spent DIR [SINCE]'); process.exitCode = 64; }
+  } catch (e) { (cmd === 'route' || cmd === 'check' ? console.log : console.error)(`REFUSED: ${e.message}`); process.exitCode = 1; }
 }

@@ -187,3 +187,23 @@ test('a model outside the route is refused', async () => {
     await assert.rejects(caller({ model: 'other', prompt: 'p' }), /not in the routed panel/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// The free mapping check (panel-cli.js check): every judge of the panel must resolve on the backend the record names, before any call.
+const { checkPanelMappings } = require('../../judge/panel-cli.js');
+const PANEL_CLI = path.join(__dirname, '..', '..', 'judge', 'panel-cli.js');
+
+test('the mapping check passes the repo record and refuses a judge the record sends to opencode with no Bedrock mapping', () => {
+  assert.doesNotThrow(() => checkPanelMappings(PANEL));
+  const wrong = { ...FILE, calibrated: FILE.calibrated.map((c) => (c.judge === 'amazon-ergo' ? { ...c, backend: 'opencode' } : c)) };
+  assert.throws(() => checkPanelMappings(['gpt-5.6-luna', 'amazon-ergo'], wrong), /no Bedrock mapping for judge "amazon-ergo" on the opencode backend/);
+});
+
+test('panel-cli check prints ok for the repo panel and REFUSED with exit 1 for a judge with no backend', () => {
+  const { spawnSync } = require('node:child_process');
+  const good = spawnSync(process.execPath, [PANEL_CLI, 'check', PANEL.join(',')], { encoding: 'utf8' });
+  assert.equal(good.status, 0, good.stderr);
+  assert.match(good.stdout, /^ok/);
+  const bad = spawnSync(process.execPath, [PANEL_CLI, 'check', 'gpt-5.6-luna,mystery-1'], { encoding: 'utf8' });
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /^REFUSED: mystery-1 has no backend/);
+});
