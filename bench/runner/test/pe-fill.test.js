@@ -53,3 +53,17 @@ test('fill replaces every slot it has data for, leaves the rest as TBD, and a se
   assert.match(out, /#446 \| x \| TBD: confirm \| TBD/, 'a slot with no data is left alone');
   assert.equal(fill(out, d), out);
 });
+
+// The review-cost summary the review-cost CLI writes: per arm, overall cell.
+const cell = (o) => ({ runs: 10, credits: 100, byTime: 5, byCalls: 20, byText: 10, reviewSpawns: 8, runsWithReview: 4, reviewRoundsPerRun: 0.8, fixSpawnsPerRun: 0.2, requests: 50, allCalls: 120, ...o });
+const COST = { overall: { arms: { vanilla: { all: cell({ credits: 40, byTime: 0, byCalls: 0, byText: 0, reviewSpawns: 0, runsWithReview: 0, reviewRoundsPerRun: 0 }) }, k7: { all: cell({}) } } } };
+
+test('fillReviewCost writes the review section before section 4, once, and a second fill gives the same text', () => {
+  const { fillReviewCost } = require('../../ops/workspace/pe-fill.js');
+  const out = fillReviewCost(DRAFT, COST);
+  assert.match(out, /## 3a\. Review \(maker-checker\) cost\n/);
+  assert.match(out, /\| k7 \| 10 \| 10\.0 \| 0\.5 to 2\.0 \| 5\.0% to 20\.0% \| 0\.8 \| 4 of 10 \|/);
+  assert.match(out, /\| vanilla \| 10 \| 4\.0 \| 0\.0 to 0\.0 \| 0\.0% to 0\.0% \| 0\.0 \| 0 of 10 \|/);
+  assert.ok(out.indexOf('## 3a.') < out.indexOf('## 4.'), 'the section sits before section 4');
+  assert.equal(fillReviewCost(out, COST), out);
+});

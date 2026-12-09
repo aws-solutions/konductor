@@ -4,7 +4,8 @@
 // Free, no model call. Reads the report.json files that run-rerun-v5.sh writes and edits the draft in place, so the draft stays one document.
 // A slot it has no data for stays as it is; running it again after the Ergo report exists fills the Ergo row and changes nothing else.
 //   node pe-fill.js --draft FILE --lite <report-lite/kiro/report.json> --standard <report-standard-a/kiro/report.json> [--ergo <study>-ergo/report/kiro/report.json]
-//        [--luna-id gpt-5.6-luna] [--ergo-id amazon-ergo] [--cap 6500] [--out FILE] [--print]
+//        [--luna-id gpt-5.6-luna] [--ergo-id amazon-ergo] [--cap 6500] [--review-cost review-cost.json] [--out FILE] [--print]
+// --review-cost alone (no --lite/--standard) writes only section 3a, review (maker-checker) cost, from report/reviewcost.js --json.
 // shortcut: reads the overall and per-class scopes of each report and pools LITE and STANDARD by run count; the PE draft's #446 row and
 // section 4 are written by hand and are never touched. Upgrade when the draft grows a table this does not know.
 
@@ -128,13 +129,38 @@ function fill(draft, d) {
   return t;
 }
 
+const REVIEW_HEAD = '## 3a. Review (maker-checker) cost';
+
+/** The review-cost section: per arm, recorded credits per run and the review part as a range (time, tool-call and text shares). */
+function reviewSection(cost) {
+  const rows = Object.entries(cost.overall.arms).map(([arm, groups]) => {
+    const c = Object.values(groups)[0];
+    const est = [c.byTime, c.byCalls, c.byText];
+    const [lo, hi] = [Math.min(...est), Math.max(...est)];
+    const pc = (v) => (c.credits > 0 ? `${((v / c.credits) * 100).toFixed(1)}%` : 'n/a');
+    return `| ${arm} | ${c.runs} | ${f1(c.credits / c.runs)} | ${f1(lo / c.runs)} to ${f1(hi / c.runs)} | ${pc(lo)} to ${pc(hi)} | ${f1(c.reviewRoundsPerRun)} | ${c.runsWithReview} of ${c.runs} |`;
+  });
+  return [REVIEW_HEAD, '',
+    'Review is any subagent call the orchestration rules class as a review. No run records credits or tokens per subagent, so the review credits are a range: the run credits times the review share of turn time, of tool calls and of output text. Tokens are not recorded at all. Recorded credits count each turn twice, so absolute credits are about double the metered spend; the shares are not affected. Full tables: review-cost-clean-study report.', '',
+    '| Arm | Runs | Credits per run | Review credits per run | Review share of credits | Review rounds per run | Runs with a review |', '|---|---|---|---|---|---|---|', ...rows, ''].join('\n');
+}
+
+/** `draft` with the review-cost section written (before section 4 the first time, in place after). Running it twice gives the same text. */
+function fillReviewCost(draft, cost) {
+  const section = reviewSection(cost);
+  if (draft.includes(REVIEW_HEAD)) return draft.replace(new RegExp(`${REVIEW_HEAD.replace(/[()]/g, '\\$&')}[\\s\\S]*?(?=^## )`, 'm'), `${section}\n`);
+  return draft.replace(/^## 4\./m, `${section}\n## 4.`);
+}
+
 function main(argv) {
   const opt = (k) => { const i = argv.indexOf(`--${k}`); return i < 0 ? null : argv[i + 1]; };
   const draft = opt('draft');
-  if (!draft || (!opt('lite') && !opt('standard'))) { console.error('usage: node pe-fill.js --draft FILE --lite report.json --standard report.json [--ergo report.json] [--out FILE] [--print]'); return 64; }
   const read = (f) => (f ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
-  const d = collect({ lite: read(opt('lite')), standard: read(opt('standard')), ergo: read(opt('ergo')), judgeIds: { luna: opt('luna-id') ?? 'gpt-5.6-luna', ergo: opt('ergo-id') ?? 'amazon-ergo' } });
-  const out = fill(fs.readFileSync(draft, 'utf8'), d);
+  const reviewOnly = Boolean(opt('review-cost')) && !opt('lite') && !opt('standard');
+  if (!draft || (!opt('lite') && !opt('standard') && !reviewOnly)) { console.error('usage: node pe-fill.js --draft FILE --lite report.json --standard report.json [--ergo report.json] [--review-cost review-cost.json] [--out FILE] [--print]'); return 64; }
+  const text = fs.readFileSync(draft, 'utf8');
+  const filled = reviewOnly ? text : fill(text, collect({ lite: read(opt('lite')), standard: read(opt('standard')), ergo: read(opt('ergo')), judgeIds: { luna: opt('luna-id') ?? 'gpt-5.6-luna', ergo: opt('ergo-id') ?? 'amazon-ergo' } }));
+  const out = opt('review-cost') ? fillReviewCost(filled, read(opt('review-cost'))) : filled;
   if (argv.includes('--print')) { process.stdout.write(out); return 0; }
   fs.writeFileSync(opt('out') ?? draft, out);
   console.log(`filled ${opt('out') ?? draft}: ${(out.match(/TBD/g) ?? []).length} TBD left`);
@@ -143,4 +169,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { collect, fill };
+module.exports = { collect, fill, fillReviewCost };

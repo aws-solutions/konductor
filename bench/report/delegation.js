@@ -253,4 +253,4 @@ function costSplitBlocks(rows) {
 }
 
 
-module.exports = { loadReviewRules, requiredReview, reviewCompliance, complianceBlocks, subExecutions, unionMs, costSplit, costSplitBlocks, contextOf, contextPerArm, contextBlocks, promptFloor, floorBlocks, RULES_FILE };
+module.exports = { loadReviewRules, requiredReview, reviewCompliance, complianceBlocks, subExecutions, unionMs, splitOf, costSplit, costSplitBlocks, contextOf, contextPerArm, contextBlocks, promptFloor, floorBlocks, RULES_FILE };
