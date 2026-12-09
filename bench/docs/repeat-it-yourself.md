@@ -40,7 +40,7 @@ None of these calls a model or spends anything.
 git fetch origin main
 
 node bench/runner/bench.js cap keep-prune --skill plan-review --run stub-pilot --out /tmp/kp   # what an answer looks like
-node bench/tasks/validate-tasks.js                                                            # the shipped tasks hold together
+node bench/packs/konductor/tasks/validate-tasks.js                                                            # the shipped tasks hold together
 node bench/runner/bench.js scenarios lint bench/scenarios --base main                         # no task prompt leaks the method
 node bench/runner/bench.js scenarios coverage bench/scenarios --base main --out /tmp/coverage  # what the pack covers
 node --test "bench/runner/test/*.test.js" "bench/skilleval/test/*.test.js" "bench/agenteval/test/*.test.js"                     # the bench's own tests

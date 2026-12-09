@@ -185,13 +185,13 @@ const USAGE = `Usage:
        probe-runs.jsonl and judge-queue.json to --out. --scoring takes a scoring profile for the checks quality column; --arms-file or --canary-token-file gives the exact canary token.
        See bench/docs/studies/constraints-probe.md)
   node bench/bench.js spec-probe-check [--task ID] [--bench-dir DIR] [--json]
-       (the fairness gate of the spec probes in bench/spec-probes/<task-id>/, with no model call: each set runs on scratch copies of the task's fixture plus
+       (the fairness gate of the spec probes in bench/packs/konductor/spec-probes/<task-id>/, with no model call: each set runs on scratch copies of the task's fixture plus
        solutions/<id> and plus answers/<id>/alt, which must pass every probe, and plus answers/<id>/lazy and shallow, which must fail at least one; probes the
        reference fails because the reference departs from the spec are listed in meta.json referenceGaps for the signer. Prints each set's hash and whether a
        person signed it. Exit 1 when a set fails its gate)
   node bench/bench.js spec-probe-sign --task ID --by NAME [--bench-dir DIR]
        (a person signs one probe set after reading every probe against its rule: refuses a set that fails its gate, then writes the signer, the date and the
-       hash into meta.json. A later edit of the set leaves it unsigned. Then record the new hash with the content-lock write: see bench/spec-probes/README.md)
+       hash into meta.json. A later edit of the set leaves it unsigned. Then record the new hash with the content-lock write: see bench/packs/konductor/spec-probes/README.md)
   node bench/bench.js measures-report --run DIR[,DIR...] --out DIR [--task ID[,ID]]
        (quality measures with no model call, per run and per task and arm: the hidden tests from result.json, the task's spec probes, and test strength: the
        arm's own tests run against the bench's wrong answers (answers/<id>/lazy, shallow: caught or missed) and its independent correct answer (alt: accepts or
@@ -362,7 +362,7 @@ const USAGE = `Usage:
   node bench/runner/bench.js scenarios spot-review [DIR] [--seed N] [--out FILE]
        (the owner's spot-review sample: per batch a shuffle of the task ids with its own seed (base seed plus the batch number), dropped tasks
        left out, the first 10% rounded up and at least one, as markdown with links; DIR/spot-review.json pins samples already read and marks
-       batches pending until final. Default seed 20261119, the sample in bench/scenarios/SPOT-REVIEW.md. No credits)
+       batches pending until final. Default seed 20261119, the sample in bench/packs/konductor/scenarios/SPOT-REVIEW.md. No credits)
   node bench/runner/bench.js scenarios emit DRAFT --scenario ID --hidden-writer MODEL --out DIR [--task-id ID] [--repo-root DIR]
        (one scenario of a reviewed cap scenarios lift draft becomes a task skeleton in DIR, outside the repository: DIR/<id>.json with the
        prompt, the target skill and authorship from the draft, TODO checks and rubric, and fixtures/<id>/TODO.md and hidden/<id>/TODO.md
@@ -423,7 +423,7 @@ const USAGE = `Usage:
   node bench/runner/bench.js cap keep-prune --skill NAME --run stub-ID [--out DIR] [--depth quick|deep|both] [--provider stub] [--subject-model ID] [--judges A,B,C] [--replicates N] [--rejudge] [--selection FILE] [--baselines DIR] [--repo-root DIR] [--json]
   node bench/runner/bench.js cap keep-prune --skill NAME|--skill-from PATH|URL@COMMIT --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--subject-model ID] [--judges A,B,C] [--baselines DIR] [--signoffs FILE] [--selection FILE] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--controls-only] [--dry-run]
   node bench/runner/bench.js cap select --skill NAME (--run stub-ID [--reps N] [--stub-behaviour always|never|correct|fake] | --from-run DIR | --write-tasks DIR [--fixture NAME]) [--requests FILE] [--baselines DIR] [--usage-runs DIR,DIR] [--neighbours FILE] [--out DIR] [--repo-root DIR] [--json]
-  node bench/runner/bench.js cap baseline-sign --from DIR --skill NAME [--by NAME --yes] [--signoffs FILE] [--repo-root DIR] [--against REF]
+  node bench/runner/bench.js cap baseline-sign --from DIR --skill NAME [--by NAME --yes] [--signoffs FILE] [--repo-root DIR] [--against REF] [--from-label TEXT]
   node bench/runner/bench.js cap baseline-freeze --from DIR --skill NAME [--to DIR] [--signoffs FILE] [--repo-root DIR] [--against REF]
   node bench/runner/bench.js cap baseline-status [--against REF] [--dir DIR] [--repo-root DIR] [--json]   (free: how many frozen skill baselines are fresh against the skills/ of REF)
        (the keep-or-prune check at a quick and a deep depth under Michael Lin's copied rules; writes DIR/<run>/records/NAME.json with both verdicts side by side. Free on the stub;

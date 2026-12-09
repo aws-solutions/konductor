@@ -12,7 +12,7 @@ const { dryRun } = require('../../scenarios/lib/dry-run.js');
 const { loadConfig } = require('../../scenarios/lib/config.js');
 
 test('t8-dec-deploy-strategy scores the same on three runs of each answer of its fixture', () => {
-  const cfg = loadConfig(path.join(__dirname, '../../scenarios/t8/scenario.config.js'));
+  const cfg = loadConfig(path.join(__dirname, '../../packs/konductor/scenarios/t8/scenario.config.js'));
   const res = dryRun('t8-dec-deploy-strategy', cfg, { repeat: 3 });
   assert.equal(res.deterministic, true);
   assert.equal(res.scores.reference, 100);

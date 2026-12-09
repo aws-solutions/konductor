@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write, mkResult } = require('./helpers.js');
-const { pilotRows, renderTable, secondFamilyShare, batchSummary } = require('../../scenarios/pilot-table.js');
+const { pilotRows, renderTable, secondFamilyShare, batchSummary } = require('../../packs/konductor/scenarios/pilot-table.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
 const json = (o) => `${JSON.stringify(o, null, 1)}\n`;

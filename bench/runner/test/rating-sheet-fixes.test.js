@@ -15,7 +15,7 @@ const { taskInputs, dropFixtureGit, plainDiffCut, sheetMarkdown, itemStats, read
 
 const pack = P.loadPack('quality');
 const RUNS = path.join(__dirname, '..', '..', 'ops', 'rating-sheet', 'runs-2026-11-30.json');
-const SC = path.join(__dirname, '..', '..', 'scenarios');
+const SC = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios');
 
 test('taskInputs shows every file under the listed paths of the starting folder, sorted, and refuses a missing path', () => {
   const d = mkScratch('sheet-inputs-');

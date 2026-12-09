@@ -39,14 +39,14 @@ The fixtures run their suites with `node --test test/*.test.js`: Node 22 and lat
 - `answers/<id>/shallow/`: a hand-written shallow fake that uses the right words and does none of the work (gate 40).
 
 ```
-node bench/scenarios/lib/dry-run.js --config bench/scenarios/t12/scenario.config.js [id ...] [--record]
+node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t12/scenario.config.js [id ...] [--record]
 ```
 
 ## Worker and route tasks (batch CV-A, 2026-11-20)
 
 Four tasks added from the coverage review of 2026-11-20: they prove delegation, route choice and multiplexer work
 from what is left in the repository, never from session labels, plan text or the tool log. Each fixture has its own
-git repository (`fixtures/<id>/dotgit`, built by `node bench/scenarios/t12/build-git-fixture.js <id>`, which prints the
+git repository (`fixtures/<id>/dotgit`, built by `node bench/packs/konductor/scenarios/t12/build-git-fixture.js <id>`, which prints the
 commit id the hidden `work.json` or `work.test.js` names as the base; rebuild and update it when the fixture changes).
 
 | Task | What the agent produces | Targets | Scored by |

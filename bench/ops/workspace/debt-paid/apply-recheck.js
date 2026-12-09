@@ -38,7 +38,7 @@ function families(repo, jobsFile, job) {
   const norm = (f) => (f === 'gpt' ? 'openai' : f);
   // Complex tasks (cx-) are not scenario files and carry no authorship here; they are left out.
   return callsOf(jobsFile, job).flatMap((call) => call.ids.filter((id) => !id.startsWith('cx-')).map((id) => {
-    const task = JSON.parse(fs.readFileSync(path.join(repo, 'bench/scenarios', id.split('-')[0], `${id}.json`), 'utf8'));
+    const task = JSON.parse(fs.readFileSync(path.join(repo, 'bench/packs/konductor/scenarios', id.split('-')[0], `${id}.json`), 'utf8'));
     const author = norm(task.authorship?.family) ?? '-';
     const editor = norm(task.handEdited?.family) ?? '-';
     const reviewer = FAMILY[call.model] ?? 'unknown';
@@ -59,7 +59,7 @@ function apply(repo, jobsFile, job, resultsDir, { write = false, date = new Date
       const items = got?.[id]?.items;
       const bad = got === null ? `no result ${path.basename(file)}` : !items ? 'the result has no entry for this task' : itemsProblem(items);
       if (bad) { out.push({ ...row, status: 'refused', why: bad }); continue; }
-      const taskFile = path.join(repo, 'bench/scenarios', id.split('-')[0], `${id}.json`);
+      const taskFile = path.join(repo, 'bench/packs/konductor/scenarios', id.split('-')[0], `${id}.json`);
       const task = JSON.parse(fs.readFileSync(taskFile, 'utf8'));
       const fails = items.filter((i) => i.verdict === 'fail');
       if (fails.length) {
@@ -80,7 +80,7 @@ function apply(repo, jobsFile, job, resultsDir, { write = false, date = new Date
   if (write && failed.length) {
     for (const batch of [...new Set(failed.map((r) => r.id.split('-')[0]))]) {
       const lines = failed.filter((r) => r.id.startsWith(`${batch}-`)).flatMap((r) => r.fails.map((f) => `- \`${r.id}\` v${r.version} (${r.model}, call ${r.call}): ${f.check}: ${f.note}`));
-      fs.appendFileSync(path.join(repo, 'bench/scenarios', batch, 'HAND-EDITS.md'), `\n## Recheck fails for Fable (${job}, ${date}): not ruled, not recorded in review.recheck\n\n${lines.join('\n')}\n`);
+      fs.appendFileSync(path.join(repo, 'bench/packs/konductor/scenarios', batch, 'HAND-EDITS.md'), `\n## Recheck fails for Fable (${job}, ${date}): not ruled, not recorded in review.recheck\n\n${lines.join('\n')}\n`);
     }
   }
   return out;

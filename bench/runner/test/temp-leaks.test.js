@@ -13,9 +13,9 @@ const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 
 const BENCH = path.join(__dirname, '..', '..');
-const COMPLEX = path.join(BENCH, 'complex');
-// Where the bench/tasks tasks keep their parts: fixtures in bench/fixtures, the rest under bench/tasks.
-const TASK_ROOTS = { fixtures: path.join(BENCH, 'fixtures'), solutions: path.join(BENCH, 'tasks', 'solutions'), hidden: path.join(BENCH, 'tasks', 'hidden') };
+const COMPLEX = path.join(BENCH, 'packs', 'konductor', 'complex');
+// Where the bench/packs/konductor/tasks tasks keep their parts: fixtures in bench/packs/konductor/fixtures, the rest under bench/packs/konductor/tasks.
+const TASK_ROOTS = { fixtures: path.join(BENCH, 'packs', 'konductor', 'fixtures'), solutions: path.join(BENCH, 'packs', 'konductor', 'tasks', 'solutions'), hidden: path.join(BENCH, 'packs', 'konductor', 'tasks', 'hidden') };
 const COMPLEX_ROOTS = { fixtures: path.join(COMPLEX, 'fixtures'), solutions: path.join(COMPLEX, 'solutions'), hidden: path.join(COMPLEX, 'hidden') };
 
 /**
@@ -53,7 +53,7 @@ const CASES = [
   // The task runs its intended tests with this TZ.
   { name: 'the autonomy-monthly-revenue hidden tests (rev-)', ws: { fixture: 'auto-reports', solution: 'autonomy-monthly-revenue', hidden: 'autonomy-monthly-revenue', roots: TASK_ROOTS }, dirs: ['intended', 'invariants'], env: { TZ: 'America/New_York' } },
   // DEBT D-100: the one scenario fixture whose tests left a dir when run under a fresh TMPDIR.
-  { name: 'the t2-pr-price-cache fixture store test (catalog-test-)', ws: { fixture: 't2-pr-price-cache', roots: { fixtures: path.join(BENCH, 'scenarios', 't2', 'fixtures') } }, files: ['test/store.test.mjs'] },
+  { name: 'the t2-pr-price-cache fixture store test (catalog-test-)', ws: { fixture: 't2-pr-price-cache', roots: { fixtures: path.join(BENCH, 'packs', 'konductor', 'scenarios', 't2', 'fixtures') } }, files: ['test/store.test.mjs'] },
 ];
 
 for (const c of CASES) {

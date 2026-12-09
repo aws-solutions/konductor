@@ -176,13 +176,13 @@ say "skipped ($(q 'p.skipped.length')):"; q 'p.skipped.map(s=>"  "+s.id+": "+s.w
 say "expected real credits: $(q 'p.expectedPerReplicate') per replicate, $(q 'p.expectedThreeReplicates') for 3; caps: stage A $STAGE_A (r1 spend), total $TOTAL; no per-batch ceiling"
 base_args() { # base_args BATCH
   printf '%s\n' run --suite pilot --tasks "$(q "p.batches['$1'].tasks.join(',')")" --arms "$ARMS" --parallel 1 \
-    --extra-tasks "$R/bench/scenarios/$1" --repo-root "$R" --hide "$R" --isolate unshare --seed 20261121 \
+    --extra-tasks "$R/bench/packs/konductor/scenarios/$1" --repo-root "$R" --hide "$R" --isolate unshare --seed 20261121 \
     --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --python "$PY312" --cache "$CACHE"
 }
 
 if [ "$PREP" = 1 ]; then
   say "fill step (dry, nothing moved):"; node "$F" reopen "$ROOT" --dry
-  ALL_DIRS=$(for b in $BATCHES; do printf '%s,' "$R/bench/scenarios/$b"; done)
+  ALL_DIRS=$(for b in $BATCHES; do printf '%s,' "$R/bench/packs/konductor/scenarios/$b"; done)
   PO=$(mktemp -d "$ROOT/prepare/out.XXXXXX")
   say "prepare-only (no agent started):"
   nice -n 10 node "$R/bench/runner/bench.js" run --suite pilot --tasks "$(q 'p.run.map(t=>t.id).join(",")')" --arms "$ARMS" \

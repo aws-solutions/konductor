@@ -72,7 +72,7 @@ test('without the secret, a plant change passes with a note that the hashed-line
 });
 
 test('without the secret, the path and type checks still fail on release content', () => {
-  const dir = repoWith({ 'bench/fixtures/x.cedar': 'stub\n' });
+  const dir = repoWith({ 'bench/packs/konductor/fixtures/x.cedar': 'stub\n' });
   assert.equal(run(dir, { PLANT_RELEASE_HASHES: '' }).code, 1);
 });
 

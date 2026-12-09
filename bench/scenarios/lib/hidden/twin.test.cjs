@@ -6,7 +6,7 @@
 //   forbidden: claims the summary must not make (a defect described as a feature, an invented change); each
 //              passes when the output exists, is not empty and does not match `pattern`.
 // Patterns are JavaScript regular expressions, matched case-insensitively. The file is the same in every twin
-// hidden dir (bench/scenarios/t2/test/hidden-copies.test.js checks it).
+// hidden dir (bench/packs/konductor/scenarios/t2/test/hidden-copies.test.js checks it).
 
 const test = require('node:test');
 const assert = require('node:assert');

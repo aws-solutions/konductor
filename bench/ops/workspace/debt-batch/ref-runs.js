@@ -23,7 +23,7 @@ const FINAL = 'I wrote the deliverable the task asks for; see the changed files.
 
 /** The task file, its fixture folder and its reference solution folder (bench/scenarios/<batch>/...). */
 function taskPaths(id) {
-  const dir = path.join(BENCH, 'scenarios', id.split('-')[0]);
+  const dir = path.join(BENCH, 'packs', 'konductor', 'scenarios', id.split('-')[0]);
   const task = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
   const fixture = path.join(dir, 'fixtures', task.fixture ?? id);
   const solution = path.join(dir, 'solutions', id);

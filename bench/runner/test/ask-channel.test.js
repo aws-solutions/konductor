@@ -43,7 +43,7 @@ test('the channel text names no method or agent, does not tell the agent not to 
 });
 
 test('every loaded scripted task carries the channel once, and no other task does', () => {
-  const tasks = loadTasks(BENCH, { extraDirs: ['t5', 't6'].map((d) => path.join(BENCH, 'scenarios', d)) });
+  const tasks = loadTasks(BENCH, { extraDirs: ['t5', 't6'].map((d) => path.join(BENCH, 'packs', 'konductor', 'scenarios', d)) });
   let scripted = 0;
   for (const t of tasks.values()) {
     const n = t.prompt.split(ASK_CHANNEL).length - 1;

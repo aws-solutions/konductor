@@ -14,7 +14,7 @@ const items = (verdicts = {}) => CHECKS.map((c) => ({ check: c, verdict: verdict
 // A scratch repo with two tasks (t1 and t5), a fake stage.js family table, a jobs file and a results dir.
 function fixture() {
   const repo = mkScratch('applyrc-');
-  const sc = path.join(repo, 'bench/scenarios');
+  const sc = path.join(repo, 'bench/packs/konductor/scenarios');
   fs.mkdirSync(path.join(sc, 'lib'), { recursive: true });
   fs.writeFileSync(path.join(sc, 'lib/stage.js'), "module.exports = { FAMILY: { 'deepseek-3.2': 'deepseek', 'glm-5': 'zhipu', 'claude-x': 'claude' } };\n");
   for (const [batch, id, version] of [['t1', 't1-a', 4], ['t1', 't1-b', 6], ['t5', 't5-c', 3]]) {
@@ -44,10 +44,10 @@ test('a plan changes nothing; --write records an all-pass task with the current 
   const f = fixture();
   fs.writeFileSync(path.join(f.results, 'R1.json'), JSON.stringify({ tasks: { 't1-a': { items: items() }, 't1-b': { items: items() } } }));
   fs.writeFileSync(path.join(f.results, 'R2.json'), JSON.stringify({ tasks: { 't5-c': { items: items() } } }));
-  const before = fs.readFileSync(path.join(f.repo, 'bench/scenarios/t1/t1-a.json'), 'utf8');
+  const before = fs.readFileSync(path.join(f.repo, 'bench/packs/konductor/scenarios/t1/t1-a.json'), 'utf8');
   const plan = apply(f.repo, f.jobs, 'J', f.results, { date: '2026-12-01' });
   assert.deepEqual(plan.map((r) => r.status), ['pass', 'pass', 'pass']);
-  assert.equal(fs.readFileSync(path.join(f.repo, 'bench/scenarios/t1/t1-a.json'), 'utf8'), before);
+  assert.equal(fs.readFileSync(path.join(f.repo, 'bench/packs/konductor/scenarios/t1/t1-a.json'), 'utf8'), before);
   apply(f.repo, f.jobs, 'J', f.results, { write: true, date: '2026-12-01' });
   const r = f.task('t1-b').review.recheck;
   assert.deepEqual([r.family, r.model, r.date, r.version, r.items.length], ['deepseek', 'deepseek-3.2', '2026-12-01', 6, 4]);
@@ -83,7 +83,7 @@ test('the task schema accepts the review.rechecks map --write adds, so the pack 
   const review = f.task('t1-a').review;
   const reviewSchema = loadSchema('task').properties.review;
   assert.deepEqual(validate(reviewSchema, review, '$.review'), []);
-  const t9 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../scenarios/t9/t9-impl-cart-summary-v4.json'), 'utf8'));
+  const t9 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../packs/konductor/scenarios/t9/t9-impl-cart-summary-v4.json'), 'utf8'));
   assert.deepEqual(validate(loadSchema('task'), t9), [], 't9-impl-cart-summary-v4, recorded by D-374');
 });
 
@@ -95,10 +95,10 @@ test('a fail is neither recorded nor ruled: the task file stays, HAND-EDITS.md n
   const rows = apply(f.repo, f.jobs, 'J', f.results, { write: true, date: '2026-12-01' });
   assert.deepEqual(rows.map((r) => r.status), ['fail', 'pass', 'pass']);
   assert.deepEqual(f.task('t1-a'), old);
-  const log = fs.readFileSync(path.join(f.repo, 'bench/scenarios/t1/HAND-EDITS.md'), 'utf8');
+  const log = fs.readFileSync(path.join(f.repo, 'bench/packs/konductor/scenarios/t1/HAND-EDITS.md'), 'utf8');
   assert.match(log, /Recheck fails for Fable \(J, 2026-12-01\)/);
   assert.match(log, /`t1-a` v4 \(deepseek-3.2, call R1\): key-matches-fixture: note key-matches-fixture/);
-  assert.ok(!fs.existsSync(path.join(f.repo, 'bench/scenarios/t5/HAND-EDITS.md')), 'no log for a batch with no fail');
+  assert.ok(!fs.existsSync(path.join(f.repo, 'bench/packs/konductor/scenarios/t5/HAND-EDITS.md')), 'no log for a batch with no fail');
 });
 
 test('a missing result, a missing task entry, a bad item set and a Claude model are refused task by task', () => {
@@ -117,7 +117,7 @@ test('a missing result, a missing task entry, a bad item set and a Claude model 
 test('families: a reviewer of the author family, of the editor family or of Claude is a clash', () => {
   const f = fixture();
   const set = (id, authorship, handEdited) => {
-    const file = path.join(f.repo, 'bench/scenarios', id.split('-')[0], `${id}.json`);
+    const file = path.join(f.repo, 'bench/packs/konductor/scenarios', id.split('-')[0], `${id}.json`);
     fs.writeFileSync(file, `${JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), authorship, handEdited })}\n`);
   };
   set('t1-a', { family: 'openai' }, { family: 'gpt' });

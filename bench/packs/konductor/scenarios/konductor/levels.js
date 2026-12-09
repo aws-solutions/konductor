@@ -13,9 +13,9 @@
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const { taskFilesOf } = require('../files.js');
-const { hashOf, splitOf } = require('../split.js');
-const { CORE_PHASES, ROLES } = require('../coverage.js');
+const { taskFilesOf } = require('../../../../scenarios/files.js');
+const { hashOf, splitOf } = require('../../../../scenarios/split.js');
+const { CORE_PHASES, ROLES } = require('../../../../scenarios/coverage.js');
 
 const LEVELS = ['lite', 'standard', 'full'];
 const LITE_SOFT_SEC_MAX = 900;
@@ -95,7 +95,7 @@ function levelRecord(sel, hashes = new Map()) {
   };
 }
 
-/** Task id to the sha256 of its file, over the task directories of a run (`--extra-tasks`). Tasks read from bench/tasks have none. */
+/** Task id to the sha256 of its file, over the task directories of a run (`--extra-tasks`). Tasks read from bench/packs/konductor/tasks have none. */
 function taskHashes(extraDirs) {
   const out = new Map();
   for (const dir of extraDirs) {

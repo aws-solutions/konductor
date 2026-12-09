@@ -10,7 +10,7 @@ const path = require('node:path');
 const { tmp } = require('./helpers.js');
 const { cells, forecast, after, stopWhy } = require('../../ops/prompt-fixes/ctxtest.js');
 
-const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
+const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../packs/konductor/suites', `${n}.manifest.json`), 'utf8'));
 
 test('ctx-s4-s6: S4 on t2, t4, t6 x8 and S6 on t6 x8, t12 x6 (38 runs), cap 1450, A/A from the context-fix test, after the three tests before it', () => {
   const m = load('ctx-s4-s6');

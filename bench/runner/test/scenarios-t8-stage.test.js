@@ -19,7 +19,7 @@ test('auditStream flags unit reads and other batches, not the authoring dir', ()
     const stream = path.join(auth, 'work', 'x.author.out');
     fs.writeFileSync(stream, [
       line(`${auth}/work/x/fixture/a.log`),
-      line(`${root}/t8/bench/scenarios/t8/lib/block-key.js`),
+      line(`${root}/t8/bench/packs/konductor/scenarios/t8/lib/block-key.js`),
       line(`${root}/t5auth/work/y/task-draft.json`),
       line('/var/tmp/repo/skills/some-skill/SKILL.md'),
       JSON.stringify({ text: `${root}/t5auth/not-a-tool-call` }),

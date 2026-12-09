@@ -4,7 +4,7 @@
 // D-255: the T13 author prompt test launcher (bench/ops/workspace/run-t13-author-test.js). `--plan` renders the six author
 // prompts free, lists the 18 calls (author, map, review per task) with their models and the counted price, and writes nothing
 // in the pack; a paid start refuses a cap over the approved 270 and refuses before any call when a check fails; with a stub run
-// script it runs the steps in order into its own auth dir, never into bench/scenarios/t13. No model, no credits.
+// script it runs the steps in order into its own auth dir, never into bench/packs/konductor/scenarios/t13. No model, no credits.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +13,7 @@ const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 
 const LAUNCHER = path.join(__dirname, '..', '..', 'ops', 'workspace', 'run-t13-author-test.js');
-const T13 = path.join(__dirname, '..', '..', 'scenarios', 't13');
+const T13 = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios', 't13');
 
 function rig() {
   const dir = mkScratch('t13-auth-');

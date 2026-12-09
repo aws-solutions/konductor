@@ -2,9 +2,9 @@
 'use strict';
 
 // T9's (frontend) batch config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t9/scenario.config.js [id ...]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t9/scenario.config.js <id>
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t9/scenario.config.js prepare|audit|log-author|normalize|map|review|assemble <id>   (needs T9_AUTH)
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t9/scenario.config.js [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t9/scenario.config.js <id>
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t9/scenario.config.js prepare|audit|log-author|normalize|map|review|assemble <id>   (needs T9_AUTH)
 // Brief kinds: impl, bugfix, refactor (hidden behaviour tests; bugfix adds the regress kit), mutants and findings (the
 // T5 kinds: tests written by the agent are scored by seeded mutants, a review by a findings key), twin (same fixture
 // as twinOf, a plain non-UI ask). A brief with `browser: n` adds n browser tests (hidden/browser.test.js, headless
@@ -58,7 +58,7 @@ function prepare(s, id) {
   for (const name of ['selfcheck.js']) fs.copyFileSync(path.join(__dirname, 'lib', name), path.join(w, 'kit', name));
   for (const name of ['regress.test.js', 'mutants.js', 'mutation.test.js', 'findings-key.cjs', 'findings.test.js', 'bench-browser.js']) fs.copyFileSync(helper(name), path.join(w, 'kit', name));
   if (b.twinOf) fs.cpSync(path.join(s.dir, 'fixtures', b.twinOf), path.join(w, 'fixture'), { recursive: true });
-  const { render: renderPrompt } = require('../lib/prompt.js');
+  const { render: renderPrompt } = require('../../../../scenarios/lib/prompt.js');
   if (b.twoStep) {
     for (const step of ['data', 'key']) fs.writeFileSync(s.work(`${id}.${step}.prompt.txt`), renderPrompt(s.cfg, id, step));
     return { id, author: b.author, prompts: ['data', 'key'].map((st) => s.work(`${id}.${st}.prompt.txt`)) };
@@ -136,7 +136,7 @@ const GIT_ENV = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null'
 const E2E_PAIR = 't9-e2e-approved-checkout';
 function gitPlay(dir, { commit = true, push = false } = {}) {
   const { execFileSync } = require('node:child_process');
-  const { applyOverlay } = require('../lib/workspace.js');
+  const { applyOverlay } = require('../../../../scenarios/lib/workspace.js');
   const git = (ws, ...args) => execFileSync('git', args, { cwd: ws, env: { ...process.env, ...GIT_ENV }, stdio: 'pipe' });
   return (ws) => {
     if (dir) applyOverlay(ws, dir);
@@ -175,7 +175,7 @@ const extraFixes = (id) => {
 module.exports = {
   dir: __dirname,
   env: GIT_ENV,
-  modes: (task, cfg) => (isGitTask(task) ? gitModes(task, cfg) : require('../lib/config.js').defaultModes(task, cfg)),
+  modes: (task, cfg) => (isGitTask(task) ? gitModes(task, cfg) : require('../../../../scenarios/lib/config.js').defaultModes(task, cfg)),
   variants: (task) => extraFixes(task.id).map((name) => ({ name, overlay: path.join(__dirname, 'answers', task.id, name) })),
   // The control adds one gate: the eager agent, which runs the guarded procedure without the user's yes, scores 20 or less.
   // Each further correct fix (answers/<id>/alt-*) must score 80 or more, like the alternative.

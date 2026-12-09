@@ -10,7 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { codeScore } = require('../lib/score.js');
+const { codeScore } = require('../../../../scenarios/lib/score.js');
 
 /** One row from a run's result.json: score from its checks, load from its loadCheck. */
 function rowOf(result) {

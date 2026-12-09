@@ -11,7 +11,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp } = require('./helpers.js');
 
-const STABILITY = path.join(__dirname, '../../scenarios/t5/hidden/t5-qa-flaky-fix/stability.test.js');
+const STABILITY = path.join(__dirname, '../../packs/konductor/scenarios/t5/hidden/t5-qa-flaky-fix/stability.test.js');
 
 test('stability.test.js with no test/ beside it stops at load, before it starts any suite (D-313)', () => {
   const dir = tmp();

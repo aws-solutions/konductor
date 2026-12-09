@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The rootcause suite takes tasks from bench/tasks and from the extra directory its suite file names. No model call.
+// The rootcause suite takes tasks from bench/packs/konductor/tasks and from the extra directory its suite file names. No model call.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,8 +9,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadTasks, loadSuite, suiteExtraDirs, mergeExtraDirs, SUITE_NAMES, benchMask, BENCH_DIR } = require('../lib/tasks.js');
 
-const ROOTCAUSE = path.join(BENCH_DIR, 'rootcause');
-const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', 'rootcause.manifest.json'), 'utf8'));
+const ROOTCAUSE = path.join(BENCH_DIR, 'packs', 'konductor', 'rootcause');
+const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', 'rootcause.manifest.json'), 'utf8'));
 
 test('rootcause is a registered suite with three arms, two replicates and one run at a time', () => {
   assert.ok(SUITE_NAMES.includes('rootcause'));
@@ -31,7 +31,7 @@ test('the suite resolves its extra task directory without the flag, and every su
 });
 
 test('passing the same directory with --extra-tasks does not load it twice', () => {
-  const dirs = mergeExtraDirs(suiteExtraDirs('rootcause', BENCH_DIR), ['bench/rootcause'].map((d) => path.resolve(BENCH_DIR, '..', d)));
+  const dirs = mergeExtraDirs(suiteExtraDirs('rootcause', BENCH_DIR), ['bench/packs/konductor/rootcause'].map((d) => path.resolve(BENCH_DIR, '..', d)));
   assert.deepEqual(dirs, [ROOTCAUSE]);
   assert.doesNotThrow(() => loadTasks(BENCH_DIR, { extraDirs: dirs }));
 });

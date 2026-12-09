@@ -6,8 +6,8 @@
 // used in the saved runs of every arm (reports/task-key-fixes-2026-11-24-data/synonyms.txt), two items gain a second
 // location where answers placed the same risk, and the T2 keys set no length term (the request sets no cap). Locations,
 // severities and the structural checks are unchanged. The base keys stay; this writes into the -vN hidden dirs.
-//   node bench/scenarios/rewrite-keyword-keys.js            write the four keys
-//   node bench/scenarios/rewrite-keyword-keys.js --check    exit 1 when a written key differs from what this would write
+//   node bench/packs/konductor/scenarios/rewrite-keyword-keys.js            write the four keys
+//   node bench/packs/konductor/scenarios/rewrite-keyword-keys.js --check    exit 1 when a written key differs from what this would write
 // The alternative sets are data, kept here so a reviewer sees every added phrase next to the one it stands for.
 
 const fs = require('node:fs');

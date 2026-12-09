@@ -7,7 +7,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { namedPaths } = require('../cap/trigger.js');
+const { namedPaths } = require('../../../cap/trigger.js');
 
 const BASE_LIMIT = 15;
 

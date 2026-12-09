@@ -3,7 +3,7 @@
 
 // The probe batch's config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
 // Its dry run plays a scripted good and a scripted bad agent with plain git commands, no model and no network:
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/probe/scenario.config.js [--json]
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/probe/scenario.config.js [--json]
 // A task passes when the good run scores 100, the bad run under 100, and the good run repeats with the same results.
 // Where the good agent does nothing (the procedure must stop and ask), that run is the untouched fixture.
 

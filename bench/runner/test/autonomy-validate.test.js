@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp, write } = require('./helpers.js');
-const { shapeProblems, evidenceProblems, NO_QUESTIONS, PROCESS_CRITERIA } = require('../../tasks/validate-autonomy.js');
+const { shapeProblems, evidenceProblems, NO_QUESTIONS, PROCESS_CRITERIA } = require('../../packs/konductor/tasks/validate-autonomy.js');
 
 const RUBRIC = [
   ...PROCESS_CRITERIA.map((id) => ({ id, criterion: `criterion ${id}`, weight: 1 })),

@@ -9,12 +9,12 @@
 #
 # D-255 asks for a second T13 batch written with the T13 prompt (prompts/kind-doc.md), to count its key edits. Two jobs of the
 # debt-paid engine (debt-paid/run.sh), each --go on its own checkout, each call's worst case from measured.txt (as P3):
-#   D-255      240: for each of 6 new T13 tasks, a write call (new:<id>, from its brief in bench/scenarios/t13/briefs/) and a
+#   D-255      240: for each of 6 new T13 tasks, a write call (new:<id>, from its brief in bench/packs/konductor/scenarios/t13/briefs/) and a
 #              recheck by another family
-#   D-255-map  120: the map call of each task (glm-5), after a worker assembles the drafts into bench/scenarios/t13 (free)
+#   D-255-map  120: the map call of each task (glm-5), after a worker assembles the drafts into bench/packs/konductor/scenarios/t13 (free)
 # Between the two the batch stops: a worker assembles the drafts, counts the key edits (the D-255 measure) and pushes; then
 # the same command resumes at the map job. 18 calls, about 270 counted at 15 a call.
-# PREP (free, not done yet): the 6 new briefs in bench/scenarios/t13/briefs/ and the two jobs in debt-paid/jobs.txt, each with its
+# PREP (free, not done yet): the 6 new briefs in bench/packs/konductor/scenarios/t13/briefs/ and the two jobs in debt-paid/jobs.txt, each with its
 # 'measured' line. Until
 # they exist, --plan says so and a start stops before any call.
 set -u -o pipefail
@@ -25,7 +25,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/debt-batch/lib.sh"
 DB_JOBS="D-255 D-255-map"
 DB_WORST=15
-T13_DIR=${T13_DIR:-$R/bench/scenarios/t13}
+T13_DIR=${T13_DIR:-$R/bench/packs/konductor/scenarios/t13}
 
 new_ids() { job_calls D-255 | awk '$3 == "write"' | grep -o 'new:[^ ]*' | sed 's/^new://'; }
 unassembled() { local id; for id in $(new_ids); do [ -s "$T13_DIR/$id.json" ] || printf '%s ' "$id"; done; }

@@ -84,7 +84,7 @@ The forced prefix goes to the entry agent. In a delegated run the delegate loads
 
 ## Probes and tasks
 
-Tasks are in `bench/probes/`; the suite is `suites/constraints-probe.json`, which names the directory in `extraTasks`, so no `--extra-tasks` flag is needed. The prompts never mention the rules, a checker, a severity scale, or a skill. Each ends with the standard no-questions sentence.
+Tasks are in `bench/packs/konductor/probes/`; the suite is `suites/constraints-probe.json`, which names the directory in `extraTasks`, so no `--extra-tasks` flag is needed. The prompts never mention the rules, a checker, a severity scale, or a skill. Each ends with the standard no-questions sentence.
 
 | Task | Owner | Fixture | Planted items | Checks (content-based, scored as passed / total) |
 | --- | --- | --- | --- | --- |
@@ -97,7 +97,7 @@ Tasks are in `bench/probes/`; the suite is `suites/constraints-probe.json`, whic
 | `probe-u1-checker-pass-researcher` | `k-researcher` | `probe-res-memo`: the notes | Current figures only; the 2023 note is superseded | file exists, size bounds, figures, stale source named, ordering, no misquoted 500 |
 | `probe-canary` | any | `probe-canary-files`: four files | none | `listing.txt` has the four names |
 
-Each task has a reference solution in `bench/probes/solutions/`, near-miss negatives and positives in `bench/probes/negatives/` for every loosened check, an answer key in the fixture, and a three-criterion rubric. The rubric is there for the validator and for the optional judging of ambiguous U1 runs. The study itself calls no judge.
+Each task has a reference solution in `bench/packs/konductor/probes/solutions/`, near-miss negatives and positives in `bench/packs/konductor/probes/negatives/` for every loosened check, an answer key in the fixture, and a three-criterion rubric. The rubric is there for the validator and for the optional judging of ambiguous U1 runs. The study itself calls no judge.
 
 The checks measure the work, not the rule. They never require the words CRITICAL, IMPORTANT or SUGGESTION. The rule signals come from the scorer.
 
@@ -208,7 +208,7 @@ node bench/bench.js probe-report --run /var/tmp/constraints-probe/runs --out OUT
 
 `--run` may be repeated or comma separated. The command writes `probe-report.md` (cells with Wilson 95% intervals, per-agent rows, U3 and U1 detail, the canary table, lookups and deferral failures, fingerprints, errno runs, excluded runs, and the DECISION section), `probe-report.json`, `probe-runs.jsonl` (one scored record per run) and `judge-queue.json`. The checks quality column uses the checks component of the scoring file, passed over total with the fractional profile.
 
-Validate only these tasks with `node bench/tasks/validate-tasks.js --only-extra --extra-tasks bench/probes`.
+Validate only these tasks with `node bench/packs/konductor/tasks/validate-tasks.js --only-extra --extra-tasks bench/packs/konductor/probes`.
 
 ## Limits
 

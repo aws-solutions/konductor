@@ -8,10 +8,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { codeScore } = require('../lib/score.js');
-const { readFindingsBlock, findItem, atLeast } = require('../lib/hidden/findings.js');
+const { codeScore } = require('../../../../scenarios/lib/score.js');
+const { readFindingsBlock, findItem, atLeast } = require('../../../../scenarios/lib/hidden/findings.js');
 
-const { sharedHelpers } = require('../../runner/lib/hidden-lib.js');
+const { sharedHelpers } = require('../../../../runner/lib/hidden-lib.js');
 
 const DIR = __dirname;
 const ids = fs.readdirSync(DIR).filter((f) => /^t4-.*\.json$/.test(f)).map((f) => f.replace(/\.json$/, ''));
@@ -87,7 +87,7 @@ test('tasks that need an expertKey have one, with 3 to 5 weak answers and a name
 });
 
 test('hidden dirs commit no copy of a shared helper; .bench-lib.json names them', () => {
-  const names = fs.readdirSync(path.join(DIR, '..', 'lib', 'hidden'));
+  const names = fs.readdirSync(require('../../../../runner/lib/hidden-lib.js').LIB_DIR);
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
   for (const t of tasks) {
     const root = path.join(DIR, 'hidden', t.id);

@@ -75,7 +75,7 @@ test('the revision changes when an anchor changes and is stable otherwise', () =
 
 test('every task the pack declares exists in the shipped task set or in a suite-declared extra directory', () => {
   const benchDir = path.join(__dirname, '..', '..');
-  const extraDirs = fs.readdirSync(path.join(benchDir, 'suites')).filter((f) => f.endsWith('.json') && !f.endsWith('.manifest.json'))
+  const extraDirs = fs.readdirSync(path.join(benchDir, 'packs', 'konductor', 'suites')).filter((f) => f.endsWith('.json') && !f.endsWith('.manifest.json'))
     .flatMap((f) => suiteExtraDirs(path.basename(f, '.json'), benchDir));
   const known = loadTasks(benchDir, { extraDirs: [...new Set(extraDirs)] });
   for (const id of Object.keys(pack.taskArtifacts)) assert.ok(known.has(id), `${id} is declared but is not a task`);

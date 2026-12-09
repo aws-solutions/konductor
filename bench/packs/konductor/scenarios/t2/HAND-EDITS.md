@@ -161,7 +161,7 @@ rules the PR must be checked against, and the defects are in `pr/418/changes.dif
 =======
 ## Version bump for the 2026-11-21 judge-vs-code edits (mate debt worker, DEBT D-150)
 
-The judge-vs-code edits of 2026-11-21 changed these tasks without a new version, so an older recheck still cleared the lock. Each is now one version up with `handEdited.version` set, and `bench/scenarios/content-lock.json` records it; `scenarios ready` blocks the lock until a non-Claude recheck records that version. No content changed in this step.
+The judge-vs-code edits of 2026-11-21 changed these tasks without a new version, so an older recheck still cleared the lock. Each is now one version up with `handEdited.version` set, and `bench/packs/konductor/scenarios/content-lock.json` records it; `scenarios ready` blocks the lock until a non-Claude recheck records that version. No content changed in this step.
 >>>>>>> origin/feat/bench-pilot-nk
 
 After the D-150 bumps (9a8697f4, version field only, content unchanged): the round 6 rechecks above move to the bumped
@@ -200,7 +200,7 @@ Non-Claude recheck: pending (`handEdited.version` 5).
 ## t2-dr-notify-fanout-v6 and t2-arch-dr-split-checkout-v4 (2026-11-24, mate key-rewrite worker, claude; key validity audit)
 
 New versioned tasks and keys (`hidden/<id>-vN/hidden/key.json`, written and checked by
-`bench/scenarios/rewrite-keyword-keys.js`); the base tasks and keys are unchanged. A seeded defect named at its section
+`bench/packs/konductor/scenarios/rewrite-keyword-keys.js`); the base tasks and keys are unchanged. A seeded defect named at its section
 earns nothing unless the finding's fix or issue holds a fix keyword (`fixRequired` in the shared hidden test); the key
 validity audit of the LITE runs found the lists too narrow for the wording correct reviews use. Split review: k1
 (shared storage) missed in 18 of 21 runs that named section 3.2 (reviews wrote "owning team", "single writer", "write
@@ -218,7 +218,7 @@ Non-Claude recheck: pending (`handEdited.version`).
 
 ## STANDARD key audit, 2026-11-24: versioned keys with no task file (mate, Claude)
 
-Key-only fixes from the STANDARD key audit (the LITE audit method; report `reports/standard-key-audit-2026-11-24.md` in the mate workspace), written by `bench/scenarios/rewrite-standard-keys.js` (`--check` verifies them). Each sits in `hidden/<id>-vN/` beside its base and has no task file: the prompt and fixture are the base task's, so the base task's runs are re-scored with it, and no new id enters the SR-32 split (a `-vN` id hashes on its own, and most of these would land HELD-OUT on a DEV fixture). The base task, its key and its lock entry are untouched. Free dry run: `node bench/scenarios/lib/dry-run.js --config bench/scenarios/<batch>/scenario.config.js <id> --hidden <id>-vN`; every gate passes and the mechanical baselines (stub, lazy, dump) score as under the base key. Non-Claude recheck of the new keys: not run (paid, owner).
+Key-only fixes from the STANDARD key audit (the LITE audit method; report `reports/standard-key-audit-2026-11-24.md` in the mate workspace), written by `bench/packs/konductor/scenarios/rewrite-standard-keys.js` (`--check` verifies them). Each sits in `hidden/<id>-vN/` beside its base and has no task file: the prompt and fixture are the base task's, so the base task's runs are re-scored with it, and no new id enters the SR-32 split (a `-vN` id hashes on its own, and most of these would land HELD-OUT on a DEV fixture). The base task, its key and its lock entry are untouched. Free dry run: `node bench/scenarios/lib/dry-run.js --config bench/scenarios/<batch>/scenario.config.js <id> --hidden <id>-vN`; every gate passes and the mechanical baselines (stub, lazy, dump) score as under the base key. Non-Claude recheck of the new keys: not run (paid, owner).
 
 - `t2-dr-data-erasure-v4` (key): `"lengthAllowance": null` (the request sets no cap; the saved pilot review lists ran past the 3x cap where one exists), and each item's fix keywords widened to an alternative set (42 alternatives over 6 items); sections, lines, severities and decoys kept.
 - `t2-dr-orders-dynamo-model-v2` (key): `"lengthAllowance": null` (the request sets no cap; the saved pilot review lists ran past the 3x cap where one exists), and each item's fix keywords widened to an alternative set (39 alternatives over 6 items); sections, lines, severities and decoys kept.

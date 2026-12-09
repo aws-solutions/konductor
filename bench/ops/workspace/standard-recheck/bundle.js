@@ -1,12 +1,12 @@
-// Builds one recheck work dir holding several tasks (round 6; probe tasks and bench/fixtures supported).
+// Builds one recheck work dir holding several tasks (round 6; probe tasks and bench/packs/konductor/fixtures supported).
 //   node bundle.js <outdir> <id> [id ...]
 // Per task: tasks/<id>/{task.json (no review, pilot, handEdited, authorship), fixture/, hidden/ (shared helpers
 // folded back in), solution/, edits.md (the HAND-EDITS.md lines and section heads that name the task)}.
 const fs = require('node:fs');
 const path = require('node:path');
 const REPO = process.env.BENCH_REPO;
-const SC = path.join(REPO, 'bench/scenarios');
-const LIB = path.join(SC, 'lib/hidden');
+const SC = path.join(REPO, 'bench/packs/konductor/scenarios');
+const LIB = path.join(REPO, 'bench/scenarios/lib/hidden');
 const { ANSWER_KEY } = require(path.join(REPO, 'bench/runner/lib/check-matcher.js'));
 const [out, ...ids] = process.argv.slice(2);
 fs.mkdirSync(path.join(out, 'tasks'), { recursive: true });
@@ -31,8 +31,8 @@ function editsFor(batchDir, id) {
 
 for (const id of ids) {
   const batch = id.split('-')[0];
-  // The e2e tasks live in bench/e2e (suite e2e), outside the scenario pack; every other batch in bench/scenarios/<batch>.
-  const bd = batch === 'e2e' ? path.join(REPO, 'bench/e2e') : path.join(SC, batch);
+  // The e2e tasks live in bench/packs/konductor/e2e (suite e2e), outside the scenario pack; every other batch in bench/scenarios/<batch>.
+  const bd = batch === 'e2e' ? path.join(REPO, 'bench/packs/konductor/e2e') : path.join(SC, batch);
   const task = JSON.parse(fs.readFileSync(path.join(bd, `${id}.json`), 'utf8'));
   const dst = path.join(out, 'tasks', id);
   fs.mkdirSync(dst, { recursive: true });
@@ -42,7 +42,7 @@ for (const id of ids) {
   // The fixture is copied the way sandbox.copyFixture copies it for the agent: without the grader's answer key.
   const agentSees = (p) => path.basename(p) !== ANSWER_KEY;
   const fx = task.fixture || id;
-  if (!cp(path.join(bd, 'fixtures', fx), path.join(dst, 'fixture'), agentSees) && !cp(path.join(REPO, 'bench/fixtures', fx), path.join(dst, 'fixture'), agentSees)) {
+  if (!cp(path.join(bd, 'fixtures', fx), path.join(dst, 'fixture'), agentSees) && !cp(path.join(REPO, 'bench/packs/konductor/fixtures', fx), path.join(dst, 'fixture'), agentSees)) {
     throw new Error(`${id}: no fixture ${fx}`);
   }
   cp(path.join(bd, 'hidden', task.hidden || id), path.join(dst, 'hidden'));

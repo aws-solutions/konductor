@@ -107,9 +107,9 @@ for (const r of Object.values(runs)) {
 }" "$S" "$T" || fail "fixture"
 echo 0.50 0.40 0.30 1/100 1 > "$T/load"
 # JR: a small clean checkout whose quality pack hashes to e1daa0ab7c06, at the pin JP_PIN.
-mkdir -p "$T/jr/bench/judge/pack" "$T/jr/bench/suites"
+mkdir -p "$T/jr/bench/judge/pack" "$T/jr/bench/packs/konductor/suites"
 echo "module.exports = { loadPack: () => ({ revision: 'e1daa0ab7c06' }) };" > "$T/jr/bench/judge/pack/load.js"
-echo '{ "extraTasks": [] }' > "$T/jr/bench/suites/pack.json"
+echo '{ "extraTasks": [] }' > "$T/jr/bench/packs/konductor/suites/pack.json"
 git -C "$T/jr" init -q && git -C "$T/jr" add -A && git -C "$T/jr" -c user.email=t@t -c user.name=t commit -qm jr || fail "jr git"
 # The pin adds the opencode map (as the real pin adds kimi and mistral): a checkout at the commit before it is behind the pin.
 mkdir -p "$T/jr/bench/plugins/opencode"
@@ -274,13 +274,13 @@ ok
 STRICT=$(cd "$REPO/bench" && node -p "require('./judge/pack/load.js').loadPack('quality-strict').revision") || fail "strict rev"
 echo "$STRICT" > "$T/strict-rev"
 D3=$S/followup/panel-test-$STRICT-gpt-5.6-luna+deepseek-3.2+qwen3-coder-next
-mkdir -p "$T/jr3/bench/judge/pack" "$T/jr3/bench/suites" "$T/jr3/bench/plugins/opencode"
+mkdir -p "$T/jr3/bench/judge/pack" "$T/jr3/bench/packs/konductor/suites" "$T/jr3/bench/plugins/opencode"
 cat > "$T/jr3/bench/judge/pack/load.js" <<EOF
 const fs = require('fs');
 module.exports = { loadPack: (n) => ({ revision: n === 'quality-strict' ? '$STRICT' : '7a4704facfda' }),
   packRevisions: () => [fs.existsSync('$T/frozen') ? { revision: '$STRICT', frozen: { by: 'Fable, AGREE FREEZE' } } : { revision: '$STRICT', freeze: { state: "awaiting Fable's AGREE FREEZE" } }] };
 EOF
-echo '{ "extraTasks": [] }' > "$T/jr3/bench/suites/pack.json"
+echo '{ "extraTasks": [] }' > "$T/jr3/bench/packs/konductor/suites/pack.json"
 echo "module.exports = { OPENCODE_MODELS: { 'gpt-5.6-luna': { bedrockId: 'openai.gpt-5.6-luna' }, 'deepseek-3.2': { bedrockId: 'deepseek.v3.2' }, 'qwen3-coder-next': { bedrockId: 'qwen.qwen3-coder-next' } } };" > "$T/jr3/bench/plugins/opencode/judge.js"
 git -C "$T/jr3" init -q && git -C "$T/jr3" add -A && git -C "$T/jr3" -c user.email=t@t -c user.name=t commit -qm jr3 || fail "jr3 git"
 PIN3=$(git -C "$T/jr3" rev-parse HEAD)

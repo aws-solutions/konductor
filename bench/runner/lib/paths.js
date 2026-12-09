@@ -3,8 +3,8 @@
 
 // The one place that knows where the harness and the task pack sit (B-035, B-036). Harness code asks `layout()` for a
 // path and never joins 'tasks', 'fixtures', 'suites' or 'scenarios' onto the bench directory itself; a test guards that.
-// Today the pack root is the bench directory (the legacy layout); the pack loader (step 2) and the move of the corpus
-// into bench/packs/konductor (step 5) change what `layout()` returns, not who calls it.
+// The pack root is --pack, else bench/packs/konductor, else the bench directory itself (the layout of a checkout from before
+// the corpus moved into the pack).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,7 +16,7 @@ const DEFAULT_PACK_DIR = path.join('packs', 'konductor');
 // The folders of the konductor corpus: step 5 moves them into the pack. Harness folders (runner, report, cap, real ...) are not here.
 const CORPUS_DIRS = Object.freeze([
   'tasks', 'fixtures', 'suites', 'scenarios', 'complex', 'e2e', 'refs', 'refs-tail', 'refs-split', 'probes', 'rootcause', 'sdlc',
-  'canary-layers', 'variants', 'spec-probes',
+  'canary-layers', 'variants', 'spec-probes', 'skilleval',
 ]);
 // Under tasks/: what the agent must never read.
 const TASK_SECRETS = Object.freeze(['hidden', 'partials', 'solutions', 'stubs']);
@@ -53,8 +53,8 @@ function resolvePackRoot(benchDir, pack = null) {
 /**
  * Where everything sits for a bench directory and a pack root (default: --pack, then packs/konductor, then the bench directory).
  * `hashParts` are the (root, dir) pairs of the run contentHash, in the order run-config.json has always hashed them.
- * shortcut: `hiddenLib` and `real` are harness paths that still sit at their legacy place (scenarios/lib/hidden, real/);
- * step 5 moves the hidden helpers to the harness and changes it here.
+ * `hiddenLib` and `real` are harness folders: the shared hidden-test helpers stay in scenarios/lib/hidden (outside packs use them)
+ * and real/ stays whole until the real split (it holds the run contentHash).
  */
 function layout(benchDir = BENCH_DIR, packRoot = resolvePackRoot(benchDir, packOverride)) {
   const at = (...p) => path.join(packRoot, ...p);

@@ -11,7 +11,7 @@ const path = require('node:path');
 const { tmp } = require('./helpers.js');
 const { cells, forecast, after, driftWhy, report } = require('../../ops/prompt-fixes/ctxtest.js');
 
-const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
+const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../packs/konductor/suites', `${n}.manifest.json`), 'utf8'));
 
 test('ctx-s1-s25: 16 runs, the t12 drift cell before ctx-s25, both arms on the pass 9 tree, cap 1050, after the S4 and S6 test', () => {
   const m = load('ctx-s1-s25');
@@ -40,7 +40,7 @@ function seed(root, task, arm, passes) {
 test('ctxtest.js timeout: a plan with no timeouts prints "-" (the task file\'s own limit stays), not a crash', () => {
   const { spawnSync } = require('node:child_process');
   const r = spawnSync(process.execPath, [path.join(__dirname, '../../ops/prompt-fixes/ctxtest.js'), 'timeout', 't6-req-data-export'],
-    { encoding: 'utf8', env: { ...process.env, CTX_PLAN: path.join(__dirname, '../../suites/ctx-s1-s25.manifest.json') } });
+    { encoding: 'utf8', env: { ...process.env, CTX_PLAN: path.join(__dirname, '../../packs/konductor/suites/ctx-s1-s25.manifest.json') } });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), '-');
 });

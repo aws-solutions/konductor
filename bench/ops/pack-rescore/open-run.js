@@ -16,7 +16,7 @@ const BENCH = path.resolve(__dirname, '..', '..');
 
 /** The task directories a blind v4 run resolves its task from: the scenario pack, plus `extra` (the CardDemo copy). */
 function taskDirs(extra = []) {
-  const suite = JSON.parse(fs.readFileSync(path.join(BENCH, 'suites', 'pack.json'), 'utf8'));
+  const suite = JSON.parse(fs.readFileSync(path.join(BENCH, 'packs', 'konductor', 'suites', 'pack.json'), 'utf8'));
   return [...suite.extraTasks.map((d) => path.join(BENCH, d)), ...extra.filter((d) => fs.existsSync(d))];
 }
 

@@ -3,17 +3,17 @@
 Rule-by-rule checks of a task's deliverable, written from the task's own inputs, and run the same way on every arm.
 They measure what the hidden tests leave out: edge cases, bad input, output rules, side effects and, for documents,
 the form the prompt asks for. Method 2 of `reports/fable-konductor-quality-plan-v5-2026-11-30.md` (mate workspace).
-(This is not `bench/probes/`, which holds the probe tasks of the constraints study.)
+(This is not `bench/packs/konductor/probes/`, which holds the probe tasks of the constraints study.)
 
 ## Layout
 
 ```
-bench/spec-probes/<task-id>/meta.json    task file, runtime (node or python3), time zone, what the probes were written from,
+bench/packs/konductor/spec-probes/<task-id>/meta.json    task file, runtime (node or python3), time zone, what the probes were written from,
                                          the author, referenceGaps, and the signature (signedBy, signedAt, signedSha256)
-bench/spec-probes/<task-id>/probe.mjs    or probe.py: called as `probe <workspace-copy> <fixture-dir>`; prints one JSON
+bench/packs/konductor/spec-probes/<task-id>/probe.mjs    or probe.py: called as `probe <workspace-copy> <fixture-dir>`; prints one JSON
                                          line per check: { id, rule, ok, note }
-bench/spec-probes/lib.mjs                helpers shared by the document probes (named in meta.shared, so part of their hash)
-bench/spec-probes/lib-git.mjs            helpers of the three git-merge sets (repository form: merge per ticket, branches, worktrees, suite after each merge)
+bench/packs/konductor/spec-probes/lib.mjs                helpers shared by the document probes (named in meta.shared, so part of their hash)
+bench/packs/konductor/spec-probes/lib-git.mjs            helpers of the three git-merge sets (repository form: merge per ticket, branches, worktrees, suite after each merge)
 ```
 
 ## Fairness rules
@@ -24,7 +24,7 @@ bench/spec-probes/lib-git.mjs            helpers of the three git-merge sets (re
    fails because the reference departs from the spec goes in `meta.referenceGaps` with the spec line and the reference's
    behaviour; the signer rules on each. An alt answer is never excused.
 3. Written by hand, or by a model family that is neither the agent's (Claude) nor one of the judge families.
-4. Hashed into `bench/scenarios/content-lock.json` (`specProbes`) and into a new `PREREG.json`, and signed by a person
+4. Hashed into `bench/packs/konductor/scenarios/content-lock.json` (`specProbes`) and into a new `PREREG.json`, and signed by a person
    (`bench.js spec-probe-sign --task ID --by NAME`, then `node bench/scenarios/content-lock.js --write`). An edit after
    signing leaves the set unsigned; a report marks an unsigned set as a pilot.
 

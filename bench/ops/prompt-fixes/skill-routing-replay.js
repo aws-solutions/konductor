@@ -173,7 +173,7 @@ function hardRuns(root) {
 
 /** Replays the runs under `root` against `texts` (from ruleTexts). Returns { runs, units, briefs }. */
 function replay(texts, root, repo) {
-  const runs = hardRuns(root).map((r) => ({ ...r, facts: runFacts(r.dir, path.join(repo, 'bench', 'scenarios', r.task.split('-')[0], 'fixtures', r.task)) }));
+  const runs = hardRuns(root).map((r) => ({ ...r, facts: runFacts(r.dir, path.join(repo, 'bench', 'packs', 'konductor', 'scenarios', r.task.split('-')[0], 'fixtures', r.task)) }));
   const units = [];
   const briefs = [];
   for (const r of runs) {

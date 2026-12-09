@@ -115,7 +115,7 @@ tool list, needs a new runtime or a new kind of arm. The last section says how.
 Free first. None of these calls a model:
 
 ```bash
-node bench/tasks/validate-tasks.js                  # do the shipped tasks hold together? (about 5 min)
+node bench/packs/konductor/tasks/validate-tasks.js                  # do the shipped tasks hold together? (about 5 min)
 node bench/runner/bench.js list-arms                # which arms exist
 node bench/runner/bench.js pr-plan --ref opt-a=origin/main --suite lite --budget-credits 100
 ```
@@ -217,10 +217,10 @@ Rules that trip people up:
 - Older tasks end with "Do not ask me questions", because runs are unattended. Tasks in the new scenario pack may
   allow questions and answer them with a scripted user.
 
-Keep your own tasks in a folder laid out like `bench/rootcause/` and pass it with `--extra-tasks`:
+Keep your own tasks in a folder laid out like `bench/packs/konductor/rootcause/` and pass it with `--extra-tasks`:
 
 ```bash
-node bench/tasks/validate-tasks.js --extra-tasks DIR --only-extra
+node bench/packs/konductor/tasks/validate-tasks.js --extra-tasks DIR --only-extra
 node bench/runner/bench.js run --suite cap --extra-tasks DIR --tasks guide-title-case --arms vanilla,main --budget-credits 20 --out $OUT
 ```
 
@@ -471,7 +471,7 @@ still read the things below, and a read leaves no trace.
 | The agent can read | Why it matters | What to do |
 | --- | --- | --- |
 | The Konductor checkout bench runs from | A bare agent that searches the disk can find Konductor's skills | Pass `--hide <checkout>` (or set `BENCH_HIDE_EXTRA`). It must not hold the output, scratch or cache folder, or a tool on `PATH` |
-| `bench/tasks/*.json` (check patterns and rubric items) | An agent can read how it is graded | Covered by `--hide <checkout>` when bench runs from that checkout |
+| `bench/packs/konductor/tasks/*.json` (check patterns and rubric items) | An agent can read how it is graded | Covered by `--hide <checkout>` when bench runs from that checkout |
 | The arm cache (default `/tmp/b-cache`) | It holds every arm's build; a bare agent can read the Konductor ones | No flag covers this yet; say so when you report a bare-against-Konductor result |
 
 **Stream integrity on Linux.** A hostile agent can rewrite its own `stream.jsonl` through `/proc/<pid>/fd/1`.

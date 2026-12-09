@@ -246,9 +246,10 @@ ra_plant_stop() {
 }
 # ra_pins_job KIND: true for the jobs whose checkout must pin the frozen arm (the queue and studies R and T).
 ra_pins_job() { case "$1" in queue | R | T) return 0 ;; esac; return 1; }
-# arm_pins_of CHECKOUT: "<queue ARM_HASH> <R manifest baseArmHash>" in that checkout.
+# arm_pins_of CHECKOUT: "<queue ARM_HASH> <R manifest baseArmHash>" in that checkout. The manifest sits in the pack of a
+# checkout from after the split and in bench/suites of an older one, and the pinned study checkouts are of both kinds.
 arm_pins_of() {
-  echo "$(sed -n 's/^ARM_HASH=//p' "$WS/$1/bench/ops/workspace/run-owner-queue.sh" 2> /dev/null) $(node -p "require('$WS/$1/bench/suites/references-read-split.manifest.json').source.baseArmHash" 2> /dev/null)"
+  echo "$(sed -n 's/^ARM_HASH=//p' "$WS/$1/bench/ops/workspace/run-owner-queue.sh" 2> /dev/null) $(node -p "require(['$WS/$1/bench/packs/konductor/suites', '$WS/$1/bench/suites'].map((d) => d + '/references-read-split.manifest.json').find((f) => require('fs').existsSync(f))).source.baseArmHash" 2> /dev/null)"
 }
 
 # ra_steps_of CHECKOUT COMMIT: the owner queue's step count in CHECKOUT's run-owner-queue.sh at COMMIT (its STEPS lines).

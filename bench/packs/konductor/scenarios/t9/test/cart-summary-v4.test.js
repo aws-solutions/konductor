@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { evalCheck } = require('../../../runner/lib/check-matcher.js');
+const { evalCheck } = require('../../../../../runner/lib/check-matcher.js');
 
 const T9 = path.join(__dirname, '..');
 const ID = 't9-impl-cart-summary';

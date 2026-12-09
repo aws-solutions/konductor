@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Ties each pack task's content to its version (DEBT D-150). bench/scenarios/content-lock.json holds, per task id, the
+// Ties each pack task's content to its version (DEBT D-150). bench/packs/konductor/scenarios/content-lock.json holds, per task id, the
 // version and a hash of what an agent or a grader sees: the task file without its bookkeeping (pilot, review,
 // handEdited, authorship, version, lockedAt) plus every file of its fixture and hidden dirs. A change to the prompt,
 // checks, rubric, key or fixture that keeps the same version is caught: `scenarios ready` lists it as a lock blocker,
 // the content-lock test fails, and `--write` refuses to record it. A version bump is recorded with --write.
 //   node bench/scenarios/content-lock.js           check; exit 1 and name each task whose content moved
 //   node bench/scenarios/content-lock.js --write   record new tasks and bumped versions; refuses a same-version change
-// The `specProbes` section holds the hash and signer of each spec probe set (bench/spec-probes, report/spec-probes.js),
+// The `specProbes` section holds the hash and signer of each spec probe set (bench/packs/konductor/spec-probes, report/spec-probes.js),
 // apart from the task hashes so a probe edit never moves a task's lock. check names a probe set whose hash or signer moved.
 // `legacyRecheckVersion` is the task version a review.recheck with no `version` field covered when this file was
 // started (2026-11-21); such a recheck clears no later version (ready.js lockBlockers).

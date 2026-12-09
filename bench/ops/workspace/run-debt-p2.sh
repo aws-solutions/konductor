@@ -30,7 +30,7 @@ RUN_LIMIT=2
 SEED=${SEED:-20261201}
 TASKS="t13-doc-agents-onboarding t11-fresh-session-memory"
 
-extra() { node -p "require('$R/bench/suites/pack.json').extraTasks.map((d) => '$R/bench/' + d).join(',')"; }
+extra() { node -p "require('$R/bench/packs/konductor/suites/pack.json').extraTasks.map((d) => '$R/bench/packs/konductor/' + d).join(',')"; }
 
 # cc_run TASK: one Claude Code run of TASK into $DB/runs/TASK, the cap left as its bench budget.
 cc_run() {

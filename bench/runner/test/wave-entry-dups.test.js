@@ -14,7 +14,7 @@ const BENCH = path.join(__dirname, '..', '..');
 // The five entry scripts D-216 names, the kit's shared lib, and the standard kit that stays.
 const SCRIPTS = [
   'scripts/pilot-wave.sh', 'scripts/plant-wave.sh', 'scripts/pilot-2x2.sh', 'scripts/run-real-pilot.sh',
-  'kit/2x2/run-2x2.sh', 'kit/2x2/run-2x2-kiro.sh', 'kit/2x2/lib.sh', 'scenarios/konductor/standard/run-standard.sh',
+  'kit/2x2/run-2x2.sh', 'kit/2x2/run-2x2-kiro.sh', 'kit/2x2/lib.sh', 'packs/konductor/scenarios/konductor/standard/run-standard.sh',
 ];
 // "name: file, file" for each function body found in more than one script, sorted. Cut it when a copy goes.
 // Same name is not a copy: run-2x2.sh and run-2x2-kiro.sh keep their own stage, judge and report bodies (D-46).

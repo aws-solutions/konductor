@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sharedHelpers } = require('../lib/hidden-lib.js');
 
-const HIDDEN = path.join(__dirname, '..', '..', 'complex', 'hidden');
+const HIDDEN = path.join(__dirname, '..', '..', 'packs', 'konductor', 'complex', 'hidden');
 const TASKS = ['cx-carddemo-port', 'cx-carddemo-batchday'];
 
 for (const task of TASKS) {

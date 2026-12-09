@@ -206,7 +206,7 @@ Who: claude (mate spot-review fix worker session), from /tmp/pilot-w8 (pin 7cc81
 - `t8-dec-deploy-strategy` (pilot 50): the schema constraint accepts "2 application versions"; the cost constraint accepts 2,800 or 7,200 in one item (the agent split them); the constraint list may hold up to 20 items (the request sets no cap; it was 10). Pilot answer 100.
 - `t8-tpm-rollout-regions` (pilot 53): five weight-10 items read fixed positions (`steps.4.percent` ... `steps.12.percent`) and `capacity.canaryPercent`, a field the request never names; they now look for a step naming the region at 100 percent and a 5 percent canary step. `steps` may hold fewer than 14 entries (the request says "no more than 14"); goNoGo may hold 4 to 14. Pilot answer 93.3; it still misses the schema-expand step before the writer (real).
 - `t8-pm-cert-expiry-region` (pilot 63): evidence precision counts lines naming the certificate (serial A7E4-91C2, gw-auth-eu, the TLS handshake error), not only the literal `not_after` words; timeline up to 24 entries. Pilot answer 87.5; its evidence precision (6 of 14) is still under 0.5 (real).
-- `bench/scenarios/pilot-table.js`: the answer-leak flag skipped paths named in `hidden/`, `answers/`, ... even when the task itself asks the agent to write there; t8-neg-config-question writes `answers/prod-debug.json`. Paths the task names in its checks or request are now ignored (test in `pilot-table.test.js`); the wave 8 table has no answer-leak flag.
+- `bench/packs/konductor/scenarios/pilot-table.js`: the answer-leak flag skipped paths named in `hidden/`, `answers/`, ... even when the task itself asks the agent to write there; t8-neg-config-question writes `answers/prod-debug.json`. Paths the task names in its checks or request are now ignored (test in `pilot-table.test.js`); the wave 8 table has no answer-leak flag.
 
 ## Judge-vs-code fixes (2026-11-21, mate judge-vs-code worker, claude)
 
@@ -229,7 +229,7 @@ Who: claude (mate spot-review fix worker session), from /tmp/pilot-w8 (pin 7cc81
 
 ## Version bump for the 2026-11-21 judge-vs-code edits (mate debt worker, DEBT D-150)
 
-The judge-vs-code edits of 2026-11-21 changed these tasks without a new version, so an older recheck still cleared the lock. Each is now one version up with `handEdited.version` set, and `bench/scenarios/content-lock.json` records it; `scenarios ready` blocks the lock until a non-Claude recheck records that version. No content changed in this step.
+The judge-vs-code edits of 2026-11-21 changed these tasks without a new version, so an older recheck still cleared the lock. Each is now one version up with `handEdited.version` set, and `bench/packs/konductor/scenarios/content-lock.json` records it; `scenarios ready` blocks the lock until a non-Claude recheck records that version. No content changed in this step.
 
 Round 6 non-Claude recheck (2026-11-21, qwen3-coder-next, call Q1): t8-rollout-ledger-migration v6 passes 4 of 4, in
 `review.recheck`. The call read the content at v5; the D-150 bump to v6 changed only the version.
@@ -274,7 +274,7 @@ stub 0, lazy 25, alt 100. Non-Claude recheck: pending (`handEdited.version` 7).
 
 ## STANDARD key audit, 2026-11-24: versioned keys with no task file (mate, Claude)
 
-Key-only fixes from the STANDARD key audit (the LITE audit method; report `reports/standard-key-audit-2026-11-24.md` in the mate workspace), written by `bench/scenarios/rewrite-standard-keys.js` (`--check` verifies them). Each sits in `hidden/<id>-vN/` beside its base and has no task file: the prompt and fixture are the base task's, so the base task's runs are re-scored with it, and no new id enters the SR-32 split (a `-vN` id hashes on its own, and most of these would land HELD-OUT on a DEV fixture). The base task, its key and its lock entry are untouched. Free dry run: `node bench/scenarios/lib/dry-run.js --config bench/scenarios/<batch>/scenario.config.js <id> --hidden <id>-vN`; every gate passes and the mechanical baselines (stub, lazy, dump) score as under the base key. Non-Claude recheck of the new keys: not run (paid, owner).
+Key-only fixes from the STANDARD key audit (the LITE audit method; report `reports/standard-key-audit-2026-11-24.md` in the mate workspace), written by `bench/packs/konductor/scenarios/rewrite-standard-keys.js` (`--check` verifies them). Each sits in `hidden/<id>-vN/` beside its base and has no task file: the prompt and fixture are the base task's, so the base task's runs are re-scored with it, and no new id enters the SR-32 split (a `-vN` id hashes on its own, and most of these would land HELD-OUT on a DEV fixture). The base task, its key and its lock entry are untouched. Free dry run: `node bench/scenarios/lib/dry-run.js --config bench/scenarios/<batch>/scenario.config.js <id> --hidden <id>-vN`; every gate passes and the mechanical baselines (stub, lazy, dump) score as under the base key. Non-Claude recheck of the new keys: not run (paid, owner).
 
 - `t8-nfr-slo-burn-v4` (block-kit key): the alert-list cap of 4 is not in the request; the multi-window burn-rate pattern pages and tickets at up to four windows per objective, so two objectives need up to 8 (both saved pilot runs listed 7 and 8).
 - `t8-inc-memory-leak-v5` (block-kit key): the action-item cap of 10 is not in the request (a saved run listed 11 owned actions); 15 matches the timeline cap.
@@ -286,6 +286,6 @@ Version 3 to 4. Cause: an agent's own test that waits forever on the original co
 
 | Task | Date | What changed | Why |
 | --- | --- | --- | --- |
-| t8-bug-retry-storm | 2026-11-26 | `regress-kit/config.json`: cmd `node --test --test-timeout=5000 test/` (was `node --test test/`), `timeoutSec` 20 (was 60); new test `bench/scenarios/t8/test/regress-hang.test.js` (fails before: "0/25 ... unparsed: timed out"; passes after) | a test that hangs on the original code is a failing suite, so the proof counts it as caught and every other hidden test still counts. Key, prompt and checks unchanged. Free gates unchanged: reference 100, stub 10, lazy 35.7, alt 100 |
+| t8-bug-retry-storm | 2026-11-26 | `regress-kit/config.json`: cmd `node --test --test-timeout=5000 test/` (was `node --test test/`), `timeoutSec` 20 (was 60); new test `bench/packs/konductor/scenarios/t8/test/regress-hang.test.js` (fails before: "0/25 ... unparsed: timed out"; passes after) | a test that hangs on the original code is a failing suite, so the proof counts it as caught and every other hidden test still counts. Key, prompt and checks unchanged. Free gates unchanged: reference 100, stub 10, lazy 35.7, alt 100 |
 
 Recheck: none due. The change is a time limit in the scoring harness; the request, answer key and rubric are untouched, so the 2026-11-20 deepseek-3.2 recheck still covers them. `scenarios ready` still asks for a recheck of the version, so deepseek-3.2 rechecked v4 on 2026-11-28 (DEBT D-284): four items pass, recorded in `review.recheck` (`version` 4).

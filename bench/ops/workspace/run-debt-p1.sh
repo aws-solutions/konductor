@@ -26,7 +26,7 @@ READ=$DB/read
 REF_WORST=0.2
 READ_WORST=0.05
 
-extra() { node -p "require('$R/bench/suites/pack.json').extraTasks.map((d) => '$R/bench/' + d).join(',')"; }
+extra() { node -p "require('$R/bench/packs/konductor/suites/pack.json').extraTasks.map((d) => '$R/bench/packs/konductor/' + d).join(',')"; }
 judge_refs() {
   nice -n 10 node "$BENCH_JS" judge --run "$REFS" --extra-tasks "$(extra)" --judges "$PANEL" --mode rubric --judge-view bundle \
     --judge-backend opencode --aws-export-profile "$PROFILE" --budget-usd "$(left_of usd)" --concurrency 1

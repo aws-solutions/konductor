@@ -50,7 +50,7 @@ engineer, SRE, reviewer). The pack is written in batches by role:
 | T10 | long work across phases on larger repositories |
 | T11 | Konductor's own plumbing: memory across sessions, resuming a procedure, merge conflicts |
 
-The tasks live in `bench/scenarios/t1/` and the folders beside it. Two kinds of control task sit among them. A
+The tasks live in `bench/packs/konductor/scenarios/t1/` and the folders beside it. Two kinds of control task sit among them. A
 **near-miss twin** uses the same project as a real task with a different ask, where the target skill should not
 load. A **negative control** is a small, clear job where no skill helps; it measures wasted loads, cost and time.
 
@@ -198,11 +198,11 @@ The same comparison runs for `konductor` against `konductor-noskills` and for `k
 | Piece | State |
 | --- | --- |
 | Task batches t1 to t12 | in `bench/scenarios/`, listed by `suites/pack.json` |
-| Task batch t13 (documentation, triage, log analysis) | briefs, config and tests in `bench/scenarios/t13/`; the six tasks wait for the paid authoring step |
+| Task batch t13 (documentation, triage, log analysis) | briefs, config and tests in `bench/packs/konductor/scenarios/t13/`; the six tasks wait for the paid authoring step |
 | Leak lint, coverage matrix, run levels, pre-registration lock, bootstrap and verdict words | built (`bench/scenarios/`) |
 | `konductor-noskills` arm, the per-run load check, and dropping one SOP or agent (`cap variant --drop`) | built |
 | LITE | ran on 2026-11-21 on Kiro CLI; a check, not a verdict |
-| STANDARD | the kit is built and stub-tested (`bench/scenarios/konductor/standard/`); not run yet |
+| STANDARD | the kit is built and stub-tested (`bench/packs/konductor/scenarios/konductor/standard/`); not run yet |
 | A frozen `PREREG.json` | not yet |
 | A FULL run, and any verdict | not yet; no verdict has been published |
 

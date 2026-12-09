@@ -15,7 +15,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { mulberry32 } = require('../../tests/scripts/stats.js');
+const { mulberry32 } = require('../../../../tests/scripts/stats.js');
 
 const PACK_DIR = __dirname;
 const SEED = 20261119;

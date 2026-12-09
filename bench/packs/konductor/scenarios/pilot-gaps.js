@@ -4,11 +4,11 @@
 // The arm gaps under the pilot table: each arm against the base arm, paired by task, with the detectable gap at 80%
 // power (report/power.js) and the A/A noise floor when the runs hold the same arm twice (report/aa.js). Code score only.
 
-const { loadRuns } = require('../report/load.js');
-const { pairedCellCI } = require('../report/stats.js');
-const { prefixIdentity } = require('../report/aa-identity.js');
-const { detectableGap, gapWords, powerLine } = require('../report/power.js');
-const { aaNoise, noiseMark } = require('../report/aa.js');
+const { loadRuns } = require('../../../report/load.js');
+const { pairedCellCI } = require('../../../report/stats.js');
+const { prefixIdentity } = require('../../../report/aa-identity.js');
+const { detectableGap, gapWords, powerLine } = require('../../../report/power.js');
+const { aaNoise, noiseMark } = require('../../../report/aa.js');
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const signed = (v) => (finite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(1)}` : 'n/a');

@@ -20,6 +20,6 @@ other checks, and an `expertKey` for the judges (rubric share 30% at most).
 Free commands (run from the repository root, `TMPDIR` under `/tmp`):
 
 ```
-node bench/scenarios/lib/dry-run.js --config bench/scenarios/t10/scenario.config.js [id ...] [--record]
+node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t10/scenario.config.js [id ...] [--record]
 node bench/runner/bench.js scenarios ready --batch t10
 ```

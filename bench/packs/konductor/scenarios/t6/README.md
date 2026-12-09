@@ -44,12 +44,12 @@ where `count` is the number of questions in that turn. The hidden tests read it 
 ## Free dry run
 
 ```sh
-TMPDIR=/tmp nice -n 19 node bench/scenarios/lib/dry-run.js --config bench/scenarios/t6/scenario.config.js [id ...]
+TMPDIR=/tmp nice -n 19 node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t6/scenario.config.js [id ...]
 ```
 
 The reference must score at least 95 and the stub (untouched fixture, no conversation) 20 or less, the same over 3
 repeats, on code parts only (hidden 0.5, checks 0.2); the lazy answer 40 or less and the alternative 80 or more
-(`answers/<id>/`, each with its own `ASKS.json`). `lib/stage.js --config bench/scenarios/t6/scenario.config.js
+(`answers/<id>/`, each with its own `ASKS.json`). `lib/stage.js --config bench/packs/konductor/scenarios/t6/scenario.config.js
 write-answers all` refreshes `answers.json`. Unit tests: `node --test bench/runner/test/scenarios-t6-tools.test.js`.
 
 ## Expert answer key

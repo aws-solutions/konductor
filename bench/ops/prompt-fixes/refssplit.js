@@ -26,7 +26,7 @@ const { treeHash } = require('./carddemo-git.js');
 const { forcedPrefix } = require('../../cap/forced.js');
 
 // REFS_SPLIT_MANIFEST (set by run-refs-split.sh, which a test points at a stub manifest) names another manifest file.
-const MANIFEST = process.env.REFS_SPLIT_MANIFEST || path.join(__dirname, '..', '..', 'suites', 'references-read-split.manifest.json');
+const MANIFEST = process.env.REFS_SPLIT_MANIFEST || path.join(__dirname, '..', '..', 'packs', 'konductor', 'suites', 'references-read-split.manifest.json');
 const loadManifest = (file = MANIFEST) => JSON.parse(fs.readFileSync(file, 'utf8'));
 // The order inside one rep: get, fs, the baseline (when the manifest has one), then the readable control; rep 2 follows. A cap stop
 // then leaves the arms even (Fable, 2026-12-02). The get arm goes first because it tests the route.

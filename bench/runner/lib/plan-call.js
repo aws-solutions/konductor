@@ -5,7 +5,7 @@
 // stream.jsonl and finds the lines the adaptive prompt asks for: `Plan: solo|team ...`, `Plan changed: ...`,
 // `Skills: ...` and `Review gate: ...`. A writer spawn is a spawn whose brief is not a review: orch.makerSpawns, the
 // same split orch-metrics.js makes (fixes count as writers). Scored against the pre-registered expectation in
-// bench/scenarios/konductor/prompt-fix/expect.json:
+// bench/packs/konductor/scenarios/konductor/prompt-fix/expect.json:
 //   planRight    the Plan word matches expect.plan (null for 'proceed', scored on finishing instead, or no expectation)
 //   actionRight  solo: no writer spawn; team: 2 or more (null as above)
 //   reviewGateOk a bare `not-needed` line (v4) or a `not needed` gate line carries `1 file, N lines, no branch, no merge` and the run's real change fits

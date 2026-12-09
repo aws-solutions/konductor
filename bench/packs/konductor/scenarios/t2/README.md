@@ -1,7 +1,7 @@
 # T2: review tasks
 
 Scenario batch T2 of the v3 pack: code and PR review, design review and security review, each with problems planted
-in a realistic pull request or design packet. Load the tasks with `--extra-tasks bench/scenarios/t2`.
+in a realistic pull request or design packet. Load the tasks with `--extra-tasks bench/packs/konductor/scenarios/t2`.
 
 ## Layout
 
@@ -38,7 +38,7 @@ each with its public source, for the judges only.
 ## Dry run
 
 ```
-TMPDIR=/tmp node bench/scenarios/lib/dry-run.js --config bench/scenarios/t2/scenario.config.js [id ...] [--record]
+TMPDIR=/tmp node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t2/scenario.config.js [id ...] [--record]
 ```
 
 It scores the reference, the stub, a lazy answer (one generic remark at each changed file or section), an
@@ -49,10 +49,10 @@ or less, alternative 90 or more, dump 55 or less, identical repeats. `--record` 
 
 ## Making a task
 
-`node bench/scenarios/lib/prompt.js --config bench/scenarios/t2/scenario.config.js <id>` prints the author prompt.
+`node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t2/scenario.config.js <id>` prints the author prompt.
 First-family authors (gpt-5.6-luna, deepseek-3.2) write the task in one call. Other authors use two calls: the first
 writes `fixture/`, `task-draft.json` and `PLANTED.md`; a second, separate call reads them and writes `key.json`, the
 reference and the expert key (`scenario.config.js` `render(id, lib, 'fixture' | 'key')`). `node build-task.js <id>
 <dir>` turns the work dir into the files above, merging `map.json`, `review.json` and `recheck.json` when present.
 
-Tests: `node --test bench/scenarios/t2/test/*.test.js`.
+Tests: `node --test bench/packs/konductor/scenarios/t2/test/*.test.js`.

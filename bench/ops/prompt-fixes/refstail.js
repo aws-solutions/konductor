@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const split = require('./refssplit.js');
 
-const MANIFEST = process.env.REFS_TAIL_MANIFEST || path.join(__dirname, '..', '..', 'suites', 'references-tail.manifest.json');
+const MANIFEST = process.env.REFS_TAIL_MANIFEST || path.join(__dirname, '..', '..', 'packs', 'konductor', 'suites', 'references-tail.manifest.json');
 /**
  * The re-test view of the manifest (Fable, 2026-12-03): only the tasks of `retest`, in their cells, under its cap and per-run estimate.
  * Arms, reps, the gate and the run limit stay those of the manifest.

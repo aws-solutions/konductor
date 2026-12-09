@@ -65,11 +65,11 @@ single-family-authored (DEBT D-122).
 
 ## Tools
 
-All through the shared tools with `--config bench/scenarios/t8/scenario.config.js` (`bench/scenarios/lib/README.md`):
+All through the shared tools with `--config bench/packs/konductor/scenarios/t8/scenario.config.js` (`bench/scenarios/lib/README.md`):
 
 - `lib/prompt.js <id>`: the author prompt.
 - `lib/stage.js audit|log-author|normalize|map|review|variants|assemble <id>`: after the author call (needs `T8_AUTH`). `audit` is the blindness audit of every stream of the task.
-- `lib/dry-run.js [id ...] [--record]`: the free dry run (reference, stub, lazy, alternative; gates 95, 20, 40, 80; three repeats; per-test timeouts; the task file loads). Run it as `TMPDIR=/tmp nice -n 19 node bench/scenarios/lib/dry-run.js --config bench/scenarios/t8/scenario.config.js`.
+- `lib/dry-run.js [id ...] [--record]`: the free dry run (reference, stub, lazy, alternative; gates 95, 20, 40, 80; three repeats; per-test timeouts; the task file loads). Run it as `TMPDIR=/tmp nice -n 19 node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t8/scenario.config.js`.
 - `lib/selfcheck.js` (this batch's): the author's own check (builds the hidden dir from the draft and runs the tests on reference and stub). Unit tests of the grader: `node --test bench/runner/test/scenarios-t8-block-key.test.js`.
 
 To regenerate a fixture's data files, copy `fixtures/<id>` to `<dir>/fixture` and `authoring/<id>/gen` to `<dir>/gen`,

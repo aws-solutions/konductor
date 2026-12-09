@@ -1,4 +1,4 @@
-# Hand edits of bench/e2e tasks
+# Hand edits of bench/packs/konductor/e2e tasks
 
 Edits made by anyone other than a task's author, for the recheck bundle (ops/workspace/standard-recheck/bundle.js reads
 the lines that name a task).

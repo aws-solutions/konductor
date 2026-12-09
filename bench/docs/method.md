@@ -287,7 +287,7 @@ within a task; 10,000 draws, seed 20261119). With L and U the interval ends: "be
 faults (over 5%).
 
 **The maintainers' A/B wrapper (`run-ctx-test.sh`).** Code: `bench/ops/prompt-fixes/ctxtest.js` (`stopWhy`,
-`driftWhy`, `futilityWhy`), with numbers from each test's plan file (`bench/suites/<name>.manifest.json`). The unit
+`driftWhy`, `futilityWhy`), with numbers from each test's plan file (`bench/packs/konductor/suites/<name>.manifest.json`). The unit
 is the share of hidden tests passed, and the rule uses a range and fixed points, not an interval:
 
 - Stop a losing cell after `stopAfter` runs (3 or 4) when its mean is more than `stopPoints` (10) under the

@@ -60,7 +60,7 @@ test('the helper prints the judges when there are three and stops with exit 3 an
 });
 
 test('the real pack.json gives the helper the three judges', () => {
-  const r = spawnSync(process.execPath, [HELPER, path.join(BENCH, 'suites', 'pack.json')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [HELPER, path.join(BENCH, 'packs', 'konductor', 'suites', 'pack.json')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(r.stdout.trim(), 'gpt-5.6-luna,amazon-ergo,grok-4.7');
 });

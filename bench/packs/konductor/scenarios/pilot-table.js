@@ -22,15 +22,15 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadRuns } = require('../report/load.js');
-const { checksScore, qualityOfRun, DEFAULT_WEIGHTS } = require('../report/scores.js');
-const { familyOf } = require('../judge/family.js');
-const { toolNameOf, mcpToolNameOf, mcpInputOf, parseStream, runErrorOf } = require('../runner/lib/stream.js');
-const { aggregateHidden } = require('../runner/lib/check-matcher.js');
-const { lockBlockers, fixReasons } = require('./ready.js');
-const { serviceCancelled } = require('../runner/lib/result.js');
+const { loadRuns } = require('../../../report/load.js');
+const { checksScore, qualityOfRun, DEFAULT_WEIGHTS } = require('../../../report/scores.js');
+const { familyOf } = require('../../../judge/family.js');
+const { toolNameOf, mcpToolNameOf, mcpInputOf, parseStream, runErrorOf } = require('../../../runner/lib/stream.js');
+const { aggregateHidden } = require('../../../runner/lib/check-matcher.js');
+const { lockBlockers, fixReasons } = require('../../../scenarios/ready.js');
+const { serviceCancelled } = require('../../../runner/lib/result.js');
 const { armGaps, renderGaps, armIdentities } = require('./pilot-gaps.js');
-const { loadState, markLoad, cutSummary, cutLine } = require('./load-cuts.js');
+const { loadState, markLoad, cutSummary, cutLine } = require('../../../scenarios/load-cuts.js');
 
 const PACK_DIR = __dirname;
 const EASY = 90;
@@ -163,7 +163,7 @@ function shingles(s) {
   for (let i = 0; i + SHINGLE <= w.length; i++) out.add(w.slice(i, i + SHINGLE).join(' '));
   return out;
 }
-const { readTextOrNull: readText } = require('../runner/lib/util.js');
+const { readTextOrNull: readText } = require('../../../runner/lib/util.js');
 
 // Text of `rel` on every branch of a fixture's own git repository (fixtures/<id>/dotgit), so a merge task whose branches
 // already hold the answer's lines (t11-merge-pricing-branches) is not flagged for merging them. Cached per fixture.
@@ -171,7 +171,7 @@ const branchTextCache = new Map();
 function branchTexts(fixDir, rel) {
   if (!fs.existsSync(path.join(fixDir, 'dotgit'))) return '';
   if (!branchTextCache.has(fixDir)) {
-    const { copyFixture } = require('../runner/lib/sandbox.js');
+    const { copyFixture } = require('../../../runner/lib/sandbox.js');
     const { execFileSync } = require('node:child_process');
     const os = require('node:os');
     const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'pt-git-'));

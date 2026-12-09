@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadState, markLoad, cutSummary, cutLine } = require('../../scenarios/load-cuts.js');
-const { pilotRows, renderTable } = require('../../scenarios/pilot-table.js');
+const { pilotRows, renderTable } = require('../../packs/konductor/scenarios/pilot-table.js');
 const { tmp, write, mkResult } = require('./helpers.js');
 
 const cutRun = { skillLoads: [{ name: 'Big-Skill', cut: true, whole: false }, { name: 'small', whole: true }] };

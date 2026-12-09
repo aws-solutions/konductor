@@ -19,9 +19,9 @@ const { loadCases, checkCases } = require('../lib/negatives.js');
 const { factPresent, plantedOf } = require('../../report/refs.js');
 const { mkScratch } = require('./scratch.js');
 
-const REFS = path.join(BENCH_DIR, 'refs');
+const REFS = path.join(BENCH_DIR, 'packs', 'konductor', 'refs');
 const REPO = path.resolve(BENCH_DIR, '..');
-const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', 'references-read.manifest.json'), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', 'references-read.manifest.json'), 'utf8'));
 const tasks = loadTasks(BENCH_DIR, { extraDirs: [REFS] });
 const suite = loadSuite('references-read', tasks, BENCH_DIR);
 
@@ -32,7 +32,7 @@ test('references-read is a registered suite with three replicates and one run at
   assert.equal(suite.taskIds.length, 3);
 });
 
-test('the suite resolves bench/refs without the flag, the flag is not counted twice, and the directory is hidden', () => {
+test('the suite resolves bench/packs/konductor/refs without the flag, the flag is not counted twice, and the directory is hidden', () => {
   const dirs = suiteExtraDirs('references-read', BENCH_DIR);
   assert.deepEqual(dirs, [REFS]);
   assert.deepEqual(mergeExtraDirs(dirs, [REFS]), [REFS]);

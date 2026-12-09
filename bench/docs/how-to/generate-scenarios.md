@@ -52,7 +52,7 @@ tool list. Both give drafts for a person to read. Neither runs your agent.
 7. Write the fixture, the checks and the rubric, then check the task files (free).
 
    ```bash
-   node bench/tasks/validate-tasks.js --extra-tasks <task-dir> --only-extra
+   node bench/packs/konductor/tasks/validate-tasks.js --extra-tasks <task-dir> --only-extra
    ```
 
 ## Path B: any agent, from its tool list

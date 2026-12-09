@@ -19,7 +19,7 @@ You need everything in [Compare two agent setups](benchmark-an-agent.md#before-y
 | --- | --- |
 | The base commit | the Konductor commit your change starts from, as a git ref in your clone (`<base-ref>`) |
 | The change | a commit or branch on top of the base (`<your-ref>`), or the changed file or skill folder |
-| Tasks | at least 5 tasks where the change should matter, by id. Task ids are the file names in `bench/tasks/` and `bench/scenarios/<batch>/`, and `bench/suites/pack.json` lists every scenario task |
+| Tasks | at least 5 tasks where the change should matter, by id. Task ids are the file names in `bench/packs/konductor/tasks/` and `bench/scenarios/<batch>/`, and `bench/packs/konductor/suites/pack.json` lists every scenario task |
 | A cap | an approved number of credits. Steps 5 and 7 are **paid** |
 
 Steps 1 to 4 and 8 are free: they call no model. Run every command from the repository root.
@@ -151,7 +151,7 @@ What it adds over the plain path, and the plain equivalent:
 
 | The wrapper | Plain bench.js |
 | --- | --- |
-| A plan file `bench/suites/<test>.manifest.json`: arms, cells (task, arm, runs), cap, per-run limit, stop rule | the flags of step 5 |
+| A plan file `bench/packs/konductor/suites/<test>.manifest.json`: arms, cells (task, arm, runs), cap, per-run limit, stop rule | the flags of step 5 |
 | Builds each arm from a base edit set plus a draft commit (`bench/ops/arm-build.sh`, then `cap variant --verify`) and freezes its tree hash | step 1, `cap variant --verify` |
 | The A/A cell is the frozen baseline arm, read against that arm's earlier runs | a repeat arm in the same run (step 3) |
 | One `bench.js run` per run, with `--run-credit-limit <limit> --run-credit-limit-mode hard`, the same seed and model | one `run` for all cells |

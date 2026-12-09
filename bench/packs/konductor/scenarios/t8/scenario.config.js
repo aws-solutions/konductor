@@ -4,16 +4,16 @@
 // T8's batch config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
 // Hidden dirs are laid over the workspace root as they are (hidden/<id>/block.test.js, block-kit/), so no canary:
 // each tests check names its one test file.
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t8/scenario.config.js [id ...]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t8/scenario.config.js <id>
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t8/scenario.config.js audit|log-author|normalize|map|review|variants|assemble <id>
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t8/scenario.config.js [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t8/scenario.config.js <id>
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t8/scenario.config.js audit|log-author|normalize|map|review|variants|assemble <id>
 // Brief kinds: doc (a document ending in a JSON block, graded by block-key.js), bugfix (hidden behaviour tests plus
 // regress.test.js), small (negative control: a few plain hidden tests), twin (same fixture as twinOf, a plain ask).
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildHidden } = require('./lib/selfcheck.js');
-const { listTree, overlayOf } = require('../lib/workspace.js');
+const { listTree, overlayOf } = require('../../../../scenarios/lib/workspace.js');
 
 const STACKS = {
   ops: 'An ops folder: logs, metric CSVs, a deploy history, YAML or JSON config, alert definitions, Markdown docs and a few small shell or Python scripts. No package file and no install step.',

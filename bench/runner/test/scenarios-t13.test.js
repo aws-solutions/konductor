@@ -10,12 +10,12 @@ const fs = require('node:fs');
 const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 
-const T13 = path.join(__dirname, '..', '..', 'scenarios', 't13');
+const T13 = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios', 't13');
 const { loadConfig } = require('../../scenarios/lib/config.js');
 const { render } = require('../../scenarios/lib/prompt.js');
 const { stageOf } = require('../../scenarios/lib/stage.js');
 const { ADDED_PHASES, ROLES } = require('../../scenarios/coverage.js');
-const { converse } = require('../../scenarios/t6/tools/fake-user.js');
+const { converse } = require('../../packs/konductor/scenarios/t6/tools/fake-user.js');
 
 const cfg = loadConfig(path.join(T13, 'scenario.config.js'));
 const briefIds = fs.readdirSync(path.join(T13, 'briefs')).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5)).sort();

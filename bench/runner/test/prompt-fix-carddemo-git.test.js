@@ -17,7 +17,7 @@ test('carddemo-git: hidden tests and goldens copied byte for byte, a fixed commi
     const a = build({ bench: BENCH, out: path.join(root, 'a') });
     const b = build({ bench: BENCH, out: path.join(root, 'b') });
     assert.equal(a.commit, b.commit, 'the commit id is the same on every build');
-    assert.equal(a.hashes.hidden, treeHash(path.join(BENCH, 'complex', 'hidden', ID)));
+    assert.equal(a.hashes.hidden, treeHash(path.join(BENCH, 'packs', 'konductor', 'complex', 'hidden', ID)));
     const dotgit = path.join(a.tasksDir, 'fixtures', ID, 'dotgit');
     const files = execFileSync('git', ['--git-dir', dotgit, 'ls-tree', '-r', '--name-only', 'HEAD'], { encoding: 'utf8' }).split('\n');
     assert.ok(files.includes('docs/REQUIREMENTS.md'));

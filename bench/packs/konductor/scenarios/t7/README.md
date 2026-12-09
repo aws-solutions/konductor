@@ -5,7 +5,7 @@ forecasts, risk registers, scope cuts, a program roll-up, a release go/no-go and
 developer planning task and one near-miss twin. Each task gives the agent a folder of invented inputs (ticket exports in
 CSV or JSON, a roadmap, capacity, holidays) with traps planted in the data: a buried dependency on the longest chain, a
 date conflict, an over-allocated person, work added after scope lock, and a decoy that looks risky and is not. Load
-the tasks with `--extra-tasks bench/scenarios/t7`.
+the tasks with `--extra-tasks bench/packs/konductor/scenarios/t7`.
 
 ## Layout
 
@@ -34,7 +34,7 @@ on tasks with trade-offs, an `expertKey` cover what code cannot check.
 
 ## Making a task
 
-All through the shared tools with `--config bench/scenarios/t7/scenario.config.js` (`bench/scenarios/lib/README.md`).
+All through the shared tools with `--config bench/packs/konductor/scenarios/t7/scenario.config.js` (`bench/scenarios/lib/README.md`).
 `T7_AUTH=DIR node bench/scenarios/lib/stage.js --config ... prompt|author|fix|map|review|assemble <id>`, where DIR holds
 `run.sh` (Kiro CLI in a scratch home with no steering, rules, MCP or skills) and `catalog.json` (unit names and
 descriptions only, from `../t1/catalog-descriptions.js`). `node bench/scenarios/lib/dry-run.js --config ... [id]` scores
@@ -49,4 +49,4 @@ with the key's decoys) or alternative (other order, ids, wording). The dry run s
 less) and `answers/<id>/alt/` (gate: 80 or more); `--record` writes the four scores into the task's `pilot.dryRun`.
 `node pad-answer.js <id>` writes `answers/<id>/pad/`, a padding probe that is reported, not gated.
 
-Tests: `node --test bench/scenarios/t7/test/*.test.js`.
+Tests: `node --test bench/packs/konductor/scenarios/t7/test/*.test.js`.

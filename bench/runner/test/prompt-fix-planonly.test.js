@@ -73,7 +73,7 @@ test('freeze and check: the task file, its content-lock entry and the rules are 
 });
 
 test('the task file exists, is locked in content-lock.json and the fixture has the file count the check expects', () => {
-  const lock = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'scenarios', 'content-lock.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios', 'content-lock.json'), 'utf8'));
   assert.ok(lock.tasks[po.TASK], 'content-lock.json lists the task');
   const task = JSON.parse(fs.readFileSync(po.TASK_FILE, 'utf8'));
   const fixture = path.join(path.dirname(po.TASK_FILE), 'fixtures', task.fixture);

@@ -12,7 +12,7 @@ const { layout } = require('../../runner/lib/paths.js');
 const BENCH = path.resolve(__dirname, '..', '..');
 const FIXTURE = 'skilleval-empty';
 const TIMEOUT_SEC = 300;
-// Every bench prompt ends with this sentence (bench/tasks/validate-tasks.js).
+// Every bench prompt ends with this sentence (bench/packs/konductor/tasks/validate-tasks.js).
 const NO_QUESTIONS = 'Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.';
 const ANSWER_IN_REPLY = 'Give your whole answer in your reply; do not create or change any files.';
 const JUDGES = ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'];
@@ -50,7 +50,7 @@ function checkTask(task) {
 }
 
 /**
- * Writes one task per scenario that has a rubric, the suite file bench/suites/skilleval-SKILL.json, the oracle manifest and the
+ * Writes one task per scenario that has a rubric, the suite file bench/packs/konductor/suites/skilleval-SKILL.json, the oracle manifest and the
  * expectations. Scenarios without a rubric are skipped and reported. A frozen skill must still match its freeze.
  */
 function emit({ skill, dir, benchDir = BENCH }) {

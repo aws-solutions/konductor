@@ -9,7 +9,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
 const { readiness, dryRunReasons, fixReasons, lockBlockers } = require('../../scenarios/ready.js');
-const { spotSample } = require('../../scenarios/spot-review.js');
+const { spotSample } = require('../../packs/konductor/scenarios/spot-review.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
 const dry = (o) => ({ scores: {}, decision: 'keep', date: '2026-11-19', dryRun: { reference: 100, stub: 0, lazy: 20, alt: 90, date: '2026-11-19', ...o } });

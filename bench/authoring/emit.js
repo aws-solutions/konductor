@@ -105,7 +105,7 @@ function cmdEmit(opts) {
   fs.writeFileSync(taskFile, `${JSON.stringify(task, null, 2)}\n`);
   console.log(`wrote ${taskFile}, fixtures/${task.id}/TODO.md and hidden/${task.id}/TODO.md`);
   const v = validateProblems(dir);
-  if (!v) { console.error('validate-tasks did not finish; run it yourself: node bench/tasks/validate-tasks.js --only-extra --extra-tasks DIR'); process.exitCode = 1; return; }
+  if (!v) { console.error('validate-tasks did not finish; run it yourself: node bench/packs/konductor/tasks/validate-tasks.js --only-extra --extra-tasks DIR'); process.exitCode = 1; return; }
   console.log(`validate-tasks: ${v.count} problem(s) left to fix before the task can run`);
   for (const l of v.lines) console.log(`  ${l.slice('error: '.length)}`);
 }

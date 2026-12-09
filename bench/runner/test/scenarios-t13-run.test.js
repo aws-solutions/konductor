@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The T13 run script (bench/scenarios/t13/run.sh) on a stub kiro-cli: the paid path writes the stream and a ledger line
+// The T13 run script (bench/packs/konductor/scenarios/t13/run.sh) on a stub kiro-cli: the paid path writes the stream and a ledger line
 // counted at max(15, real), the spend check refuses a call that would pass the cap, and a Claude model is refused.
 // No real model call: KIRO points at a shell stub, pinned by its own sha256 (KIRO_SHA, D-312).
 const { test } = require('node:test');
@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 
-const RUN = path.join(__dirname, '..', '..', 'scenarios', 't13', 'run.sh');
+const RUN = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios', 't13', 'run.sh');
 const REPO = path.join(__dirname, '..', '..', '..');
 
 function setup() {

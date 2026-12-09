@@ -15,7 +15,7 @@ const { loadSchema, validate } = require('../lib/schema.js');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 
-const VALIDATE = path.join(__dirname, '..', '..', 'tasks', 'validate-tasks.js');
+const VALIDATE = path.join(__dirname, '..', '..', 'packs', 'konductor', 'tasks', 'validate-tasks.js');
 const NO_QUESTIONS = 'Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.';
 // A small simple task the schema and validate-tasks accept; each test sets its own checks.
 const SCHEMA_TASK = Object.freeze({

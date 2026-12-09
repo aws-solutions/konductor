@@ -30,7 +30,7 @@ cat > "$T/manifest.json" <<EOF
              { "arm": "konductor-adaptive-v5q", "task": "t6-req-data-export", "runs": 2, "mean": 5, "aa": true },
              { "arm": "ctx-b", "task": "t2-dr-rate-limits", "runs": 2, "mean": 5 } ],
   "timeouts": { "t6-req-data-export": 1200 },
-  "scopeTests": { "t6-req-data-export": { "file": "bench/scenarios/t6/hidden/t6-req-data-export/hidden/grounded.test.js", "helpers": ["bench/scenarios/lib/hidden/doc-key.js"],
+  "scopeTests": { "t6-req-data-export": { "file": "bench/packs/konductor/scenarios/t6/hidden/t6-req-data-export/hidden/grounded.test.js", "helpers": ["bench/scenarios/lib/hidden/doc-key.js"],
     "tests": ["defines the customer record families in the archive", "keeps secrets and other tenants out of the archive"] } } }
 EOF
 cat > "$T/bench.js" <<'EOF'

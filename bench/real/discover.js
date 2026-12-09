@@ -19,7 +19,7 @@ const { exportTree, materialize } = require('./materialize.js');
 const { runRealTests } = require('../runner/lib/realtests.js');
 const { buildCheckEnv } = require('../runner/lib/env.js');
 
-const HIDDEN_DIR = path.join(lib.BENCH_DIR, 'tasks', 'hidden');
+const HIDDEN_DIR = require('../runner/lib/paths.js').layout(lib.BENCH_DIR).hiddenTasks;
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 

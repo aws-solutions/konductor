@@ -2,7 +2,7 @@
 'use strict';
 
 // Owner rule (2026-11-19): batches extend ONE shared scenario tool set (bench/scenarios/lib) and add no per-batch copy
-// of the dry-run scorer, stage, prompt renderer or hidden test helpers. bench/scenarios/legacy-copies.json froze the
+// of the dry-run scorer, stage, prompt renderer or hidden test helpers. bench/packs/konductor/scenarios/legacy-copies.json froze the
 // copies that existed then, each with its DEBT row; batch S moved every batch onto the lib, so that list is empty and
 // may only stay so. A hidden dir names the shared helpers it needs in .bench-lib.json instead of committing them.
 
@@ -11,7 +11,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.join(__dirname, '..', '..', 'scenarios');
+const BENCH = path.join(__dirname, '..', '..');
+const ROOT = path.join(BENCH, 'packs', 'konductor', 'scenarios');
 const doc = JSON.parse(fs.readFileSync(path.join(ROOT, 'legacy-copies.json'), 'utf8'));
 
 function walk(dir, rel = '') {
@@ -35,14 +36,14 @@ test('no new per-batch copy of a scenario tool or test helper outside bench/scen
 });
 
 test('no file under a batch folder is a byte copy of a shared hidden helper; .bench-lib.json names it instead', () => {
-  const libHidden = path.join(ROOT, 'lib', 'hidden');
+  const libHidden = path.join(BENCH, 'scenarios', 'lib', 'hidden');
   const helpers = new Map(fs.readdirSync(libHidden).map((n) => [fs.readFileSync(path.join(libHidden, n)).toString('base64'), n]));
   const copies = walk(ROOT).filter((r) => !r.startsWith('lib/')).filter((r) => helpers.has(fs.readFileSync(path.join(ROOT, r)).toString('base64')));
   assert.deepEqual(copies, [], `fold them with: node bench/scenarios/lib/stage.js --config <batch config> fold-helpers all`);
 });
 
 test('every legacy copy still exists and names a DEBT row that is in bench/DEBT.md', () => {
-  const debt = fs.readFileSync(path.join(ROOT, '..', 'DEBT.md'), 'utf8');
+  const debt = fs.readFileSync(path.join(BENCH, 'DEBT.md'), 'utf8');
   for (const l of doc.legacy) {
     assert.ok(fs.existsSync(path.join(ROOT, l.path)), `${l.path} is gone: remove it from legacy-copies.json (the list may only shrink)`);
     assert.match(debt, new RegExp(`^\\| ${l.debt} \\|`, 'm'), `${l.path}: ${l.debt} is not a DEBT row`);

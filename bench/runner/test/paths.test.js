@@ -116,17 +116,17 @@ test('applyPackFlag: --pack DIR points layout() at that pack and is removed from
   } finally { usePackRoot(null); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('CORPUS_DIRS names the folders step 5 moves into the pack, and none of the harness folders', () => {
+test('CORPUS_DIRS names the folders of the konductor pack, and none of the harness folders', () => {
   for (const d of ['tasks', 'fixtures', 'suites', 'scenarios', 'complex', 'e2e', 'spec-probes']) assert.ok(CORPUS_DIRS.includes(d), d);
   for (const d of ['runner', 'report', 'cap', 'real', 'physical']) assert.ok(!CORPUS_DIRS.includes(d), d);
 });
 
-// The .js files of the harness (relative to the bench dir): no test folders, no ops, no corpus task folders, no paths.js itself.
-const SKIP_DIRS = new Set(['test', 'node_modules', 'ops', 'skill-evals', 'baselines', 'tasks', 'fixtures', 'complex', 'e2e', 'probes', 'rootcause', 'sdlc', 'variants', 'canary-layers', 'spec-probes', 'refs', 'refs-tail', 'refs-split', 'probe', 'plan-only']);
+// The .js files of the harness (relative to the bench dir): no test folders, no ops, no packs, no paths.js itself.
+const SKIP_DIRS = new Set(['test', 'node_modules', 'ops', 'skill-evals', 'baselines', 'packs']);
 function harnessJsFiles(dir, rel = '') {
   return fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) => {
     const r = rel ? `${rel}/${e.name}` : e.name;
-    if (e.isDirectory()) return SKIP_DIRS.has(e.name) || (rel === 'scenarios' && /^t\d+$/.test(e.name)) ? [] : harnessJsFiles(dir, r);
+    if (e.isDirectory()) return SKIP_DIRS.has(e.name) ? [] : harnessJsFiles(dir, r);
     return e.name.endsWith('.js') && r !== 'runner/lib/paths.js' ? [r] : [];
   });
 }
@@ -138,10 +138,7 @@ test('no harness code joins a corpus folder onto the bench directory by hand', (
   const re = new RegExp(`(?:path\\.(?:join|resolve)\\(\\s*(?:benchDir|BENCH_DIR|BENCH|bench|BENCH_ROOT|root|__dirname\\s*,\\s*'\\.\\.'(?:\\s*,\\s*'\\.\\.')?)\\s*,\\s*['"](?:${names})['"/]|\\.\\./(?:${names})/)`);
   const files = harnessJsFiles(BENCH_DIR);
   // cap/controls.js writes a scratch --extra-tasks folder of its own under an output root; it is not the pack.
-  // The standard helper reads another checkout R that may predate paths.js, so it keeps a legacy fallback (step 7 drops it).
-  // real/*.js sit in the hashed real/ folder: an edit there moves every run's contentHash (golden check), so they keep their
-  // hand-built paths until the real/ split (Fable row 4, step 7 with a contentHashSchema bump).
-  const ALLOWED = new Set(['cap/controls.js', 'scenarios/konductor/standard/helper.js', 'real/discover.js', 'real/validate-real.js', 'real/prove-mask.js']);
+  const ALLOWED = new Set(['cap/controls.js']);
   const hits = files.filter((f) => !ALLOWED.has(f)).flatMap((f) => fs.readFileSync(path.join(BENCH_DIR, f), 'utf8').split('\n').map((line, i) => [`${f}:${i + 1}`, line]).filter(([, line]) => re.test(line) && !/^\s*(\/\/|\*)/.test(line) && !/require\(/.test(line)));
   assert.deepEqual(hits.map(([where, line]) => `${where} ${line.trim().slice(0, 120)}`), []);
 });

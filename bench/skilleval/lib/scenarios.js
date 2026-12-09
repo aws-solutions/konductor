@@ -11,7 +11,7 @@ const DUPLICATE_SIMILARITY = 0.6;
 const MIN_PROMPT_CHARS = 30;
 const MAX_PROMPT_CHARS = 1500;
 const RULES_PER_CALL = 5;
-// Prompts must not name konductor procedures (same rule as bench/tasks/validate-tasks.js).
+// Prompts must not name konductor procedures (same rule as bench/packs/konductor/tasks/validate-tasks.js).
 const PROMPT_BANNED = /\bk-[a-z-]+\b|\bSOP\b|konductor|kiro-spec-workflow/i;
 
 /** How many scenarios of each type for a cap: half rule scenarios, 30 percent skill-blind, the rest near-miss (20 gives 10, 6, 4). */

@@ -50,9 +50,9 @@ function armsOpt(rest, fallback) {
 
 function devTasks() {
   const { loadTasks } = need('bench/runner/lib/tasks.js');
-  const { selectLevel } = need('bench/scenarios/konductor/levels.js');
   const bench = path.join(R, 'bench');
   const l = packLayout(bench);
+  const { selectLevel } = require(path.join(l.scenarios, 'konductor', 'levels.js'));
   const suite = JSON.parse(fs.readFileSync(l.suiteFile('pack'), 'utf8'));
   const all = loadTasks(bench, { extraDirs: suite.extraTasks.map((d) => path.join(l.packRoot, d)) });
   const tasks = suite.tasks.map((id) => all.get(id)).filter(Boolean);
@@ -113,7 +113,7 @@ function plan(costFile) {
 // Rows per run directory, merged so a later directory's row replaces an earlier one for the same arm, task and rep;
 // budget-skipped cells never ran and are left out (DEBT D-160).
 function rows(dirs) {
-  const { pilotRows } = need('bench/scenarios/pilot-table.js');
+  const { pilotRows } = need('bench/packs/konductor/scenarios/pilot-table.js');
   const m = new Map();
   for (const d of dirs) {
     if (!fs.existsSync(path.join(d, 'run-config.json'))) continue;
@@ -185,7 +185,7 @@ function ccPlan(planFile) {
 }
 
 function ccTasks(planFile, n) {
-  const { liteSelection } = need('bench/scenarios/konductor/levels.js');
+  const { liteSelection } = require(path.join(packLayout(path.join(R, 'bench')).scenarios, 'konductor', 'levels.js'));
   const { hashOf } = need('bench/scenarios/split.js');
   const p = JSON.parse(fs.readFileSync(planFile, 'utf8'));
   const runs = new Set(p.run.map((t) => t.id));

@@ -51,7 +51,7 @@ const queriesOf = (set) => set.requests.map((r) => ({ id: r.id, text: r.prompt, 
  * @param {string} o.name the skill
  * @param {object} o.set its checked selection.json
  * @param {string} o.dir the tasks folder to write
- * @param {string} [o.fixture] the bench/fixtures folder the tasks run on, when a request set names other files (trigger-iac)
+ * @param {string} [o.fixture] the bench/packs/konductor/fixtures folder the tasks run on, when a request set names other files (trigger-iac)
  */
 function writeTasks({ name, set, dir, fixture = SELECTION_FIXTURE }) {
   return materializeTasks({ cap: { id: `skill:${name}`, kind: 'skill', name }, queries: queriesOf(set), dir, fixture });

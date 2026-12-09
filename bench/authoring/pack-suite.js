@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The `pack` suite file (bench/suites/pack.json), generated from the scenario pack's task files: every batch directory
+// The `pack` suite file (bench/packs/konductor/suites/pack.json), generated from the scenario pack's task files: every batch directory
 // that holds tasks as an extra task directory, every task id, and each task's run levels (lite, standard, full) with the
 // three list hashes, from the one selection rule in konductor/levels.js (B-009). `run --suite pack --level ...` picks
 // with that same rule, so the levels here are a generated record, never typed by hand. Free: reads task files only.
-//   node bench/scenarios/pack-suite.js           write bench/suites/pack.json
+//   node bench/scenarios/pack-suite.js           write bench/packs/konductor/suites/pack.json
 //   node bench/scenarios/pack-suite.js --check   change nothing; exit 1 when the file differs from the task files
 
 const fs = require('node:fs');
@@ -20,7 +20,7 @@ const CALIBRATION = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'judge', 'ca
 /** { listHashes: { level: hash }, levels: { id: [levels] } } for the task objects `tasks`, from levels.js. */
 function levelTags(tasks) {
   // The levels belong to the konductor pack (scenarios/konductor), so they load when a suite is generated.
-  const { selectLevel, LEVELS } = require('../scenarios/konductor/levels.js');
+  const { selectLevel, LEVELS } = require(path.join(layout().scenarios, 'konductor', 'levels.js'));
   const levels = Object.fromEntries(tasks.map((t) => t.id).sort().map((id) => [id, []]));
   const listHashes = {};
   for (const level of LEVELS) {
@@ -59,12 +59,12 @@ function main(argv) {
   const want = render(packSuite());
   const have = fs.existsSync(SUITE_FILE) ? fs.readFileSync(SUITE_FILE, 'utf8') : null;
   if (argv.includes('--check')) {
-    if (have === want) { console.log('ok: bench/suites/pack.json matches the pack'); return 0; }
-    console.log('bench/suites/pack.json differs from the pack; run `node bench/scenarios/pack-suite.js`');
+    if (have === want) { console.log('ok: bench/packs/konductor/suites/pack.json matches the pack'); return 0; }
+    console.log('bench/packs/konductor/suites/pack.json differs from the pack; run `node bench/scenarios/pack-suite.js`');
     return 1;
   }
   fs.writeFileSync(SUITE_FILE, want);
-  console.log(`wrote bench/suites/pack.json: ${packSuite().tasks.length} task(s)`);
+  console.log(`wrote bench/packs/konductor/suites/pack.json: ${packSuite().tasks.length} task(s)`);
   return 0;
 }
 

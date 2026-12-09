@@ -2,8 +2,8 @@
 'use strict';
 
 // T2's batch config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t2/scenario.config.js [id ...] [--record]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t2/scenario.config.js <id>
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t2/scenario.config.js [id ...] [--record]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t2/scenario.config.js <id>
 // Answers scored by the dry run, all made here from the fixture and the reference with no model call:
 //   lazy  a shallow fake review: one generic remark at each changed file (its first added line) or each top-level
 //         section of a design document (its first subsection); it names real places but finds nothing;
@@ -14,7 +14,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { partDir } = require('../lib/config.js');
+const { partDir } = require('../../../../scenarios/lib/config.js');
 
 const DIR = __dirname;
 const FENCE = '```';

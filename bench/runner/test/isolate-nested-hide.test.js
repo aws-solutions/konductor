@@ -30,8 +30,8 @@ const noParent = SCRATCH_PARENT ? false : `no temp directory outside the bench's
 function checkout() {
   const root = fs.realpathSync(mkScratch('nest-', SCRATCH_PARENT));
   write(path.join(root, 'repo/AGENTS.md'), 'x');
-  write(path.join(root, 'repo/bench/fixtures/f/key.md'), 'x');
-  write(path.join(root, 'repo/bench/tasks/hidden/t1/a.js'), 'x');
+  write(path.join(root, 'repo/bench/packs/konductor/fixtures/f/key.md'), 'x');
+  write(path.join(root, 'repo/bench/packs/konductor/tasks/hidden/t1/a.js'), 'x');
   write(path.join(root, 'repo2/keep.txt'), 'x');
   return { root, repo: path.join(root, 'repo'), sibling: path.join(root, 'repo2') };
 }
@@ -49,7 +49,7 @@ const mountLines = (script) => script.split('\n').filter((l) => /^mount (-t tmpf
 test('the namespace script mounts once over a hidden tree and not over masks inside it', { skip: noParent }, () => {
   const c = checkout();
   const scratch = makeScratchRoot();
-  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [c.repo], mask: [path.join(c.repo, 'bench/fixtures'), path.join(c.repo, 'bench/tasks/hidden')] });
+  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [c.repo], mask: [path.join(c.repo, 'bench/packs/konductor/fixtures'), path.join(c.repo, 'bench/packs/konductor/tasks/hidden')] });
   const lines = mountLines(iso.script).filter((l) => l.includes(c.root));
   assert.equal(lines.length, 1, lines.join('\n'));
   assert.ok(lines[0].includes(c.repo));
@@ -73,7 +73,7 @@ test('a mask listed before its hidden parent is also pruned', { skip: noParent }
 test('the sandbox-exec profile denies the hidden tree once and not the paths inside it', { skip: noParent }, () => {
   const c = checkout();
   const scratch = makeScratchRoot();
-  const iso = makeIsolation({ mode: 'sandbox-exec', scratchRoot: scratch, hide: [c.repo], mask: [path.join(c.repo, 'bench/fixtures')] });
+  const iso = makeIsolation({ mode: 'sandbox-exec', scratchRoot: scratch, hide: [c.repo], mask: [path.join(c.repo, 'bench/packs/konductor/fixtures')] });
   assert.ok(iso.profile.includes(`(subpath "${c.repo}")`));
   assert.ok(!iso.profile.includes(path.join(c.repo, 'bench')));
 });
@@ -81,7 +81,7 @@ test('the sandbox-exec profile denies the hidden tree once and not the paths ins
 test('an agent in the namespace sees an empty hidden checkout and still reads a sibling tree', { skip: noParent || skip }, () => {
   const c = checkout();
   const scratch = makeScratchRoot();
-  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [c.repo], mask: [path.join(c.repo, 'bench/fixtures'), path.join(c.repo, 'bench/tasks/hidden')], keyRoots: [path.join(c.repo, 'bench')] });
+  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [c.repo], mask: [path.join(c.repo, 'bench/packs/konductor/fixtures'), path.join(c.repo, 'bench/packs/konductor/tasks/hidden')], keyRoots: [path.join(c.repo, 'bench')] });
   const w = iso.wrap('sh', ['-c', `[ -z "$(ls -A ${c.repo})" ] || exit 60; [ -f ${c.sibling}/keep.txt ] || exit 61`]);
   const r = spawnSync(w.file, w.args, { encoding: 'utf8', timeout: 20000 });
   assert.equal(r.status, 0, `exit ${r.status}: ${r.stderr}`);
@@ -91,7 +91,7 @@ test('a hide named through a symlinked parent and a mask at its real path give o
   const c = checkout();
   const via = linkTo(c);
   const scratch = makeScratchRoot();
-  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [path.join(via, 'repo')], mask: [path.join(c.repo, 'bench/fixtures'), path.join(c.repo, 'bench/tasks/hidden')] });
+  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [path.join(via, 'repo')], mask: [path.join(c.repo, 'bench/packs/konductor/fixtures'), path.join(c.repo, 'bench/packs/konductor/tasks/hidden')] });
   const lines = mountLines(iso.script).filter((l) => l.includes(c.root) || l.includes(via));
   assert.equal(lines.length, 1, lines.join('\n'));
   assert.ok(lines[0].includes(c.repo) && !lines[0].includes(via), lines[0]);
@@ -101,7 +101,7 @@ test('a mask named through a symlinked parent inside a hide at the real path is 
   const c = checkout();
   const via = linkTo(c);
   const scratch = makeScratchRoot();
-  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [c.repo], mask: [path.join(via, 'repo/bench/fixtures')] });
+  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [c.repo], mask: [path.join(via, 'repo/bench/packs/konductor/fixtures')] });
   assert.equal(mountLines(iso.script).filter((l) => l.includes(c.root) || l.includes(via)).length, 1);
 });
 
@@ -116,7 +116,7 @@ test('an agent in the namespace sees an empty checkout hidden through a symlinke
   const c = checkout();
   const via = linkTo(c);
   const scratch = makeScratchRoot();
-  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [path.join(via, 'repo')], mask: [path.join(c.repo, 'bench/fixtures'), path.join(c.repo, 'bench/tasks/hidden')], keyRoots: [path.join(c.repo, 'bench')] });
+  const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, hide: [path.join(via, 'repo')], mask: [path.join(c.repo, 'bench/packs/konductor/fixtures'), path.join(c.repo, 'bench/packs/konductor/tasks/hidden')], keyRoots: [path.join(c.repo, 'bench')] });
   const w = iso.wrap('sh', ['-c', `[ -z "$(ls -A ${c.repo})" ] || exit 60; [ -f ${c.sibling}/keep.txt ] || exit 61`]);
   const r = spawnSync(w.file, w.args, { encoding: 'utf8', timeout: 20000 });
   assert.equal(r.status, 0, `exit ${r.status}: ${r.stderr}`);

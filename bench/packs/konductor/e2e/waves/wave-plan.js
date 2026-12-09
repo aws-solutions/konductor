@@ -3,12 +3,12 @@
 'use strict';
 
 // The free plan of one paid wave of the e2e test (waves.json), for ops/workspace/run-e2e.sh. No model call.
-//   node bench/e2e/waves/wave-plan.js check WAVE      exit 0 when the wave is runnable as planned, else one reason a line
-//   node bench/e2e/waves/wave-plan.js describe WAVE   the forecast: runs, expected and high credits, cap, and the start rule at the high case
-//   node bench/e2e/waves/wave-plan.js cells WAVE      "arm rep" per line, in run order
-//   node bench/e2e/waves/wave-plan.js limit ARM       the arm's hard credit limit a run
-//   node bench/e2e/waves/wave-plan.js cap WAVE        the wave's cap in credits
-//   node bench/e2e/waves/wave-plan.js folder WAVE     the wave's run folder
+//   node bench/packs/konductor/e2e/waves/wave-plan.js check WAVE      exit 0 when the wave is runnable as planned, else one reason a line
+//   node bench/packs/konductor/e2e/waves/wave-plan.js describe WAVE   the forecast: runs, expected and high credits, cap, and the start rule at the high case
+//   node bench/packs/konductor/e2e/waves/wave-plan.js cells WAVE      "arm rep" per line, in run order
+//   node bench/packs/konductor/e2e/waves/wave-plan.js limit ARM       the arm's hard credit limit a run
+//   node bench/packs/konductor/e2e/waves/wave-plan.js cap WAVE        the wave's cap in credits
+//   node bench/packs/konductor/e2e/waves/wave-plan.js folder WAVE     the wave's run folder
 // The start rule is run-e2e.sh's: a run starts only while the credits left under the cap are at least its hard limit,
 // or the largest charge a run of the same arm has had, when larger (engine v3 can charge a run past its limit, D-347). `check` replays the wave at every run's high case and refuses a plan
 // whose last runs could not start, so the approved cap really buys every planned run.

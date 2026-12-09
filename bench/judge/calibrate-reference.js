@@ -43,7 +43,7 @@ function overlayChanges(fixtureDir, overlayDir, underDir = null) {
 /**
  * The trees of one task to rate, each with a name that stays in key.json: the reference solution, each partial
  * solution, and the keyword stub laid over the reference as the validator lays it. `roots` are the directories that
- * hold solutions/, partials/ and stubs/ (bench/tasks, then each extra tasks directory); the first holding the task's
+ * hold solutions/, partials/ and stubs/ (bench/packs/konductor/tasks, then each extra tasks directory); the first holding the task's
  * reference is used.
  */
 function treesOf(roots, taskId) {
@@ -74,7 +74,7 @@ function itemMarkdown(it) {
 
 /**
  * Writes sheet.json (blinded, labels empty), sheet.md (a readable copy) and key.json (item to task and tree) to `outDir`.
- * `benchDir` is the bench directory; `extraDirs` the extra tasks directories (bench/sdlc); `taskIds` the tasks whose trees are rated; `criteriaIds` the pack criteria a person
+ * `benchDir` is the bench directory; `extraDirs` the extra tasks directories (bench/packs/konductor/sdlc); `taskIds` the tasks whose trees are rated; `criteriaIds` the pack criteria a person
  * rates (a criterion that does not apply to a tree is listed as n/a with the gate's reason); `seed` orders the items.
  * Returns the directory, the sheet path and the item count.
  */

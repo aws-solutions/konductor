@@ -10,8 +10,8 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { loadConfig } = require('../../lib/config.js');
-const { dryRun } = require('../../lib/dry-run.js');
+const { loadConfig } = require('../../../../../scenarios/lib/config.js');
+const { dryRun } = require('../../../../../scenarios/lib/dry-run.js');
 const { GIT_ENV, modesOf } = require('./modes.js');
 const { buildHidden } = require('./hidden.js');
 

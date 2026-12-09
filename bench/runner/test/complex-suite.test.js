@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The complex suite takes its tasks from bench/complex, a suite-declared extra directory. No model call.
+// The complex suite takes its tasks from bench/packs/konductor/complex, a suite-declared extra directory. No model call.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadTasks, loadSuite, suiteExtraDirs, SUITE_NAMES, BENCH_DIR } = require('../lib/tasks.js');
 
-const COMPLEX = path.join(BENCH_DIR, 'complex');
+const COMPLEX = path.join(BENCH_DIR, 'packs', 'konductor', 'complex');
 const files = fs.readdirSync(COMPLEX).filter((f) => f.endsWith('.json')).sort();
 
 test('complex is a registered suite with three arms, one replicate and one run at a time', () => {

@@ -8,12 +8,12 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { readBlock, gradeAssertion, getPath } = require('../../lib/hidden/plan-grade.cjs');
+const { readBlock, gradeAssertion, getPath } = require('../../../../../scenarios/lib/hidden/plan-grade.cjs');
 const CFG = require('../scenario.config.js');
-const { loadConfig, partDir } = require('../../lib/config.js');
-const { render } = require('../../lib/prompt.js');
-const { shallow, vary, follow, DEFAULTS } = require('../../lib/answers.js');
-const { sharedHelpers } = require('../../../runner/lib/hidden-lib.js');
+const { loadConfig, partDir } = require('../../../../../scenarios/lib/config.js');
+const { render } = require('../../../../../scenarios/lib/prompt.js');
+const { shallow, vary, follow, DEFAULTS } = require('../../../../../scenarios/lib/answers.js');
+const { sharedHelpers } = require('../../../../../runner/lib/hidden-lib.js');
 
 const { taskOf, TEST_CMD, GRADER_FILES, decoysOf } = CFG;
 

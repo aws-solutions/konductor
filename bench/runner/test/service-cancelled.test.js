@@ -11,7 +11,7 @@ const path = require('node:path');
 const { tmp, write, mkResult } = require('./helpers.js');
 const { buildResult, serviceCancelled } = require('../lib/result.js');
 const { outcomeOf } = require('../../report/aggregate.js');
-const { pilotRows } = require('../../scenarios/pilot-table.js');
+const { pilotRows } = require('../../packs/konductor/scenarios/pilot-table.js');
 
 const base = (agg, exec = {}) => ({
   arm: { id: 'vanilla', label: 'vanilla', ref: null, commitSha: null, harness: 'kiro-cli', runtime: 'kiro-cli', vanilla: true },

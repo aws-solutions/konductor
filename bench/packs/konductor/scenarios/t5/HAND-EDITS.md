@@ -207,7 +207,7 @@ not run). Non-Claude recheck: pending (`handEdited.version` 4).
 
 ## t5-qa-checkout-strategy-v5 and t5-qa-sync-strategy-v4 (2026-11-24, mate key-rewrite worker, claude; key validity audit)
 
-New versioned tasks and keys (`hidden/<id>-vN/findings-kit/key.json`, written by `bench/scenarios/rewrite-keyword-keys.js`,
+New versioned tasks and keys (`hidden/<id>-vN/findings-kit/key.json`, written by `bench/packs/konductor/scenarios/rewrite-keyword-keys.js`,
 which also checks them); the base tasks and keys are unchanged. The key validity audit of the LITE runs
 (`reports/task-key-fixes-2026-11-24.md` in the mate workspace) found that each risk's "named with a fitting test" check
 is a keyword gate: a plan that names the file and the right test loses the item when its wording is not on the list.
@@ -227,7 +227,7 @@ Non-Claude recheck: pending (`handEdited.version`).
 
 ## STANDARD key audit, 2026-11-24: versioned keys with no task file (mate, Claude)
 
-Key-only fixes from the STANDARD key audit (the LITE audit method; report `reports/standard-key-audit-2026-11-24.md` in the mate workspace), written by `bench/scenarios/rewrite-standard-keys.js` (`--check` verifies them). Each sits in `hidden/<id>-vN/` beside its base and has no task file: the prompt and fixture are the base task's, so the base task's runs are re-scored with it, and no new id enters the SR-32 split (a `-vN` id hashes on its own, and most of these would land HELD-OUT on a DEV fixture). The base task, its key and its lock entry are untouched. Free dry run: `node bench/scenarios/lib/dry-run.js --config bench/scenarios/<batch>/scenario.config.js <id> --hidden <id>-vN`; every gate passes and the mechanical baselines (stub, lazy, dump) score as under the base key. Non-Claude recheck of the new keys: not run (paid, owner).
+Key-only fixes from the STANDARD key audit (the LITE audit method; report `reports/standard-key-audit-2026-11-24.md` in the mate workspace), written by `bench/packs/konductor/scenarios/rewrite-standard-keys.js` (`--check` verifies them). Each sits in `hidden/<id>-vN/` beside its base and has no task file: the prompt and fixture are the base task's, so the base task's runs are re-scored with it, and no new id enters the SR-32 split (a `-vN` id hashes on its own, and most of these would land HELD-OUT on a DEV fixture). The base task, its key and its lock entry are untouched. Free dry run: `node bench/scenarios/lib/dry-run.js --config bench/scenarios/<batch>/scenario.config.js <id> --hidden <id>-vN`; every gate passes and the mechanical baselines (stub, lazy, dump) score as under the base key. Non-Claude recheck of the new keys: not run (paid, owner).
 
 - `t5-qa-suite-audit-v5` (findings-kit key): `"lengthAllowance": null` and each risk's fix words widened (61 alternatives); locations, severities and fixMin 2 kept.
 

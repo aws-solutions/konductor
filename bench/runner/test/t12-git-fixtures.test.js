@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const FIX = path.join(__dirname, '..', '..', 'scenarios', 't12', 'fixtures');
+const FIX = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios', 't12', 'fixtures');
 
 test('no T12 git fixture commits its answer key', () => {
   let checked = 0;

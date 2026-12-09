@@ -85,7 +85,7 @@ ergo_main() {
   # Only runs luna judged (a judge folder): a study that stopped at its cap leaves unpaired runs unjudged, and seeding luna's replies for one would miss the cache.
   study_runs() { local rel; while read -r rel; do [ -d "$STUDY/$rel/judge" ] && echo "$rel"; done < <(find "$STUDY" -name 'r*.done' 2> /dev/null | sed "s#^$STUDY/##; s#\\.done\$##" | sort); return 0; }
   # extra_tasks: the task folders of the pack, as the study's own judge step passes them.
-  extra_tasks() { node -p "require('$R/bench/suites/pack.json').extraTasks.map((d) => '$R/bench/' + d).join(',')"; }
+  extra_tasks() { node -p "require('$R/bench/packs/konductor/suites/pack.json').extraTasks.map((d) => '$R/bench/packs/konductor/' + d).join(',')"; }
   # ergo_spent: credits counted in SPEND: per run its settle line, else its open reserve.
   ergo_spent() {
     [ -s "$SPEND" ] || { echo 0; return; }
@@ -189,7 +189,7 @@ ARM_SPEC=${ARM_SPEC:-}
 ARM=
 RP=$R/bench/ops/prompt-fixes/rerun-plan.js
 LITE_HELPER=$R/bench/ops/workspace/lite-helper.js
-STD_HELPER=$R/bench/scenarios/konductor/standard/helper.js
+STD_HELPER=$R/bench/packs/konductor/scenarios/konductor/standard/helper.js
 STAGE_JS=${STAGE_JS:-$STD_HELPER}
 COST=${COST:-${KONDUCTOR_WS:-}/reports/lock-table-and-lite-proposal-2026-11-21-data/lite.json}
 HEAVY_LOCK=${HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
@@ -201,7 +201,7 @@ QW_RR=${QW_RR:-/var/tmp/konductor-refs-split}
 QW_RT=${QW_RT:-/var/tmp/konductor-refs-tail}
 DBROOT=${DBROOT:-/var/tmp/konductor-debt}
 CHAIN_BATCHES='P1 P2 P3 P4 CC OC CA'
-TEST_DIRS=${TEST_DIRS:-$(node -e 'const fs = require("fs"), d = process.argv[1]; for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".manifest.json")).sort()) { const m = JSON.parse(fs.readFileSync(d + "/" + f, "utf8")); if (m.folder) console.log(m.folder); }' "$R/bench/suites" 2> /dev/null)}
+TEST_DIRS=${TEST_DIRS:-$(node -e 'const fs = require("fs"), d = process.argv[1]; for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".manifest.json")).sort()) { const m = JSON.parse(fs.readFileSync(d + "/" + f, "utf8")); if (m.folder) console.log(m.folder); }' "$R/bench/packs/konductor/suites" 2> /dev/null)}
 POLL_S=${POLL_S:-300}; QWAIT_MAX=${QWAIT_MAX:-0}
 # The runner's retry of a transient kiro-cli service error (list-models, whoami), 3 tries.
 RETRY_FIX=cb216048b

@@ -11,11 +11,11 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
 const { evalCheck, ANSWER_KEY } = require('../lib/check-matcher.js');
-const controls = require('../../tasks/controls.js');
+const controls = require('../../packs/konductor/tasks/controls.js');
 const { loadTasks, BENCH_DIR } = require('../lib/tasks.js');
 const { mkScratch } = require('./scratch.js');
 
-const VALIDATE = path.join(__dirname, '..', '..', 'tasks', 'validate-tasks.js');
+const VALIDATE = path.join(__dirname, '..', '..', 'packs', 'konductor', 'tasks', 'validate-tasks.js');
 const NO_QUESTIONS = 'Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.';
 const RUBRIC = [1, 2, 3].map((n) => ({ id: `c${n}`, criterion: `Does thing ${n}.`, weight: 1 }));
 
@@ -51,7 +51,7 @@ test('--only-extra skips v3 scenario tasks and their fixtures and names them, in
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-// D-391: the reference-study tasks (bench/refs-split, bench/refs-tail) were written for their studies, under rules the
+// D-391: the reference-study tasks (bench/packs/konductor/refs-split, bench/packs/konductor/refs-tail) were written for their studies, under rules the
 // task validator no longer holds (a rubric of 2, no keyword stub); their own suite tests check them.
 test('--only-extra skips the tasks of a dir with a .study-tasks file, with a count and the file\'s pointer (D-391)', () => {
   const root = tmp();
@@ -69,7 +69,7 @@ test('--only-extra skips the tasks of a dir with a .study-tasks file, with a cou
 
 test('refs-split and refs-tail carry a .study-tasks file that names suite tests which exist (D-391)', () => {
   for (const d of ['refs-split', 'refs-tail']) {
-    const f = path.join(BENCH_DIR, d, '.study-tasks');
+    const f = path.join(BENCH_DIR, 'packs', 'konductor', d, '.study-tasks');
     assert.ok(fs.existsSync(f), `${d} has no .study-tasks`);
     const named = fs.readFileSync(f, 'utf8').match(/runner\/test\/[\w.-]+\.test\.js/g) || [];
     assert.ok(named.length, `${d}/.study-tasks names no test`);
@@ -80,8 +80,8 @@ test('refs-split and refs-tail carry a .study-tasks file that names suite tests 
 // D-391: the selection fixture keeps its answer key, and its file limit grows by the files the frozen requests name.
 test('the selection fixture has its answer key and fits its limit: 15 plus the files the frozen selection requests name', () => {
   const { SELECTION_FIXTURE } = require('../../cap/trigger.js');
-  const { namedFiles, selectionLimit } = require('../../tasks/selection-fixture.js');
-  const dir = path.join(BENCH_DIR, 'fixtures', SELECTION_FIXTURE);
+  const { namedFiles, selectionLimit } = require('../../packs/konductor/tasks/selection-fixture.js');
+  const dir = path.join(BENCH_DIR, 'packs', 'konductor', 'fixtures', SELECTION_FIXTURE);
   assert.ok(fs.existsSync(path.join(dir, ANSWER_KEY)), `${SELECTION_FIXTURE} lost ${ANSWER_KEY}`);
   const named = namedFiles(dir, BENCH_DIR);
   assert.ok(named.includes('docs/design/payments-ledger-v2.md') && named.includes('test/api.test.js'), named.join());
@@ -168,7 +168,7 @@ const { runChecks } = require('../lib/checks.js');
 const { copyFixture } = require('../lib/sandbox.js');
 const { buildCheckEnv } = require('../lib/env.js');
 
-const SOLUTIONS = path.join(BENCH_DIR, 'tasks', 'solutions');
+const SOLUTIONS = path.join(BENCH_DIR, 'packs', 'konductor', 'tasks', 'solutions');
 
 function workspace(taskId, edit = () => {}) {
   const task = loadTasks(BENCH_DIR).get(taskId);

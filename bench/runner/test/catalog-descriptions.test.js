@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp, write } = require('./helpers.js');
-const { catalog, overviewOf } = require('../../scenarios/t1/catalog-descriptions.js');
+const { catalog, overviewOf } = require('../../packs/konductor/scenarios/t1/catalog-descriptions.js');
 
 test('a SOP with no frontmatter description takes its first Overview paragraph; a frontmatter one wins', () => {
   const root = tmp();

@@ -2,7 +2,7 @@
 'use strict';
 
 // The bench's Python pin (S6). Task checks that run Python (pytest tasks, real Python repos) and the plant gateway must
-// see the Python the tasks were validated with (bench/tasks/toolchain/pins.json `global.python3`, 3.12). A version
+// see the Python the tasks were validated with (bench/packs/konductor/tasks/toolchain/pins.json `global.python3`, 3.12). A version
 // manager shim (mise, pyenv) finds its interpreter from the real HOME, so inside a run, where HOME is a scratch dir, a bare
 // `python3` falls back to the system one. The pin resolves a matching interpreter once, with the real environment,
 // links it as python3, python and python3.<minor> in a dir of the run's scratch root, and puts that dir first on PATH.

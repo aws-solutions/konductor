@@ -10,7 +10,7 @@ const path = require('node:path');
 
 // The helpers live in bench/scenarios/lib/hidden; an author's kit/ copy carries them beside this file instead.
 // `stage.js assemble` folds the copies back into .bench-lib.json, so no task commits them.
-const helper = (name) => [path.join(__dirname, name), path.join(__dirname, '..', '..', 'lib', 'hidden', name)].find((p) => fs.existsSync(p));
+const helper = (name) => [path.join(__dirname, name), path.join(require('../../../../../runner/lib/hidden-lib.js').LIB_DIR, name)].find((p) => fs.existsSync(p));
 
 function addBlockKit(hidden, blockKey) {
   const kit = path.join(hidden, 'block-kit');

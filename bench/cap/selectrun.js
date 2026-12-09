@@ -7,7 +7,7 @@
 //                     --stub-behaviour fake, a fake model picks a skill from each request and the tree's skill index
 //   --from-run DIR    scores a finished bench run of the selection tasks (results already paid for and approved)
 //   --write-tasks DIR writes the selection tasks for a later run; running them is a paid run the owner approves first.
-//                     --fixture NAME (a bench/fixtures folder) runs them on that fixture instead of trigger-docs, for a
+//                     --fixture NAME (a bench/packs/konductor/fixtures folder) runs them on that fixture instead of trigger-docs, for a
 //                     request set that names other files (the #433 pair test's trigger-iac)
 // --baselines DIR reads a draft folder (bench/cap/baseline-drafts) in place of bench/baselines; any other folder's
 // requests are a draft, so the result can never open the whole-skill call.
@@ -106,7 +106,7 @@ function cmdSelect(opts) {
     assertSkillSubject({ repo, name });
     const req = requestsOf({ name, repo, baselinesDir, requestsFile, draft });
     const fixture = val(opts.fixture);
-    if (fixture !== undefined && !fs.existsSync(path.join(layout(BENCH_DIR).fixtures, fixture))) throw new Error(`--fixture ${fixture}: no such folder in bench/fixtures`);
+    if (fixture !== undefined && !fs.existsSync(path.join(layout(BENCH_DIR).fixtures, fixture))) throw new Error(`--fixture ${fixture}: no such folder in bench/packs/konductor/fixtures`);
     const made = sel.writeTasks({ name, set: req.set, dir: path.resolve(tasksDir), ...(fixture === undefined ? {} : { fixture }) });
     console.log(`wrote ${made.length} selection task(s) to ${path.resolve(tasksDir)}${draft ? ` from the draft folder ${baselinesDir}` : ''}. Running them is a paid run: it needs the owner's approval and a credit cap first.`);
     return;

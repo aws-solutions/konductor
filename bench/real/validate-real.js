@@ -29,7 +29,7 @@ const { exportTree, materialize } = require('./materialize.js');
 const { runRealTests, scoreReal } = require('../runner/lib/realtests.js');
 const { buildCheckEnv } = require('../runner/lib/env.js');
 
-const HIDDEN_DIR = path.join(lib.BENCH_DIR, 'tasks', 'hidden');
+const HIDDEN_DIR = require('../runner/lib/paths.js').layout(lib.BENCH_DIR).hiddenTasks;
 const MAX_RUN_SECONDS = 120;
 const ALLOWED_LICENSES = new Set(['MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'ISC']);
 const MIN_FILES = 50;

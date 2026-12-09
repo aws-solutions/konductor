@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runMutants } = require('../../lib/hidden/mutants.js');
+const { runMutants } = require('../../../../../scenarios/lib/hidden/mutants.js');
 
 function build(testSrc) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 't5mt-'));
@@ -83,7 +83,7 @@ test('a behaviour test passes the safe refactor and keeps its kills', () => with
 }));
 
 test('countTests counts test definitions in the workspace test files', () => withRefactor(STRONG + "t('two',()=>{});it ('three',()=>{});\n", (b) => {
-  const { prepare, countTests, cleanup } = require('../../lib/hidden/mutants.js');
+  const { prepare, countTests, cleanup } = require('../../../../../scenarios/lib/hidden/mutants.js');
   const ctx = prepare(b.ws, b.hid, OPTS);
   try { assert.strictEqual(countTests(ctx), 1); } finally { cleanup(ctx); }
 }));

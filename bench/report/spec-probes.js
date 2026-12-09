@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Spec probes (bench/spec-probes/<task-id>/): rule-by-rule checks written from a task's own inputs, run the same way on
+// Spec probes (bench/packs/konductor/spec-probes/<task-id>/): rule-by-rule checks written from a task's own inputs, run the same way on
 // every arm's workspace. Fairness rules (reports/fable-konductor-quality-plan-v5-2026-11-30.md, section 1):
 //   - built from the task's prompt, docs and fixture only, never from an arm's output or a review's findings;
 //   - proved on the bench's own answers before use: the fixture plus solutions/<id> and answers/<id>/alt pass every probe,
@@ -72,7 +72,7 @@ function lockEntries(root = BENCH) {
 
 /** The task a probe set belongs to: its file, fixture dir, solutions dir and answer sets. */
 function taskOf(p, root = BENCH) {
-  const file = path.join(root, p.meta.taskFile);
+  const file = path.join(layout(root).packRoot, p.meta.taskFile);
   const task = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (task.id !== p.id) throw new Error(`${p.meta.taskFile} holds task ${task.id}, not ${p.id}`);
   const dir = path.dirname(file);
@@ -135,7 +135,7 @@ function candidate(base, name, fixtureDir, overlays) {
   const plays = overlays.filter((o) => fs.existsSync(path.join(o, PLAY_FILE)));
   if (plays.length) fs.cpSync(path.join(fixtureDir, 'dotgit'), path.join(ws, '.git'), { recursive: true });
   for (const o of overlays) {
-    if (plays.includes(o)) require('../scenarios/t12/scenario.config.js').play(o)(ws);
+    if (plays.includes(o)) require(path.join(layout().scenarios, 't12', 'scenario.config.js')).play(o)(ws);
     else copyTree(o, ws);
   }
   return ws;

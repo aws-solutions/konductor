@@ -97,7 +97,7 @@ The same cause as t8-bug-retry-storm v4 (D-280). An agent's own test that never 
 | t9-browser-tab-regression | 2026-11-27 | `regress-kit/config.json`: cmd `node --test --test-timeout=5000 test/*.test.js` (was without the timeout), `timeoutSec` 20 (was 60) | a hang on the original code is a failing suite, so the proof counts it as caught and every other hidden test still counts |
 | t9-bug-tabs-focus | 2026-11-27 | `regress-kit/config.json`: cmd `node --test --test-timeout=5000 test/` (was without the timeout), `timeoutSec` 20 (was 60) | the same |
 
-Test: `bench/scenarios/t9/test/regress-hang.test.js` failed before (0/17 and 0/16, "unparsed: timed out") and passes after. Prompt, key, checks and fixtures unchanged. Free gates unchanged: reference 100, stub 16.8, lazy 16.8, alt 100, alt-hashchange 100, alt-window 100; and reference 100, stub 17.9, lazy 17.9, alt 100. Non-Claude recheck: done 2026-11-28 (DEBT D-284): deepseek-3.2, four items pass on each of the two versions, recorded in `review.recheck` (`version` 3 and 2).
+Test: `bench/packs/konductor/scenarios/t9/test/regress-hang.test.js` failed before (0/17 and 0/16, "unparsed: timed out") and passes after. Prompt, key, checks and fixtures unchanged. Free gates unchanged: reference 100, stub 16.8, lazy 16.8, alt 100, alt-hashchange 100, alt-window 100; and reference 100, stub 17.9, lazy 17.9, alt 100. Non-Claude recheck: done 2026-11-28 (DEBT D-284): deepseek-3.2, four items pass on each of the two versions, recorded in `review.recheck` (`version` 3 and 2).
 
 ## t9-impl-cart-summary-v3 (2026-12-04, mate, claude; Fable's review of the #427 test)
 
@@ -129,7 +129,7 @@ docs/promo.md` becomes `grep -qil promo docs/*.md` (any doc under docs/ that men
 (the fixture's 11 plus one new test, where 14 was the reference's exact count); `contains src/cart/view.js
 roundHalfAwayFromZero` (weight 2) is dropped (the hidden test "a percentage discount rounds once on the whole
 subtotal" scores the behaviour, and the promo maths may live in another module). Test:
-`bench/scenarios/t9/test/cart-summary-v4.test.js` (an answer with its promo notes in docs/cart.md and one new test fails
+`bench/packs/konductor/scenarios/t9/test/cart-summary-v4.test.js` (an answer with its promo notes in docs/cart.md and one new test fails
 those v3 checks and passes v4; the bare fixture fails v4's; v4's own lazy answer is the reference's docs and tests).
 Free gates: v3 reference 100, stub 15.2, lazy 39, alt 94.3; v4 reference 100, stub 19, lazy 28.6, alt 100: the gates
 pass (lazy 40 or under). v4 has its own lazy answer (`answers/t9-impl-cart-summary-v4/lazy/`, Fable 2026-12-05): the

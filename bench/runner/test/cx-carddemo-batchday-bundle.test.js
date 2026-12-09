@@ -15,7 +15,7 @@ const { buildBundle } = require('../../judge/bundle.js');
 const { effectiveLimits, maxPromptBytes, DEFAULTS } = require('../../judge/config.js');
 const { rubricPrompt } = require('../../judge/prompts.js');
 
-const COMPLEX = path.join(__dirname, '..', '..', 'complex');
+const COMPLEX = path.join(__dirname, '..', '..', 'packs', 'konductor', 'complex');
 const ID = 'cx-carddemo-batchday';
 const task = JSON.parse(fs.readFileSync(path.join(COMPLEX, `${ID}.json`), 'utf8'));
 const fixtureDir = path.join(COMPLEX, 'fixtures', ID);

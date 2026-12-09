@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
-const { rekey, armMeans, savedRuns } = require('../../scenarios/rekey.js');
+const { rekey, armMeans, savedRuns } = require('../../packs/konductor/scenarios/rekey.js');
 
 const ID = 't2-dr-doc-ready-for-review';
 const KEYS = [ID, `${ID}-v3`];

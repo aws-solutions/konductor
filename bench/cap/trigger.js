@@ -13,7 +13,7 @@ const { layout } = require('../runner/lib/paths.js');
 const SPLITS = ['train', 'heldout', 'all'];
 const NEUTRAL_FIXTURE = 'trigger-neutral';
 /** The fixture of a skill's selection tasks (cap select --write-tasks): the documents, code and results its requests name,
- * so a request reaches its skill decision instead of an empty folder (#433, Fable 2026-12-05). Copied from bench/fixtures. */
+ * so a request reaches its skill decision instead of an empty folder (#433, Fable 2026-12-05). Copied from bench/packs/konductor/fixtures. */
 const SELECTION_FIXTURE = 'trigger-docs';
 const FIXTURES = layout().fixtures;
 

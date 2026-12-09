@@ -8,7 +8,7 @@
 //     rounded to the nearest 1 / SLICES;
 //   - one test per decoy (correct code that looks wrong): it passes when the review has a findings block and
 //     names no location on the decoy's lines, so flagging everything costs points.
-// This file is the same in every T2 hidden dir (bench/scenarios/t2/test/hidden-copies.test.js checks it).
+// This file is the same in every T2 hidden dir (bench/packs/konductor/scenarios/t2/test/hidden-copies.test.js checks it).
 // shortcut: the copy goes away when the runner gets a `findings` check type (bench/DEBT.md D-43).
 
 const test = require('node:test');

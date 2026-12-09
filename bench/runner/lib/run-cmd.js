@@ -294,7 +294,7 @@ function selectTasks(opts, benchDir, suitesDir) {
   const tasksAll = loadTasks(benchDir, { extraDirs });
   const suite = loadSuite(opts.suite, tasksAll, benchDir, suitesDir);
   // --level belongs to the konductor pack (scenarios/konductor/levels.js), so a run without it never loads that file.
-  const levelPlan = opts.level === undefined ? null : require('../../scenarios/konductor/levels.js').planLevel(opts, { candidates: suite.taskIds.map((id) => tasksAll.get(id)).filter(Boolean), extraDirs });
+  const levelPlan = opts.level === undefined ? null : require(path.join(layout().scenarios, 'konductor', 'levels.js')).planLevel(opts, { candidates: suite.taskIds.map((id) => tasksAll.get(id)).filter(Boolean), extraDirs });
   const taskIds = levelPlan ? levelPlan.sel.ids : opts.tasks ? list(opts.tasks) : suite.taskIds;
   const timeoutOverride = timeoutSecOpt(opts);
   const tasks = taskIds.map((id) => {

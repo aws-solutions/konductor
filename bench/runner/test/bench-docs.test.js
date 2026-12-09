@@ -203,7 +203,7 @@ test('method.md quotes the noise floor, margins and judge bars the code uses', (
   assert.deepEqual([thresholds.kappaMin, thresholds.agreementMin, thresholds.spearmanMin], [0.6, 0.7, 0.6]);
   for (const re of [/fixed margin of 5 points/, /10,000 draws,\s+seed 20261119/, /kappa 0\.6 or more, exact agreement 70% or more, and Spearman 0\.6/,
     /\*\*half-width\*\*/, /`stopPoints` \(10\)/, /`driftPoints` \(10\)/]) assert.match(doc, re);
-  const ctx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'suites', 'context-fixes.manifest.json'), 'utf8'));
+  const ctx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'packs', 'konductor', 'suites', 'context-fixes.manifest.json'), 'utf8'));
   assert.deepEqual([ctx.stopPoints, ctx.driftPoints], [10, 10]);
   const { halfWidth } = require('../../report/aa.js').aaNoise([
     { head: [80, 84, 82], base: [78, 80, 79] }, { head: [70, 66, 68], base: [71, 69, 70] }, { head: [90, 92, 91], base: [88, 89, 87] },

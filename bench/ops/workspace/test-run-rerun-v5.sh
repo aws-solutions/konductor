@@ -74,10 +74,10 @@ cruns() { grep -c '^run .*prep=false' "$CALLS"; }
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
 # $T/Rp: the same bench with a pack.json that has two judges and a pending third seat, to cover the stop a pending seat causes (D-354).
-mkdir -p "$T/Rp/bench/suites"
+mkdir -p "$T/Rp/bench/packs/konductor/suites"
 for e in "$R_REAL"/bench/*; do [ "$(basename "$e")" = suites ] || ln -s "$e" "$T/Rp/bench/"; done
-for e in "$R_REAL"/bench/suites/*; do [ "$(basename "$e")" = pack.json ] || ln -s "$e" "$T/Rp/bench/suites/"; done
-node -e "const s = require('$R_REAL/bench/suites/pack.json'); s.judges = s.judges.slice(0, 2); s.judgePending = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 on kiro-cli' }]; require('fs').writeFileSync('$T/Rp/bench/suites/pack.json', JSON.stringify(s))"
+for e in "$R_REAL"/bench/packs/konductor/suites/*; do [ "$(basename "$e")" = pack.json ] || ln -s "$e" "$T/Rp/bench/packs/konductor/suites/"; done
+node -e "const s = require('$R_REAL/bench/packs/konductor/suites/pack.json'); s.judges = s.judges.slice(0, 2); s.judgePending = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 on kiro-cli' }]; require('fs').writeFileSync('$T/Rp/bench/packs/konductor/suites/pack.json', JSON.stringify(s))"
 
 # 1. lite --plan: 12 runs (2 tasks x 2 arms x 3 reps), forecast against the cap, limits, the skipped task refused (D-334), no cap; writes nothing
 fresh
@@ -220,7 +220,7 @@ ok
 #     measured Ergo call 5.11, twice, for one re-ask) and settles each call to its real credits in an append-only spend.log, so the job stops before a call whose
 #     reserve could pass the cap; a call dearer than its reserve, a failed call and a re-asked call (two ledger rows) are settled too.
 E=$T/ergo; ECALLS=$E/calls
-mkdir -p "$E/R/bench/suites"; echo '{"extraTasks":["tasks-a"]}' > "$E/R/bench/suites/pack.json"
+mkdir -p "$E/R/bench/packs/konductor/suites"; echo '{"extraTasks":["tasks-a"]}' > "$E/R/bench/packs/konductor/suites/pack.json"
 cat > "$E/bench.js" <<'EOF'
 const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
@@ -305,7 +305,7 @@ grep -q 'STOP: cap' "$T/out" && n1=$(grep -c '^judge .*plan=false' "$CALLS") && 
 ok
 # 14i. frozen judge inputs: with the study's arm/plan.json naming the frozen bench commit, Ergo mode refuses (and --plan says so) when a judge
 #      input changed in the checkout since that commit, and goes on when only ledger code changed
-G=$E/gr; rm -rf "$G"; mkdir -p "$G/bench/suites" "$G/bench/judge"; echo '{"extraTasks":["tasks-a"]}' > "$G/bench/suites/pack.json"; echo a > "$G/bench/judge/system-prompt.js"
+G=$E/gr; rm -rf "$G"; mkdir -p "$G/bench/packs/konductor/suites" "$G/bench/judge"; echo '{"extraTasks":["tasks-a"]}' > "$G/bench/packs/konductor/suites/pack.json"; echo a > "$G/bench/judge/system-prompt.js"
 git -C "$G" init -q -b main; git -C "$G" add -A; git -C "$G" -c user.name=t -c user.email=t@t commit -q -m pin
 mkdir -p "$E/arm"; echo "{\"benchSha\":\"$(git -C "$G" rev-parse HEAD)\"}" > "$E/arm/plan.json"
 echo b > "$G/bench/judge/run.js"; git -C "$G" add -A; git -C "$G" -c user.name=t -c user.email=t@t commit -q -m ledger

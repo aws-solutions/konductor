@@ -33,7 +33,7 @@ for s in $SK; do mkdir -p "$REPO/skills/$s/references"; echo "split $s" > "$REPO
 g add skills; g commit -q -m split; SKILLS=$(g rev-parse HEAD)
 echo 'new get_skill_reference' > "$REPO/mcp/servers/skill-lookup/src/handlers.rs"; g add mcp; g commit -q -m server; SERVER=$(g rev-parse HEAD)
 node -e "
-const fs = require('fs'); const m = JSON.parse(fs.readFileSync('$BENCH_REAL/suites/references-read-split.manifest.json', 'utf8'));
+const fs = require('fs'); const m = JSON.parse(fs.readFileSync('$BENCH_REAL/packs/konductor/suites/references-read-split.manifest.json', 'utf8'));
 Object.assign(m.source, { mainSha: '$MAIN', skillsSha: '$SKILLS', serverSha: '$SERVER' });
 fs.writeFileSync('$T/rmanifest.json', JSON.stringify(m, null, 2));"
 HASH=$(node -p "require('$T/rmanifest.json').source.baseArmHash")
@@ -93,7 +93,7 @@ fresh() {
 run() {
   R=$REPO RT=$RT RR=$RR S4=$S4 QDIR=$QDIR QUEUE_LOCK=$T/qlock REST_LOCK=$T/rest.lock OWN_LOCK=$T/lock HEAVY_LOCK=$T/heavy BENCH_JS=$T/bench.js KBIN=$T/kiro \
     KBIN_PIN=${KBIN_PIN_T:-$KSHA} CACHE=$T/cache RMANIFEST=$T/rmanifest.json REFS_REFUSED_FILE=$T/refused HOST_CHECK=0 GIT_CHECK=0 POLL_S=${POLL_T:-0} QWAIT_MAX=${QWAIT_T:-2} WAIT_MAX=0 WAIT_STEP=0 CALLS=$CALLS \
-    QLOCK=$T/qlock RLOCK=$RR/wait.lock TM=$BENCH_REAL/suites/references-tail.manifest.json FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_REFUSE=${FAKE_REFUSE:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
+    QLOCK=$T/qlock RLOCK=$RR/wait.lock TM=$BENCH_REAL/packs/konductor/suites/references-tail.manifest.json FAKE_CREDITS=${FAKE_CREDITS:-3} FAKE_REFUSE=${FAKE_REFUSE:-} FAKE_EXIT=${FAKE_EXIT:-0} bash "$SUT" "$@" > "$T/out" 2>&1
 }
 snap() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum) 2>/dev/null; }
 nruns() { grep -c '^run ' "$CALLS"; }

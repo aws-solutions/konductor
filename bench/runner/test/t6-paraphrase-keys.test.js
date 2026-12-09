@@ -12,8 +12,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 
-const T6 = path.join(__dirname, '..', '..', 'scenarios', 't6');
-const DOC_KEY = path.join(T6, '..', 'lib', 'hidden', 'doc-key.js');
+const T6 = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios', 't6');
+const DOC_KEY = path.join(require('../lib/hidden-lib.js').LIB_DIR, 'doc-key.js');
 
 /** The ids of the hidden tests that pass, run on a workspace whose docs/requirements.md holds `requirements`. */
 function passing(task, requirements) {

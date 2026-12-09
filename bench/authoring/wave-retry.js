@@ -6,11 +6,14 @@
 // them once. bench/scripts/pilot-wave.sh calls it after a paid wave:
 //   node bench/scenarios/wave-retry.js OUT_DIR --ceiling N   prints {"tasks":[...],"charged":C,"left":L}
 
+const path = require('node:path');
+
 const { loadRuns } = require('../report/load.js');
+const { layout } = require('../runner/lib/paths.js');
 
 function throttledRetry(dir, ceiling) {
   // The pilot table is a konductor pack tool (it stays in scenarios/), so it loads only when a wave is read.
-  const { throttled } = require('../scenarios/pilot-table.js');
+  const { throttled } = require(path.join(layout().scenarios, 'pilot-table.js'));
   const tasks = new Set();
   let charged = 0;
   for (const e of loadRuns([dir]).runs) {

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # run-ctx-test.sh: the context-fix test (reports/context-strategies-test-plan-2026-12-02.md, Fable): konductor arms that add context-fix drafts to
 # the frozen pass 9 arm, run against the pass 9 runs of the v5q study. One fixed script: the arms, cells, cap and stop rule come from a manifest
-# (CTX_MANIFEST, default bench/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
+# (CTX_MANIFEST, default bench/packs/konductor/suites/context-fixes.manifest.json; read by ops/prompt-fixes/ctxtest.js). Owner terminal only; cap from the manifest
 # (each test has the owner's approved cap, CAP_MAX: context-fixes 1,600, pr427-tdd 700, pr446-handoffs 500, ctx-s4-s6 1,450, ctx-s1-s25 1,050,
 # skillpr-433-pilot 66, the full skill PR tests skillpr-433-full 150, skillpr-435 379 and skillpr-436 150 (total 679, owner
 # 2026-12-04), pr427-retest 190 (owner 2026-12-04), s1-power at most 3,856, skillpr-433-retest 184, skillpr-435-retest 220, skillpr-436-retest 165 (owner 2026-12-05), ctx-s25b 420 and pr427-final 190, skillpr-433-pair 110, skillpr-435-final 280 and skillpr-436-final 185, pr427-more 380 (owner 2026-12-05), skillpr-433-iam 50 (Fable 2026-12-05); a plan cap
@@ -14,7 +14,7 @@
 # tasks once into $CT/selection-tasks/SKILL (bench.js cap select --write-tasks), and each run gets --extra-tasks that folder, --stop-on first-load
 # and --max-tool-calls 4, as cap trigger --mode live runs them; the report scores whether the skill loaded and prices a run.
 #
-#   bash run-ctx-test.sh [--test NAME] --plan   NAME is a plan file bench/suites/NAME.manifest.json (default context-fixes); each test has
+#   bash run-ctx-test.sh [--test NAME] --plan   NAME is a plan file bench/packs/konductor/suites/NAME.manifest.json (default context-fixes); each test has
 #                                        its own arms, cells, cap, folder (the manifest's folder) and lock. Free: builds and freezes the arms the first time (their only write), then prints the cells, the cap,
 #                                        the hard run limit, the forecast, the worst case, what it waits for and every check
 #   bash run-ctx-test.sh                 PAID: detaches (setsid nohup) and logs to $LOG; waits, then runs. --foreground: this terminal
@@ -85,7 +85,7 @@ case "$CC_AUTH" in enterprise | bedrock-role) ;; *) ctx_usage ;; esac
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
 # CTX_PLAN: the plan file ctxtest.js reads. The script sets it itself (the named test's; without --test, CTX_MANIFEST in tests or context-fixes), so a value
 # inherited by a detached child is overwritten, never trusted.
-CTX_PLAN=$R/bench/suites/$TEST.manifest.json
+CTX_PLAN=$R/bench/packs/konductor/suites/$TEST.manifest.json
 [ "$TEST_SET" = 1 ] || CTX_PLAN=${CTX_MANIFEST:-$CTX_PLAN}
 [ -s "$CTX_PLAN" ] || { echo "no plan file $CTX_PLAN for test $TEST"; exit 64; }
 export CTX_PLAN
@@ -340,7 +340,7 @@ ctx_run() {
   tmo=$(node "$H" timeout "$task"); [ "$tmo" = - ] || A+=(--timeout-sec "$tmo")
   sel=$(node "$H" selection "$task")
   [ "$sel" = - ] || A+=(--extra-tasks "$CT/selection-tasks/$sel" --stop-on first-load --max-tool-calls 4)
-  # A plan whose task is outside the pack suite (extraTasks, D-424: bench/refs) names its folders for the run.
+  # A plan whose task is outside the pack suite (extraTasks, D-424: bench/packs/konductor/refs) names its folders for the run.
   xt=$(node "$H" extra-tasks "$R"); [ "$xt" = - ] || [ "$sel" != - ] || A+=(--extra-tasks "$xt")
   # A plan with earlyStopFloor: an early stop is charged at least that floor or the largest finished run (a lower bound for short runs).
   ef=$(node "$H" early-floor "$RUNS"); [ "$ef" = - ] || A+=(--censored-floor "$ef")

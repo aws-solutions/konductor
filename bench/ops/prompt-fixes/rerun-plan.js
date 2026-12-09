@@ -241,7 +241,7 @@ function lines(step, gate) {
 // 2026-12-08: no judge input differed between a325e9a5a and 6dbc8831d (204 LITE prompts and bundles, every task revision, pack 7a4704facfda).
 const JUDGE_INPUTS = ['bench/judge/pack', 'bench/judge/view', 'bench/judge/views.js', 'bench/judge/bundle.js', 'bench/judge/prompts.js', 'bench/judge/system-prompt.js',
   'bench/judge/revision.js', 'bench/judge/redact.js', 'bench/judge/markers.js', 'bench/judge/quote.js', 'bench/judge/validate.js', 'bench/judge/score.js', 'bench/criteria',
-  'bench/plugins/opencode/judge-models.json', ':(glob)bench/scenarios/t*/*.json', ':(glob)bench/fixtures/**/.bench-answer-key.md'];
+  'bench/plugins/opencode/judge-models.json', ':(glob)bench/packs/konductor/scenarios/t*/*.json', ':(glob)bench/packs/konductor/fixtures/**/.bench-answer-key.md'];
 
 function judgeHead(r, pin) {
   const git = (...a) => require('node:child_process').spawnSync('git', ['-C', r, ...a], { encoding: 'utf8' });

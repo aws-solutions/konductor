@@ -38,7 +38,7 @@ const BENCH = path.join(__dirname, '..', '..');
 const SMOKE = ['t12-mux-parallel-merge', 't1-bug-date-range', 't12-split-shared-file', 'probe-e2e-explicit-yes'];
 
 function findTaskPrompt(taskId) {
-  const dirs = fs.readdirSync(path.join(BENCH, 'scenarios')).map((d) => path.join(BENCH, 'scenarios', d)).concat([path.join(BENCH, 'complex'), path.join(BENCH, 'tasks')]);
+  const dirs = fs.readdirSync(path.join(BENCH, 'packs', 'konductor', 'scenarios')).map((d) => path.join(BENCH, 'packs', 'konductor', 'scenarios', d)).concat([path.join(BENCH, 'packs', 'konductor', 'complex'), path.join(BENCH, 'packs', 'konductor', 'tasks')]);
   for (const d of dirs) {
     const f = path.join(d, `${taskId}.json`);
     if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, 'utf8')).prompt;

@@ -14,7 +14,7 @@ const S = require('../../scripts/refs-study.js');
 
 const STUDY = path.join(__dirname, '..', '..', 'scripts', 'refs-study.js');
 const REPO = path.resolve(__dirname, '..', '..', '..');
-const real = JSON.parse(fs.readFileSync(path.join(REPO, 'bench', 'suites', 'references-read.manifest.json'), 'utf8'));
+const real = JSON.parse(fs.readFileSync(path.join(REPO, 'bench', 'packs', 'konductor', 'suites', 'references-read.manifest.json'), 'utf8'));
 
 // A tiny repository with one commit per ref of the manifest, holding the files each ref must carry.
 function tinyRepo() {

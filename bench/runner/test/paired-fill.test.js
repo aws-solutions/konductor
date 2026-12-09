@@ -14,7 +14,7 @@ const { runAll, planRuns, makeLedger } = require('../lib/orchestrate.js');
 const { openLedger, readLedger } = require('../lib/credit-ledger.js');
 const { loadTasks } = require('../lib/tasks.js');
 const { fillOpts } = require('../lib/run-cmd.js');
-const { pilotRows, renderTable, unpaired, pairedRows, batchSummary } = require('../../scenarios/pilot-table.js');
+const { pilotRows, renderTable, unpaired, pairedRows, batchSummary } = require('../../packs/konductor/scenarios/pilot-table.js');
 
 const VAN = { id: 'vanilla', label: 'vanilla', vanilla: true };
 const KON = { id: 'konductor', label: 'konductor', vanilla: false };

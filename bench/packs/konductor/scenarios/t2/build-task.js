@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Builds bench/scenarios/t2/<id>.json and its fixture, hidden and solution dirs from an author's work dir.
+// Builds bench/packs/konductor/scenarios/t2/<id>.json and its fixture, hidden and solution dirs from an author's work dir.
 // Usage: node build-task.js <task-id> <work-dir>
 //   <work-dir> holds what the author wrote: fixture/ (not for twins), key.json or twin-key.json, solution/, task-draft.json.
 // Mapping (map.json) and review (review.json) results in <work-dir> are merged in when present.
@@ -15,7 +15,7 @@ const DIR = __dirname;
 const SLICES = 20;
 const FAMILY = { 'gpt-5.6-luna': 'gpt', 'deepseek-3.2': 'deepseek', 'glm-5': 'glm', 'qwen3-coder-next': 'qwen', 'minimax-m2.5': 'minimax' };
 
-const { readJson } = require('../../runner/lib/util.js');
+const { readJson } = require('../../../../runner/lib/util.js');
 // Python byte-code caches hold the author's host paths; they never belong in a fixture or solution.
 const copyDir = (src, dest) => {
   fs.rmSync(dest, { recursive: true, force: true });

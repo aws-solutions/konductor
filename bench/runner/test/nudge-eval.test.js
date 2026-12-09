@@ -53,7 +53,7 @@ test('an agent spec limits the skills the matcher can pick from', () => {
 });
 
 test('the rootcause manifest tasks all have a prompt to match against', () => {
-  const m = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', 'rootcause.manifest.json'), 'utf8'));
+  const m = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', 'rootcause.manifest.json'), 'utf8'));
   const all = loadTasks(BENCH_DIR, { extraDirs: suiteExtraDirs('rootcause', BENCH_DIR) });
   const withExpected = m.tasks.filter((t) => t.entries.some((e) => (e.expectedSkills ?? []).length));
   assert.equal(withExpected.length, 20);
@@ -64,7 +64,7 @@ test('the matcher of the hook arm, when its worktree is present, is scored on th
   const repo = process.env.NUDGE_REPO || '/var/tmp/kd-hook';
   const file = path.join(repo, 'skills', 'skill-nudge', 'skill-nudge.js');
   if (!fs.existsSync(file)) return t.skip('hook arm worktree not present');
-  const m = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', 'rootcause.manifest.json'), 'utf8'));
+  const m = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', 'rootcause.manifest.json'), 'utf8'));
   const all = loadTasks(BENCH_DIR, { extraDirs: suiteExtraDirs('rootcause', BENCH_DIR) });
   const rows = evaluate({ matcher: require(file), repo, manifest: m, tasks: all });
   const s = summarize(rows);

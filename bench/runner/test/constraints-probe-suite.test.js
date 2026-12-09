@@ -16,8 +16,8 @@ const { loadTasks, loadSuite, suiteExtraDirs, mergeExtraDirs, benchMask, SUITE_N
 const { loadCases, checkCases } = require('../lib/negatives.js');
 const { mkScratch } = require('./scratch.js');
 
-const PROBES = path.join(BENCH_DIR, 'probes');
-const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', 'constraints-probe.manifest.json'), 'utf8'));
+const PROBES = path.join(BENCH_DIR, 'packs', 'konductor', 'probes');
+const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', 'constraints-probe.manifest.json'), 'utf8'));
 const tasks = loadTasks(BENCH_DIR, { extraDirs: [PROBES] });
 const suite = loadSuite('constraints-probe', tasks, BENCH_DIR);
 
@@ -28,7 +28,7 @@ test('constraints-probe is a registered suite with five replicates and one run a
   assert.equal(suite.taskIds.length, 8);
 });
 
-test('the suite resolves bench/probes without the flag, the flag is not counted twice, and the directory is hidden', () => {
+test('the suite resolves bench/packs/konductor/probes without the flag, the flag is not counted twice, and the directory is hidden', () => {
   const dirs = suiteExtraDirs('constraints-probe', BENCH_DIR);
   assert.deepEqual(dirs, [PROBES]);
   assert.deepEqual(mergeExtraDirs(dirs, [PROBES]), [PROBES]);

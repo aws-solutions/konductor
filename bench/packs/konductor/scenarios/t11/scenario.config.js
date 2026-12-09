@@ -3,9 +3,9 @@
 
 // T11's (konductor plumbing: resume, merge, media and docx inputs, wide change, repo guide) batch config for the
 // shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t11/scenario.config.js [id ...]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t11/scenario.config.js <id> [step]
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t11/scenario.config.js prepare|audit|log-author|normalize|map|review|assemble <id> [step]   (needs T11_AUTH)
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t11/scenario.config.js [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t11/scenario.config.js <id> [step]
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t11/scenario.config.js prepare|audit|log-author|normalize|map|review|assemble <id> [step]   (needs T11_AUTH)
 // Brief kinds: code (hidden behaviour tests), doc (a document ending in a JSON block, graded by the shared block key),
 // twin (same fixture as twinOf, a plain ask). `fixture: git` gives the fixture its own repository (fixtures/<id>/dotgit),
 // `media: png|docx` an image or Word input made by a generator kept under authoring/<id>/gen. A brief with
@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { modesOf, overlayOf, GIT_ENV } = require('./lib/modes.js');
 const { buildHidden } = require('./lib/hidden.js');
-const { helpers } = require('../lib/prompt.js');
+const { helpers } = require('../../../../scenarios/lib/prompt.js');
 
 const STACK = 'Node.js 24, CommonJS, no dependencies and no install step. Tests use node:test and node:assert, live in `test/` as `*.test.js` and run with `node --test test/*.test.js`.';
 
@@ -50,7 +50,7 @@ function prepare(s, id, step = s.brief(id).twoStep ? 'step1' : 'author') {
   if (step !== 'step2') fs.rmSync(w, { recursive: true, force: true });
   fs.mkdirSync(path.join(w, 'kit'), { recursive: true });
   const lib = path.join(__dirname, 'lib');
-  fs.writeFileSync(path.join(w, 'kit', 'selfcheck.js'), `// Runs the bench's free dry run over this folder.\nconst { check } = require(${JSON.stringify(path.join(lib, 'selfcheck.js'))});\nconsole.log(JSON.stringify(check(require('node:path').join(__dirname, '..')), null, 2));\n`);
+  fs.writeFileSync(path.join(w, 'kit', 'selfcheck.js'), `// Runs the bench's free dry run over this folder.\nconst { check } = require(${JSON.stringify(path.join(lib, 'selfcheck.js'))});\nconsole.log(JSON.stringify(check(require('node:path').join(__dirname, '..', '..', '..', '..', 'scenarios')), null, 2));\n`);
   fs.copyFileSync(path.join(lib, 'render-png.cjs'), path.join(w, 'kit', 'render-png.cjs'));
   if (b.twinOf && step !== 'step2') fs.cpSync(path.join(s.dir, 'fixtures', b.twinOf), path.join(w, 'fixture'), { recursive: true });
   const prompt = s.cfg.prompt.render(id, helpers(s.cfg), step);

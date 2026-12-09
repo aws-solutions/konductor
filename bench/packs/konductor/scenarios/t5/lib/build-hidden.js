@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Adds the shared T5 scoring kit to a task's hidden dir (bench/scenarios/t5/hidden/<id>).
+// Adds the shared T5 scoring kit to a task's hidden dir (bench/packs/konductor/scenarios/t5/hidden/<id>).
 // Usage: node build-hidden.js <hiddenDir> mutants
 //   copies mutants.js and mutation.test.js; the author supplies <hiddenDir>/mutation-kit/{mutants.json,pristine,mutants}.
 // Usage: node build-hidden.js <hiddenDir> findings <outputFile>
@@ -13,7 +13,7 @@ const path = require('node:path');
 
 // The helpers live in bench/scenarios/lib/hidden; an author's kit copy carries them beside this file instead. The
 // stage's assemble step folds the copies back into .bench-lib.json, so no task commits them.
-const helper = (name) => [path.join(__dirname, name), path.join(__dirname, '..', '..', 'lib', 'hidden', name)].find((p) => fs.existsSync(p));
+const helper = (name) => [path.join(__dirname, name), path.join(require('../../../../../runner/lib/hidden-lib.js').LIB_DIR, name)].find((p) => fs.existsSync(p));
 
 function main([hidden, kind, outputFile], findingsKey) {
   if (kind === 'mutants') {

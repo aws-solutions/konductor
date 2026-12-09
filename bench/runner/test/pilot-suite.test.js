@@ -115,17 +115,17 @@ test('list-arms works, and pr-plan --suite pilot refuses to guess credits unless
 // set, so only the lines about the kept tasks and the pilot suite are read. The suites that bring their own task
 // directories (complex, sdlc, skilleval and the rest) are left out of the copy with those directories: validating
 // their tasks ran every hidden test there and made this file take 12 to 16 minutes (DEBT D-14).
-const EXTRA_SUITES = fs.readdirSync(path.join(BENCH_DIR, 'suites')).filter((f) => f.endsWith('.json') && !f.endsWith('.manifest.json'))
+const EXTRA_SUITES = fs.readdirSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites')).filter((f) => f.endsWith('.json') && !f.endsWith('.manifest.json'))
   .map((f) => path.basename(f, '.json')).filter((name) => suiteExtraDirs(name, BENCH_DIR).length > 0);
 const EXTRA_DIRS = new Set(EXTRA_SUITES.flatMap((name) => suiteExtraDirs(name, BENCH_DIR)));
-const EXTRA_SUITE_FILES = new Set(EXTRA_SUITES.flatMap((name) => [`${name}.json`, `${name}.manifest.json`]).map((f) => path.join(BENCH_DIR, 'suites', f)));
+const EXTRA_SUITE_FILES = new Set(EXTRA_SUITES.flatMap((name) => [`${name}.json`, `${name}.manifest.json`]).map((f) => path.join(BENCH_DIR, 'packs', 'konductor', 'suites', f)));
 
 function validateCopy(keep, mutate) {
   const root = mkScratch('val-');
   fs.cpSync(BENCH_DIR, path.join(root, 'bench'), { recursive: true, filter: (p) => path.basename(p) !== 'results' && !EXTRA_DIRS.has(p) && !EXTRA_SUITE_FILES.has(p) });
   // bench/report/stats.js requires the repo's tests/scripts/stats.js, which the validator loads since D-391 (DEBT D-411).
   fs.cpSync(REPO_STATS, path.join(root, 'tests/scripts/stats.js'));
-  const bench = path.join(root, 'bench');
+  const bench = path.join(root, 'bench', 'packs', 'konductor');
   const used = new Set();
   for (const f of fs.readdirSync(path.join(bench, 'tasks'))) {
     if (!f.endsWith('.json')) continue;

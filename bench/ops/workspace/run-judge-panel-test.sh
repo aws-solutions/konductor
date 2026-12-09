@@ -140,7 +140,7 @@ pass_main() {
   node "$R/bench/judge/panel-status.js" "$CANDIDATES" | sed 's/^/  /'; rc=${PIPESTATUS[0]}
   if [ "$rc" != 0 ]; then [ "$MODE" = plan ] && echo "check: panel: REFUSED (a paid start would stop)" || pass_refuse "the panel may not judge"; fi
   pass_route
-  x=$(node -p "require('$R/bench/suites/pack.json').extraTasks.map((d) => '$R/bench/' + d).join(',')")
+  x=$(node -p "require('$R/bench/packs/konductor/suites/pack.json').extraTasks.map((d) => '$R/bench/packs/konductor/' + d).join(',')")
   judgeargs=(--judges "$CANDIDATES" --judge-backend "$PASS_BACKEND" --aws-export-profile "$PROFILE" --aws-profile "$PROFILE" --criteria-pack quality --concurrency 1 --extra-tasks "$x")
   if [ "$MODE" != plan ]; then
     [ "$MODE" = fg ] || pass_refuse "a paid --$PASS pass runs in your terminal: add --foreground"
@@ -152,7 +152,7 @@ pass_main() {
   if [ "$PASS" = refs ]; then
     tmp=$(mktemp -d "${KIROCREW_SCRATCH:-${TMPDIR:-/tmp}}/judge-refs.XXXXXX")
     trap 'rm -rf -- "$tmp"' EXIT
-    node -e "require('$R/bench/judge/reference-run.js').buildReferenceRuns({ scenariosDir: '$R/bench/scenarios', tasks: process.argv[1].split(','), out: process.argv[2] })" "$PASS_TASKS" "$tmp/run" || pass_refuse "the reference runs do not build"
+    node -e "require('$R/bench/judge/reference-run.js').buildReferenceRuns({ scenariosDir: '$R/bench/packs/konductor/scenarios', tasks: process.argv[1].split(','), out: process.argv[2] })" "$PASS_TASKS" "$tmp/run" || pass_refuse "the reference runs do not build"
     if [ "$MODE" = plan ]; then
       plan=$(node "$R/bench/runner/bench.js" judge --run "$tmp/run" "${judgeargs[@]}" "${CAPARGS[@]}" --plan 2>&1) || { echo "$plan"; pass_refuse "bench judge --plan failed"; }
       echo "$plan" | grep -E "^(reference\||pack |estimated)" | cut -c1-260

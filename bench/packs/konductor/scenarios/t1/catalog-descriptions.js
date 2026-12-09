@@ -9,7 +9,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { frontmatter, fmValue } = require('../../runner/lib/frontmatter.js');
+const { frontmatter, fmValue } = require('../../../../runner/lib/frontmatter.js');
 
 const read = (p) => fs.readFileSync(p, 'utf8');
 const unquote = (s) => s.replace(/^(["'])(.*)\1$/s, '$2');

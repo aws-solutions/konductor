@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/scenarios/make-version.js: a versioned task file points at its own hidden dir and drops the old version's
+// bench/packs/konductor/scenarios/make-version.js: a versioned task file points at its own hidden dir and drops the old version's
 // dry-run and recheck bookkeeping, so a new key is scored and rechecked before it is locked.
 
 const test = require('node:test');
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp, write } = require('./helpers.js');
-const { makeVersion } = require('../../scenarios/make-version.js');
+const { makeVersion } = require('../../packs/konductor/scenarios/make-version.js');
 
 const base = { id: 't1-a', version: 4, prompt: 'Fix it.', fixture: 't1-a', hidden: 't1-a', checks: [], handEdited: { family: 'gpt', editor: 'x', log: 'HAND-EDITS.md', version: 4 }, review: { recheck: { family: 'glm', version: 4, items: [] } }, pilot: { reference: 100, stub: 0, decision: 'keep', date: '2026-11-20', dryRun: { reference: 100, stub: 0, lazy: 20, alt: 90, date: '2026-11-20' } } };
 

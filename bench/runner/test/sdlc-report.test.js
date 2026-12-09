@@ -51,15 +51,15 @@ test('the new artifact types are declared-only, so no earlier task gains the new
 });
 
 test('each sdlc task lands in its phase', () => {
-  const tasks = loadTasks(BENCH, { extraDirs: [path.join(BENCH, 'sdlc')] });
+  const tasks = loadTasks(BENCH, { extraDirs: [path.join(BENCH, 'packs', 'konductor', 'sdlc')] });
   const want = { 'sdlc-problem-framing': 'ideation', 'sdlc-spike-dedupe': 'poc', 'sdlc-arch-decision': 'architecture', 'sdlc-prod-readiness': 'production', 'sdlc-code-review': 'code-review', 'sdlc-review-audit': 'code-review', 'sdlc-design-review-gaps': 'design-review' };
   for (const [id, phase] of Object.entries(want)) assert.ok(taskPhases(pack, tasks.get(id)).includes(phase), `${id}: ${taskPhases(pack, tasks.get(id))}`);
   assert.ok(taskPhases(pack, tasks.get('sdlc-prod-readiness')).includes('implementation'));
 });
 
 test('the sdlc suite covers every phase with at least one task', () => {
-  const suite = JSON.parse(fs.readFileSync(path.join(BENCH, 'suites', 'sdlc.json'), 'utf8'));
-  const tasks = loadTasks(BENCH, { extraDirs: [path.join(BENCH, 'sdlc')] });
+  const suite = JSON.parse(fs.readFileSync(path.join(BENCH, 'packs', 'konductor', 'suites', 'sdlc.json'), 'utf8'));
+  const tasks = loadTasks(BENCH, { extraDirs: [path.join(BENCH, 'packs', 'konductor', 'sdlc')] });
   const covered = new Set(suite.tasks.flatMap((id) => taskPhases(pack, tasks.get(id))));
   assert.deepEqual(pack.phases.map((p) => p.id).filter((p) => !covered.has(p)), []);
 });
@@ -97,7 +97,7 @@ function fakeCell(root, [id, harness, role, unit], { quality, cost, seconds, ver
 test('the view gives three axes per cell, per phase with the pack median, and the paired difference with its spread', () => {
   const root = tmp();
   try {
-    const tasks = loadTasks(BENCH, { extraDirs: [path.join(BENCH, 'sdlc')] });
+    const tasks = loadTasks(BENCH, { extraDirs: [path.join(BENCH, 'packs', 'konductor', 'sdlc')] });
     const kon = (t, rep) => (t === 'sdlc-arch-decision' ? 80 + rep : 70 + rep);
     const van = (t, rep) => (t === 'sdlc-arch-decision' ? 60 + rep : 72 + rep);
     const cells = SPECS.map((s) => fakeCell(root, s, {
@@ -132,7 +132,7 @@ test('the view gives three axes per cell, per phase with the pack median, and th
 test('export-reference reads an extra tasks directory and adds the keyword stub laid over the reference', () => {
   const out = tmp();
   try {
-    const r = exportReferenceSheet({ benchDir: BENCH, extraDirs: [path.join(BENCH, 'sdlc')], taskIds: ['sdlc-spike-dedupe'], criteriaIds: NEW_PHASE.poc, outDir: out, seed: 2 });
+    const r = exportReferenceSheet({ benchDir: BENCH, extraDirs: [path.join(BENCH, 'packs', 'konductor', 'sdlc')], taskIds: ['sdlc-spike-dedupe'], criteriaIds: NEW_PHASE.poc, outDir: out, seed: 2 });
     const key = JSON.parse(fs.readFileSync(path.join(out, 'key.json'), 'utf8'));
     assert.equal(r.n, 2);
     assert.deepEqual(Object.values(key.items).map((k) => k.tree).sort(), ['reference', 'stub']);
@@ -147,13 +147,13 @@ test('export-reference reads an extra tasks directory and adds the keyword stub 
 const REVIEW_TASKS = { 'sdlc-code-review': 'sd-review-diff', 'sdlc-design-review-gaps': 'sd-design-doc', 'sdlc-review-audit': 'sd-review-audit' };
 
 test('the review tasks share one key matcher, kept identical in each hidden directory', () => {
-  const copies = Object.keys(REVIEW_TASKS).map((id) => fs.readFileSync(path.join(BENCH, 'sdlc', 'hidden', id, 'hidden', 'review-key.js'), 'utf8'));
+  const copies = Object.keys(REVIEW_TASKS).map((id) => fs.readFileSync(path.join(BENCH, 'packs', 'konductor', 'sdlc', 'hidden', id, 'hidden', 'review-key.js'), 'utf8'));
   assert.equal(new Set(copies).size, 1);
 });
 
 test('the review keys stay out of what the agent sees: no fixture file names a planted id or holds the key', () => {
   for (const fixture of Object.values(REVIEW_TASKS)) {
-    const dir = path.join(BENCH, 'sdlc', 'fixtures', fixture);
+    const dir = path.join(BENCH, 'packs', 'konductor', 'sdlc', 'fixtures', fixture);
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
     for (const file of walk(dir).filter((f) => path.basename(f) !== '.bench-answer-key.md')) {
       const text = fs.readFileSync(file, 'utf8');
@@ -163,7 +163,7 @@ test('the review keys stay out of what the agent sees: no fixture file names a p
 });
 
 test('the key matcher gives each finding to one planted item and reads severities and locations', () => {
-  const key = require(path.join(BENCH, 'sdlc', 'hidden', 'sdlc-code-review', 'hidden', 'review-key.js'));
+  const key = require(path.join(BENCH, 'packs', 'konductor', 'sdlc', 'hidden', 'sdlc-code-review', 'hidden', 'review-key.js'));
   const items = key.parseItems('## Findings\n\n- [high] `src/a.js:3` lost update\n  across awaits\n- [nit] naming\n\nVerdict: X');
   assert.deepEqual(items.map((i) => [i.severity, i.file, i.line]), [['high', 'src/a.js', 3], ['nit', null, null]]);
   assert.match(items[0].text, /across awaits/);

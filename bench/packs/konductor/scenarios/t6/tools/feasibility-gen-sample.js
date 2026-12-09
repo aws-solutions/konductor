@@ -5,7 +5,7 @@
 // t6-developer-feasibility-spike. It lived in that fixture as tools/gen-sample.js until the spot review
 // (reports/spot-review-fixes-2026-11-20.md, addendum 3) found that its row thresholds show where sample-c's type
 // changes are planted, so it moved here, out of the agent's view.
-//   node bench/scenarios/t6/tools/feasibility-gen-sample.js   -> fixtures/t6-developer-feasibility-spike/data/sample-{a,b,c}.csv
+//   node bench/packs/konductor/scenarios/t6/tools/feasibility-gen-sample.js   -> fixtures/t6-developer-feasibility-spike/data/sample-{a,b,c}.csv
 // Output is deterministic: same seeds, same bytes as the committed files.
 
 const fs = require('node:fs');

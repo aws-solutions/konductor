@@ -18,15 +18,15 @@ const { loadTasks, loadSuite, suiteExtraDirs, SUITE_NAMES, BENCH_DIR } = require
 const { plantedOf } = require('../../report/refs.js');
 const { mkScratch } = require('./scratch.js');
 
-const REFS = path.join(BENCH_DIR, 'refs-tail');
+const REFS = path.join(BENCH_DIR, 'packs', 'konductor', 'refs-tail');
 const REPO = path.resolve(BENCH_DIR, '..');
-const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', 'references-tail.manifest.json'), 'utf8'));
-const rManifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', 'references-read-split.manifest.json'), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', 'references-tail.manifest.json'), 'utf8'));
+const rManifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', 'references-read-split.manifest.json'), 'utf8'));
 const tasks = loadTasks(BENCH_DIR, { extraDirs: [REFS] });
 const suite = loadSuite('references-tail', tasks, BENCH_DIR);
 const SKILLS = rManifest.source.skills;
 
-test('references-tail is a registered suite that runs one at a time and resolves bench/refs-tail without the flag', () => {
+test('references-tail is a registered suite that runs one at a time and resolves bench/packs/konductor/refs-tail without the flag', () => {
   assert.ok(SUITE_NAMES.includes('references-tail'));
   assert.equal(suite.parallel, 1);
   assert.equal(suite.taskIds.length, 10);

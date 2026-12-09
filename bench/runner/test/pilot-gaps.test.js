@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/scenarios/pilot-gaps.js: arm gaps under the pilot table, with the detectable gap and the A/A noise floor.
+// bench/packs/konductor/scenarios/pilot-gaps.js: arm gaps under the pilot table, with the detectable gap and the A/A noise floor.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { armIdentities, armGaps, renderGaps, aaFloorText } = require('../../scenarios/pilot-gaps.js');
+const { armIdentities, armGaps, renderGaps, aaFloorText } = require('../../packs/konductor/scenarios/pilot-gaps.js');
 const { mkResult } = require('./helpers.js');
 
 const TASKS = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8'];
@@ -58,7 +58,7 @@ test('aaFloorText and --aa: two sets of vanilla in separate dirs give the floor 
   ['t1', 't2', 't3'].forEach((task, i) => { put('a', task, 1, 5 + i); put('b', task, 4, 6 + (i % 2)); });
   const text = aaFloorText([path.join(d, 'a')], [path.join(d, 'b')], { packDir: path.join(d, 'pack') });
   assert.match(text, /^A\/A floor \(code score, set b against set a, paired by task\): gap [+-]\d+\.\d, half-width \d+\.\d over 3 tasks\ndetectable gap at 80% power: \d+\.\d points/);
-  const r = spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'scenarios', 'pilot-gaps.js'), '--aa', path.join(d, 'a')], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios', 'pilot-gaps.js'), '--aa', path.join(d, 'a')], { encoding: 'utf8' });
   assert.equal(r.status, 64);
 });
 

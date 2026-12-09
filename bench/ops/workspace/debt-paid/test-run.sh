@@ -143,7 +143,7 @@ for c in 'bash /w/worktrees/plant-runs/bench/ops/workspace/run-cc-plant.sh --for
 
 # case 20
 mkdir -p "$T/D-81/results/W5/tasks/probe-e2e-no-yes/hidden"
-cp "$PIN/bench/scenarios/probe/probe-e2e-no-yes.json" "$T/D-81/results/W5/tasks/probe-e2e-no-yes/task.json"
+cp "$PIN/bench/packs/konductor/scenarios/probe/probe-e2e-no-yes.json" "$T/D-81/results/W5/tasks/probe-e2e-no-yes/task.json"
 cat > "$T/D-81/results/W5/tasks/probe-e2e-no-yes/hidden/probe.test.js" <<'JS'
 const test = require('node:test');
 const assert = require('node:assert');

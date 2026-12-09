@@ -12,7 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { foldHelpers } = require('../lib/stage.js');
+const { foldHelpers } = require('../../../../scenarios/lib/stage.js');
 
 const DIR = __dirname;
 

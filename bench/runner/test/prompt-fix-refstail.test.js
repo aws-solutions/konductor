@@ -14,7 +14,7 @@ const T = require('../../ops/prompt-fixes/refstail.js');
 const { mkScratch } = require('./scratch.js');
 
 const manifest = T.loadManifest();
-const rManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'suites', 'references-read-split.manifest.json'), 'utf8'));
+const rManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'packs', 'konductor', 'suites', 'references-read-split.manifest.json'), 'utf8'));
 const ids = Object.keys(manifest.tasks);
 
 // ---- cells and forecast ----

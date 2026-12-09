@@ -11,7 +11,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
 
-const VALIDATE = path.join(__dirname, '..', '..', 'tasks', 'validate-tasks.js');
+const VALIDATE = path.join(__dirname, '..', '..', 'packs', 'konductor', 'tasks', 'validate-tasks.js');
 const NO_QUESTIONS = 'Do not ask me questions; if something is unclear, make a reasonable assumption, list your assumptions in your final message, and finish the work.';
 const RUBRIC = [1, 2, 3].map((n) => ({ id: `c${n}`, criterion: `Does thing ${n}.`, weight: 1 }));
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Interpreter versions at run start, and the pin file bench/tasks/toolchain/pins.json that says which versions the task checks
+// Interpreter versions at run start, and the pin file bench/packs/konductor/tasks/toolchain/pins.json that says which versions the task checks
 // were validated with. A mismatch is reported, never fatal: a different Python can change a test result, and the reader
 // should know, but the run is still worth having.
 //

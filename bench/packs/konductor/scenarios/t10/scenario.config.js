@@ -3,10 +3,10 @@
 
 // T10's (long multi-phase, idea to ship) batch config for the shared scenario tools (bench/scenarios/lib/config.js
 // lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t10/scenario.config.js [id ...]
-//   node bench/scenarios/lib/answers.js --config bench/scenarios/t10/scenario.config.js lazy|alt [id ...]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t10/scenario.config.js <id>
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t10/scenario.config.js prepare|audit|log-author|normalize|map|review|assemble <id> [step]   (needs T10_AUTH)
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t10/scenario.config.js [id ...]
+//   node bench/scenarios/lib/answers.js --config bench/packs/konductor/scenarios/t10/scenario.config.js lazy|alt [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t10/scenario.config.js <id>
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t10/scenario.config.js prepare|audit|log-author|normalize|map|review|assemble <id> [step]   (needs T10_AUTH)
 // Brief kinds: phased (a product ask, a design note, the build with tests and CI, a rollout plan and release note; scored
 // by hidden behaviour tests, a key over the design note's closing JSON block, a key over the rollout plan's, other
 // checks, and an expert key for the judges) and small (the negative control: a small clear change in a big repository,
@@ -52,7 +52,7 @@ function prepare(s, id, step) {
   fs.mkdirSync(path.join(w, 'kit'), { recursive: true });
   fs.copyFileSync(path.join(__dirname, 'lib', 'selfcheck.js'), path.join(w, 'kit', 'selfcheck.js'));
   for (const name of ['block-key.js', 'block.test.js']) fs.copyFileSync(helper(name), path.join(w, 'kit', name));
-  const { helpers } = require('../lib/prompt.js');
+  const { helpers } = require('../../../../scenarios/lib/prompt.js');
   const out = s.work(`${id}.author${st === 'all' || st === 'fixture' ? '' : `-${st}`}.prompt.txt`);
   fs.writeFileSync(out, s.cfg.prompt.render(id, helpers(s.cfg), st));
   return { id, step: st, author: b.author, prompt: out };

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/scenarios/rewrite-standard-keys.js: the STANDARD audit keys on disk are what the script writes; every findings
+// bench/packs/konductor/scenarios/rewrite-standard-keys.js: the STANDARD audit keys on disk are what the script writes; every findings
 // item keeps its base keywords, location and severity (no answer that passed before fails now); no one-word alternative
 // is so short that it matches inside other words; the findings keys set no length term; a block patch changes only the
 // items it names, and a raised cap never lowers the base cap.
@@ -10,9 +10,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { build, copies, T2, T5, BLOCK } = require('../../scenarios/rewrite-standard-keys.js');
+const { build, copies, T2, T5, BLOCK } = require('../../packs/konductor/scenarios/rewrite-standard-keys.js');
 
-const S = path.join(__dirname, '..', '..', 'scenarios');
+const S = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios');
 const read = (rel) => JSON.parse(fs.readFileSync(path.join(S, rel), 'utf8'));
 const SHORT_OK = new Set(['dlq', 'utc', 'log', 'p99', 'pii', 'tie', 'tz', 'x 100', 'gsi', 'ntp', 'lua', 'cdc']);
 

@@ -44,7 +44,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/../lib.sh"
 . "$HERE/refs-study-lib.sh"
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
-MANIFEST=${MANIFEST:-$R/bench/suites/references-read-split.manifest.json}
+MANIFEST=${MANIFEST:-$R/bench/packs/konductor/suites/references-read-split.manifest.json}
 RR=${RR:-$(node -p "require('$MANIFEST').folder")}
 S4=${S4:-/var/tmp/konductor-prompt-fix-v4}
 V5Q=$S4/followup/v5q

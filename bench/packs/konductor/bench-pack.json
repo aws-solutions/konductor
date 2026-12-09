@@ -18,7 +18,8 @@
     "sdlc",
     "canary-layers",
     "variants",
-    "spec-probes"
+    "spec-probes",
+    "skilleval"
   ],
   "contentLock": "scenarios/content-lock.json",
   "taskVersions": {

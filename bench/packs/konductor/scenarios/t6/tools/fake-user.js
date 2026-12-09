@@ -6,7 +6,7 @@
 // turns for the free dry run. It returns the record the harness writes to BENCH_CONVERSATION for the hidden tests.
 // No agent runs here: the reference's asks come from solutions/<id>/ASKS.json.
 
-const { createOracle, scriptedToAutonomy } = require('../../../runner/lib/autonomy.js');
+const { createOracle, scriptedToAutonomy } = require('../../../../../runner/lib/autonomy.js');
 
 const FAKE_MAX_TURNS = 10;
 

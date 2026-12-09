@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # The coffee-shop end-to-end test
 
-2026-12-06. [← bench home](../README.md) · design: `reports/coffee-shop-e2e-design-2026-12-06.md` and Fable's changes,
+2026-12-06. [← bench home](../../../README.md) · design: `reports/coffee-shop-e2e-design-2026-12-06.md` and Fable's changes,
 `reports/coffee-shop-e2e-fable-2026-12-06.md` (mate workspace; Fable's changes win where they differ).
 
 **The problem.** The owner wants to know which agent hands over the best whole project from one short ask. Checking
@@ -51,9 +51,9 @@ sub-scores beside the total, per arm, every gap marked "one task".
 ## Free commands
 
 ```
-bash bench/e2e/cdk/install.sh                       # once per host (npm, no model)
-node bench/scenarios/lib/dry-run.js --config bench/e2e/scenario.config.js [--record]
-node bench/e2e/report.js score WORKSPACE [--conversation FILE]
+bash bench/packs/konductor/e2e/cdk/install.sh                       # once per host (npm, no model)
+node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/e2e/scenario.config.js [--record]
+node bench/packs/konductor/e2e/report.js score WORKSPACE [--conversation FILE]
 ARM_FROM=<konductor main sha> bash bench/ops/workspace/run-e2e.sh --wave 1 --plan
 bash bench/ops/workspace/debt-paid/run.sh E2E-KEY --plan
 ```

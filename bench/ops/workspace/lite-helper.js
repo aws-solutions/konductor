@@ -28,7 +28,7 @@ const CLAUDE = /claude|anthropic/i;
 function gate(costFile, ids) {
   const { readiness } = need('bench/scenarios/ready.js');
   const { loadTaskFiles } = need('bench/scenarios/files.js');
-  const pack = path.join(R, 'bench/scenarios');
+  const pack = path.join(R, 'bench/packs/konductor/scenarios');
   const lock = JSON.parse(fs.readFileSync(path.join(pack, 'content-lock.json'), 'utf8')).tasks;
   const ready = new Map(readiness(pack).map((r) => [r.id, r]));
   const tasks = new Map(loadTaskFiles(pack).map(({ task }) => [task.id, task]));
@@ -37,7 +37,7 @@ function gate(costFile, ids) {
   for (const id of ids) {
     const t = tasks.get(id); const r = ready.get(id);
     const skip = (why, needs) => skipped.push({ id, why, needs });
-    if (!t || !r) { skip('not in the pack at this head', 'the task file back in bench/scenarios'); continue; }
+    if (!t || !r) { skip('not in the pack at this head', 'the task file back in bench/packs/konductor/scenarios'); continue; }
     const v = t.version; const rc = t.review?.recheck;
     if (!r.ready) { skip(`not ready: ${r.reasons.join('; ')}`, 'a passing dry run (scenarios ready)'); continue; }
     if (r.lockBlockers.length) { skip(`lock blocked: ${r.lockBlockers.join('; ')}`, `a version bump and a non-Claude recheck of the new version (D-150)`); continue; }
@@ -72,7 +72,7 @@ function spent(dir) {
 // fill), and it must not count as a clean run or as a konductor run with no skill load (DEBT D-160). Older pins never
 // return such a row, so this changes nothing for them.
 function rows(dirs, { keepSkipped = false } = {}) {
-  const { pilotRows } = need('bench/scenarios/pilot-table.js');
+  const { pilotRows } = need('bench/packs/konductor/scenarios/pilot-table.js');
   const m = new Map();
   for (const d of dirs) {
     if (!fs.existsSync(path.join(d, 'run-config.json'))) continue;

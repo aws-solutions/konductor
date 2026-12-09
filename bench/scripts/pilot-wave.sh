@@ -179,7 +179,7 @@ LOCK=()
 [ "$B" != t9 ] || LOCK=(flock -x /var/tmp/konductor-heavy.lock)
 
 RUN=(run --suite pilot --tasks "$TASKS" --arms vanilla --replicates 1 --parallel 1
-  --extra-tasks "$R/bench/scenarios/$B" --repo-root "$R" --hide "$R" --isolate unshare --seed 20261119
+  --extra-tasks "$R/bench/packs/konductor/scenarios/$B" --repo-root "$R" --hide "$R" --isolate unshare --seed 20261119
   --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --python "$PY312"
   --budget-credits "$CEIL" --run-credit-limit "$RUNLIM")
 

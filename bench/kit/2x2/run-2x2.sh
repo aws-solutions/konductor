@@ -29,7 +29,7 @@ KBIN=${KBIN:-$S/bin/kiro-cli-$KIRO_VERSION/kiro-cli}
 CBIN=${CBIN:-$S/bin/claude-code/$CC_VERSION/claude}
 LOCK=${LOCK:-/var/tmp/konductor-heavy.lock}
 BJ=$R/bench/runner/bench.js
-X=$R/bench/rootcause,$R/bench/sdlc   # extra task dirs: rootcause tasks and the sdlc suite
+X=$R/bench/packs/konductor/rootcause,$R/bench/packs/konductor/sdlc   # extra task dirs: rootcause tasks and the sdlc suite
 # SR-32 split, recorded before any run: a task is DEV when sha256("konductor-2x2 SR-32 split v1:" + id), first 8 hex
 # digits as a number, is divisible by 3; otherwise HELD-OUT. `check` recomputes it and refuses any edit of these lists.
 SPLIT_SALT="konductor-2x2 SR-32 split v1:"
@@ -71,7 +71,7 @@ load_frozen() {
     done
   done
   COMMON=(--suite rootcause --seed "$SEED" --parallel 1 --repo-root "$R" --cache "$S/cache" --cargo-target "$S/cargo-target"
-    --extra-tasks "$R/bench/sdlc" --hide "$R" --isolate unshare --effort "$EFFORT")
+    --extra-tasks "$R/bench/packs/konductor/sdlc" --hide "$R" --isolate unshare --effort "$EFFORT")
   KIRO=(--arms "vanilla,konductor=$COMMIT" --model claude-sonnet-5.5 --agent-engine v3 --kiro-bin "$KBIN")
   CC=(--arms "cc-vanilla,cc-konductor=$COMMIT" --model us.anthropic.claude-sonnet-5-5 --claude-bin "$CBIN"
     --aws-profile "$AWSP" --aws-region "$REGION" --run-budget-usd "$RUN_CAP_USD")

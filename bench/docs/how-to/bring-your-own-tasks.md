@@ -168,7 +168,7 @@ runs the template end to end with a stubbed agent on every test pass.
 - Runs want OS isolation (`unshare` on Linux, `sandbox-exec` on macOS). Without it a run is recorded as not
   comparable and no verdict counts it.
 - The bench expects Python 3.12 for tasks that run Python, and warns on another version.
-- A fixture folder missing from the pack is looked up in the bench's own `bench/fixtures`.
+- A fixture folder missing from the pack is looked up in the bench's own `bench/packs/konductor/fixtures`.
 - A suite file can name pack folders in `extraTasks`, so a suite needs no `--extra-tasks`.
 - A pack cannot hold a "real" task (one built from a cached outside repository).
 

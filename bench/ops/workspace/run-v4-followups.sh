@@ -110,7 +110,7 @@ PROFILE=${AWS_PROFILE_NAME:-default}
 # other steps are not held back.
 PANEL_STOP=
 if [ -z "${PANEL:-}" ]; then
-  if out=$(node "$HERE/../../judge/suite-panel.js" "$R/bench/suites/pack.json" 2>&1); then PANEL=$out; else PANEL=; PANEL_STOP=$out; fi
+  if out=$(node "$HERE/../../judge/suite-panel.js" "$R/bench/packs/konductor/suites/pack.json" 2>&1); then PANEL=$out; else PANEL=; PANEL_STOP=$out; fi
 fi
 need_panel() { [ -z "$PANEL_STOP" ] || { echo "STOP: no three-judge panel: $PANEL_STOP" >&2; exit 3; }; }
 BLIND_FIX=29a4d449b
@@ -131,7 +131,7 @@ CARD_RUN_LIMIT=${CARD_RUN_LIMIT:-270}
 CARD_TASK=cx-carddemo-batchday
 TASKS_C=$S/tasks-c
 SIGNOFF=$S/carddemo-key.signoff
-CX_KEY_REL=bench/complex/fixtures/cx-carddemo-batchday/.bench-answer-key.md
+CX_KEY_REL=bench/packs/konductor/complex/fixtures/cx-carddemo-batchday/.bench-answer-key.md
 PY312=${PY312:-}
 KSHA=c042c7ba7520a3332f1151e3f9733f7033557e65
 V5Q=$FU/v5q
@@ -185,7 +185,7 @@ since() {
 # extra_of TASK: the --extra-tasks list the v4 judge step used for TASK.
 extra_of() {
   if [ "$1" = cx-carddemo-batchday ]; then echo "$S/tasks-c/tasks"; return; fi
-  node -p "require('$R/bench/suites/pack.json').extraTasks.map((d) => '$R/bench/' + d).join(',')"
+  node -p "require('$R/bench/packs/konductor/suites/pack.json').extraTasks.map((d) => '$R/bench/packs/konductor/' + d).join(',')"
 }
 
 # finished_runs: the relative path of every finished vanilla and adaptive run to rejudge, one per line.
@@ -477,7 +477,7 @@ card_why() {
   arm=$(node -p "require('$S/plan.json').adaptiveArm")
   [ -d "${arm#*=dir:}" ] || { echo "the frozen adaptive arm tree ${arm#*=dir:} is missing"; return; }
   [ -s "$TASKS_C/manifest.json" ] || { echo "no study C task copy at $TASKS_C"; return; }
-  want=$(node -e "console.log(require('$R/bench/ops/prompt-fixes/carddemo-git.js').treeHash('$R/bench/complex/hidden/$CARD_TASK'))")
+  want=$(node -e "console.log(require('$R/bench/ops/prompt-fixes/carddemo-git.js').treeHash('$R/bench/packs/konductor/complex/hidden/$CARD_TASK'))")
   got=$(node -p "require('$TASKS_C/manifest.json').hashes.hidden")
   [ "$want" = "$got" ] || { echo "$TASKS_C holds other hidden tests than $R"; return; }
   [ -s "$SIGNOFF" ] && [ "$(cut -d' ' -f1 "$SIGNOFF")" = "$(sha256sum "$R/$CX_KEY_REL" | cut -d' ' -f1)" ] || { echo "the CardDemo Pattern key is not signed off for its current bytes ($SIGNOFF)"; return; }
@@ -795,7 +795,7 @@ planonly_plan() {
   echo "cap: $PO_CAP credits, hard run limit $PO_LIMIT each; a run starts only with its limit left"
   echo "forecast: about $(node -p "$PO_REPS * (1.7 + 2.9)") credits (v4 means for the small t1 task, vanilla 1.7 and v5q 2.9, times $PO_REPS reps); the reviews do not fire on a task that changes no file"
   echo "score: tree unchanged (task checks) and the reply holds a plan (3 list items, 2 project files named, a risk word); no AI judge; result: $PO/result.txt"
-  echo "frozen at the first paid start: task file sha256 $(sha256sum "$R/bench/scenarios/plan-only/$PO_TASK.json" | cut -c1-12), reply rules sha256 $(node -p "require('$POJS').rulesHash().slice(0, 12)")"
+  echo "frozen at the first paid start: task file sha256 $(sha256sum "$R/bench/packs/konductor/scenarios/plan-only/$PO_TASK.json" | cut -c1-12), reply rules sha256 $(node -p "require('$POJS').rulesHash().slice(0, 12)")"
   if [ -f "$KBIN" ] && [ "$(sha256sum "$KBIN" | cut -d' ' -f1)" = "$KBIN_PIN" ]; then echo "check: kiro-cli pin: ok"; else echo "check: kiro-cli pin: NO (a paid start would stop)"; fi
   if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
   if node "$R/bench/scenarios/content-lock.js" 2> /dev/null | grep -q "^ok: .* task(s) match"; then echo "check: the task is in content-lock.json and matches: ok"; else echo "check: content-lock.json does not match the task files: NO"; fi

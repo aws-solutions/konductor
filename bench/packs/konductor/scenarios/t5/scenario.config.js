@@ -2,9 +2,9 @@
 'use strict';
 
 // T5's batch config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t5/scenario.config.js [id ...]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t5/scenario.config.js <id>
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t5/scenario.config.js normalize|map|review|assemble <id>   (needs T5_AUTH)
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t5/scenario.config.js [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t5/scenario.config.js <id>
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t5/scenario.config.js normalize|map|review|assemble <id>   (needs T5_AUTH)
 // normalize puts the author's repository into work/<id>/fixture/ (the author may have written it at the top) and adds
 // the scoring kit to hidden/ (lib/build-hidden.js). Hidden dirs are laid over the workspace root as they are, except a
 // twin's (its tests sit in hidden/), so there is no canary: each tests check names its test files.

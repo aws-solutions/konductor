@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# The owner's sign-off of the spec probe sets (bench/spec-probes, DEBT D-325). Free: no model call, no network.
+# The owner's sign-off of the spec probe sets (bench/packs/konductor/spec-probes, DEBT D-325). Free: no model call, no network.
 #   bash bench/ops/workspace/sign-spec-probes.sh [--by NAME]
 # It runs the fairness gate once (bench.js spec-probe-check --json), then for each set prints the task, the number of
 # probes, each probe's rule in one line, the answer sets it passed and failed on, the reference gaps and warnings, and asks
@@ -193,5 +193,5 @@ if [ "${#SIGNED_NOW[@]}" -gt 0 ]; then
 fi
 echo "signed now: ${SIGNED_NOW[*]:-none}"
 echo "not signed: ${NOT_SIGNED[*]:-none}"
-[ "${#SIGNED_NOW[@]}" -gt 0 ] && echo "Next: commit bench/spec-probes/*/meta.json and bench/scenarios/content-lock.json."
+[ "${#SIGNED_NOW[@]}" -gt 0 ] && echo "Next: commit bench/packs/konductor/spec-probes/*/meta.json and bench/packs/konductor/scenarios/content-lock.json."
 exit 0

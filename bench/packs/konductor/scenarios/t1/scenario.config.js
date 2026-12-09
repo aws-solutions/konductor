@@ -2,9 +2,9 @@
 'use strict';
 
 // T1's batch config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t1/scenario.config.js [id ...] [--record] [--json]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t1/scenario.config.js <id> [data|key]
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t1/scenario.config.js map|review|fix|answers|recheck|log-author|assemble <id>   (needs T1_AUTH)
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t1/scenario.config.js [id ...] [--record] [--json]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t1/scenario.config.js <id> [data|key]
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t1/scenario.config.js map|review|fix|answers|recheck|log-author|assemble <id>   (needs T1_AUTH)
 // The dry run also scores the free shallow answer (the reference's docs, config and tests without its code changes;
 // gate 40 or less) and drops a hung test into a copy of the hidden dir (the canary). Python tasks name the shared bridge
 // and timeout helper (bench/scenarios/lib/hidden) in .bench-lib.json.
@@ -16,11 +16,11 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { shallowOverlay, isCode } = require('../lib/answers.js');
-const { listTree } = require('../lib/workspace.js');
+const { shallowOverlay, isCode } = require('../../../../scenarios/lib/answers.js');
+const { listTree } = require('../../../../scenarios/lib/workspace.js');
 
 const DIR = __dirname;
-const helper = (name) => fs.readFileSync(path.join(DIR, '..', 'lib', 'hidden', name), 'utf8');
+const helper = (name) => fs.readFileSync(path.join(require('../../../../runner/lib/hidden-lib.js').LIB_DIR, name), 'utf8');
 
 const STACKS = {
   node: {
@@ -71,7 +71,7 @@ function fix(s, id) {
   fs.rmSync(`${w}.v1`, { recursive: true, force: true });
   fs.cpSync(w, `${w}.v1`, { recursive: true });
   const extra = `\n\n## Fix round\n\nThe files you wrote are in the current directory. A reviewer ran them and found these problems:\n\n${problems}\n\nFix them in place and delete any stray or abandoned files (a solution overlay must contain only files that belong in the finished change; hidden tests must find the code they import without help from the environment, for example by adding the source folder to sys.path or requiring it by relative path). Then verify again from a scratch folder: existing tests pass on fixture plus solution, every hidden test and every check passes on fixture plus solution, and at most 20% of hidden tests pass on the plain fixture. Finish within about 30 tool calls. Keep the same task id and the same file layout.`;
-  const prompt = require('../lib/prompt.js').render(s.cfg, id) + extra;
+  const prompt = require('../../../../scenarios/lib/prompt.js').render(s.cfg, id) + extra;
   const r = s.call(b.author, w, prompt, `${id}.fix`);
   s.logCall(id, 'fix', b.author, r);
   const { credits } = r;

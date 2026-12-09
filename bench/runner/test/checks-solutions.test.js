@@ -14,8 +14,8 @@ const { buildCheckEnv } = require('../lib/env.js');
 const { loadTasks, suiteExtraDirs, BENCH_DIR } = require('../lib/tasks.js');
 const { mkScratch } = require('./scratch.js');
 
-// bench/tasks plus every extra directory a suite declares; an extra task keeps its solutions beside its task file.
-const solutionsOf = (task) => path.join(task.extraDir ?? path.join(BENCH_DIR, 'tasks'), 'solutions');
+// bench/packs/konductor/tasks plus every extra directory a suite declares; an extra task keeps its solutions beside its task file.
+const solutionsOf = (task) => path.join(task.extraDir ?? path.join(BENCH_DIR, 'packs', 'konductor', 'tasks'), 'solutions');
 
 for (const [id, task] of loadTasks(BENCH_DIR, { extraDirs: suiteExtraDirs('rootcause', BENCH_DIR) })) {
   const SOLUTIONS = solutionsOf(task);

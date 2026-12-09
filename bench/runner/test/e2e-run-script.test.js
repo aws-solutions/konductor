@@ -14,7 +14,7 @@ const { mkScratch } = require('./scratch.js');
 
 const R = path.join(__dirname, '..', '..', '..');
 const SCRIPT = path.join(R, 'bench', 'ops', 'workspace', 'run-e2e.sh');
-const CDK_PIN = require(path.join(R, 'bench', 'e2e', 'cdk', 'package.json')).dependencies;
+const CDK_PIN = require(path.join(R, 'bench', 'packs', 'konductor', 'e2e', 'cdk', 'package.json')).dependencies;
 
 // The fake bench run: logs its --arms and --run-credit-limit, writes a run ledger line of FAKE_CREDITS and a result.json.
 const FAKE_BENCH = `

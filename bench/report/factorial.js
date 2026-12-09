@@ -10,6 +10,7 @@
 // for Claude Code, so it is compared only as a konductor / vanilla ratio inside one harness.
 
 const path = require('node:path');
+const { layout } = require('../runner/lib/paths.js');
 const { loadRuns } = require('./load.js');
 const { loadTasks } = require('../runner/lib/tasks.js');
 const { analyze } = require('./generate.js');
@@ -294,7 +295,7 @@ function buildFactorial({ dirs, arms = {}, benchDir, extraDirs = [], scoringFile
   const sdlc = qualityPack ? require('./sdlc.js').summarizeSdlc({ cells: loaded, tasks, pack: qualityPack, taskIds }) : null;
   const quote = mergeQuote(loaded.map((c) => c.quote));
   // The level header is a konductor pack tool (scenarios/konductor/levels.js); it loads when a 2x2 report is built.
-  const { levelHeader } = require('../scenarios/konductor/levels.js');
+  const { levelHeader } = require(path.join(layout().scenarios, 'konductor', 'levels.js'));
   const levelLine = levelHeader(loaded.map((c) => ({ cell: labelOf(c.spec), level: c.run.config?.level ?? null })));
   const result = {
     schemaVersion: 1, kind: 'factorial-2x2', quote, tasks: taskIds, replicates: { min: reps.min, perTask: reps.perTask },

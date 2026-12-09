@@ -2,10 +2,10 @@
 'use strict';
 
 // T7's batch config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t7/scenario.config.js [id ...] [--record]
-//   node bench/scenarios/lib/answers.js --config bench/scenarios/t7/scenario.config.js lazy|alt [id ...]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t7/scenario.config.js <id>
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t7/scenario.config.js prompt|author|fix|map|review|assemble <id> [FILE]   (needs T7_AUTH)
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t7/scenario.config.js [id ...] [--record]
+//   node bench/scenarios/lib/answers.js --config bench/packs/konductor/scenarios/t7/scenario.config.js lazy|alt [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t7/scenario.config.js <id>
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t7/scenario.config.js prompt|author|fix|map|review|assemble <id> [FILE]   (needs T7_AUTH)
 // A task's output is one document with a fenced JSON block tagged with the key's `block` (for example ```status),
 // graded by plan-grade.cjs and plan.test.cjs (bench/scenarios/lib/hidden, named in each hidden dir's .bench-lib.json).
 // The mechanical lazy answer adds the ids the key says must not be named (the decoys); the mapping prompt is the
@@ -18,7 +18,7 @@ const DIR = __dirname;
 const FAMILY = { 'gpt-5.6-luna': 'openai', 'deepseek-3.2': 'deepseek', 'glm-5': 'zhipu', 'qwen3-coder-next': 'alibaba', 'minimax-m2.5': 'minimax' };
 const TEST_CMD = 'node --test --test-timeout=15000 hidden/*.test.*';
 const GRADER_FILES = ['plan-grade.cjs', 'plan.test.cjs'];
-const LIB_HIDDEN = path.join(DIR, '..', 'lib', 'hidden');
+const LIB_HIDDEN = require('../../../../runner/lib/hidden-lib.js').LIB_DIR;
 const ID = /^[A-Z][A-Z0-9]{0,9}-\d{1,5}$/;
 const keyOf = (task) => JSON.parse(fs.readFileSync(path.join(DIR, 'hidden', task.hidden || task.id, 'hidden', 'key.json'), 'utf8'));
 
@@ -122,7 +122,7 @@ function prompt(s, id) {
   fs.mkdirSync(path.join(w, 'hidden'), { recursive: true });
   for (const f of GRADER_FILES) fs.copyFileSync(path.join(LIB_HIDDEN, f), path.join(w, 'hidden', f));
   if (b.controlKind === 'twin') fs.cpSync(path.join(DIR, 'fixtures', b.twinOf), path.join(w, 'fixture'), { recursive: true });
-  fs.writeFileSync(s.work(`${id}.prompt.txt`), require('../lib/prompt.js').render(s.cfg, id));
+  fs.writeFileSync(s.work(`${id}.prompt.txt`), require('../../../../scenarios/lib/prompt.js').render(s.cfg, id));
   return { id, dir: w };
 }
 

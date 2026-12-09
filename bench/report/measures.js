@@ -60,7 +60,7 @@ function summarize(rows) {
 
 function toMarkdown(rows, summary) {
   const out = ['# Quality measures without a model call', '',
-    'Hidden: the run\'s hidden tests. Probes: the task\'s spec probes (bench/spec-probes), on a scratch copy; an UNSIGNED set is a pilot, not a measure.',
+    'Hidden: the run\'s hidden tests. Probes: the task\'s spec probes (bench/packs/konductor/spec-probes), on a scratch copy; an UNSIGNED set is a pilot, not a measure.',
     'Strength: the arm\'s own tests against the bench\'s wrong answers (caught = some test fails) and its independent correct answer (accepts = all pass).', '',
     '## Per task and arm', '', '| task | arm | runs | hidden % | probes % | probe set | wrong answers caught | alt accepted |', '|---|---|---|---|---|---|---|---|'];
   for (const s of summary) out.push(`| ${s.taskId} | ${s.armId} | ${s.runs} | ${cell(s.hiddenPct)} | ${cell(s.probePct)} | ${s.signed === null ? 'none' : s.signed ? 'signed' : 'UNSIGNED'} | ${s.wrong ? `${s.caught} of ${s.wrong}` : '-'} | ${s.alt ? `${s.altOk} of ${s.alt}` : '-'} |`);

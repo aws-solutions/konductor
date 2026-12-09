@@ -14,7 +14,7 @@ const { cells, forecast, readsOf, lastRunCap, armLines, check, spec, baseline, f
 // D-383: the #433 retest's cap was 80 x 2.3 = 184, and it stopped 4 runs short, because a run starts only while the credits left
 // cover the run floor (16.5). The cap that lets the last run start is the 79 runs before it at their price plus that floor.
 test('lastRunCap: the runs before the last at their price (mean x factor, at least earlyStopFloor) plus the larger of limit and floor', () => {
-  const r = lastRunCap(require('../../suites/skillpr-433-retest.manifest.json'));
+  const r = lastRunCap(require('../../packs/konductor/suites/skillpr-433-retest.manifest.json'));
   assert.deepEqual(r, { cap: 198.2, runs: 80, floor: 16.5 });
   const m = { cap: 40, runLimit: 10, runFloor: 5, forecastFactor: 1.2, cells: [{ arm: 'a', task: 't', runs: 3, mean: 5 }, { arm: 'b', task: 't', runs: 1, mean: 1 }] };
   assert.deepEqual(lastRunCap(m), { cap: 28, runs: 4, floor: 10 });
@@ -23,7 +23,7 @@ test('lastRunCap: the runs before the last at their price (mean x factor, at lea
 });
 
 test('the context-fixes manifest: 43 runs in Fable\'s order, about 1,410 credits at the v5q means, cap 1,600 and hard limit 80', () => {
-  const m = require('../../suites/context-fixes.manifest.json');
+  const m = require('../../packs/konductor/suites/context-fixes.manifest.json');
   const c = cells(m);
   assert.equal(c.length, 43);
   assert.deepEqual(c[0], ['t6-req-data-export', 'ctx-s1b', 1]);
@@ -38,7 +38,7 @@ test('the context-fixes manifest: 43 runs in Fable\'s order, about 1,410 credits
 // S3 is out of this test (Fable, 2026-12-02): the pass 9 skills server cannot read a moved references/ file through get_skill, so no arm may
 // carry one. Checked on each draft commit this clone has.
 test('no arm of the context-fix test carries a references/ file (S3 is out until an arm uses a server that reads them)', () => {
-  const m = require('../../suites/context-fixes.manifest.json');
+  const m = require('../../packs/konductor/suites/context-fixes.manifest.json');
   const repo = path.resolve(__dirname, '../../..');
   assert.deepEqual(m.arms.map((a) => a.name), ['ctx-s1b', 'ctx-s125']);
   for (const a of m.arms) {
@@ -99,7 +99,7 @@ test('a live plan: spec, check and baseline read its own arms and never the pass
 });
 
 test('the s3-skill-refs plan: base arm A runs live, B and its repeat share one overlay, 5 task cells, cap 1,675', () => {
-  const m = require('../../suites/s3-skill-refs.manifest.json');
+  const m = require('../../packs/konductor/suites/s3-skill-refs.manifest.json');
   assert.equal(m.live, true);
   assert.ok(m.arms.some((a) => a.name === m.base.arm && !a.overlay));
   const b = m.arms.filter((a) => a.overlay);
@@ -115,8 +115,8 @@ test('the s3-skill-refs plan: base arm A runs live, B and its repeat share one o
 });
 
 test('the s3-skill-refs-cc pilot: the same live arms on Claude Code, 6 runs priced in USD, cap USD 22, no run limit above 8', () => {
-  const kiro = require('../../suites/s3-skill-refs.manifest.json');
-  const m = require('../../suites/s3-skill-refs-cc.manifest.json');
+  const kiro = require('../../packs/konductor/suites/s3-skill-refs.manifest.json');
+  const m = require('../../packs/konductor/suites/s3-skill-refs-cc.manifest.json');
   assert.equal(m.harness, 'claude');
   assert.equal(m.live, true);
   assert.deepEqual(m.arms, kiro.arms.slice(0, 2), 'the arms are the Kiro plan\'s A and B');
@@ -126,12 +126,12 @@ test('the s3-skill-refs-cc pilot: the same live arms on Claude Code, 6 runs pric
 });
 
 test('the s3-read-cue plan (D-424): the S3 live arms on refs-pr-review-pending, 3 runs a cell with an A/A, 9 runs priced at the highest similar measured run, cap 80', () => {
-  const s3 = require('../../suites/s3-skill-refs.manifest.json');
-  const m = require('../../suites/s3-read-cue.manifest.json');
+  const s3 = require('../../packs/konductor/suites/s3-skill-refs.manifest.json');
+  const m = require('../../packs/konductor/suites/s3-read-cue.manifest.json');
   assert.equal(m.live, true);
   assert.equal(m.capAtStart, true);
   assert.deepEqual(m.arms, s3.arms, 'the same A, B and B repeat as the S3 test: main against #560 head');
-  assert.deepEqual(m.extraTasks, ['refs'], 'the task lives in bench/refs, which the pack suite does not name');
+  assert.deepEqual(m.extraTasks, ['refs'], 'the task lives in bench/packs/konductor/refs, which the pack suite does not name');
   assert.equal(cells(m).length, 9);
   assert.ok(m.cells.every((c) => c.task === 'refs-pr-review-pending' && c.runs >= 3), 'one task, the 3 runs a cell the method asks for');
   assert.ok(m.cells.some((c) => c.aa), 'an A/A cell measures the noise');
@@ -142,7 +142,7 @@ test('the s3-read-cue plan (D-424): the S3 live arms on refs-pr-review-pending, 
 
 test('extraTasksOf: the manifest\'s extra task folders as absolute paths under the checkout, or "-" when it names none', () => {
   assert.equal(extraTasksOf('/r', { }), '-');
-  assert.equal(extraTasksOf('/r', { extraTasks: ['refs', 'refs-tail'] }), '/r/bench/refs,/r/bench/refs-tail');
+  assert.equal(extraTasksOf('/r', { extraTasks: ['refs', 'refs-tail'] }), '/r/bench/packs/konductor/refs,/r/bench/packs/konductor/refs-tail');
 });
 
 /** A live plan with an A/A cell (b2 repeats b) and a run in each of its cells, so the report has rows to label. */

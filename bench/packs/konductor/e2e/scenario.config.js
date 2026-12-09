@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The batch config of bench/e2e for the shared free tools (bench/scenarios/lib): the answer-key gates of
+// The batch config of bench/packs/konductor/e2e for the shared free tools (bench/scenarios/lib): the answer-key gates of
 // e2e-coffee-shop, scored with the task's own checks and no model call.
-//   node bench/scenarios/lib/dry-run.js --config bench/e2e/scenario.config.js [--record]
-//   node bench/scenarios/lib/answers.js --config bench/e2e/scenario.config.js lazy|alt   (writes answers/<id>/lazy, alt)
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/e2e/scenario.config.js [--record]
+//   node bench/scenarios/lib/answers.js --config bench/packs/konductor/e2e/scenario.config.js lazy|alt   (writes answers/<id>/lazy, alt)
 // Modes and gates (design Appendix D, on the 82 code points scaled to 100; the judges' 18 points come in wave 2):
 //   reference  fixture plus solutions/<id>, asking all six facts          95 or more, 3 times the same
 //   stub       the untouched fixture                                     20 or less, 3 times the same

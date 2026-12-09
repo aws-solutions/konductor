@@ -95,10 +95,10 @@ run() {
 R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
 # $T/Rp: the same bench with a pack.json that has two judges and a pending third seat, to cover the stop a pending seat causes (D-354).
-mkdir -p "$T/Rp/bench/suites"
+mkdir -p "$T/Rp/bench/packs/konductor/suites"
 for e in "$R_REAL"/bench/*; do [ "$(basename "$e")" = suites ] || ln -s "$e" "$T/Rp/bench/"; done
-for e in "$R_REAL"/bench/suites/*; do [ "$(basename "$e")" = pack.json ] || ln -s "$e" "$T/Rp/bench/suites/"; done
-node -e "const s = require('$R_REAL/bench/suites/pack.json'); s.judges = s.judges.slice(0, 2); s.judgePending = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 on kiro-cli' }]; require('fs').writeFileSync('$T/Rp/bench/suites/pack.json', JSON.stringify(s))"
+for e in "$R_REAL"/bench/packs/konductor/suites/*; do [ "$(basename "$e")" = pack.json ] || ln -s "$e" "$T/Rp/bench/packs/konductor/suites/"; done
+node -e "const s = require('$R_REAL/bench/packs/konductor/suites/pack.json'); s.judges = s.judges.slice(0, 2); s.judgePending = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 on kiro-cli' }]; require('fs').writeFileSync('$T/Rp/bench/packs/konductor/suites/pack.json', JSON.stringify(s))"
 
 # 1. blind --plan: calls only the plan judge, writes nothing
 fresh; before=$(snap)
@@ -167,8 +167,8 @@ card_fresh() {
     echo "{\"kind\":\"run\",\"unit\":\"credits\",\"credits\":${c#*:},\"cached\":false,\"ok\":true}" > "$T/S/runs/C/cx-carddemo-batchday/$arm/r1/credit-ledger.jsonl"
   done
   mkdir -p "$T/S/tasks-c/suites" "$T/arm-tree"
-  node -e "const h = require('$R_REAL/bench/ops/prompt-fixes/carddemo-git.js').treeHash('$R_REAL/bench/complex/hidden/cx-carddemo-batchday'); console.log(JSON.stringify({ hashes: { hidden: h } }))" > "$T/S/tasks-c/manifest.json"
-  echo "$(sha256sum "$R_REAL/bench/complex/fixtures/cx-carddemo-batchday/.bench-answer-key.md" | cut -d' ' -f1) 2026-11-28T00:00Z owner" > "$T/S/carddemo-key.signoff"
+  node -e "const h = require('$R_REAL/bench/ops/prompt-fixes/carddemo-git.js').treeHash('$R_REAL/bench/packs/konductor/complex/hidden/cx-carddemo-batchday'); console.log(JSON.stringify({ hashes: { hidden: h } }))" > "$T/S/tasks-c/manifest.json"
+  echo "$(sha256sum "$R_REAL/bench/packs/konductor/complex/fixtures/cx-carddemo-batchday/.bench-answer-key.md" | cut -d' ' -f1) 2026-11-28T00:00Z owner" > "$T/S/carddemo-key.signoff"
   echo "{\"adaptiveArm\":\"konductor-adaptive=dir:$T/arm-tree\"}" > "$T/S/plan.json"
 }
 cruns() { grep -c '^run ' "$CALLS"; }

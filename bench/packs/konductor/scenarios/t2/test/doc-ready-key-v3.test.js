@@ -15,7 +15,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const T2 = path.join(__dirname, '..');
-const LIB = path.join(T2, '..', 'lib', 'hidden');
+const LIB = require('../../../../../runner/lib/hidden-lib.js').LIB_DIR;
 const ID = 't2-dr-doc-ready-for-review';
 const KEYS = { base: ID, v2: `${ID}-v2`, v3: `${ID}-v3` };
 const SAVED = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'doc-ready-saved-findings.json'), 'utf8')).runs;

@@ -10,16 +10,16 @@
 //     taskErrors checks the reference asks unlock every fact and the request repeats none;
 //   - the T8 prompt files are read from T8's directory, so the two batches cannot drift apart (a prompt that exists
 //     here wins, which is how prompts/scripted.md joins).
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t13/scenario.config.js <id>
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t13/scenario.config.js audit|log-author|normalize|map|review|variants|assemble <id>
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t13/scenario.config.js [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t13/scenario.config.js <id>
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t13/scenario.config.js audit|log-author|normalize|map|review|variants|assemble <id>
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t13/scenario.config.js [id ...]
 
 const fs = require('node:fs');
 const path = require('node:path');
 const t8 = require('../t8/scenario.config.js');
-const { partDir } = require('../lib/config.js');
+const { partDir } = require('../../../../scenarios/lib/config.js');
 const { converse, unmatchedFacts } = require('../t6/tools/fake-user.js');
-const { readJson } = require('../../runner/lib/util.js');
+const { readJson } = require('../../../../runner/lib/util.js');
 
 const DIR = __dirname;
 const T8_DIR = t8.dir;

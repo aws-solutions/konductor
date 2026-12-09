@@ -234,14 +234,14 @@ test('the task text the judge sees for the earlier tasks is unchanged, so their 
 
 // ---- the design task variant that asks for diagrams ----
 
-const VARIANTS = path.join(BENCH, 'variants');
+const VARIANTS = path.join(BENCH, 'packs', 'konductor', 'variants');
 const VARIANT = 'design-hold-service-diagrams';
 const variantTasks = () => loadTasks(BENCH, { extraDirs: [VARIANTS] });
 
 test('the diagram request is a separate optional task: the original task and every suite are unchanged', () => {
-  assert.equal(loadTasks(BENCH).has(VARIANT), false, 'bench/tasks does not hold the variant');
-  for (const f of fs.readdirSync(path.join(BENCH, 'suites')).filter((n) => n.endsWith('.json'))) {
-    const s = JSON.parse(fs.readFileSync(path.join(BENCH, 'suites', f), 'utf8'));
+  assert.equal(loadTasks(BENCH).has(VARIANT), false, 'bench/packs/konductor/tasks does not hold the variant');
+  for (const f of fs.readdirSync(path.join(BENCH, 'packs', 'konductor', 'suites')).filter((n) => n.endsWith('.json'))) {
+    const s = JSON.parse(fs.readFileSync(path.join(BENCH, 'packs', 'konductor', 'suites', f), 'utf8'));
     assert.equal((Array.isArray(s.tasks) ? s.tasks : Object.keys(s.tasks || {})).includes(VARIANT), false, f);
     assert.equal((s.extraTasks || []).includes('variants'), false, f);
   }

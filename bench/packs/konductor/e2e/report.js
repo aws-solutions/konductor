@@ -5,14 +5,14 @@
 // The per-artifact report of the e2e suite (Fable's change C8): one row per artifact with its code points, the
 // documents and build sub-scores (35 and 55 with the judges; 23 and 49 of them are code) and the hidden spec beside
 // the total, per arm, every gap marked "one task". Free: it reads files and calls no model.
-//   node bench/e2e/report.js score WORKSPACE [--conversation FILE] [--json]   score one workspace with the task's checks
-//   node bench/e2e/report.js runs DIR [--json]                                 every result.json under DIR, per arm
+//   node bench/packs/konductor/e2e/report.js score WORKSPACE [--conversation FILE] [--json]   score one workspace with the task's checks
+//   node bench/packs/konductor/e2e/report.js runs DIR [--json]                                 every result.json under DIR, per arm
 // A check's `tests` count quarter points (hidden/e2e/points.js), so an artifact's points are its passed tests / 4.
 
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { evalCheck } = require('../runner/lib/check-matcher.js');
+const { evalCheck } = require('../../../runner/lib/check-matcher.js');
 const K = require('./hidden/coffee-shop/hidden/e2e/key.js');
 
 const TASK = path.join(__dirname, 'e2e-coffee-shop.json');

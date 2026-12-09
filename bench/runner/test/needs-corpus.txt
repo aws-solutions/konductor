@@ -1,8 +1,8 @@
-# Test files that read the konductor corpus (its tasks, fixtures, suites, scenarios or hidden helpers) or its second pack.
+# Test files that read the konductor corpus (bench/packs/konductor: its tasks, fixtures, suites and scenarios) or its second pack.
 # bench/scripts/harness-test.sh (make bench-harness-test) skips them on a copy of the tree without the corpus; every other
 # test file must pass there. One path per line, relative to bench/, sorted; text after # says why.
-# A file leaves this list when it is rewritten to build its own toy pack (runner/test/helpers.js makeBench). The two that need
-# scenarios/lib/hidden (the shared hidden-test helpers, a harness folder that step 5 moves out of scenarios/) are marked so.
+# A file leaves this list when it is rewritten to build its own toy pack (runner/test/helpers.js makeBench). The corpus is
+# bench/packs/konductor; the shared hidden-test helpers (scenarios/lib/hidden) are harness and stay in the copy.
 runner/test/ask-channel.test.js # corpus
 runner/test/authoring-stubs.test.js # corpus (the stubs live in scenarios/)
 runner/test/autonomy-e2e.test.js # corpus
@@ -42,15 +42,12 @@ runner/test/make-version.test.js # corpus
 runner/test/nudge-eval.test.js # corpus
 runner/test/ops-rescore-table.test.js # corpus
 runner/test/ops-suite-script.test.js # corpus (its stub scripts read suites/*.manifest.json and scenarios/konductor/prompt-fix/expect.json)
-runner/test/outside-arm-run.test.js # hidden helpers (toy packs name scenarios/lib/hidden/py_bridge.test.js; step 5 moves it to the harness)
-runner/test/outside-arm-text.test.js # hidden helpers (the toy pack word-count's .bench-lib.json names py_bridge.test.js in scenarios/lib/hidden)
 runner/test/pack-suite.test.js # corpus
 runner/test/paired-fill.test.js # corpus
 runner/test/pilot-gaps.test.js # corpus
 runner/test/pilot-suite.test.js # corpus
 runner/test/pilot-table.test.js # corpus
 runner/test/plan-call.test.js # corpus
-runner/test/plugin-template-run.test.js # hidden helpers (same as outside-arm-run)
 runner/test/probe-report.test.js # corpus
 runner/test/probe-study.test.js # corpus
 runner/test/prompt-fix-carddemo-git.test.js # corpus
@@ -108,7 +105,6 @@ runner/test/suite-panel.test.js # corpus
 runner/test/t12-git-fixtures.test.js # corpus
 runner/test/t5-stability-in-place.test.js # corpus
 runner/test/t8-deploy-deterministic.test.js # corpus
-runner/test/task-pack-examples.test.js # hidden helpers (the toy packs name scenarios/lib/hidden/py_bridge.test.js; step 5 moves it to the harness)
 runner/test/task-v3.test.js # corpus
 runner/test/temp-leaks.test.js # corpus
 runner/test/toolchain-pins.test.js # corpus (tasks/toolchain/pins.json)

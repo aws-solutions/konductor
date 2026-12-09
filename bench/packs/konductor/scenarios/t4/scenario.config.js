@@ -2,9 +2,9 @@
 'use strict';
 
 // T4's batch config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t4/scenario.config.js [id ...]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t4/scenario.config.js <id>
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t4/scenario.config.js seed <id> <work-dir>
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t4/scenario.config.js [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t4/scenario.config.js <id>
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t4/scenario.config.js seed <id> <work-dir>
 // `seed` readies the author's empty work dir with the bench-provided hidden helpers the prompt names (iam-eval.js,
 // findings.js, the Python bridge, from bench/scenarios/lib/hidden). `assemble.js` (this batch's) writes the task; the
 // hidden dirs name the helpers in .bench-lib.json instead of committing copies.
@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DIR = __dirname;
-const LIB_HIDDEN = path.join(DIR, '..', 'lib', 'hidden');
+const LIB_HIDDEN = require('../../../../runner/lib/hidden-lib.js').LIB_DIR;
 
 const NODE_TESTS = 'Hidden tests are `hidden/*.test.js` files using node:test and node:assert.';
 const NODE_CMD = '`node --test --test-timeout=15000 hidden/*.test.js`';

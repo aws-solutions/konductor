@@ -17,8 +17,8 @@ const { mkScratch } = require('./scratch.js');
 
 const EXTRA = suiteExtraDirs('rootcause', BENCH_DIR);
 const tasks = loadTasks(BENCH_DIR, { extraDirs: EXTRA });
-// bench/tasks plus every extra directory a suite declares; each keeps negatives and solutions beside its task files.
-const ROOTS = [path.join(BENCH_DIR, 'tasks'), ...EXTRA];
+// bench/packs/konductor/tasks plus every extra directory a suite declares; each keeps negatives and solutions beside its task files.
+const ROOTS = [path.join(BENCH_DIR, 'packs', 'konductor', 'tasks'), ...EXTRA];
 
 for (const root of ROOTS) {
   const NEGATIVES = path.join(root, 'negatives');

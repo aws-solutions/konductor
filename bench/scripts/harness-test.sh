@@ -20,9 +20,8 @@ trap 'rm -rf "$COPY"' EXIT
 # The whole repository, because bench tests also read skills/, agents/, scripts/bench and the licence, and some run git on the tree.
 git -C "$R" archive HEAD | tar -x -C "$COPY"
 
-# The corpus folders and the pack manifest, as paths.js lists them.
-for d in $(node "$R/bench/scripts/lib/sh.js" corpusdirs); do rm -rf "${COPY:?}/bench/$d"; done
-rm -f "$COPY/bench/bench-pack.json"
+# The konductor pack: the corpus folders and their manifest (paths.js DEFAULT_PACK_DIR).
+rm -rf "${COPY:?}/bench/packs/konductor"
 # A copy made by git archive has no repository; give it one with a commit (the copy only, in the temp dir).
 git -C "$COPY" init -q && git -C "$COPY" add -A >/dev/null 2>&1 && git -C "$COPY" -c user.name=harness-test -c user.email=harness-test@example.invalid commit -q -m harness-test >/dev/null 2>&1
 if [ "$TOY" = 1 ]; then

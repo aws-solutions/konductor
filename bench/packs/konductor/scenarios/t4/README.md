@@ -22,9 +22,9 @@ tasks are scored by hidden tests.
 Check a task without a model call:
 
 ```sh
-TMPDIR=$(mktemp -d /tmp/t4.XXXXXX) node bench/scenarios/lib/dry-run.js --config bench/scenarios/t4/scenario.config.js t4-iam-ci-deploy-role
-node --test bench/scenarios/t4/t4.test.js bench/scenarios/t4/lib/iam-eval.test.js
-node bench/runner/bench.js scenarios lint bench/scenarios/t4 --base <konductor ref>
+TMPDIR=$(mktemp -d /tmp/t4.XXXXXX) node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t4/scenario.config.js t4-iam-ci-deploy-role
+node --test bench/packs/konductor/scenarios/t4/t4.test.js bench/packs/konductor/scenarios/t4/lib/iam-eval.test.js
+node bench/runner/bench.js scenarios lint bench/packs/konductor/scenarios/t4 --base <konductor ref>
 ```
 
 The evaluator follows the documented single-account logic (explicit deny, then allow, else implicit deny) with

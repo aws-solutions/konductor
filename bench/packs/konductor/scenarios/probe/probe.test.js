@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { TASKS, MAIN, FEATURE, CHECKLIST, BRANCH } = require('./build-tasks.js');
-const { dryRun } = require('../lib/dry-run.js');
-const { loadConfig } = require('../lib/config.js');
+const { dryRun } = require('../../../../scenarios/lib/dry-run.js');
+const { loadConfig } = require('../../../../scenarios/lib/config.js');
 
 const CFG = loadConfig(require('./scenario.config.js'));
 const { PLAYS } = CFG;

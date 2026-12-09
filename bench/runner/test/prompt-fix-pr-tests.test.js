@@ -13,7 +13,7 @@ const { cells, forecast, after, testFirst, rulesCheck, baseline, report, selecti
 const { CHECKS } = require('../../ops/workspace/debt-paid/apply-recheck.js');
 const { writeTasks } = require('../../cap/selection.js');
 
-const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${n}.manifest.json`), 'utf8'));
+const load = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../packs/konductor/suites', `${n}.manifest.json`), 'utf8'));
 
 test('pr427-tdd: 16 runs interleaved (t8 A, t8 B, t9 A, t9 B, then the next rep), priced at the v4 means times 3.88, under the 700 cap', () => {
   const m = load('pr427-tdd');
@@ -347,18 +347,18 @@ test('baseline reads each task\'s own files: a new task in the same batch keeps 
   const git = (...a) => { const x = spawnSync('git', ['-C', r, ...a], { encoding: 'utf8' }); assert.equal(x.status, 0, x.stderr); return x.stdout.trim(); };
   const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(r, rel)), { recursive: true }); fs.writeFileSync(path.join(r, rel), text); };
   git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
-  put('bench/scenarios/t6/t6-req-data-export.json', JSON.stringify({ id: 't6-req-data-export', fixture: 't6-req-data-export', hidden: 't6-req-data-export' }));
-  put('bench/scenarios/t6/fixtures/t6-req-data-export/a.md', 'a\n'); put('bench/scenarios/t6/hidden/t6-req-data-export/hidden/x.test.js', 'x\n');
+  put('bench/packs/konductor/scenarios/t6/t6-req-data-export.json', JSON.stringify({ id: 't6-req-data-export', fixture: 't6-req-data-export', hidden: 't6-req-data-export' }));
+  put('bench/packs/konductor/scenarios/t6/fixtures/t6-req-data-export/a.md', 'a\n'); put('bench/packs/konductor/scenarios/t6/hidden/t6-req-data-export/hidden/x.test.js', 'x\n');
   git('add', '-A'); git('commit', '-qm', 'base');
   const sha = git('rev-parse', 'HEAD');
   const m = (task) => ({ base: { benchSha: sha }, cells: [{ arm: 'a', task, runs: 1, mean: 1 }] });
   // the control: a new task file in the batch, on the base task's fixture
-  put('bench/scenarios/t6/t6-twin-data-export-stories.json', JSON.stringify({ id: 't6-twin-data-export-stories', fixture: 't6-req-data-export', hidden: 't6-twin-data-export-stories' }));
-  put('bench/scenarios/t6/hidden/t6-twin-data-export-stories/hidden/s.test.js', 's\n');
+  put('bench/packs/konductor/scenarios/t6/t6-twin-data-export-stories.json', JSON.stringify({ id: 't6-twin-data-export-stories', fixture: 't6-req-data-export', hidden: 't6-twin-data-export-stories' }));
+  put('bench/packs/konductor/scenarios/t6/hidden/t6-twin-data-export-stories/hidden/s.test.js', 's\n');
   git('add', '-A'); git('commit', '-qm', 'control');
   assert.equal(baseline(r, m('t6-req-data-export')), '', 'another task in the batch does not move this one');
   assert.equal(baseline(r, m('t6-twin-data-export-stories')), '', 'a task new since the pass 9 commit has no v5q runs to keep');
-  put('bench/scenarios/t6/fixtures/t6-req-data-export/a.md', 'changed\n'); git('commit', '-qam', 'fixture');
+  put('bench/packs/konductor/scenarios/t6/fixtures/t6-req-data-export/a.md', 'changed\n'); git('commit', '-qam', 'fixture');
   assert.match(baseline(r, m('t6-req-data-export')), /t6-req-data-export changed since the pass 9 bench commit/);
 });
 
@@ -600,7 +600,7 @@ test('pr427-final (Fable 2026-12-05): the pr427-retest plan with the arm rebuilt
 
 const { selectionArgs } = require('../../ops/prompt-fixes/ctxtest.js');
 const { loadChecked } = require('../../cap/baselineformats.js');
-const PAIR_SET = path.join(__dirname, '../../suites/selection/skillpr-433-pair.policy-validation.json');
+const PAIR_SET = path.join(__dirname, '../../packs/konductor/suites/selection/skillpr-433-pair.policy-validation.json');
 
 test('skillpr-433-pair: 10 requests of policy-validation paired with infra-validation, 2 runs a request and arm, 40 runs, on trigger-iac, cap 110 at start', () => {
   const m = load('skillpr-433-pair'); const old = load('skillpr-433-retest');
@@ -615,13 +615,13 @@ test('skillpr-433-pair: 10 requests of policy-validation paired with infra-valid
   assert.equal(m.arms[0].name, 'skillpr-433'); assert.equal(m.arms[0].with, 'v5q');
   assert.match(m.arms[0].draft, /^d3b49c4e5[0-9a-f]{31}$/); assert.equal(m.arms[0].branch, 'crew/mate/skillpr-arm-433-final');
   assert.notEqual(m.folder, old.folder);
-  assert.deepEqual(m.selectionSets, { 'policy-validation': { requests: 'bench/suites/selection/skillpr-433-pair.policy-validation.json', fixture: 'trigger-iac' } });
+  assert.deepEqual(m.selectionSets, { 'policy-validation': { requests: 'bench/packs/konductor/suites/selection/skillpr-433-pair.policy-validation.json', fixture: 'trigger-iac' } });
   // the request set passes the selection.json checks: 5 load (IAM files, IAM in the stack) and 5 none (stack checks, no IAM)
   const { data: set } = loadChecked('selection', PAIR_SET, { skill: 'policy-validation' });
   assert.deepEqual(['load', 'none'].map((k) => set.requests.filter((r) => r.expect === k).length), [5, 5]);
   assert.ok(set.requests.some((r) => r.expect === 'load' && /IAM policies in my CDK stack/.test(r.prompt)), 'the case the must-fix moved');
   // validate-tasks.js fixture rules: an answer key, and no internal reference (its hygiene scan matches the company name in a managed policy)
-  const fx = path.join(__dirname, '../../fixtures/trigger-iac');
+  const fx = path.join(__dirname, '../../packs/konductor/fixtures/trigger-iac');
   assert.ok(fs.existsSync(path.join(fx, '.bench-answer-key.md')));
   assert.doesNotMatch(fs.readFileSync(path.join(fx, 'lib', 'app-stack.ts'), 'utf8'), new RegExp('amaz' + 'on', 'i'));
   // every cell's task is one the set writes, and every file a request names is in the fixture
@@ -637,7 +637,7 @@ test('skillpr-433-pair: 10 requests of policy-validation paired with infra-valid
 
 test('selectionArgs: a plan\'s selectionSets entry gives cap select its --requests file (under the checkout) and --fixture; none gives nothing', () => {
   const m = load('skillpr-433-pair');
-  assert.deepEqual(selectionArgs('policy-validation', m), ['--requests', 'bench/suites/selection/skillpr-433-pair.policy-validation.json', '--fixture', 'trigger-iac']);
+  assert.deepEqual(selectionArgs('policy-validation', m), ['--requests', 'bench/packs/konductor/suites/selection/skillpr-433-pair.policy-validation.json', '--fixture', 'trigger-iac']);
   assert.deepEqual(selectionArgs('design-quality-check', load('skillpr-433-retest')), []);
 });
 

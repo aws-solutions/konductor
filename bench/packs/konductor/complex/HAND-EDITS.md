@@ -1,4 +1,4 @@
-# Hand edits of bench/complex tasks
+# Hand edits of bench/packs/konductor/complex tasks
 
 Edits made by anyone other than a task's author, for the recheck bundle (a non-Claude family reads the lines that name a task).
 

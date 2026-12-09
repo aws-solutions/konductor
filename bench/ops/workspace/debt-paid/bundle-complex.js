@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Builds one recheck work dir for a complex task (bench/complex/<id>.json), the way standard-recheck/bundle.js does
+// Builds one recheck work dir for a complex task (bench/packs/konductor/complex/<id>.json), the way standard-recheck/bundle.js does
 // for a scenario task. Free: reads the pinned bench, never calls a model.
 //   BENCH_REPO=<pinned checkout> node bundle-complex.js <outdir> <id> [id ...]
 // Per task: tasks/<id>/{task.json (no review, pilot, handEdited or authorship), fixture/ (the agent's start folder,
@@ -12,7 +12,7 @@ const path = require('node:path');
 
 const REPO = process.env.BENCH_REPO;
 if (!REPO) throw new Error('set BENCH_REPO to the pinned checkout');
-const COMPLEX = path.join(REPO, 'bench/complex');
+const COMPLEX = path.join(REPO, 'bench/packs/konductor/complex');
 const { ANSWER_KEY } = require(path.join(REPO, 'bench/runner/lib/check-matcher.js'));
 
 const [out, ...ids] = process.argv.slice(2);

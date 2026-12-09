@@ -32,7 +32,7 @@ python3 --version 2>&1 | grep -q '^Python 3\.12\.' || die "python3 is not 3.12 o
 say "PR312 functional probe: konductor commit $COMMIT ($BUILD_REF), 12 prompts, soft cap $SOFT_CR credits, ceiling $CEIL_CR"
 git -C "$R" merge-base --is-ancestor fc452e64 "$COMMIT" || die "the build does not contain the PR #312 head fc452e64"
 CMD=(node "$BJ" run --suite rootcause --seed "$SEED" --parallel 1 --repo-root "$R" --cache "$SHARED/cache" --cargo-target "$SHARED/cargo-target"
-  --extra-tasks "$R/bench/sdlc,$HERE/tasks" --hide "$R" --isolate unshare --effort "$EFFORT" --timeout-sec "$TIMEOUT_SEC"
+  --extra-tasks "$R/bench/packs/konductor/sdlc,$HERE/tasks" --hide "$R" --isolate unshare --effort "$EFFORT" --timeout-sec "$TIMEOUT_SEC"
   --arms "konductor=$COMMIT" --model claude-sonnet-5.5 --agent-engine v3 --kiro-bin "$KBIN"
   --out "$OUT" --tasks "$TASKS" --replicates 1 --budget-credits "$CEIL_CR")
 if [ "$MODE" = --dry-run ]; then

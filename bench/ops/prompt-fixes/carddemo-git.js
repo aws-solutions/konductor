@@ -4,7 +4,7 @@
 
 // Batch C's task copy: cx-carddemo-batchday with a git-initialised fixture, so a team plan can use worktrees. Free.
 //   node carddemo-git.js --bench B --out DIR
-// Copies bench/complex's task file, fixture, hidden tests, solution, partials and stub for the task into DIR/tasks (the
+// Copies bench/packs/konductor/complex's task file, fixture, hidden tests, solution, partials and stub for the task into DIR/tasks (the
 // layout an --extra-tasks directory has), and adds DIR/tasks/fixtures/<fixture>/dotgit: one commit on main of the fixture
 // without its answer key, with a fixed identity and date, so the commit id is the same on every build. Writes
 // DIR/suites/complex.json (this one task, extraTasks DIR/tasks) for bench --suites-dir, and DIR/manifest.json: the commit id
@@ -14,6 +14,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { layout } = require('../../runner/lib/paths.js');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
@@ -41,7 +42,7 @@ function treeHash(dir, skip = () => false) {
 }
 
 function build({ bench, out }) {
-  const src = path.join(bench, 'complex');
+  const src = layout(bench).dir('complex');
   const task = JSON.parse(fs.readFileSync(path.join(src, `${ID}.json`), 'utf8'));
   const O = path.resolve(out);
   if (fs.existsSync(O) && fs.readdirSync(O).length) throw new Error(`${O} is not empty; build into a new directory`);

@@ -11,8 +11,8 @@
 //   decoys are unchanged.
 //   Block keys (T8, T10, T12): a list cap the request never states is raised to what a careful answer needs, and a regex
 //   that wants a word neither the request nor the folder supplies takes the wordings the saved runs used.
-//   node bench/scenarios/rewrite-standard-keys.js            write the keys
-//   node bench/scenarios/rewrite-standard-keys.js --check    exit 1 when a written key differs from what this would write
+//   node bench/packs/konductor/scenarios/rewrite-standard-keys.js            write the keys
+//   node bench/packs/konductor/scenarios/rewrite-standard-keys.js --check    exit 1 when a written key differs from what this would write
 
 const fs = require('node:fs');
 const path = require('node:path');

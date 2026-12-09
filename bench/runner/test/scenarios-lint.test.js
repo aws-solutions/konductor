@@ -259,7 +259,7 @@ test('a baseline entry marks a finding known; an entry that no longer matches is
 });
 
 test('the repository lint baseline is shrink-only data: every entry names a DEBT row or a review', () => {
-  const { known } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../scenarios/lint-baseline.json'), 'utf8'));
+  const { known } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../packs/konductor/scenarios/lint-baseline.json'), 'utf8'));
   for (const [k, why] of Object.entries(known)) {
     assert.match(k, /^[a-z0-9-]+\|(key-negation|bare-test-dir|solution-link|fixture-tells|claim-negation|rubric-anchor|rubric-count|judge-share|names-unit|method-term|no-ask|authorship)\|/, k);
     assert.match(why, /^D-\d+|^not a defect: /, k);

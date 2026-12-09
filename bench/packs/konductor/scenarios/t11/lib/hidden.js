@@ -8,7 +8,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { MANIFEST } = require('../../../runner/lib/hidden-lib.js');
+const { MANIFEST } = require('../../../../../runner/lib/hidden-lib.js');
 
 function buildHidden(draftDir, draft) {
   const hidden = path.join(draftDir, 'hidden');

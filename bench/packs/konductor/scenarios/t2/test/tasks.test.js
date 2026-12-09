@@ -10,11 +10,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { sharedHelpers } = require('../../../runner/lib/hidden-lib.js');
-const { loadConfig } = require('../../lib/config.js');
+const { sharedHelpers } = require('../../../../../runner/lib/hidden-lib.js');
+const { loadConfig } = require('../../../../../scenarios/lib/config.js');
 
 const T2 = path.join(__dirname, '..');
-const LIB = path.join(T2, '..', 'lib', 'hidden');
+const LIB = require('../../../../../runner/lib/hidden-lib.js').LIB_DIR;
 const cfg = loadConfig(path.join(T2, 'scenario.config.js'));
 const tasks = () => fs.readdirSync(T2).filter((n) => /^t2-.*\.json$/.test(n)).map((n) => JSON.parse(fs.readFileSync(path.join(T2, n), 'utf8')));
 

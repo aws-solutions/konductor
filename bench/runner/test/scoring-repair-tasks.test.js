@@ -10,7 +10,7 @@ const path = require('node:path');
 const { validate, loadSchema } = require('../lib/schema.js');
 
 const BENCH = path.join(__dirname, '..', '..');
-const task = (rel) => JSON.parse(fs.readFileSync(path.join(BENCH, rel), 'utf8'));
+const task = (rel) => JSON.parse(fs.readFileSync(path.join(BENCH, 'packs', 'konductor', rel), 'utf8'));
 const withCheck = (c) => ({
   id: 't1', class: 'simple', target: null, prompt: 'p', fixture: 'f', timeoutSec: 60, checks: [c],
   rubric: [{ id: 'r', criterion: 'c', weight: 1 }], tiers: ['lite'],

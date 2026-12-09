@@ -33,14 +33,14 @@ function dirArg(opts, sub, at = 1) {
 }
 
 /**
- * When `dir` is the scenario pack itself: the message that bench/suites/pack.json no longer lists the pack's tasks, or
+ * When `dir` is the scenario pack itself: the message that bench/packs/konductor/suites/pack.json no longer lists the pack's tasks, or
  * null. A task added without regenerating the suite file then fails the lint, not only the full suite (D-164).
  */
 function packSuiteProblem(dir, { packDir = layout().scenarios, benchDir = layout().packRoot, suiteFile = packSuiteLib.SUITE_FILE } = {}) {
   if (path.resolve(dir) !== path.resolve(packDir)) return null;
   const want = packSuiteLib.render(packSuiteLib.packSuite(packDir, benchDir));
   const have = fs.existsSync(suiteFile) ? fs.readFileSync(suiteFile, 'utf8') : null;
-  return have === want ? null : 'bench/suites/pack.json does not list the pack\'s tasks: run node bench/scenarios/pack-suite.js and commit bench/suites/pack.json';
+  return have === want ? null : 'bench/packs/konductor/suites/pack.json does not list the pack\'s tasks: run node bench/scenarios/pack-suite.js and commit bench/packs/konductor/suites/pack.json';
 }
 
 /**
@@ -51,7 +51,7 @@ function contentLockProblems(dir, { packDir = layout().scenarios, lockFile = con
   if (path.resolve(dir) !== path.resolve(packDir)) return [];
   return contentLock.compare(packDir, contentLock.readLock(lockFile)).filter((r) => r.problem).map((r) => (r.problem === 'same-version change'
     ? `content-lock: ${r.id} v${r.version} changed without a version bump: bump its version (and handEdited.version), then run node bench/scenarios/content-lock.js --write`
-    : `content-lock: ${r.id} is ${r.problem}: run node bench/scenarios/content-lock.js --write and commit bench/scenarios/content-lock.json`));
+    : `content-lock: ${r.id} is ${r.problem}: run node bench/scenarios/content-lock.js --write and commit bench/packs/konductor/scenarios/content-lock.json`));
 }
 
 function cmdLint(opts) {
@@ -66,7 +66,7 @@ function cmdLint(opts) {
     for (const f of res.findings) console.log(`${f.known ? 'known ' : ''}${f.taskId}: ${f.rule}: ${f.detail} (${f.file})${f.known ? ` [${f.known}]` : ''}`);
     if (res.packSuite) console.log(res.packSuite);
     for (const l of res.contentLock) console.log(l);
-    for (const k of res.stale) console.log(`stale baseline entry (fixed? remove it from bench/scenarios/lint-baseline.json): ${k}`);
+    for (const k of res.stale) console.log(`stale baseline entry (fixed? remove it from bench/packs/konductor/scenarios/lint-baseline.json): ${k}`);
     for (const w of res.warnings) console.log(`WARN ${w.taskId}: ${w.rule}: ${w.detail} (${w.file})`);
     if (res.warnings.length) console.log(`${res.warnings.length} warning(s): they do not fail the lint, but fix them before a paid run`);
     const known = res.findings.length - fresh.length;
@@ -136,8 +136,8 @@ function cmdPrereg(opts) {
 const SUB_DISPATCH = {
   lint: cmdLint, coverage: cmdCoverage, prereg: cmdPrereg,
   // The pilot table and the spot review are konductor pack tools (they stay in scenarios/); they load when their command runs.
-  'pilot-table': (opts) => require('../scenarios/pilot-table.js').cmdPilotTable(opts), ready: cmdReady,
-  'spot-review': (opts) => require('../scenarios/spot-review.js').cmdSpotReview(opts), emit: cmdEmit,
+  'pilot-table': (opts) => require(path.join(layout().scenarios, 'pilot-table.js')).cmdPilotTable(opts), ready: cmdReady,
+  'spot-review': (opts) => require(path.join(layout().scenarios, 'spot-review.js')).cmdSpotReview(opts), emit: cmdEmit,
 };
 const SUBCOMMANDS = Object.keys(SUB_DISPATCH);
 

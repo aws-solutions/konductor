@@ -24,8 +24,8 @@ generator kept under `authoring/<id>/gen/` (HTML rendered to PNG with headless C
 ## Commands (free)
 
 ```
-node bench/scenarios/lib/dry-run.js --config bench/scenarios/t11/scenario.config.js [id ...] [--record]
-node bench/scenarios/lib/stage.js --config bench/scenarios/t11/scenario.config.js assemble <id>
+node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t11/scenario.config.js [id ...] [--record]
+node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t11/scenario.config.js assemble <id>
 ```
 
 The second author family writes in two calls (`twoStep` in the brief): step 1 the fixture and the request, step 2,

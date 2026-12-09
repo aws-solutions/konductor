@@ -26,7 +26,7 @@ const skip = probe.ok ? false : `unshare namespace unavailable: ${probe.reason}`
 test('a control outside every --hide path is used where it is, and nothing is copied', () => {
   const parent = mkScratch('stage-');
   assert.equal(stageControlBin({ bin: DO_NOTHING, hide: [], stageParent: parent }), DO_NOTHING);
-  assert.equal(stageControlBin({ bin: DO_NOTHING, hide: [path.join(BENCH, 'fixtures')], stageParent: parent }), DO_NOTHING);
+  assert.equal(stageControlBin({ bin: DO_NOTHING, hide: [path.join(BENCH, 'packs', 'konductor', 'fixtures')], stageParent: parent }), DO_NOTHING);
   assert.deepEqual(fs.readdirSync(parent), []);
 });
 

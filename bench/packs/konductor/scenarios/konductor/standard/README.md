@@ -1,7 +1,7 @@
 # STANDARD: the paid run kit
 
 STANDARD is the middle konductor run level: every DEV task that passes the lock and recheck gate. Its task list comes
-from `../levels.js` (`--level standard` over `bench/suites/pack.json`). What the level is: [run levels](../../../docs/run-levels.md).
+from `../levels.js` (`--level standard` over `bench/packs/konductor/suites/pack.json`). What the level is: [run levels](../../../../../docs/run-levels.md).
 
 Run every kit script from your own terminal, never from an agent shell. The paid stages need the sandbox (`unshare`)
 and spend credits or dollars.
@@ -13,5 +13,5 @@ and spend credits or dollars.
 | `claude-standard.sh` | The four arms on Claude Code (`cc-` prefix) over the frozen plan's tasks and batches, in the same stages. `--plan` and `--prepare-only` make no model call. | paid, USD 1.5 per run, USD 110 cap per stage |
 | `helper.js`, `test-*.sh` | The free helper (task gate, spend, stage check, tables) and the paid-path tests on stubs, run by `bench/runner/test/kit-standard.test.js`. | free |
 
-Free gate check: `node bench/scenarios/konductor/standard/helper.js plan .` from the repo root prints the tasks that run
+Free gate check: `node bench/packs/konductor/scenarios/konductor/standard/helper.js plan .` from the repo root prints the tasks that run
 and the ones skipped, with the reason.

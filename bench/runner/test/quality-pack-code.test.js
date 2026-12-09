@@ -91,7 +91,7 @@ test('patternKeyProblems needs a Pattern key section with needed and enterprise 
 test('every bench task that declares a pattern type has the Pattern key its criteria are judged against', () => {
   const { loadTasks, suiteExtraDirs } = require('../lib/tasks.js');
   // The shipped tasks and every suite's extra task directory (pack scenarios, complex tasks).
-  const extraDirs = fs.readdirSync(path.join(BENCH, 'suites')).filter((f) => f.endsWith('.json') && !f.endsWith('.manifest.json'))
+  const extraDirs = fs.readdirSync(path.join(BENCH, 'packs', 'konductor', 'suites')).filter((f) => f.endsWith('.json') && !f.endsWith('.manifest.json'))
     .flatMap((f) => suiteExtraDirs(path.basename(f, '.json'), BENCH));
   const tasks = loadTasks(BENCH, { extraDirs: [...new Set(extraDirs)] });
   for (const [taskId, types] of Object.entries(pack.taskArtifacts)) {

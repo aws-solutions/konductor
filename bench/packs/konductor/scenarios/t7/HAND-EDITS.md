@@ -161,7 +161,7 @@ Who: claude (kirocrew-mate-worker, key-reconcile session), applying the reconcil
 
 ## Version bump for the 2026-11-21 judge-vs-code edits (mate debt worker, DEBT D-150)
 
-The judge-vs-code edits of 2026-11-21 changed these tasks without a new version, so an older recheck still cleared the lock. Each is now one version up with `handEdited.version` set, and `bench/scenarios/content-lock.json` records it; `scenarios ready` blocks the lock until a non-Claude recheck records that version. No content changed in this step.
+The judge-vs-code edits of 2026-11-21 changed these tasks without a new version, so an older recheck still cleared the lock. Each is now one version up with `handEdited.version` set, and `bench/packs/konductor/scenarios/content-lock.json` records it; `scenarios ready` blocks the lock until a non-Claude recheck records that version. No content changed in this step.
 
 Round 6 non-Claude recheck (2026-11-21, qwen3-coder-next, call Q1): t7-dev-breakdown v6 and t7-status-slip-twin v8 pass
 4 of 4, in `review.recheck`. The call read the content at v5 and v7; the D-150 bump to v6 and v8 changed only the version.

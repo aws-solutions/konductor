@@ -19,13 +19,13 @@ const { plantedOf } = require('../../report/refs.js');
 const { applyEdits } = require('../../ops/prompt-fixes/refssplit.js');
 const { mkScratch } = require('./scratch.js');
 
-const REFS = path.join(BENCH_DIR, 'refs-split');
+const REFS = path.join(BENCH_DIR, 'packs', 'konductor', 'refs-split');
 const REPO = path.resolve(BENCH_DIR, '..');
-const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', 'references-read-split.manifest.json'), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', 'references-read-split.manifest.json'), 'utf8'));
 const tasks = loadTasks(BENCH_DIR, { extraDirs: [REFS] });
 const suite = loadSuite('references-read-split', tasks, BENCH_DIR);
 
-test('references-read-split is a registered suite that runs one at a time and resolves bench/refs-split without the flag', () => {
+test('references-read-split is a registered suite that runs one at a time and resolves bench/packs/konductor/refs-split without the flag', () => {
   assert.ok(SUITE_NAMES.includes('references-read-split'));
   assert.equal(suite.parallel, 1);
   assert.equal(suite.taskIds.length, 3);

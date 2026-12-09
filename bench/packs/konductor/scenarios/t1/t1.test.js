@@ -5,8 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { codeScore: scoreOf } = require('../lib/score.js');
-const { sharedHelpers } = require('../../runner/lib/hidden-lib.js');
+const { codeScore: scoreOf } = require('../../../../scenarios/lib/score.js');
+const { sharedHelpers } = require('../../../../runner/lib/hidden-lib.js');
 
 const DIR = __dirname;
 const ids = fs.readdirSync(DIR).filter((f) => /^t1-.*\.json$/.test(f)).map((f) => f.replace(/\.json$/, ''));
@@ -60,8 +60,8 @@ test('no task file or fixture names a host path or an internal tool', () => {
 });
 
 test('every task passes the task schema and the v3 rules (needs the scoring schema with check weight and kind)', () => {
-  const { validate, loadSchema } = require('../../runner/lib/schema.js');
-  const { v3Errors } = require('../../runner/lib/task-v3.js');
+  const { validate, loadSchema } = require('../../../../runner/lib/schema.js');
+  const { v3Errors } = require('../../../../runner/lib/task-v3.js');
   const schema = loadSchema('task');
   for (const id of ids) {
     const task = JSON.parse(fs.readFileSync(path.join(DIR, `${id}.json`), 'utf8'));
@@ -81,8 +81,8 @@ test('a task aimed at an SOP that waits for the user\'s yes says in its prompt t
 });
 
 test('every brief renders its author prompt and both two-step prompts with no slot left', () => {
-  const { loadConfig } = require('../lib/config.js');
-  const { render } = require('../lib/prompt.js');
+  const { loadConfig } = require('../../../../scenarios/lib/config.js');
+  const { render } = require('../../../../scenarios/lib/prompt.js');
   const cfg = loadConfig(require('./scenario.config.js'));
   for (const f of fs.readdirSync(path.join(DIR, 'briefs'))) {
     for (const step of [null, 'data', 'key']) {

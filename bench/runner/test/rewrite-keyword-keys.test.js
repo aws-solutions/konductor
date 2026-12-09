@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/scenarios/rewrite-keyword-keys.js: the four semantic keyword keys are what the script writes, each item keeps
+// bench/packs/konductor/scenarios/rewrite-keyword-keys.js: the four semantic keyword keys are what the script writes, each item keeps
 // every keyword of its base key (no correct answer that passed before fails now), and no alternative is a word so
 // short that it matches inside other words (the grader reads a one-word keyword anywhere in the text).
 
@@ -9,9 +9,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { build, T5, T2 } = require('../../scenarios/rewrite-keyword-keys.js');
+const { build, T5, T2 } = require('../../packs/konductor/scenarios/rewrite-keyword-keys.js');
 
-const S = path.join(__dirname, '..', '..', 'scenarios');
+const S = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios');
 const SHORT_OK = new Set(['dlq', 'utc', 'log', 'p99', 'pii', 'tie', 'tz', 'x 100']);
 
 test('the four semantic keys on disk are what rewrite-keyword-keys.js writes', () => {

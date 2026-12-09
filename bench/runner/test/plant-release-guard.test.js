@@ -89,7 +89,7 @@ test('an encrypted bundle is refused by its header whatever its name', () => {
 });
 
 test('a synthetic test fixture that shares only short generic lines passes', () => {
-  const r = check(repoWith([{ add: { 'bench/fixtures/plant-like.json': SYNTHETIC_FIXTURE, 'src/policy.py': 'POLICY = "permit"\n' } }]));
+  const r = check(repoWith([{ add: { 'bench/packs/konductor/fixtures/plant-like.json': SYNTHETIC_FIXTURE, 'src/policy.py': 'POLICY = "permit"\n' } }]));
   assert.deepEqual([r.code, r.out.trim()], [0, 'release guard: no release content in history']);
 });
 

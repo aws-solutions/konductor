@@ -264,7 +264,7 @@ The review tasks are scored in two parts. Recall, false alarms and severity are 
 
 The key lives only in the hidden tests and the fixture's answer key, which the agent never sees; a test checks that no fixture file names a planted id.
 
-Each new criterion applies to one declared-only type (`framing`, `spike`, `decision`, `production`) or to `review`. Each of the four types has its own task in `bench/sdlc/`:
+Each new criterion applies to one declared-only type (`framing`, `spike`, `decision`, `production`) or to `review`. Each of the four types has its own task in `bench/packs/konductor/sdlc/`:
 
 | Task | Phase | Declares | Deterministic checks |
 |---|---|---|---|
@@ -404,7 +404,7 @@ No pack score has been compared with a person's rating. Until that happens, trea
 
 `calibrate export --run RUN --criteria-pack quality` adds a `pack` block to each sampled item in `sheet.json` and `sheet.md`: the criteria a judge was asked, their three anchors, the quote rule, the agent's diff, and empty `labels`. It also lists the criteria scored by a program or as absent, so a person does not rate those. After labeling, `calibrate score --labels sheet.json --criteria-pack quality` reports judge versus human agreement and kappa per judge and per dimension. No rating is filled in by the tool.
 
-New criteria have no run to sample yet. `calibrate export-reference` builds a blind sheet from the bench's own trees instead: the reference solution, each partial solution and the keyword stub of the named tasks, laid over the fixture. A stub is laid over the reference, as the validator lays it. `--extra-tasks bench/sdlc` reads the SDLC tasks. It calls no model and runs no agent.
+New criteria have no run to sample yet. `calibrate export-reference` builds a blind sheet from the bench's own trees instead: the reference solution, each partial solution and the keyword stub of the named tasks, laid over the fixture. A stub is laid over the reference, as the validator lays it. `--extra-tasks bench/packs/konductor/sdlc` reads the SDLC tasks. It calls no model and runs no agent.
 
 ```
 node bench/runner/bench.js calibrate export-reference --out DIR --seed 7 \
@@ -417,7 +417,7 @@ It writes 9 items (3 trees per task) with each tree's diff, the task, the answer
 For the SDLC criteria:
 
 ```
-node bench/runner/bench.js calibrate export-reference --out DIR --seed 11 --extra-tasks bench/sdlc \
+node bench/runner/bench.js calibrate export-reference --out DIR --seed 11 --extra-tasks bench/packs/konductor/sdlc \
   --tasks sdlc-problem-framing,sdlc-spike-dedupe,sdlc-arch-decision,sdlc-prod-readiness,sdlc-code-review,sdlc-design-review-gaps,sdlc-review-audit,review-inventory-security \
   --criteria idea-problem-evidence,idea-options-range,idea-success-measure,idea-kill-criteria,spike-question,spike-evidence,spike-scope-throwaway,spike-recommendation,arch-criteria-explicit,arch-tradeoff-matrix,arch-option-fair,arch-reversibility,prod-observability,prod-config-secrets,prod-graceful-lifecycle,prod-cost-estimate,prod-runbook-actions,rev-severity-impact,cr-actionable,cr-signal,cr-coverage-areas,cr-verdict,dr-gap-specific,dr-consequence,dr-prioritized,ra-missed-explained,ra-claim-evidence,ra-severity-reason
 ```

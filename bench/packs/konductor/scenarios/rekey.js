@@ -6,12 +6,12 @@
 // the task's own hidden `tests` check, once per key (a hidden dir of the batch), and prints both readings side by side.
 // No model call; the saved run dirs are only read (the check copies the workspace into a scratch dir). Every score
 // names its key, so readings on different keys are never pooled (the D-370 rule: a record names its key or bank).
-//   node bench/scenarios/rekey.js --batch t2 --task ID --keys KEY1,KEY2 [--json FILE] TEST_DIR...
+//   node bench/packs/konductor/scenarios/rekey.js --batch t2 --task ID --keys KEY1,KEY2 [--json FILE] TEST_DIR...
 // TEST_DIR is a test folder (e.g. /var/tmp/konductor-skillpr-436-final); its runs are found by result.json taskId.
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { evalCheck } = require('../runner/lib/check-matcher.js');
+const { evalCheck } = require('../../../runner/lib/check-matcher.js');
 
 const PACK_DIR = __dirname;
 

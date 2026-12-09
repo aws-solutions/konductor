@@ -3,7 +3,7 @@
 Three tasks for the solo-or-team plan rule of the konductor prompt-fix arms (reports/konductor-prompt-fixes-2026-11-27.md
 Part C, rows 7, 13 and 14). The request never says how to work, so the plan is the agent's own call. Each is scored
 on the files only: hidden behaviour tests, the suite green, a test per part, and the docs left as they are. The
-expected plan of each is pre-registered in `bench/scenarios/konductor/prompt-fix/expect.json`, not in the task file.
+expected plan of each is pre-registered in `bench/packs/konductor/scenarios/konductor/prompt-fix/expect.json`, not in the task file.
 
 | Task | Parts | Expected plan | Scored by |
 | --- | --- | --- | --- |

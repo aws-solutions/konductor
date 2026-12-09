@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// The e2e suite (bench/e2e, suites/e2e.json): it loads, stays out of every pack level, and its key, reference, broken
+// The e2e suite (bench/packs/konductor/e2e, suites/e2e.json): it loads, stays out of every pack level, and its key, reference, broken
 // backends, points and wave plan agree with each other. No model call. The answer-key gates themselves are the free
-// dry run: node bench/scenarios/lib/dry-run.js --config bench/e2e/scenario.config.js (minutes, with a browser).
+// dry run: node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/e2e/scenario.config.js (minutes, with a browser).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadTasks, loadSuite, suiteExtraDirs, SUITE_NAMES, BENCH_DIR } = require('../lib/tasks.js');
 
-const E2E = path.join(BENCH_DIR, 'e2e');
+const E2E = path.join(BENCH_DIR, 'packs', 'konductor', 'e2e');
 const HID = path.join(E2E, 'hidden', 'coffee-shop', 'hidden');
 const K = require(path.join(HID, 'e2e', 'key.js'));
 const { earnedUnits } = require(path.join(HID, 'e2e', 'points.js'));
@@ -34,7 +34,7 @@ test('e2e is a registered suite whose extra directory holds the coffee-shop task
 
 test('the task is in no pack level, LITE or FULL suite file', () => {
   for (const f of ['pack.json', 'lite.json', 'full.json']) {
-    const s = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'suites', f), 'utf8'));
+    const s = JSON.parse(fs.readFileSync(path.join(BENCH_DIR, 'packs', 'konductor', 'suites', f), 'utf8'));
     assert.ok(!JSON.stringify(s).includes('e2e-coffee-shop'), f);
     assert.ok(!(s.extraTasks || []).some((d) => /(^|\/)e2e$/.test(d)), f);
   }

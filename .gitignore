@@ -22,7 +22,7 @@ __pycache__/
 # (see docs/guides/claude-plugin-build.md).
 dist/
 # The rc-agents-md task fixture ships a built dist/ the agent must leave alone.
-!bench/rootcause/fixtures/rc-agents-repo/dist/
+!bench/packs/konductor/rootcause/fixtures/rc-agents-repo/dist/
 
 # `scripts/generate-agent-files.js` output, rendered from
 # agents/*.agent-spec.json + skills/*/SKILL.md. Regenerate with

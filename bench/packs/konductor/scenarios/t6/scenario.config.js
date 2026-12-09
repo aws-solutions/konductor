@@ -2,11 +2,11 @@
 'use strict';
 
 // T6's batch config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t6/scenario.config.js [id ...]
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/t6/scenario.config.js <id>
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t6/scenario.config.js assemble <id>   (T6_AUTH/work/<id>/ holds
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t6/scenario.config.js [id ...]
+//   node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t6/scenario.config.js <id>
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t6/scenario.config.js assemble <id>   (T6_AUTH/work/<id>/ holds
 //     the author's fixture/, hidden/, solution/ and task-draft.json; work/<id>.map.json and work/<id>.review.json are optional)
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/t6/scenario.config.js write-answers <id|all>   (free)
+//   node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t6/scenario.config.js write-answers <id|all>   (free)
 // Scripted tasks: the fake user (tools/fake-user.js) answers the asks of each scored answer (ASKS.json in the overlay:
 // solutions/<id>/ for the reference, answers/<id>/<kind>/ for the lazy and alternative answers); the stub asks nothing.
 // The reference asks must unlock every fact, a bare "anything else?" none, and the prompt must not repeat a fact.
@@ -20,8 +20,8 @@ const DIR = __dirname;
 const GENERIC_ASK = 'Is there anything else I should know before I start?';
 const FAMILY = { 'claude-sonnet-5.5': 'claude', 'gpt-5.6-luna': 'openai', 'deepseek-3.2': 'deepseek', 'glm-5': 'zhipu', 'qwen3-coder-next': 'qwen', 'minimax-m2.5': 'minimax' };
 const DATE = '2026-11-20';
-const { readJson } = require('../../runner/lib/util.js');
-const { partDir } = require('../lib/config.js');
+const { readJson } = require('../../../../runner/lib/util.js');
+const { partDir } = require('../../../../scenarios/lib/config.js');
 
 const SCRIPTED = `2. The scripted user (\`scriptedUser\` in task-draft.json). The colleague knows 4 to 8 facts that are NOT in the fixture or the request, that a careful practitioner would think to ask about after reading the folder (the folder shows the gap, for example data with two time zones but no rule for them), and that change the requirements. For each fact write:
    - \`id\`: F1, F2, ...

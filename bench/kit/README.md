@@ -18,7 +18,7 @@ which an agent shell blocks, and they spend credits or dollars.
 | `2x2/listing-check.js` | Static estimate of the skill listing Claude Code would send for a konductor commit. Exit 1 when a konductor skill would be name-only. | free |
 | `2x2/rescore-by-limit.js` | Re-scores a finished run as if the time limit had been 600, 1200 or 1800 s. Read only. | free |
 | `2x2/timeline.py` | For every run over a limit, writes a timeline of why it ran long. Read only, standard library. | free |
-| the STANDARD kit | Moved to [`scenarios/konductor/standard/`](../scenarios/konductor/standard/README.md) with the other konductor run-level code (2026-11-24). | see there |
+| the STANDARD kit | Moved to [`scenarios/konductor/standard/`](../packs/konductor/scenarios/konductor/standard/README.md) with the other konductor run-level code (2026-11-24). | see there |
 | `probes/pr312-skill-access/` | A 12-prompt probe: does Kiro with konductor load the skill each prompt needs, without being told its name. Its own README has the details. | paid (Kiro credits) |
 
 ## Needs

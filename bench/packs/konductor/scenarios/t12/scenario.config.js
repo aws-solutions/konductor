@@ -3,7 +3,7 @@
 
 // T12's (orchestration core: spec workflow, full SDLC, delegation hand-offs, parallel plans, worker branches) batch
 // config for the shared scenario tools (bench/scenarios/lib/config.js lists the fields).
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/t12/scenario.config.js [id ...] [--record]
+//   node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t12/scenario.config.js [id ...] [--record]
 // Besides the reference, stub, lazy and alternative answers, a task may keep a hand-written shallow fake in
 // answers/<id>/shallow/ (a short answer that uses the right words without doing the work), and more in
 // answers/<id>/shallow-<name>/; the dry run scores each with the shallow gate (40).
@@ -13,9 +13,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { defaultModes } = require('../lib/config.js');
-const { listTree } = require('../lib/workspace.js');
-const { GIT_ENV, overlayOf } = require('../lib/git-answers.js');
+const { defaultModes } = require('../../../../scenarios/lib/config.js');
+const { listTree } = require('../../../../scenarios/lib/workspace.js');
+const { GIT_ENV, overlayOf } = require('../../../../scenarios/lib/git-answers.js');
 
 /**
  * The scripted agent of PLAY.json in `dir`:

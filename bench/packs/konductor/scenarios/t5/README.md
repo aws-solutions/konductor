@@ -15,7 +15,7 @@ Thirteen tasks (12 real, 1 near-miss twin) for the testing phase. Layout, as for
 
 ## Tools
 
-All through the shared tools with `--config bench/scenarios/t5/scenario.config.js` (`bench/scenarios/lib/README.md`):
+All through the shared tools with `--config bench/packs/konductor/scenarios/t5/scenario.config.js` (`bench/scenarios/lib/README.md`):
 
 - `lib/prompt.js <id>`: the author prompt from `prompts/` and the brief.
 - `lib/stage.js normalize|map|review|assemble <id>`: after the author call (needs `T5_AUTH`).

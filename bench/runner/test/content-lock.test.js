@@ -12,7 +12,7 @@ const { tmp, write } = require('./helpers.js');
 const cl = require('../../scenarios/content-lock.js');
 const { readiness, lockBlockers, CONTENT_FLAG, HAND_EDIT_FLAG, VERSION_FLAG } = require('../../scenarios/ready.js');
 
-test('every pack task matches bench/scenarios/content-lock.json (bump the version and run content-lock.js --write after a change)', () => {
+test('every pack task matches bench/packs/konductor/scenarios/content-lock.json (bump the version and run content-lock.js --write after a change)', () => {
   const off = cl.compare().filter((r) => r.problem);
   assert.deepEqual(off.map((r) => `${r.id}: ${r.problem}`), []);
 });

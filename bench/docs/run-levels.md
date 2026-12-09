@@ -25,7 +25,7 @@ the largest one may say who wins.
 
 The definition is the owner's decision of 2026-11-19. The STANDARD caps are the kit's defaults (`STAGE_CAP` in
 `run-standard.sh`, `CAP_USD` in `judge-standard.sh`, `CC_STAGE_CAP_USD` and `RUN_CAP_USD` in `claude-standard.sh`,
-all in `bench/scenarios/konductor/standard/`). They were raised after the owner's approval sheet of 2026-11-23, when
+all in `bench/packs/konductor/scenarios/konductor/standard/`). They were raised after the owner's approval sheet of 2026-11-23, when
 the fourth arm and the Claude Code arms on the whole plan were added; the code is the source of truth. This is the one
 table of run levels; other pages link here. `run --level lite|standard|full` picks a suite's tasks by
 level; FULL also needs `--prereg FILE`, the frozen pre-registration lock.
@@ -51,7 +51,7 @@ Each script has a free first step that makes no model call.
 | Level | Command | Free first step |
 | --- | --- | --- |
 | LITE | `node bench/runner/bench.js run --suite pack --level lite --arms vanilla,main --budget-credits N --out OUT` | the same with `--prepare-only` |
-| STANDARD | `S=<study dir> R=<konductor worktree> KBIN=<kiro-cli 3.5.0> bash bench/scenarios/konductor/standard/run-standard.sh`, then `judge-standard.sh` and `claude-standard.sh` | `run-standard.sh --prepare-only`, `judge-standard.sh --plan` |
+| STANDARD | `S=<study dir> R=<konductor worktree> KBIN=<kiro-cli 3.5.0> bash bench/packs/konductor/scenarios/konductor/standard/run-standard.sh`, then `judge-standard.sh` and `claude-standard.sh` | `run-standard.sh --prepare-only`, `judge-standard.sh --plan` |
 | FULL | not packaged yet | `scenarios prereg` freezes and checks the lock (see the [reference](reference.md)) |
 
 [`bench/kit/README.md`](../kit/README.md) lists every kit script, its needs and its caps. [Repeat it

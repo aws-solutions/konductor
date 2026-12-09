@@ -158,7 +158,7 @@ Every flag is in the [reference](../reference.md#platform-benchmark); `node benc
 Check a folder of task files for free, then run it like a suite:
 
 ```bash
-node bench/tasks/validate-tasks.js --extra-tasks <tasks-dir> --only-extra
+node bench/packs/konductor/tasks/validate-tasks.js --extra-tasks <tasks-dir> --only-extra
 node bench/runner/bench.js run --suite cap --extra-tasks <tasks-dir> --tasks <task-id> --arms a=<ref-a>,b=<ref-b>,b-aa=<ref-b> --replicates 3 --budget-credits <cap> --out <out-dir> --prepare-only
 ```
 

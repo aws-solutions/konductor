@@ -20,7 +20,7 @@ const { executeRun } = require('../lib/run-one.js');
 const { maskPaths } = require('../lib/run-cmd.js');
 const { main } = require('../bench.js');
 
-const VALIDATE = path.join(__dirname, '..', '..', 'tasks', 'validate-tasks.js');
+const VALIDATE = path.join(__dirname, '..', '..', 'packs', 'konductor', 'tasks', 'validate-tasks.js');
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
 
 // ---- contrast --by task ----

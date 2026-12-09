@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# run-e2e.sh: one paid wave of the coffee-shop end-to-end test (bench/e2e, suite e2e), from bench/e2e/waves/waves.json. One script
+# run-e2e.sh: one paid wave of the coffee-shop end-to-end test (bench/packs/konductor/e2e, suite e2e), from bench/packs/konductor/e2e/waves/waves.json. One script
 # for every wave: the wave number picks the cells, the cap and the folder. Owner terminal only; a paid start needs the
 # owner's approved cap, which is the wave's capCredits in waves.json (there is no cap flag).
 #
@@ -11,10 +11,10 @@
 #
 # Arms: vanilla, and konductor and konductor-b, both the bench's git-ref arm <name>=<ARM_FROM full sha> (the A/A pair). Each run:
 # the pinned kiro-cli 3.7.0 (sha256), the checkout pin (this checkout and ARM_FROM frozen in <folder>/plan.json at the first
-# start), the pinned CDK install (bench/e2e/cdk/install.sh --check), Playwright, a quiet host (wait_free: no other bench run, the
+# start), the pinned CDK install (bench/packs/konductor/e2e/cdk/install.sh --check), Playwright, a quiet host (wait_free: no other bench run, the
 # heavy lock free, load under 4), and the start rule of wave-plan.js: the credits left under the cap must cover the run's hard
 # limit or the largest charge of its arm so far. A run that does not fit ends the wave PARTIAL (exit 4). Every run is resumable:
-# a done run is skipped. After the last run: bench/e2e/report.js runs <folder>/runs > <folder>/report.md (free).
+# a done run is skipped. After the last run: bench/packs/konductor/e2e/report.js runs <folder>/runs > <folder>/report.md (free).
 # Test overrides (each needs a test OWN_LOCK): R, F, BENCH_JS, KBIN, KBIN_PIN, HEAVY_LOCK, WAIT_MAX, WAIT_STEP, HOST_CHECK=0, GIT_CHECK=0.
 set -u -o pipefail
 
@@ -29,7 +29,7 @@ fi
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/../lib.sh"
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
-WP=$R/bench/e2e/waves/wave-plan.js
+WP=$R/bench/packs/konductor/e2e/waves/wave-plan.js
 STUDY=$R/bench/ops/prompt-fixes/study.js
 BENCH_JS=${BENCH_JS:-$R/bench/runner/bench.js}
 KBIN=${KBIN:-$KIRO_PIN_BIN}
@@ -55,7 +55,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$WAVE" ] || { echo "usage: ARM_FROM=<sha> bash $0 --wave N [--plan | --foreground]"; exit 64; }
 F=${F:-$(node "$WP" folder "$WAVE" 2> /dev/null)}
-[ -n "$F" ] || { echo "STOP: no wave $WAVE in bench/e2e/waves/waves.json"; exit 1; }
+[ -n "$F" ] || { echo "STOP: no wave $WAVE in bench/packs/konductor/e2e/waves/waves.json"; exit 1; }
 RUNS=$F/runs
 LOG=$F/e2e.log
 CAP=$(node "$WP" cap "$WAVE" 2> /dev/null)
@@ -76,7 +76,7 @@ e2e_arm_why() {
 
 # host_why: the free checks of the task's tools: the pinned CDK and Playwright.
 host_why() {
-  bash "$R/bench/e2e/cdk/install.sh" --check > /dev/null 2>&1 || { echo "the pinned CDK is missing: run bash bench/e2e/cdk/install.sh (free, npm)"; return; }
+  bash "$R/bench/packs/konductor/e2e/cdk/install.sh" --check > /dev/null 2>&1 || { echo "the pinned CDK is missing: run bash bench/packs/konductor/e2e/cdk/install.sh (free, npm)"; return; }
   [ -d "$PW" ] || echo "Playwright is missing at $PW (the UX checks need it)"
 }
 
@@ -101,8 +101,8 @@ e2e_run_cell() {
   left=$(calc "$CAP - $here")
   node -e "process.exit($left >= $need ? 0 : 1)" || { cap_stop "cap: $here of $CAP credits spent; $left left is under the $need $arm r$rep may cost"; return "$CAP_PARTIAL_EXIT"; }
   A=(run --suite e2e --tasks e2e-coffee-shop --arms "$(arm_spec "$arm")" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1
-    --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED" --model "$(node -p "require('$R/bench/e2e/waves/waves.json').model")"
-    --effort "$(node -p "require('$R/bench/e2e/waves/waves.json').effort")" --agent-engine v3 --kiro-bin "$KBIN"
+    --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED" --model "$(node -p "require('$R/bench/packs/konductor/e2e/waves/waves.json').model")"
+    --effort "$(node -p "require('$R/bench/packs/konductor/e2e/waves/waves.json').effort")" --agent-engine v3 --kiro-bin "$KBIN"
     --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
   [ -f "$U/run-config.json" ] && A+=(--resume)
   mkdir -p "$(dirname "$U")"
@@ -127,12 +127,12 @@ run_wave() {
   mkdir -p "$RUNS"
   if [ ! -s "$F/plan.json" ]; then
     node -e 'const [f, a, b, k, c] = process.argv.slice(1); require("fs").writeFileSync(f, JSON.stringify({ created: new Date().toISOString(), armSha: a, benchSha: b, kiroPin: k, awsCdkLib: c }, null, 2) + "\n")' \
-      "$F/plan.json" "$ARM_SHA" "$(git -C "$R" rev-parse HEAD)" "$KBIN_PIN" "$(node -p "require('$R/bench/e2e/cdk/package.json').dependencies['aws-cdk-lib']")" || stop "cannot freeze the wave"
+      "$F/plan.json" "$ARM_SHA" "$(git -C "$R" rev-parse HEAD)" "$KBIN_PIN" "$(node -p "require('$R/bench/packs/konductor/e2e/cdk/package.json').dependencies['aws-cdk-lib']")" || stop "cannot freeze the wave"
     say "wave $WAVE frozen: konductor ${ARM_SHA:0:12}, bench $(git -C "$R" rev-parse --short HEAD), $F/plan.json"
   fi
   say "wave $WAVE: start, cap $CAP credits"
   while read -r arm rep; do e2e_run_cell "$arm" "$rep" || break; done < <(node "$WP" cells "$WAVE")
-  node "$R/bench/e2e/report.js" runs "$RUNS" > "$F/report.md" || stop "the report failed"
+  node "$R/bench/packs/konductor/e2e/report.js" runs "$RUNS" > "$F/report.md" || stop "the report failed"
   say "report: $F/report.md; spent $(node "$STUDY" spent "$RUNS" | cut -d' ' -f1) of $CAP credits"
   [ -z "$CAP_STOP" ] || partial_end "wave $WAVE stopped at its cap: $(done_count "$RUNS") of $(node "$WP" cells "$WAVE" | wc -l) runs done ($CAP_STOP)"
 }
@@ -143,7 +143,7 @@ e2e_plan() {
   node "$WP" describe "$WAVE"
   if why=$(node "$WP" check "$WAVE"); then echo "check: the wave plan and its cap: ok (every run starts at the high case)"; else echo "check: the wave plan is refused: $why"; fi
   echo "arms: vanilla; konductor and konductor-b = ${ARM_SHA:-<ARM_FROM>} (the A/A pair); pinned kiro-cli $KBIN (sha256 ${KBIN_PIN:0:12})"
-  echo "folder: $F (runs, plan.json, e2e.log, report.md); report: bench/e2e/report.js runs (free)"
+  echo "folder: $F (runs, plan.json, e2e.log, report.md); report: bench/packs/konductor/e2e/report.js runs (free)"
   why=$(e2e_arm_why); if [ -z "$why" ]; then echo "check: ARM_FROM and the checkout pin: ok"; else echo "check: $why (a paid start would stop)"; fi
   why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
   why=$(host_why); if [ -z "$why" ]; then echo "check: pinned CDK and Playwright: ok"; else echo "check: $why (a paid start would stop)"; fi

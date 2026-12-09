@@ -13,7 +13,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 // An author's kit/ copy carries the helpers beside this file instead.
-const helper = (name) => [path.join(__dirname, name), path.join(__dirname, '..', '..', 'lib', 'hidden', name)].find((p) => fs.existsSync(p));
+const helper = (name) => [path.join(__dirname, name), path.join(require('../../../../../runner/lib/hidden-lib.js').LIB_DIR, name)].find((p) => fs.existsSync(p));
 const copy = (name, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(helper(name), to); };
 const writeKey = (file, key) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(key, null, 2)}\n`); };
 

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Offline validator for bench/tasks, bench/fixtures and bench/suites.
-// Usage: node bench/tasks/validate-tasks.js
+// Offline validator for bench/packs/konductor/tasks, bench/packs/konductor/fixtures and bench/packs/konductor/suites.
+// Usage: node bench/packs/konductor/tasks/validate-tasks.js
 //
 // For every task it checks the schema shape, then runs the task's checks twice
 // in a throwaway copy of the fixture:
@@ -29,36 +29,35 @@
 // the reference solution must pass every hidden test twice with the same counts and in under 60 s, the
 // untouched fixture must fail at least 30 percent of them, and at least two partial solutions under
 // tasks/partials/<id>/<name>/ must each score strictly between 0 and 100 percent, with different counts.
-// Complex tasks (class "complex", directory bench/complex) get the same hidden-test and partial-solution proofs as hard
+// Complex tasks (class "complex", directory bench/packs/konductor/complex) get the same hidden-test and partial-solution proofs as hard
 // tasks, with a timeout up to 3600 s, a fixture of up to 40 files and no minimum fixture size.
 // Check semantics live in runner/lib/check-matcher.js, shared with the runner.
 // Suite judges are validated with the family rules from judge/config.js.
-// Files starting with "_" in bench/tasks (for example the runner smoke task)
+// Files starting with "_" in bench/packs/konductor/tasks (for example the runner smoke task)
 // are skipped.
 
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { evalCheck: sharedEvalCheck, CHECK_TYPES, PATTERN_FLAGS, ANSWER_KEY } = require('../runner/lib/check-matcher.js');
-const { defaultCheckTypes, pluginShapeErrors } = require('../runner/lib/check-types.js');
-const { checkPanel, checkJudgeModel } = require('../judge/config.js');
-const { loadCases, checkCases } = require('../runner/lib/negatives.js');
-const reallib = require('../real/lib.js');
+const { evalCheck: sharedEvalCheck, CHECK_TYPES, PATTERN_FLAGS, ANSWER_KEY } = require('../../../runner/lib/check-matcher.js');
+const { defaultCheckTypes, pluginShapeErrors } = require('../../../runner/lib/check-types.js');
+const { checkPanel, checkJudgeModel } = require('../../../judge/config.js');
+const { loadCases, checkCases } = require('../../../runner/lib/negatives.js');
+const reallib = require('../../../real/lib.js');
 const autonomyRules = require('./validate-autonomy.js');
-const { loadRegistry, validateRegistry } = require('../cap/registry.js');
-const { scanRepo, loadAgentSpecs } = require('../cap/scan.js');
+const { loadRegistry, validateRegistry } = require('../../../cap/registry.js');
+const { scanRepo, loadAgentSpecs } = require('../../../cap/scan.js');
 const controls = require('./controls.js');
-const toolchain = require('../runner/lib/toolchain.js');
-const { suiteExtraDirs } = require('../runner/lib/tasks.js');
-const { v3Errors } = require('../runner/lib/task-v3.js');
-const { loadPack, patternKeyProblems, declaredArtifacts } = require('../judge/pack/index.js');
-const { SELECTION_FIXTURE } = require('../cap/trigger.js');
+const toolchain = require('../../../runner/lib/toolchain.js');
+const { suiteExtraDirs } = require('../../../runner/lib/tasks.js');
+const { v3Errors } = require('../../../runner/lib/task-v3.js');
+const { loadPack, patternKeyProblems, declaredArtifacts } = require('../../../judge/pack/index.js');
+const { SELECTION_FIXTURE } = require('../../../cap/trigger.js');
 const { selectionLimit } = require('./selection-fixture.js');
 
-const BENCH = path.resolve(__dirname, '..');
-const TASKS_DIR = path.join(BENCH, 'tasks');
-const FIXTURES_DIR = path.join(BENCH, 'fixtures');
-const SUITES_DIR = path.join(BENCH, 'suites');
+const BENCH = path.resolve(__dirname, '..', '..', '..');
+const { layout } = require('../../../runner/lib/paths.js');
+const { tasks: TASKS_DIR, fixtures: FIXTURES_DIR, suites: SUITES_DIR } = layout(BENCH);
 const SOLUTIONS_DIR = path.join(TASKS_DIR, 'solutions');
 const STUBS_DIR = path.join(TASKS_DIR, 'stubs');
 const NEGATIVES_DIR = path.join(TASKS_DIR, 'negatives');
@@ -132,7 +131,7 @@ const FIXTURE_BASELINE = {
   'hard-seats': { cmd: 'node --test', exit: 0 },
   'hard-exports': { cmd: 'node --test', exit: 0 },
   'hard-catalog': { cmd: 'node --test', exit: 0 },
-  // SDLC-suite fixtures (bench/sdlc): two hold only documents and data, two have tests that pass before and after.
+  // SDLC-suite fixtures (bench/packs/konductor/sdlc): two hold only documents and data, two have tests that pass before and after.
   'sd-feedback': null,
   'sd-notify': null,
   'sd-dedupe': { cmd: 'node --test', exit: 0 },
@@ -231,7 +230,7 @@ function validateTriggerShape(file, t) {
   const need = (cond, msg) => { if (!cond) err(where, msg); };
   need(isStr(t.id), 'id must be a non-empty string');
   need(where === `${t.id}.json`, `file name must be <id>.json (id is "${t.id}")`);
-  need(R.extra, 'trigger tasks live in an --extra-tasks directory, not in bench/tasks');
+  need(R.extra, 'trigger tasks live in an --extra-tasks directory, not in bench/packs/konductor/tasks');
   need(t.target === undefined || t.target === null || isStr(t.target), 'target must be a string or null');
   for (const e of v3Errors(t)) err(where, e);
   need(isStr(t.prompt) && t.prompt.length <= TRIGGER_PROMPT_MAX, `prompt must be 1 to ${TRIGGER_PROMPT_MAX} characters`);
@@ -331,7 +330,7 @@ function validateShape(file, t, textOnly = false, rubricMax = 6) {
     need(Array.isArray(t.checks) && t.checks.some((c) => c.type === 'fixture_unchanged'), 'hard tasks need a fixture_unchanged check on the existing tests');
     need(!HARD_PROMPT_BANNED.test(t.prompt || ''), 'hard prompt mentions grading, hidden tests, agents, skills or reviewers');
   } else if (complex) {
-    need(R.extra, 'complex tasks live in an --extra-tasks directory (bench/complex), not in bench/tasks');
+    need(R.extra, 'complex tasks live in an --extra-tasks directory (bench/packs/konductor/complex), not in bench/packs/konductor/tasks');
     need(isInt(t.timeoutSec) && t.timeoutSec >= HARD_MIN_TIMEOUT && t.timeoutSec <= COMPLEX_MAX_TIMEOUT, `complex tasks need timeoutSec from ${HARD_MIN_TIMEOUT} to ${COMPLEX_MAX_TIMEOUT}`);
     need(isStr(t.hidden) && fs.existsSync(path.join(R.hidden, t.hidden || '?')), 'complex tasks need hidden: a directory under hidden/');
     need(Array.isArray(t.checks) && t.checks.some((c) => c.type === 'tests'), 'complex tasks need at least one tests check');
@@ -556,7 +555,7 @@ function validateRealSet(tasks, manifest) {
   return `real set: ${entries.length} tasks, ${crossFile} cross-file bug fixes, ${features} features, languages ${[...new Set(entries.map((e) => e.language))].join('+')}`;
 }
 
-// --extra-tasks DIR[,DIR] adds task directories outside bench/tasks; they get the same proofs against their own
+// --extra-tasks DIR[,DIR] adds task directories outside bench/packs/konductor/tasks; they get the same proofs against their own
 // fixtures, solutions, stubs, negatives and hidden tests. Suites list bench tasks only.
 function extraDirsFromArgs(argv = process.argv.slice(2)) {
   const out = [];
@@ -591,7 +590,7 @@ function loadAllTasks(onlyExtra, extraDirs) {
   }
   const skippedV3 = [];
   const skippedDirs = new Set();
-  // A study's own tasks (a `.study-tasks` file in the dir: bench/refs-split, bench/refs-tail) were written under that
+  // A study's own tasks (a `.study-tasks` file in the dir: bench/packs/konductor/refs-split, bench/packs/konductor/refs-tail) were written under that
   // study's rules and are checked by the tests the file names; they are skipped here with a count (D-391).
   const skippedStudy = [];
   for (const src of sources) {

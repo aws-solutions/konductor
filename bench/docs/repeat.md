@@ -179,7 +179,7 @@ The Kiro-only `report` writes both. By hand, on any finished run directory (read
 
 ```bash
 BENCH_ROOT=$R/bench node $K/rescore-by-limit.js --run $S/rerun/kiro --baseline vanilla --variant konductor \
-  --limits 600,1200,1800 --extra-tasks $R/bench/rootcause,$R/bench/sdlc --out $S/report-rerun-kiro/rescore-by-limit.md
+  --limits 600,1200,1800 --extra-tasks $R/bench/packs/konductor/rootcause,$R/bench/packs/konductor/sdlc --out $S/report-rerun-kiro/rescore-by-limit.md
 python3 $K/timeline.py --run $S/rerun/kiro --min-sec 600 --out $S/report-rerun-kiro/timelines
 ```
 

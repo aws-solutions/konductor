@@ -393,8 +393,8 @@ test('the process table averages over the runs that recorded a signal, keeps n/a
 
 const tasks = loadTasks(BENCH);
 const SUITE = ['req-vague-request', 'plan-multipart-feature'];
-const solutionsDir = path.join(BENCH, 'tasks', 'solutions');
-const stubsDir = path.join(BENCH, 'tasks', 'stubs');
+const solutionsDir = path.join(BENCH, 'packs', 'konductor', 'tasks', 'solutions');
+const stubsDir = path.join(BENCH, 'packs', 'konductor', 'tasks', 'stubs');
 
 function workspace(t, ...overlays) {
   const dir = mkScratch('req-suite-');
@@ -405,11 +405,11 @@ function workspace(t, ...overlays) {
 const run = (dir, t, c) => evalCheck(dir, c, { pristineDir: t.fixtureDir }).passed;
 
 test('the suite lists exactly the tasks tagged requirements, and the full suite does not include them', () => {
-  const suite = JSON.parse(fs.readFileSync(path.join(BENCH, 'suites', 'requirements.json'), 'utf8'));
+  const suite = JSON.parse(fs.readFileSync(path.join(BENCH, 'packs', 'konductor', 'suites', 'requirements.json'), 'utf8'));
   assert.deepEqual([...suite.tasks].sort(), [...tasks.values()].filter((t) => t.tiers.includes('requirements')).map((t) => t.id).sort());
   assert.deepEqual([...suite.tasks].sort(), [...SUITE].sort());
-  for (const name of ['lite', 'full', 'pilot']) assert.ok(!JSON.parse(fs.readFileSync(path.join(BENCH, 'suites', `${name}.json`), 'utf8')).tasks.some((id) => SUITE.includes(id)), name);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(BENCH, 'suites', 'lite.json'), 'utf8')).tasks, ['simple-fix-failing-test', 'simple-explain-file', 'orch-input-validation', 'review-inventory-security', 'design-hold-service']);
+  for (const name of ['lite', 'full', 'pilot']) assert.ok(!JSON.parse(fs.readFileSync(path.join(BENCH, 'packs', 'konductor', 'suites', `${name}.json`), 'utf8')).tasks.some((id) => SUITE.includes(id)), name);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(BENCH, 'packs', 'konductor', 'suites', 'lite.json'), 'utf8')).tasks, ['simple-fix-failing-test', 'simple-explain-file', 'orch-input-validation', 'review-inventory-security', 'design-hold-service']);
 });
 
 for (const id of SUITE) {
@@ -431,7 +431,7 @@ for (const id of SUITE) {
       const failed = t.checks.filter((c) => !run(stubbed, t, c));
       assert.ok(failed.some((c) => c.type === 'min_matches' || c.type === 'cmd'));
     } finally { fs.rmSync(stubbed, { recursive: true, force: true }); }
-    const spec = loadCases(path.join(BENCH, 'tasks', 'negatives'), id);
+    const spec = loadCases(path.join(BENCH, 'packs', 'konductor', 'tasks', 'negatives'), id);
     assert.ok(spec.cases.length >= 15);
     const problems = checkCases({ task: t, spec, makeWorkspace: () => workspace(t, path.join(solutionsDir, id)), evalOne: (dir, c) => run(dir, t, c) });
     assert.deepEqual(problems, []);

@@ -17,7 +17,7 @@ const BENCH = path.join(__dirname, '..', '..');
 test('the D-141 task list: the key-reconciled tasks whose references no judge has read yet (the three T3 ones were judged)', () => {
   assert.equal(R.D141_TASKS.length, 9);
   assert.ok(!R.D141_TASKS.some((t) => t.startsWith('t3-')));
-  for (const t of R.D141_TASKS) assert.ok(fs.existsSync(path.join(BENCH, 'scenarios', t.split('-')[0], 'solutions', t)), `${t} has a reference solution`);
+  for (const t of R.D141_TASKS) assert.ok(fs.existsSync(path.join(BENCH, 'packs', 'konductor', 'scenarios', t.split('-')[0], 'solutions', t)), `${t} has a reference solution`);
 });
 
 test('refs: one judgeable reference run per task, the fixture plus the solution, loadable by the report reader', () => {
@@ -31,7 +31,7 @@ test('refs: one judgeable reference run per task, the fixture plus the solution,
     assert.ok(fs.existsSync(path.join(r.dir, 'workspace')));
     assert.match(fs.readFileSync(path.join(r.dir, 'stream.jsonl'), 'utf8'), /runFinished/);
   }
-  const sol = path.join(BENCH, 'scenarios', 't7', 'solutions', 't7-release-gate');
+  const sol = path.join(BENCH, 'packs', 'konductor', 'scenarios', 't7', 'solutions', 't7-release-gate');
   const one = fs.readdirSync(sol, { recursive: true }).find((f) => fs.statSync(path.join(sol, f)).isFile());
   assert.equal(fs.readFileSync(path.join(out, 'reference', 't7-release-gate', '1', 'workspace', one), 'utf8'), fs.readFileSync(path.join(sol, one), 'utf8'));
   assert.throws(() => R.buildRefs(out, ['t7-release-gate']), /exists/);

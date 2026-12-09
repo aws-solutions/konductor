@@ -16,10 +16,10 @@ Every batch of the scenario pack (`bench/scenarios/t*`, `probe`) uses these tool
 Free commands (run from the repository root, with `TMPDIR` under `/tmp`):
 
 ```
-node bench/scenarios/lib/dry-run.js --config bench/scenarios/t8/scenario.config.js [id ...] [--record] [--json]
-node bench/scenarios/lib/answers.js --config bench/scenarios/t8/scenario.config.js lazy|alt [id ...]
-node bench/scenarios/lib/prompt.js --config bench/scenarios/t8/scenario.config.js <id>
-node bench/scenarios/lib/stage.js --config bench/scenarios/t8/scenario.config.js assemble <id>
+node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/scenarios/t8/scenario.config.js [id ...] [--record] [--json]
+node bench/scenarios/lib/answers.js --config bench/packs/konductor/scenarios/t8/scenario.config.js lazy|alt [id ...]
+node bench/scenarios/lib/prompt.js --config bench/packs/konductor/scenarios/t8/scenario.config.js <id>
+node bench/scenarios/lib/stage.js --config bench/packs/konductor/scenarios/t8/scenario.config.js assemble <id>
 ```
 
 A Python task's checks run under Python 3.12, pinned the way the runner pins it (`BENCH_PYTHON`, else `python3.12` on PATH). A launcher script (a version manager shim or a runtime wrapper) is run by its real path, not linked, so it still finds its libraries (DEBT D-121).

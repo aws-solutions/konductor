@@ -16,7 +16,7 @@ const trig = require('../../cap/trigger.js');
 const { scoreTrigger } = require('../../cap/score.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
-const VALIDATE = path.join(__dirname, '..', '..', 'tasks', 'validate-tasks.js');
+const VALIDATE = path.join(__dirname, '..', '..', 'packs', 'konductor', 'tasks', 'validate-tasks.js');
 
 const Q = (id, expect, split, extra = {}) => ({ id, text: `A realistic request ${id} about some engineering work`, expect, ...(split ? { split } : {}), ...extra });
 const CAP = { id: 'skill:alpha', kind: 'skill', name: 'alpha' };

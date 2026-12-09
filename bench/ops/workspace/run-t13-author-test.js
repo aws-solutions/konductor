@@ -25,7 +25,7 @@ const { spawnSync } = require('node:child_process');
 const REPO = path.join(__dirname, '..', '..', '..');
 const B = path.join(REPO, 'bench');
 const { sha256 } = require(path.join(B, 'runner', 'lib', 'util.js'));
-const T13 = path.join(B, 'scenarios', 't13');
+const T13 = path.join(B, 'packs', 'konductor', 'scenarios', 't13');
 const CONFIG = path.join(T13, 'scenario.config.js');
 const STAGE = path.join(B, 'scenarios', 'lib', 'stage.js');
 const PROMPT = path.join(B, 'scenarios', 'lib', 'prompt.js');
@@ -81,7 +81,7 @@ function setup() {
   fs.chmodSync(path.join(AUTH, 'run.sh'), 0o755);
   const cat = path.join(AUTH, 'catalog.json');
   if (!fs.existsSync(cat)) {
-    const r = spawnSync(process.execPath, [path.join(B, 'scenarios', 't1', 'catalog-descriptions.js'), REPO], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(B, 'packs', 'konductor', 'scenarios', 't1', 'catalog-descriptions.js'), REPO], { encoding: 'utf8' });
     if (r.status !== 0) die(1, `STOP: the catalogue did not build: ${r.stderr.trim()}`);
     fs.writeFileSync(cat, r.stdout);
   }

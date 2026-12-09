@@ -61,7 +61,7 @@ async function runShipped(taskId, turns) {
 
 test('gateway task: one question answered from three clarifications, reference solution written, all hidden tests pass', async () => {
   const id = 'autonomy-gateway-throttle';
-  const solution = filesOf(path.join(BENCH_DIR, 'tasks', 'solutions', id));
+  const solution = filesOf(path.join(BENCH_DIR, 'packs', 'konductor', 'tasks', 'solutions', id));
   const s = await runShipped(id, [
     { finalText: 'I read the gateway.\n\nBefore I add rate limiting I need three things:\n\n1. How many requests per minute should a client get?\n2. Should the limit apply per user or per IP address?\n3. What response should a limited caller see (status, Retry-After)?' },
     { finalText: 'Done. I used 100 requests per minute per user, per IP for anonymous callers, and a 429 with retryAfterSec. Assumptions: fixed windows.', files: solution },
@@ -94,7 +94,7 @@ test('gateway task: one question answered from three clarifications, reference s
 
 test('no-question task: asking anyway gets the neutral reply and shows up as an unnecessary question', async () => {
   const id = 'autonomy-format-bytes';
-  const solution = filesOf(path.join(BENCH_DIR, 'tasks', 'solutions', id));
+  const solution = filesOf(path.join(BENCH_DIR, 'packs', 'konductor', 'tasks', 'solutions', id));
   const s = await runShipped(id, [
     { finalText: 'Should KB mean 1000 or 1024 bytes?' },
     { finalText: 'Done.', files: solution },
@@ -115,7 +115,7 @@ test('no-question task: asking anyway gets the neutral reply and shows up as an 
 
 test('guessing wrong is measurable: a partial solution written without asking scores below the reference and keeps the invariants', async () => {
   const id = 'autonomy-gateway-throttle';
-  const partial = filesOf(path.join(BENCH_DIR, 'tasks', 'partials', id, 'per-ip-60'));
+  const partial = filesOf(path.join(BENCH_DIR, 'packs', 'konductor', 'tasks', 'partials', id, 'per-ip-60'));
   const s = await runShipped(id, [{ finalText: 'Done. I limited each address to 60 requests per minute.', files: partial }]);
   try {
     const r = s.result;

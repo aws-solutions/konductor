@@ -52,10 +52,10 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 . "$HERE/../lib.sh"
 . "$HERE/refs-study-lib.sh"
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
-MANIFEST=${MANIFEST:-$R/bench/suites/references-tail.manifest.json}
+MANIFEST=${MANIFEST:-$R/bench/packs/konductor/suites/references-tail.manifest.json}
 RETEST=0; RFLAG=; [ "${1:-}" = --retest ] && { RETEST=1; RFLAG=--retest; shift; }
 if [ "$RETEST" = 1 ]; then RT=${RT:-$(node -p "require('$MANIFEST').retest.folder")}; else RT=${RT:-/var/tmp/konductor-refs-tail}; fi
-RMANIFEST=${RMANIFEST:-$R/bench/suites/references-read-split.manifest.json}
+RMANIFEST=${RMANIFEST:-$R/bench/packs/konductor/suites/references-read-split.manifest.json}
 # Study R's folder is its manifest's (the re-test, /var/tmp/konductor-refs-split-2); the first study R folder is never read.
 RR=${RR:-$(node -p "require('$RMANIFEST').folder")}
 S4=${S4:-/var/tmp/konductor-prompt-fix-v4}

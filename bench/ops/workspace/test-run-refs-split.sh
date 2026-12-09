@@ -32,7 +32,7 @@ echo 'new get_skill_reference' > "$REPO/mcp/servers/skill-lookup/src/handlers.rs
 # A server commit without the reference route (the readable arm of the first run had one like it, chat-196).
 echo 'new, no route' > "$REPO/mcp/servers/skill-lookup/src/handlers.rs"; g add -A; g commit -q -m noroute; NOROUTE=$(g rev-parse HEAD)
 node -e "
-const fs = require('fs'); const m = JSON.parse(fs.readFileSync('$BENCH_REAL/suites/references-read-split.manifest.json', 'utf8'));
+const fs = require('fs'); const m = JSON.parse(fs.readFileSync('$BENCH_REAL/packs/konductor/suites/references-read-split.manifest.json', 'utf8'));
 Object.assign(m.source, { mainSha: '$MAIN', skillsSha: '$SKILLS', serverSha: '$SERVER', edits: [{ file: 'skills/iam-policy-design/references/r.md', find: 'ref\\n', replace: 'ref CODE-1\\n' }] });
 fs.writeFileSync('$T/manifest.json', JSON.stringify(m, null, 2));
 m.source.serverSha = '$NOROUTE'; fs.writeFileSync('$T/manifest-noroute.json', JSON.stringify(m, null, 2));"

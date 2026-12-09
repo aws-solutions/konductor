@@ -3,7 +3,7 @@
 'use strict';
 
 // Free helper of run-ctx-test.sh (bench/ops/workspace): the cells, the spend limits, the arm freeze, the stop rules and the report of a
-// context-fix test whose plan is a manifest (default bench/suites/context-fixes.manifest.json, or CTX_MANIFEST). No model call.
+// context-fix test whose plan is a manifest (default bench/packs/konductor/suites/context-fixes.manifest.json, or CTX_MANIFEST). No model call.
 //   node ctxtest.js cells                        one "task arm rep" line per run, in run order
 //   node ctxtest.js limits                       "cap runLimit runFloor"
 //   node ctxtest.js arms                         one "name with draft base overlayRef skills" line per arm ("-" when empty; a live
@@ -47,7 +47,7 @@ const { shellWrites, shellReads, workPath } = require('../../runner/lib/shell-wr
 const { storyLines } = require('../../scenarios/lib/hidden/doc-key.js');
 
 // The plan file: run-ctx-test.sh sets CTX_PLAN (from --test NAME); CTX_MANIFEST is the tests' override.
-const MANIFEST = process.env.CTX_PLAN || process.env.CTX_MANIFEST || path.join(__dirname, '../../suites/context-fixes.manifest.json');
+const MANIFEST = process.env.CTX_PLAN || process.env.CTX_MANIFEST || path.join(__dirname, '../../packs/konductor/suites/context-fixes.manifest.json');
 /**
  * The plan without its optional arms (`optional: true`, the S1+S1b arm of s1-power) and their cells, unless `on`: run-ctx-test.sh
  * --optional sets CTX_OPTIONAL=1. Every count (cells, forecast, arms to build, remaining) reads the plan through this.
@@ -156,8 +156,8 @@ function spec(ct, base, name, m = M()) {
   return planOf(path.join(ct, 'arms', name)).arm;
 }
 
-/** The scenario folder of a pack task: t6-req-data-export is bench/scenarios/t6. */
-const scenarioOf = (task) => `bench/scenarios/${task.split('-')[0]}`;
+/** The scenario folder of a pack task: t6-req-data-export is bench/packs/konductor/scenarios/t6. */
+const scenarioOf = (task) => `bench/packs/konductor/scenarios/${task.split('-')[0]}`;
 
 /**
  * A selection cell (`selection: SKILL`) runs one request of the skill's frozen selection set (bench/baselines/SKILL/selection.json)
@@ -167,13 +167,13 @@ const scenarioOf = (task) => `bench/scenarios/${task.split('-')[0]}`;
 const selectionOf = (task, m = M()) => m.cells.find((c) => c.task === task)?.selection ?? '-';
 /**
  * The task folders a plan names outside the pack suite (`extraTasks`, bench-relative: "refs"), as the comma list of absolute paths
- * under the checkout `root` that bench.js's --extra-tasks takes, or '-' when it names none (D-424: the S3 read-cue task is in bench/refs).
+ * under the checkout `root` that bench.js's --extra-tasks takes, or '-' when it names none (D-424: the S3 read-cue task is in bench/packs/konductor/refs).
  */
-const extraTasksOf = (root, m = M()) => (m.extraTasks?.length ? m.extraTasks.map((d) => path.join(root, 'bench', d)).join(',') : '-');
+const extraTasksOf = (root, m = M()) => (m.extraTasks?.length ? m.extraTasks.map((d) => path.join(root, 'bench', 'packs', 'konductor', d)).join(',') : '-');
 const selectionSkills = (m = M()) => [...new Set(m.cells.map((c) => c.selection).filter(Boolean))];
 /**
  * The extra `cap select --write-tasks` flags of a skill whose plan names its own request set (`selectionSets.SKILL`: `requests`, a
- * path under the checkout, and `fixture`, a bench/fixtures folder; the #433 pair test), or [] for the frozen set on trigger-docs.
+ * path under the checkout, and `fixture`, a bench/packs/konductor/fixtures folder; the #433 pair test), or [] for the frozen set on trigger-docs.
  */
 function selectionArgs(skill, m = M(), root = '') {
   const s = m.selectionSets?.[skill];
@@ -220,8 +220,8 @@ const hiddenPct = (r) => (r.hiddenTests && r.hiddenTests.total ? (100 * r.hidden
 const cellDir = (root, batch, task, arm) => path.join(root, batch, task, arm);
 const scores = (dir) => results(dir).map((f) => hiddenPct(JSON.parse(fs.readFileSync(f, 'utf8')))).filter((x) => x !== null);
 
-/** A plan file by test name (bench/suites/NAME.manifest.json). */
-const planNamed = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${name}.manifest.json`), 'utf8'));
+/** A plan file by test name (bench/packs/konductor/suites/NAME.manifest.json). */
+const planNamed = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../packs/konductor/suites', `${name}.manifest.json`), 'utf8'));
 /** The runs folder of a readAgainst entry: its own `folder`, or the named test's folder. */
 const readFolder = (e) => path.join(e.folder ?? planNamed(e.test).folder, ...(e.folder ? [] : ['runs']));
 
@@ -775,7 +775,7 @@ function selectionLines(runs, m) {
 
 /** The folders of the tests this one runs after: a manifest name (its `folder`) or an absolute path. */
 function after(m = M()) {
-  return (m.after ?? []).map((e) => (e.startsWith('/') ? e : JSON.parse(fs.readFileSync(path.join(__dirname, '../../suites', `${e}.manifest.json`), 'utf8')).folder));
+  return (m.after ?? []).map((e) => (e.startsWith('/') ? e : JSON.parse(fs.readFileSync(path.join(__dirname, '../../packs/konductor/suites', `${e}.manifest.json`), 'utf8')).folder));
 }
 
 /** The text an agent loads at start in an installed tree: its prompt and each context file it lists, as trimmed non-empty lines. */

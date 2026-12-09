@@ -6,7 +6,7 @@
 // and date, so the commit id is the same on every build. The repository is kept as fixtures/<id>/dotgit (the runner
 // renames it to .git when it copies the fixture; git cannot store a .git directory). Prints the commit id, which the
 // task's hidden work.json names as `base`. No network, no model.
-//   node bench/scenarios/t12/build-git-fixture.js <id>
+//   node bench/packs/konductor/scenarios/t12/build-git-fixture.js <id>
 
 const fs = require('node:fs');
 const os = require('node:os');
