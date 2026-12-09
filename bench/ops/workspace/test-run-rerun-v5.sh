@@ -29,6 +29,7 @@ if (cmd === 'judge' && rest.includes('--plan')) { console.log('arm cues: none (e
 if (cmd === 'judge') {
   const d = path.join(opt('run'), 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
   fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'judge', unit: 'usd', judge: 'gpt-5.6-luna', mode: 'quality-pack', credits: 0, usd: Number(process.env.FAKE_USD || 0.5), cached: false, ok: true }) + '\n');
+  fs.writeFileSync(path.join(opt('run'), 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: opt('judges').split(',').map((judge) => ({ judge, judgeError: null, dimensions: { a: 1 } })) }));
   process.exit(0);
 }
 if (cmd === 'run' && !rest.includes('--prepare-only')) {
@@ -211,7 +212,7 @@ grep -q 'amazon-ergo (ergo): calibrated, kiro-cli, credits' "$T/out" || fail "th
 ok
 # 12d. a panel with a kiro-cli judge: the cue check (a --plan call) and every judge call go through --judge-backend panel, never opencode (the 12-09 stop:
 #      "no Bedrock mapping for judge amazon-ergo on the opencode backend"); --plan refuses a judge whose mapping fails (the stub record sends Ergo to opencode)
-fresh; CAP_T=2000 JUDGE_CAP_T=20 JUDGE_CAP_CREDITS=100 PANEL_T=gpt-5.6-luna,amazon-ergo,grok-4.7 run full --foreground || fail "kiro panel full exit: $(tail -3 "$T/out")"
+fresh; CAP_T=2000 JUDGE_CAP_T=20 JUDGE_CAP_CREDITS=100 PANEL_T=gpt-5.6-luna,amazon-ergo,grok-4.7 run full --foreground || fail "kiro panel full exit: $(tail -3 "$T/out") / $(tail -4 "$T/S/rerun.log" | cut -c1-300)"
 [ "$(grep -c '^judge .*plan=true.*jb=panel' "$CALLS")" -gt 0 ] && ! grep -q '^judge .*jb=opencode' "$CALLS" && grep -q '^judge .*plan=false.*jb=panel' "$CALLS" || fail "a kiro-cli panel did not use --judge-backend panel for the cue check and the judge calls"
 fresh; PANEL_T=gpt-5.6-luna,amazon-ergo JUDGE_CAP_CREDITS=100 JUDGE_CAP_T=20 run full --plan; ! grep -q 'no Bedrock mapping' "$T/out" || fail "a good panel was refused on its mapping"
 sed 's/"judge": "amazon-ergo", "family": "ergo", "kappa": 0.45, "backend": "kiro"/"judge": "amazon-ergo", "family": "ergo", "kappa": 0.45, "backend": "opencode"/' "$R_REAL/bench/judge/calibrated-panel.json" > "$T/bad-panel.json"

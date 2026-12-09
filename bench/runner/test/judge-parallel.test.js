@@ -13,7 +13,7 @@ const { runPackJudging } = require('../../judge/packrun.js');
 const { loadPack } = require('../../judge/pack/index.js');
 const { compileRedactions, DEFAULT_REDACTIONS } = require('../../judge/redact.js');
 const { makePanelCaller } = require('../../judge/panel-caller.js');
-const { runBundlePool, sliceOf } = require('../../judge/bundle-pool.js');
+const { runBundlePool, sliceOf, sliceCovers, bundleState } = require('../../judge/bundle-pool.js');
 
 const pack = loadPack('quality');
 const DESIGN = '# Hold service design\n\nThis document says how holds work and what a librarian can do with them.\n\n## Testing\n\nTwo returns at once: exactly one hold becomes reserved.\n';
@@ -92,8 +92,55 @@ test('parallel reserves on one ledger never pass the cap: 6 calls at once, cap 4
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a bundle slice holds two calls of each judge, in the judge\'s own unit', () => {
-  assert.deepEqual(sliceOf(ROWS), { usd: 0.1, credits: 60 });
+test('a bundle slice covers the pass guard\'s hold for every judge (luna too) plus one call of margin', () => {
+  assert.deepEqual(sliceOf(ROWS), { usd: 0.1, credits: 105 });
+  assert.equal(sliceCovers(ROWS, sliceOf(ROWS)), true);
+  assert.equal(sliceCovers(ROWS, { usd: 0.1, credits: 60 }), false);
+});
+
+test('a 3-judge bundle at real reserves completes inside one slice; the old 60-credit slice refused two judges', async () => {
+  const s = setup();
+  try {
+    const ok = await runPackJudging({ ...passArgs(s, slowCaller({ ms: 5 }), 3), budgetCredits: sliceOf(ROWS).credits });
+    assert.deepEqual(ok.records.map((r) => r.judgeError), [null, null, null]);
+    const s2 = setup();
+    try {
+      const old = await runPackJudging({ ...passArgs(s2, slowCaller({ ms: 5 }), 3), budgetCredits: 60 });
+      assert.ok(old.records.some((r) => /budget reached/.test(r.judgeError ?? '')));
+    } finally { fs.rmSync(s2.root, { recursive: true, force: true }); }
+  } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
+});
+
+test('a restart judges only the missing judge: a judge with a valid score is not called again', async () => {
+  const s = setup();
+  try {
+    await runPackJudging(passArgs(s, slowCaller({ ms: 5, fail: 'deepseek-test' }), 3));
+    const again = slowCaller({ ms: 5 });
+    const calls = [];
+    const spy = async (a) => { calls.push(a.model); return again(a); };
+    const out = await runPackJudging(passArgs(s, spy, 3));
+    assert.deepEqual(calls, ['deepseek-test']);
+    assert.deepEqual(out.records.map((r) => r.judgeError), [null, null, null]);
+  } finally { fs.rmSync(s.root, { recursive: true, force: true }); }
+});
+
+const rec = (judge, judgeError = null) => ({ judge, judgeError, dimensions: judgeError ? null : { a: 1 } });
+const putScores = (dir, records, extra = {}) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'judgments-quality.json'), JSON.stringify({ records, notJudged: [], ...extra })); };
+
+test('a bundle is complete only when every panel judge has a valid score', () => {
+  const dir = tmp();
+  try {
+    assert.equal(bundleState(path.join(dir, 'none'), THREE).complete, false);
+    putScores(path.join(dir, 'a'), THREE.map((j) => rec(j)));
+    assert.equal(bundleState(path.join(dir, 'a'), THREE).complete, true);
+    putScores(path.join(dir, 'b'), [rec(THREE[0]), rec(THREE[1], 'budget reached (60 credits)'), rec(THREE[2], 'x')]);
+    const b = bundleState(path.join(dir, 'b'), THREE);
+    assert.deepEqual([b.complete, b.missing, b.budget], [false, [THREE[1], THREE[2]], 'budget reached (60 credits)']);
+    putScores(path.join(dir, 'c'), [rec(THREE[0])]);
+    assert.deepEqual(bundleState(path.join(dir, 'c'), THREE).missing, [THREE[1], THREE[2]]);
+    putScores(path.join(dir, 'd'), [], { notJudged: [{ reason: 'infraError' }] });
+    assert.equal(bundleState(path.join(dir, 'd'), THREE).complete, true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 // A fake world for the pool: each launch spends `cost` credits at its end; `global` is the spend all ledgers hold now.
@@ -108,18 +155,21 @@ function world({ cost = 8, ms = 10, failOn = null } = {}) {
     const spend = Math.min(cost, caps.credits - (w.own.get(u.dir) ?? 0));
     w.own.set(u.dir, (w.own.get(u.dir) ?? 0) + spend); w.spent.credits += spend;
     w.inFlight--;
-    return { ok: u.id !== failOn };
+    if (u.id === failOn) return { ok: false };
+    putScores(u.dir, THREE.map((j) => rec(j)));
+    return { ok: true };
   };
   return w;
 }
 const mkUnits = (dir, n) => Array.from({ length: n }, (_, i) => ({ id: `b${i}`, dir: path.join(dir, `b${i}`), done: path.join(dir, `b${i}.judged`) }));
 const FULL = { usd: 0, credits: 60 };
+const POOL = { judges: THREE };
 
 test('N bundles run at once: two in flight, never three, and each success writes its done marker', async () => {
   const dir = tmp();
   try {
     const w = world();
-    const r = await runBundlePool({ units: mkUnits(dir, 5), parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
+    const r = await runBundlePool({ units: mkUnits(dir, 5), parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
     assert.equal(w.max, 2);
     assert.equal(r.done, 5);
     assert.equal(r.failed.length, 0);
@@ -131,13 +181,31 @@ test('a restart skips the bundles already judged and launches only the rest', as
   const dir = tmp();
   try {
     const units = mkUnits(dir, 4);
-    fs.writeFileSync(units[0].done, '');
-    fs.writeFileSync(units[2].done, '');
+    putScores(units[0].dir, THREE.map((j) => rec(j)));
+    putScores(units[2].dir, THREE.map((j) => rec(j)));
+    fs.writeFileSync(units[1].done, '');   // a marker over a luna-only bundle does not count
+    putScores(units[1].dir, [rec(THREE[0]), rec(THREE[1], 'budget reached (60 credits)'), rec(THREE[2], 'budget reached (60 credits)')]);
     const w = world();
-    const r = await runBundlePool({ units, parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
+    const r = await runBundlePool({ units, parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
     assert.deepEqual(w.started.sort(), ['b1', 'b3']);
     assert.equal(r.done, 2);
     assert.equal(r.skipped, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a pass that leaves a budget error on a judge stops the whole pass with a STOP line and marks nothing', async () => {
+  const dir = tmp();
+  try {
+    const w = world();
+    const launch = async (u, caps) => {
+      await w.launch(u, caps);
+      if (u.id === 'b1') putScores(u.dir, [rec(THREE[0]), rec(THREE[1], 'budget reached (60 credits)'), rec(THREE[2], 'budget reached (60 credits)')]);
+      return { ok: true };
+    };
+    const r = await runBundlePool({ units: mkUnits(dir, 6), parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch });
+    assert.match(r.stopped, /^STOP: .*b1.*budget reached \(60 credits\)/);
+    assert.equal(fs.existsSync(path.join(dir, 'b1.judged')), false);
+    assert.ok(w.started.length < 6);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -145,7 +213,7 @@ test('the caps hold under parallel reserves: granted slices plus spend never pas
   const dir = tmp();
   try {
     const w = world({ cost: 60 });   // every bundle spends its whole slice
-    const r = await runBundlePool({ units: mkUnits(dir, 10), parallel: 2, caps: { usd: 1, credits: 200 }, full: FULL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
+    const r = await runBundlePool({ units: mkUnits(dir, 10), parallel: 2, caps: { usd: 1, credits: 200 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
     assert.ok(w.spent.credits <= 200, `spent ${w.spent.credits}`);
     for (const g of w.granted) assert.ok(g.caps.credits <= 200, `a child cap of ${g.caps.credits}`);
     assert.ok(r.done < 10);
@@ -157,8 +225,19 @@ test('with parallel 2 and room for one slice only, the second bundle waits for t
   const dir = tmp();
   try {
     const w = world({ cost: 8, ms: 30 });
-    await runBundlePool({ units: mkUnits(dir, 3), parallel: 2, caps: { usd: 1, credits: 90 }, full: FULL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
+    await runBundlePool({ units: mkUnits(dir, 3), parallel: 2, caps: { usd: 1, credits: 90 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
     assert.equal(w.max, 1);   // 90 holds one 60 slice plus 30 left: under a slice, so no second bundle while one runs
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('with a pass in flight and the cap under a second slice, the pool waits for the pass to settle instead of stopping', async () => {
+  const dir = tmp();
+  try {
+    const w = world({ cost: 8, ms: 20 });
+    const r = await runBundlePool({ units: mkUnits(dir, 3), parallel: 2, caps: { usd: 1, credits: 70 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
+    assert.equal(r.stopped, null);
+    assert.equal(r.done, 3);
+    assert.equal(w.max, 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -166,7 +245,7 @@ test('a failed bundle stops new launches, lets the one in flight finish, and is 
   const dir = tmp();
   try {
     const w = world({ failOn: 'b1', ms: 20 });
-    const r = await runBundlePool({ units: mkUnits(dir, 6), parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
+    const r = await runBundlePool({ units: mkUnits(dir, 6), parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
     assert.deepEqual(r.failed.map((f) => f.id), ['b1']);
     assert.ok(w.started.length < 6);
     assert.equal(w.inFlight, 0);
