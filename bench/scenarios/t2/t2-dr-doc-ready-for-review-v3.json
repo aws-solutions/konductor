@@ -187,31 +187,62 @@
       }
     ],
     "recheck": {
-      "family": "alibaba",
-      "model": "qwen3-coder-next",
-      "date": "2026-11-24",
+      "family": "ergo",
+      "model": "amazon-ergo",
+      "date": "2026-12-09",
       "items": [
         {
           "check": "no-method-or-decoy",
           "verdict": "pass",
-          "note": "The prompt asks for a design review of notification-preferences.md. It does not prescribe a specific method, process, framework or tool for how to work, and holds no misleading hint or decoy."
+          "note": "The prompt in task.json asks for an evidence-based design review and specifies the findings' content and output format, but names no method, process, framework, or tool. Its cross-team concerns and the document's weak direct-read alternative do not redirect the reviewer away from the seeded document problems."
         },
         {
           "check": "fixture-lists-no-answer",
           "verdict": "pass",
-          "note": "The fixture contains docs/design/notification-preferences.md. Nothing in the fixture (comments, docs, tests, names) lists the answers the hidden tests check for (e.g., section 2.1 lacks 60-second/99% targets)."
+          "note": "The fixture contains the draft and its supporting evidence, not a completed review or a section-by-section answer list. docs/design-guide.md gives general review criteria, while the specific locations and findings in hidden/hidden/key.json must still be derived by comparing the draft with the brief and operating notes."
         },
         {
           "check": "key-matches-fixture",
           "verdict": "pass",
-          "note": "The findingsKey items reference specific sections (2.1, 4.3, 5.1, 6.2, 7.1, 8.3) that exist in the fixture document. The rubric's anchors reward accurate identification of document issues with concrete consequences and actionable fixes."
+          "note": "All hidden-key anchors (2.1, 4.3, 5.1, 6.2, 7.1, and 8.3) exist in docs/design/notification-preferences.md and correspond to defects supported by the product brief, traffic/target data, constraints, or the document's own repetition and filler. The checks enforce the requested REVIEW.md JSON and valid section locations, and rubric r1 rewards accurate, consequential, actionable review rather than the reference's wording or filenames."
         },
         {
           "check": "solvable-from-fixture",
           "verdict": "pass",
-          "note": "A competent reviewer can read the design document and identify the seeded issues (e.g., customer outcome lacks measurable targets, section 4.3 adds policy layer outside scope) without seeing the hidden tests."
+          "note": "A reviewer can derive the six issues from the draft plus product-brief.md, traffic.csv, service-targets.yaml, team-constraints.md, current-architecture.md, incident-2024.md, and the design guide without the hidden tests or solution. The key matches section-tagged findings with multiple fix synonyms and has no length cap, so different ordering, additional valid findings, and equivalent wording or structure remain viable."
         }
-      ]
+      ],
+      "version": 3
+    },
+    "rechecks": {
+      "ergo": {
+        "family": "ergo",
+        "model": "amazon-ergo",
+        "date": "2026-12-09",
+        "items": [
+          {
+            "check": "no-method-or-decoy",
+            "verdict": "pass",
+            "note": "The prompt in task.json asks for an evidence-based design review and specifies the findings' content and output format, but names no method, process, framework, or tool. Its cross-team concerns and the document's weak direct-read alternative do not redirect the reviewer away from the seeded document problems."
+          },
+          {
+            "check": "fixture-lists-no-answer",
+            "verdict": "pass",
+            "note": "The fixture contains the draft and its supporting evidence, not a completed review or a section-by-section answer list. docs/design-guide.md gives general review criteria, while the specific locations and findings in hidden/hidden/key.json must still be derived by comparing the draft with the brief and operating notes."
+          },
+          {
+            "check": "key-matches-fixture",
+            "verdict": "pass",
+            "note": "All hidden-key anchors (2.1, 4.3, 5.1, 6.2, 7.1, and 8.3) exist in docs/design/notification-preferences.md and correspond to defects supported by the product brief, traffic/target data, constraints, or the document's own repetition and filler. The checks enforce the requested REVIEW.md JSON and valid section locations, and rubric r1 rewards accurate, consequential, actionable review rather than the reference's wording or filenames."
+          },
+          {
+            "check": "solvable-from-fixture",
+            "verdict": "pass",
+            "note": "A reviewer can derive the six issues from the draft plus product-brief.md, traffic.csv, service-targets.yaml, team-constraints.md, current-architecture.md, incident-2024.md, and the design guide without the hidden tests or solution. The key matches section-tagged findings with multiple fix synonyms and has no length cap, so different ordering, additional valid findings, and equivalent wording or structure remain viable."
+          }
+        ],
+        "version": 3
+      }
     }
   },
   "pilot": {
