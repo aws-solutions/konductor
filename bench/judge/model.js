@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
-const { parseStream, aggregateStream } = require('../runner/lib/stream.js');
+const { parseStream, aggregateStream, runErrorOf } = require('../runner/lib/stream.js');
 const { buildChildEnv } = require('../runner/lib/env.js');
 const sandbox = require('../runner/lib/sandbox.js');
 const { spawnWithTimeout } = require('../runner/lib/run-one.js');
@@ -47,7 +47,8 @@ function makeKiroCaller({ authDb, timeoutMs, scratchRoot = os.tmpdir(), kiroBin 
       const w = iso.wrap(kiroBin, args);
       const exec = await spawnWithTimeout(w.file, w.args, { cwd, env, timeoutMs, stdoutPath: outPath, stderrPath: errPath, stdinPath: promptPath });
       keepRaw(rawDir, model, prompt, outPath, errPath);
-      const agg = aggregateStream(parseStream(fs.readFileSync(outPath, 'utf8')).events);
+      const { events } = parseStream(fs.readFileSync(outPath, 'utf8'));
+      const agg = aggregateStream(events);
       // No metering event at all means the spend is unknown, not zero.
       const base = { credits: agg.meteringEntries ? agg.credits : null, latencyMs: exec.wallClockMs };
       if (exec.timedOut) return { ...base, text: '', error: `timed out after ${timeoutMs} ms` };
@@ -55,7 +56,8 @@ function makeKiroCaller({ authDb, timeoutMs, scratchRoot = os.tmpdir(), kiroBin 
       // A turn that ended with no final text (Ergo, 12-09) is a bad reply, not a failed call: judgeOnce re-asks once, then records the error.
       if (exec.exitCode === 0 && agg.runFinishedStatus === 'success' && !text) return { ...base, text: '' };
       if (exec.exitCode !== 0 || agg.runFinishedStatus !== 'success') {
-        const tail = stripBanners(fs.readFileSync(errPath, 'utf8')).slice(-200);
+        // The stream's own runError says why a turn failed (12-09: "model temporarily unavailable"); stderr is the fallback.
+        const tail = (runErrorOf(events) ?? stripBanners(fs.readFileSync(errPath, 'utf8'))).slice(-200);
         return { ...base, text: '', error: `kiro-cli exit ${exec.exitCode}, status ${agg.runFinishedStatus}${tail ? `: ${tail}` : ''}` };
       }
       return { ...base, text };

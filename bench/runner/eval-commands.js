@@ -335,7 +335,7 @@ async function cmdJudgePack(opts, { runDir, benchDir, run, judges, small }) {
   const redactions = loadRedactions(opts['redact-file']);
   if (opts.plan) {
     const chosen = judgeBackendOf(opts, judges);
-    const d = describePackPlan({ run, tasks: loadTasks(benchDir, { extraDirs: extraDirsOf(opts) }), benchDir, limits, explicitLimits, redactions, thePack, judges, backend: chosen.backend, judgeView: judgeViewOf(opts), askReason: Boolean(opts['pack-reason']) });
+    const d = describePackPlan({ run, tasks: loadTasks(benchDir, { extraDirs: extraDirsOf(opts) }), benchDir, limits, explicitLimits, redactions, thePack, judges, backend: chosen.backend, judgeView: judgeViewOf(opts), askReason: Boolean(opts['pack-reason']), noCache: Boolean(opts['no-cache']) });
     console.log(`judge plan for ${runDir}: quality pack ${thePack.id}, revision ${thePack.revision}${opts['pack-reason'] ? ', with a reason per verdict (--pack-reason)' : ''}`);
     console.log(backendLine(opts, chosen, judges));
     for (const p of d.plan) console.log(`${p.run.armId}|${p.run.taskId}|${p.run.replicate}: ${p.judged} judged, ${p.auto} counted by program, ${p.absent} scored fail (artifact not produced), ${p.na} n/a`);
@@ -358,7 +358,7 @@ async function cmdJudgePack(opts, { runDir, benchDir, run, judges, small }) {
       budgetCredits: opts['budget-credits'] === undefined ? null : numOpt(opts, 'budget-credits', null),
       budgetUsd: opts['budget-usd'] === undefined ? null : numOpt(opts, 'budget-usd', null),
       backend, ...(backendInfo ? { backendInfo } : {}), ...(caller.cacheSalt ? { cacheSalt: caller.cacheSalt } : {}),
-      limits, explicitLimits, redactions, log, askReason: Boolean(opts['pack-reason']),
+      limits, explicitLimits, redactions, log, askReason: Boolean(opts['pack-reason']), noCache: Boolean(opts['no-cache']),
     });
   } finally {
     removeHandlers();

@@ -114,7 +114,8 @@ function panelSpentSince(dir, since = '') {
   const entries = panelLedgersUnder(dir).flatMap((f) => readJsonl(f).entries).filter((e) => !since || String(e.at) >= since);
   const t = totalsOf(entries);
   const h = reservedOf(entries);
-  return { usd: +(t.usd + h.usd).toFixed(6), credits: +(t.credits + h.credits).toFixed(4) };
+  const unsettled = entries.filter((e) => e.type === 'settle' && e.unsettled && e.unit === 'credits').reduce((s, e) => s + (e.credits ?? 0), 0);
+  return { usd: +(t.usd + h.usd).toFixed(6), credits: +(t.credits + h.credits).toFixed(4), unsettled: +unsettled.toFixed(4) };
 }
 
 module.exports = { checkPanelMappings, panelSpentSince, panelSpendLine, PANEL_BACKEND, PANEL_FLAGS, isPanel, panelOpts, checkRoutedPanel, panelPlanLines, makePanelFor };

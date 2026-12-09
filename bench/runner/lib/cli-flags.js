@@ -17,7 +17,7 @@ const FLAGS = {
   judge: [
     'run', 'judges', 'mode', 'baseline', 'concurrency', 'budget-credits', 'judge-cmd', 'max-file-chars', 'max-bundle-chars', 'redact-file',
     'judge-timeout-sec', 'bench-dir', 'allow-small-panel', 'kiro-bin', 'isolate', 'hide', 'auth-db', 'extra-tasks', 'profile',
-    'judge-backend', 'budget-usd', 'cap-usd', 'cap-credits', 'kiro-sha', 'opencode-bin', 'rg-bin', 'aws-creds-file', 'aws-export-profile', 'aws-profile', 'aws-region', 'cache', 'criteria-pack', 'plan', 'rescore-quotes', 'quote-match', 'reask-unquoted', 'judge-view', 'pack-reason',
+    'judge-backend', 'budget-usd', 'cap-usd', 'cap-credits', 'kiro-sha', 'opencode-bin', 'rg-bin', 'aws-creds-file', 'aws-export-profile', 'aws-profile', 'aws-region', 'cache', 'criteria-pack', 'plan', 'rescore-quotes', 'quote-match', 'reask-unquoted', 'judge-view', 'pack-reason', 'no-cache',
   ],
   explain: ['run', 'arm', 'task', 'rep', 'brief', 'scoring', 'bench-dir', 'extra-tasks'],
   trace: ['run', 'arm', 'task', 'rep', 'format', 'full', 'instructions', 'repo-root'],
@@ -108,7 +108,7 @@ const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], calibrate: ['exp
 
 // Flags that never take a value, so they cannot swallow the next argument.
 const BOOLEAN_FLAGS = new Set([
-  'pack-reason',
+  'pack-reason', 'no-cache',
   'cargo-online', 'as-is', 'allow-partial', 'allow-arm-drift', 'allow-claude-change', 'resume', 'resume-errors', 'allow-unisolated', 'gate-strict', 'allow-stale-pack', 'complete-pairs', 'prepare-only', 'no-vanilla', 'dry-run', 'force', 'json', 'allow-small-panel', 'help', 'strict-env',
   'init', 'public', 'verify', 'vanilla', 'allow-regex', 'all', 'update-baseline', 'write', 'credits', 'skills', 'status', 'no-patches', 'no-adjust', 'screen', 'no-default-hide', 'sample-only', 'plan', 'brief', 'full', 'instructions', 'rescore-quotes', 'reask-unquoted', 'fail-on-hole', 'stats', 'apply', 'remove-originals', 'rejudge', 'introspect', 'ids', 'late', 'controls-only', 'role-line', 'allow-mixed-pass', 'list', 'sections', 'yes', 'sign', 'no-frames', 'watch',
 ]);

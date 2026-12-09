@@ -268,7 +268,7 @@ judge_one_panel() {
   node -e "process.exit($left > 0 && $cleft > 0 ? 0 : 1)" || stop "cap: USD $uspent of $3 and $cspent of $JUDGE_CAP_CREDITS credits spent; nothing more started"
   say "judge $2 (panel): USD $uspent of $3, credits $cspent of $JUDGE_CAP_CREDITS"
   run_child nice -n 10 node "$BENCH_JS" judge --run "$U" --judges "$PANEL" --judge-backend panel --aws-export-profile "$PROFILE" \
-    --extra-tasks "$(extra_of "$task")" --criteria-pack quality --cap-usd "$left" --cap-credits "$cleft" --concurrency 1 >> "$U.judge-quality.log" 2>&1 || rc=$?
+    --extra-tasks "$(extra_of "$task")" --criteria-pack quality --cap-usd "$left" --cap-credits "$cleft" --concurrency 1 --no-cache >> "$U.judge-quality.log" 2>&1 || rc=$?
   [ "$rc" = 0 ] || stop "judge exit $rc on $2 (see $U.judge-quality.log); rerun to resume"
   touch "$U.judged"
 }
@@ -284,7 +284,7 @@ judge_one() {
   node -e "process.exit($left > 0 ? 0 : 1)" || stop "cap: USD $spent spent of $3, and one more call may cost up to $RESERVE; nothing more started"
   say "judge $2: USD $spent of $3, bench budget $left"
   run_child nice -n 10 node "$BENCH_JS" judge --run "$U" --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" \
-    --extra-tasks "$(extra_of "$task")" --criteria-pack quality --budget-usd "$left" --concurrency 1 >> "$U.judge-quality.log" 2>&1 || rc=$?
+    --extra-tasks "$(extra_of "$task")" --criteria-pack quality --budget-usd "$left" --concurrency 1 --no-cache >> "$U.judge-quality.log" 2>&1 || rc=$?
   [ "$rc" = 0 ] || stop "judge exit $rc on $2 (see $U.judge-quality.log); rerun to resume"
   touch "$U.judged"
 }

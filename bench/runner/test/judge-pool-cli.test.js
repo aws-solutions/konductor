@@ -26,7 +26,7 @@ const at = new Date().toISOString();
 fs.appendFileSync(path.join(run, 'judge', 'panel-ledger.jsonl'), JSON.stringify({ type: 'settle', id: run, unit: 'credits', judge: 'amazon-ergo', credits: 8, at }) + '\\n');
 const judges = v('--judges').split(',');
 fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: judges.map((judge) => ({ judge, judgeError: null, dimensions: { a: 1 } })) }));
-fs.appendFileSync(path.join(run, 'judge.args'), JSON.stringify({ cc: v('--cap-credits'), conc: v('--concurrency'), backend: v('--judge-backend') }));
+fs.appendFileSync(path.join(run, 'judge.args'), JSON.stringify({ to: v('--judge-timeout-sec'), cc: v('--cap-credits'), conc: v('--concurrency'), backend: v('--judge-backend') }));
 `;
 
 function setup(names) {
@@ -76,6 +76,30 @@ test('a failing pass exits 1 and the others still finish', async () => {
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 
+test('each pass gets a 600 s call timeout (grok took 126 s serial, 225 s median and up to 296 s with 2 bundles at once, so 300 s cut calls off); --judge-timeout-sec overrides it', async () => {
+  const s = setup(['a']);
+  const seen = (r) => JSON.parse(fs.readFileSync(path.join(r, 'judge.args'), 'utf8')).to;
+  try {
+    assert.equal(await main(s.argv), 0);
+    assert.equal(seen(s.runs[0]), '600');
+    fs.rmSync(path.join(s.runs[0], 'judge.args'));
+    fs.rmSync(path.join(s.runs[0], 'judgments-quality.json'));
+    assert.equal(await main([...s.argv, '--judge-timeout-sec', '900']), 0);
+    assert.equal(seen(s.runs[0]), '900');
+  } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
+});
+
+test('the final line separates the spend that is an unsettled reserve (a call that reported no cost)', async () => {
+  const s = setup(['a']);
+  fs.mkdirSync(path.join(s.runs[0], 'judge'), { recursive: true });
+  fs.writeFileSync(path.join(s.runs[0], 'judge', 'panel-ledger.jsonl'), `${JSON.stringify({ type: 'settle', id: 'u1', unit: 'credits', judge: 'grok-4.7', credits: 15, unsettled: true, at: new Date().toISOString() })}\n`);
+  const lines = [];
+  const log = console.log;
+  console.log = (l) => lines.push(l);
+  try { await main(s.argv); } finally { console.log = log; fs.rmSync(s.dir, { recursive: true, force: true }); }
+  assert.match(lines.join('\n'), /credits 23 of 3500 \(of which 15 unsettled reserve: calls that reported no cost\)/);
+});
+
 test('--plan counts complete, partly done and to-do bundles, says whether a slice covers a 3-judge bundle, and writes nothing', async () => {
   const s = setup(['a', 'b', 'c']);
   const put = (r, recs) => { fs.mkdirSync(r, { recursive: true }); fs.writeFileSync(path.join(r, 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: recs })); };
@@ -91,6 +115,7 @@ test('--plan counts complete, partly done and to-do bundles, says whether a slic
   const text = lines.join('\n');
   assert.match(text, /3 bundles: 1 complete, 1 partly done, 1 to do; a complete bundle is not redone/);
   assert.match(text, /per-child slice covers a 3-judge bundle: yes/);
+  assert.match(text, /fresh session per judge call: yes/);
   assert.match(text, /judge prompts built for 2 bundle\(s\) still to judge: largest 90000 bytes \(limit 400000, bundle [^)]*c\); every one can be sent/);
   assert.ok(!fs.existsSync(`${s.runs[2]}.judge-quality.log`));
 });
