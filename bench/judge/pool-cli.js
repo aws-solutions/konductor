@@ -5,15 +5,17 @@
 // scripts; the model calls are the `bench judge --judge-backend panel` passes it starts, each under its slice of the caps.
 //   --manifest FILE   one line per bundle: RUN_DIR<TAB>EXTRA_TASKS (the run folder; its done marker is RUN_DIR.judged)
 //   --parallel N      bundles at once (default 2)        --concurrency N   judges of one bundle at once (default: the panel size)
+//   --plan 1          free and read-only: count complete, partly done and to-do bundles, print the slice line, judge nothing
 //   --judges A,B,C --bench BENCH_JS --profile NAME --cap-usd X --cap-credits Y --since ISO --spent-dir DIR [--kiro-bin PATH]
-// Exits 0 when every bundle is judged, 1 when a pass failed or the cap stopped it (rerun to resume: a judged bundle is skipped).
+// Exits 0 when every bundle is judged, 1 when a pass failed or the cap stopped it (rerun to resume: a bundle whose judges
+// all have a valid score is skipped, the .judged marker is not read; a budget or cap error prints a STOP line).
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { routePanel } = require('./panel-route.js');
 const { panelSpentSince } = require('./panel-cli.js');
-const { runBundlePool, sliceOf } = require('./bundle-pool.js');
+const { runBundlePool, sliceOf, sliceCovers, bundleState } = require('./bundle-pool.js');
 
 function parse(argv) {
   const o = {};
@@ -43,6 +45,17 @@ function runPass(o, concurrency, unit, caps) {
   });
 }
 
+/** --plan: free and read-only. Counts the manifest's bundles by their scores and says whether a child's slice covers a whole bundle. */
+function printPlan({ units, judges, full, rows, caps, parallel }) {
+  const states = units.map((u) => bundleState(u.dir, judges));
+  const complete = states.filter((s) => s.complete).length;
+  const partly = states.filter((s) => !s.complete && s.partly).length;
+  console.log(`judge pool plan: ${units.length} bundles: ${complete} complete, ${partly} partly done, ${units.length - complete - partly} to do; a complete bundle is not redone, a partly done one is judged for its missing judges only`);
+  const covers = sliceCovers(rows, full) && caps.credits >= full.credits;
+  console.log(`per-child slice covers a ${rows.length}-judge bundle: ${covers ? 'yes' : 'no'} (slice ${full.credits} credits, USD ${full.usd}; ${parallel} at once need ${parallel * full.credits} credits of the ${caps.credits} cap)`);
+  return 0;
+}
+
 async function main(argv) {
   const o = parse(argv);
   const rows = routePanel(o.judges.split(','));
@@ -53,8 +66,10 @@ async function main(argv) {
   });
   const caps = { usd: Number(o['cap-usd']), credits: Number(o['cap-credits']) };
   const full = sliceOf(rows);
+  const judges = o.judges.split(',');
+  if (o.plan) return printPlan({ units, judges, full, rows, caps, parallel: o.parallel });
   const r = await runBundlePool({
-    units, parallel: o.parallel, caps, full,
+    units, parallel: o.parallel, caps, full, judges,
     spentOf: () => panelSpentSince(o['spent-dir'], o.since),
     ledgerOf: (dir) => panelSpentSince(dir, ''),
     launch: (u, c) => runPass(o, concurrency, u, c),
@@ -63,7 +78,7 @@ async function main(argv) {
   const s = panelSpentSince(o['spent-dir'], o.since);
   console.log(`[${stamp()}] judged ${r.done} bundle(s), ${r.skipped} already judged, ${r.left} left; USD ${s.usd} of ${caps.usd}, credits ${s.credits} of ${caps.credits}`);
   for (const f of r.failed) console.log(`[${stamp()}] FAILED ${f.id}: ${f.error}`);
-  if (r.stopped) console.log(`[${stamp()}] stopped: ${r.stopped}`);
+  if (r.stopped) console.log(`[${stamp()}] ${r.stopped.startsWith('STOP') ? '' : 'stopped: '}${r.stopped}`);
   return r.failed.length || r.stopped ? 1 : 0;
 }
 

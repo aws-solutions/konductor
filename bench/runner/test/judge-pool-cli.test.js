@@ -20,6 +20,8 @@ if (run.endsWith('bad')) process.exit(3);
 fs.mkdirSync(path.join(run, 'judge'), { recursive: true });
 const at = new Date().toISOString();
 fs.appendFileSync(path.join(run, 'judge', 'panel-ledger.jsonl'), JSON.stringify({ type: 'settle', id: run, unit: 'credits', judge: 'amazon-ergo', credits: 8, at }) + '\\n');
+const judges = v('--judges').split(',');
+fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: judges.map((judge) => ({ judge, judgeError: null, dimensions: { a: 1 } })) }));
 fs.appendFileSync(path.join(run, 'judge.args'), JSON.stringify({ cc: v('--cap-credits'), conc: v('--concurrency'), backend: v('--judge-backend') }));
 `;
 
@@ -63,6 +65,34 @@ test('a flag with no value, or a value with no flag, is refused instead of shift
     assert.throws(() => parse([...s.argv, '--parallel']), /no value|odd/);
     assert.throws(() => parse(['stray', ...s.argv]), /--flag|odd|not a flag/);
     assert.throws(() => parse([...s.argv, 'cap', '5']), /not a flag/);
+  } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
+});
+
+test('--plan counts complete, partly done and to-do bundles, says whether a slice covers a 3-judge bundle, and writes nothing', async () => {
+  const s = setup(['a', 'b', 'c']);
+  const put = (r, recs) => { fs.mkdirSync(r, { recursive: true }); fs.writeFileSync(path.join(r, 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: recs })); };
+  const ok = (judge) => ({ judge, judgeError: null, dimensions: { a: 1 } });
+  put(s.runs[0], ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7'].map(ok));
+  put(s.runs[1], [ok('gpt-5.6-luna'), { judge: 'amazon-ergo', judgeError: 'budget reached (60 credits)', dimensions: null }]);
+  const lines = [];
+  const log = console.log;
+  console.log = (l) => lines.push(l);
+  try {
+    assert.equal(await main([...s.argv, '--plan', '1']), 0);
+  } finally { console.log = log; fs.rmSync(s.dir, { recursive: true, force: true }); }
+  const text = lines.join('\n');
+  assert.match(text, /3 bundles: 1 complete, 1 partly done, 1 to do; a complete bundle is not redone/);
+  assert.match(text, /per-child slice covers a 3-judge bundle: yes/);
+  assert.ok(!fs.existsSync(`${s.runs[2]}.judge-quality.log`));
+});
+
+test('a restart judges a luna-only bundle again, whatever its .judged marker says', async () => {
+  const s = setup(['a']);
+  try {
+    fs.writeFileSync(`${s.runs[0]}.judged`, '');
+    fs.writeFileSync(path.join(s.runs[0], 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: [{ judge: 'gpt-5.6-luna', judgeError: null, dimensions: { a: 1 } }] }));
+    assert.equal(await main(s.argv), 0);
+    assert.ok(fs.existsSync(path.join(s.runs[0], 'judge.args')));
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 

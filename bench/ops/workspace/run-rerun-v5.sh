@@ -501,15 +501,30 @@ rerun_plan_mode() {
   if judges_mode; then
     echo "judges (after both runs): $(panel_text), $runs runs, USD $(calc "$runs * 0.0204") mean to $(calc "$runs * 0.0297") at p90; proposed JUDGE_CAP USD $(node -p "Math.ceil($runs * 0.0297 * 1.3)"); JUDGE_CAP ${JUDGE_CAP:-not set}"
     if [ -n "$PANEL" ] && [ "$(panel_backends)" != opencode ]; then
-      echo "judge parallel: JUDGE_PARALLEL=${JUDGE_PARALLEL:-2} bundles at once, the judges of a bundle at once (a bundle takes about the slowest judge, not the sum); each pass gets a slice of the caps, a judged bundle is skipped on restart"
+      echo "judge parallel: JUDGE_PARALLEL=${JUDGE_PARALLEL:-2} bundles at once, the judges of a bundle at once (a bundle takes about the slowest judge, not the sum); each pass gets a slice of the caps, a bundle with a valid score from every judge is skipped on restart (the .judged marker is not read), and a budget or cap error stops the pass with a STOP line"
       echo "judge routing (bench judge --judge-backend panel; USD cap JUDGE_CAP for the opencode judges, credit cap JUDGE_CAP_CREDITS ${JUDGE_CAP_CREDITS:-not set} for the kiro-cli ones, pinned kiro-cli):"
       node "$PCLI" route "$PANEL"
+      pool_plan
     fi
     [ "$(echo "$PANEL" | tr ',' '\n' | wc -l)" -ge 2 ] || echo "second judge pending: the panel is $PANEL alone; Ergo judges the same stored runs later with run-rerun-v5.sh ergo under its own credit cap (owner approval pending)"
     if [ "$MODE_ARG" = judge ]; then echo "paid order: judge lite, judge standard (complete pairs only, no run), reports with --complete-pairs (each resumes where it stopped)"
     else echo "paid order: lite, standard, judge lite, judge standard, reports (each resumes where it stopped)"; fi
   fi
   print_refusals
+}
+
+# pool_plan: the free half of judge_pool for --plan. Counts the bundles the pool would take (complete, partly done, to do, by their
+# scores, not their .judged markers) and says whether a child's slice covers a 3-judge bundle. Reads the study, writes only a temp manifest.
+pool_plan() {
+  local m root rel
+  m=$(mktemp)
+  for root in $(steps_of full); do
+    mapfile -t RUNS < <(if [ "$MODE_ARG" = judge ]; then paired_runs "$root"; else finished_in "$root"; fi)
+    for rel in "${RUNS[@]}"; do [ -z "$rel" ] || printf '%s\t%s\n' "$RR/$root/$rel" "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" >> "$m"; done
+  done
+  node "$POOL_CLI" --plan 1 --manifest "$m" --parallel "${JUDGE_PARALLEL:-2}" --judges "$PANEL" --bench "$BENCH_JS" --profile "${PROFILE:-none}" \
+    --cap-usd "${JUDGE_CAP:-0}" --cap-credits "${JUDGE_CAP_CREDITS:-0}" --since "" --spent-dir "$RR" || echo "judge pool plan: REFUSED (see above)"
+  rm -f "$m"
 }
 
 # prepare_only: one bench call per gate that builds and trial-installs both arms (--prepare-only), no agent.
@@ -621,8 +636,8 @@ judge_all() {
 }
 
 # judge_pool MANIFEST: judge-pool CLI (judge/pool-cli.js) over the manifest, JUDGE_PARALLEL bundles at once (default 2), the caps JUDGE_CAP (USD)
-# and JUDGE_CAP_CREDITS for the whole step: each pass gets a slice of them, so parallel passes cannot pass a cap. A judged bundle (.judged) is skipped,
-# so a restart resumes; the spend counts from the step's first start, as in the one-at-a-time path.
+# and JUDGE_CAP_CREDITS for the whole step: each pass gets a slice of them, so parallel passes cannot pass a cap. A bundle whose judges all have a valid score is skipped
+# (the scores are read, not the .judged marker), so a restart resumes and re-judges only the missing judges; the spend counts from the step's first start, as in the one-at-a-time path.
 judge_pool() {
   local rc=0 par=${JUDGE_PARALLEL:-2}
   [ -n "${JUDGE_CAP_CREDITS:-}" ] || stop "a panel with a kiro-cli judge needs JUDGE_CAP_CREDITS (credits); nothing more started"

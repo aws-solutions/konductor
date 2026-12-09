@@ -133,8 +133,12 @@ async function runPackJudging(o) {
   for (const n of notJudged) log(`not judged ${runKey(n)}: ${n.reason}`);
   log(`quality pack ${thePack.id} (revision ${thePack.revision}): ${plan.length} run(s), ${plannedCalls} judge call(s) planned (${plan.filter((p) => p.calls).length} run(s) x ${judges.length} judge(s)); the other criteria are scored without a call`);
 
+  // A judge that already has a valid score for this run under this pack and task revision is not called again: a restart
+  // pays only for the judges that failed (a budget stop, a crash), and the merge keeps the earlier record.
+  const scored = (judge, p) => (earlier?.records ?? []).some((r) => r.judge === judge && r.armId === p.run.armId && r.taskId === p.run.taskId
+    && r.replicate === p.run.replicate && !r.judgeError && r.dimensions && r.packRevision === thePack.revision && r.taskRevision === taskRevision(p.task));
   const units = [];
-  for (const judge of judges) for (const p of plan) units.push({ judge, p });
+  for (const judge of judges) for (const p of plan) if (!scored(judge, p)) units.push({ judge, p });
   const maxPromptBytes = promptBytesFor(backend);
   const callWorst = o.callWorst ?? (usdMode ? REASK_WORST_USD : REASK_WORST_CREDITS);
   let spent = 0;

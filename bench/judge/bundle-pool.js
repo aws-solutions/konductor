@@ -3,21 +3,54 @@
 
 // N bundles of a routed panel at once, under caps that parallel work cannot pass. Each bundle is its own `bench judge`
 // pass with its own panel ledger, so the pool gives every pass a disjoint slice of the cap: a pass gets its ledger's
-// earlier spend plus one slice (two calls of each judge, the most a bundle can hold), and a new bundle starts only
+// earlier spend plus one slice (the pass guard's hold for every judge, the most a bundle can hold), and a new bundle starts only
 // when the cap minus the spend so far minus the slices already granted still covers a whole slice. Each pass's own
 // reserve-settle guard (panel-caller.js) then holds it to its slice, so the sum never passes the cap.
+// A bundle is judged when every panel judge has a valid score (bundleState), never by a marker alone.
 // shortcut: a slice is the bundle's worst case, so the last bundles run one at a time, which costs a few minutes at the end of a pass.
 
 const fs = require('node:fs');
+const path = require('node:path');
 const { UNITS } = require('./panel-caller.js');
+const { REASK_WORST_CREDITS } = require('./run.js');
 
 const UNIT_NAMES = ['usd', 'credits'];
 
-/** The most one bundle can hold, per unit: two calls (a call and its re-ask) of each judge, at that unit's worst case per call. */
+/**
+ * The most one bundle can hold, per unit. USD: two calls (a call and its re-ask) of each opencode judge. Credits: the
+ * pass's own guard (judge/packrun.js) holds two calls' worst case in credits for EVERY judge of the panel at once,
+ * the USD-priced judge too, so the slice is that hold for each judge plus one call of margin. Under it every judge of
+ * a bundle gets its hold at once; a smaller slice refuses the last judges ('budget reached') before any call.
+ */
 function sliceOf(rows) {
   const out = { usd: 0, credits: 0 };
-  for (const r of rows) out[r.unit] += 2 * UNITS[r.unit].worst;
+  for (const r of rows) if (r.unit === 'usd') out.usd += 2 * UNITS.usd.worst;
+  out.credits = (2 * rows.length + 1) * REASK_WORST_CREDITS;
   return { usd: +out.usd.toFixed(6), credits: out.credits };
+}
+
+/** True when `slice` holds the whole of a bundle's worst case for `rows`: the pass guard's hold for every judge. */
+function sliceCovers(rows, slice) {
+  const need = sliceOf(rows);
+  return slice.credits >= need.credits && slice.usd >= need.usd;
+}
+
+const BUDGET_ERROR = /budget reached|\bcap\b/i;
+
+/**
+ * Where a bundle stands, from the scores in its judgments-quality.json (the done marker is not read): `complete` when
+ * every panel judge has a record without judgeError and with dimensions, or when the run was not judged at all
+ * (a notJudged entry and no records); `missing` the judges without a valid score; `budget` the first budget or cap error among them.
+ */
+function bundleState(dir, judges) {
+  const file = path.join(dir, 'judgments-quality.json');
+  const data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { records: [], notJudged: [] };
+  const records = data.records ?? [];
+  const valid = (j) => records.some((r) => r.judge === j && !r.judgeError && r.dimensions);
+  const missing = judges.filter((j) => !valid(j));
+  const notJudged = records.length === 0 && (data.notJudged ?? []).length > 0;
+  const errors = records.filter((r) => missing.includes(r.judge) && r.judgeError).map((r) => r.judgeError);
+  return { complete: notJudged || missing.length === 0, missing: notJudged ? [] : missing, partly: judges.length > missing.length && missing.length > 0, budget: errors.find((e) => BUDGET_ERROR.test(e)) ?? null };
 }
 
 /**
@@ -25,10 +58,13 @@ function sliceOf(rows) {
  * `caps` and `full` are `{usd, credits}`: the whole cap and one bundle's slice. `spentOf()` is the spend of all
  * ledgers since the step began (held reserves included); `ledgerOf(dir)` is one run folder's own ledger total.
  * `launch(unit, caps)` runs one pass under `caps` (its ledger's earlier spend plus its slice) and returns `{ok}`.
- * A success writes the done marker; a failure or a cap stops new launches, lets the passes in flight finish, and is reported.
+ * A bundle is judged only when every one of `judges` has a valid score in it (bundleState); the done marker is written for
+ * a complete bundle but never read, so a restart skips by scores. A pass that leaves a judge unscored fails the bundle; a
+ * budget or cap error on a judge stops the whole pass with a STOP line. A failure or a cap stops new launches, lets the
+ * passes in flight finish, and is reported.
  */
-async function runBundlePool({ units, parallel, caps, full, spentOf, ledgerOf, launch, log = () => {} }) {
-  const pending = units.filter((u) => !fs.existsSync(u.done));
+async function runBundlePool({ units, parallel, caps, full, judges, spentOf, ledgerOf, launch, log = () => {} }) {
+  const pending = units.filter((u) => !bundleState(u.dir, judges).complete);
   const skipped = units.length - pending.length;
   const inflight = new Map();
   const failed = [];
@@ -45,7 +81,8 @@ async function runBundlePool({ units, parallel, caps, full, spentOf, ledgerOf, l
       let held = 0;
       for (const f of inflight.values()) { mine += f.spent(k); held += f.slice[k]; }
       const free = caps[k] - (now[k] - mine) - held;
-      if (free < full[k] / 2) return { stop: `cap: ${k} ${+free.toFixed(4)} left of ${caps[k]} after the passes in flight, under one call's worst case` };
+      // Passes in flight settle their unused reserve back, so with some running the pool waits for them; it stops only when none is.
+      if (free < full[k] / 2) return inflight.size ? { wait: true } : { stop: `cap: ${k} ${+free.toFixed(4)} left of ${caps[k]} after the passes in flight, under one call's worst case` };
       out[k] = Math.min(free, full[k]);
       if (free < full[k]) whole = false;
     }
@@ -56,7 +93,7 @@ async function runBundlePool({ units, parallel, caps, full, spentOf, ledgerOf, l
     if (!stopped && !failed.length && pending.length && inflight.size < parallel) {
       const g = grant();
       if (g.stop) stopped = g.stop;
-      else if (g.whole || !inflight.size) {
+      else if (!g.wait && (g.whole || !inflight.size)) {
         const u = pending.shift();
         const hist = ledgerOf(u.dir);
         const entry = { slice: g.slice, spent: (k) => ledgerOf(u.dir)[k] - hist[k] };
@@ -70,9 +107,12 @@ async function runBundlePool({ units, parallel, caps, full, spentOf, ledgerOf, l
     if (!inflight.size) break;
     const { u, r } = await Promise.race([...inflight.values()].map((f) => f.p));
     inflight.delete(u.id);
-    if (r.ok) { fs.writeFileSync(u.done, ''); done++; } else failed.push({ id: u.id, error: r.error ?? null });
+    const st = bundleState(u.dir, judges);
+    if (r.ok && st.complete) { fs.writeFileSync(u.done, ''); done++; continue; }
+    failed.push({ id: u.id, error: r.error ?? `not judged: no valid score from ${st.missing.join(', ')}` });
+    if (st.budget && !stopped) stopped = `STOP: ${u.id} hit a budget or cap error (${st.budget}); the pass stops, nothing is marked judged, and a restart re-judges only the missing judges`;
   }
   return { done, skipped, failed, stopped, left: pending.length };
 }
 
-module.exports = { runBundlePool, sliceOf };
+module.exports = { runBundlePool, sliceOf, sliceCovers, bundleState };
