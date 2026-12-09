@@ -343,6 +343,8 @@ async function cmdJudgePack(opts, { runDir, benchDir, run, judges, small }) {
     const cued = cuesOf(d.plan).filter((c) => c.markers.length);
     console.log(cued.length ? `arm cues: ${cued.length} bundle(s) still name their arm (${cued.slice(0, 3).map((c) => `${c.armId}|${c.taskId}|${c.replicate}: ${c.markers[0]}`).join('; ')}); a paid pass would refuse to start` : 'arm cues: none (every bundle is blind)');
     console.log(`pack ${thePack.id} revision ${thePack.revision}: ${d.calls} judge call(s) for ${d.plan.filter((p) => p.calls).length} run(s) x ${judges.length} judge(s) (${judges.join(', ')})`);
+    console.log(`largest prompt: ${d.largestPrompt} bytes (limit ${d.promptLimit})`);
+    if (d.tooLarge) { console.log(`REFUSED: ${d.tooLarge} prompt(s) are over the ${d.promptLimit}-byte limit and cannot be sent; no paid pass would start`); process.exitCode = 1; }
     console.log(planTail(d));
     return;
   }

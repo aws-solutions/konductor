@@ -78,7 +78,7 @@ let registry = null;
 
 /**
  * The largest prompt, in bytes, the backend named `backendName` takes: its descriptor's `maxPromptBytes`, else
- * 120000, since the kiro backend passes the prompt as one argv string, which Linux caps near 128 KiB.
+ * 120000, the safe size of one argv string (Linux caps it near 128 KiB) for a plugin backend that does not say.
  */
 function maxPromptBytes(backendName) {
   return (registry ??= backendRegistry()).part(backendName)?.meta.maxPromptBytes ?? ARGV_PROMPT_BYTES;

@@ -88,10 +88,12 @@ function describePackPlan(o) {
   const maxPromptBytes = promptBytesFor(backend);
   let cached = 0;
   let tooLarge = 0;
+  let largestPrompt = 0;
   const liveBy = new Map(judges.map((judge) => [judge, { judge, kind: 'pack', live: 0, promptChars: 0 }]));
   for (const p of base.plan.filter((x) => x.calls)) {
     const items = judgedItemsOf(p);
     const prompt = packPromptOf(p, redactions, askReasonOf(o, thePack), thePack);
+    largestPrompt = Math.max(largestPrompt, Buffer.byteLength(prompt));
     const accept = (text) => { const parsed = parseJsonReply(text); return parsed.ok && packCheck(items, askReasonOf(o, thePack))(parsed.value).ok; };
     for (const judge of judges) {
       if (Buffer.byteLength(prompt) > maxPromptBytes) tooLarge++;
@@ -100,7 +102,7 @@ function describePackPlan(o) {
     }
   }
   const live = base.calls - cached - tooLarge;
-  return { ...base, backend, thePack, judges, cached, tooLarge, live, estimate: estimateSpend({ judgments: readQuality(run.dir), usdMode, backend, liveCalls: live, liveUnits: [...liveBy.values()] }) };
+  return { ...base, backend, thePack, judges, cached, tooLarge, largestPrompt, promptLimit: maxPromptBytes, live, estimate: estimateSpend({ judgments: readQuality(run.dir), usdMode, backend, liveCalls: live, liveUnits: [...liveBy.values()] }) };
 }
 
 async function runPackJudging(o) {
@@ -185,7 +187,7 @@ async function runPackJudging(o) {
       criteria: failed ? [...pack.absentCriteria(items), ...pack.autoCriteria(thePack, items)] : criteria,
       na: items.filter((c) => c.status === 'na').map((c) => ({ id: c.criterion.id, dimension: c.criterion.dimension, reason: c.reason })),
       dimensions: failed ? null : pack.dimensionScores(thePack, criteria),
-      judgeError: out.error ?? null, parseFailures: out.parseFailures, calls: out.calls,
+      judgeError: out.error ?? null, ...(out.local ? { localError: true } : {}), parseFailures: out.parseFailures, calls: out.calls,
       redactionsFired: p.bundle.fired, truncatedFiles: p.bundle.meta.truncatedFiles,
     };
   });

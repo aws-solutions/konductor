@@ -42,12 +42,15 @@ function stopOnSignal() {
 
 const stamp = () => new Date().toISOString().slice(11, 16);
 
+/** The `nice ... bench judge` argv of one bundle's pass (with --plan: the free dry run of the same pass). */
+const passArgs = (o, concurrency, unit, caps, more = []) => ['-n', '10', process.execPath, o.bench, 'judge', '--run', unit.dir, '--judges', o.judges, '--judge-backend', 'panel',
+  '--aws-export-profile', o.profile, '--extra-tasks', unit.extra, '--criteria-pack', 'quality', '--cap-usd', String(caps.usd),
+  '--cap-credits', String(caps.credits), '--concurrency', String(concurrency), ...(o['kiro-bin'] ? ['--kiro-bin', o['kiro-bin']] : []), ...more];
+
 /** One `bench judge` pass on `dir` under `caps`, its output appended to DIR.judge-quality.log. Resolves `{ok}`. */
 function runPass(o, concurrency, unit, caps) {
   const log = fs.openSync(`${unit.dir}.judge-quality.log`, 'a');
-  const args = ['-n', '10', process.execPath, o.bench, 'judge', '--run', unit.dir, '--judges', o.judges, '--judge-backend', 'panel',
-    '--aws-export-profile', o.profile, '--extra-tasks', unit.extra, '--criteria-pack', 'quality', '--cap-usd', String(caps.usd),
-    '--cap-credits', String(caps.credits), '--concurrency', String(concurrency), ...(o['kiro-bin'] ? ['--kiro-bin', o['kiro-bin']] : [])];
+  const args = passArgs(o, concurrency, unit, caps);
   return new Promise((resolve) => {
     const child = spawn('nice', args, { stdio: ['ignore', log, log] });
     passes.add(child);
@@ -56,15 +59,48 @@ function runPass(o, concurrency, unit, caps) {
   });
 }
 
-/** --plan: free and read-only. Counts the manifest's bundles by their scores and says whether a child's slice covers a whole bundle. */
-function printPlan({ units, judges, full, rows, caps, parallel }) {
+/** The free dry run (`bench judge --plan`) of one bundle: `{ largest, limit, refused }` read from its output; `refused` is the reason a pass on it would not start, else null. */
+function planBundle(o, concurrency, unit, caps) {
+  return new Promise((resolve) => {
+    let out = '';
+    const child = spawn('nice', passArgs(o, concurrency, unit, caps, ['--plan']), { stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { out += d; });
+    child.on('error', (e) => resolve({ largest: 0, limit: 0, refused: e.message }));
+    child.on('close', (code) => {
+      const m = /largest prompt: (\d+) bytes \(limit (\d+)\)/.exec(out);
+      const why = out.split('\n').find((l) => /^REFUSED/.test(l)) ?? `judge --plan exit ${code}: ${out.trim().split('\n').pop()}`;
+      resolve({ largest: m ? Number(m[1]) : 0, limit: m ? Number(m[2]) : 0, refused: code === 0 ? null : why });
+    });
+  });
+}
+
+/** Runs `fn` over `items`, `n` at a time, keeping the order of the results. */
+async function mapLimit(items, n, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); } }));
+  return out;
+}
+
+/**
+ * --plan: free and read-only. Counts the manifest's bundles by their scores, says whether a child's slice covers a whole bundle, and builds
+ * the judge prompts of every bundle still to judge (a dry `judge --plan` each), printing the largest. Returns 1 when a bundle cannot be sent.
+ */
+async function printPlan({ units, judges, full, rows, caps, parallel, o, concurrency }) {
   const states = units.map((u) => bundleState(u.dir, judges));
   const complete = states.filter((s) => s.complete).length;
   const partly = states.filter((s) => !s.complete && s.partly).length;
   console.log(`judge pool plan: ${units.length} bundles: ${complete} complete, ${partly} partly done, ${units.length - complete - partly} to do; a complete bundle is not redone, a partly done one is judged for its missing judges only`);
   const covers = sliceCovers(rows, full) && caps.credits >= full.credits;
   console.log(`per-child slice covers a ${rows.length}-judge bundle: ${covers ? 'yes' : 'no'} (slice ${full.credits} credits, USD ${full.usd}; ${parallel} at once need ${parallel * full.credits} credits of the ${caps.credits} cap)`);
-  return 0;
+  const todo = units.filter((_, i) => !states[i].complete);
+  const plans = await mapLimit(todo, 3, (u) => planBundle(o, concurrency, u, full));
+  const refused = plans.map((p, i) => ({ ...p, id: todo[i].id })).filter((p) => p.refused);
+  const big = plans.reduce((m, p, i) => (p.largest > m.largest ? { largest: p.largest, limit: p.limit, id: todo[i].id } : m), { largest: 0, limit: 0, id: '-' });
+  console.log(`judge prompts built for ${todo.length} bundle(s) still to judge: largest ${big.largest} bytes (limit ${big.limit}, bundle ${big.id}); ${refused.length ? `${refused.length} cannot be sent` : 'every one can be sent'}`);
+  for (const p of refused.slice(0, 5)) console.log(`REFUSED: ${p.id}: ${p.refused}`);
+  return refused.length ? 1 : 0;
 }
 
 async function main(argv) {
@@ -79,7 +115,7 @@ async function main(argv) {
   const caps = { usd: Number(o['cap-usd']), credits: Number(o['cap-credits']) };
   const full = sliceOf(rows);
   const judges = o.judges.split(',');
-  if (o.plan) return printPlan({ units, judges, full, rows, caps, parallel: o.parallel });
+  if (o.plan) return printPlan({ units, judges, full, rows, caps, parallel: o.parallel, o, concurrency });
   const r = await runBundlePool({
     units, parallel: o.parallel, caps, full, judges,
     spentOf: () => panelSpentSince(o['spent-dir'], o.since),

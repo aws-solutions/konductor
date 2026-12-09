@@ -55,7 +55,8 @@ function bundleState(dir, judges) {
   const missing = judges.filter((j) => !valid(j));
   const notJudged = records.length === 0 && (data.notJudged ?? []).length > 0;
   const errors = records.filter((r) => missing.includes(r.judge) && r.judgeError).map((r) => r.judgeError);
-  return { complete: notJudged || missing.length === 0, missing: notJudged ? [] : missing, partly: judges.length > missing.length && missing.length > 0, budget: errors.find((e) => BUDGET_ERROR.test(e)) ?? null };
+  const local = records.find((r) => missing.includes(r.judge) && r.localError)?.judgeError ?? null;
+  return { complete: notJudged || missing.length === 0, missing: notJudged ? [] : missing, partly: judges.length > missing.length && missing.length > 0, budget: errors.find((e) => BUDGET_ERROR.test(e)) ?? null, local };
 }
 
 /**
@@ -116,11 +117,12 @@ async function runBundlePool({ units, parallel, caps, full, judges, spentOf, led
     const st = bundleState(u.dir, judges);
     if (r.ok && st.complete) { fs.writeFileSync(u.done, ''); done++; streak = 0; } else {
       failed.push({ id: u.id, error: r.error ?? `not judged: no valid score from ${st.missing.join(', ')}` });
-      streak++;
+      if (!st.local) streak++;
     }
     const attempts = done + failed.length;
     if (stopped) continue;
-    if (st.budget && !st.complete) stopped = `STOP: ${u.id} hit a budget or cap error (${st.budget}); the pass stops, nothing is marked judged, and a restart re-judges only the missing judges`;
+    if (st.local && !st.complete) stopped = `STOP: local error in ${u.id}: ${st.local} (a bug in our code, not a model failure; nothing was called for it, and every bundle of its size would fail the same way)`;
+    else if (st.budget && !st.complete) stopped = `STOP: ${u.id} hit a budget or cap error (${st.budget}); the pass stops, nothing is marked judged, and a restart re-judges only the missing judges`;
     else if (streak >= MAX_STREAK) stopped = `STOP: ${MAX_STREAK} bundles in a row failed (last ${u.id}); not marked judged, a restart re-judges their missing judges`;
     else if (attempts >= MIN_SAMPLE && failed.length / attempts > MAX_FAIL_SHARE) stopped = `STOP: ${failed.length} of ${attempts} bundles judged in this pass failed, more than ${MAX_FAIL_SHARE * 100}%; not marked judged, a restart re-judges their missing judges`;
   }
