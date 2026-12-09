@@ -141,7 +141,7 @@ function reviewSection(cost) {
     return `| ${arm} | ${c.runs} | ${f1(c.credits / c.runs)} | ${f1(lo / c.runs)} to ${f1(hi / c.runs)} | ${pc(lo)} to ${pc(hi)} | ${f1(c.reviewRoundsPerRun)} | ${c.runsWithReview} of ${c.runs} |`;
   });
   return [REVIEW_HEAD, '',
-    'Review is any subagent call the orchestration rules class as a review. No run records credits or tokens per subagent, so the review credits are a range: the run credits times the review share of turn time, of tool calls and of output text. Tokens are not recorded at all. Recorded credits count each turn twice, so absolute credits are about double the metered spend; the shares are not affected. Full tables: review-cost-clean-study report.', '',
+    'Review is any subagent call the orchestration rules class as a review. No run records credits or tokens per subagent, so the review credits are a range: the run credits times the review share of turn time, of tool calls and of output text. Tokens are not recorded at all. Credits are the single spend per turn from the stream (real cost); runs recorded before D-432 stored twice that. Full tables: review-cost-clean-study report.', '',
     '| Arm | Runs | Credits per run | Review credits per run | Review share of credits | Review rounds per run | Runs with a review |', '|---|---|---|---|---|---|---|', ...rows, ''].join('\n');
 }
 

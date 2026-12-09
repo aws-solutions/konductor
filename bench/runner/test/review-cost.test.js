@@ -58,7 +58,8 @@ test('a run row splits time, calls and text between the review child and the res
   try {
     const e = s.run.runs.find((r) => r.armId === 'kon');
     const row = rc.runRow(e, { class: 'hard' });
-    assert.equal(row.credits, 20);
+    assert.equal(row.credits, 10, 'the stream spend, counted once, not the recorded 20');
+    assert.equal(row.recordedCredits, 20);
     assert.equal(row.streamCredits, 10, 'the spend of the turn, counted once');
     assert.equal(row.requests, 4);
     assert.equal(row.reviewSpawns, 1);
@@ -92,13 +93,13 @@ test('the table per arm sums credits and estimates the review credits three ways
     const t = rc.summarize(rows, (r) => r.class);
     const kon = t.arms.kon.hard;
     assert.equal(kon.runs, 1);
-    assert.equal(kon.credits, 20);
-    assert.equal(kon.byTime, 2, '20 credits x 10 s of 100 s');
-    assert.equal(kon.byCalls, 10, '20 credits x 2 of 4 calls');
-    assert.equal(kon.byText, 4, '20 credits x 40 of 200 characters');
+    assert.equal(kon.credits, 10);
+    assert.equal(kon.byTime, 1, '10 credits x 10 s of 100 s');
+    assert.equal(kon.byCalls, 5, '10 credits x 2 of 4 calls');
+    assert.equal(kon.byText, 2, '10 credits x 40 of 200 characters');
     assert.equal(kon.reviewRoundsPerRun, 1);
     assert.equal(t.arms.plain.hard.byTime, 0);
-    assert.equal(t.arms.plain.hard.credits, 4);
+    assert.equal(t.arms.plain.hard.credits, 2);
   } finally { s.done(); }
 });
 
@@ -108,7 +109,7 @@ test('the markdown names the three estimates, the double count and what is not r
     const rows = s.run.runs.map((e) => rc.runRow(e, { class: 'hard' }));
     const md = rc.markdown({ overall: rc.summarize(rows, () => 'all'), byClass: rc.summarize(rows, (r) => r.class), rows });
     assert.match(md, /Review \(maker-checker\) cost/);
-    assert.match(md, /\| kon \| all \| 1 \| 20\.0 \| 2\.0 \| 10\.0 \| 4\.0 \|/);
+    assert.match(md, /\| kon \| all \| 1 \| 10\.0 \| 1\.0 \| 5\.0 \| 2\.0 \|/);
     assert.match(md, /Not recorded/);
     assert.match(md, /input and output tokens/i);
     assert.match(md, /twice/);

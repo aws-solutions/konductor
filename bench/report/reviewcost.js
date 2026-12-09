@@ -62,13 +62,16 @@ function runRow(e, info = {}, spec = loadMetricsSpec()) {
   const flow = reviewFlow(events, spec, tree);
   const split = splitOf(e, spec);
   const r = e.result;
+  const counts = streamCounts(events, reviewIds);
+  const recordedCredits = num(r.creditsCharged ?? r.credits);
   return {
     ...info, arm: e.armId, task: e.taskId, rep: e.replicate,
-    credits: num(r.creditsCharged ?? r.credits), tokens: r.tokens != null,
+    // The stream's turn_completion spend counts each turn once; studies recorded before D-432 added the metadata event on top.
+    credits: counts.streamCredits > 0 ? counts.streamCredits : recordedCredits, recordedCredits, tokens: r.tokens != null,
     turnMs: num(r.turnDurationMs), reviewMs: split.reviewerSubMs, subMs: split.subMs, subs: split.subs,
     spawns: tree.spawns, reviewSpawns: flow.reviewerSpawns, makerSpawns: flow.makerSpawns, reviewRounds: flow.reviewRounds, fixSpawns: flow.fixSpawns,
     reviewSkillLoads: sum((r.skillsLoaded || []).filter((s) => REVIEW_SKILL.test(s.name)).map((s) => num(s.count) || 1)),
-    ...streamCounts(events, reviewIds),
+    ...counts,
   };
 }
 
@@ -115,7 +118,7 @@ function table(title, t, labelHead) {
 
 /** The report text. sections: [{ title, label, table }] built with summarize; `overall` leads. */
 function markdown({ overall, byClass, byBatch = null, rows }) {
-  const doubled = rows.filter((r) => r.streamCredits > 0 && Math.abs(r.credits / r.streamCredits - 2) < 0.01).length;
+  const doubled = rows.filter((r) => r.streamCredits > 0 && Math.abs(r.recordedCredits / r.streamCredits - 2) < 0.01).length;
   const withStream = rows.filter((r) => r.streamCredits > 0).length;
   return [
     '# Review (maker-checker) cost',
@@ -135,7 +138,7 @@ function markdown({ overall, byClass, byBatch = null, rows }) {
     '- Input and output tokens: result.json "tokens" is null in every run; the stream has no token counts, only credits and a context percentage.',
     '- Turns in the chat sense: each run is one prompt. Turns here are model requests (turn_completion requestIds), counted for the whole turn, children included; the review part of them is not separable.',
     '- Self-review by the root agent (the root running a checker skill or its own tests). Only the loads of review skills are counted.',
-    `- The recorded credits count each turn twice: ${doubled} of ${withStream} runs with a stream have credits equal to 2 x the single spend in the stream (metadata event plus turn_completion summary). Shares are unaffected; absolute credits are about double the metered spend.`,
+    `- The recorded credits of ${doubled} of ${withStream} runs with a stream count each turn twice (2 x the stream's turn_completion spend; D-432). The tables use the stream's single spend, so the figures are real cost; shares are the same either way.`,
     '',
   ].join('\n');
 }
