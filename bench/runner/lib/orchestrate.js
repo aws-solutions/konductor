@@ -416,6 +416,24 @@ async function retryThrottled({ item, r, hold, dir, runIt, reserveRun, shouldSki
   return { r, hold };
 }
 
+/**
+ * Book a finished run: mark a self-kill, charge it to the ledger, settle its hold (`book`), write its result and log the cell.
+ * `r` is the run result and is updated in place (charge fields); `state` gets the new spent and charged totals; `trip` counts a failed start toward the login stop.
+ */
+function settleRun({ r, hold, arm, task, replicate, dir, outDir, unit, costOf, ledger, study, book, state, authStop, trip, log }) {
+  markSelfKill(r, dir);
+  if (r.agentSelfKill) log(`self-kill ${arm.id} / ${task.id} / #${replicate}: the agent's own kill command ended its runtime (SIGTERM); a run result, not an infra failure`);
+  const charge = ledger.add(r);
+  if (unit === 'usd') r.costUsdCharged = charge; else r.creditsCharged = charge;
+  const seen = costOf(r);
+  book(hold, { kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged: charge, censored: seen.censored, ...(seen.censored && Number.isFinite(r.creditMeasured) ? { measured: r.creditMeasured } : {}), ...(r.authFailure ? { infra: 'auth' } : r.launchFailure ? { infra: 'launch' } : {}) });
+  log(study.line());
+  writeResult(outDir, arm, task, replicate, r);
+  Object.assign(state, { spent: ledger.observed, charged: ledger.charged });
+  countStartFailures(authStop, trip, r);
+  logCellDone({ r, arm, task, replicate, unit, charge, ledger, log });
+}
+
 async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel, budgetCredits, censoredFloor, seed, outDir, ctx, state, log, costOf = CREDITS, unit = 'credits', creditLedger = null, gateStrict = false, replicateOffset = 0, resume = null, maxAuthFailures = DEFAULT_MAX_AUTH_FAILURES, loginCheck = null, loginCheckEveryMs = DEFAULT_CHECK_EVERY_MS, throttleRetry = DEFAULT_THROTTLE_RETRY, pairOrder = 'konductor-first', fillBudget = null, worstCredits = UNKNOWN_FLOOR }) {
   const ledger = makeLedger({ budgetCredits, floor: censoredFloor, runsPerReplicate: tasks.length * arms.length, costOf });
   // The study ledger only tracks unless a budget was given; then it also stops new launches at 90% of that budget.
@@ -477,17 +495,7 @@ async function runAll({ tasks, arms, prepared, prepErrors, replicates, parallel,
       const retried = await retryThrottled({ item, r, hold, dir, runIt, reserveRun, shouldSkip, book, ledger, costOf, unit, throttleRetry, log });
       r = retried.r;
       hold = retried.hold;
-      markSelfKill(r, dir);
-      if (r.agentSelfKill) log(`self-kill ${arm.id} / ${task.id} / #${replicate}: the agent's own kill command ended its runtime (SIGTERM); a run result, not an infra failure`);
-      const charge = ledger.add(r);
-      if (unit === 'usd') r.costUsdCharged = charge; else r.creditsCharged = charge;
-      const seen = costOf(r);
-      book(hold, { kind: 'run', unit, arm: arm.id, task: task.id, replicate, status: r.status, credits: seen.known ? seen.observed : null, charged: charge, censored: seen.censored, ...(seen.censored && Number.isFinite(r.creditMeasured) ? { measured: r.creditMeasured } : {}), ...(r.authFailure ? { infra: 'auth' } : r.launchFailure ? { infra: 'launch' } : {}) });
-      log(study.line());
-      writeResult(outDir, arm, task, replicate, r);
-      Object.assign(state, { spent: ledger.observed, charged: ledger.charged });
-      countStartFailures(authStop, trip, r);
-      logCellDone({ r, arm, task, replicate, unit, charge, ledger, log });
+      settleRun({ r, hold, arm, task, replicate, dir, outDir, unit, costOf, ledger, study, book, state, authStop, trip, log });
     }
     if (aside) {
       r.resumedFrom = path.basename(aside);

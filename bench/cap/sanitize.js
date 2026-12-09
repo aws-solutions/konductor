@@ -684,6 +684,30 @@ function sanitizerSpec(settings) {
   };
 }
 
+/** The plain words that replace one matched name. `action` is the rule's kind (approach, agent or any other); `group` is the rule's capture group, which may be undefined for an approach rule. */
+function nameReplacement(action, group) {
+  if (action === 'approach')
+    return group
+      ? `${group}${SUBSTITUTIONS.approach_after_article}`
+      : SUBSTITUTIONS.approach_alone;
+  if (action === 'agent')
+    return ruleRegExp(SUBSTITUTIONS.orchestrator_match).test(group)
+      ? SUBSTITUTIONS.orchestrator
+      : group
+          .replace(ruleRegExp(SUBSTITUTIONS.agent_prefix), '')
+          .replace(
+            ruleRegExp(SUBSTITUTIONS.word_separator),
+            SUBSTITUTIONS.word_joiner,
+          )
+          .toLowerCase();
+  return group
+    .replace(
+      ruleRegExp(SUBSTITUTIONS.word_separator),
+      SUBSTITUTIONS.word_joiner,
+    )
+    .trim();
+}
+
 /** One sanitize call (see createSanitizer) under the checked `settings`. */
 function sanitizeWith(settings, value, { skill = '', request = '' } = {}) {
   if (typeof skill !== 'string' || typeof request !== 'string')
@@ -740,27 +764,7 @@ function sanitizeWith(settings, value, { skill = '', request = '' } = {}) {
       )
         return matched;
       count(id);
-      const group = args.slice(1, -2)[0];
-      if (action === 'approach')
-        return group
-          ? `${group}${SUBSTITUTIONS.approach_after_article}`
-          : SUBSTITUTIONS.approach_alone;
-      if (action === 'agent')
-        return ruleRegExp(SUBSTITUTIONS.orchestrator_match).test(group)
-          ? SUBSTITUTIONS.orchestrator
-          : group
-              .replace(ruleRegExp(SUBSTITUTIONS.agent_prefix), '')
-              .replace(
-                ruleRegExp(SUBSTITUTIONS.word_separator),
-                SUBSTITUTIONS.word_joiner,
-              )
-              .toLowerCase();
-      return group
-        .replace(
-          ruleRegExp(SUBSTITUTIONS.word_separator),
-          SUBSTITUTIONS.word_joiner,
-        )
-        .trim();
+      return nameReplacement(action, args.slice(1, -2)[0]);
     });
   }
   const charsIn = countNonSpace(normalization.text);

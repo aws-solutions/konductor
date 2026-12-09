@@ -185,6 +185,17 @@ function makeAttemptScratch(scratchRoot) {
   return { root, home, cwd, tmpdir, promptPath: path.join(root, 'prompt.txt'), outPath: path.join(root, 'stdout.jsonl'), errPath: path.join(root, 'stderr.txt') };
 }
 
+/** Keep a scrubbed copy of one call's raw output under `rawDir` for audit (a no-op without `rawDir`). `scrub` removes secrets from text. A failure here never fails the judge call. */
+function keepRawOutput({ rawDir, scrub, model, prompt, outPath, errPath }) {
+  if (!rawDir) return;
+  try {
+    fs.mkdirSync(rawDir, { recursive: true });
+    const stem = path.join(rawDir, `${model.replace(/[^\w.-]/g, '_')}-${sha12(`${model}\n${prompt}`)}-${Date.now()}`);
+    fs.writeFileSync(`${stem}.jsonl`, scrub(fs.readFileSync(outPath, 'utf8')));
+    if (fs.statSync(errPath).size) fs.writeFileSync(`${stem}.stderr.txt`, scrub(fs.readFileSync(errPath, 'utf8')));
+  } catch { /* auditing must not fail the judge call */ }
+}
+
 // Credentials come from a shared-credentials file (read again for every call, so a file rewritten in place is picked up), or
 // from `credentials`, a provider made by makeExportedCredentials (runner/lib/aws-creds.js) that refreshes them itself. After
 // `maxAuthFailures` calls in a row whose credentials Bedrock rejected, the caller stops: `stopReason()` says why, and every
@@ -210,15 +221,7 @@ function makeOpencodeCaller({
   let authFailures = 0;
   let stopped = null;
 
-  function keepRaw(model, prompt, outPath, errPath) {
-    if (!rawDir) return;
-    try {
-      fs.mkdirSync(rawDir, { recursive: true });
-      const stem = path.join(rawDir, `${model.replace(/[^\w.-]/g, '_')}-${sha12(`${model}\n${prompt}`)}-${Date.now()}`);
-      fs.writeFileSync(`${stem}.jsonl`, scrub(fs.readFileSync(outPath, 'utf8')));
-      if (fs.statSync(errPath).size) fs.writeFileSync(`${stem}.stderr.txt`, scrub(fs.readFileSync(errPath, 'utf8')));
-    } catch { /* auditing must not fail the judge call */ }
-  }
+  const keepRaw = (model, prompt, outPath, errPath) => keepRawOutput({ rawDir, scrub, model, prompt, outPath, errPath });
 
   // One try, in its own scratch HOME. Returns {text, ...usage} or {error, throttled?}. With `readCopy` ({ files, sha }),
   // the files are written to the working folder and the call runs as a read-view call (READ_TOOLS, under isolation).

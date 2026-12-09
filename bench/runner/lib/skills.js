@@ -173,6 +173,18 @@ function kiroFirstDecision(events) {
   return none;
 }
 
+/** Count one find_skills call into `out`: its queries, its answer bytes, and an empty answer. `fail(tool)` counts a call with no usable answer. */
+function countFindSkills(out, c, fail) {
+  out.findSkillsCalls++;
+  out.skillQueries.push(...queriesOf(c.input));
+  if (c.output == null || kiroErrored(c)) { fail('find_skills'); return; }
+  const texts = textsOf(c.output);
+  out.findSkillsBytes += bytesOfTexts(texts);
+  let parsed = null;
+  try { parsed = JSON.parse(texts[0]); } catch { /* not JSON: any text counts as a result */ }
+  if (!texts.length || (Array.isArray(parsed) && parsed.length === 0)) out.findSkillsEmpty++;
+}
+
 /**
  * What a run loaded, from its event stream. `runtime` is the run's harness id; its `streams` read the skill calls.
  * A load counts only when the call returned text; errors, empty results and calls with no answer are failures.
@@ -226,14 +238,7 @@ function extractSkills(events, runtime) {
   };
   for (const c of streams.skillCalls ? streams.skillCalls(events) : []) {
     if (c.tool === 'find_skills') {
-      out.findSkillsCalls++;
-      out.skillQueries.push(...queriesOf(c.input));
-      if (c.output == null || kiroErrored(c)) { fail('find_skills'); continue; }
-      const texts = textsOf(c.output);
-      out.findSkillsBytes += bytesOfTexts(texts);
-      let parsed = null;
-      try { parsed = JSON.parse(texts[0]); } catch { /* not JSON: any text counts as a result */ }
-      if (!texts.length || (Array.isArray(parsed) && parsed.length === 0)) out.findSkillsEmpty++;
+      countFindSkills(out, c, fail);
       continue;
     }
     if (c.tool === 'load_resource') {

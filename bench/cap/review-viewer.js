@@ -122,6 +122,24 @@ function downloadJson({ doc, win, el, body, name }) {
   win.setTimeout(() => win.URL.revokeObjectURL(url), 1000);
 }
 
+// The side-by-side columns of one task: for each output, its criterion rows, a notes box and its bundle text. `items` is the rating state by item id; `save` runs after any change. Runs in the browser.
+function outputColumns(el, g, items, save) {
+  const cols = el('div', { class: `cols n${Math.min(g.outputs.length, 4)}` });
+  for (const o of g.outputs) {
+    const cur = items[o.itemId];
+    const notes = el('textarea', { class: 'notes', rows: '2', placeholder: 'notes (optional)' });
+    notes.value = cur.notes;
+    notes.addEventListener('input', () => { cur.notes = notes.value; save(); });
+    cols.appendChild(el('section', { class: 'out' }, [
+      el('h3', { text: `Output ${o.label}` }),
+      el('div', { class: 'crits' }, g.task.rubric.map((c) => criterionRowOf(el, cur, o, c, save))),
+      notes,
+      el('pre', { class: 'bundle', text: o.bundle }),
+    ]));
+  }
+  return cols;
+}
+
 // Wires the page. Every piece of run content goes in through textContent, never as markup.
 function viewerMain(data, doc, win) {
   const storeKey = `bench-review:${data.viewerId}`;
@@ -145,8 +163,6 @@ function viewerMain(data, doc, win) {
     statusEl.textContent = `${p.done} of ${p.total} outputs fully rated${dirty ? ', changes not yet downloaded' : ''}${msg ? `. ${msg}` : ''}`;
   };
 
-  const criterionRow = (o, c) => criterionRowOf(el, state.items[o.itemId], o, c, save);
-
   function render() {
     const root = doc.getElementById('group');
     root.textContent = '';
@@ -160,20 +176,7 @@ function viewerMain(data, doc, win) {
     root.appendChild(el('h3', { text: 'Rubric' }));
     root.appendChild(rub);
     root.appendChild(el('details', {}, [el('summary', { text: 'Answer key' }), el('pre', { text: g.task.answerKey == null ? '(none)' : g.task.answerKey })]));
-    const cols = el('div', { class: `cols n${Math.min(g.outputs.length, 4)}` });
-    for (const o of g.outputs) {
-      const cur = state.items[o.itemId];
-      const notes = el('textarea', { class: 'notes', rows: '2', placeholder: 'notes (optional)' });
-      notes.value = cur.notes;
-      notes.addEventListener('input', () => { cur.notes = notes.value; save(); });
-      cols.appendChild(el('section', { class: 'out' }, [
-        el('h3', { text: `Output ${o.label}` }),
-        el('div', { class: 'crits' }, g.task.rubric.map((c) => criterionRow(o, c))),
-        notes,
-        el('pre', { class: 'bundle', text: o.bundle }),
-      ]));
-    }
-    root.appendChild(cols);
+    root.appendChild(outputColumns(el, g, state.items, save));
     status();
     win.scrollTo(0, 0);
   }
@@ -255,7 +258,7 @@ function pageScript() {
   return [
     '"use strict";',
     emptyState.toString(), mergeRatings.toString(), ratingsPayload.toString(), progress.toString(),
-    makeEl.toString(), criterionRowOf.toString(), downloadJson.toString(), viewerMain.toString(),
+    makeEl.toString(), criterionRowOf.toString(), downloadJson.toString(), outputColumns.toString(), viewerMain.toString(),
     'viewerMain(JSON.parse(document.getElementById("review-data").textContent), document, window);',
   ].join('\n');
 }

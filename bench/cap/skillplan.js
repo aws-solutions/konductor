@@ -240,6 +240,16 @@ function applyScreens(out, screens, scale) {
   }
 }
 
+/** A triage-tier skill gets no lift run: say why on `rec`, and list the free commands (audit, trigger check, scenario dry run) to run instead. */
+function markTriage(rec, cap, base) {
+  rec.why = 'triage tier: not loaded in the supplied runs, not among the largest skills and not a duplicate candidate. It gets the free audit and a trigger check, not a lift run: a lift study needs the skill to load, and a skill nobody loads cannot show lift';
+  rec.steps = [
+    `node bench/runner/bench.js cap audit --cap ${cap.id} --base ${base}`,
+    `node bench/runner/bench.js cap trigger --cap ${cap.id} --mode proxy --base ${base}   (needs queries: cap draft first; about 0.8 credits to draft, about 0.09 per proxy call)`,
+    `node bench/runner/bench.js cap scenarios --cap ${cap.id} --mode trigger --base ${base} --dry-run   (tasks that should load it and near misses that should not; review them, then replace --dry-run with --budget-credits 30 for one model call, two at most)`,
+  ];
+}
+
 /**
  * The plan as data. Throws for an unknown tier or skill. `runDirs` are finished run directories (read only).
  * Cost: `creditsPerRun` ({low,mid,high}) wins over the observed figures; with neither, credits are null.
@@ -303,12 +313,7 @@ function planSkillStudy({
 
     if (!acting) { rec.why = `no kiro agent lists it, so the harness cannot load it (prune-report class ${rec.staticClass}); a lift study has nothing to measure`; continue; }
     if (t.tier === 'triage') {
-      rec.why = 'triage tier: not loaded in the supplied runs, not among the largest skills and not a duplicate candidate. It gets the free audit and a trigger check, not a lift run: a lift study needs the skill to load, and a skill nobody loads cannot show lift';
-      rec.steps = [
-        `node bench/runner/bench.js cap audit --cap ${cap.id} --base ${base}`,
-        `node bench/runner/bench.js cap trigger --cap ${cap.id} --mode proxy --base ${base}   (needs queries: cap draft first; about 0.8 credits to draft, about 0.09 per proxy call)`,
-        `node bench/runner/bench.js cap scenarios --cap ${cap.id} --mode trigger --base ${base} --dry-run   (tasks that should load it and near misses that should not; review them, then replace --dry-run with --budget-credits 30 for one model call, two at most)`,
-      ];
+      markTriage(rec, cap, base);
       continue;
     }
 

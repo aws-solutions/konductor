@@ -139,6 +139,20 @@ function spendFields({ usd, credits, censored, creditsCensored, meta, usage, agg
   };
 }
 
+/** The result fields present only when the run produced them, so every other result keeps exactly the fields it always had. */
+function optionalFields(meta, exec) {
+  return {
+    ...(meta.claudeCode ? { claudeCode: meta.claudeCode } : {}),
+    ...(meta.unscrubbed?.length ? { unscrubbedFiles: meta.unscrubbed } : {}),
+    ...(meta.tamperedFiles?.length ? { tamperedFiles: meta.tamperedFiles } : {}),
+    ...(meta.lostHomePaths?.length ? { lostHomePaths: meta.lostHomePaths } : {}),
+    ...(meta.engineKillCommand ? { engineKillCommand: meta.engineKillCommand } : {}),
+    ...(meta.usageUnavailableReason ? { usageUnavailableReason: meta.usageUnavailableReason } : {}),
+    ...(meta.plant ? { plant: meta.plant } : {}),
+    ...(exec.sessions ? { sessions: exec.sessions, sessionsPlanned: exec.sessionsPlanned } : {}),
+  };
+}
+
 function buildResult({ arm, task, replicate, config, exec, agg, session, usage = null, skills = null, orch = null, planCall = null, checks, transcript, env, meta: metaIn = {}, conv = null }) {
   const runtime = arm.runtime ?? DEFAULT_RUNTIME;
   const usd = costUnitOf(runtime) === 'usd';
@@ -227,14 +241,7 @@ function buildResult({ arm, task, replicate, config, exec, agg, session, usage =
     armConfig: arm.armConfig ?? null,
     // Only on a pre-registered prompt-fix task or a run that wrote a Plan line (plan-call.js).
     ...require('./plan-call.js').planCallFields(planCall, task.id),
-    ...(meta.claudeCode ? { claudeCode: meta.claudeCode } : {}),
-    ...(meta.unscrubbed?.length ? { unscrubbedFiles: meta.unscrubbed } : {}),
-    ...(meta.tamperedFiles?.length ? { tamperedFiles: meta.tamperedFiles } : {}),
-    ...(meta.lostHomePaths?.length ? { lostHomePaths: meta.lostHomePaths } : {}),
-    ...(meta.engineKillCommand ? { engineKillCommand: meta.engineKillCommand } : {}),
-    ...(meta.usageUnavailableReason ? { usageUnavailableReason: meta.usageUnavailableReason } : {}),
-    ...(meta.plant ? { plant: meta.plant } : {}),
-    ...(exec.sessions ? { sessions: exec.sessions, sessionsPlanned: exec.sessionsPlanned } : {}),
+    ...optionalFields(meta, exec),
     ...(autonomyFields({ task, conv, checks: checks || [], finalText: agg?.finalText ?? null, aggregateGroup }) ?? {}),
   };
 }

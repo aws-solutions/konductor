@@ -595,6 +595,28 @@ function harnessRunOptions({ harness, opts, deps }) {
   return { runBudgetUsd, ccRegion, stModel, stCreds };
 }
 
+/** The replicate count, the replicate offset and the parallel width: a flag wins, then the profile (replicates only), then the suite's own. */
+function runCounts({ opts, suite, profile }) {
+  const replicates = profile ? replicatesFor(profile, opts.replicates) : opts.replicates ? intOpt(opts.replicates, 'replicates') : suite.replicates;
+  const parallel = opts.parallel ? intOpt(opts.parallel, 'parallel') : suite.parallel;
+  return { replicates, replicateOffset: replicateOffsetOpt(opts), parallel };
+}
+
+/** The Kiro CLI binary for a credits run (null for a USD run): `--kiro-bin` wins, else the resolved one, logged. */
+function resolveKiro({ isUsd, opts, log }) {
+  const kiro = isUsd ? null : opts['kiro-bin'] ? { bin: path.resolve(opts['kiro-bin']), shim: null } : sandbox.resolveKiroCli();
+  if (kiro) log(`kiro-cli: ${kiro.bin}${kiro.shim ? ` (bypassing the shim at ${kiro.shim})` : ''}`);
+  return kiro;
+}
+
+/** Put the isolation mode, the hidden and masked paths and the per-run limits on the shared run context. */
+function applyRunLimits(ctx, { opts, isolation, benchDir, extraDirs, outDir, awsCredsFile, runCreditLimit, runCreditLimitMode, stopOn, maxToolCalls }) {
+  Object.assign(ctx, {
+    isolation, hide: [...list(opts.hide), ...list(process.env.BENCH_HIDE_EXTRA)], mask: maskPaths({ benchDir, extraDirs, outDir, awsCredsFile }),
+    runCreditLimit, runCreditLimitMode, stopOn, maxToolCalls, keyRoots: [benchDir],
+  });
+}
+
 /** The context every run shares: task input snapshot, paths, config and a fresh installs gate. */
 function newRunCtx({ opts, tasks, kiro, repo, cacheDir, realCache, cargoTarget, scratchDir, authDb, config, envKeep }) {
   return {
@@ -614,9 +636,7 @@ async function cmdRun(opts, deps = {}) {
   if (prepareOnly && opts.json) throw new Error('--json prints the summary of a finished run; --prepare-only starts no run, so it has none');
   const { realTasks, realCache, realPins } = prepareRealTasks({ opts, tasks, prepareOnly });
   const profile = optionalProfile(opts.profile);
-  const replicates = profile ? replicatesFor(profile, opts.replicates) : opts.replicates ? intOpt(opts.replicates, 'replicates') : suite.replicates;
-  const replicateOffset = replicateOffsetOpt(opts);
-  const parallel = opts.parallel ? intOpt(opts.parallel, 'parallel') : suite.parallel;
+  const { replicates, replicateOffset, parallel } = runCounts({ opts, suite, profile });
   const REPO = repoRootOf(opts);
   const { arms, armIds, armOpts, aa, variants } = resolveRunArms({ opts, suite, tasks, repo: REPO, benchDir, profile });
   const runtimes = [...new Set(arms.map((a) => harnessFor(a).id))];
@@ -658,8 +678,7 @@ async function cmdRun(opts, deps = {}) {
   let plantSuite = null;
 
   try {
-    const kiro = isUsd ? null : opts['kiro-bin'] ? { bin: path.resolve(opts['kiro-bin']), shim: null } : sandbox.resolveKiroCli();
-    if (kiro) log(`kiro-cli: ${kiro.bin}${kiro.shim ? ` (bypassing the shim at ${kiro.shim})` : ''}`);
+    const kiro = resolveKiro({ isUsd, opts, log });
     // Before any arm is built: a login that has lapsed would only fail every run, so stop here (exit 6).
     const loginCheck = makeLoginCheck({ isUsd, kiroBin: kiro?.bin, authDb, scratchDir, envKeep, agentEngine: config.agentEngine, check: deps.checkLogin });
     if (!(await loginOk(loginCheck, log))) return;
@@ -674,10 +693,7 @@ async function cmdRun(opts, deps = {}) {
 
     const home = fs.realpathSync(os.homedir());
     const tripExtra = list(opts['tripwire-exclude']);
-    Object.assign(ctx, {
-      isolation, hide: [...list(opts.hide), ...list(process.env.BENCH_HIDE_EXTRA)], mask: maskPaths({ benchDir, extraDirs, outDir, awsCredsFile }),
-      runCreditLimit, runCreditLimitMode, stopOn, maxToolCalls, keyRoots: [benchDir],
-    });
+    applyRunLimits(ctx, { opts, isolation, benchDir, extraDirs, outDir, awsCredsFile, runCreditLimit, runCreditLimitMode, stopOn, maxToolCalls });
     if (arms.some((a) => a.plant)) plantSuite = await setUpPlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo: REPO, deps, isolation, harness, scratchDir, log });
     ctx.tripwire = tripwireOf({ opts, home, repo: REPO, tripExtra, outDir, cacheDir, cargoTarget, scratchDir, realCache });
     ctx.envInfo = envInfoOf({ runtime: runtimes[0], ctx, ccRegion, outDir, authDb, scratchDir, envKeep, config });

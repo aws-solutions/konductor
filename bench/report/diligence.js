@@ -121,6 +121,29 @@ function aaPairsOf(rows) {
   return [...groups.values()].filter((g) => g.length > 1);
 }
 
+/** The A/A control facts: how far the two identical arms (`aaPairs[0]`) differ, against the largest delta of any other arm from the baseline. Null when the run has no A/A pair. */
+function aaFactsOf({ rows, arms, aaPairs, baseline, weights }) {
+  if (!aaPairs.length) return null;
+  const [a, b] = aaPairs[0];
+  const ra = rows.filter((r) => r.arm === a); const rb = rows.filter((r) => r.arm === b);
+  const qa = armQuality(ra, weights); const qb = armQuality(rb, weights);
+  const per = (rs) => { const g = rs.filter((r) => r.outcome === 'good').length; return g ? rs.reduce((n, r) => n + (finite(r.credits) ? r.credits : 0), 0) / g : null; };
+  const ca = per(ra); const cb = per(rb);
+  const others = arms.filter((x) => x !== baseline && !aaPairs[0].includes(x));
+  const baseRows = rows.filter((r) => r.arm === baseline);
+  const deltas = others.map((x) => {
+    const rx = rows.filter((r) => r.arm === x);
+    const cq = armQuality(rx, weights); const bq = armQuality(baseRows, weights); const cc = per(rx); const bc = per(baseRows);
+    return { arm: x, quality: cq !== null && bq !== null ? Math.abs(cq - bq) : null, cost: cc !== null && bc ? Math.abs(cc - bc) / bc : null };
+  });
+  const t = rows.filter((r) => [a, b].includes(r.arm) && finite(r.startedAt)).map((r) => r.startedAt);
+  return {
+    pair: [a, b], qualitySpread: qa !== null && qb !== null ? Math.abs(qa - qb) : null, costSpread: ca !== null && cb !== null && (ca + cb) > 0 ? Math.abs(ca - cb) / ((ca + cb) / 2) : null,
+    largestDelta: { quality: Math.max(0, ...deltas.map((d) => d.quality ?? 0)), cost: Math.max(0, ...deltas.map((d) => d.cost ?? 0)), arms: deltas.length },
+    spanHours: t.length > 1 ? (Math.max(...t) - Math.min(...t)) / 3600000 : null,
+  };
+}
+
 /** Everything `evaluate` needs, read from a loaded run, its rows and tasks. calibration: { kappa } or null. */
 function collectFacts({ run, tasks, rows, ctx, report, skipped = 0, baseline, weights = DEFAULT_WEIGHTS, calibration = null }) {
   const arms = [...new Set(rows.map((r) => r.arm))];
@@ -136,27 +159,7 @@ function collectFacts({ run, tasks, rows, ctx, report, skipped = 0, baseline, we
 
   const aaPairs = aaPairsOf(rows);
   const sameRefRepeat = Boolean(run.merged) && run.runs.some((e) => e.sourceReplicate !== undefined && e.sourceReplicate !== e.replicate);
-  let aa = null;
-  if (aaPairs.length) {
-    const [a, b] = aaPairs[0];
-    const ra = rows.filter((r) => r.arm === a); const rb = rows.filter((r) => r.arm === b);
-    const qa = armQuality(ra, weights); const qb = armQuality(rb, weights);
-    const per = (rs) => { const g = rs.filter((r) => r.outcome === 'good').length; return g ? rs.reduce((n, r) => n + (finite(r.credits) ? r.credits : 0), 0) / g : null; };
-    const ca = per(ra); const cb = per(rb);
-    const others = arms.filter((x) => x !== baseline && !aaPairs[0].includes(x));
-    const baseRows = rows.filter((r) => r.arm === baseline);
-    const deltas = others.map((x) => {
-      const rx = rows.filter((r) => r.arm === x);
-      const cq = armQuality(rx, weights); const bq = armQuality(baseRows, weights); const cc = per(rx); const bc = per(baseRows);
-      return { arm: x, quality: cq !== null && bq !== null ? Math.abs(cq - bq) : null, cost: cc !== null && bc ? Math.abs(cc - bc) / bc : null };
-    });
-    const t = rows.filter((r) => [a, b].includes(r.arm) && finite(r.startedAt)).map((r) => r.startedAt);
-    aa = {
-      pair: [a, b], qualitySpread: qa !== null && qb !== null ? Math.abs(qa - qb) : null, costSpread: ca !== null && cb !== null && (ca + cb) > 0 ? Math.abs(ca - cb) / ((ca + cb) / 2) : null,
-      largestDelta: { quality: Math.max(0, ...deltas.map((d) => d.quality ?? 0)), cost: Math.max(0, ...deltas.map((d) => d.cost ?? 0)), arms: deltas.length },
-      spanHours: t.length > 1 ? (Math.max(...t) - Math.min(...t)) / 3600000 : null,
-    };
-  }
+  const aa = aaFactsOf({ rows, arms, aaPairs, baseline, weights });
 
   const stale = report?.judging?.stale?.length ?? 0;
   const rubricRecs = j ? j.rubric.filter((r) => !ctx.isStale(r)) : [];

@@ -579,6 +579,16 @@ async function afterAgentExit({ plantRun, harness, home, probe, meta, exec, home
   }
 }
 
+/** The agent's environment for one run. A name the harness dropped (never-pass, or a credential not in credentialEnv) adds the `envDropped` flag to `meta` and is named on stderr. */
+function agentEnvNoted({ harness, arm, config, ctx, home, tmpdir, meta }) {
+  const agent = agentEnv(harness, { arm, config, ctx, home, tmpdir });
+  if (agent.dropped.length) {
+    meta.flags.push('envDropped');
+    process.stderr.write(`[bench] ${harness.id} env(): dropped ${agent.dropped.join(', ')} (never-pass names, or credential names not in credentialEnv)\n`);
+  }
+  return agent.env;
+}
+
 async function executeRun({ arm, task, replicate, ctx, prepared, outDir, inFlightAtStart = null }) {
   const { config } = ctx;
   const harness = harnessFor(arm);
@@ -641,12 +651,7 @@ async function executeRun({ arm, task, replicate, ctx, prepared, outDir, inFligh
       const homeKept = homeMarkers(home);
       try {
         const tmpdir = path.join(runRoot, 'tmp');
-        const agent = agentEnv(harness, { arm, config, ctx, home, tmpdir });
-        let { env } = agent;
-        if (agent.dropped.length) {
-          meta.flags.push('envDropped');
-          process.stderr.write(`[bench] ${harness.id} env(): dropped ${agent.dropped.join(', ')} (never-pass names, or credential names not in credentialEnv)\n`);
-        }
+        let env = agentEnvNoted({ harness, arm, config, ctx, home, tmpdir, meta });
         if (ctx.introspect) {
           probe = await introspect.startProbe({ harnessId: harness.id, outDir, runRoot, home, dumpRoot: probeDirs[0] ?? null, deps: ctx.introspectDeps ?? {} });
           env = probe.apply(env);
