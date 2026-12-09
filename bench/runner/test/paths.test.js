@@ -123,6 +123,15 @@ test('mapRecordedPath: an old corpus folder that only holds moved-script stubs m
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test('mapRecordedPath: a bench directory that exists is kept even when it holds no task file of its own (it is not a stub folder)', () => {
+  const root = scratch();
+  const bench = path.join(root, 'bench');
+  try {
+    put(path.join(bench, 'tasks', 't.json'));
+    assert.equal(mapRecordedPath(bench, BENCH_DIR, { warn: () => { throw new Error('must not map'); } }), bench);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('mapRecordedPath: a missing recorded bench directory maps to the live one', () => {
   const warned = [];
   assert.equal(mapRecordedPath('/gone/worktrees/pilot/bench', BENCH_DIR, { warn: (m) => warned.push(m) }), BENCH_DIR);

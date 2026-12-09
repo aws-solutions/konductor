@@ -101,8 +101,10 @@ const defaultWarn = (m) => console.error(m);
  * A path that exists, has no `bench` segment or has no live twin comes back unchanged. Each mapping is logged once.
  */
 function mapRecordedPath(p, benchDir = BENCH_DIR, { warn = defaultWarn } = {}) {
-  if (typeof p !== 'string' || (fs.existsSync(p) && !holdsOnlyStubs(p))) return p;
-  const cut = p.endsWith('/bench') ? p.length - '/bench'.length : p.lastIndexOf('/bench/');
+  const isBenchRoot = typeof p === 'string' && p.endsWith('/bench');
+  // A bench directory holds folders, not task files, so only a corpus folder inside it can be a stub-only one.
+  if (typeof p !== 'string' || (fs.existsSync(p) && (isBenchRoot || !holdsOnlyStubs(p)))) return p;
+  const cut = isBenchRoot ? p.length - '/bench'.length : p.lastIndexOf('/bench/');
   if (cut < 0) return p;
   const rest = p.slice(cut + '/bench'.length).replace(/^\//, '');
   const found = rest === '' ? benchDir : [path.join(benchDir, DEFAULT_PACK_DIR, rest), path.join(benchDir, rest)].find((c) => fs.existsSync(c));

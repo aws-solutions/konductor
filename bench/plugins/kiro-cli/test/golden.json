@@ -35,7 +35,8 @@
     "configuredModel": null,
     "finalText": "The `find_skills` call with keyword \"threat modeling\" returned 0 results.",
     "finalTextTruncated": false,
-    "askedUser": false
+    "askedUser": false,
+    "metadataCredits": 0.022396195024875623
   },
   "session": {
     "turns": 1,
