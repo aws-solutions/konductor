@@ -154,7 +154,8 @@ export function LibraryView({
   ports: NextPorts;
   workflow: LoadedWorkflow;
   agents: readonly { readonly id: string; readonly summary: string }[];
-  onRootMoved: (document: WorkflowDocument) => void;
+  /** `via` says which call moved the root: a Library copy or a new recipe. */
+  onRootMoved: (document: WorkflowDocument, via: 'copy' | 'create') => void;
   onRootUncertain: (message: string) => void;
   onAnnounce: (message: string) => void;
   activeRunReason?: string;
@@ -287,7 +288,7 @@ export function LibraryView({
         onMoved: (document) => {
           setCopying(undefined);
           onAnnounce(`${copyName} created and opened.`);
-          onRootMoved(document);
+          onRootMoved(document, 'copy');
         },
         onUncertain: onRootUncertain,
         onRefused: setCopyFailure,
@@ -323,7 +324,7 @@ export function LibraryView({
         onMoved: (document) => {
           setCreating(false);
           onAnnounce(`${name} created and opened.`);
-          onRootMoved(document);
+          onRootMoved(document, 'create');
         },
         onUncertain: onRootUncertain,
         onRefused: setCreateFailure,

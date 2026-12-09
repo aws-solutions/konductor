@@ -30,7 +30,8 @@ const OUTCOME_LONGEST = 300;
  */
 export const NO_AGENTS =
   'There is no agent for the first stage of a new recipe.';
-const NO_AGENTS_FIX =
+/** What to do about an empty agent catalog. */
+export const NO_AGENTS_FIX =
   'Install the agents with `konductor install`, then try again.';
 
 function outcomeErrorOf(outcome: string): string | undefined {

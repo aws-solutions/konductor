@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, type Locator, type Page } from '@playwright/test';
+import { STUB_LAUNCH_CODE } from '../../playwright.shared';
+import { sharedSession } from './session';
 
 /** View labels in display order, including the places of the top bar. */
 export const TAB_NAMES = ['Design', 'Run', 'Library', 'Runs'] as const;
@@ -125,8 +127,9 @@ export class WorkflowCanvasPage {
     await this.page.goto(launchCode ? `/#${launchCode}` : '/');
     await this.title.waitFor();
     if (!launchCode) return;
-    // A refused code ends in the load error, and a code put into a page that
-    // is already open changes only the fragment, so neither shows the screen.
+    // A refused code with no kept session ends in the load error, and a code put
+    // into a page that is already open changes only the fragment, so neither
+    // shows the screen.
     const keep = this.page.getByRole('button', { name: /^Keep editing / });
     await expect(
       keep
@@ -135,6 +138,20 @@ export class WorkflowCanvasPage {
         .first(),
     ).toBeVisible();
     if (await keep.isVisible()) await keep.click();
+  }
+
+  /** Opens a fresh page, which lands on the start screen, and waits for it. */
+  async openStartScreen(): Promise<void> {
+    await this.page.route('**/api/session', (route) =>
+      route.fulfill({ json: sharedSession() }),
+    );
+    await this.page.goto(`/#${STUB_LAUNCH_CODE}`);
+    await expect(
+      this.page.getByRole('heading', {
+        level: 1,
+        name: 'How do you want to start?',
+      }),
+    ).toBeVisible();
   }
 
   /** Leaves the start screen for the recipe the page opened on. */

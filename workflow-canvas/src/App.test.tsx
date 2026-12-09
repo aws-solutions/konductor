@@ -1107,6 +1107,126 @@ describe('App, the start screen of a freshly opened page', () => {
     expect(screen.getByText('konductor flow trust review-copy')).toBeTruthy();
   });
 
+  it('closes the trust note when it is dismissed', async () => {
+    openFresh(libraryPorts());
+    await copyThroughLibrary('Start from Library');
+    expect(screen.getByText('Trust it before the first run')).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Dismiss the trust note' }),
+    );
+
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+  });
+
+  it('opens a New recipe on Design even after Start from Library', async () => {
+    openFresh(
+      fakeNextPorts({
+        listLibrary: async () => [READY_ENTRY],
+        createWorkflow: async () => renamed('my-recipe'),
+      }),
+    );
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New recipe' }));
+    const wizard = screen.getByRole('dialog', { name: /New recipe: Step/ });
+    fireEvent.change(within(wizard).getByLabelText('Recipe name'), {
+      target: { value: 'my-recipe' },
+    });
+    fireEvent.change(within(wizard).getByLabelText('Outcome'), {
+      target: { value: 'Ship the change' },
+    });
+    fireEvent.click(within(wizard).getByRole('button', { name: 'Next' }));
+    fireEvent.click(within(wizard).getByRole('button', { name: 'Create' }));
+    await screen.findByRole('heading', { level: 1, name: /my-recipe/ });
+
+    const designTab = screen.getByRole('tab', { name: 'Design' });
+    expect(designTab.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('moves focus to the Design tab when the recipe is kept', async () => {
+    openFresh();
+    await startHeading();
+    const keep = screen.getByRole('button', { name: 'Keep editing hello' });
+    keep.focus();
+    fireEvent.click(keep);
+    await screen.findByTestId('node-stage-draft');
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('tab', { name: 'Design' }),
+    );
+  });
+
+  it('moves focus to the Library place from a Library choice', async () => {
+    openFresh(libraryPorts());
+    await startHeading();
+    const choice = screen.getByRole('button', { name: 'Copy from Library' });
+    choice.focus();
+    fireEvent.click(choice);
+    await screen.findByRole('button', {
+      name: `Start from ${READY_ENTRY.title}`,
+    });
+
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    expect(document.activeElement).toBe(
+      within(places).getByRole('button', { name: 'Library' }),
+    );
+  });
+
+  const GREYED_STARTS = [
+    'Start blank',
+    'Copy from Library',
+    'Start from Library',
+  ];
+
+  const keepGreyed = () =>
+    screen
+      .getByRole('button', { name: 'Keep editing hello' })
+      .getAttribute('aria-disabled');
+
+  it('greys every start the server cannot serve, but not Keep editing', async () => {
+    const base = loaded(HELLO_DOCUMENT);
+    const load = settled(
+      base.ok
+        ? { ...base, workflow: { ...base.workflow, capabilities: [] } }
+        : base,
+    );
+    render(
+      <App load={load} startScreen nextPortsFor={() => fakeNextPorts()} />,
+    );
+    await startHeading();
+    for (const name of GREYED_STARTS) {
+      expect(
+        screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+      ).toBe('true');
+    }
+    expect(keepGreyed()).toBeNull();
+  });
+
+  it('greys every start while a run is active, but not Keep editing', async () => {
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT))}
+        startScreen
+        runMemory={{
+          recall: () => '20261024-0412-a7b3c',
+          remember: () => undefined,
+          forget: () => undefined,
+        }}
+        nextPortsFor={() => fakeNextPorts()}
+      />,
+    );
+    await startHeading();
+    await vi.waitFor(() => {
+      for (const name of GREYED_STARTS) {
+        expect(
+          screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+        ).toBe('true');
+      }
+    });
+    expect(keepGreyed()).toBeNull();
+  });
+
   it('comes back to the start screen from the Library until a choice is made', async () => {
     openFresh(libraryPorts());
     await startHeading();

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test, type Page } from '@playwright/test';
-import { STUB_LAUNCH_CODE } from '../../playwright.shared';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
-import { sharedSession } from '../support/session';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 const START = { level: 1, name: 'How do you want to start?' } as const;
@@ -10,12 +8,9 @@ const START = { level: 1, name: 'How do you want to start?' } as const;
 // The `canvas` fixture leaves the start screen at once, so these open the
 // page themselves.
 async function openFresh(page: Page): Promise<WorkflowCanvasPage> {
-  await page.route('**/api/session', (route) =>
-    route.fulfill({ json: sharedSession() }),
-  );
-  await page.goto(`/#${STUB_LAUNCH_CODE}`);
-  await expect(page.getByRole('heading', START)).toBeVisible();
-  return new WorkflowCanvasPage(page);
+  const canvas = new WorkflowCanvasPage(page);
+  await canvas.openStartScreen();
+  return canvas;
 }
 
 test('opens on the start screen, and keeping the recipe draws it', async ({

@@ -46,6 +46,7 @@ import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { RunsView } from './runs-view/RunsView';
 import { StartScreen } from './start-view/StartScreen';
+import { viewTabId } from './chrome/ModeSwitch';
 import {
   useRunController,
   type RunViewPorts,
@@ -410,8 +411,11 @@ export function App({
             setCanvasView('designer');
             setView('designer');
           }}
-          onRootMoved={(copiedDocument) =>
-            openMovedRoot({ source, document: copiedDocument }, landing)
+          onRootMoved={(movedDocument, via) =>
+            openMovedRoot(
+              { source, document: movedDocument },
+              via === 'copy' ? landing : 'designer',
+            )
           }
         />
       ) : (
@@ -497,6 +501,9 @@ export function App({
         }}
         onLibrary={(target) => {
           setLanding(target);
+          // The choice's own button goes with the start screen, so focus
+          // moves to the place the person went to.
+          window.document.getElementById(viewTabId('library'))?.focus();
           setView('library');
         }}
         onKeep={() => {
@@ -551,7 +558,9 @@ export function App({
                       state={rootBlocked ? undefined : editor?.state}
                       running={nextRun.active}
                       {...(rootBlocked ? {} : { runControls })}
-                      focusRequest={rootBlocked ? 2 : copied ? 1 : 0}
+                      focusRequest={
+                        rootBlocked ? 2 : copied ? 1 : startScreen ? 3 : 0
+                      }
                       onView={(nextView) => {
                         setLibraryAnnouncement('');
                         setCanvasView(nextView);
@@ -588,7 +597,12 @@ export function App({
             />
             {trustNoteFor !== undefined &&
               trustNoteFor === workflowName &&
-              view === 'execution' && <TrustNote name={trustNoteFor} />}
+              view === 'execution' && (
+                <TrustNote
+                  name={trustNoteFor}
+                  onDismiss={() => setTrustNoteFor(undefined)}
+                />
+              )}
             {startView ?? <ModePanels views={views} active={view} />}
           </ContentLayout>
         }

@@ -20,8 +20,6 @@ import {
   running,
 } from '../support/run-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
-import { sharedSession } from '../support/session';
-import { STUB_LAUNCH_CODE } from '../../playwright.shared';
 import { MAX_GOAL_CHARS } from '../../stub-api/core/contract.ts';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
 import type { DesignerPage } from '../support/designer-page';
@@ -94,17 +92,9 @@ test('capture the New recipe review step in the dark mode', async ({
 // The `canvas` fixture leaves the start screen, so these open the page
 // themselves.
 async function openStartScreen(page: Page): Promise<WorkflowCanvasPage> {
-  await page.route('**/api/session', (route) =>
-    route.fulfill({ json: sharedSession() }),
-  );
-  await page.goto(`/#${STUB_LAUNCH_CODE}`);
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'How do you want to start?' }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: /^Keep editing / }),
-  ).toBeVisible();
-  return new WorkflowCanvasPage(page);
+  const canvas = new WorkflowCanvasPage(page);
+  await canvas.openStartScreen();
+  return canvas;
 }
 
 test('capture the start screen', async ({ page }) => {
@@ -118,6 +108,55 @@ test('capture the start screen in the dark mode', async ({ page }) => {
   await canvas.switchTheme();
 
   await saveFullPageScreenshot(page, 'next-start-dark');
+});
+
+// A real copy would move the root of the one stub session that every other
+// capture reads, so the copy is answered with the Library entry under its new
+// name.
+async function startFromLibraryOnRun(canvas: WorkflowCanvasPage) {
+  const page = canvas.page;
+  await page.route('**/api/library/*/copy', async (route) => {
+    const entry = await route.fetch({
+      url: route
+        .request()
+        .url()
+        .replace(/\/copy$/, ''),
+      method: 'GET',
+    });
+    const body = (await entry.json()) as Record<string, unknown>;
+    await route.fulfill({
+      json: { ...body, name: 'review-this-change', read_only: false },
+    });
+  });
+  await page.getByRole('button', { name: 'Start from Library' }).click();
+  await page
+    .getByRole('button', { name: 'Start from Adversarial pull request review' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Start from this recipe' });
+  await dialog.getByLabel('Recipe name').fill('review-this-change');
+  await dialog.getByRole('button', { name: 'Create copy' }).click();
+  await expect(page.getByText('Trust it before the first run')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Run' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+}
+
+test('capture a Library start on Run with the trust note', async ({ page }) => {
+  const canvas = await openStartScreen(page);
+  await startFromLibraryOnRun(canvas);
+
+  await saveFullPageScreenshot(page, 'next-start-run');
+});
+
+test('capture a Library start on Run with the trust note in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openStartScreen(page);
+  await canvas.switchTheme();
+  await startFromLibraryOnRun(canvas);
+
+  await saveFullPageScreenshot(page, 'next-start-run-dark');
 });
 
 test('capture the Library on a server that has not got it', async ({

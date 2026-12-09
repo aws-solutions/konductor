@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/api';
 import type { WorkflowDocument } from '../api/types';
 import { starterOf, starterText } from '../designer/core/starters';
-import { NO_AGENTS } from '../library-view/NewWorkflowDialog';
+import { NO_AGENTS, NO_AGENTS_FIX } from '../library-view/NewWorkflowDialog';
 import { ROOT_UNCERTAIN_CODE } from '../next-ui/next-http';
 import { HELLO_DOCUMENT } from '../test-support/fixtures';
 import { BLANK_OUTCOME, StartScreen } from './StartScreen';
@@ -135,11 +135,13 @@ describe('StartScreen', () => {
 
   it('refuses to create a blank recipe when the server lists no agent', () => {
     const props = subject({ agents: [] });
-    nameBlank('my-recipe');
-    expect(createButton().getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(createButton());
+    const button = screen.getByRole('button', { name: 'Start blank' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button);
     expect(props.createWorkflow).not.toHaveBeenCalled();
-    expect(screen.getAllByText(NO_AGENTS).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(`${NO_AGENTS} ${NO_AGENTS_FIX}`).length,
+    ).toBeGreaterThan(0);
   });
 
   it('hands a copy over to the Library to land on Design', () => {

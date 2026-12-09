@@ -8,7 +8,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { WorkflowDocument } from '../api/types';
 import { starterOf, starterText } from '../designer/core/starters';
 import { nameErrorOf } from '../library-view/name-rule';
-import { NO_AGENTS } from '../library-view/NewWorkflowDialog';
+import { NO_AGENTS, NO_AGENTS_FIX } from '../library-view/NewWorkflowDialog';
 import { RecipeNameDialog } from '../library-view/RecipeNameDialog';
 import { settleRootMove } from '../library-view/root-move';
 
@@ -72,7 +72,8 @@ export function StartScreen({
   const [failure, setFailure] = useState<string>();
   const inFlight = useRef(false);
   const blankRefusal =
-    createRefusal ?? (agents.length === 0 ? NO_AGENTS : undefined);
+    createRefusal ??
+    (agents.length === 0 ? `${NO_AGENTS} ${NO_AGENTS_FIX}` : undefined);
 
   function createBlank() {
     if (
@@ -115,8 +116,8 @@ export function StartScreen({
           action={
             <Button
               variant="primary"
-              disabled={createRefusal !== undefined}
-              disabledReason={createRefusal}
+              disabled={blankRefusal !== undefined}
+              disabledReason={blankRefusal}
               onClick={() => {
                 setFailure(undefined);
                 setNaming(true);

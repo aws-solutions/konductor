@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from '@playwright/test';
-import { STUB_LAUNCH_CODE } from '../../playwright.shared';
-import { sharedSession } from '../support/session';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 const READY = 'Adversarial pull request review';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/session', (route) =>
-    route.fulfill({ json: sharedSession() }),
-  );
-  await page.goto(`/#${STUB_LAUNCH_CODE}`);
+  await new WorkflowCanvasPage(page).openStartScreen();
 });
 
 test('creates a blank recipe from its name and opens it on Design', async ({
