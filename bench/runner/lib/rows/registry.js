@@ -7,7 +7,8 @@
 // Row fields: id, title, paid (default true), checkout (folder under <workspace>/worktrees), script (path in that checkout),
 // args and planArgs ({caps} and {each} are replaced), env ({WS} and {CO} are replaced), caps [{via: arg|env|fixed, flag|name,
 // value, unit}], approved (who approved the caps; null refuses a start), needs [row ids], needsFile [{path, why}], blocked
-// (a reason that refuses a start), done {file, contains?} (evidence that the row ran: the file exists and holds the word),
+// (a reason that refuses a start), superseded (the row that replaced it; shown, never started), a row with no script is shown
+// only (its state still comes from `done`), done {file, contains?} (evidence that the row ran: the file exists and holds the word),
 // running {lock} (a lock file the job holds while it runs; read from /proc/locks) or {cmd} (words a live process has in its
 // command line; the default is the script name and the first plain argument), overrides {flag: ENV_NAME}, each [[args]] (one
 // script run per entry), pinned (the checkout is an older tree than this one). A row that `bench run-row` started is also
@@ -25,7 +26,7 @@ function rowsFilePath(env = process.env) {
 
 function checkRow(r, ids) {
   if (!r.id || !r.title) throw new Error(`a row needs an id and a title: ${JSON.stringify(r).slice(0, 80)}`);
-  if (!r.script && !r.blocked) throw new Error(`row ${r.id} has no script and is not blocked`);
+  if (!r.script && !r.blocked && !r.superseded && !r.done) throw new Error(`row ${r.id} has no script and is not blocked`);
   for (const c of r.caps || []) {
     if (c.value === undefined) throw new Error(`row ${r.id}: cap needs a value`);
     if (c.via === 'arg' && !c.flag) throw new Error(`row ${r.id}: an arg cap needs a flag`);

@@ -48,12 +48,12 @@ const writeRecord = (ws, id, rec) => {
 test('the real registry loads, holds every open owner row, and a cap counts as approved only where the note names the owner', () => {
   const rows = loadRows(REAL_ROWS);
   const ids = rows.map((r) => r.id);
-  for (const want of ['1', '2', '3', '4', '5', '6', '7', '8', '12', '13', '14a', '14c', '16', '17a', '17d', '18', '19b', '20b', '21a', '21b', '22', '23', '25', '31', '32', '33', '35', '36', '37', '39', '40', '43', '44', '45b', '46b', '47b', '48', '50']) {
+  for (const want of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '10b', '11', '12', '13', '15', '14a', '14c', '16', '17a', '17d', '18', '19b', '20b', '21a', '21b', '22', '23', '25', '31', '32', '33', '35', '36', '37', '39', '40', '43', '44', '45b', '46b', '47b', '48', '50']) {
     assert.ok(ids.includes(want), `row ${want} is missing`);
   }
   for (const r of rows) {
-    assert.ok(r.approved === null || /^owner \d\d-\d\d/.test(r.approved), `row ${r.id}: approved is null or starts "owner MM-DD"`);
-    if (r.blocked) continue;
+    assert.ok(r.approved === null || /^(owner|mate notes) \d\d-\d\d/.test(r.approved), `row ${r.id}: approved is null or starts "owner MM-DD" or "mate notes MM-DD"`);
+    if (r.blocked || r.superseded || r.done && !r.script) continue;
     assert.ok(r.script && r.checkout !== undefined, `row ${r.id} has no script`);
     if (!r.pinned) assert.ok(fs.existsSync(path.join(__dirname, '..', '..', '..', r.script)), `row ${r.id}: ${r.script} is not in this repository`);
   }
@@ -99,6 +99,21 @@ test('row states: ready, done, stopped, running, waiting on a row, waiting on a 
   assert.match(st.get('f').why, /you read stage 1/);
   assert.match(st.get('h').why, /cap not approved/);
   assert.equal(st.get('d').pid, 7);
+});
+
+test('a superseded row shows superseded with its reason, is never next, and a start refuses with the reason; a row with no script cannot start', () => {
+  const s = setUp([row('11', { superseded: 'replaced by row 48', script: undefined }), row('9', { script: undefined, done: { file: '{WS}/nope' } }), row('3')]);
+  const st = rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [] });
+  assert.deepEqual([st.get('11').state, st.get('11').why], ['superseded', 'replaced by row 48']);
+  s.lines.length = 0;
+  assert.equal(cmdRows({}, s.deps), 0);
+  assert.match(s.lines.join('\n'), /next: bench run-row 3/);
+  s.lines.length = 0;
+  assert.equal(cmdRunRow({ _: ['11'] }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /replaced by row 48/);
+  s.lines.length = 0;
+  assert.equal(cmdRunRow({ _: ['9'], plan: true }, s.deps), 1);
+  assert.deepEqual(s.calls, []);
 });
 
 test('a done-file marks a row done with no record', () => {

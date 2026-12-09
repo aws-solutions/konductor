@@ -5,44 +5,44 @@
       "id": "48", "title": "judge the clean study with 3 families (luna, Ergo, grok-4.7)", "checkout": "judge-3fam-d",
       "script": "bench/ops/workspace/run-rerun-v5.sh", "args": ["judge"], "planArgs": ["judge", "--plan"],
       "env": { "STD_REPS": "2", "ARM_FROM": "ab452a31e0a051e7a1642407bdf358a08ebebf38", "ARM_NAME": "konductor-7pr", "PANEL": "gpt-5.6-luna,amazon-ergo,grok-4.7", "JUDGE_PARALLEL": "2" },
-      "caps": [{ "via": "env", "name": "JUDGE_CAP", "value": 16, "unit": "USD" }, { "via": "env", "name": "JUDGE_CAP_CREDITS", "value": 3500, "unit": "credits" }],
-      "approved": null, "overrides": { "parallel": "JUDGE_PARALLEL" },
+      "caps": [{ "via": "env", "name": "JUDGE_CAP", "value": 16, "unit": "USD" }, { "via": "env", "name": "JUDGE_CAP_CREDITS", "value": 4500, "unit": "credits" }],
+      "approved": "owner 12-09 (this chat: 'Approve 3-judge scoring, credits 3,500' at 05:20, then 'Raise scoring cap to 4,500' at 13:43)", "overrides": { "parallel": "JUDGE_PARALLEL" },
       "running": { "lock": "/var/tmp/konductor-bench-ab452a31e0a0/wait.lock" }
     },
     {
       "id": "3", "title": "coffee-shop authoring (E2E-KEY)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/debt-paid/run.sh",
-      "args": ["E2E-KEY", "--go", "{caps}"], "planArgs": ["E2E-KEY", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 100, "unit": "credits" }], "approved": null,
+      "args": ["E2E-KEY", "--go", "{caps}"], "planArgs": ["E2E-KEY", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 100, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)",
       "done": { "file": "{WS}/reports/debt-paid/E2E-KEY/results/R1.json" }
     },
     {
       "id": "6", "title": "plant wave 4", "checkout": "qh-w4", "script": "bench/ops/quiet-host/quiet-host.sh",
       "args": ["wave", "4", "{caps}"], "planArgs": ["wave", "4", "--plan", "{caps}"], "caps": [{ "via": "arg", "flag": "--budget-credits", "value": 71, "unit": "credits" }],
-      "approved": null, "needsFile": [{ "path": "/var/tmp/plant-counted-r3/release-w4.sha256", "why": "you sign the wave 4 release (run sheet section A, step 4)" }],
+      "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)", "needsFile": [{ "path": "/var/tmp/plant-counted-r3/release-w4.sha256", "why": "you sign the wave 4 release (run sheet section A, step 4)" }],
       "running": { "cmd": ["quiet-host.sh", "wave"] }
     },
     {
       "id": "7", "title": "coffee-shop wave 1 (code checks, 6 runs)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-e2e.sh",
       "args": ["--wave", "1"], "planArgs": ["--wave", "1", "--plan"], "env": { "ARM_FROM": "9abd403f5db7dc03ae8ef334886afc36031ab456" },
-      "caps": [{ "via": "fixed", "value": 800, "unit": "credits" }], "approved": null, "needs": ["3"]
+      "caps": [{ "via": "fixed", "value": 800, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)", "needs": ["3"]
     },
     {
-      "id": "1", "title": "risk-management: Ergo reviews rules-b4 again (no evidence found whether it ran)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-skill-review.sh",
+      "id": "1", "title": "risk-management: Ergo reviews rules-b4 again (ran 12-09: the owner signed risk-management in 2ad4f37de, owner message to mate; record reports/rows/1.json)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-skill-review.sh",
       "args": ["--set", "michael9", "--skill", "risk-management", "--redo", "rules-b4", "{caps}"], "planArgs": ["--set", "michael9", "--skill", "risk-management", "--redo", "rules-b4", "--dry-run"],
-      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 15, "unit": "credits" }], "approved": null
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 15, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {
       "id": "2", "title": "D-405 Ergo recheck of t2-dr-doc-ready-for-review-v3", "checkout": "runsheet-edit", "script": "bench/ops/workspace/debt-paid/run.sh",
-      "args": ["D-405", "--go", "{caps}"], "planArgs": ["D-405", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": null,
+      "args": ["D-405", "--go", "{caps}"], "planArgs": ["D-405", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)",
       "done": { "file": "{WS}/reports/debt-paid/D-405/results/R1.json" }
     },
     {
       "id": "4", "title": "agent baselines block B (no evidence found whether it ran)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-skill-keep-prune.sh",
-      "args": ["block", "B", "{caps}"], "planArgs": ["block", "B", "--plan"], "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 225, "unit": "credits" }], "approved": null
+      "args": ["block", "B", "{caps}"], "planArgs": ["block", "B", "--plan"], "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 225, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {
       "id": "5", "title": "grok-4.7 judge test on the Kiro backend (24 items)", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-judge-panel-test.sh",
       "args": ["--judges", "grok-4.7", "--judge-backend", "kiro", "{caps}"], "planArgs": ["--judges", "grok-4.7", "--judge-backend", "kiro", "--plan"],
-      "caps": [{ "via": "arg", "flag": "--cap", "value": 280, "unit": "credits" }], "approved": null,
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 280, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)",
       "done": { "file": "{WS}/worktrees/judge-3fam-c/bench/judge/calibrated-panel.json", "contains": "\"judge\": \"grok-4.7\"" }
     },
     {
@@ -50,43 +50,64 @@
       "args": ["--test", "s3-skill-refs", "{caps}"], "planArgs": ["--test", "s3-skill-refs", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 1675, "unit": "credits" }], "approved": null
     },
     {
-      "id": "12", "title": "S3 Claude Code pilot in the quiet-host container (run quiet-host.sh build once first)", "checkout": "qh-cc-ctr2", "script": "bench/ops/workspace/run-ctx-test.sh",
-      "args": ["--test", "s3-skill-refs-cc", "{caps}"], "planArgs": ["--test", "s3-skill-refs-cc", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 22, "unit": "USD" }], "approved": null
+      "id": "9", "title": "clean study, combined 7-PR arm vs vanilla (LITE and STANDARD, luna judging): all 460 runs ended; shown only, no start line (record reports/rows/9.json cites the run sheet row 48 text)",
+      "caps": [{ "via": "fixed", "value": 6500, "unit": "credits + USD 16" }], "approved": null, "done": { "file": "{WS}/reports/rows/9.json" }
     },
     {
-      "id": "13", "title": "plant Claude Code and OpenCode waves (USD 7.6)", "caps": [{ "via": "fixed", "value": 7.6, "unit": "USD" }], "approved": null,
+      "id": "10", "title": "resume row 9 under a new cap", "caps": [{ "via": "fixed", "value": 0 }], "approved": null,
+      "superseded": "not needed: row 9's 460 runs ended; row 48 judges them (run sheet row 10, 'only if it stopped at its cap')"
+    },
+    {
+      "id": "10b", "title": "judge-only start of the study with luna alone", "caps": [{ "via": "fixed", "value": 16, "unit": "USD" }], "approved": null,
+      "superseded": "replaced by row 48 (the same judge pass with three families; run sheet row 48, option 1 chosen)"
+    },
+    {
+      "id": "11", "title": "Ergo rejudge of the stored study runs", "caps": [{ "via": "fixed", "value": 2000, "unit": "credits" }], "approved": null,
+      "superseded": "replaced by row 48, which judges with luna, Ergo and grok-4.7 in one pass (owner message to mate, 12-09)"
+    },
+    {
+      "id": "15", "title": "sign the stage 4 pilot v3 baseline and read the 3 brief sets (free steps 15a to 15d in run sheet section D; you run them)",
+      "caps": [{ "via": "fixed", "value": 0 }], "approved": null, "blocked": "free steps for you, not a paid start: run sheet section D, lines 15a to 15d",
+      "done": { "file": "{WS}/reports/kp-pilot/unit-baselines-v3/context-k-orchestrator-shared/baseline.json" }
+    },
+    {
+      "id": "12", "title": "S3 Claude Code pilot in the quiet-host container (run quiet-host.sh build once first)", "checkout": "qh-cc-ctr2", "script": "bench/ops/workspace/run-ctx-test.sh",
+      "args": ["--test", "s3-skill-refs-cc", "{caps}"], "planArgs": ["--test", "s3-skill-refs-cc", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 22, "unit": "USD" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
+    },
+    {
+      "id": "13", "title": "plant Claude Code and OpenCode waves (USD 7.6)", "caps": [{ "via": "fixed", "value": 7.6, "unit": "USD" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)",
       "blocked": "no single start line yet: steps 9 to 14 of reports/plant-next-waves-plan-2026-12-05.md section 4B; script and env pending build"
     },
     {
       "id": "14a", "title": "stage 3 pilot: write the 16 tasks for SOP k-pre-cr-critique", "checkout": "stage3-pilot", "script": "bench/cap/pilot/author-baseline.sh",
       "args": ["--kind", "sop", "--unit", "k-pre-cr-critique", "{caps}"], "planArgs": ["--kind", "sop", "--unit", "k-pre-cr-critique", "{caps}", "--dry-run"],
-      "caps": [{ "via": "arg", "flag": "--cap", "value": 50, "unit": "credits" }], "approved": null
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 50, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {
       "id": "14c", "title": "stage 3 pilot: quick run of k-pre-cr-critique (after you sign the baseline)", "checkout": "stage3-pilot", "script": "bench/cap/pilot/run-pilot.sh",
       "args": ["--kind", "sop", "--unit", "k-pre-cr-critique", "{caps}"], "planArgs": ["--kind", "sop", "--unit", "k-pre-cr-critique", "{caps}", "--dry-run"],
-      "caps": [{ "via": "arg", "flag": "--cap", "value": 180, "unit": "credits" }], "approved": null, "needs": ["14a"],
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 180, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)", "needs": ["14a"],
       "needsFile": [{ "path": "{CO}/bench/cap/unit-baselines/sop-k-pre-cr-critique/baseline.json", "why": "you read and sign the baseline (14b)" }]
     },
     {
       "id": "16", "title": "S3 read-cue test D-424 (9 runs)", "checkout": "s3-read-cue", "script": "bench/ops/workspace/run-ctx-test.sh",
-      "args": ["--test", "s3-read-cue", "{caps}"], "planArgs": ["--test", "s3-read-cue", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 80, "unit": "credits" }], "approved": null
+      "args": ["--test", "s3-read-cue", "{caps}"], "planArgs": ["--test", "s3-read-cue", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 80, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {
       "id": "17a", "title": "Fable batch 1: D-132 two glm-5 maps", "checkout": "fable-batch1", "script": "bench/ops/workspace/debt-paid/run.sh",
-      "args": ["D-132", "--go", "{caps}"], "planArgs": ["D-132", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": null
+      "args": ["D-132", "--go", "{caps}"], "planArgs": ["D-132", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {
       "id": "17b", "title": "Fable batch 1: D-167 twelve glm-5 maps", "checkout": "fable-batch1", "script": "bench/ops/workspace/debt-paid/run.sh",
-      "args": ["D-167", "--go", "{caps}"], "planArgs": ["D-167", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 180, "unit": "credits" }], "approved": null
+      "args": ["D-167", "--go", "{caps}"], "planArgs": ["D-167", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 180, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {
       "id": "17c", "title": "Fable batch 1: D-102B one privesc write", "checkout": "fable-batch1", "script": "bench/ops/workspace/debt-paid/run.sh",
-      "args": ["D-102B", "--go", "{caps}"], "planArgs": ["D-102B", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": null
+      "args": ["D-102B", "--go", "{caps}"], "planArgs": ["D-102B", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 30, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {
       "id": "17d", "title": "Fable batch 1: D-139 one deepseek recheck", "checkout": "fable-batch1", "script": "bench/ops/workspace/debt-paid/run.sh",
-      "args": ["D-139", "--go", "{caps}"], "planArgs": ["D-139", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 25, "unit": "credits" }], "approved": null
+      "args": ["D-139", "--go", "{caps}"], "planArgs": ["D-139", "--plan"], "caps": [{ "via": "arg", "flag": "--cap", "value": 25, "unit": "credits" }], "approved": "mate notes 12-09 ('APPROVED, now runnable: rows 1-7, 12-14, 16, 17'; owner approvals 12-07 and 12-08)"
     },
     {
       "id": "18", "title": "D-141 and D-407 judge passes (18a, 18b)", "caps": [{ "via": "fixed", "value": 0.6, "unit": "USD" }], "approved": null,

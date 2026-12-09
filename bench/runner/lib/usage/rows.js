@@ -3,7 +3,7 @@
 
 // The --help text of `rows` and `run-row` (the owner's run-sheet entry point). Raw template text: keep the \` escapes.
 module.exports = `  node bench/runner/bench.js rows [--json]
-       (the run-sheet rows of bench/ops/rows.json, one line each: id, state (ready, waiting, running, done, stopped, locked), caps, title and why; then the next row to run.
+       (the run-sheet rows of bench/ops/rows.json, one line each: id, state (ready, waiting, running, done, stopped, locked, superseded), caps, title and why; then the next row to run.
        Free. State is read from the row's lock file, its done file and the record run-row keeps in <workspace>/reports/rows/. Needs KONDUCTOR_WS, which the owner scripts/ launchers set)
   node bench/runner/bench.js run-row ID [--plan] [--again] [--parallel N]
        (starts one row: its script from the row's checkout, the row's fixed env and its approved caps. --plan runs the row's free plan check instead and then says whether a start would refuse.

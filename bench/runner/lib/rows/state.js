@@ -120,7 +120,8 @@ function rowStates(rows, ctx) {
   for (const r of rows) {
     const cur = out.get(r.id);
     if (cur.state === 'running' || cur.state === 'done') continue;
-    if (r.blocked) out.set(r.id, { state: 'locked', why: r.blocked });
+    if (r.superseded) out.set(r.id, { state: 'superseded', why: r.superseded });
+    else if (r.blocked) out.set(r.id, { state: 'locked', why: r.blocked });
     else if (!r.approved) out.set(r.id, { state: 'locked', why: 'cap not approved' });
     else {
       const wait = waitingFor(r, ctx, done);

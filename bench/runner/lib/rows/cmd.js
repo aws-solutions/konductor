@@ -25,7 +25,7 @@ function renderRows(rows, states) {
     const st = states.get(r.id);
     return `${pad(r.id, 5)} ${pad(st.state, 8)} ${pad(capText(r), 22)} ${r.title}${st.why ? ` (${st.why})` : ''}`;
   });
-  const next = rows.find((r) => states.get(r.id).state === 'ready');
+  const next = rows.find((r) => r.script && states.get(r.id).state === 'ready');
   const busy = rows.find((r) => r.paid !== false && states.get(r.id).state === 'running');
   if (!next) lines.push('next: nothing is ready');
   else lines.push(`next: bench run-row ${next.id}${busy && next.paid !== false ? ` (row ${busy.id} is running, so it waits)` : ''}`);
@@ -47,7 +47,8 @@ function refusals(row, { ws, rows, states }, opts) {
   const out = [];
   if (st.state === 'running') out.push(`row ${row.id} is already running (pid ${st.pid})`);
   if (st.state === 'done' && !opts.again) out.push(`row ${row.id} is already done; run it again with --again`);
-  if (st.state === 'locked' || st.state === 'waiting') out.push(st.why);
+  if (['locked', 'waiting', 'superseded'].includes(st.state)) out.push(st.why);
+  if (!row.script) out.push(`row ${row.id} has no start line`);
   const other = rows.find((r) => r.id !== row.id && r.paid !== false && states.get(r.id).state === 'running');
   if (other && row.paid !== false) out.push(`row ${other.id} is running (pid ${states.get(other.id).pid}): one paid row at a time`);
   if (row.script) {
@@ -102,7 +103,7 @@ function cmdRunRow(opts, deps = {}) {
     const row = c.rows.find((r) => r.id === String(opts._[0]));
     if (!row) return refuse([`no row ${opts._[0]}; \`bench rows\` lists them`]);
     if (opts.parallel !== undefined && !(row.overrides || {}).parallel) return refuse([`row ${row.id} has no --parallel override`]);
-    const cmds = row.blocked ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
+    const cmds = row.blocked || !row.script ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
     const why = refusals(row, c, opts);
     if (opts.plan) {
       if (!cmds.length) return refuse(why);
