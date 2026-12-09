@@ -1245,8 +1245,8 @@ draws the floor of the one that is opened.
   tiles for **Doing now**, **Time** and **Harness** over the output that
   harness streams. **Output** lists the outputs the stage declares. For a
   stage that passed, it then lists the paths the stage reported, under
-  **Left behind when it passed**: the server keeps the stage's own report
-  and does not look at the disk again. A passed stage with an empty list says
+  **Reported when it passed**: the server keeps the stage's own report and
+  does not check those paths on disk. A passed stage with an empty list says
   the run reported no paths for it, since a run kept before the server
   reported paths reads as empty too. A stage that has not passed, or a run
   whose server sends no `outputs`, keeps the note under its declared outputs

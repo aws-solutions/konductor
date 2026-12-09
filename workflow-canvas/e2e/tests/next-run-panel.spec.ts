@@ -121,7 +121,7 @@ test('lists the paths each passed stage reported under Output', async ({
   await tab(canvas, 'Output').click();
   await expect(
     tabPanel(canvas, 'Output').getByRole('list', {
-      name: 'Left behind when it passed',
+      name: 'Reported when it passed',
     }),
   ).toHaveText('README.md');
 

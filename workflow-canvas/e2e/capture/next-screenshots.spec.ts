@@ -563,7 +563,7 @@ async function outputOfPassedStage(canvas: WorkflowCanvasPage): Promise<void> {
   await canvas.stageCard('draft').click();
   await canvas.stageTab('Output').click();
   await expect(
-    canvas.page.getByRole('list', { name: 'Left behind when it passed' }),
+    canvas.page.getByRole('list', { name: 'Reported when it passed' }),
   ).toHaveText('README.md');
   // The pointer is on the tab it just pressed, which draws a hover state.
   await canvas.page.mouse.move(0, 0);

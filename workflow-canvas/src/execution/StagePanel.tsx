@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import Tabs from '@cloudscape-design/components/tabs';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import type { WorkflowView } from '../api/types';
 import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
@@ -43,9 +43,9 @@ const OUTPUT_NOT_REPORTED =
 // before the server reported paths, so this claims neither.
 const NO_PATHS_REPORTED = 'The run reported no paths for this stage.';
 
-// The paths are the stage's own report from when it passed. The server does
-// not look at the disk again, so a later change to a file is not shown.
-const PATHS_LABEL = 'Left behind when it passed';
+// The paths are the stage's own report from when it passed. Only declared
+// outputs are checked on disk, and the server does not look again later.
+const PATHS_LABEL = 'Reported when it passed';
 
 // A stage whose events carry no time is timed by what the page watched. A
 // stage it never saw start then has no time of its own.
@@ -154,10 +154,13 @@ function AgentTab({
 
 /** The paths a passed stage reported, in the order it reported them. */
 function ReportedPaths({ paths }: { paths: readonly string[] }) {
+  const label = useId();
   return (
     <div className="wf-stage-paths">
-      <p className="wf-stage-paths-label">{PATHS_LABEL}</p>
-      <ul aria-label={PATHS_LABEL}>
+      <p className="wf-stage-paths-label" id={label}>
+        {PATHS_LABEL}
+      </p>
+      <ul aria-labelledby={label}>
         {paths.map((path, at) => (
           <li key={at}>{path}</li>
         ))}

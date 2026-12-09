@@ -324,13 +324,13 @@ describe('StagePanel', () => {
       expect(within(shown).queryByRole('list')).toBeNull();
     });
 
-    it('lists each path a passed stage reported, as left behind when it passed', () => {
+    it('lists each path a passed stage reported, in the order it reported them', () => {
       const shown = outputTab(
         stageOf({ status: 'passed', outputs: ['PLAN.md', 'notes/extra.md'] }),
       );
 
       const list = within(shown).getByRole('list', {
-        name: 'Left behind when it passed',
+        name: 'Reported when it passed',
       });
       expect(
         within(list)
@@ -369,10 +369,22 @@ describe('StagePanel', () => {
         within(shown).getByText('This stage declares no output.'),
       ).toBeTruthy();
       expect(
-        within(shown).getByRole('list', { name: 'Left behind when it passed' })
+        within(shown).getByRole('list', { name: 'Reported when it passed' })
           .textContent,
       ).toBe('README.md');
     });
+  });
+
+  it('adds no note to a passed stage that declares no output on an older server', () => {
+    renderPanel({ stage: stageOf({ status: 'passed' }), runFinished: true });
+
+    fireEvent.click(tab('Output'));
+
+    expect(
+      within(panel('Output')).queryByText(
+        'The run does not report which of these the stage left behind.',
+      ),
+    ).toBeNull();
   });
 
   it('says so for a stage that declares no output', () => {
