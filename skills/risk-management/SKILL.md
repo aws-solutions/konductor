@@ -1,6 +1,6 @@
 ---
 name: risk-management
-description: Identifies, assesses, and tracks program risks with mitigation plans. Use when a plan, design or work breakdown must list its risks with likelihood, impact and mitigation, or when starting a risk assessment or updating a RAID log.
+description: Identifies, assesses, and tracks program risks with mitigation plans. Use when a plan, design, test plan or work breakdown must rank its risks by likelihood and impact with mitigations, or for a RAID log.
 version: 1.0.0
 tags: [skill, tpm, risk, mitigation, raid, assessment]
 ---
