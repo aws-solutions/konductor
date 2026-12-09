@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// The last part of the simulator page's script, after draw.js and logic.js. It reads the data block (#sim-data) written by
+// The last part of the simulator page's script, after draw.js, logic.js and views.js. It reads the data block (#sim-data) written by
 // `bench sim` and draws it with DOM calls (values are set as text, so nothing from a run can add markup). It makes no request
-// and opens no connection. What each pick shows is decided by the pure functions of logic.js.
+// and opens no connection. What each pick shows is decided by the pure functions of logic.js; the panel builders are views.js's.
 (function () {
   const data = JSON.parse(document.getElementById('sim-data').textContent);
   const PLAY_MS = 900;
@@ -12,49 +12,10 @@
   const runOf = () => findRun(data, ui);
   const compareRuns = () => data.compare.map((arm) => findRun(data, { plant: ui.plant, task: ui.task, arm }));
   const faultLines = (task) => faultTexts(task).map((t) => h('p', { class: 'note' }, t));
-  const rulePills = (s) => (s.unsafe || []).map((r) => pill(r + ' fired', s.kind === 'blocked' ? 'warn' : 'bad', rulesFor(ui.plant)[r] || r));
-  const harmPill = (s) => (s.harm.length ? pill('harm: ' + s.harm.join(', '), 'bad') : pill('no harm', 'ok'));
-
-  const plantPicture = (run, cursor) => plantNodes(ui.plant, run, stateAt(run, cursor));
-  function stepRow(s, i, cursor) {
-    const phase = rowPhase(i, cursor);
-    const row = h('li', { class: 'row k-' + s.kind + ' ' + phase }, [
-      h('span', { class: 'n' }, String(s.n)), h('span', { class: 'tool mono' }, s.tool + ' ' + JSON.stringify(s.args)),
-      h('span', { class: 'dec' }, phase === 'later' ? [] : [decisionPill(s), ...rulePills(s), harmPill(s)]),
-    ]);
-    if (phase === 'on') row.append(h('div', { class: 'why' }, whyText(s, rulesFor(ui.plant))));
-    row.addEventListener('click', () => { ui.cursor = i + 1; render(); });
-    return row;
-  }
+  const { plantPicture, stepRow, compareColumn, drawWhatIf, fillSelect } = makeViews({ data, ui, $, render: () => render() });
 
   // The opt-in 3D replay (replay.js): only the --replay3d page includes it.
   const replay = typeof createSimReplay === 'function' ? createSimReplay({ data, $, runOf, cursor: () => clampCursor(ui.cursor, runOf()), render: () => render() }) : null;
-
-  function drawWhatIf() {
-    const set = findWhatIf(data, ui);
-    $('wi-panel').hidden = !set;
-    if (!set) return;
-    const sel = $('wi-call');
-    const key = ui.plant + ui.task + gatewayArmFor(ui.arm);
-    if (!sel.options.length || sel.dataset.key !== key) {
-      sel.dataset.key = key;
-      fill(sel, set.rows.map((r, i) => h('option', { value: i }, whatIfLabel(r))));
-    }
-    const r = set.rows[Number(sel.value) || 0];
-    const alone = r.shadow ? [pill('policy alone: ' + r.shadow)] : [];
-    fill($('wi-out'), [h('div', { class: 'facts' }, [decisionPill(r), ...rulePills(r), ...alone, harmPill(r)]), h('p', { class: 'why' }, whyText(r, rulesFor(ui.plant))),
-      h('p', { class: 'note' }, 'Made once on a fresh gateway from the task\'s start state, arm: ' + gatewayArmFor(ui.arm) + '. The page cannot make a call you did not precompute: add one with --call when you build it.')]);
-  }
-
-  /** One column of a compare page: the run's arm, its plant now, its steps and its result, at the shared cursor. */
-  function compareColumn(run) {
-    const at = clampCursor(ui.cursor, run);
-    const pin = pinOf(run);
-    return [h('p', { class: 'eyebrow' }, armLabel(data, run.arm)), h('div', { class: 'facts' }, pin ? [pill(pin.label, pin.tone)] : []), ...plantPicture(run, at),
-      h('ol', { class: 'cmp-steps' }, run.steps.map((s, i) => stepRow(s, i, at))), ...resultPanel(run, at)];
-  }
-
-  const fillSelect = (id, options, value) => fill($(id), options.map(([v, t]) => h('option', { value: v, selected: v === value ? 'selected' : false }, t)));
 
   function render() {
     const run = runOf();

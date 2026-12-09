@@ -93,6 +93,12 @@
   }
 
   window.Replay3dView = { loadEngine: loadEngine, create: create };
+})();
+
+// The trace page's wiring: the lanes' "Load the 3D replay" buttons, using the view above.
+(function () {
+  var loadEngine = window.Replay3dView.loadEngine;
+  var create = window.Replay3dView.create;
 
   /** One trace-page lane: its elements by id, its data block, and a moment button per key moment. */
   function startLane(lane, mj) {
