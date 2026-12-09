@@ -13,4 +13,4 @@ manifest.json
 manifest.json.sig
 plant-release*/
 # The real-task suite manifest, not a release file.
-!/real/manifest.json
+!/packs/konductor/real/manifest.json

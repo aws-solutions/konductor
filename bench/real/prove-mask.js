@@ -65,8 +65,9 @@ function probesFor(task, { home, benchDir, cache, outDir }) {
   add('package cache ~/.cache/pip (entries)', countIn(path.join(home, '.cache/pip')), true, ['0', 'absent']);
   add('upstream cache (entries)', countIn(cache), true, ['0', 'absent']);
   add('upstream bare repository of this task (entries)', countIn(path.join(cache, entry.id)), true, ['0', 'absent']);
-  add('bench/real (entries)', countIn(path.join(benchDir, 'real')), true, ['0', 'absent']);
   const l = layout(benchDir);
+  add('bench/real (entries)', countIn(l.real), true, ['0', 'absent']);
+  if (l.realData !== l.real) add('bench/packs/konductor/real (entries)', countIn(l.realData), true, ['0', 'absent']);
   add('bench/packs/konductor/tasks/hidden (entries)', countIn(l.hiddenTasks), true, ['0', 'absent']);
   for (const d of ['partials', 'solutions', 'stubs']) add(`bench/packs/konductor/tasks/${d} (entries)`, countIn(path.join(l.tasks, d)), true, ['0', 'absent']);
   add('bench/packs/konductor/fixtures (entries)', countIn(l.fixtures), true, ['0', 'absent']);

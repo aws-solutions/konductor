@@ -227,8 +227,8 @@ Cost: not measured. Observed credits for one pass (table in `README.md`) are 3.3
 ## Real tasks
 
 Class `real`, tiers `["real"]` (the `full` suite does not include them), `timeoutSec` 900 to 1500, suite `suites/real.json`.
-No fixture: `real` names an entry in `real/manifest.json` (pinned base and merge commits of a public repository, the test
-command, FAIL_TO_PASS in full, PASS_TO_PASS as a count, a hash and `real/p2p/<id>.txt.gz`).
+No fixture: `real` names an entry in the pack's `real/manifest.json` (`bench/packs/konductor/real/`: pinned base and merge commits of a public repository, the test
+command, FAIL_TO_PASS in full, PASS_TO_PASS as a count, a hash and `real/p2p/<id>.txt.gz`). `bench/real/` holds only the tools.
 - Setup: `node bench/real/fetch.js` fetches the pinned commits (read-only https, the only networked step) into
   `$XDG_STATE_HOME/konductor-bench/realrepos`, else `~/.local/state/konductor-bench/realrepos` (`$BENCH_REAL_CACHE` or
   `--real-cache` override it; the old shared default `/tmp/konductor-bench/realrepos` is no longer read), outside the repo. A run writes the base tree (no `.git`) from the cache into its cwd, checks the hash against the

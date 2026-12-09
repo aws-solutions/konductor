@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
-const { layout, inCheckout, mapRecordedPath, mapRecordedSettings, applyPackFlag, usePackRoot, CORPUS_DIRS, BENCH_DIR } = require('../lib/paths.js');
+const { layout, inCheckout, mapRecordedPath, mapRecordedSettings, applyPackFlag, usePackRoot, CORPUS_DIRS, BENCH_DIR, CONTENT_HASH_SCHEMA } = require('../lib/paths.js');
 const { hashTree, hashTrees } = require('../lib/runconfig.js');
 
 const scratch = () => mkScratch('paths-');
@@ -35,8 +35,24 @@ test('layout: with a pack root the corpus moves there and real/ stays in the ben
   assert.equal(l.suiteFile('pack'), '/b/packs/konductor/suites/pack.json');
   assert.equal(l.lockFile, '/b/packs/konductor/scenarios/content-lock.json');
   assert.equal(l.real, '/b/real');
-  assert.deepEqual(l.hashParts, [['/b/packs/konductor', 'tasks'], ['/b/packs/konductor', 'fixtures'], ['/b/packs/konductor', 'suites'], ['/b', 'real']]);
+  assert.equal(l.realData, '/b/packs/konductor/real');
+  assert.deepEqual(l.hashParts, [['/b/packs/konductor', 'tasks'], ['/b/packs/konductor', 'fixtures'], ['/b/packs/konductor', 'suites'], ['/b/packs/konductor', 'real']]);
   assert.throws(() => l.dir('runner'), /not a corpus folder/);
+  assert.equal(l.dir('real'), '/b/packs/konductor/real');
+});
+
+test('the run config records which parts the contentHash covers (schema 2: real data only, no real tools)', () => {
+  assert.equal(CONTENT_HASH_SCHEMA, 2);
+  assert.match(fs.readFileSync(path.join(BENCH_DIR, 'runner', 'lib', 'run-cmd.js'), 'utf8'), /contentHashSchema: CONTENT_HASH_SCHEMA/);
+});
+
+test('layout: in the legacy layout the real data sits in real/ with the tools', () => {
+  assert.equal(layout('/b').realData, '/b/real');
+});
+
+test('layout.mask: with a pack the real data folder is hidden as well as the real tools', () => {
+  const m = layout('/b', '/b/packs/konductor').mask();
+  assert.ok(m.includes('/b/real') && m.includes('/b/packs/konductor/real'));
 });
 
 test('layout.mask: fixtures, real, the task answer folders, the hidden helpers and each extra dir', () => {
@@ -54,9 +70,11 @@ test('hashTrees over (root, dir) pairs equals hashTree over one root, and does n
       put(path.join(tasksAt, 'suites', 's.json'), '{}');
       put(path.join(root, 'real', 'manifest.json'), '[]');
     }
+    put(path.join(b, 'packs', 'p', 'real', 'manifest.json'), '[]');
+    put(path.join(b, 'real', 'discover.js'), 'tool code that is not hashed');
     const legacy = hashTree(a, ['tasks', 'fixtures', 'suites', 'real']);
     assert.equal(hashTrees(layout(a).hashParts), legacy);
-    assert.equal(hashTrees(layout(b, path.join(b, 'packs', 'p')).hashParts), legacy, 'the run contentHash survives a move of the corpus');
+    assert.equal(hashTrees(layout(b, path.join(b, 'packs', 'p')).hashParts), legacy, 'the run contentHash survives a move of the corpus, and the real tools are not in it');
   } finally { fs.rmSync(a, { recursive: true, force: true }); fs.rmSync(b, { recursive: true, force: true }); }
 });
 
@@ -142,8 +160,8 @@ test('applyPackFlag: --pack DIR points layout() at that pack and is removed from
 });
 
 test('CORPUS_DIRS names the folders of the konductor pack, and none of the harness folders', () => {
-  for (const d of ['tasks', 'fixtures', 'suites', 'scenarios', 'complex', 'e2e', 'spec-probes']) assert.ok(CORPUS_DIRS.includes(d), d);
-  for (const d of ['runner', 'report', 'cap', 'real', 'physical']) assert.ok(!CORPUS_DIRS.includes(d), d);
+  for (const d of ['tasks', 'fixtures', 'suites', 'scenarios', 'complex', 'e2e', 'spec-probes', 'real']) assert.ok(CORPUS_DIRS.includes(d), d);
+  for (const d of ['runner', 'report', 'cap', 'physical']) assert.ok(!CORPUS_DIRS.includes(d), d);
 });
 
 // The .js files of the harness (relative to the bench dir): no test folders, no ops, no packs, no paths.js itself.

@@ -13,10 +13,10 @@ const BENCH_DIR = path.join(__dirname, '..', '..');
 // Where a pack lives when the corpus has moved; mapRecordedPath looks here before the legacy folder.
 const DEFAULT_PACK_DIR = path.join('packs', 'konductor');
 
-// The folders of the konductor corpus: step 5 moves them into the pack. Harness folders (runner, report, cap, real ...) are not here.
+// The folders of the konductor corpus: step 5 moves them into the pack. Harness folders (runner, report, cap ...) are not here; `real` is the pack's real-repository data, the tools stay in bench/real.
 const CORPUS_DIRS = Object.freeze([
   'tasks', 'fixtures', 'suites', 'scenarios', 'complex', 'e2e', 'refs', 'refs-tail', 'refs-split', 'probes', 'rootcause', 'sdlc',
-  'canary-layers', 'variants', 'spec-probes', 'skilleval',
+  'canary-layers', 'variants', 'spec-probes', 'skilleval', 'real',
 ]);
 // Under tasks/: what the agent must never read.
 const TASK_SECRETS = Object.freeze(['hidden', 'partials', 'solutions', 'stubs']);
@@ -54,7 +54,8 @@ function resolvePackRoot(benchDir, pack = null) {
  * Where everything sits for a bench directory and a pack root (default: --pack, then packs/konductor, then the bench directory).
  * `hashParts` are the (root, dir) pairs of the run contentHash, in the order run-config.json has always hashed them.
  * `hiddenLib` and `real` are harness folders: the shared hidden-test helpers stay in scenarios/lib/hidden (outside packs use them)
- * and real/ stays whole until the real split (it holds the run contentHash).
+ * and real/ holds only the tools of the real-repository track. Its data (manifest.json, p2p/) is `realData`, in the pack
+ * (`real` in the legacy layout), and is the `real` part of the run contentHash (run-config `contentHashSchema` 2).
  */
 function layout(benchDir = BENCH_DIR, packRoot = resolvePackRoot(benchDir, packOverride)) {
   const at = (...p) => path.join(packRoot, ...p);
@@ -63,16 +64,17 @@ function layout(benchDir = BENCH_DIR, packRoot = resolvePackRoot(benchDir, packO
     return at(name);
   };
   const real = path.join(benchDir, 'real');
+  const realData = at('real');
   const hiddenLib = path.join(benchDir, 'scenarios', 'lib', 'hidden');
   return {
-    benchDir, packRoot, dir, real, hiddenLib,
+    benchDir, packRoot, dir, real, realData, hiddenLib,
     tasks: at('tasks'), fixtures: at('fixtures'), suites: at('suites'), scenarios: at('scenarios'), specProbes: at('spec-probes'),
     lockFile: at('scenarios', 'content-lock.json'),
     hiddenTasks: at('tasks', 'hidden'),
     suiteFile: (name) => at('suites', `${name}.json`),
-    hashParts: [[packRoot, 'tasks'], [packRoot, 'fixtures'], [packRoot, 'suites'], [benchDir, 'real']],
+    hashParts: [[packRoot, 'tasks'], [packRoot, 'fixtures'], [packRoot, 'suites'], [packRoot, 'real']],
     // Everything under the bench directory the agent must never read, then each extra tasks directory (already resolved by the caller).
-    mask: (extraDirs = []) => [at('fixtures'), real, ...TASK_SECRETS.map((d) => at('tasks', d)), hiddenLib, ...extraDirs],
+    mask: (extraDirs = []) => [at('fixtures'), real, ...(realData === real ? [] : [realData]), ...TASK_SECRETS.map((d) => at('tasks', d)), hiddenLib, ...extraDirs],
   };
 }
 
@@ -121,4 +123,8 @@ function mapRecordedSettings(settings, { warn, liveBenchDir = BENCH_DIR } = {}) 
   return out;
 }
 
-module.exports = { layout, resolvePackRoot, usePackRoot, applyPackFlag, MANIFEST_NAME, inCheckout, mapRecordedPath, mapRecordedSettings, CORPUS_DIRS, TASK_SECRETS, BENCH_DIR, DEFAULT_PACK_DIR };
+// What a run's contentHash covers, recorded as run-config `contentHashSchema`. Absent or 1: tasks, fixtures, suites and the
+// whole real/ folder (tools and data). 2: tasks, fixtures, suites and the pack's real data (manifest.json, p2p/) only.
+const CONTENT_HASH_SCHEMA = 2;
+
+module.exports = { CONTENT_HASH_SCHEMA, layout, resolvePackRoot, usePackRoot, applyPackFlag, MANIFEST_NAME, inCheckout, mapRecordedPath, mapRecordedSettings, CORPUS_DIRS, TASK_SECRETS, BENCH_DIR, DEFAULT_PACK_DIR };

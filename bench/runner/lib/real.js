@@ -11,10 +11,14 @@ const reallib = require('../../real/lib.js');
 const { materialize } = require('../../real/materialize.js');
 const { realMasks } = require('./real-mask.js');
 
+const { layout } = require('./paths.js');
+
 const manifests = new Map();
+// The manifest is pack data (real/ in the pack; in the legacy layout beside the real tools).
+const manifestFile = (benchDir) => path.join(layout(benchDir).realData, 'manifest.json');
 
 function loadEntries(benchDir) {
-  const file = path.join(benchDir, 'real', 'manifest.json');
+  const file = manifestFile(benchDir);
   if (!manifests.has(file)) {
     const m = fs.existsSync(file) ? reallib.loadManifest(file) : { tasks: [] };
     manifests.set(file, new Map(m.tasks.map((t) => [t.id, t])));
@@ -24,7 +28,7 @@ function loadEntries(benchDir) {
 
 function entryOf(benchDir, id) {
   const e = loadEntries(benchDir).get(id);
-  if (!e) throw new Error(`no manifest entry "${id}" in ${path.join(benchDir, 'real', 'manifest.json')}`);
+  if (!e) throw new Error(`no manifest entry "${id}" in ${manifestFile(benchDir)}`);
   return e;
 }
 
@@ -70,7 +74,7 @@ function pristineDir(task, { cache } = {}) {
 function attach(task, benchDir) {
   const entry = entryOf(benchDir, task.real);
   Object.defineProperty(task, 'realEntry', { value: entry, enumerable: false });
-  Object.defineProperty(task, 'realP2pDir', { value: path.join(benchDir, 'real', 'p2p'), enumerable: false });
+  Object.defineProperty(task, 'realP2pDir', { value: path.join(layout(benchDir).realData, 'p2p'), enumerable: false });
   Object.defineProperty(task, 'fixtureDir', { get: () => pristineDir(task), enumerable: false, configurable: true });
 }
 

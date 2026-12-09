@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "name": "konductor",
-  "version": "1.2.4",
-  "packSha256": "8d7f1da563b7f2dcf0a5481cb1a0bb6210ed5e0436bda30cab556f1e42fe21cc",
+  "version": "1.2.5",
+  "packSha256": "8c6f40ebbf1b4600157296fbb54f30aa1cc7289ab4e6acd8f631f43c3544e5fc",
   "include": [
     "tasks",
     "fixtures",
@@ -19,7 +19,8 @@
     "canary-layers",
     "variants",
     "spec-probes",
-    "skilleval"
+    "skilleval",
+    "real"
   ],
   "contentLock": "scenarios/content-lock.json",
   "taskVersions": {

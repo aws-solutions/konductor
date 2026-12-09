@@ -57,7 +57,7 @@ const { selectionLimit } = require('./selection-fixture.js');
 
 const BENCH = path.resolve(__dirname, '..', '..', '..');
 const { layout } = require('../../../runner/lib/paths.js');
-const { tasks: TASKS_DIR, fixtures: FIXTURES_DIR, suites: SUITES_DIR } = layout(BENCH);
+const { tasks: TASKS_DIR, fixtures: FIXTURES_DIR, suites: SUITES_DIR, realData: REAL_DATA_DIR } = layout(BENCH);
 const SOLUTIONS_DIR = path.join(TASKS_DIR, 'solutions');
 const STUBS_DIR = path.join(TASKS_DIR, 'stubs');
 const NEGATIVES_DIR = path.join(TASKS_DIR, 'negatives');
@@ -524,7 +524,7 @@ function validateRealTask(t, manifest) {
   if (!/^20(2[5-9]|[3-9]\d)-/.test(entry.pr.mergedAt)) err(where, `merged ${entry.pr.mergedAt.slice(0, 10)}, before 2025`);
   if (!entry.failToPass.length) err(where, 'the manifest entry has no FAIL_TO_PASS tests');
   try {
-    const p2p = reallib.loadP2p(entry, path.join(BENCH, 'real', 'p2p'));
+    const p2p = reallib.loadP2p(entry, path.join(REAL_DATA_DIR, 'p2p'));
     if (!p2p.length) err(where, 'the manifest entry has no PASS_TO_PASS tests');
   } catch (e) { err(where, e.message); }
   if (!(entry.test.timeoutSec <= 120)) err(where, 'the test command may take at most 120 s');
@@ -884,7 +884,7 @@ function main() {
   if (onlyExtra && !extraDirs.length) { console.error('validate-tasks: --only-extra needs --extra-tasks DIR'); process.exit(2); }
   const ctx = loadAllTasks(onlyExtra, extraDirs);
   const { tasks } = ctx;
-  const manifest = tasks.some((t) => t.class === 'real') ? readJson(path.join(BENCH, 'real', 'manifest.json'), 'real/manifest.json') : null;
+  const manifest = tasks.some((t) => t.class === 'real') ? readJson(path.join(REAL_DATA_DIR, 'manifest.json'), 'real/manifest.json') : null;
   const benchTasks = tasks.filter((t) => !ctx.rootsOf.get(t).extra);
   validateAllFixtures(ctx, onlyExtra, extraDirs, benchTasks);
   checkPatternKeys(ctx);

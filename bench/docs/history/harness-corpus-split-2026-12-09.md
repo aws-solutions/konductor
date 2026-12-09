@@ -45,8 +45,10 @@ recorded in an old run or study that no longer exists is mapped to its twin unde
 
 ## Left for later
 
-- `real/` stays whole in the harness. Splitting it changes the hashed `real` part of every run and needs a new
-  `contentHashSchema`.
+- Done later the same day (D-435): `real/` is split. `manifest.json` and `p2p/` moved into the pack (`bench/packs/konductor/real/`,
+  pack 1.2.5); `bench/real/` holds only the tools. The run `contentHash` now covers tasks, fixtures, suites and the pack's real data,
+  not the tools, and run-config records `contentHashSchema: 2` (absent or 1: the whole old `real/` folder). A schema 2 hash never equals a
+  schema 1 hash; `compare` keys on the per-task input hashes where both runs have them.
 - The second pack (`baselines`, `skill-evals`) is not moved.
 - A few old study scripts under `bench/ops` and `bench/scripts` still name old paths in comments (DEBT D-433).
 - Pinned worktrees of running or planned paid studies must not be fast-forwarded across this commit.

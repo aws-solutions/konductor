@@ -15,8 +15,10 @@ const { spawnSync } = require('node:child_process');
 const REAL_DIR = __dirname;
 const BENCH_DIR = path.resolve(REAL_DIR, '..');
 const REPO_ROOT = path.resolve(BENCH_DIR, '..');
-const MANIFEST_FILE = path.join(REAL_DIR, 'manifest.json');
-const P2P_DIR = path.join(REAL_DIR, 'p2p');
+// The manifest and the p2p lists are pack data; real/ holds only the tools.
+const REAL_DATA_DIR = require('../runner/lib/paths.js').layout(BENCH_DIR).realData;
+const MANIFEST_FILE = path.join(REAL_DATA_DIR, 'manifest.json');
+const P2P_DIR = path.join(REAL_DATA_DIR, 'p2p');
 // The per-user state directory the bench scripts use (scripts/state-dir.sh), so the cache survives a /tmp cleanup and
 // a run, its judge and its recheck all find it without BENCH_REAL_CACHE. The old shared /tmp default is no longer
 // read (DEBT #21-legacy): a host that only has it fetches again with real/fetch.js.
