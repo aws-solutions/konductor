@@ -220,6 +220,16 @@ export function buildRoutes(
       },
     },
     {
+      pattern: /^\/api\/runs\/([^/]+)\/workflow$/,
+      operations: {
+        GET: {
+          id: 'getRunWorkflow',
+          secured: true,
+          handle: ({ params }) => ok(api.getRunWorkflow(params[0] ?? '')),
+        },
+      },
+    },
+    {
       pattern: /^\/api\/runs\/([^/]+)\/events$/,
       operations: {
         GET: {

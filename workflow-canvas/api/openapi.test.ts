@@ -74,6 +74,7 @@ const STABLE_OPERATION_IDS = [
   'getRun',
   'listAgents',
   'getRunEvents',
+  'getRunWorkflow',
   'listRuns',
   'listLibrary',
   'getLibraryWorkflow',
@@ -96,6 +97,7 @@ const OPERATIONS = [
   'GET /api/runs listRuns',
   'GET /api/runs/{id} getRun',
   'GET /api/runs/{id}/events getRunEvents',
+  'GET /api/runs/{id}/workflow getRunWorkflow',
 ];
 
 // Each error status and the codes that may come with it.
@@ -103,7 +105,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
   '400': ['bad_request', 'bad_name', 'bad_hash'],
   '401': ['unauthorized', 'invalid_code'],
   '403': ['forbidden_host', 'forbidden_origin', 'read_only_workflow'],
-  '404': ['not_found'],
+  '404': ['not_found', 'workflow_not_kept'],
   '405': ['method_not_allowed'],
   '409': [
     'conflict',
@@ -1330,6 +1332,53 @@ describe('workflow canvas API contract', () => {
       }
     });
 
+    it('says that version 1.17.12 only adds getRunWorkflow and the workflow_not_kept code', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.12 only adds the operation `getRunWorkflow` and the error code `workflow_not_kept`: a run now keeps the exact text it started from/,
+      );
+    });
+
+    it('describes getRunWorkflow as text and changed, and a run with no copy as 404 workflow_not_kept', () => {
+      const schema = jsonBodyOf(spec, 'GET /api/runs/{id}/workflow', '200')
+        .schema as unknown as {
+        required: string[];
+        properties: Record<string, { type: string }>;
+      };
+      expect([...schema.required].sort()).toEqual(['changed', 'text']);
+      expect(schema.properties.text?.type).toBe('string');
+      expect(schema.properties.changed?.type).toBe('boolean');
+      const missing = jsonBodyOf(spec, 'GET /api/runs/{id}/workflow', '404');
+      expect(namedExample(missing, 'workflow_not_kept').code).toBe(
+        'workflow_not_kept',
+      );
+      expect(namedExample(missing, 'not_found').code).toBe('not_found');
+    });
+
+    it('says that changed compares with the workflow in the place the run started from', () => {
+      const flat = (text: string) => text.replace(/\s+/g, ' ');
+      const schema = jsonBodyOf(spec, 'GET /api/runs/{id}/workflow', '200')
+        .schema as unknown as {
+        properties: Record<string, { description: string }>;
+      };
+      const operation = (
+        spec.paths['/api/runs/{id}/workflow'] as unknown as {
+          get: { description: string };
+        }
+      ).get;
+      for (const text of [
+        flat(schema.properties.changed?.description ?? ''),
+        flat(operation.description),
+        flat(spec.info.description),
+      ]) {
+        expect(text).toMatch(/place the run started from/);
+        expect(text).not.toMatch(/saved file of that name/);
+        expect(text).not.toMatch(/folder the session serves/);
+      }
+      expect(flat(spec.info.description)).toMatch(
+        /A run that started from a place this server does not know reads `true`/,
+      );
+    });
+
     it('says in the operation text and the 400 response of the events that a run that ended answers an after past its end', () => {
       const operation = (
         spec.paths['/api/runs/{id}/events'] as unknown as {
@@ -1625,7 +1674,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.11');
+      expect(info.version).toBe('1.17.12');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

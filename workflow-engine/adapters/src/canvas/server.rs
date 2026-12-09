@@ -192,6 +192,7 @@ pub(super) const OPERATIONS: &[&str] = &[
     "createWorkflow",
     "startRun",
     "getRun",
+    "getRunWorkflow",
     "getRunEvents",
     "listAgents",
     "listRuns",
@@ -211,6 +212,7 @@ enum Route {
     Runs,
     RunStatus(String),
     RunEvents(String),
+    RunWorkflow(String),
     Library,
     /// The raw path segment of `library/<name>`, which carries its `/` as `%2F`.
     LibraryEntry(String),
@@ -238,6 +240,9 @@ fn route_of(path: &str) -> Option<Route> {
                 return Some(Route::RunStatus(id.to_string()));
             }
             if let Some(rest) = p.strip_prefix("/api/runs/") {
+                if let Some(id) = rest.strip_suffix("/workflow").and_then(segment) {
+                    return Some(Route::RunWorkflow(id.to_string()));
+                }
                 return rest
                     .strip_suffix("/events")
                     .and_then(segment)
@@ -268,6 +273,7 @@ fn allowed_methods(route: &Route) -> &'static [&'static str] {
         | Route::Runs
         | Route::RunStatus(_)
         | Route::RunEvents(_)
+        | Route::RunWorkflow(_)
         | Route::Library
         | Route::LibraryEntry(_)
         | Route::Page => &["GET"],
@@ -439,6 +445,7 @@ fn answer(
         Route::Run => api::start_run(shared, &body),
         Route::Runs => api::list_runs(shared, &values_in(query, "limit")),
         Route::RunStatus(id) => api::get_run(shared, id),
+        Route::RunWorkflow(id) => api::get_run_workflow(shared, id),
         Route::RunEvents(id) => super::events::get_run_events(shared, stream, id, query),
         Route::Library => library::list_library(shared),
         Route::LibraryEntry(name) => library::get_library_workflow(shared, name),
@@ -721,6 +728,7 @@ mod tests {
                 .unwrap(),
             )),
             project_root: dir.join("project"),
+            home: None,
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),
             page_dir: dir.join("page"),
@@ -948,6 +956,12 @@ mod tests {
         assert!(matches!(route_of("/api/agents"), Some(Route::Agents)));
         assert!(route_of("/api/runs/").is_none());
         assert!(route_of("/api/runs/a/b").is_none());
+        assert!(matches!(
+            route_of("/api/runs/20261024-0412-a7b3c/workflow"),
+            Some(Route::RunWorkflow(id)) if id == "20261024-0412-a7b3c"
+        ));
+        assert!(route_of("/api/runs//workflow").is_none());
+        assert!(route_of("/api/runs/a/b/workflow").is_none());
         assert!(matches!(route_of("/api/library"), Some(Route::Library)));
         assert!(matches!(
             route_of("/api/library/library%2Fx"),

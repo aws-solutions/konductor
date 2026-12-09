@@ -193,6 +193,17 @@ export interface Run {
   checks: Record<string, CheckState>;
 }
 
+/** The answer of `getRunWorkflow`: what a run started from, and whether the file moved on. */
+export interface RunWorkflow {
+  /** The exact text the run started from. */
+  text: string;
+  /**
+   * The workflow in the place the run started from no longer has the bytes the
+   * run started from, or is gone, or the place is not one the server knows.
+   */
+  changed: boolean;
+}
+
 interface EventBase {
   seq: number;
   run_id: string;

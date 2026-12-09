@@ -314,6 +314,18 @@ pub trait RunStore {
     fn read_state(&self, run_id: &str) -> Result<Option<String>, PortError>;
     /// The ids of every run folder.
     fn list(&self) -> Result<Vec<String>, PortError>;
+    /// Keeps the exact text of the workflow that a run started from, next to its state. The runner calls it before the
+    /// first state is written, so a run with a state has its copy. A store that keeps no copy leaves the default.
+    fn write_workflow(&mut self, run_id: &str, text: &str) -> Result<(), PortError> {
+        let _ = (run_id, text);
+        Ok(())
+    }
+    /// The copy that [`RunStore::write_workflow`] kept, or `None` when the run has none, as a run from before copies
+    /// were kept does not.
+    fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
+        let _ = run_id;
+        Ok(None)
+    }
 }
 
 /// The process that owns a run: its PID and its start time, so that a person can tell it from a later process that the

@@ -352,6 +352,7 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
         // Where the run state is read. With no project root no run starts, so the working folder only has to be a
         // place where there is nothing to read.
         project_root: run_root.unwrap_or_else(|_| cwd.to_path_buf()),
+        home: home.map(Path::to_path_buf),
         harness: choice.name().to_string(),
         konductor_version: env!("CARGO_PKG_VERSION").to_string(),
         page_dir,
@@ -611,9 +612,7 @@ impl RunEntry for ViewEntry {
         // The server prepared the inputs before it asked for trust, so a bad param is answered before anything else.
         let mut prepared = request.prepared.clone();
         prepared.scope = Some(super::scope_name(request.found.scope).to_string());
-        prepared.workflow_hash = Some(workflow_core::trust::sha256_hex(
-            request.found.text.as_bytes(),
-        ));
+        prepared.keep_workflow(&request.found.text);
         let mut store = FileRunStore::open(root)
             .map_err(|error| StartRefusal::Storage(error.0))?
             .with_sink(request.events.clone());

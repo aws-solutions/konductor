@@ -116,9 +116,25 @@ struct MemoryStore {
     writes: Vec<String>,
     next: usize,
     unwritable: Vec<String>,
+    /// The copy of the workflow of each run, and whether the run had a state when the copy was written.
+    copies: BTreeMap<String, (String, bool)>,
+    /// Set to make every write of a copy fail.
+    copy_fails: bool,
 }
 
 impl RunStore for MemoryStore {
+    fn write_workflow(&mut self, run_id: &str, text: &str) -> Result<(), PortError> {
+        if self.copy_fails {
+            return Err(PortError(format!("{run_id} cannot keep a copy")));
+        }
+        let had_state = matches!(self.states.get(run_id), Some(Some(_)));
+        self.copies
+            .insert(run_id.to_string(), (text.to_string(), had_state));
+        Ok(())
+    }
+    fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
+        Ok(self.copies.get(run_id).map(|(text, _)| text.clone()))
+    }
     fn reserve(&mut self, prefix: &str) -> Result<String, PortError> {
         self.next += 1;
         let id = format!("{prefix}-run{:02}", self.next);
@@ -1143,6 +1159,73 @@ fn a_run_that_did_not_start_ends_no_abandoned_run() {
     .unwrap_err();
     assert!(matches!(error, StartError::AlreadyRunning(_)));
     assert_eq!(store.run(&old).status, RunStatus::Running);
+}
+
+/// Starts a run of `prepared` into `store` and gives the result.
+fn start_into(
+    prepared: &Prepared,
+    store: &mut MemoryStore,
+) -> Result<workflow_core::runner::Started, StartError> {
+    let clock = FakeClock(Cell::new(T0));
+    let mut lock = MemoryLock::default();
+    start(
+        prepared,
+        "fake",
+        me(),
+        store,
+        &mut lock,
+        &clock,
+        &mut NoGroups,
+    )
+}
+
+#[test]
+fn a_start_keeps_the_text_it_was_given_before_the_first_state() {
+    let mut prepared = prepared(&["a"]);
+    prepared.keep_workflow("name: kept\n");
+    let mut store = MemoryStore::default();
+    let started = start_into(&prepared, &mut store).expect("start");
+    let (text, had_state) = store.copies[&started.run.run_id].clone();
+    assert_eq!(text, "name: kept\n");
+    assert!(!had_state, "the copy is written before the first state");
+    assert!(store.read_state(&started.run.run_id).unwrap().is_some());
+}
+
+#[test]
+fn keeping_a_workflow_sets_its_hash_and_its_text_together() {
+    let mut prepared = prepared(&["a"]);
+    prepared.keep_workflow("name: kept\r\n");
+    assert_eq!(prepared.workflow_text(), Some("name: kept\r\n"));
+    assert_eq!(
+        prepared.workflow_hash(),
+        Some(workflow_core::trust::sha256_hex(b"name: kept\r\n").as_str())
+    );
+}
+
+#[test]
+fn a_start_with_no_text_keeps_no_copy() {
+    let prepared = prepared(&["a"]);
+    assert_eq!(prepared.workflow_text(), None);
+    assert_eq!(prepared.workflow_hash(), None);
+    let mut store = MemoryStore::default();
+    start_into(&prepared, &mut store).expect("start");
+    assert!(store.copies.is_empty());
+}
+
+#[test]
+fn a_start_whose_copy_cannot_be_written_writes_no_state_and_leaves_no_run() {
+    let mut prepared = prepared(&["a"]);
+    prepared.keep_workflow("name: kept\n");
+    let mut store = MemoryStore {
+        copy_fails: true,
+        ..MemoryStore::default()
+    };
+    let Err(error) = start_into(&prepared, &mut store) else {
+        panic!("the start worked");
+    };
+    assert!(matches!(error, StartError::Port(_)));
+    assert!(store.writes.is_empty(), "no state was written");
+    assert!(store.states.is_empty(), "the reserved run was discarded");
 }
 
 #[test]

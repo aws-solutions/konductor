@@ -56,6 +56,13 @@ interface StartedRun {
   order: string[];
   plan: RunPlan;
   goal: string;
+  /** The text the run started from. A run of another program keeps none. */
+  text?: string;
+  /**
+   * Where the workflow was found: `project`, `user` or `shipped`. A word that
+   * is none of them stands for a place of a later build.
+   */
+  scope: string;
   script: TimedEvent[];
 }
 
@@ -112,6 +119,8 @@ export class RunSimulator {
     stageNames: readonly string[],
     goal: string,
     plan: RunPlan = {},
+    text?: string,
+    scope = 'project',
   ): string {
     const startedAt = this.clock.now();
     const runId = this.newRunId(startedAt);
@@ -124,6 +133,8 @@ export class RunSimulator {
       order,
       plan: normal,
       goal,
+      ...(text === undefined ? {} : { text }),
+      scope,
       script: scriptOf({
         runId,
         startedAt,
@@ -156,6 +167,16 @@ export class RunSimulator {
           ...cappedGoal(run.goal),
         };
       });
+  }
+
+  /** The text a run started from, when it kept one. */
+  workflowText(runId: string): string | undefined {
+    return this.runs.get(runId)?.text;
+  }
+
+  /** Where the workflow of a run was found. */
+  scopeOf(runId: string): string | undefined {
+    return this.runs.get(runId)?.scope;
   }
 
   get(runId: string): Run | undefined {

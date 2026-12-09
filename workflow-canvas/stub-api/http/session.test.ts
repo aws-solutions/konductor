@@ -36,6 +36,7 @@ describe('POST /api/session', () => {
         'startRun',
         'getRun',
         'listRuns',
+        'getRunWorkflow',
         'getRunEvents',
         'listAgents',
       ],

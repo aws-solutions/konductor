@@ -632,6 +632,21 @@ fn a_canvas_run_with_a_failing_check_logs_the_check_and_tells_the_page_only_the_
         Some(64),
         "{state}"
     );
+    // It also keeps the exact bytes it hashed, which `GET /api/runs/{id}/workflow` gives back.
+    assert_eq!(
+        std::fs::read_to_string(
+            project
+                .root
+                .join(format!(".konductor/runs/{run_id}/workflow.yml"))
+        )
+        .unwrap(),
+        workflow
+    );
+    let (status, _, kept) = view.call("GET", &format!("/api/runs/{run_id}/workflow"), None);
+    assert_eq!(status, 200, "{kept}");
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(kept["text"], workflow.as_str());
+    assert_eq!(kept["changed"], false);
     assert_eq!(view.stop("HUP").code(), Some(0));
     let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
     assert!(

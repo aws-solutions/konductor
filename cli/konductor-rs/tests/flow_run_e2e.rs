@@ -270,6 +270,27 @@ fn a_run_leaves_an_events_file_with_a_line_for_each_transition() {
 }
 
 #[test]
+fn a_run_keeps_the_exact_bytes_of_its_workflow_next_to_its_state() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new("copy");
+    let output = project.run_with_script(&passing_script(), &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let state = project.only_state();
+    let copy = project.root.join(format!(
+        ".konductor/runs/{}/workflow.yml",
+        state["run_id"].as_str().unwrap()
+    ));
+    assert_eq!(std::fs::read_to_string(&copy).unwrap(), hello_plan());
+    let mode = std::fs::metadata(&copy).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "{mode:o}");
+    assert!(
+        !stdout(&output).contains("workflow.yml"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
 fn the_goal_flag_reaches_the_run_and_json_prints_the_state() {
     let project = Project::new("json");
     let output = project.run_with_script(&passing_script(), &["--goal", "Mine.", "--json"]);
