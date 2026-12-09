@@ -203,19 +203,22 @@ the Canvas place, in place of the drawing. A reload goes straight back to the
 recipe it showed. The screen offers four ways to start:
 
 - **Blank** asks only for a name and creates the **Blank** starter, with an
-  outcome line to edit later. It opens in Design. It is greyed, with the reason
-  and the fix, when the server lists no agent.
+  outcome line to edit later. It opens in Design. It is greyed, with the reason,
+  when the server cannot create a recipe, when a run is active, or when the
+  server lists no agent (then with the fix too).
 - **Copy from Library** opens the Library. The copy made there opens in Design.
 - **Start from Library** opens the Library too, but the copy opens in Run, with
-  a note that can be closed giving the `konductor flow trust` command for it. A
+  a note giving the `konductor flow trust` command for it. The note can be closed. A
   run can only use the recipe the session is on, so a Library recipe runs
   through a copy. **New recipe** in the Library still opens in Design.
 - **Open yours** keeps the recipe the page was opened on. The API lists no
   other recipe of the project, so that is the only one offered.
 
 The Library and Runs places stay reachable; Canvas shows the start screen again
-until a choice is made. Keyboard focus moves to the Design tab when the recipe
-is kept, and to the Library place after a Library choice.
+until a choice is made. Both Library choices are greyed, with the reason, when
+the server cannot list or copy the Library, or while a run is active. Keyboard
+focus moves to the Design tab when the recipe is kept, to the Library place
+after a Library choice, and to the Run tab when the trust note is closed.
 
 ## The New recipe wizard
 

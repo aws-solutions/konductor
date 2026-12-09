@@ -600,7 +600,14 @@ export function App({
               view === 'execution' && (
                 <TrustNote
                   name={trustNoteFor}
-                  onDismiss={() => setTrustNoteFor(undefined)}
+                  onDismiss={() => {
+                    // The close button goes with the note, so focus moves to
+                    // the Run tab instead of dropping to the page.
+                    window.document
+                      .getElementById(viewTabId('execution'))
+                      ?.focus();
+                    setTrustNoteFor(undefined);
+                  }}
                 />
               )}
             {startView ?? <ModePanels views={views} active={view} />}

@@ -1112,10 +1112,65 @@ describe('App, the start screen of a freshly opened page', () => {
     await copyThroughLibrary('Start from Library');
     expect(screen.getByText('Trust it before the first run')).toBeTruthy();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss the trust note' }),
-    );
+    const dismiss = screen.getByRole('button', {
+      name: 'Dismiss the trust note',
+    });
+    dismiss.focus();
+    fireEvent.click(dismiss);
 
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('tab', { name: 'Run' }),
+    );
+  });
+
+  it('lands a later Library copy on Design after a Library start', async () => {
+    openFresh(libraryPorts());
+    await copyThroughLibrary('Start from Library');
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Start from ${READY_ENTRY.title}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+
+    await vi.waitFor(() =>
+      expect(
+        screen
+          .getByRole('tab', { name: 'Design' })
+          .getAttribute('aria-selected'),
+      ).toBe('true'),
+    );
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+  });
+
+  it('lands a Library copy on Design once the recipe was kept after Start from Library', async () => {
+    openFresh(libraryPorts());
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
+    await screen.findByRole('button', {
+      name: `Start from ${READY_ENTRY.title}`,
+    });
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep editing hello' }),
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Start from ${READY_ENTRY.title}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
+    expect(
+      screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected'),
+    ).toBe('true');
     expect(screen.queryByText('Trust it before the first run')).toBeNull();
   });
 
