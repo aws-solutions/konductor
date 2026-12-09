@@ -119,14 +119,15 @@ test('a kiro-cli reply (no usd) is recorded in credits, never as USD 0; the USD 
   fs.rmSync(set, { recursive: true });
 });
 
-test('main --plan routes luna, ergo and grok-4.7: grok pending, USD worst case only for luna, and a missing --budget-credits is named', async () => {
+test('main --plan routes luna, ergo and grok-4.7: all calibrated, USD worst case only for luna, and a missing --budget-credits is named', async () => {
   const set = setUp();
   const out = [];
   const argv = ['--set', set, '--probe', 'plant-px', '--judges', 'gpt-5.6-luna,amazon-ergo,grok-4.7', '--budget-usd', '0.1', '--unjudged', '--plan'];
   const rc = await J.main(argv, { log: (l) => out.push(l), error: (l) => out.push(l) });
   const text = out.join('\n');
   assert.equal(rc, 0);
-  assert.match(text, /grok-4\.7 \(grok\): PENDING seat 3, kiro-cli, credits/);
+  assert.match(text, /grok-4\.7 \(grok\): calibrated, kiro-cli, credits/);
+  assert.doesNotMatch(text, /PENDING/);
   assert.match(text, /--budget-credits is missing/);
   assert.match(text, /worst case USD 0\.0333 of the USD 0\.1 cap: fits/);
   fs.rmSync(set, { recursive: true });
