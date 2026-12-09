@@ -1,6 +1,6 @@
 ---
 name: kiro-requirements-generation
-description: Writes a Kiro IDE requirements.md, or bugfix.md for a bug. Use when writing requirements with EARS acceptance criteria from user stories or a request (requirements.md), or a bug report into bugfix.md. For a bare feature request, write user stories first.
+description: Writes a Kiro IDE requirements.md, or bugfix.md for a bug. Use to write requirements with EARS acceptance criteria from user stories or a request, or a bug report into bugfix.md. For a bare feature request, write user stories first.
 version: 1.1.0
 tags: [skill, kiro, specs, requirements, ears, acceptance-criteria]
 ---
