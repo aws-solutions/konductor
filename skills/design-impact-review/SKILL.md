@@ -1,6 +1,6 @@
 ---
 name: design-impact-review
-description: Traces the cross-artifact impact of a change before it cascades, such as DB column to API to UX/FE, or spec to implementation. Use when changing a data model, API schema, system interface, or any design-level decision. Classifies each affected artifact BREAKING / STALE / UNAFFECTED.
+description: Traces the cross-artifact impact of a change before it cascades, such as DB column to API to UX/FE, or spec to implementation. Use when a design or a change to a data model, API or interface may break other artifacts or commitments. A plain design critique is adversarial-design-review. Classifies each affected artifact BREAKING / STALE / UNAFFECTED.
 version: 2.1.1
 tags: [skill, design, review, impact, deviation]
 ---
