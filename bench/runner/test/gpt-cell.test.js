@@ -94,7 +94,7 @@ test('the model is written into every installed agent of a GPT arm', () => {
 test('the default panel drops the gpt family for a gpt subject and adds no judge that failed calibration (D-354)', () => {
   assert.throws(() => resolveJudges({ subjectModel: GPT }), /at least 3/);
   const r = resolveJudges({ subjectModel: GPT, allowSmallPanel: true });
-  assert.deepEqual(r.judges, ['amazon-ergo']);
+  assert.deepEqual(r.judges, ['amazon-ergo', 'grok-4.7']);
   assert.deepEqual(r.substituted, { dropped: ['gpt-5.6-luna'], added: [] });
   assert.equal(r.small, true);
 });
@@ -109,7 +109,7 @@ test('the same drop-and-substitute applies to a suite panel, and a Claude subjec
 
 test('a deepseek subject keeps the calibrated default; no subject gets a Claude model, its own family or a failed judge', () => {
   const r = resolveJudges({ subjectModel: 'deepseek-3.2', allowSmallPanel: true });
-  assert.deepEqual(r.judges, ['gpt-5.6-luna', 'amazon-ergo']);
+  assert.deepEqual(r.judges, ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7']);
   for (const subject of [GPT, 'deepseek-3.2', 'glm-5', 'qwen3-coder-next', 'minimax-m2.5']) {
     const p = resolveJudges({ subjectModel: subject, allowSmallPanel: true });
     assert.ok(p.judges.every((j) => familyOf(j) !== 'claude' && familyOf(j) !== familyOf(subject)), subject);
@@ -128,14 +128,14 @@ test('judge on a gpt-5.6-sol run uses the substituted panel and records its fami
     const bench = makeBench(path.join(root, 'bench'));
     const runDir = makeRun(path.join(root, 'run'), bench, [{ arm: 'vanilla', model: GPT }, { arm: 'k', model: GPT }], { model: GPT });
     const r = spawnSync('node', [BENCH_JS, 'judge', '--run', runDir, '--bench-dir', bench, '--judge-cmd', FAKE_JUDGE, '--mode', 'rubric'], { encoding: 'utf8' });
-    assert.notEqual(r.status, 0, 'the calibrated default is two judges, so a judge call with no panel is refused');
-    assert.match(r.stderr, /at least 3[\s\S]*third judge family is pending: grok-4\.7/);
+    assert.notEqual(r.status, 0, 'a gpt subject drops luna, leaving two families, so a judge call with no panel is refused');
+    assert.match(r.stderr, /2 eligible model family\(ies\) \(amazon-ergo, grok-4\.7\)[\s\S]*at least 3/);
     const small = spawnSync('node', [BENCH_JS, 'judge', '--run', runDir, '--bench-dir', bench, '--judge-cmd', FAKE_JUDGE, '--mode', 'rubric', '--allow-small-panel'], { encoding: 'utf8' });
     assert.equal(small.status, 0, small.stderr);
     assert.match(small.stdout, /subject gpt-5\.6-sol: judge panel dropped gpt-5\.6-luna, added nothing/);
     const j = JSON.parse(fs.readFileSync(path.join(runDir, 'judgments.json'), 'utf8'));
-    assert.deepEqual(j.judges, ['amazon-ergo']);
-    assert.deepEqual(j.panel, { families: ['ergo'], small: true });
+    assert.deepEqual(j.judges, ['amazon-ergo', 'grok-4.7']);
+    assert.deepEqual(j.panel, { families: ['ergo', 'grok'], small: true });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
