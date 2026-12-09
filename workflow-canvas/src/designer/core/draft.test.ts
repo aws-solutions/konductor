@@ -181,6 +181,24 @@ describe('renameStage and the references to its outputs', () => {
     ]);
   });
 
+  it('keeps each reference on its stage when two stages swap names through a spare one', () => {
+    const SAME: StageKeys[] = [
+      { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },
+      { name: 'sort', agent: 'k-developer', outputs: { diff: 'e.patch' } },
+      { name: 'report', agent: 'k-developer' },
+    ];
+    let draft = draftOf(SAME, ['', '', 'Read {find.diff} and {sort.diff}.']);
+    for (const [id, name] of [
+      ['s1', 'Find'],
+      ['s2', 'find'],
+      ['s1', 'sort'],
+    ] as const) {
+      draft = renameStage(draft, id, name);
+    }
+
+    expect(draft.stages[2]?.prompt).toBe('Read {sort.diff} and {find.diff}.');
+  });
+
   it('moves no reference into a name another stage holds its references under', () => {
     const SAME: StageKeys[] = [
       { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },

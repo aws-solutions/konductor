@@ -914,11 +914,12 @@ the box's own undo takes back the keystrokes.
 - Typing in **name** renames the stage when the field is left or Enter is
   pressed, and every `{old.output}` reference in an inline prompt moves to the
   new name in the same step. A name that is not valid, that another stage has,
-  or that another stage's references wait under, moves no reference. A
-  `prompt_file` is not rewritten, and the field says so. The name is taken as
-  typed; the API is what says whether it is a good name. The **Complete** or
-  **Needs a fix** mark of a stage shows only for a draft that a check has
-  answered for, so it never says a draft is complete before it was checked.
+  or that another stage's references wait under, moves no reference until a
+  later rename frees the name. A `prompt_file` is not rewritten, and the field
+  says so. The name is taken as typed; the API is what says whether it is a good
+  name. The **Complete** or **Needs a fix** mark of a stage shows only for a
+  draft that a check has answered for, so it never says a draft is complete
+  before it was checked.
 - **agent** is a list of the agents the server names (`listAgents`), each
   with a line on what it is for. While that list loads, or when it fails, the
   page offers the agents Konductor ships (`designer/core/agents.ts`). A file

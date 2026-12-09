@@ -52,9 +52,8 @@ export interface DraftStage {
   /** Stable check keys, or unresolved source ids. */
   doneWhen?: readonly DraftCheckReference[];
   /**
-   * The name the prompts still use for this stage's outputs, kept while its
-   * own name is one a reference cannot name, so a later rename can still
-   * find them.
+   * The name the prompts still use for this stage's outputs, kept while
+   * they cannot follow its own name, so a later rename can still find them.
    */
   refName?: string;
 }
@@ -331,43 +330,66 @@ const ESCAPABLE_REFERENCE = new RegExp(
  * Gives the stage a new name, as typed: the check judges it, not this. Each
  * `{old.output}` of an output the stage declares follows it into every inline
  * prompt. A name that a reference cannot name, that another stage has, or
- * that another stage's references wait under, moves no reference: they wait
- * under the old name for the next rename.
+ * that another stage's references wait under, moves no reference yet: they
+ * wait under the old name and follow once a rename frees the name.
  */
 export function renameStage(draft: Draft, id: string, name: string): Draft {
-  const stage = draft.stages.find((candidate) => candidate.id === id);
-  if (!stage) return draft;
-  const from = stage.refName ?? stage.name;
-  const named = {
+  if (!draft.stages.some((one) => one.id === id)) return draft;
+  return followNames({
     ...draft,
     stages: draft.stages.map((one) =>
-      one.id === id ? { ...one, name, refName: from } : one,
+      one.id === id ? { ...one, name, refName: one.refName ?? one.name } : one,
     ),
-  };
-  if (
-    draft.stages.some((one) => one.id !== id && one.refName === name) ||
-    linkSourceNameError(named, id) !== undefined
-  ) {
-    return named;
+  });
+}
+
+// Moves the references of every stage that waits under an older name to its
+// own name, all in one pass, so two stages can swap names.
+function followNames(draft: Draft): Draft {
+  let moving = draft.stages.filter(
+    (one) =>
+      one.refName !== undefined &&
+      linkSourceNameError(draft, one.id) === undefined,
+  );
+  for (;;) {
+    const free = moving.filter(
+      (one) =>
+        !draft.stages.some(
+          (other) => other.refName === one.name && !moving.includes(other),
+        ),
+    );
+    if (free.length === moving.length) break;
+    moving = free;
   }
-  const outputs = new Set((stage.outputs ?? []).map((output) => output.name));
+  const moves = new Map(
+    moving.map((one) => [
+      one.refName!,
+      {
+        to: one.name,
+        outputs: new Set((one.outputs ?? []).map((output) => output.name)),
+      },
+    ]),
+  );
   const follow = (prompt: string) =>
     prompt.replace(
       ESCAPABLE_REFERENCE,
-      (match, escape: string, scope, output) =>
-        escape.length % 2 === 0 && scope === from && outputs.has(output)
-          ? `${escape}{${name}.${output}}`
-          : match,
+      (match, escape: string, scope: string, output: string) => {
+        const move = moves.get(scope);
+        return escape.length % 2 === 0 && move?.outputs.has(output)
+          ? `${escape}{${move.to}.${output}}`
+          : match;
+      },
     );
   return {
     ...draft,
     stages: draft.stages.map((one) => {
       const prompt = follow(one.prompt);
-      if (one.id !== id)
+      if (!moving.includes(one)) {
         return prompt === one.prompt ? one : { ...one, prompt };
-      const renamed = { ...one, name, prompt };
-      delete renamed.refName;
-      return renamed;
+      }
+      const settled = { ...one, prompt };
+      delete settled.refName;
+      return settled;
     }),
   };
 }
