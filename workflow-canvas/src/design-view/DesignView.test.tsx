@@ -2776,6 +2776,24 @@ describe('DesignView, the intent', () => {
     );
   });
 
+  it('shows a block outcome read-only, with the reason', async () => {
+    const block: WorkflowDocument = {
+      ...HELLO_DOCUMENT,
+      text: HELLO_TEXT.replace(
+        '  outcome: Add a greeting to the README',
+        '  outcome: >-\n    Add a greeting to the README',
+      ),
+    };
+    drawn({ document: block });
+    await settle();
+    await pickIntent();
+
+    expect(outcomeInput().readOnly).toBe(true);
+    expect(panelOf('Properties').textContent).toContain(
+      'The outcome uses a layout the editor cannot keep byte for byte.',
+    );
+  });
+
   it('says a rename leaves the prompt files alone when a stage with outputs is picked', async () => {
     const withOutput: WorkflowDocument = {
       ...HELLO_DOCUMENT,
@@ -2804,6 +2822,17 @@ describe('DesignView, the intent', () => {
     ).toContain(
       'A rename does not change the prompt files of review (review.md); edit them by hand.',
     );
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('node-stage-review'));
+    });
+    expect(
+      wrapper()
+        .findAllFormFields()
+        .find((one) => one.findLabel()?.getElement().textContent === 'name')!
+        .findConstraint()
+        ?.getElement().textContent,
+    ).not.toContain('A rename does not change');
   });
 });
 

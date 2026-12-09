@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { EditableCheck, ParamView, StageKeys } from '../../api/types';
 import { linkSourceNameError } from './link-validation';
+import { REFERENCE_SOURCE } from './reference-pattern';
 import { movedStages, placeOf } from './stage-order';
 
 /** A parameter declaration being edited. */
@@ -319,13 +320,19 @@ function change(
   };
 }
 
-const REFERENCE = /(\\?)\{([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9-]*)\}/g;
+// The run of backslashes before a reference: an odd run escapes it, as the
+// engine reads it.
+const ESCAPABLE_REFERENCE = new RegExp(
+  String.raw`(\\*)` + REFERENCE_SOURCE,
+  'g',
+);
 
 /**
  * Gives the stage a new name, as typed: the check judges it, not this. Each
  * `{old.output}` of an output the stage declares follows it into every inline
- * prompt. A name that a reference cannot name, or that another stage has,
- * moves no reference: they wait under the old name for the next rename.
+ * prompt. A name that a reference cannot name, that another stage has, or
+ * that another stage's references wait under, moves no reference: they wait
+ * under the old name for the next rename.
  */
 export function renameStage(draft: Draft, id: string, name: string): Draft {
   const stage = draft.stages.find((candidate) => candidate.id === id);
@@ -337,13 +344,20 @@ export function renameStage(draft: Draft, id: string, name: string): Draft {
       one.id === id ? { ...one, name, refName: from } : one,
     ),
   };
-  if (linkSourceNameError(named, id) !== undefined) return named;
+  if (
+    draft.stages.some((one) => one.id !== id && one.refName === name) ||
+    linkSourceNameError(named, id) !== undefined
+  ) {
+    return named;
+  }
   const outputs = new Set((stage.outputs ?? []).map((output) => output.name));
   const follow = (prompt: string) =>
-    prompt.replace(REFERENCE, (match, escape, scope, output) =>
-      escape === '' && scope === from && outputs.has(output)
-        ? `{${name}.${output}}`
-        : match,
+    prompt.replace(
+      ESCAPABLE_REFERENCE,
+      (match, escape: string, scope, output) =>
+        escape.length % 2 === 0 && scope === from && outputs.has(output)
+          ? `${escape}{${name}.${output}}`
+          : match,
     );
   return {
     ...draft,

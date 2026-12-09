@@ -13,10 +13,10 @@ import Steps from '@cloudscape-design/components/steps';
 import Tiles from '@cloudscape-design/components/tiles';
 import { useMemo, useState } from 'react';
 import { CodeText } from '../code-pane/CodeText';
+import { outcomeError as outcomeErrorOf } from '../designer/core/outcome-text';
 // Straight from the module, not the editing core's barrel: the wizard is the
 // only reader of the starters, and almost every view imports that barrel.
 import { STARTERS, starterOf, starterText } from '../designer/core/starters';
-import { outcomeError as outcomeErrorOf } from '../designer/core/outcome-text';
 import { nameErrorOf } from './name-rule';
 
 /**

@@ -84,4 +84,11 @@ describe('outcomeError', () => {
     );
     expect(outcomeError('')).toBe('Say what the run must achieve.');
   });
+
+  it('takes one line only, as the contract does', () => {
+    expect(outcomeError('Say hi\nand bye')).toBe(
+      'Write the outcome on one line.',
+    );
+    expect(outcomeError('Say hi\r')).toBe('Write the outcome on one line.');
+  });
 });

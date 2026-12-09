@@ -16,6 +16,7 @@ export const OUTCOME_LONGEST = 300;
 /** Why `outcome` cannot be the outcome of a recipe, or `undefined`. */
 export function outcomeError(outcome: string): string | undefined {
   if (outcome.trim() === '') return 'Say what the run must achieve.';
+  if (/[\r\n]/.test(outcome)) return 'Write the outcome on one line.';
   return [...outcome].length > OUTCOME_LONGEST
     ? `Use at most ${OUTCOME_LONGEST} characters.`
     : undefined;

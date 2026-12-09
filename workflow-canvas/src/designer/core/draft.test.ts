@@ -159,11 +159,13 @@ describe('renameStage and the references to its outputs', () => {
     { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },
     { name: 'sort', agent: 'k-developer', outputs: { list: 'l.md' } },
     { name: 'report', agent: 'k-developer' },
+    { name: 'paths', agent: 'k-developer' },
   ];
   const prompts = [
     'Write {find.diff}.',
     'Read {find.diff} and {find.other}, then write {sort.list}.',
     'Read {find.diff}, \\{find.diff} and {sort.list}.',
+    'Path C:\\\\{find.diff} and \\\\\\{find.diff}',
   ];
   const promptsOf = (draft: ReturnType<typeof draftOf>) =>
     draft.stages.map((stage) => stage.prompt);
@@ -175,7 +177,21 @@ describe('renameStage and the references to its outputs', () => {
       'Write {discover.diff}.',
       'Read {discover.diff} and {find.other}, then write {sort.list}.',
       'Read {discover.diff}, \\{find.diff} and {sort.list}.',
+      'Path C:\\\\{discover.diff} and \\\\\\{find.diff}',
     ]);
+  });
+
+  it('moves no reference into a name another stage holds its references under', () => {
+    const SAME: StageKeys[] = [
+      { name: 'find', agent: 'k-developer', outputs: { diff: 'd.patch' } },
+      { name: 'sort', agent: 'k-developer', outputs: { diff: 'e.patch' } },
+      { name: 'report', agent: 'k-developer' },
+    ];
+    const prompts = ['', '', 'Read {find.diff} and {sort.diff}.'];
+    const parked = renameStage(draftOf(SAME, prompts), 's1', 'Find');
+    const draft = renameStage(parked, 's2', 'find');
+
+    expect(draft.stages[2]?.prompt).toBe('Read {find.diff} and {sort.diff}.');
   });
 
   it('moves no reference for a name a reference cannot name, nor one another stage has', () => {

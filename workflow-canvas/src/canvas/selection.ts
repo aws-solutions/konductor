@@ -3,8 +3,8 @@ import type { GraphNode } from '../graph';
 
 /**
  * The nodes with the selection drawn on them. A stage or the intent can be
- * selected, and the selected one says so in its name for a screen reader. The `nokey`
- * class makes React Flow skip its own key handling on the node.
+ * selected, and the selected one says so in its name for a screen reader.
+ * The `nokey` class makes React Flow skip its own key handling on the node.
  */
 export function markSelectable(
   nodes: readonly GraphNode[],
