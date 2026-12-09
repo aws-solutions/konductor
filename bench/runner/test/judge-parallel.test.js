@@ -280,6 +280,97 @@ test('with a pass in flight and the cap under a second slice, the pool waits for
 
 const runPool = (dir, n, w, parallel = 2) => runBundlePool({ units: mkUnits(dir, n), parallel, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch });
 
+// A provider outage is not a bad judge: Ergo answered "temporarily unavailable" on 12-09 at 18:05 and again at 22:13 (2 bundles, stopped by the 5% rule).
+const OUTAGE = "kiro-cli exit 1, status null: Internal error (code -32603): The model you've selected is temporarily unavailable. Please use '/model' to select a different model.";
+const outageScores = (dir, error = OUTAGE) => putScores(dir, [rec(THREE[0]), { judge: THREE[1], judgeError: error, dimensions: null }, rec(THREE[2])]);
+
+test('service errors (unavailable, throttling, 5xx) are told apart from bad replies, and only when every missing judge has one', () => {
+  const dir = tmp();
+  try {
+    outageScores(path.join(dir, 'a'));
+    const a = bundleState(path.join(dir, 'a'), THREE);
+    assert.equal(a.service?.judge, THREE[1]);
+    assert.match(a.service.error, /temporarily unavailable/);
+    for (const e of ['ThrottlingException: Too many requests', 'HTTP 503 Service Unavailable', 'throttled by the provider']) {
+      outageScores(path.join(dir, 'b'), e);
+      assert.ok(bundleState(path.join(dir, 'b'), THREE).service, e);
+    }
+    outageScores(path.join(dir, 'c'), 'unusable after retry: not valid JSON');
+    assert.equal(bundleState(path.join(dir, 'c'), THREE).service, null);
+    putScores(path.join(dir, 'd'), [rec(THREE[0]), { judge: THREE[1], judgeError: OUTAGE, dimensions: null }, { judge: THREE[2], judgeError: 'unusable after retry: empty', dimensions: null }]);
+    assert.equal(bundleState(path.join(dir, 'd'), THREE).service, null, 'a bad reply beside an outage is a quality failure');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// A fake clock: sleep() records the wait and moves `now` on.
+function clock() {
+  const c = { t: Date.parse('2026-12-09T21:00:00Z'), waits: [] };
+  c.now = () => c.t;
+  c.sleep = async (ms) => { c.waits.push(ms); c.t += ms; };
+  return c;
+}
+const MIN = 60000;
+
+test('an outage pauses the pool and asks the same bundle again after 2 min; a bundle that then scores counts as judged, not failed', async () => {
+  const dir = tmp();
+  try {
+    const w = world({ ms: 2 });
+    const c = clock();
+    let tries = 0;
+    const launch = async (u, caps) => { const r = await w.launch(u, caps); if (u.id === 'b1' && tries++ === 0) outageScores(u.dir); return r; };
+    const notes = [];
+    const r = await runBundlePool({ units: mkUnits(dir, 4), parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch, sleep: c.sleep, now: c.now, note: (l) => notes.push(l) });
+    assert.deepEqual(c.waits, [2 * MIN]);
+    assert.equal(r.done, 4);
+    assert.deepEqual(r.failed, []);
+    assert.equal(r.stopped, null);
+    assert.equal(w.started.filter((id) => id === 'b1').length, 2);
+    assert.ok(notes.some((l) => l.includes(`${THREE[1]} unavailable: waiting 2 min before asking b1 again (try 1 of 3)`)), notes.join('\n'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a pool paused for an outage launches no other bundle until the wait is over', async () => {
+  const dir = tmp();
+  try {
+    const w = world({ ms: 2 });
+    const c = clock();
+    let first = true;
+    const startedAtWait = [];
+    c.sleep = async (ms) => { startedAtWait.push([...w.started]); c.waits.push(ms); c.t += ms; };
+    const launch = async (u, caps) => { const r = await w.launch(u, caps); if (u.id === 'b0' && first) { first = false; outageScores(u.dir); } return r; };
+    await runBundlePool({ units: mkUnits(dir, 3), parallel: 2, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch, sleep: c.sleep, now: c.now });
+    assert.equal(startedAtWait.length, 1);
+    assert.ok(!startedAtWait[0].includes('b2'), `b2 started before the wait: ${startedAtWait[0]}`);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('an outage that lasts through waits of 2, 5 and 10 min ends with STOP: <judge> unavailable since HH:MM, apart from the quality rules', async () => {
+  const dir = tmp();
+  try {
+    const w = world({ ms: 2 });
+    const c = clock();
+    const launch = async (u, caps) => { const r = await w.launch(u, caps); if (u.id === 'b1') outageScores(u.dir); return r; };
+    const r = await runBundlePool({ units: mkUnits(dir, 8), parallel: 1, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch, sleep: c.sleep, now: c.now });
+    assert.deepEqual(c.waits, [2 * MIN, 5 * MIN, 10 * MIN]);
+    assert.match(r.stopped, new RegExp(`^STOP: ${THREE[1]} unavailable since 21:00 \\(`));
+    assert.doesNotMatch(r.stopped, /5%|in a row/);
+    assert.deepEqual(r.failed.map((f) => f.id), ['b1']);
+    assert.equal(fs.existsSync(path.join(dir, 'b1.judged')), false);
+    assert.ok(w.started.length < 8);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('bad or empty replies still count toward the 3-in-a-row and 5% rules, and are never waited for', async () => {
+  const dir = tmp();
+  try {
+    const w = world({ failOn: ['b2', 'b3', 'b4'], ms: 2 });
+    const c = clock();
+    const r = await runBundlePool({ units: mkUnits(dir, 12), parallel: 1, caps: { usd: 1, credits: 3500 }, full: FULL, ...POOL, spentOf: w.spentOf, ledgerOf: w.ledgerOf, launch: w.launch, sleep: c.sleep, now: c.now });
+    assert.match(r.stopped, /^STOP: 3 bundles in a row failed/);
+    assert.deepEqual(c.waits, []);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('one failed bundle is recorded, left unmarked and the pass goes on with the other bundles', async () => {
   const dir = tmp();
   try {

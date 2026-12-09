@@ -33,9 +33,17 @@ const passes = new Set();
 let statusFile = null;
 const writeStatus = (line) => { if (statusFile) fs.writeFileSync(statusFile, `${line}\n`); };
 
+/** --stop-file: every FAILED and STOP line of the run, emptied at the start, so a cheap watcher can test it with -s (rerun.stop beside rerun.log). */
+let stopFile = null;
+/** Prints `line`; with `stop` it is also appended to the stop file. */
+function emit(line, stop = false) {
+  console.log(line);
+  if (stop && stopFile) fs.appendFileSync(stopFile, `${line}\n`);
+}
+
 /** On SIGTERM or SIGINT: ends every running pass, then exits 143. shortcut: a pass's own kiro-cli children are left to the pass; ops scripts kill the whole process group. */
 function stopOnSignal() {
-  const stop = (sig) => () => { for (const c of passes) c.kill('SIGTERM'); writeStatus(`STATUS stopped: STOP: ${sig} received`); console.log(`[${stamp()}] STOP: ${sig} received; ${passes.size} judge pass(es) ended`); process.exit(143); };
+  const stop = (sig) => () => { for (const c of passes) c.kill('SIGTERM'); writeStatus(`STATUS stopped: STOP: ${sig} received`); emit(`[${stamp()}] STOP: ${sig} received; ${passes.size} judge pass(es) ended`, true); process.exit(143); };
   process.on('SIGTERM', stop('SIGTERM'));
   process.on('SIGINT', stop('SIGINT'));
 }
@@ -113,7 +121,11 @@ async function printPlan({ units, judges, full, rows, caps, parallel, o, concurr
 
 async function main(argv) {
   const o = parse(argv);
-  if (!o.plan) statusFile = o['status-file'] ?? null;
+  if (!o.plan) {
+    statusFile = o['status-file'] ?? null;
+    stopFile = o['stop-file'] ?? null;
+    if (stopFile) fs.writeFileSync(stopFile, '');
+  }
   const rows = routePanel(o.judges.split(','));
   const concurrency = Number(o.concurrency ?? rows.length);
   const units = fs.readFileSync(o.manifest, 'utf8').split('\n').filter(Boolean).map((l) => {
@@ -130,12 +142,13 @@ async function main(argv) {
     ledgerOf: (dir) => panelSpentSince(dir, ''),
     launch: (u, c) => runPass(o, concurrency, u, c),
     log: (u, c) => console.log(`[${stamp()}] judge ${path.basename(path.dirname(u.dir))}/${path.basename(u.dir)} (panel, ${o.parallel} at once): child cap USD ${c.usd}, credits ${c.credits}`),
+    note: (line) => console.log(`[${stamp()}] ${line}`),
   });
   const s = panelSpentSince(o['spent-dir'], o.since);
   console.log(`[${stamp()}] judged ${r.done} bundle(s), ${r.skipped} already judged, ${r.left} left; USD ${s.usd} of ${caps.usd}, credits ${s.credits} of ${caps.credits}${s.unsettled ? ` (of which ${s.unsettled} unsettled reserve: calls that reported no cost)` : ''}`);
-  for (const f of r.failed) console.log(`[${stamp()}] FAILED ${f.id}: ${f.error}`);
+  for (const f of r.failed) emit(`[${stamp()}] FAILED ${f.id}: ${f.error}`, true);
   if (r.failed.length) console.log(`[${stamp()}] ${r.failed.length} bundle(s) not judged (listed above); they are not marked, and a rerun judges only their missing judges`);
-  if (r.stopped) console.log(`[${stamp()}] ${r.stopped.startsWith('STOP') ? '' : 'stopped: '}${r.stopped}`);
+  if (r.stopped) emit(`[${stamp()}] ${r.stopped.startsWith('STOP') ? '' : 'stopped: '}${r.stopped}`, true);
   if (r.stopped) writeStatus(`STATUS stopped: ${r.stopped}`);
   else if (r.failed.length || r.left) writeStatus(`STATUS partial: ${r.failed.length} bundle(s) not judged, ${r.left} not tried; a rerun judges their missing judges`);
   else writeStatus(`STATUS complete: ${r.done + r.skipped} of ${units.length} bundle(s) judged`);
