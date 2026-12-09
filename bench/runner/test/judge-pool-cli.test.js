@@ -50,6 +50,19 @@ test('every bundle is judged by a routed panel pass with all three judges at onc
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 
+test('--status-file gets one line at the end: STATUS complete when every bundle is judged, STATUS partial when a bundle failed', async () => {
+  const ok = setup(['a', 'b']);
+  const bad = setup(['a', 'bad']);
+  try {
+    const f1 = path.join(ok.dir, 'pool.status');
+    assert.equal(await main([...ok.argv, '--status-file', f1]), 0);
+    assert.match(fs.readFileSync(f1, 'utf8'), /^STATUS complete: 2 of 2 bundle\(s\) judged\n$/);
+    const f2 = path.join(bad.dir, 'pool.status');
+    assert.equal(await main([...bad.argv, '--status-file', f2]), 1);
+    assert.match(fs.readFileSync(f2, 'utf8'), /^STATUS partial: 1 bundle\(s\) not judged/);
+  } finally { fs.rmSync(ok.dir, { recursive: true, force: true }); fs.rmSync(bad.dir, { recursive: true, force: true }); }
+});
+
 test('a failing pass exits 1 and the others still finish', async () => {
   const s = setup(['a', 'bad', 'c']);
   try {
@@ -95,7 +108,8 @@ test('stopping the pool with SIGTERM ends its passes: no judge process is left r
   const pidFile = path.join(s.dir, 'hang.pid');
   fs.writeFileSync(path.join(s.dir, 'fake-bench.js'), `require('node:fs').appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n'); setInterval(() => {}, 1000);`);
   const { spawn } = require('node:child_process');
-  const pool = spawn(process.execPath, [path.join(__dirname, '../../judge/pool-cli.js'), ...s.argv], { stdio: 'ignore' });
+  const statusFile = path.join(s.dir, 'pool.status');
+  const pool = spawn(process.execPath, [path.join(__dirname, '../../judge/pool-cli.js'), ...s.argv, '--status-file', statusFile], { stdio: 'ignore' });
   const exited = new Promise((r) => pool.on('close', (code, sig) => r({ code, sig })));
   try {
     assert.ok(await until(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').trim().split('\n').length === 2), 'both passes started');
@@ -103,6 +117,7 @@ test('stopping the pool with SIGTERM ends its passes: no judge process is left r
     pool.kill('SIGTERM');
     const r = await exited;
     assert.equal(r.code, 143);
+    assert.match(fs.readFileSync(statusFile, 'utf8'), /^STATUS stopped: STOP: SIGTERM/);
     assert.ok(await until(() => pids.every((p) => !alive(p))), 'the passes are gone');
   } finally { try { pool.kill('SIGKILL'); } catch { /* gone */ } fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
