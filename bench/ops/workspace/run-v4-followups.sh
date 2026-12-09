@@ -175,6 +175,24 @@ MODE=paid
 . "$HERE/../arm-build.sh"
 say() { if [ "${FU_CHILD:-0}" = 1 ]; then echo "[$(date -u +%H:%M)] $*"; else echo "[$(date -u +%H:%M)] $*" | tee -a "$LOG"; fi; }
 
+# run_child CMD...: CMD in its own session in the background, waited for, so a TERM or INT to this script runs stop_children at once
+# (a foreground child would hold the trap until it ended) and the whole group of CMD (the pool, its passes, their kiro-cli) can be ended.
+CHILD_PID=
+run_child() {
+  local rc=0
+  setsid "$@" &
+  CHILD_PID=$!
+  wait "$CHILD_PID" || rc=$?
+  CHILD_PID=
+  return "$rc"
+}
+stop_children() {
+  [ -z "$CHILD_PID" ] || { kill -TERM -- "-$CHILD_PID" 2> /dev/null; wait "$CHILD_PID" 2> /dev/null; }
+  say "STOP: stopped by a signal; the judge child processes are ended, nothing more started"
+  exit 143
+}
+trap stop_children TERM INT
+
 # since: the time of the first paid start of this step; copied ledgers keep the old pass's lines, and spend counts only lines after it.
 since() {
   local f=$FU/$STEP.started-at
@@ -249,7 +267,7 @@ judge_one_panel() {
   cleft=$(calc "$JUDGE_CAP_CREDITS - $cspent")
   node -e "process.exit($left > 0 && $cleft > 0 ? 0 : 1)" || stop "cap: USD $uspent of $3 and $cspent of $JUDGE_CAP_CREDITS credits spent; nothing more started"
   say "judge $2 (panel): USD $uspent of $3, credits $cspent of $JUDGE_CAP_CREDITS"
-  nice -n 10 node "$BENCH_JS" judge --run "$U" --judges "$PANEL" --judge-backend panel --aws-export-profile "$PROFILE" \
+  run_child nice -n 10 node "$BENCH_JS" judge --run "$U" --judges "$PANEL" --judge-backend panel --aws-export-profile "$PROFILE" \
     --extra-tasks "$(extra_of "$task")" --criteria-pack quality --cap-usd "$left" --cap-credits "$cleft" --concurrency 1 >> "$U.judge-quality.log" 2>&1 || rc=$?
   [ "$rc" = 0 ] || stop "judge exit $rc on $2 (see $U.judge-quality.log); rerun to resume"
   touch "$U.judged"
@@ -265,7 +283,7 @@ judge_one() {
   left=$(calc "$3 - $spent - $RESERVE")
   node -e "process.exit($left > 0 ? 0 : 1)" || stop "cap: USD $spent spent of $3, and one more call may cost up to $RESERVE; nothing more started"
   say "judge $2: USD $spent of $3, bench budget $left"
-  nice -n 10 node "$BENCH_JS" judge --run "$U" --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" \
+  run_child nice -n 10 node "$BENCH_JS" judge --run "$U" --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" \
     --extra-tasks "$(extra_of "$task")" --criteria-pack quality --budget-usd "$left" --concurrency 1 >> "$U.judge-quality.log" 2>&1 || rc=$?
   [ "$rc" = 0 ] || stop "judge exit $rc on $2 (see $U.judge-quality.log); rerun to resume"
   touch "$U.judged"

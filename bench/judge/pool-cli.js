@@ -26,6 +26,16 @@ function parse(argv) {
   return { ...o, parallel, since: o.since ?? '' };
 }
 
+/** The `bench judge` passes now running; a stop signal ends them so none outlives the pool. */
+const passes = new Set();
+
+/** On SIGTERM or SIGINT: ends every running pass, then exits 143. shortcut: a pass's own kiro-cli children are left to the pass; ops scripts kill the whole process group. */
+function stopOnSignal() {
+  const stop = (sig) => () => { for (const c of passes) c.kill('SIGTERM'); console.log(`[${stamp()}] STOP: ${sig} received; ${passes.size} judge pass(es) ended`); process.exit(143); };
+  process.on('SIGTERM', stop('SIGTERM'));
+  process.on('SIGINT', stop('SIGINT'));
+}
+
 const stamp = () => new Date().toISOString().slice(11, 16);
 
 /** One `bench judge` pass on `dir` under `caps`, its output appended to DIR.judge-quality.log. Resolves `{ok}`. */
@@ -36,8 +46,9 @@ function runPass(o, concurrency, unit, caps) {
     '--cap-credits', String(caps.credits), '--concurrency', String(concurrency), ...(o['kiro-bin'] ? ['--kiro-bin', o['kiro-bin']] : [])];
   return new Promise((resolve) => {
     const child = spawn('nice', args, { stdio: ['ignore', log, log] });
+    passes.add(child);
     child.on('error', (e) => resolve({ ok: false, error: e.message }));
-    child.on('close', (code) => { fs.closeSync(log); resolve({ ok: code === 0, error: code === 0 ? null : `judge exit ${code} (see ${unit.dir}.judge-quality.log)` }); });
+    child.on('close', (code) => { passes.delete(child); fs.closeSync(log); resolve({ ok: code === 0, error: code === 0 ? null : `judge exit ${code} (see ${unit.dir}.judge-quality.log)` }); });
   });
 }
 
@@ -79,6 +90,7 @@ async function main(argv) {
 }
 
 if (require.main === module) {
+  stopOnSignal();
   main(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e) => { console.error(`REFUSED: ${e.message}`); process.exitCode = 64; });
 }
 

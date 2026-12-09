@@ -87,6 +87,26 @@ test('a restart judges a luna-only bundle again, whatever its .judged marker say
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const until = async (f, ms = 10000) => { for (let t = 0; t < ms && !f(); t += 50) await new Promise((r) => setTimeout(r, 50)); return f(); };
+
+test('stopping the pool with SIGTERM ends its passes: no judge process is left running', async () => {
+  const s = setup(['a', 'b']);
+  const pidFile = path.join(s.dir, 'hang.pid');
+  fs.writeFileSync(path.join(s.dir, 'fake-bench.js'), `require('node:fs').appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n'); setInterval(() => {}, 1000);`);
+  const { spawn } = require('node:child_process');
+  const pool = spawn(process.execPath, [path.join(__dirname, '../../judge/pool-cli.js'), ...s.argv], { stdio: 'ignore' });
+  const exited = new Promise((r) => pool.on('close', (code, sig) => r({ code, sig })));
+  try {
+    assert.ok(await until(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').trim().split('\n').length === 2), 'both passes started');
+    const pids = fs.readFileSync(pidFile, 'utf8').trim().split('\n').map(Number);
+    pool.kill('SIGTERM');
+    const r = await exited;
+    assert.equal(r.code, 143);
+    assert.ok(await until(() => pids.every((p) => !alive(p))), 'the passes are gone');
+  } finally { try { pool.kill('SIGKILL'); } catch { /* gone */ } fs.rmSync(s.dir, { recursive: true, force: true }); }
+});
+
 test('JUDGE_PARALLEL below 1 or not a whole number is refused', () => {
   const s = setup(['a']);
   try {
