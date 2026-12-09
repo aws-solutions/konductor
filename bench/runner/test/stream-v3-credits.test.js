@@ -38,6 +38,33 @@ test('engine v3: a replayed turn_completion is counted once', () => {
   assert.equal(agg.meteringEntries, 1);
 });
 
+// kiro-cli 3.7 writes one turn's spend three times: turn_completion, a `metadata` event, then a session_usage total.
+const metadata = (value) => line({ type: 'metadata', data: { sessionId: 'sess_1', meteringUsage: [{ value, unit: 'credit', unitPlural: 'credits' }], turnDurationMs: 67196 } });
+const sessionUsage = (usage) => line({ type: 'sessionUpdate', data: { sessionId: 'sess_1', update: { sessionUpdate: 'session_info_update', _meta: { kiro: { kind: 'session_usage', credits: [{ usage, unit: 'credit' }] } } } } });
+const BOTH = [turnCompletion('ex1', 1.5), metadata(1.5), sessionUsage(1.5), line({ type: 'runFinished', data: { status: 'success' } })].join('\n');
+
+test('a turn that reports spend in turn_completion and metadata counts once', () => {
+  const agg = aggregateStream(parseStream(BOTH).events);
+  assert.equal(agg.credits, 1.5);
+  assert.equal(agg.meteringEntries, 1);
+});
+
+test('metadata alone (engine v2) still counts, once per event', () => {
+  const agg = aggregateStream(parseStream([metadata(2), metadata(3)].join('\n')).events);
+  assert.equal(agg.credits, 5);
+});
+
+test('the live credit meter (spend guard, hard limit) counts a turn with both events once', () => {
+  const dir = mkScratch('cw-');
+  const file = path.join(dir, 'stream.jsonl');
+  fs.writeFileSync(file, `${BOTH}\n`);
+  try {
+    const m = makeCreditMeter(file);
+    assert.equal(m.poll(), 1.5);
+    assert.equal(m.live(), 1.5);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('engine v3: a non-credit unit is flagged, not summed', () => {
   const text = [turnCompletion('ex1', 5, { unit: 'token' }), line({ type: 'runFinished', data: { status: 'success' } })].join('\n');
   const agg = aggregateStream(parseStream(text).events);

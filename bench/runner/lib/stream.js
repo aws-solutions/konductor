@@ -433,6 +433,8 @@ function aggregateStream(events) {
     if (id && subagentInputs.has(id) && input && typeof input === 'object') subagentInputs.set(id, { ...subagentInputs.get(id), ...input });
   };
   let lastTurnDurationMs = null;
+  // Engine v2 metering from `metadata` events; used only when no turn_completion reported spend (else the turn counts twice).
+  const metaOnly = { credits: 0, meteringEntries: 0, nonCreditUnits: out.nonCreditUnits };
   for (const ev of events) {
     const d = ev.data || {};
     if (d.sessionId && !out.sessionIds.includes(d.sessionId)) out.sessionIds.push(d.sessionId);
@@ -445,7 +447,8 @@ function aggregateStream(events) {
         // Subagent turns nest inside the parent turn, so the last value (the parent's) is the whole turn.
         if (typeof d.turnDurationMs === 'number') lastTurnDurationMs = d.turnDurationMs;
         out.tokens = addTokens(out.tokens, tokensOf(d));
-        addMetering(out, d.meteringUsage, 'value');
+        // Held apart: kiro-cli 3.7 also reports the same turn's spend in turn_completion, which wins below.
+        addMetering(metaOnly, d.meteringUsage, 'value');
         break;
       case 'sessionUpdate': {
         const u = d.update || {};
@@ -504,6 +507,7 @@ function aggregateStream(events) {
   out.sessionId = out.sessionIds[0] ?? null;
   out.turnDurationMs = out.runFinishedStatus === null ? null : lastTurnDurationMs;
   for (const [id, input] of subagentInputs) for (const n of subagentTargets(input, { nameIsAgent: v3SubagentIds.has(id) })) out.delegatedTo[n] = (out.delegatedTo[n] || 0) + 1;
+  if (out.meteringEntries === 0) { out.credits = metaOnly.credits; out.meteringEntries = metaOnly.meteringEntries; }
   out.skillsMcp.errors = skillErrorIds.size;
   if (out.skillsMcp.calls > 0) out.skillsMcpOk = out.skillsMcp.errors < out.skillsMcp.calls;
   out.askedUser = detectAskedUser(out);

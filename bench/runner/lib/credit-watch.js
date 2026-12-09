@@ -105,7 +105,10 @@ function makeSplitReader(sessionsDir, { flat = false } = {}) {
 function makeCreditMeter(file, { sessionsDir = null } = {}) {
   let offset = 0;
   let pending = '';
-  let total = 0;
+  // kiro-cli 3.7 reports a turn's spend in both a `metadata` event and turn_completion: the turn total wins, never the sum.
+  let metaTotal = 0;
+  let turnTotal = 0;
+  const total = () => (turnTotal > 0 ? turnTotal : metaTotal);
   let liveTotal = 0;
   let contextPct = 0;
   let sawV2 = false;
@@ -119,7 +122,7 @@ function makeCreditMeter(file, { sessionsDir = null } = {}) {
     /** Reads what was appended since the last call and returns the credits metered so far. */
     poll() {
       let fd;
-      try { fd = fs.openSync(file, 'r'); } catch { return total; }
+      try { fd = fs.openSync(file, 'r'); } catch { return total(); }
       try {
         const size = fs.fstatSync(fd).size;
         if (size > offset) {
@@ -136,7 +139,7 @@ function makeCreditMeter(file, { sessionsDir = null } = {}) {
             if (v2 && ev?.type === 'metadata') {
               sawV2 = true;
               for (const m of ev.data?.meteringUsage ?? []) {
-                if (m.unit === 'credit') { total += Number(m.value) || 0; liveTotal += Number(m.value) || 0; }
+                if (m.unit === 'credit') { metaTotal += Number(m.value) || 0; liveTotal += Number(m.value) || 0; }
               }
             } else if (ev?.type === 'sessionUpdate' && ev.data?.update?._meta?.kiro?.kind === 'context_usage') {
               const k = ev.data.update._meta.kiro;
@@ -146,12 +149,12 @@ function makeCreditMeter(file, { sessionsDir = null } = {}) {
               const turnKey = k.executionId ?? k.turnId;
               if (turnKey && countedTurns.has(turnKey)) continue;
               if (turnKey) countedTurns.add(turnKey);
-              for (const m of k.promptTurnSummaries ?? []) if (m.unit === 'credit') total += Number(m.usage) || 0;
+              for (const m of k.promptTurnSummaries ?? []) if (m.unit === 'credit') turnTotal += Number(m.usage) || 0;
             }
           }
         }
       } finally { fs.closeSync(fd); }
-      return total;
+      return total();
     },
     /**
      * poll(), then the credits metered mid-run: engine v2 metering, else the v3 session's creditSplit, else the estimate
