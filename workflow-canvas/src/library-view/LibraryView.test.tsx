@@ -380,6 +380,7 @@ describe('LibraryView', () => {
           name: 'adversarial-review',
           readOnly: false,
         }),
+        'copy',
       ),
     );
   });
@@ -541,6 +542,7 @@ describe('LibraryView', () => {
     await waitFor(() =>
       expect(onRootMoved).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'my-workflow', readOnly: false }),
+        'create',
       ),
     );
     expect(onAnnounce).toHaveBeenCalledWith('my-workflow created and opened.');

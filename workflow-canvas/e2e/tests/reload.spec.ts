@@ -211,6 +211,7 @@ test('opens the kept session when the code in the address is spent', async ({
   );
 
   await page.goto(launchUrl(NEW_CODE, 'again'));
+  await canvas.keepOpenedRecipe();
 
   await canvas.expectWorkflowDrawn();
   await expect(page.getByTestId('launch-notice')).toContainText(

@@ -4,10 +4,7 @@ import Badge from '@cloudscape-design/components/badge';
 import Box from '@cloudscape-design/components/box';
 import Button, { type ButtonProps } from '@cloudscape-design/components/button';
 import Container from '@cloudscape-design/components/container';
-import FormField from '@cloudscape-design/components/form-field';
 import Header from '@cloudscape-design/components/header';
-import Input from '@cloudscape-design/components/input';
-import Modal from '@cloudscape-design/components/modal';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import {
@@ -18,23 +15,18 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ApiError } from '../api/api';
 import type { LibraryReasons } from '../api/capabilities';
 import type { LibraryEntry, WorkflowDocument } from '../api/types';
 import { DesignView } from '../design-view/DesignView';
 import type { Scheduler } from '../execution/core';
 import { timerScheduler } from '../execution/timer-scheduler';
-import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
+import type { NextPorts } from '../next-ui/next-http';
 import { useEditor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import { nameErrorOf } from './name-rule';
 import { NewWorkflowDialog } from './NewWorkflowDialog';
-
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message !== ''
-    ? error.message
-    : fallback;
-}
+import { RecipeNameDialog } from './RecipeNameDialog';
+import { messageOf, settleRootMove } from './root-move';
 
 function copyNameOf(entry: LibraryEntry): string {
   const bare = entry.name.slice('library/'.length);
@@ -162,7 +154,8 @@ export function LibraryView({
   ports: NextPorts;
   workflow: LoadedWorkflow;
   agents: readonly { readonly id: string; readonly summary: string }[];
-  onRootMoved: (document: WorkflowDocument) => void;
+  /** `via` says which call moved the root: a Library copy or a new recipe. */
+  onRootMoved: (document: WorkflowDocument, via: 'copy' | 'create') => void;
   onRootUncertain: (message: string) => void;
   onAnnounce: (message: string) => void;
   activeRunReason?: string;
@@ -289,24 +282,22 @@ export function LibraryView({
     copyRequest.current = true;
     setSaving(true);
     setCopyFailure(undefined);
-    void ports
-      .copyLibrary(copying.name, copyName)
-      .then((document) => {
-        setCopying(undefined);
-        onAnnounce(`${copyName} created and opened.`);
-        onRootMoved(document);
-      })
-      .catch((error: unknown) => {
-        if (error instanceof ApiError && error.code === ROOT_UNCERTAIN_CODE) {
-          onRootUncertain(error.message);
-        } else {
-          setCopyFailure(messageOf(error, 'The recipe was not copied.'));
-        }
-      })
-      .finally(() => {
-        copyRequest.current = false;
-        setSaving(false);
-      });
+    void settleRootMove(
+      ports.copyLibrary(copying.name, copyName),
+      {
+        onMoved: (document) => {
+          setCopying(undefined);
+          onAnnounce(`${copyName} created and opened.`);
+          onRootMoved(document, 'copy');
+        },
+        onUncertain: onRootUncertain,
+        onRefused: setCopyFailure,
+      },
+      'The recipe was not copied.',
+    ).finally(() => {
+      copyRequest.current = false;
+      setSaving(false);
+    });
   }
 
   function closeWizard() {
@@ -327,24 +318,22 @@ export function LibraryView({
     createRequest.current = true;
     setCreateSaving(true);
     setCreateFailure(undefined);
-    void ports
-      .createWorkflow(name, text)
-      .then((document) => {
-        setCreating(false);
-        onAnnounce(`${name} created and opened.`);
-        onRootMoved(document);
-      })
-      .catch((error: unknown) => {
-        if (error instanceof ApiError && error.code === ROOT_UNCERTAIN_CODE) {
-          onRootUncertain(error.message);
-        } else {
-          setCreateFailure(messageOf(error, 'The recipe was not created.'));
-        }
-      })
-      .finally(() => {
-        createRequest.current = false;
-        setCreateSaving(false);
-      });
+    void settleRootMove(
+      ports.createWorkflow(name, text),
+      {
+        onMoved: (document) => {
+          setCreating(false);
+          onAnnounce(`${name} created and opened.`);
+          onRootMoved(document, 'create');
+        },
+        onUncertain: onRootUncertain,
+        onRefused: setCreateFailure,
+      },
+      'The recipe was not created.',
+    ).finally(() => {
+      createRequest.current = false;
+      setCreateSaving(false);
+    });
   }
 
   function backToList() {
@@ -462,43 +451,18 @@ export function LibraryView({
             onCandidateEdited={() => setCreateFailure(undefined)}
           />
         )}
-        <Modal
+        <RecipeNameDialog
           visible={copying !== undefined}
-          onDismiss={() => !saving && setCopying(undefined)}
-          closeAriaLabel="Close the dialog"
           header="Start from this recipe"
-          footer={
-            <Box float="right">
-              <SpaceBetween direction="horizontal" size="xs">
-                <Button disabled={saving} onClick={() => setCopying(undefined)}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="primary"
-                  loading={saving}
-                  disabled={
-                    nameError !== undefined || copyRefusal !== undefined
-                  }
-                  disabledReason={copyRefusal}
-                  onClick={createCopy}
-                >
-                  Create copy
-                </Button>
-              </SpaceBetween>
-            </Box>
-          }
-        >
-          <SpaceBetween size="m">
-            {copyFailure && <Alert type="error">{copyFailure}</Alert>}
-            <FormField label="Recipe name" errorText={nameError}>
-              <Input
-                value={copyName}
-                disabled={saving}
-                onChange={({ detail }) => setCopyName(detail.value)}
-              />
-            </FormField>
-          </SpaceBetween>
-        </Modal>
+          submitLabel="Create copy"
+          name={copyName}
+          saving={saving}
+          failure={copyFailure}
+          refusal={copyRefusal}
+          onName={setCopyName}
+          onDismiss={() => setCopying(undefined)}
+          onSubmit={createCopy}
+        />
       </SpaceBetween>
     </Box>
   );

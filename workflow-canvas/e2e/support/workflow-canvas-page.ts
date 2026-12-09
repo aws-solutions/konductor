@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, type Locator, type Page } from '@playwright/test';
+import { STUB_LAUNCH_CODE } from '../../playwright.shared';
+import { sharedSession } from './session';
 
 /** View labels in display order, including the places of the top bar. */
 export const TAB_NAMES = ['Design', 'Run', 'Library', 'Runs'] as const;
@@ -117,11 +119,44 @@ export class WorkflowCanvasPage {
 
   /**
    * Loads the app, with the launch code in the address as the server prints
-   * it when `launchCode` is given, and waits for the title.
+   * it when `launchCode` is given, and waits for the title. A code that
+   * opens a fresh page lands on the start screen, which this leaves for the
+   * recipe the page opened on.
    */
   async open(launchCode?: string): Promise<void> {
     await this.page.goto(launchCode ? `/#${launchCode}` : '/');
     await this.title.waitFor();
+    if (!launchCode) return;
+    // A refused code with no kept session ends in the load error, and a code put
+    // into a page that is already open changes only the fragment, so neither
+    // shows the screen.
+    const keep = this.page.getByRole('button', { name: /^Keep editing / });
+    await expect(
+      keep
+        .or(this.graph)
+        .or(this.page.getByText('The recipe did not load'))
+        .first(),
+    ).toBeVisible();
+    if (await keep.isVisible()) await keep.click();
+  }
+
+  /** Opens a fresh page, which lands on the start screen, and waits for it. */
+  async openStartScreen(): Promise<void> {
+    await this.page.route('**/api/session', (route) =>
+      route.fulfill({ json: sharedSession() }),
+    );
+    await this.page.goto(`/#${STUB_LAUNCH_CODE}`);
+    await expect(
+      this.page.getByRole('heading', {
+        level: 1,
+        name: 'How do you want to start?',
+      }),
+    ).toBeVisible();
+  }
+
+  /** Leaves the start screen for the recipe the page opened on. */
+  async keepOpenedRecipe(): Promise<void> {
+    await this.page.getByRole('button', { name: /^Keep editing / }).click();
   }
 
   /** Presses the theme button and waits until the page is in the other mode. */

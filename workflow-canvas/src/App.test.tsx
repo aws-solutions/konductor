@@ -1052,3 +1052,363 @@ describe('App and the risk of opening another workflow', () => {
     expect(swapRisk.get()).toEqual({ draft: true, run: false });
   });
 });
+
+describe('App, the start screen of a freshly opened page', () => {
+  const READY_ENTRY = {
+    name: 'library/k-adversarial-pull-request-review',
+    title: 'Adversarial pull request review',
+    summary: 'Review a pull request.',
+    status: 'ready' as const,
+  };
+
+  function renamed(name: string) {
+    return {
+      ...HELLO_DOCUMENT,
+      name,
+      view: HELLO_DOCUMENT.view && { ...HELLO_DOCUMENT.view, name },
+    };
+  }
+
+  function openFresh(next: NextPorts = fakeNextPorts()) {
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT))}
+        startScreen
+        nextPortsFor={() => next}
+      />,
+    );
+    return next;
+  }
+
+  const startHeading = () =>
+    screen.findByRole('heading', {
+      level: 1,
+      name: 'How do you want to start?',
+    });
+
+  async function copyThroughLibrary(choice: string) {
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: choice }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Start from ${READY_ENTRY.title}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
+  }
+
+  const libraryPorts = () =>
+    fakeNextPorts({
+      listLibrary: async () => [READY_ENTRY],
+      copyLibrary: async () => renamed('review-copy'),
+    });
+
+  it('asks how to start in place of the canvas', async () => {
+    openFresh();
+    await startHeading();
+    expect(screen.queryByRole('tab', { name: 'Design' })).toBeNull();
+    expect(screen.queryByTestId('node-stage-draft')).toBeNull();
+  });
+
+  it('opens the recipe the page opened on when it is kept', async () => {
+    openFresh();
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing hello' }));
+
+    expect(await screen.findByTestId('node-stage-draft')).toBeTruthy();
+    const designTab = screen.getByRole('tab', { name: 'Design' });
+    expect(designTab.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('opens a blank recipe on Design once it is named', async () => {
+    const next = openFresh(
+      fakeNextPorts({
+        createWorkflow: vi.fn(async () => renamed('my-recipe')),
+      }),
+    );
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
+    fireEvent.change(
+      within(
+        screen.getByRole('dialog', { name: 'Blank recipe' }),
+      ).getByLabelText('Recipe name'),
+      { target: { value: 'my-recipe' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /my-recipe/ }),
+    ).toBeTruthy();
+    expect(next.createWorkflow).toHaveBeenCalledWith(
+      'my-recipe',
+      expect.stringContaining('name: my-recipe'),
+    );
+    const designTab = screen.getByRole('tab', { name: 'Design' });
+    expect(designTab.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('lands a Library copy on Design', async () => {
+    openFresh(libraryPorts());
+    await copyThroughLibrary('Copy from Library');
+
+    const designTab = screen.getByRole('tab', { name: 'Design' });
+    expect(designTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+  });
+
+  it('lands a Library start on Run, with the command that trusts the copy', async () => {
+    openFresh(libraryPorts());
+    await copyThroughLibrary('Start from Library');
+
+    const runTab = screen.getByRole('tab', { name: 'Run' });
+    expect(runTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Trust it before the first run')).toBeTruthy();
+    expect(screen.getByText('konductor flow trust review-copy')).toBeTruthy();
+  });
+
+  it('closes the trust note when it is dismissed', async () => {
+    openFresh(libraryPorts());
+    await copyThroughLibrary('Start from Library');
+    expect(screen.getByText('Trust it before the first run')).toBeTruthy();
+
+    const dismiss = screen.getByRole('button', {
+      name: 'Dismiss the trust note',
+    });
+    dismiss.focus();
+    fireEvent.click(dismiss);
+
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('tab', { name: 'Run' }),
+    );
+  });
+
+  it('lands a later Library copy on Design after a Library start', async () => {
+    openFresh(libraryPorts());
+    await copyThroughLibrary('Start from Library');
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Start from ${READY_ENTRY.title}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+
+    await vi.waitFor(() =>
+      expect(
+        screen
+          .getByRole('tab', { name: 'Design' })
+          .getAttribute('aria-selected'),
+      ).toBe('true'),
+    );
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+  });
+
+  it('lands a Library copy on Design once the recipe was kept after Start from Library', async () => {
+    openFresh(libraryPorts());
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
+    await screen.findByRole('button', {
+      name: `Start from ${READY_ENTRY.title}`,
+    });
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep editing hello' }),
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Start from ${READY_ENTRY.title}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
+    expect(
+      screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+  });
+
+  it('lands a Library copy on Design after leaving the Library that Start from Library opened', async () => {
+    openFresh(libraryPorts());
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
+    await screen.findByRole('button', {
+      name: `Start from ${READY_ENTRY.title}`,
+    });
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
+    await startHeading();
+    fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Start from ${READY_ENTRY.title}`,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
+    expect(
+      screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.queryByText('Trust it before the first run')).toBeNull();
+  });
+
+  it('opens a New recipe on Design even after Start from Library', async () => {
+    openFresh(
+      fakeNextPorts({
+        listLibrary: async () => [READY_ENTRY],
+        createWorkflow: async () => renamed('my-recipe'),
+      }),
+    );
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New recipe' }));
+    const wizard = screen.getByRole('dialog', { name: /New recipe: Step/ });
+    fireEvent.change(within(wizard).getByLabelText('Recipe name'), {
+      target: { value: 'my-recipe' },
+    });
+    fireEvent.change(within(wizard).getByLabelText('Outcome'), {
+      target: { value: 'Ship the change' },
+    });
+    fireEvent.click(within(wizard).getByRole('button', { name: 'Next' }));
+    fireEvent.click(within(wizard).getByRole('button', { name: 'Create' }));
+    await screen.findByRole('heading', { level: 1, name: /my-recipe/ });
+
+    const designTab = screen.getByRole('tab', { name: 'Design' });
+    expect(designTab.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('moves focus to the Design tab when the recipe is kept', async () => {
+    openFresh();
+    await startHeading();
+    const keep = screen.getByRole('button', { name: 'Keep editing hello' });
+    keep.focus();
+    fireEvent.click(keep);
+    await screen.findByTestId('node-stage-draft');
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('tab', { name: 'Design' }),
+    );
+  });
+
+  it('moves focus to the Library place from a Library choice', async () => {
+    openFresh(libraryPorts());
+    await startHeading();
+    const choice = screen.getByRole('button', { name: 'Copy from Library' });
+    choice.focus();
+    fireEvent.click(choice);
+    await screen.findByRole('button', {
+      name: `Start from ${READY_ENTRY.title}`,
+    });
+
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    expect(document.activeElement).toBe(
+      within(places).getByRole('button', { name: 'Library' }),
+    );
+  });
+
+  const GREYED_STARTS = [
+    'Start blank',
+    'Copy from Library',
+    'Start from Library',
+  ];
+
+  const keepGreyed = () =>
+    screen
+      .getByRole('button', { name: 'Keep editing hello' })
+      .getAttribute('aria-disabled');
+
+  it('greys every start the server cannot serve, but not Keep editing', async () => {
+    const base = loaded(HELLO_DOCUMENT);
+    const load = settled(
+      base.ok
+        ? { ...base, workflow: { ...base.workflow, capabilities: [] } }
+        : base,
+    );
+    render(
+      <App load={load} startScreen nextPortsFor={() => fakeNextPorts()} />,
+    );
+    await startHeading();
+    for (const name of GREYED_STARTS) {
+      expect(
+        screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+      ).toBe('true');
+    }
+    expect(keepGreyed()).toBeNull();
+  });
+
+  it('greys both Library starts when the server cannot copy from the Library', async () => {
+    const base = loaded(HELLO_DOCUMENT);
+    const load = settled(
+      base.ok
+        ? {
+            ...base,
+            workflow: {
+              ...base.workflow,
+              capabilities: [
+                'listLibrary',
+                'getLibraryWorkflow',
+                'createWorkflow',
+                'listAgents',
+              ],
+            },
+          }
+        : base,
+    );
+    render(
+      <App load={load} startScreen nextPortsFor={() => fakeNextPorts()} />,
+    );
+    await startHeading();
+    for (const name of ['Copy from Library', 'Start from Library']) {
+      expect(
+        screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+      ).toBe('true');
+    }
+    expect(
+      screen
+        .getByRole('button', { name: 'Start blank' })
+        .getAttribute('aria-disabled'),
+    ).toBeNull();
+  });
+
+  it('greys every start while a run is active, but not Keep editing', async () => {
+    render(
+      <App
+        load={settled(loaded(HELLO_DOCUMENT))}
+        startScreen
+        runMemory={{
+          recall: () => '20261024-0412-a7b3c',
+          remember: () => undefined,
+          forget: () => undefined,
+        }}
+        nextPortsFor={() => fakeNextPorts()}
+      />,
+    );
+    await startHeading();
+    await vi.waitFor(() => {
+      for (const name of GREYED_STARTS) {
+        expect(
+          screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+        ).toBe('true');
+      }
+    });
+    expect(keepGreyed()).toBeNull();
+  });
+
+  it('comes back to the start screen from the Library until a choice is made', async () => {
+    openFresh(libraryPorts());
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
+    await screen.findByRole('heading', { level: 1, name: 'Library' });
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
+
+    expect(await startHeading()).toBeTruthy();
+  });
+});

@@ -35,6 +35,8 @@ import {
 import { timerScheduler } from './execution/timer-scheduler';
 import type { SwapRisk } from './launch/swap-guard';
 import { LibraryView } from './library-view/LibraryView';
+import { TrustNote } from './library-view/TrustNote';
+import type { WorkflowDocument } from './api/types';
 import type { NextPorts } from './next-ui/next-http';
 import { NextRunAnnouncements } from './next-ui/NextRunAnnouncements';
 import { oneCheck } from './next-ui/one-check';
@@ -43,6 +45,8 @@ import { PARAMS_LOADING, type ParamsState } from './run-view/run-params';
 import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { RunsView } from './runs-view/RunsView';
+import { StartScreen } from './start-view/StartScreen';
+import { viewTabId } from './chrome/ModeSwitch';
 import {
   useRunController,
   type RunViewPorts,
@@ -133,9 +137,14 @@ function dataFailures(next: NextData): readonly string[] {
  * own. The page, not the view that draws it, follows a run, so a change of
  * view does not stop the only follower, and the run drives the swap guard
  * and the live region.
+ *
+ * With `startScreen`, the canvas place first asks how to start: a blank
+ * recipe, a Library copy for Design or for Run, or the recipe the page opened
+ * on. It steps aside once the root moves or the person keeps that recipe.
  */
 export function App({
   load,
+  startScreen = false,
   notice,
   scheduler = timerScheduler,
   runMemory,
@@ -143,6 +152,8 @@ export function App({
   nextPortsFor,
 }: {
   load: Promise<LoadResult>;
+  /** Whether the canvas place opens on the start screen. */
+  startScreen?: boolean;
   /** Shown above the view, such as the refusal of a pasted launch address. */
   notice?: ReactNode;
   scheduler?: Scheduler;
@@ -235,6 +246,11 @@ export function App({
   const [submittedText, setSubmittedText] = useState<string>();
   const [rootBlocked, setRootBlocked] = useState<string>();
   const [libraryAnnouncement, setLibraryAnnouncement] = useState('');
+  const [starting, setStarting] = useState(startScreen);
+  // Where the next Library copy lands: Run only when the start screen asked
+  // to start from a Library recipe as it is.
+  const [landing, setLanding] = useState<CanvasView>('designer');
+  const [trustNoteFor, setTrustNoteFor] = useState<string>();
   // The outcome the Design view draws, kept with the load it is of so a
   // title never shows the outcome of the recipe open before.
   const [drawn, setDrawn] = useState<{ of: unknown; outcome: string }>();
@@ -369,6 +385,17 @@ export function App({
           ...candidate,
           content: <WorkflowGate result={result}>{() => null}</WorkflowGate>,
         }));
+  const openMovedRoot = (
+    moved: { source: LoadedWorkflow; document: WorkflowDocument },
+    target: CanvasView,
+  ) => {
+    setCopied(moved);
+    setStarting(false);
+    setLanding('designer');
+    setTrustNoteFor(target === 'execution' ? moved.document.name : undefined);
+    setCanvasView(target);
+    setView(target);
+  };
   const libraryView: PageView<ViewId> = {
     id: 'library',
     label: 'Library',
@@ -392,11 +419,12 @@ export function App({
             setCanvasView('designer');
             setView('designer');
           }}
-          onRootMoved={(copiedDocument) => {
-            setCopied({ source, document: copiedDocument });
-            setCanvasView('designer');
-            setView('designer');
-          }}
+          onRootMoved={(movedDocument, via) =>
+            openMovedRoot(
+              { source, document: movedDocument },
+              via === 'copy' ? landing : 'designer',
+            )
+          }
         />
       ) : (
         <WorkflowGate result={result}>{() => null}</WorkflowGate>
@@ -452,6 +480,46 @@ export function App({
         ),
       }))
     : [...workflowViews, libraryView, runsView];
+  const startView =
+    starting &&
+    !isPlace(view) &&
+    !rootBlocked &&
+    nextPorts &&
+    loaded &&
+    source ? (
+      <StartScreen
+        root={loaded.document.name}
+        agents={next.agents.map((agent) => agent.id)}
+        createWorkflow={nextPorts.createWorkflow}
+        createRefusal={
+          createReason ?? (nextRun.active ? ACTIVE_RUN_REASON : undefined)
+        }
+        libraryRefusal={
+          libraryReasons?.list ??
+          libraryReasons?.copy ??
+          (nextRun.active ? ACTIVE_RUN_REASON : undefined)
+        }
+        onCreated={(document) => {
+          setLibraryAnnouncement(`${document.name} created and opened.`);
+          openMovedRoot({ source, document }, 'designer');
+        }}
+        onRootUncertain={(message) => {
+          setRootBlocked(message);
+          setStarting(false);
+        }}
+        onLibrary={(target) => {
+          setLanding(target);
+          // The choice's own button goes with the start screen, so focus
+          // moves to the place the person went to.
+          window.document.getElementById(viewTabId('library'))?.focus();
+          setView('library');
+        }}
+        onKeep={() => {
+          setStarting(false);
+          setLanding('designer');
+        }}
+      />
+    ) : undefined;
   useEffect(
     () => swapRisk?.set({ draft: unsaved, run: nextRun.active }),
     [swapRisk, unsaved, nextRun.active],
@@ -463,6 +531,7 @@ export function App({
         place={isPlace(view) ? view : 'canvas'}
         onPlace={(place) => {
           setLibraryAnnouncement('');
+          if (place !== 'library') setLanding('designer');
           setView(place === 'canvas' ? canvasView : place);
         }}
         onToggle={toggleMode}
@@ -478,21 +547,29 @@ export function App({
             defaultPadding
             breadcrumbs={
               <Breadcrumbs
-                workflowName={isPlace(view) ? OTHER_PLACES[view] : workflowName}
+                workflowName={
+                  isPlace(view)
+                    ? OTHER_PLACES[view]
+                    : startView
+                      ? undefined
+                      : workflowName
+                }
               />
             }
             header={
               <Header
                 variant="h1"
                 actions={
-                  !isPlace(view) ? (
+                  !isPlace(view) && !startView ? (
                     <PageHeaderActions
                       views={workflowViews}
                       active={view}
                       state={rootBlocked ? undefined : editor?.state}
                       running={nextRun.active}
                       {...(rootBlocked ? {} : { runControls })}
-                      focusRequest={rootBlocked ? 2 : copied ? 1 : 0}
+                      focusRequest={
+                        rootBlocked ? 2 : copied ? 1 : startScreen ? 3 : 0
+                      }
                       onView={(nextView) => {
                         setLibraryAnnouncement('');
                         setCanvasView(nextView);
@@ -505,6 +582,8 @@ export function App({
               >
                 {isPlace(view) ? (
                   OTHER_PLACES[view]
+                ) : startView ? (
+                  'How do you want to start?'
                 ) : (
                   <PageTitle
                     outcome={
@@ -529,7 +608,22 @@ export function App({
               reasonSentence={reasonSentence}
               announcement={libraryAnnouncement}
             />
-            <ModePanels views={views} active={view} />
+            {trustNoteFor !== undefined &&
+              trustNoteFor === workflowName &&
+              view === 'execution' && (
+                <TrustNote
+                  name={trustNoteFor}
+                  onDismiss={() => {
+                    // The close button goes with the note, so focus moves to
+                    // the Run tab instead of dropping to the page.
+                    window.document
+                      .getElementById(viewTabId('execution'))
+                      ?.focus();
+                    setTrustNoteFor(undefined);
+                  }}
+                />
+              )}
+            {startView ?? <ModePanels views={views} active={view} />}
           </ContentLayout>
         }
       />

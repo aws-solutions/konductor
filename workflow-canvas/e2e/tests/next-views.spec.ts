@@ -557,6 +557,7 @@ for (const query of ['ui=next', 'ui=classic']) {
 
     await page.goto(`/?${query}#${STUB_LAUNCH_CODE}`);
     await canvas.title.waitFor();
+    await canvas.keepOpenedRecipe();
 
     await canvas.expectWorkflowDrawn();
     await expect(page.getByTestId('yaml-text')).toBeVisible();
