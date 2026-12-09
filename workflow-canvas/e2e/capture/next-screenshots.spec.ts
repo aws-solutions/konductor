@@ -20,10 +20,12 @@ import {
   running,
 } from '../support/run-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
+import { sharedSession } from '../support/session';
+import { STUB_LAUNCH_CODE } from '../../playwright.shared';
 import { MAX_GOAL_CHARS } from '../../stub-api/core/contract.ts';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
 import type { DesignerPage } from '../support/designer-page';
-import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
+import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 // Run with `npm run screenshots`. These save the PNGs of the page views. They
 // assert only what they must to reach the state they save.
@@ -87,6 +89,35 @@ test('capture the New recipe review step in the dark mode', async ({
   await expect(wizard.getByText('review-this-change.yml')).toBeVisible();
 
   await saveFullPageScreenshot(canvas.page, 'next-new-workflow-review-dark');
+});
+
+// The `canvas` fixture leaves the start screen, so these open the page
+// themselves.
+async function openStartScreen(page: Page): Promise<WorkflowCanvasPage> {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: sharedSession() }),
+  );
+  await page.goto(`/#${STUB_LAUNCH_CODE}`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'How do you want to start?' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Keep editing / }),
+  ).toBeVisible();
+  return new WorkflowCanvasPage(page);
+}
+
+test('capture the start screen', async ({ page }) => {
+  await openStartScreen(page);
+
+  await saveFullPageScreenshot(page, 'next-start');
+});
+
+test('capture the start screen in the dark mode', async ({ page }) => {
+  const canvas = await openStartScreen(page);
+  await canvas.switchTheme();
+
+  await saveFullPageScreenshot(page, 'next-start-dark');
 });
 
 test('capture the Library on a server that has not got it', async ({

@@ -35,6 +35,8 @@ import {
 import { timerScheduler } from './execution/timer-scheduler';
 import type { SwapRisk } from './launch/swap-guard';
 import { LibraryView } from './library-view/LibraryView';
+import { TrustNote } from './library-view/TrustNote';
+import type { WorkflowDocument } from './api/types';
 import type { NextPorts } from './next-ui/next-http';
 import { NextRunAnnouncements } from './next-ui/NextRunAnnouncements';
 import { oneCheck } from './next-ui/one-check';
@@ -43,6 +45,7 @@ import { PARAMS_LOADING, type ParamsState } from './run-view/run-params';
 import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { RunsView } from './runs-view/RunsView';
+import { StartScreen } from './start-view/StartScreen';
 import {
   useRunController,
   type RunViewPorts,
@@ -133,9 +136,14 @@ function dataFailures(next: NextData): readonly string[] {
  * own. The page, not the view that draws it, follows a run, so a change of
  * view does not stop the only follower, and the run drives the swap guard
  * and the live region.
+ *
+ * With `startScreen`, the canvas place first asks how to start: a blank
+ * recipe, a Library copy for Design or for Run, or the recipe the page opened
+ * on. It steps aside once the root moves or the person keeps that recipe.
  */
 export function App({
   load,
+  startScreen = false,
   notice,
   scheduler = timerScheduler,
   runMemory,
@@ -143,6 +151,8 @@ export function App({
   nextPortsFor,
 }: {
   load: Promise<LoadResult>;
+  /** Whether the canvas place opens on the start screen. */
+  startScreen?: boolean;
   /** Shown above the view, such as the refusal of a pasted launch address. */
   notice?: ReactNode;
   scheduler?: Scheduler;
@@ -235,6 +245,11 @@ export function App({
   const [submittedText, setSubmittedText] = useState<string>();
   const [rootBlocked, setRootBlocked] = useState<string>();
   const [libraryAnnouncement, setLibraryAnnouncement] = useState('');
+  const [starting, setStarting] = useState(startScreen);
+  // Where the next Library copy lands: Run only when the start screen asked
+  // to start from a Library recipe as it is.
+  const [landing, setLanding] = useState<CanvasView>('designer');
+  const [trustNoteFor, setTrustNoteFor] = useState<string>();
   const workflowName = openWorkflowName(saved);
   const next = useNextData({
     ports: nextPorts,
@@ -361,6 +376,17 @@ export function App({
           ...candidate,
           content: <WorkflowGate result={result}>{() => null}</WorkflowGate>,
         }));
+  const openMovedRoot = (
+    moved: { source: LoadedWorkflow; document: WorkflowDocument },
+    target: CanvasView,
+  ) => {
+    setCopied(moved);
+    setStarting(false);
+    setLanding('designer');
+    setTrustNoteFor(target === 'execution' ? moved.document.name : undefined);
+    setCanvasView(target);
+    setView(target);
+  };
   const libraryView: PageView<ViewId> = {
     id: 'library',
     label: 'Library',
@@ -384,11 +410,9 @@ export function App({
             setCanvasView('designer');
             setView('designer');
           }}
-          onRootMoved={(copiedDocument) => {
-            setCopied({ source, document: copiedDocument });
-            setCanvasView('designer');
-            setView('designer');
-          }}
+          onRootMoved={(copiedDocument) =>
+            openMovedRoot({ source, document: copiedDocument }, landing)
+          }
         />
       ) : (
         <WorkflowGate result={result}>{() => null}</WorkflowGate>
@@ -444,6 +468,43 @@ export function App({
         ),
       }))
     : [...workflowViews, libraryView, runsView];
+  const startView =
+    starting &&
+    !isPlace(view) &&
+    !rootBlocked &&
+    nextPorts &&
+    loaded &&
+    source ? (
+      <StartScreen
+        root={loaded.document.name}
+        agents={next.agents.map((agent) => agent.id)}
+        createWorkflow={nextPorts.createWorkflow}
+        createRefusal={
+          createReason ?? (nextRun.active ? ACTIVE_RUN_REASON : undefined)
+        }
+        libraryRefusal={
+          libraryReasons?.list ??
+          libraryReasons?.copy ??
+          (nextRun.active ? ACTIVE_RUN_REASON : undefined)
+        }
+        onCreated={(document) => {
+          setLibraryAnnouncement(`${document.name} created and opened.`);
+          openMovedRoot({ source, document }, 'designer');
+        }}
+        onRootUncertain={(message) => {
+          setRootBlocked(message);
+          setStarting(false);
+        }}
+        onLibrary={(target) => {
+          setLanding(target);
+          setView('library');
+        }}
+        onKeep={() => {
+          setStarting(false);
+          setLanding('designer');
+        }}
+      />
+    ) : undefined;
   useEffect(
     () => swapRisk?.set({ draft: unsaved, run: nextRun.active }),
     [swapRisk, unsaved, nextRun.active],
@@ -470,14 +531,20 @@ export function App({
             defaultPadding
             breadcrumbs={
               <Breadcrumbs
-                workflowName={isPlace(view) ? OTHER_PLACES[view] : workflowName}
+                workflowName={
+                  isPlace(view)
+                    ? OTHER_PLACES[view]
+                    : startView
+                      ? undefined
+                      : workflowName
+                }
               />
             }
             header={
               <Header
                 variant="h1"
                 actions={
-                  !isPlace(view) ? (
+                  !isPlace(view) && !startView ? (
                     <PageHeaderActions
                       views={workflowViews}
                       active={view}
@@ -497,6 +564,8 @@ export function App({
               >
                 {isPlace(view) ? (
                   OTHER_PLACES[view]
+                ) : startView ? (
+                  'How do you want to start?'
                 ) : (
                   <PageTitle
                     outcome={editor?.state.saved.view.intent.outcome ?? ''}
@@ -517,7 +586,10 @@ export function App({
               reasonSentence={reasonSentence}
               announcement={libraryAnnouncement}
             />
-            <ModePanels views={views} active={view} />
+            {trustNoteFor !== undefined &&
+              trustNoteFor === workflowName &&
+              view === 'execution' && <TrustNote name={trustNoteFor} />}
+            {startView ?? <ModePanels views={views} active={view} />}
           </ContentLayout>
         }
       />

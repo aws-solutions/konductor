@@ -59,6 +59,7 @@ test('opens the workflow when the answer comes after the notice', async ({
   answer();
 
   const canvas = new WorkflowCanvasPage(page);
+  await canvas.keepOpenedRecipe();
   await canvas.expectWorkflowDrawn();
   await expect(page.getByTestId('launch-wait')).toHaveCount(0);
 });

@@ -196,6 +196,24 @@ opens the new workflow only when the root is the name it asked for with the
 text it sent; anything else blocks editing and running until the page is
 reloaded, exactly as a Library copy does.
 
+## The start screen
+
+A page opened from a launch address starts on **How do you want to start?** in
+the Canvas place, in place of the drawing. A reload goes straight back to the
+recipe it showed. The screen offers four ways to start:
+
+- **Blank** asks only for a name and creates the **Blank** starter, with an
+  outcome line to edit later. It opens in Design.
+- **Copy from Library** opens the Library. The copy made there opens in Design.
+- **Start from Library** opens the Library too, but the copy opens in Run, with
+  the `konductor flow trust` command for it. A run can only use the recipe the
+  session is on, so a Library recipe runs through a copy.
+- **Open yours** keeps the recipe the page was opened on. The API lists no
+  other recipe of the project, so that is the only one offered.
+
+The Library and Runs places stay reachable; Canvas shows the start screen again
+until a choice is made.
+
 ## The New recipe wizard
 
 A recipe is a workflow file: the word the UI uses for one. The command line

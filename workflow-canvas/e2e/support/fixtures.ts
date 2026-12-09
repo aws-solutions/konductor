@@ -131,8 +131,7 @@ export async function openDeclaringChecks(
     });
   });
   const canvas = new WorkflowCanvasPage(page);
-  await page.goto(`/#${STUB_LAUNCH_CODE}`);
-  await canvas.title.waitFor();
+  await canvas.open(STUB_LAUNCH_CODE);
   await canvas.selectTab('Run');
   return canvas;
 }
@@ -151,8 +150,7 @@ export async function openDeclaringParams(
   );
   await declareParams(page);
   const canvas = new WorkflowCanvasPage(page);
-  await page.goto(`/#${STUB_LAUNCH_CODE}`);
-  await canvas.title.waitFor();
+  await canvas.open(STUB_LAUNCH_CODE);
   await canvas.selectTab('Run');
   await canvas.openGoal();
   return canvas;

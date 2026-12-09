@@ -44,7 +44,10 @@ const nextPortsFor = (workflow: LoadedWorkflow) => {
   });
 };
 
-const source = createWorkflowSource(tap.api, takeLaunchCode(window), sessions);
+// A launch code in the address is a freshly opened page, which starts on the
+// start screen; a reload has no code and goes back to the recipe it showed.
+const firstCode = takeLaunchCode(window);
+const source = createWorkflowSource(tap.api, firstCode, sessions);
 const swapRisk = createSwapRisk();
 watchLaunchCode(
   window,
@@ -62,6 +65,7 @@ function Root() {
   return (
     <App
       load={load}
+      startScreen={firstCode !== undefined}
       notice={
         <>
           <LaunchWait load={load} source={source} />

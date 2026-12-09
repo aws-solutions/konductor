@@ -13,20 +13,23 @@ import Steps from '@cloudscape-design/components/steps';
 import Tiles from '@cloudscape-design/components/tiles';
 import { useMemo, useState } from 'react';
 import { CodeText } from '../code-pane/CodeText';
-// Straight from the module, not the editing core's barrel: the wizard is the
-// only reader of the starters, and almost every view imports that barrel.
+// Straight from the module, not the editing core's barrel: only the wizard
+// and the start screen read the starters, and almost every view imports that
+// barrel.
 import { STARTERS, starterOf, starterText } from '../designer/core/starters';
 import { nameErrorOf } from './name-rule';
+import { TrustNote } from './TrustNote';
 
 /** The longest `intent.outcome` the contract takes, in code points. */
 const OUTCOME_LONGEST = 300;
 
 /**
- * Why the wizard will not create from an empty agent catalog. Every starter's
+ * Why no new recipe is created from an empty agent catalog. Every starter's
  * stages name an agent, so a server with none has nothing a run could use.
  * The server takes the text as it is sent, so this is the page's own refusal.
  */
-const NO_AGENTS = 'There is no agent for the first stage of a new recipe.';
+export const NO_AGENTS =
+  'There is no agent for the first stage of a new recipe.';
 const NO_AGENTS_FIX =
   'Install the agents with `konductor install`, then try again.';
 
@@ -177,17 +180,7 @@ export function NewWorkflowDialog({
                 onChange={() => undefined}
               />
             </FormField>
-            {/* The command says "flow", not "recipe", so the one sentence
-                that joins the two words goes wherever the page hands a
-                command over. */}
-            <Alert type="info" header="Trust it before the first run">
-              A new recipe starts untrusted. Run{' '}
-              <Box variant="code" display="inline">
-                {`konductor flow trust ${name}`}
-              </Box>{' '}
-              in a terminal before you run it. A recipe is a workflow file,
-              which is the word the command line uses for one.
-            </Alert>
+            <TrustNote name={name} />
           </SpaceBetween>
         ) : (
           <SpaceBetween size="l">

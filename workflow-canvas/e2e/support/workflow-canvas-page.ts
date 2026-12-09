@@ -117,11 +117,29 @@ export class WorkflowCanvasPage {
 
   /**
    * Loads the app, with the launch code in the address as the server prints
-   * it when `launchCode` is given, and waits for the title.
+   * it when `launchCode` is given, and waits for the title. A code that
+   * opens a fresh page lands on the start screen, which this leaves for the
+   * recipe the page opened on.
    */
   async open(launchCode?: string): Promise<void> {
     await this.page.goto(launchCode ? `/#${launchCode}` : '/');
     await this.title.waitFor();
+    if (!launchCode) return;
+    // A refused code ends in the load error, and a code put into a page that
+    // is already open changes only the fragment, so neither shows the screen.
+    const keep = this.page.getByRole('button', { name: /^Keep editing / });
+    await expect(
+      keep
+        .or(this.graph)
+        .or(this.page.getByText('The recipe did not load'))
+        .first(),
+    ).toBeVisible();
+    if (await keep.isVisible()) await keep.click();
+  }
+
+  /** Leaves the start screen for the recipe the page opened on. */
+  async keepOpenedRecipe(): Promise<void> {
+    await this.page.getByRole('button', { name: /^Keep editing / }).click();
   }
 
   /** Presses the theme button and waits until the page is in the other mode. */

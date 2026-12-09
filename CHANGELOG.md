@@ -146,6 +146,7 @@ reference.
   list keeps the two tables from drifting apart.
 - `workflow-canvas/scripts/e2e-real.sh` also runs the canvas tests that save, on the temporary project it gives the real server.
 - `npm run dev:real <konductor>` in `workflow-canvas/` starts the real server on a temporary project and the dev page against it.
+- A freshly opened canvas page asks how to start: Blank (name only), Copy from Library, Start from Library, or keep the opened recipe.
 
 ### Changed
 
