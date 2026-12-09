@@ -121,6 +121,33 @@
   font-size: 12px;
 }
 
+/* The Output tab: the declared outputs, then what the stage reported. */
+.wf-stage-output {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wf-stage-paths-label {
+  margin: 0 0 4px;
+  color: var(--wf-stage-panel-text-muted);
+  font: 600 10px var(--wf-font-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.wf-stage-paths ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--wf-font-code);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* The Agent tab: the tiles, then the output box. */
 .wf-stage-agent {
   display: flex;

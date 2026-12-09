@@ -34,11 +34,18 @@ const NOT_OF_THIS_RUN =
 const HARNESS_NOT_OF_RUN =
   'The harness this run used could not be read, so the one above is the current setting.';
 
-// The contract gives a run's stages a state and nothing about their files, so
-// what a run left behind is not on the page. This says so where a person
-// would look for it.
+// An older server reports no paths for a stage, and none reports them for a
+// stage that has not passed. This says so where a person would look for them.
 const OUTPUT_NOT_REPORTED =
   'The run does not report which of these the stage left behind.';
+
+// An empty list cannot tell a stage that reported nothing from a run kept
+// before the server reported paths, so this claims neither.
+const NO_PATHS_REPORTED = 'The run reported no paths for this stage.';
+
+// The paths are the stage's own report from when it passed. The server does
+// not look at the disk again, so a later change to a file is not shown.
+const PATHS_LABEL = 'Left behind when it passed';
 
 // A stage whose events carry no time is timed by what the page watched. A
 // stage it never saw start then has no time of its own.
@@ -145,20 +152,55 @@ function AgentTab({
   );
 }
 
-function OutputTab({ stage }: { stage: StagePanelView }) {
-  if (stage.outputs.length === 0) {
-    return <p className="wf-stage-note">This stage declares no output.</p>;
-  }
+/** The paths a passed stage reported, in the order it reported them. */
+function ReportedPaths({ paths }: { paths: readonly string[] }) {
   return (
-    <>
-      <Keys
-        rows={stage.outputs.map((output) => ({
-          key: output.name,
-          value: output.path,
-        }))}
-      />
-      <p className="wf-stage-note">{OUTPUT_NOT_REPORTED}</p>
-    </>
+    <div className="wf-stage-paths">
+      <p className="wf-stage-paths-label">{PATHS_LABEL}</p>
+      <ul aria-label={PATHS_LABEL}>
+        {paths.map((path, at) => (
+          <li key={at}>{path}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The Output tab: the outputs the stage declares, then the paths it reported
+ * when it passed, or a note on why there are none to show.
+ */
+function OutputTab({
+  stage,
+  keys,
+}: {
+  stage: FollowedStage;
+  keys: StagePanelView;
+}) {
+  const declared = keys.outputs;
+  const reported = stage.status === 'passed' ? stage.outputs : undefined;
+  return (
+    <div className="wf-stage-output">
+      {declared.length === 0 ? (
+        <p className="wf-stage-note">This stage declares no output.</p>
+      ) : (
+        <Keys
+          rows={declared.map((output) => ({
+            key: output.name,
+            value: output.path,
+          }))}
+        />
+      )}
+      {reported === undefined ? (
+        declared.length > 0 && (
+          <p className="wf-stage-note">{OUTPUT_NOT_REPORTED}</p>
+        )
+      ) : reported.length === 0 ? (
+        <p className="wf-stage-note">{NO_PATHS_REPORTED}</p>
+      ) : (
+        <ReportedPaths paths={reported} />
+      )}
+    </div>
   );
 }
 
@@ -202,8 +244,8 @@ function YamlTab({
  * The Agent view of the picked stage, down the side of the Run floor: its
  * name and state, the checks it waits for and why it stopped the run, the
  * agent and harness that run it, then a tab each for what the agent is doing,
- * the outputs the stage declares and its lines of the saved file. Everything
- * in it is read-only.
+ * the outputs the stage declares with the paths it reported when it passed,
+ * and its lines of the saved file. Everything in it is read-only.
  *
  * **Agent** is the tab a run is watched on: tiles for what the stage is doing
  * now, how long it has been at work and the harness, over the output that
@@ -363,7 +405,7 @@ export function StagePanel({
             {
               id: 'output',
               label: 'Output',
-              content: <OutputTab stage={keys} />,
+              content: <OutputTab stage={stage} keys={keys} />,
             },
             {
               id: 'yaml',

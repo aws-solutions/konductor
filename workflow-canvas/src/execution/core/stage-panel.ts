@@ -29,9 +29,8 @@ export interface StagePanelView {
  * does not give. A stage is missing from the second when a save took it out,
  * and from either when the run's events name a stage the file never had.
  *
- * The run reports no output of its own, so the outputs here are the ones the
- * file declares. Whether a run produced each of them is a server dependency
- * and not in this version of the contract.
+ * The outputs here are the ones the file declares. The paths a run reported
+ * for a passed stage are on the stage itself, as `applyRunEvents` keeps it.
  */
 export function stagePanelView(
   view: WorkflowView,

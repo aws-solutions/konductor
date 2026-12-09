@@ -996,6 +996,34 @@ describe('createNextPorts, the state of a run', () => {
     });
   });
 
+  it('keeps the paths of a passed stage, and drops the empty list of the rest', async () => {
+    const { fetchFn } = serverOf({
+      body: {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: ['PLAN.md'] },
+            review: { status: 'running', outputs: [] },
+          },
+        },
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        stages: {
+          draft: { status: 'passed', outputs: ['PLAN.md'] },
+          review: { status: 'running' },
+        },
+      },
+    });
+    expect(reply.ok && reply.state.stages.review).not.toHaveProperty('outputs');
+  });
+
   it.each([
     ['no run', { status: 'running' }],
     [
@@ -1015,6 +1043,30 @@ describe('createNextPorts, the state of a run', () => {
     [
       'an exit code that is neither a number nor null',
       { run: { ...RUNNING.run, exit_code: 'none' } },
+    ],
+    [
+      'stage paths that are not a list',
+      {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: 'PLAN.md' },
+            review: { status: 'pending' },
+          },
+        },
+      },
+    ],
+    [
+      'a stage path that is not text',
+      {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: [7] },
+            review: { status: 'pending' },
+          },
+        },
+      },
     ],
   ])('refuses a reply with %s', async (_what, body) => {
     const { fetchFn } = serverOf({ body });
