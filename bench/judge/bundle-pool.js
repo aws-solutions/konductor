@@ -40,6 +40,10 @@ function sliceCovers(rows, slice) {
 const MAX_STREAK = 3;
 const MIN_SAMPLE = 20;
 const MAX_FAIL_SHARE = 0.05;
+// A provider outage is waited out, not counted against the judge: the bundle is asked again after 2, 5 and 10 min (a named, bounded wait),
+// and a 4th failure ends the pass with 'STOP: <judge> unavailable since HH:MM' (about 20 min). A bad or empty reply is never waited for.
+const OUTAGE_BACKOFF_MS = [2, 5, 10].map((m) => m * 60000);
+const SERVICE_ERROR = /temporarily unavailable|service unavailable|throttl|too many requests|rate limit|overloaded|internal server error|\b(?:HTTP|status|code)\s*5\d\d\b/i;
 const BUDGET_ERROR = /budget reached|\bcap\b/i;
 
 /**
@@ -56,7 +60,11 @@ function bundleState(dir, judges) {
   const notJudged = records.length === 0 && (data.notJudged ?? []).length > 0;
   const errors = records.filter((r) => missing.includes(r.judge) && r.judgeError).map((r) => r.judgeError);
   const local = records.find((r) => missing.includes(r.judge) && r.localError)?.judgeError ?? null;
-  return { complete: notJudged || missing.length === 0, missing: notJudged ? [] : missing, partly: judges.length > missing.length && missing.length > 0, budget: errors.find((e) => BUDGET_ERROR.test(e)) ?? null, local };
+  // `service`: the first missing judge's error when EVERY missing judge failed with a provider outage (a bad reply beside it makes it a quality failure).
+  const errorOf = (j) => records.find((r) => r.judge === j && r.judgeError)?.judgeError ?? null;
+  const gone = missing.every((j) => SERVICE_ERROR.test(errorOf(j) ?? ''));
+  const service = !notJudged && missing.length && gone ? { judge: missing[0], error: errorOf(missing[0]) } : null;
+  return { complete: notJudged || missing.length === 0, missing: notJudged ? [] : missing, partly: judges.length > missing.length && missing.length > 0, budget: errors.find((e) => BUDGET_ERROR.test(e)) ?? null, local, service };
 }
 
 /**
@@ -69,14 +77,21 @@ function bundleState(dir, judges) {
  * budget or cap error on a judge stops the whole pass with a STOP line. Any other failed bundle is recorded and the pass goes
  * on; 3 failures in a row or more than 5% failed stop it. A stop lets the passes in flight finish; every failure is reported.
  */
-async function runBundlePool({ units, parallel, caps, full, judges, spentOf, ledgerOf, launch, log = () => {} }) {
+async function runBundlePool({
+  units, parallel, caps, full, judges, spentOf, ledgerOf, launch, log = () => {}, note = () => {}, backoffMs = OUTAGE_BACKOFF_MS,
+  now = Date.now, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
   const pending = units.filter((u) => !bundleState(u.dir, judges).complete);
   const skipped = units.length - pending.length;
   const inflight = new Map();
   const failed = [];
   let done = 0;
   let streak = 0;
+  let qualityFailed = 0;
   let stopped = null;
+  let outage = null;
+  let pauseUntil = 0;
+  const tries = new Map();
 
   const grant = () => {
     const now = spentOf();
@@ -97,7 +112,7 @@ async function runBundlePool({ units, parallel, caps, full, judges, spentOf, led
   };
 
   while (pending.length || inflight.size) {
-    if (!stopped && pending.length && inflight.size < parallel) {
+    if (!stopped && pending.length && inflight.size < parallel && now() >= pauseUntil) {
       const g = grant();
       if (g.stop) stopped = g.stop;
       else if (!g.wait && (g.whole || !inflight.size)) {
@@ -111,20 +126,40 @@ async function runBundlePool({ units, parallel, caps, full, judges, spentOf, led
         continue;
       }
     }
-    if (!inflight.size) break;
+    if (!inflight.size) {
+      // Paused for an outage with nothing in flight: wait out the backoff, then go on (the bundle to re-ask is first in `pending`).
+      if (!stopped && pending.length && now() < pauseUntil) { await sleep(pauseUntil - now()); continue; }
+      break;
+    }
     const { u, r } = await Promise.race([...inflight.values()].map((f) => f.p));
     inflight.delete(u.id);
     const st = bundleState(u.dir, judges);
-    if (r.ok && st.complete) { fs.writeFileSync(u.done, ''); done++; streak = 0; } else {
+    if (r.ok && st.complete) { fs.writeFileSync(u.done, ''); done++; streak = 0; outage = null; } else if (st.service && !st.complete && !st.local && !st.budget && !stopped) {
+      // A provider outage ("temporarily unavailable", throttling, 5xx), not a bad judge: pause, then ask this bundle again after 2, 5 and 10 min.
+      // Only its missing judge is called again (a scored judge is skipped). It is not a quality failure, so the 3-in-a-row and 5% rules do not see it.
+      outage ??= { judge: st.service.judge, since: now() };
+      const n = (tries.get(u.id) ?? 0) + 1;
+      tries.set(u.id, n);
+      if (n > backoffMs.length) {
+        failed.push({ id: u.id, service: true, error: `service error: ${st.service.error}` });
+        stopped = `STOP: ${outage.judge} unavailable since ${new Date(outage.since).toISOString().slice(11, 16)} (${backoffMs.length} tries over ${Math.round(backoffMs.reduce((a, b) => a + b, 0) / 60000)} min; ${u.id} not judged, last error: ${String(st.service.error).slice(0, 120)}); restart when the service is back, only the missing judges run`;
+      } else {
+        pending.unshift(u);
+        pauseUntil = now() + backoffMs[n - 1];
+        note(`${outage.judge} unavailable: waiting ${Math.round(backoffMs[n - 1] / 60000)} min before asking ${u.id} again (try ${n} of ${backoffMs.length})`);
+      }
+      continue;
+    } else {
       failed.push({ id: u.id, error: r.error ?? `not judged: no valid score from ${st.missing.join(', ')}` });
       if (!st.local) streak++;
+      if (!st.local) qualityFailed++;
     }
-    const attempts = done + failed.length;
+    const attempts = done + qualityFailed;
     if (stopped) continue;
     if (st.local && !st.complete) stopped = `STOP: local error in ${u.id}: ${st.local} (a bug in our code, not a model failure; nothing was called for it, and every bundle of its size would fail the same way)`;
     else if (st.budget && !st.complete) stopped = `STOP: ${u.id} hit a budget or cap error (${st.budget}); the pass stops, nothing is marked judged, and a restart re-judges only the missing judges`;
     else if (streak >= MAX_STREAK) stopped = `STOP: ${MAX_STREAK} bundles in a row failed (last ${u.id}); not marked judged, a restart re-judges their missing judges`;
-    else if (attempts >= MIN_SAMPLE && failed.length / attempts > MAX_FAIL_SHARE) stopped = `STOP: ${failed.length} of ${attempts} bundles judged in this pass failed, more than ${MAX_FAIL_SHARE * 100}%; not marked judged, a restart re-judges their missing judges`;
+    else if (attempts >= MIN_SAMPLE && qualityFailed / attempts > MAX_FAIL_SHARE) stopped = `STOP: ${qualityFailed} of ${attempts} bundles judged in this pass failed, more than ${MAX_FAIL_SHARE * 100}%; not marked judged, a restart re-judges their missing judges`;
   }
   return { done, skipped, failed, stopped, left: pending.length };
 }

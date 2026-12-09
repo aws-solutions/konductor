@@ -644,7 +644,7 @@ judge_pool() {
   case "$par" in ''|*[!0-9]*|0) stop "JUDGE_PARALLEL is a whole number of 1 or more, not $par" ;; esac
   say "judge pool: $par bundle(s) at once, caps USD $JUDGE_CAP and $JUDGE_CAP_CREDITS credits ($(wc -l < "$1") bundles listed, judged ones are skipped)"
   run_child node "$POOL_CLI" --manifest "$1" --parallel "$par" --judges "$PANEL" --bench "$BENCH_JS" --profile "$PROFILE" \
-    --cap-usd "$JUDGE_CAP" --cap-credits "$JUDGE_CAP_CREDITS" --since "$(since)" --spent-dir "$RR" --status-file "$FU/judge-pool.status" >> "$LOG" 2>&1 || rc=$?
+    --cap-usd "$JUDGE_CAP" --cap-credits "$JUDGE_CAP_CREDITS" --since "$(since)" --spent-dir "$RR" --status-file "$FU/judge-pool.status" --stop-file "$S/rerun.stop" >> "$LOG" 2>&1 || rc=$?
   [ "$rc" = 0 ] || stop "the judge pool stopped (see above); rerun to resume"
 }
 
