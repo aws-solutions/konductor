@@ -12,6 +12,7 @@ import {
 import type { WorkflowView } from '../api/types';
 import type { Scheduler } from '../execution/core/ports';
 import { RunFloor } from '../execution/RunFloor';
+import { RunGoalText } from '../execution/RunGoalText';
 import type { FollowedRun } from '../execution/core/run-follow';
 import {
   historyRows,
@@ -22,7 +23,9 @@ import {
 import { runProgress, type RunProgress } from '../execution/core/run-progress';
 import {
   DURATION_NOT_IN_LIST,
+  listLacksEnd,
   openedState,
+  rowDurationLabel,
   rowOf,
   runDurationLabel,
   waitingForRunEvents,
@@ -84,6 +87,8 @@ function Row({
   openRef: Ref<ButtonProps.Ref>;
   onOpen: (runId: string) => void;
 }) {
+  const duration = rowDurationLabel(run);
+  const goalMuted = run.goal === '' ? ' wf-runs-muted' : '';
   return (
     <li className="wf-runs-row" data-testid="runs-row">
       <span className={`wf-runs-state wf-runs-${run.status}`}>
@@ -93,6 +98,16 @@ function Row({
       <time className="wf-runs-muted" dateTime={run.started_at}>
         {startedText(run.started_at)}
       </time>
+      {duration !== undefined && (
+        <span className="wf-runs-muted" data-testid="runs-row-duration">
+          {duration}
+        </span>
+      )}
+      {run.harness !== undefined && (
+        <code className="wf-runs-muted" data-testid="runs-row-harness">
+          {run.harness}
+        </code>
+      )}
       <Button
         ref={openRef}
         ariaLabel={`Open run ${run.run_id}`}
@@ -100,6 +115,9 @@ function Row({
       >
         Open
       </Button>
+      <p className={`wf-runs-goal${goalMuted}`} data-testid="runs-row-goal">
+        <RunGoalText run={run} />
+      </p>
     </li>
   );
 }
@@ -171,8 +189,8 @@ function OpenedRun({
 
 /**
  * The Runs place: the past runs of this workflow, newest first, with the
- * state, the id and the start time of each, and the floor of the one that is
- * opened.
+ * state, the id, the start time and the goal of each, and the floor of the
+ * one that is opened.
  *
  * The list is `GET /api/runs` as the page reads it, read again when this
  * place is opened and when a run opened here ends while the list still has
@@ -184,10 +202,12 @@ function OpenedRun({
  * is already following is not read again: its state comes straight from the
  * follower the page keeps.
  *
- * The list carries no duration, because `GET /api/runs` gives a run's start
- * and not its end. The run that is opened shows how long it took, read from
- * the `run_finished` event of that run, and a run still going has its clock
- * ticking.
+ * A row that has its `finished_at` shows how long the run took, and its
+ * `harness` the harness it ran on. A running row shows no figure, as the list
+ * is not read again on a timer. An older server lists neither field, so the
+ * list then says to open a run to see how long it took. The run that is
+ * opened shows how long it took, read from the `run_finished` event of that
+ * run, and a run still going has its clock ticking.
  *
  * A past run is drawn against the file as it is saved now. This version of
  * the API keeps no workflow for a run, so the floor says that of any run
@@ -237,8 +257,8 @@ export function RunsView({
   readRunState?: ReadRunState | undefined;
   /**
    * Reads the harness a run used; `undefined` without a session. A run this
-   * page did not start has its own harness read through this, since neither
-   * the list of runs nor the events of a run carry it.
+   * page did not start, whose row in the list has no `harness`, has its own
+   * harness read through this, since the events of a run do not carry it.
    */
   readRunHarness: ReadRunHarness | undefined;
   scheduler: Scheduler;
@@ -303,22 +323,23 @@ export function RunsView({
     runId: isLive ? undefined : opened,
     order,
   });
+  const row = rowOf(runs, opened);
   // The session harness is the run's own only for a run this page started
   // itself: a run it joined after a 409, or took up again after a reload, ran
-  // on whatever harness started it, which is the run's to report. So every
-  // other run has its harness read once, the one the page follows included.
-  // Until that read lands, or when it fails, the floor says the harness it
-  // shows is the current setting rather than passing it off as the run's.
+  // on whatever harness started it, which is the run's to report. Any other
+  // run takes the harness of its row, and a row from a server that lists none
+  // has the run read once for it, the one the page follows included. Until
+  // that read lands, or when it fails, the floor says the harness it shows is
+  // the current setting rather than passing it off as the run's.
   const harnessOfThePage = isLive && live.ofThisRun;
+  const knownHarness = harnessOfThePage ? harness : row?.harness;
   const readHarness = useRunHarness({
     read: readRunHarness,
-    runId: harnessOfThePage ? undefined : opened,
+    runId: knownHarness === undefined ? opened : undefined,
   });
   const ofThisRunHarness =
-    harnessOfThePage || readHarness.harness !== undefined;
-  const runHarness = harnessOfThePage
-    ? harness
-    : (readHarness.harness ?? harness);
+    knownHarness !== undefined || readHarness.harness !== undefined;
+  const runHarness = knownHarness ?? readHarness.harness ?? harness;
   const run = isLive ? live.run : follow.run;
   // The live run keeps the file it started from; any other run has no file of
   // its own to be had, so it is drawn against the one saved now.
@@ -330,9 +351,9 @@ export function RunsView({
     run: isLive ? undefined : run,
     now,
   });
-  const row = rowOf(runs, opened);
   // The list already has this run as over and its events have not come yet,
-  // so nothing here can say how far it got or how long it took.
+  // so the floor cannot say how far it got, and its head times a run only
+  // from those events.
   const waiting = !isLive && waitingForRunEvents(row, run);
   const followFailed = follow.status.kind === 'failed';
   // A run opened here has its own clock: the follower can hold one read for
@@ -434,9 +455,11 @@ export function RunsView({
         <p className="wf-runs-muted">No runs yet.</p>
       ) : (
         <>
-          <p className="wf-runs-muted" data-testid="runs-duration-note">
-            {DURATION_NOT_IN_LIST}
-          </p>
+          {listLacksEnd(rows) && (
+            <p className="wf-runs-muted" data-testid="runs-duration-note">
+              {DURATION_NOT_IN_LIST}
+            </p>
+          )}
           <ol className="wf-runs-list" role="list">
             {rows.map((run) => (
               <Row

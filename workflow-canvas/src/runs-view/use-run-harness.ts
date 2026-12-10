@@ -16,9 +16,10 @@ interface Read {
 }
 
 /**
- * Reads the harness of `runId` through `read`, once per run. `GET /api/runs`
- * carries no harness and the events of a run report none, so a past run's own
- * harness takes this one read of `GET /api/runs/{id}`.
+ * Reads the harness of `runId` through `read`, once per run. It is for a run
+ * whose row in `GET /api/runs` has no `harness`, as an older server's rows do
+ * not, since the events of a run report none: the run's own harness then
+ * takes this one read of `GET /api/runs/{id}`.
  *
  * The read in flight is aborted by the next one and by unmounting, and no
  * state is set after that. A read that fails leaves the harness unknown, and

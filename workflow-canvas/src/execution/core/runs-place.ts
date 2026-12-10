@@ -2,11 +2,12 @@
 import { formatElapsed, type RunProgress } from './run-progress';
 import { runStateWord, type RunSummaryRow } from './run-history';
 import type { FollowedRun } from './run-follow';
+import { timestampMs } from './timestamp';
 
 /**
  * Reads the harness a run used, as `GET /api/runs/{id}` reports it. It must
- * reject when its signal aborts, as `fetch` does. `GET /api/runs` carries no
- * harness, so a past run's own harness takes this one read.
+ * reject when its signal aborts, as `fetch` does. It is for a run whose row in
+ * `GET /api/runs` has no `harness`, as an older server's rows do not.
  */
 export type ReadRunHarness = (
   runId: string,
@@ -14,13 +15,34 @@ export type ReadRunHarness = (
 ) => Promise<string>;
 
 /**
- * Why the list of runs has no duration. `GET /api/runs` gives a run's
- * `started_at` but no end, and reading `GET /api/runs/{id}` once per row
- * would be one request per run, so the duration is shown on the run that is
- * opened, where that end is read.
+ * Why a row of the list has no duration. An older server's `GET /api/runs`
+ * gives a run's `started_at` but no `finished_at`, and reading
+ * `GET /api/runs/{id}` once per row would be one request per run, so the
+ * duration is shown on the run that is opened, where that end is read.
  */
 export const DURATION_NOT_IN_LIST =
   'Open a run to see how long it took. The list of runs does not carry it.';
+
+/** Whether any row comes from a server that lists no `finished_at`. */
+export function listLacksEnd(rows: readonly RunSummaryRow[]): boolean {
+  return rows.some((row) => row.finished_at === undefined);
+}
+
+/**
+ * How long a run of the list took, as `Took m:ss` from its `started_at` to
+ * its `finished_at`. `undefined` for a run still going, since the list is not
+ * read again on a timer and a figure would go stale, and for a row with no
+ * end or a time not of the contract's form.
+ */
+export function rowDurationLabel(row: RunSummaryRow): string | undefined {
+  if (row.status === 'running' || typeof row.finished_at !== 'string') {
+    return undefined;
+  }
+  const started = timestampMs(row.started_at);
+  const finished = timestampMs(row.finished_at);
+  if (started === undefined || finished === undefined) return undefined;
+  return `Took ${formatElapsed(finished - started)}`;
+}
 
 /**
  * How long the run has taken, as `Took m:ss` once it is over and `Running

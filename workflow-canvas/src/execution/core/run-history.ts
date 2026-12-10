@@ -8,6 +8,14 @@ export interface RunSummaryRow {
   readonly run_id: string;
   /** A UTC time to the whole second, such as `2026-10-24T04:12:05Z`. */
   readonly started_at: string;
+  /**
+   * When the run ended, of the same form as `started_at`, or `null` while it
+   * runs. `undefined` from a server older than this field, which says
+   * nothing about the end.
+   */
+  readonly finished_at?: string | null;
+  /** The harness the run used; `undefined` from a server older than it. */
+  readonly harness?: string;
   readonly status: 'running' | 'passed' | 'halted';
   /** May be empty, for a run that took a workflow's empty default goal. */
   readonly goal: string;

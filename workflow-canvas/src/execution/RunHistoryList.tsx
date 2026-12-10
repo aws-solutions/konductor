@@ -6,23 +6,14 @@ import {
   startedText,
   type RunSummaryRow,
 } from './core/run-history';
-import './announcements.css';
+import { RunGoalText } from './RunGoalText';
 import './run-history.css';
 
 function Goal({ run }: { run: RunSummaryRow }) {
-  if (run.goal === '') {
-    return <p className="wf-history-goal wf-history-muted">No goal</p>;
-  }
+  const muted = run.goal === '' ? ' wf-history-muted' : '';
   return (
-    <p className="wf-history-goal">
-      <span className="wf-visually-hidden">Goal: </span>
-      {run.goal}
-      {run.goal_truncated && (
-        <>
-          <span aria-hidden="true">…</span>
-          <span className="wf-visually-hidden"> (cut short)</span>
-        </>
-      )}
+    <p className={`wf-history-goal${muted}`}>
+      <RunGoalText run={run} />
     </p>
   );
 }
