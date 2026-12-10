@@ -645,6 +645,28 @@ describe('useFollowRun without the event stream', () => {
     expect(session.inFlight).toBe(0);
   });
 
+  it('leaves a follow that failed as it is on readEnd', async () => {
+    const session = new HeldSession();
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states, { readEvents: session.readEvents });
+    await settle();
+    await session.answer({ error: 'There is no run with this id.' }, 404);
+    expect(result.current.status.kind).toBe('failed');
+
+    act(() => result.current.readEnd());
+    act(() =>
+      states.answer(
+        runStateOf(
+          { draft: { status: 'passed' }, review: { status: 'passed' } },
+          { status: 'passed', exitCode: 0 },
+        ),
+      ),
+    );
+    await settle();
+
+    expect(result.current.status.kind).toBe('failed');
+  });
+
   it('follows on when readEnd reads a run that is still running', async () => {
     const session = new HeldSession();
     const states = new HeldRunStates();

@@ -110,6 +110,21 @@ describe('useRunStop', () => {
     expect(onNotRunning).toHaveBeenCalledTimes(1);
   });
 
+  it('asks for no read when the not running answer is of a run left behind', async () => {
+    const onNotRunning = vi.fn();
+    const held = heldStop();
+    const { result, rerender } = renderHook(useRunStop, {
+      initialProps: { stop: held.stop, runId: RUN, onNotRunning },
+    });
+    act(() => result.current.ask());
+
+    rerender({ stop: held.stop, runId: OTHER, onNotRunning });
+    held.answer('not_running');
+    await settle();
+
+    expect(onNotRunning).not.toHaveBeenCalled();
+  });
+
   it('asks for no read when the server saved the ask', async () => {
     const onNotRunning = vi.fn();
     const { result } = renderHook(useRunStop, {

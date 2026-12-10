@@ -42,13 +42,13 @@ describe('STOP_REQUESTED', () => {
 
 describe('stopAnnouncement', () => {
   it('announces each answer of the server', () => {
+    expect(stopAnnouncement({ kind: 'asking' })).toBe(STOP_ASKING);
     expect(stopAnnouncement({ kind: 'requested' })).toBe(STOP_REQUESTED);
     expect(stopAnnouncement({ kind: 'not_running' })).toBe(STOP_NOT_RUNNING);
     expect(stopAnnouncement(FAILED)).toBe(`${STOP_FAILED}. No answer.`);
   });
 
-  it('announces nothing before an answer', () => {
+  it('announces nothing before Stop run is pressed', () => {
     expect(stopAnnouncement({ kind: 'idle' })).toBeUndefined();
-    expect(stopAnnouncement({ kind: 'asking' })).toBeUndefined();
   });
 });

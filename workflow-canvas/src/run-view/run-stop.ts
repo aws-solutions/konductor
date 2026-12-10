@@ -64,9 +64,10 @@ export function stopNote(
 
 /**
  * The sentence the page's live region announces for the ask to stop, once
- * the server has answered it.
+ * Stop run is pressed.
  */
 export function stopAnnouncement(state: RunStopState): string | undefined {
+  if (state.kind === 'asking') return STOP_ASKING;
   if (state.kind === 'requested') return STOP_REQUESTED;
   if (state.kind === 'not_running') return STOP_NOT_RUNNING;
   if (state.kind === 'failed') return `${STOP_FAILED}. ${state.message}`;
