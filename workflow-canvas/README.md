@@ -217,7 +217,9 @@ and makes it the session root, writing nothing. A save then writes that file.
 A path or a `library/` id is 400 `bad_name`, a name neither folder has is 404
 `not_found`, and a run active anywhere in the workspace is 409
 `already_running`, as for a create. The stub serves a user folder of its own
-and names `~/projects/demo` as its project.
+and names `~/projects/demo` as its project. In the stub an opened workflow
+always needs trust. The real server asks it of a user workflow only when the
+workflow has a `run` check or the repo has tool configuration files.
 
 ## The start screen
 
