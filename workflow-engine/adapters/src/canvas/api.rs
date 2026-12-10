@@ -672,14 +672,20 @@ fn read_limit(values: &[String]) -> Result<usize, ApiError> {
     }
 }
 
-/// A row of the history: the run's id, when it started, its status and its goal, cut to the limit of a goal at a
-/// character boundary.
+/// A row of the history: the run's id, when it started and finished, its harness, its status and its goal, cut to the
+/// limit of a goal at a character boundary. `finished_at` is `null` while the run is running.
 fn summary_json(run: &Run) -> Json {
     let truncated = code_points(&run.goal) > MAX_GOAL_CHARS;
     let goal: String = run.goal.chars().take(MAX_GOAL_CHARS).collect();
     let mut row = Json::object();
     row.insert("run_id", Json::str(&run.run_id));
     row.insert("started_at", Json::str(&format_timestamp(run.started_at)));
+    row.insert(
+        "finished_at",
+        run.finished_at
+            .map_or(Json::Null, |at| Json::str(&format_timestamp(at))),
+    );
+    row.insert("harness", Json::str(&run.harness));
     row.insert("status", Json::str(run.status.as_str()));
     row.insert("goal", Json::Str(goal));
     row.insert("goal_truncated", Json::Bool(truncated));
