@@ -56,7 +56,7 @@ export function TopBar({
         </button>
       </nav>
       {project !== undefined && (
-        <p className="wf-project">
+        <p className="wf-project" title={project}>
           Project: <span>{project}</span>
         </p>
       )}
