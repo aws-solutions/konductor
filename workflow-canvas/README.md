@@ -1242,9 +1242,9 @@ draws the floor of the one that is opened.
   stages of a file that is not the run's own are nothing to count it against,
   and a share of that total would be a claim about a run whose recipe the
   page does not have. A run drawn from the copy the server kept is counted
-  like one this page started. Its outcome, its elapsed time and the stage it has at
-  work or stopped at are its own, so those stay, and the sentence the page
-  announces drops the count with them.
+  like one this page started. Its outcome, its elapsed time and the stage it
+  has at work or stopped at are its own, so those stay, and the sentence the
+  page announces drops the count with them.
 - The **Agent view** down the side belongs to the picked stage. Its name, a
   pill with its state, the checks its `done_when` waits for, why it stopped the
   run, and the agent and harness that run it all stay above the tabs, so none
@@ -1536,13 +1536,14 @@ to Canvas returns to the canvas view it was left from.
   copy.
 - **Without that file a past run is drawn against the file as it is saved
   now.** That is a server without the call, a run that kept no copy (404
-  `workflow_not_kept`), a copy whose check comes back with no `view`, and any
-  failed or cut-short read. Such a run says, above the drawing, that the
-  stages are the file as it is saved now; a stage no event of the run named
-  is marked as one the run reported nothing of, in its card and in its panel,
-  rather than carrying the `Not run` of a stage that was in the run and did
-  not start; and a stage the run's events name that the file no longer has
-  is named in that note.
+  `workflow_not_kept`), a copy whose check comes back with no `view`, such as
+  the copy of another workflow joined on the Run page, which is checked as
+  the root, and any failed or cut-short read. Such a run says, above the
+  drawing, that the stages are the file as it is saved now; a stage no event
+  of the run named is marked as one the run reported nothing of, in its card
+  and in its panel, rather than carrying the `Not run` of a stage that was in
+  the run and did not start; and a stage the run's events name that the file
+  no longer has is named in that note.
 - A run still going that the page is not already following has its own clock
   in this place, ticking every `RUN_TICK_MS`, so its elapsed time moves on
   through a stage that sends nothing for the twenty seconds a long poll can be

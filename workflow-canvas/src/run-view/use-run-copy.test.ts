@@ -94,4 +94,38 @@ describe('useRunCopy', () => {
       copy: { source: { text: `of ${OTHER}` } },
     });
   });
+
+  it('reads a run opened again no second time', async () => {
+    const read = readOf();
+    const { result, rerender } = renderHook(useRunCopy, {
+      initialProps: { read, validate, runId: RUN as string | undefined },
+    });
+    await settle();
+
+    rerender({ read, validate, runId: undefined });
+    rerender({ read, validate, runId: RUN });
+    await settle();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(result.current.kind).toBe('read');
+  });
+
+  it('keeps the next run read when the aborted read rejects after it', async () => {
+    let rejectFirst: (error: Error) => void = () => {};
+    const read: ReadRunWorkflow = (runId) =>
+      runId === RUN
+        ? new Promise((_resolve, reject) => {
+            rejectFirst = reject;
+          })
+        : Promise.resolve({ text: `of ${runId}`, changed: false });
+    const { result, rerender } = renderHook(useRunCopy, {
+      initialProps: { read, validate, runId: RUN },
+    });
+
+    rerender({ read, validate, runId: OTHER });
+    await settle();
+    await act(async () => rejectFirst(new Error('aborted')));
+
+    expect(result.current.kind).toBe('read');
+  });
 });

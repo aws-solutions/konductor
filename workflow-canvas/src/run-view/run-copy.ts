@@ -44,6 +44,9 @@ export async function readRunCopy(
   signal: AbortSignal,
 ): Promise<RunCopy | undefined> {
   const { text, changed } = await read(runId, signal);
+  // shortcut: the check has no name, so it is the root's. A copy of another
+  // workflow that names itself fails it and the page falls back. Upgrade when
+  // the server can check a run's copy as that run's workflow.
   const checked = await validate({ text }, signal);
   const view = parseView(checked.view);
   return view === null ? undefined : { source: { view, text }, changed };

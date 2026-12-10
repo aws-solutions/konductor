@@ -6,6 +6,7 @@ import {
   sessionWith,
   sessionWithout,
   sharedSession,
+  type SessionReply,
 } from './session';
 import { WorkflowCanvasPage } from './workflow-canvas-page';
 
@@ -30,6 +31,18 @@ export const test = base.extend<{ canvas: WorkflowCanvasPage }>({
   },
 });
 
+async function openOn(
+  page: Page,
+  session: SessionReply,
+): Promise<WorkflowCanvasPage> {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: session }),
+  );
+  const canvas = new WorkflowCanvasPage(page);
+  await canvas.open(STUB_LAUNCH_CODE);
+  return canvas;
+}
+
 /**
  * Opens the page on a session that does not serve those operations, so the
  * controls for them are greyed with the reason. The route goes on before the
@@ -39,12 +52,7 @@ export async function openWithout(
   page: Page,
   operations: readonly string[],
 ): Promise<WorkflowCanvasPage> {
-  await page.route('**/api/session', (route) =>
-    route.fulfill({ json: sessionWithout(operations) }),
-  );
-  const canvas = new WorkflowCanvasPage(page);
-  await canvas.open(STUB_LAUNCH_CODE);
-  return canvas;
+  return openOn(page, sessionWithout(operations));
 }
 
 /**
@@ -56,12 +64,7 @@ export async function openWith(
   page: Page,
   operations: readonly string[],
 ): Promise<WorkflowCanvasPage> {
-  await page.route('**/api/session', (route) =>
-    route.fulfill({ json: sessionWith(operations) }),
-  );
-  const canvas = new WorkflowCanvasPage(page);
-  await canvas.open(STUB_LAUNCH_CODE);
-  return canvas;
+  return openOn(page, sessionWith(operations));
 }
 
 /**

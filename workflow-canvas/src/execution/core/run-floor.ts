@@ -10,10 +10,10 @@ import {
  * What the floor says above a drawing that is not the run's own file. A run
  * the page did not start is drawn against the file as it is saved now when
  * the server does not serve `GET /api/runs/{id}/workflow`, kept no copy for
- * that run, or kept one it now rejects.
+ * that run, kept one it now rejects, or the read of it failed.
  */
 export const FILE_NOT_OF_RUN =
-  'This is the recipe as it is saved now. The API does not keep the file a run used, so a stage this run never named is marked as one it reported nothing of.';
+  'This is the recipe as it is saved now. The page could not get the file this run used, so a stage this run never named is marked as one it reported nothing of.';
 
 /**
  * What the floor says above the run's own file when the server says the file

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ValidatePort } from '../designer-view/yaml-draft';
 import { readRunCopy, type ReadRunWorkflow, type RunCopy } from './run-copy';
 
@@ -24,13 +24,15 @@ interface Settled {
 }
 
 /**
- * Reads the file `runId` started from, once per run, through `read` and then
- * `validate`. Either one `undefined` reads nothing, which is how a server
- * that does not serve the call is left alone.
+ * Reads the file `runId` started from through `read` and then `validate`.
+ * Either one `undefined` reads nothing, which is how a server that does not
+ * serve the call is left alone.
  *
  * The read in flight is aborted by the next one and by unmounting, and no
- * state is set after that. A read that fails is not tried again: the caller
- * draws the file as it is saved now, as it would without the call.
+ * state is set after that. The last run a read settled for is not read again
+ * when it comes back, so a past run opened, left and opened again keeps that
+ * answer, a failed one included: the caller then draws the file as it is
+ * saved now, as it would without the call.
  */
 export function useRunCopy({
   read,
@@ -43,15 +45,25 @@ export function useRunCopy({
   readonly runId: string | undefined;
 }): RunCopyState {
   const [settled, setSettled] = useState<Settled>();
+  // The last read that settled. A run opened again keeps what that read gave
+  // rather than reading, and maybe failing, a second time.
+  const held = useRef<Settled>(undefined);
 
   useEffect(() => {
-    if (read === undefined || validate === undefined || runId === undefined) {
+    if (
+      read === undefined ||
+      validate === undefined ||
+      runId === undefined ||
+      held.current?.runId === runId
+    ) {
       return;
     }
     const controller = new AbortController();
     const { signal } = controller;
     const settle = (copy: RunCopy | undefined) => {
-      if (!signal.aborted) setSettled({ runId, copy });
+      if (signal.aborted) return;
+      held.current = { runId, copy };
+      setSettled(held.current);
     };
     readRunCopy(read, validate, runId, signal).then(settle, () =>
       settle(undefined),

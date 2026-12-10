@@ -581,7 +581,7 @@ describe('RunsView, a run drawn against the file saved now', () => {
 
     const note = screen.getByTestId('run-file-note').textContent ?? '';
     expect(note).toContain('recipe as it is saved now');
-    expect(note).toContain('The API does not keep the file a run used');
+    expect(note).toContain('The page could not get the file this run used');
     expect(note).toContain(
       'This run also reported stages the file no longer has: draft.',
     );
@@ -720,6 +720,20 @@ describe('RunsView, a past run drawn from the file it used', () => {
       expect(screen.getByTestId('node-stage-release')).toBeTruthy();
     },
   );
+
+  it('reads no copy of the run the page follows', async () => {
+    const readRunWorkflow = vi.fn(copyOf(false));
+    drawn({
+      live: liveRunOf(),
+      readRunWorkflow,
+      validate: checksAs(HELLO_VIEW),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(readRunWorkflow).not.toHaveBeenCalled();
+  });
 
   it('still reads the harness of a live run drawn from the copy of the server', async () => {
     const { readRunHarness } = drawn({

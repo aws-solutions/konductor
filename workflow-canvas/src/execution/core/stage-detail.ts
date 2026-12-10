@@ -66,7 +66,7 @@ export function doingNowText(
  * without the file the run used, which the server did not give it.
  */
 export const STATE_NOT_REPORTED =
-  'This run reported nothing for this stage, and the API does not keep the file it used.';
+  'This run reported nothing for this stage, and the page could not get the file it used.';
 
 /**
  * Why a blocked stage stopped the run: the sentence for its reason, or the
