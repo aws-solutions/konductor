@@ -147,6 +147,9 @@ export const readRunRequest = object<{
   params: runParams,
 });
 
+/** Reads the body of a stop request, which has no field. */
+export const readStopRequest = object<Record<string, never>>({});
+
 /** Reads the requested name of a copied library workflow. */
 export const readLibraryCopyRequest = object<{ as: string }>({
   as: string,

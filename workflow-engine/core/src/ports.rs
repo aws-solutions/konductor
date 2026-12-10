@@ -43,6 +43,8 @@ pub enum SessionEnd {
     NotStarted,
     /// The harness stopped the session because the owner was interrupted (Ctrl-C, SIGTERM or SIGHUP).
     Interrupted,
+    /// The harness stopped the session because a stop was requested for the run.
+    Stopped,
 }
 
 /// What a session gave back: how it ended and its final message.
@@ -189,6 +191,8 @@ pub enum LaunchEnd {
     NotStarted(String),
     /// It was stopped with its whole process group because the owner was interrupted.
     Interrupted,
+    /// It was stopped with its whole process group because a stop was requested for the run.
+    Stopped,
 }
 
 /// What a launched program gave back: how it ended, the tail of its standard output, optionally the head of it, and the
@@ -308,12 +312,30 @@ pub trait RunStore {
     /// Removes a run folder that [`RunStore::reserve`] made and nothing was written to.
     fn discard(&mut self, run_id: &str) -> Result<(), PortError>;
     /// Replaces the state document of a run as one step, so a reader never sees half of it. Only the holder of the
-    /// workspace lock calls it, so no other writer is at work in any run folder at the same time.
+    /// workspace lock calls it, so no other writer is at work in any run folder at the same time. The one file that
+    /// another process may make there is the stop marker, which has a name of its own.
     fn write_state(&mut self, run_id: &str, text: &str) -> Result<(), PortError>;
     /// The state document of a run, or `None` if it has none.
     fn read_state(&self, run_id: &str) -> Result<Option<String>, PortError>;
     /// The ids of every run folder.
     fn list(&self) -> Result<Vec<String>, PortError>;
+    /// Keeps the exact text of the workflow that a run started from, next to its state. The runner calls it before the
+    /// first state is written, so a run with a state has its copy. A store that keeps no copy leaves the default.
+    fn write_workflow(&mut self, run_id: &str, text: &str) -> Result<(), PortError> {
+        let _ = (run_id, text);
+        Ok(())
+    }
+    /// The copy that [`RunStore::write_workflow`] kept, or `None` when the run has none, as a run from before copies
+    /// were kept does not.
+    fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
+        let _ = run_id;
+        Ok(None)
+    }
+    /// Whether a stop was requested for the run. A store that has no way to ask for one gives `false`.
+    fn stop_requested(&self, run_id: &str) -> bool {
+        let _ = run_id;
+        false
+    }
 }
 
 /// The process that owns a run: its PID and its start time, so that a person can tell it from a later process that the

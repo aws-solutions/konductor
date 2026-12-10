@@ -13,10 +13,13 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use common::{NoFiles, TempDir};
 use workflow_adapters::process::current_owner;
+use workflow_adapters::stop::StopCheck;
 use workflow_adapters::{
     config_folders, scan_repo_config, ClaudeHarness, FileAgentCatalog, FileRunLock, FileRunStore,
     FileSource, InstalledFiles, SimulatedClock, SystemLauncher,
@@ -421,6 +424,61 @@ fn what_a_failed_session_wrote_to_standard_error_is_in_the_note_and_not_in_the_m
     assert_eq!(outcome.final_message, "");
     let shown = lines.borrow().join("\n");
     assert!(shown.contains("\n    Error: not logged in"), "{shown}");
+}
+
+#[test]
+fn a_claude_session_that_a_stop_ended_is_stopped_with_a_note_and_leaves_no_process() {
+    let _serial = one_at_a_time();
+    let claude = Claude::new(&[("k-a", "tools: Read")]);
+    let leader = claude.bin.path().join("leader");
+    let program = claude.program(&format!("echo $$ > '{}'\nexec sleep 600", leader.display()));
+    let (lines, note) = notes();
+    let requested = Arc::new(AtomicBool::new(false));
+    let mut launcher = {
+        let requested = Arc::clone(&requested);
+        SystemLauncher::with_grace_ms(2_000)
+            .with_stop_check(StopCheck::new(move || requested.load(Ordering::SeqCst)))
+            .with_stop_poll(Duration::from_millis(10))
+    };
+    let catalog = claude.catalog();
+    let setter = {
+        let (requested, leader) = (Arc::clone(&requested), leader.clone());
+        std::thread::spawn(move || {
+            for _ in 0..500 {
+                if fs::metadata(&leader).is_ok_and(|m| m.len() > 0) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            requested.store(true, Ordering::SeqCst);
+        })
+    };
+    let mut harness = ClaudeHarness::new(
+        &mut launcher,
+        &catalog,
+        program.to_str().unwrap(),
+        claude.project.path().to_str().unwrap(),
+        note,
+    );
+    let outcome = loop {
+        let outcome = harness.run_session(&session("plan", "k-a", "p"));
+        if outcome.end != SessionEnd::NotStarted {
+            break outcome;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    setter.join().unwrap();
+    assert_eq!(outcome.end, SessionEnd::Stopped);
+    assert_eq!(outcome.final_message, "");
+    assert_eq!(judge(&outcome), Err(Reason::Stopped));
+    let lines = lines.borrow();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("stop was requested for the run")),
+        "{lines:?}"
+    );
+    assert!(!alive(read_pid(&leader)));
 }
 
 #[test]

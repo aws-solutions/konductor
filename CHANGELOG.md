@@ -124,7 +124,7 @@ reference.
   the stub and the Rust loader both check.
 - - The canvas server answers `stage_fields` on the workflow, `listAgents` and `listRuns`, and its session reports
   `konductor_version`, `capabilities` and `limits`, so the page loads on the real server as it does on the stub.
-  The `capabilities` of the session list all 13 operations. A run's state document keeps its `goal`, so `flow run --json`
+  The `capabilities` of the session list all 14 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
 - The workflow canvas reads the session's `capabilities` and greys the Library and New recipe with a plain reason on a server that does not serve them, instead of showing its 404.
@@ -135,6 +135,19 @@ reference.
   gets 200 with no events and `finished` true, and the contract text and the stub now say so (contract version 1.17.9).
 - A run in the list of `GET /api/runs` has `finished_at` (`null` while it runs) and `harness`, with the values that
   `GET /api/runs/{id}` gives for the same run, on the real server and the stub (contract version 1.17.10).
+- A stage of a run read through `GET /api/runs/{id}` has `outputs`, the project-relative paths its result reported. It is
+  empty until the stage passes, and for a run kept from before. A `stage_state` event with the status `passed` carries the same
+  list. The server shows what the result reported and does not look at the disk (contract version 1.17.11).
+- A run can be stopped by creating an empty `stop` file in its run folder. A stopped run is `halted` with exit code 1,
+  and its stage is blocked with the new reason `STOPPED` (contract version 1.17.13). A program older than this reads
+  such a run as unreadable and skips its stage events, so do not mix versions on one workspace while stopping runs.
+- The canvas server can stop a run: `POST /api/runs/{id}/stop` saves the stop request and answers 202 with the run, and
+  answers 409 `not_running` for a run that is not running, one whose owner is gone, or one whose workspace another run
+  or check holds (contract version 1.17.14). The page reads the new reason `STOPPED` as "The run was stopped while this
+  stage ran, or before it started."
+- `konductor flow stop <run-id>` asks a run that is going on to stop, from a terminal: it saves the stop request in the
+  run folder and exits 0, and the program that owns the run ends the session and halts the run. It exits 1 for a run that
+  is not running, including one whose owner is gone, and 64 for a run id that is not a run of the project.
 - The canvas session names its project folder, `GET /api/workflows` lists the project and user workflows, and
   `POST /api/workflow/open` opens one (contract version 1.18.0).
 - Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
@@ -144,6 +157,11 @@ reference.
   more as planned with a line saying what each waits for. The engine builds each into the binary and finds it as
   `library/<name>`. `k-verify` is the first with `intent.accept[].run` checks, which halt the run on the build,
   test or lint status the stage reports for itself.
+- A run keeps the exact bytes of the workflow it started from in `workflow.yml` in its run folder, for runs started by
+  `konductor flow run` and from the canvas alike, and `GET /api/runs/{id}/workflow` gives that text with `changed`, true
+  when the workflow in the place the run started from (the project folder, the user folder or the built-in workflows)
+  no longer has the hash the run recorded. A run from before has no copy and answers 404 `workflow_not_kept`
+  (contract version 1.17.12).
 - `library/k-code-cleanup` is listed as planned: it edits source, and nothing yet holds a run to the files it may
   change.
 - The engine's built-in Library lists every row the canvas stub's Library lists, planned ones included, and a shared

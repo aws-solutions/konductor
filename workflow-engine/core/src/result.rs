@@ -8,7 +8,8 @@ use crate::rules::path_problem;
 pub const RESULT_PREFIX: &str = "KONDUCTOR_RESULT ";
 
 /// Why a stage is `blocked`. The codes are the canvas contract's `StageReason` values. The last three are the evidence
-/// reasons: a declared output that is not there or was not changed, and a check that failed.
+/// reasons: a declared output that is not there or was not changed, and a check that failed. `Stopped` is a stage that
+/// was open when a stop was requested, or the stage that was next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     ResultMissing,
@@ -19,10 +20,11 @@ pub enum Reason {
     OutputMissing,
     OutputUnchanged,
     CheckFailed,
+    Stopped,
 }
 
 impl Reason {
-    pub const ALL: [Reason; 8] = [
+    pub const ALL: [Reason; 9] = [
         Reason::ResultMissing,
         Reason::ResultInvalid,
         Reason::ResultFailure,
@@ -31,6 +33,7 @@ impl Reason {
         Reason::OutputMissing,
         Reason::OutputUnchanged,
         Reason::CheckFailed,
+        Reason::Stopped,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -43,6 +46,7 @@ impl Reason {
             Reason::OutputMissing => "OUTPUT_MISSING",
             Reason::OutputUnchanged => "OUTPUT_UNCHANGED",
             Reason::CheckFailed => "CHECK_FAILED",
+            Reason::Stopped => "STOPPED",
         }
     }
 
