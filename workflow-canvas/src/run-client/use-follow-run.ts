@@ -218,9 +218,9 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
       } catch {
         return;
       }
+      if (signal.aborted || !reply.ok) return;
+      if (reply.state.status === 'running') return;
       const state = reached.current;
-      if (signal.aborted || !reply.ok || reply.state.status === 'running')
-        return;
       if (state !== undefined && state.status.kind !== 'following') return;
       const from = state?.run ?? startFollowing(latest.current.order);
       update({

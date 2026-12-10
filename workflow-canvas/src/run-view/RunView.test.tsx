@@ -906,6 +906,35 @@ describe('RunView, Stop run on a server that can stop a run', () => {
     );
   });
 
+  it('does not take the keyboard to Run for a later run that ends while it is elsewhere', async () => {
+    const held = heldStop();
+    const { events } = drawn({
+      stop: held.stop,
+      startAnswers: [RUN_ID, '20261024-0430-k2m9q'],
+    });
+    await press();
+    stopButton().focus();
+    await answer(
+      events,
+      eventsAnswer([running(1, 'draft'), finished(2, 'halted')], {
+        done: true,
+      }),
+    );
+    expect(document.activeElement).toBe(screen.getByTestId('run-open-goal'));
+
+    await press();
+    await answer(
+      events,
+      eventsAnswer([running(1, 'draft'), finished(2, 'halted')], {
+        done: true,
+      }),
+    );
+
+    expect(document.activeElement).not.toBe(
+      screen.getByTestId('run-open-goal'),
+    );
+  });
+
   it('drops the refusal alert once the run ends', async () => {
     const held = heldStop();
     const { events } = drawn({ stop: held.stop });

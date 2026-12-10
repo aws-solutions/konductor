@@ -33,6 +33,13 @@ describe('stopNote', () => {
   });
 });
 
+describe('STOP_REQUESTED', () => {
+  it('promises no end, and says how to ask again', () => {
+    expect(STOP_REQUESTED).not.toMatch(/within/);
+    expect(STOP_REQUESTED).toContain('press Stop run again');
+  });
+});
+
 describe('stopAnnouncement', () => {
   it('announces each answer of the server', () => {
     expect(stopAnnouncement({ kind: 'requested' })).toBe(STOP_REQUESTED);

@@ -111,24 +111,27 @@ export function RunGoalMenu({
     const asking = stopState.kind === 'asking';
     // `loading` keeps the button focusable and ignores a press, so the
     // keyboard stays where the person pressed it. The run view says what the
-    // ask is waiting on.
+    // ask is waiting on. The span only hears where the keyboard is, and
+    // `display: contents` keeps it out of the layout.
     return (
-      <Button
-        loading={asking}
-        data-testid="run-stop"
-        iconName="close"
-        onClick={onStop}
-        nativeButtonAttributes={{
-          onFocus: () => {
-            stopHasFocus.current = true;
-          },
-          onBlur: () => {
-            stopHasFocus.current = false;
-          },
+      <span
+        style={{ display: 'contents' }}
+        onFocus={() => {
+          stopHasFocus.current = true;
+        }}
+        onBlur={() => {
+          stopHasFocus.current = false;
         }}
       >
-        {asking ? 'Stopping' : 'Stop run'}
-      </Button>
+        <Button
+          loading={asking}
+          data-testid="run-stop"
+          iconName="close"
+          onClick={onStop}
+        >
+          {asking ? 'Stopping' : 'Stop run'}
+        </Button>
+      </span>
     );
   }
   return (
