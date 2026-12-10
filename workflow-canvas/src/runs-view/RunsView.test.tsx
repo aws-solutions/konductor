@@ -950,6 +950,15 @@ describe('RunsView, the harness of the run that is opened', () => {
     expect(readRunHarness).toHaveBeenCalledWith(PASSED_ID, expect.anything());
   });
 
+  it('shows the harness a past run used while the page follows its own run', async () => {
+    const { readRunHarness } = await openPastRun({ live: liveRunOf() });
+
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(RUN_HARNESS);
+    expect(agent.textContent).not.toContain(SESSION_HARNESS);
+    expect(readRunHarness).toHaveBeenCalledWith(PASSED_ID, expect.anything());
+  });
+
   it('says the harness is the current setting when the run read failed', async () => {
     await openPastRun({
       readRunHarness: vi.fn(() => Promise.reject(new Error('No run.'))),
