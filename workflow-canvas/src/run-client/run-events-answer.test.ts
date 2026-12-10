@@ -133,6 +133,30 @@ describe('parseRunEventsAnswer', () => {
     expect(event).not.toHaveProperty('outputs');
   });
 
+  it.each([
+    ['running', {}],
+    ['blocked', { reason: 'TIMEOUT' }],
+  ])(
+    'drops an empty list of paths on a %s stage and still moves it',
+    (status, extra) => {
+      const [event] = parseRunEventsAnswer(
+        one({ ...STAGE, status, ...extra, outputs: [] }),
+      )!.events;
+
+      expect(event).toMatchObject({ type: 'stage_state', stage: 'a', status });
+      expect(event).not.toHaveProperty('outputs');
+    },
+  );
+
+  it('drops paths on a stage that has not passed', () => {
+    const [event] = parseRunEventsAnswer(
+      one({ ...STAGE, outputs: ['PLAN.md'] }),
+    )!.events;
+
+    expect(event).toMatchObject({ status: 'running' });
+    expect(event).not.toHaveProperty('outputs');
+  });
+
   it('keeps an event of a later type as its seq and type only', () => {
     expect(
       parseRunEventsAnswer(
@@ -176,10 +200,6 @@ describe('parseRunEventsAnswer', () => {
     [
       'a reason on a stage that is not blocked',
       one({ ...STAGE, status: 'passed', reason: 'TIMEOUT' }),
-    ],
-    [
-      'paths on a stage that has not passed',
-      one({ ...STAGE, outputs: ['PLAN.md'] }),
     ],
     [
       'paths that are not a list',
