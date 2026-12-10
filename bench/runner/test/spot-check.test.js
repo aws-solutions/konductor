@@ -13,10 +13,10 @@ const J = ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7'];
 const CLASS = { t1: 'hard', t2: 'hard', t3: 'design', t4: 'review' };
 
 /** One run folder with a judgments file (all three judges give `score` and mark point p1 `mark`), a prompt and a result. */
-function put(root, task, arm, rep, score, mark = 'pass') {
+function put(root, task, arm, rep, score, mark = 'pass', graded = true) {
   const dir = path.join(root, 'lite', 'b', task, arm, `r${rep}`);
   fs.mkdirSync(path.join(dir, arm, task, '1'), { recursive: true });
-  const records = J.map((judge) => ({ judge, armId: arm, taskId: task, replicate: rep, judgeError: null, dimensions: { a: { score } }, criteria: [{ id: 'p1', status: 'judged', verdict: mark }] }));
+  const records = J.map((judge) => ({ judge, armId: arm, taskId: task, replicate: rep, judgeError: null, dimensions: { a: { score } }, criteria: graded ? [{ id: 'p1', status: 'judged', verdict: mark }] : [{ id: 'p1', status: 'absent', verdict: 'fail' }] }));
   fs.writeFileSync(path.join(dir, 'judgments-quality.json'), JSON.stringify({ records }));
   fs.writeFileSync(path.join(dir, arm, task, '1', 'prompt.txt'), `Please do ${task}. ${'x'.repeat(50)}`);
   fs.writeFileSync(path.join(dir, arm, task, '1', 'result.json'), JSON.stringify({ finalText: `${arm === 'k' ? 'Orchestration: auto (default)\n' : ''}answer of ${task} ${'y'.repeat(2000)}` }));
@@ -35,6 +35,17 @@ test('pickPairs takes the largest absolute gaps first, then fills so every class
   assert.deepEqual(a.map((p) => p.task).sort(), ['t1', 't3', 't4']);
   assert.ok(a.slice(0, 2).every((p) => ['t1', 't4'].includes(p.task)), 'the two largest gaps lead');
   assert.deepEqual(pickPairs(s.pairList, (t) => CLASS[t], { n: 3, top: 2, seed: 7 }).map((p) => p.task), a.map((p) => p.task));
+});
+
+test('buildSpotCheck leaves out pairs where no point was graded for either answer, even when their gap is the largest', () => {
+  const { root, s } = study({ t1: 10, t2: 5 });
+  put(root, 't4', 'vanilla', 1, 0, 'pass', false);
+  put(root, 't4', 'k', 1, 0.9, 'pass', false); // a big gap, but nothing graded
+  const all = summarizeStudy(readStudy(root), { classOf: (t) => CLASS[t] });
+  assert.equal(all.pairs, 3);
+  const { key } = buildSpotCheck({ root, summary: all, classOf: (t) => CLASS[t], n: 3, top: 1, seed: 1 });
+  assert.deepEqual(key.items.map((i) => i.task).sort(), ['t1', 't2']);
+  assert.equal(s.pairs, 2);
 });
 
 test('panelMark is the mark most judges gave, split when all differ', () => {

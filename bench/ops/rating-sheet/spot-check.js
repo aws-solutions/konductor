@@ -95,7 +95,9 @@ function itemMarkdown(i, { cls, request, a, b, excerpt }) {
  */
 function buildSpotCheck({ root, summary, classOf, n = 20, top = 5, seed = 1, excerpt = 700, requestChars = 800 }) {
   const rand = rng(seed + 1);
-  const chosen = pickPairs(summary.pairList, classOf, { n, top, seed });
+  // A pair where no point was graded for either answer (every point absent, scored 0) teaches nothing about the judges: left out (D-441).
+  const graded = summary.pairList.filter((p) => p.base.points.size || p.head.points.size);
+  const chosen = pickPairs(graded, classOf, { n, top, seed });
   const bigGaps = new Set(chosen.slice(0, top));
   const picked = shuffle(chosen, rand);
   const items = [];
