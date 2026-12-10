@@ -320,6 +320,25 @@ mod tests {
     }
 
     #[test]
+    fn an_open_holds_starts_and_saves_and_moves_the_generation() {
+        let session = Session::new("open-locks", false);
+        let shared = session.shared();
+        std::fs::write(session.file("other"), text_of_workflow("other")).unwrap();
+        let before = shared.root().generation;
+        let mut body = Json::object();
+        body.insert("name", Json::str("other"));
+        let seen = std::cell::Cell::new(false);
+        let reply = super::super::local::open_workflow_with(&shared, &body, &|| {
+            assert!(shared.starts.try_lock().is_err(), "starts is held");
+            assert!(shared.saves.try_lock().is_err(), "saves is held");
+            seen.set(true);
+        });
+        assert!(reply.is_ok());
+        assert!(seen.get(), "the seam was called");
+        assert_eq!(shared.root().generation, before + 1);
+    }
+
+    #[test]
     fn a_create_holds_starts_and_saves_when_it_works() {
         let session = Session::new("locks", false);
         let shared = session.shared();

@@ -8626,6 +8626,8 @@ fn openworkflow_while_another_process_holds_the_workspace_is_refused_and_keeps_t
     );
     assert_eq!(message_of(&refused, "run_id"), "20261024-0412-a7b3c");
     assert_eq!(root_of(&f), "hello");
+    let absent = call(&f, "POST", OPEN, Some(&open_body("absent")));
+    assert_eq!((absent.status, absent.code().as_str()), (404, "not_found"));
     drop(owner);
     let opened = call(&f, "POST", OPEN, Some(&open_body("other")));
     assert_eq!(opened.status, 200, "{}", opened.body);
