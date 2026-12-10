@@ -133,6 +133,8 @@ reference.
   with the console lines of `kiro-cli` and fake sessions through `GET /api/runs/{id}/events`, a long poll that the
   page follows. Lines are kept in memory for up to 60 seconds after a run ends, for at most 4 finished runs, and are never written to disk. An `after` above the last event of a run that has ended
   gets 200 with no events and `finished` true, and the contract text and the stub now say so (contract version 1.17.9).
+- A run in the list of `GET /api/runs` has `finished_at` (`null` while it runs) and `harness`, with the values that
+  `GET /api/runs/{id}` gives for the same run, on the real server and the stub (contract version 1.17.10).
 - Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis`, `library/k-test-coverage-review` and
