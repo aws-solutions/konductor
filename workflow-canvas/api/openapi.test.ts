@@ -79,6 +79,8 @@ const STABLE_OPERATION_IDS = [
   'getLibraryWorkflow',
   'copyLibraryWorkflow',
   'createWorkflow',
+  'listWorkflows',
+  'openWorkflow',
 ];
 
 // This version has these operations and no others.
@@ -86,6 +88,8 @@ const OPERATIONS = [
   'POST /api/session createSession',
   'GET /api/workflow getWorkflow',
   'PUT /api/workflow saveWorkflow',
+  'POST /api/workflow/open openWorkflow',
+  'GET /api/workflows listWorkflows',
   'POST /api/workflows createWorkflow',
   'GET /api/library listLibrary',
   'GET /api/library/{name} getLibraryWorkflow',
@@ -464,6 +468,8 @@ function listTextsAndAnswers(spec: Spec): TextAndAnswer[] {
     .example as Record<string, unknown>;
   const created = jsonBodyOf(spec, 'POST /api/workflows', '200')
     .example as Record<string, unknown>;
+  const opened = jsonBodyOf(spec, 'POST /api/workflow/open', '200')
+    .example as Record<string, unknown>;
   return [
     ...checks,
     ...loads,
@@ -479,6 +485,11 @@ function listTextsAndAnswers(spec: Spec): TextAndAnswer[] {
       label: 'created workflow',
       text: created['text'] as string,
       answer: created,
+    },
+    {
+      label: 'opened workflow',
+      text: opened['text'] as string,
+      answer: opened,
     },
   ];
 }
@@ -1243,6 +1254,65 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.18.0 only adds the project root and the two calls of your workflows', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.18\.0 only adds: the session gains `project_root`, and the operations `listWorkflows` and `openWorkflow`/,
+      );
+    });
+
+    it('makes the project root of a session an optional display string', () => {
+      const session = spec.components.schemas['SessionResponse']!;
+      expect(session['required']).not.toContain('project_root');
+      const property = (session['properties'] as Record<string, Schema>)[
+        'project_root'
+      ]!;
+      expect(valueMatchesSchema(property, '~/work/app')).toBe(true);
+      expect(valueMatchesSchema(property, '')).toBe(false);
+    });
+
+    it('lists a workflow of your folders by name, scope and path, never a shipped one', () => {
+      const entry = spec.components.schemas['LocalWorkflow']!;
+      const row = {
+        name: 'hello',
+        scope: 'project',
+        path: '~/work/app/.konductor/workflows/hello.yml',
+      };
+      expect(valueMatchesSchema(entry, row)).toBe(true);
+      expect(valueMatchesSchema(entry, { ...row, scope: 'user' })).toBe(true);
+      expect(valueMatchesSchema(entry, { ...row, scope: 'shipped' })).toBe(
+        false,
+      );
+      expect(valueMatchesSchema(entry, { ...row, name: 'library/hello' })).toBe(
+        false,
+      );
+      const withoutPath = { name: row.name, scope: row.scope };
+      expect(valueMatchesSchema(entry, withoutPath)).toBe(false);
+      const listed = jsonBodyOf(spec, 'GET /api/workflows', '200').example as {
+        workflows: { name: string }[];
+      };
+      const names = listed.workflows.map((one) => one.name);
+      expect(names).toEqual([...new Set(names)].sort());
+    });
+
+    it('opens a workflow by a bare name only', () => {
+      const request = spec.components.schemas['OpenWorkflowRequest']!;
+      expect(valueMatchesSchema(request, { name: 'hello' })).toBe(true);
+      for (const name of ['library/hello', 'sub/hello', '../hello', '']) {
+        expect(valueMatchesSchema(request, { name }), name).toBe(false);
+      }
+      expect(valueMatchesSchema(request, { name: 'hello', text: 'x' })).toBe(
+        false,
+      );
+      const opened = spec.components.schemas['OpenedWorkflowDocument']!;
+      const example = jsonBodyOf(spec, 'POST /api/workflow/open', '200')
+        .example as Record<string, unknown>;
+      expect(valueMatchesSchema(opened, example)).toBe(true);
+      const withoutHash = Object.fromEntries(
+        Object.entries(example).filter(([key]) => key !== 'hash'),
+      );
+      expect(valueMatchesSchema(opened, withoutHash)).toBe(false);
+    });
+
     it('says in the operation text and the 400 response of the events that a run that ended answers an after past its end', () => {
       const operation = (
         spec.paths['/api/runs/{id}/events'] as unknown as {
@@ -1538,7 +1608,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.10');
+      expect(info.version).toBe('1.18.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

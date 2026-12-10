@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.10
+  version: 1.18.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -125,6 +125,9 @@ info:
     that has ended, and no call changes. Version 1.17.10 only adds: a run in
     the list of `listRuns` gains `finished_at` and `harness`, with the value
     that `GET /api/runs/{id}` gives for the same run. No request changes.
+    Version 1.18.0 only adds: the session gains `project_root`, and the
+    operations `listWorkflows` and `openWorkflow`. The path `/api/workflows`
+    takes `GET` as well as `POST`, so its 405 answer lists both.
 
     **Conventions**
 
@@ -690,6 +693,9 @@ paths:
                   - getLibraryWorkflow
                   - copyLibraryWorkflow
                   - createWorkflow
+                  - listWorkflows
+                  - openWorkflow
+                project_root: ~/work/app
                 limits:
                   text_bytes: 262144
                   stages: 40
@@ -1031,7 +1037,181 @@ paths:
           $ref: '#/components/responses/InvalidWorkflow'
         '500':
           $ref: '#/components/responses/StorageFailure'
+  /api/workflow/open:
+    post:
+      operationId: openWorkflow
+      summary: Open one of your workflows
+      description: |
+        Makes the workflow `name` the root of this session, as a create does,
+        and answers its document. `name` is a bare name: it is found in the
+        project folder, then in the user folder, as `listWorkflows` lists it.
+        A shipped workflow is not found here; a Library copy opens it. The
+        root keeps the folder it came from, so a save writes that file and a
+        run needs the trust that file has. Nothing is written.
+
+        The refusals come in this order: the body (400), `name` (400
+        `bad_name`, which a path or a `library/` id is), a name neither
+        folder has as a file the server may read (404 `not_found`), and a run
+        active anywhere in the workspace (409 `already_running`, which names
+        that run). Each refusal leaves the root where it was.
+      tags: [Workflow]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpenWorkflowRequest'
+            example:
+              name: review-this-change
+      responses:
+        '200':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The workflow, now the root of the session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenedWorkflowDocument'
+              example:
+                name: review-this-change
+                text: "format: konductor/1\nname: review-this-change\nversion: 0.1.0\nintent:\n  outcome: The change is reviewed and the review notes are written down\nstages:\n  - name: draft\n    agent: k-developer\n    outcome: Write the review notes\n    prompt: Review the change and what you found.\n  - name: review\n    agent: k-quality-assurance\n    prompt: Check the review notes for anything they missed.\n"
+                hash: fab00f7907a9358c3b300d9ce4f420fc5b1d8162e86c3d3503e06af2b7a33837
+                read_only: false
+                view:
+                  format: konductor/1
+                  version: 0.1.0
+                  name: review-this-change
+                  intent:
+                    outcome: The change is reviewed and the review notes are written down
+                  stages:
+                    - name: draft
+                      kind: agent
+                      agent: k-developer
+                      outcome: Write the review notes
+                      prompt: Review the change and what you found.
+                      range: { line: 7, end_line: 10 }
+                    - name: review
+                      kind: agent
+                      agent: k-quality-assurance
+                      prompt: Check the review notes for anything they missed.
+                      range: { line: 11, end_line: 13 }
+                diagnostics: []
+                stage_fields:
+                  agent:
+                    - key: name
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                      reserved: [start, end, run, halt]
+                    - key: agent
+                      type: name
+                      required: true
+                      max_length: 64
+                      pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+                    - key: prompt
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 32768
+                      excludes: [prompt_file]
+                    - key: prompt_file
+                      type: path
+                      required: false
+                      pattern: '^(?![A-Za-z]:)(?!/)(?:(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)(?:/(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)*$'
+                      excludes: [prompt]
+                    - key: outcome
+                      type: text
+                      required: false
+                      min_length: 1
+                      max_length: 300
+                      pattern: '^[^\r\n]*$'
+        '400':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The body is malformed, or `name` is not a valid name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                malformed:
+                  $ref: '#/components/examples/BadRequestError'
+                badName:
+                  $ref: '#/components/examples/BadNameError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: Neither folder has a workflow file of this name that the server may read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There is no workflow with this name in your folders.
+                code: not_found
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: A run is active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: A run is already active in this workspace.
+                code: already_running
+                run_id: 20261024-0412-a7b3c
+        '500':
+          $ref: '#/components/responses/StorageFailure'
   /api/workflows:
+    get:
+      operationId: listWorkflows
+      summary: List your workflows
+      description: |
+        Lists the workflows of the project folder,
+        `<project root>/.konductor/workflows`, and of the user folder,
+        `~/.konductor/workflows`, in the order of their names. Each name is
+        listed once, with the file that a bare name opens: the project file
+        when both folders have one, and the user file when the project file
+        is not a plain readable file. A file the server may not read is left
+        out. The shipped workflows are not listed here; `listLibrary` lists
+        them. Nothing is written.
+      tags: [Workflow]
+      responses:
+        '200':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The workflows of the two folders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalWorkflowList'
+              example:
+                workflows:
+                  - name: hello
+                    scope: project
+                    path: ~/work/app/.konductor/workflows/hello.yml
+                  - name: weekly-notes
+                    scope: user
+                    path: ~/.konductor/workflows/weekly-notes.yml
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedGetPost'
     post:
       operationId: createWorkflow
       summary: Create a workflow
@@ -1152,7 +1332,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '405':
-          $ref: '#/components/responses/MethodNotAllowedPost'
+          $ref: '#/components/responses/MethodNotAllowedGetPost'
         '409':
           headers:
             X-Konductor-Api:
@@ -2419,6 +2599,11 @@ components:
       schema:
         type: string
       example: GET, PUT
+    AllowGetPost:
+      description: The methods the path accepts, separated by commas.
+      schema:
+        type: string
+      example: GET, POST
   responses:
     MethodNotAllowedGet:
       headers:
@@ -2454,6 +2639,20 @@ components:
           $ref: '#/components/headers/XKonductorApi'
         Allow:
           $ref: '#/components/headers/AllowGetPut'
+      description: The path exists, but not for this method. `Allow` lists the methods it does accept.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            methodNotAllowed:
+              $ref: '#/components/examples/MethodNotAllowedError'
+    MethodNotAllowedGetPost:
+      headers:
+        X-Konductor-Api:
+          $ref: '#/components/headers/XKonductorApi'
+        Allow:
+          $ref: '#/components/headers/AllowGetPost'
       description: The path exists, but not for this method. `Allow` lists the methods it does accept.
       content:
         application/json:
@@ -2660,6 +2859,53 @@ components:
       properties:
         as:
           $ref: '#/components/schemas/Name'
+    WorkflowScope:
+      type: string
+      enum: [project, user]
+      description: The folder a workflow is in, `<project root>/.konductor/workflows` or `~/.konductor/workflows`.
+    LocalWorkflow:
+      type: object
+      required: [name, scope, path]
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        scope:
+          $ref: '#/components/schemas/WorkflowScope'
+        path:
+          type: string
+          minLength: 1
+          description: The file, for showing to a person, with the home folder written as `~`.
+    LocalWorkflowList:
+      type: object
+      required: [workflows]
+      properties:
+        workflows:
+          type: array
+          description: In the order of their names, each name once.
+          items:
+            $ref: '#/components/schemas/LocalWorkflow'
+    OpenWorkflowRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+    OpenedWorkflowDocument:
+      description: An editable workflow of the project or user folder that became the session root.
+      allOf:
+        - $ref: '#/components/schemas/WorkflowDocumentFields'
+        - type: object
+          required: [name, text, hash]
+          properties:
+            name:
+              $ref: '#/components/schemas/Name'
+            text:
+              type: string
+            hash:
+              $ref: '#/components/schemas/Hash'
+            read_only:
+              const: false
     CreateWorkflowRequest:
       type: object
       additionalProperties: false
@@ -3222,6 +3468,13 @@ components:
             ones it does not know.
         limits:
           $ref: '#/components/schemas/SessionLimits'
+        project_root:
+          type: string
+          minLength: 1
+          description: |
+            The project folder of the session, for showing to a person, with
+            the home folder written as `~`. It is left out when the session
+            has no project folder. A client never sends it back.
     SessionLimits:
       type: object
       required: [text_bytes, stages, outcome_chars, prompt_chars, goal_chars]

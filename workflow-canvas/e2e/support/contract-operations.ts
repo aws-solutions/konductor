@@ -28,4 +28,6 @@ export const CONTRACT_OPERATIONS = [
   'getLibraryWorkflow',
   'copyLibraryWorkflow',
   'createWorkflow',
+  'listWorkflows',
+  'openWorkflow',
 ];

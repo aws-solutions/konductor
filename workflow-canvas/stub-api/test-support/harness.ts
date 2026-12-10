@@ -63,6 +63,8 @@ const STUB_ONLY = [
   'reusableLaunchCode',
   'port',
   'without',
+  'userFiles',
+  'projectRoot',
 ] as const;
 
 async function openRealServer(

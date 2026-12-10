@@ -230,10 +230,8 @@ describe('POST /api/workflows on a name it cannot use', () => {
   });
 
   it('refuses a method the contract does not give the path', async () => {
-    expectError(
-      await stub().client.call('GET', PATH),
-      405,
-      'method_not_allowed',
-    );
+    const reply = await stub().client.call('PUT', PATH);
+    expectError(reply, 405, 'method_not_allowed');
+    expect(reply.headers['allow']).toBe('GET, POST');
   });
 });

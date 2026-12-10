@@ -135,6 +135,8 @@ reference.
   gets 200 with no events and `finished` true, and the contract text and the stub now say so (contract version 1.17.9).
 - A run in the list of `GET /api/runs` has `finished_at` (`null` while it runs) and `harness`, with the values that
   `GET /api/runs/{id}` gives for the same run, on the real server and the stub (contract version 1.17.10).
+- The canvas session names its project folder, `GET /api/workflows` lists the project and user workflows, and
+  `POST /api/workflow/open` opens one (contract version 1.18.0).
 - Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis`, `library/k-test-coverage-review` and

@@ -136,6 +136,13 @@ export interface WorkflowDocument {
   stage_fields: StageFields;
 }
 
+/** A workflow of the project or user folder, as `listWorkflows` lists it. */
+export interface LocalWorkflow {
+  name: string;
+  scope: 'project' | 'user';
+  path: string;
+}
+
 export interface SaveResult {
   hash: string;
   view: WorkflowView;

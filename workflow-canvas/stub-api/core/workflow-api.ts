@@ -20,6 +20,7 @@ import {
 } from './library.ts';
 import type {
   CheckResult,
+  LocalWorkflow,
   Run,
   RunEvent,
   RunSummary,
@@ -29,7 +30,7 @@ import type {
 } from './model.ts';
 import type { RunChecks, RunPlan, RunSimulator } from './runs.ts';
 import type { Behavior } from './sample.ts';
-import type { WorkflowStore } from './store.ts';
+import { WorkflowStore } from './store.ts';
 import { checkWorkflowText } from './validator.ts';
 
 /** An answer of `GET /api/runs/{id}/events`, and when the next event is due. */
@@ -43,7 +44,12 @@ export interface RunEventsPage {
 export interface WorkflowApiOptions {
   /** The one workflow that can be loaded, saved, checked and run. */
   root: string;
+  /** The project folder, where the root starts and a new file goes. */
   store: WorkflowStore;
+  /** The user folder. The default is an empty one. */
+  userStore?: WorkflowStore;
+  /** The project folder as the session shows it. */
+  projectRoot?: string;
   runs: RunSimulator;
   /** How a run of the root is answered. The default is a run that passes. */
   behavior?: Behavior;
@@ -58,7 +64,11 @@ export interface WorkflowApiOptions {
  */
 export class WorkflowApi {
   root: string;
+  readonly projectRoot: string | undefined;
   private readonly store: WorkflowStore;
+  private readonly userStore: WorkflowStore;
+  /** The folder the root is in, which a load, a save and a run read. */
+  private rootStore: WorkflowStore;
   private readonly runs: RunSimulator;
   private readonly behavior: Behavior;
   private readonly library: readonly ShippedWorkflow[];
@@ -74,14 +84,17 @@ export class WorkflowApi {
 
   constructor(options: WorkflowApiOptions) {
     this.root = options.root;
+    this.projectRoot = options.projectRoot;
     this.store = options.store;
+    this.userStore = options.userStore ?? new WorkflowStore();
+    this.rootStore = this.store;
     this.runs = options.runs;
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
     this.agents = options.agents ?? AGENTS;
     this.trustedHash = this.behavior.untrusted
       ? undefined
-      : this.store.read(this.root)?.hash;
+      : this.rootStore.read(this.root)?.hash;
   }
 
   loadWorkflow(name: string | undefined): WorkflowDocument {
@@ -89,7 +102,7 @@ export class WorkflowApi {
     if (target !== this.root) {
       throw new ApiError('not_found', 'There is no workflow with this name.');
     }
-    const file = this.store.read(target);
+    const file = this.rootStore.read(target);
     if (!file) return emptyDocument(target);
     const check = checkWorkflowText(file.text, target);
     return {
@@ -117,7 +130,7 @@ export class WorkflowApi {
     }
     const check = checkText(request.text, target);
     if (!check.view) throw invalidWorkflow(check);
-    const hash = this.store.save(target, request.text, request.base_hash);
+    const hash = this.rootStore.save(target, request.text, request.base_hash);
     return { hash, view: check.view, diagnostics: check.diagnostics };
   }
 
@@ -139,7 +152,7 @@ export class WorkflowApi {
     params: Record<string, string>,
   ): { run_id: string } {
     const target = this.writableName(name);
-    const file = this.store.read(target);
+    const file = this.rootStore.read(target);
     if (!file) {
       throw new ApiError('not_found', 'The workflow has not been saved yet.');
     }
@@ -191,7 +204,7 @@ export class WorkflowApi {
    */
   private findOtherRun(): void {
     if (!this.behavior.busy || this.otherRunStarted) return;
-    const file = this.store.read(this.root);
+    const file = this.rootStore.read(this.root);
     const view = file && checkWorkflowText(file.text, this.root).view;
     if (!view) return;
     this.otherRunStarted = true;
@@ -276,6 +289,55 @@ export class WorkflowApi {
     this.store.save(name, text, null);
     this.trustedHash = undefined;
     this.root = name;
+    this.rootStore = this.store;
+    return this.loadWorkflow(undefined);
+  }
+
+  /**
+   * The workflows of the project and user folders, in name order, each name
+   * once: the project file wins, as a bare name opens it.
+   */
+  listWorkflows(): { workflows: LocalWorkflow[] } {
+    const names = [
+      ...new Set([...this.store.names(), ...this.userStore.names()]),
+    ].sort();
+    return {
+      workflows: names.map((name) =>
+        this.store.read(name)
+          ? {
+              name,
+              scope: 'project',
+              path: `${this.projectRoot ?? '.'}/.konductor/workflows/${name}.yml`,
+            }
+          : { name, scope: 'user', path: `~/.konductor/workflows/${name}.yml` },
+      ),
+    };
+  }
+
+  /**
+   * Makes a project or user workflow the session root. A shipped name is not
+   * found, because the Library copies it instead. Writes nothing.
+   */
+  openWorkflow(name: string): WorkflowDocument {
+    if (!isName(name)) throw badName();
+    const store = [this.store, this.userStore].find((one) => one.read(name));
+    if (!store) {
+      throw new ApiError(
+        'not_found',
+        'There is no workflow with this name in your folders.',
+      );
+    }
+    this.findOtherRun();
+    const active = this.runs.activeRunId();
+    if (active) {
+      throw new ApiError(
+        'already_running',
+        'A run is already active in this workspace.',
+        { run_id: active },
+      );
+    }
+    this.root = name;
+    this.rootStore = store;
     return this.loadWorkflow(undefined);
   }
 

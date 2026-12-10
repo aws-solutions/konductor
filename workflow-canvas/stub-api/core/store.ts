@@ -19,6 +19,11 @@ export class WorkflowStore {
       this.files.set(name, text);
   }
 
+  /** The names of the files, in no order. */
+  names(): string[] {
+    return [...this.files.keys()];
+  }
+
   read(name: string): StoredFile | undefined {
     const text = this.files.get(name);
     return text === undefined ? undefined : { text, hash: sha256Hex(text) };
