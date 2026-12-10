@@ -30,6 +30,7 @@ import type { RunSummaryRow } from '../execution/core/run-history';
 import { isStageOutputs } from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
+import type { StopRun } from '../run-view/run-stop';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
@@ -43,13 +44,13 @@ import type { ListRuns } from '../run-view/use-run-history';
  * The calls of the views, apart from the API client of `api/http-api.ts`:
  * the extra fields of the workflow, the agents, the Library, its copies and
  * new workflows, the past runs, the events and the state of a run, the start
- * of a run with its params, the state of the run's checks, the harness a run
- * used and a check of a text that keeps the lines of each stage. They talk
- * to the relative `/api`, as the client does, so the page and the server
- * share one origin. All but the long poll of the events carry the transport
- * and the error reading of `api/http-api.ts` and `api/parse.ts`, so an error
- * of these calls says what to do about it in the same words; the follower
- * reads the long poll itself.
+ * of a run with its params and the ask to stop it, the state of the run's
+ * checks, the harness a run used and a check of a text that keeps the lines
+ * of each stage. They talk to the relative `/api`, as the client does, so
+ * the page and the server share one origin. All but the long poll of the
+ * events carry the transport and the error reading of `api/http-api.ts` and
+ * `api/parse.ts`, so an error of these calls says what to do about it in the
+ * same words; the follower reads the long poll itself.
  */
 
 type Fetch = typeof fetch;
@@ -176,6 +177,12 @@ export interface NextPorts {
    * session lists `getRunWorkflow` is asked.
    */
   readonly readRunWorkflow: ReadRunWorkflow;
+  /**
+   * Asks a run to stop, as `POST /api/runs/{id}/stop` does. Its 409
+   * `not_running` is an answer, not a failure. Only a server whose session
+   * lists `stopRun` is asked.
+   */
+  readonly stopRun: StopRun;
   /** Checks a text and keeps the lines of each stage of its view. */
   readonly validate: (
     request: ValidateRequest,
@@ -798,6 +805,23 @@ export function createNextPorts(
           signal,
         ),
       ),
+    // The 202 carries the run, which the follower reads anyway, so its body
+    // is not read here.
+    stopRun: async (runId, signal) => {
+      try {
+        await send(
+          `/api/runs/${encodeURIComponent(runId)}/stop`,
+          jsonPost({}),
+          signal,
+        );
+        return 'requested';
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'not_running') {
+          return 'not_running';
+        }
+        throw error;
+      }
+    },
     validate: async (request, signal) =>
       checkAnswerOf(
         await send(

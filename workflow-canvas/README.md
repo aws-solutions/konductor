@@ -1187,9 +1187,15 @@ there opens a panel with the **Goal** box and a box for every other param the
 recipe declares, with their declared defaults in them, and the **Run** inside
 that panel starts the run. Run stays off until the goal and every required
 input have values that fit the contract. While a run goes on, that place holds
-**Stop run** instead, which is off: this version of the API has no call that
-stops a run, which the control and a line in the view both say. Closing the
-page stops the reading, not the run.
+**Stop run** instead. On a server whose session lists `stopRun`, it calls
+`POST /api/runs/{id}/stop` with `{}` and reads **Stopping** until the run
+ends, with a line in the view that the stop was requested. A 409
+`not_running` says there was nothing to stop, and any other refusal shows in
+an alert and leaves Stop run on to try again. The stopped run then reads as
+any halted run: the head says `Run halted at <stage>.`, the stage gives the
+`STOPPED` sentence, and the Runs list says Halted. On a server that does not
+list `stopRun`, Stop run is off, which the control and a line in the view both
+say. Closing the page stops the reading, not the run.
 
 The past runs are not here: the **Runs** place is the list of them, and it
 draws the floor of the one that is opened.
@@ -1314,10 +1320,10 @@ draws the floor of the one that is opened.
   values, then the page follows the run through `GET /api/runs/{id}/events`, a
   long poll the server may hold open for `LONG_POLL_WAIT_S` seconds. Enter in
   the Goal box starts a run, like the button; Enter in another input adds a
-  line. A start the server takes replaces Run with **Stop run**, which is off,
-  so the keyboard goes to the heading of the Agent view instead: the Run that
-  was pressed leaves the page with the panel, and a disabled button cannot
-  hold focus. Closing the panel any other way, with Escape or a click
+  line. A start the server takes replaces Run with **Stop run**, and the
+  keyboard goes to the heading of the Agent view: the Run that was pressed
+  leaves the page with the panel, and on a server that cannot stop a run Stop
+  run is off and cannot hold focus. Closing the panel any other way, with Escape or a click
   outside, puts the keyboard back on the **Run** that opened it. A
   start the server refuses leaves the panel open with the typed values in it,
   so the refusal is read beside the boxes it is about. A start whose outcome

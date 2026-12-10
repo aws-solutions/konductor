@@ -14,6 +14,7 @@ import {
   createReasonOf,
   libraryReasonsOf,
   liveOutputReasonOf,
+  runStopServed,
   runWorkflowServed,
   STAGE_OUTPUT_UNAVAILABLE,
 } from './api/capabilities';
@@ -247,6 +248,7 @@ export function App({
   const readRunWorkflow = runWorkflowServed(capabilities)
     ? nextPorts?.readRunWorkflow
     : undefined;
+  const stopRun = runStopServed(capabilities) ? nextPorts?.stopRun : undefined;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -295,6 +297,7 @@ export function App({
             readChecks: nextPorts.readChecks,
             readRunWorkflow,
             validate: nextPorts.validate,
+            stop: stopRun,
             scheduler,
             now: () => Date.now(),
           }
@@ -306,6 +309,7 @@ export function App({
       readRunState,
       readRunWorkflow,
       scheduler,
+      stopRun,
       workflowName,
     ],
   );
@@ -341,9 +345,12 @@ export function App({
       canStart={nextRunner.canStart}
       disabledReason={nextRunner.disabledReason}
       running={nextRunner.runGoing}
+      stopServed={nextRunner.stopServed}
+      stopState={nextRunner.stopState}
       onGoal={nextRunner.goalTyped}
       onParam={nextRunner.paramTyped}
       onStart={nextRunner.startRun}
+      onStop={nextRunner.stopRun}
     />
   );
   const saveFromHeader = useCallback(() => {

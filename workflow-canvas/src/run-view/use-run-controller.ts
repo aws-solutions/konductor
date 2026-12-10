@@ -63,6 +63,7 @@ import {
   type RunSourceState,
 } from './run-source';
 import type { ReadRunWorkflow } from './run-copy';
+import type { RunStopState, StopRun } from './run-stop';
 import { useRunCopy } from './use-run-copy';
 import { useRunSource } from './use-run-source';
 import { runTiming } from './run-timing';
@@ -74,6 +75,7 @@ import {
 } from './use-run-history';
 import { useRunChecks } from './use-run-checks';
 import { useRunStart } from './use-run-start';
+import { useRunStop } from './use-run-stop';
 
 /** The calls of the session that following a run makes. */
 export interface RunViewPorts {
@@ -101,6 +103,11 @@ export interface RunViewPorts {
   readonly readRunWorkflow?: ReadRunWorkflow | undefined;
   /** Checks that file for its drawing; `undefined` without a session. */
   readonly validate?: ValidatePort | undefined;
+  /**
+   * Asks a run to stop; `undefined` without a session, and for a server that
+   * does not serve it.
+   */
+  readonly stop?: StopRun | undefined;
   /** Waits between the reads of a run. */
   readonly scheduler: Scheduler;
   /** The time now, in milliseconds. */
@@ -158,6 +165,12 @@ export interface RunController {
    * going, so Run stays there and says why it is off.
    */
   readonly runGoing: boolean;
+  /** Whether Stop run can ask the server to stop the run. */
+  readonly stopServed: boolean;
+  /** Where the ask to stop the run being followed is. */
+  readonly stopState: RunStopState;
+  /** Asks the run being followed to stop. */
+  stopRun(): void;
   /** The id of the run being followed, so a view can key its state on it. */
   readonly runId: string | undefined;
   /**
@@ -406,6 +419,7 @@ export function useRunController({
     ticking: status === 'following' && !runFinished,
   });
   const stageSpans = useStageClock({ runId, run, now: ports.now });
+  const stop = useRunStop({ stop: ports.stop, runId });
   const decision = {
     start: started,
     runFinished,
@@ -499,6 +513,9 @@ export function useRunController({
     progress,
     ended: status === 'finished',
     runGoing: runId !== undefined && !runFinished && !unfollowed,
+    stopServed: ports.stop !== undefined,
+    stopState: stop.state,
+    stopRun: stop.ask,
     runId,
     stageSpans,
     runJoined: runWasJoined(started),

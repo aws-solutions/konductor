@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, test } from '../support/fixtures';
+import { expect, openWith, test } from '../support/fixtures';
 import {
   answerRunWith,
   passed,
   runPassed,
   running,
 } from '../support/run-routes';
+import { STOP_REQUESTED } from '../../src/run-view/run-stop';
 import { LABEL_GRADIENT } from '../../src/theme/tokens';
 
 test('titles the page with the outcome and the file name beside it', async ({
@@ -112,6 +113,27 @@ test('offers Stop run while the run goes on, and says it cannot', async ({
   await expect(canvas.runOpener).toHaveCount(0);
   await expect(canvas.stopRun).toBeVisible();
   await expect(canvas.stopRun).toBeDisabled();
+});
+
+test('asks the run to stop on a server that lists stopRun', async ({
+  page,
+}) => {
+  await answerRunWith(page, [running(1, 'draft')], [], { finished: false });
+  const asked: unknown[] = [];
+  await page.route('**/api/runs/*/stop', (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ status: 202, json: { run: { status: 'running' } } });
+  });
+  const canvas = await openWith(page, ['stopRun']);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+
+  await expect(canvas.stopRun).toBeEnabled();
+  await canvas.stopRun.click();
+
+  await expect(page.getByTestId('run-going-note')).toHaveText(STOP_REQUESTED);
+  await expect(canvas.stopRun).toContainText('Stopping');
+  expect(asked).toEqual([{}]);
 });
 
 test('sends the keyboard to the opened stage when a run starts', async ({

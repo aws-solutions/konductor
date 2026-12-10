@@ -1204,6 +1204,56 @@ describe('createNextPorts, the file a run used', () => {
   });
 });
 
+describe('createNextPorts, the ask to stop a run', () => {
+  const signal = () => new AbortController().signal;
+
+  it('posts an empty body to the stop of the run and reads 202 as requested', async () => {
+    const { calls, fetchFn } = serverOf({
+      status: 202,
+      body: { run: { run_id: RUN_ID, status: 'running' } },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const answer = await ports.stopRun(RUN_ID, signal());
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}/stop`);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({});
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(answer).toBe('requested');
+  });
+
+  it('reads a 409 not_running as an answer, not a failure', async () => {
+    const { fetchFn } = serverOf({
+      status: 409,
+      body: {
+        error: 'The run is not running, so there is nothing to stop.',
+        code: 'not_running',
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.stopRun(RUN_ID, signal())).resolves.toBe('not_running');
+  });
+
+  it.each([
+    [409, 'conflict', 'Another call holds the workspace.'],
+    [404, 'not_found', 'There is no run with this id.'],
+  ])(
+    'rejects a %i %s with the sentence of the server',
+    async (status, code, error) => {
+      const { fetchFn } = serverOf({ status, body: { error, code } });
+      const ports = createNextPorts(TOKEN, { fetchFn });
+
+      await expect(ports.stopRun(RUN_ID, signal())).rejects.toMatchObject({
+        status,
+        code,
+        message: error,
+      });
+    },
+  );
+});
+
 describe('createNextPorts, the events of a run', () => {
   it('asks for the events after the sequence it was given', async () => {
     const { calls, fetchFn } = serverOf({ body: { events: [], next: 0 } });
