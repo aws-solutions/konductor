@@ -71,6 +71,9 @@ export const blocked = (
   reason,
 });
 
+/** When the runs of these routes end, 44 seconds after they start. */
+const FINISHED_AT = '2026-10-24T04:12:49Z';
+
 /** The `run_finished` event of a run that ended with the status. */
 export const runFinished = (
   seq: number,
@@ -78,7 +81,7 @@ export const runFinished = (
 ): RunEventBody => ({
   seq,
   type: 'run_finished',
-  at: '2026-10-24T04:12:49Z',
+  at: FINISHED_AT,
   status,
   exit_code: status === 'passed' ? 0 : 1,
 });
@@ -87,14 +90,28 @@ export const runFinished = (
 export const runPassed = (seq: number): RunEventBody =>
   runFinished(seq, 'passed');
 
-/** One row of `GET /api/runs`. */
-export function runRow(status: 'running' | 'passed' | 'halted' = 'passed') {
+type RunRowStatus = 'running' | 'passed' | 'halted';
+
+/**
+ * One row of `GET /api/runs` from a server older than `finished_at` and
+ * `harness` on `RunSummary`.
+ */
+export function olderRunRow(status: RunRowStatus = 'passed') {
   return {
     run_id: RUN_ID,
     started_at: '2026-10-24T04:12:05Z',
     status,
     goal: 'Add a greeting to the README',
     goal_truncated: false,
+  };
+}
+
+/** One row of `GET /api/runs`, with the end and the harness of the run. */
+export function runRow(status: RunRowStatus = 'passed') {
+  return {
+    ...olderRunRow(status),
+    finished_at: status === 'running' ? null : FINISHED_AT,
+    harness: 'kiro-cli',
   };
 }
 
@@ -106,7 +123,7 @@ export function runBody(
   stages: Record<string, RunStageBody>,
   status: 'running' | 'passed' | 'halted' = 'running',
 ) {
-  const over = status === 'running';
+  const going = status === 'running';
   return {
     run: {
       run_id: RUN_ID,
@@ -114,8 +131,8 @@ export function runBody(
       harness: 'kiro-cli',
       status,
       started_at: '2026-10-24T04:12:05Z',
-      finished_at: over ? null : '2026-10-24T04:12:49Z',
-      exit_code: over ? null : status === 'passed' ? 0 : 1,
+      finished_at: going ? null : FINISHED_AT,
+      exit_code: going ? null : status === 'passed' ? 0 : 1,
       order: Object.keys(stages),
       stages,
       checks: {},
@@ -144,7 +161,7 @@ export interface RunStateScript {
 export async function answerRunStates(
   page: Page,
   bodies: readonly ReturnType<typeof runBody>[],
-  runs: readonly ReturnType<typeof runRow>[] = [runRow('running')],
+  runs: readonly ReturnType<typeof olderRunRow>[] = [runRow('running')],
 ): Promise<RunStateScript> {
   // The spec steps the sequence, after it has seen the state on screen. The
   // poller, the checks reader and the harness reader all call this same path
@@ -199,7 +216,7 @@ export async function answerRunStates(
 export async function answerRunWith(
   page: Page,
   events: readonly RunEventBody[],
-  runs: readonly ReturnType<typeof runRow>[] = [runRow()],
+  runs: readonly ReturnType<typeof olderRunRow>[] = [runRow()],
   {
     finished = true,
     checks = {},

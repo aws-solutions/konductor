@@ -862,6 +862,13 @@ test('capture the Runs place', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-runs-list');
 });
 
+test('capture the Runs place in the dark mode', async ({ canvas }) => {
+  await canvas.switchTheme();
+  await listPastRuns(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-list-dark');
+});
+
 test('capture a past run on its floor', async ({ canvas }) => {
   await listPastRuns(canvas);
   await canvas.page.getByRole('button', { name: /^Open run / }).click();
