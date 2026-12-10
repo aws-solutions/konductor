@@ -110,6 +110,24 @@ describe('useRunStop', () => {
     expect(stop).not.toHaveBeenCalled();
   });
 
+  it('keeps the ask of the next run when the answer for the last one lands late', async () => {
+    const answers: ((value: StopAnswer) => void)[] = [];
+    const stop: StopRun = vi.fn(
+      () => new Promise<StopAnswer>((resolve) => answers.push(resolve)),
+    );
+    const { result, rerender } = renderHook(useRunStop, {
+      initialProps: { stop, runId: RUN },
+    });
+    act(() => result.current.ask());
+    rerender({ stop, runId: OTHER });
+    act(() => result.current.ask());
+
+    answers[0]?.('requested');
+    await settle();
+
+    expect(result.current.state.kind).toBe('asking');
+  });
+
   it('drops the ask of a run the page no longer follows', async () => {
     const held = heldStop();
     const { result, rerender } = renderHook(useRunStop, {
