@@ -10,8 +10,9 @@ export const PENDING_KEY = 'konductor-workflow-canvas-pending-session';
 
 /**
  * What the page needs to open the workflow again: the token, the harness,
- * what the server serves and the project folder it names. A reload does not trade a launch code, so the
- * capabilities are kept here or the page would have none after it.
+ * what the server serves and the project folder it names. A reload does not
+ * trade a launch code, so the capabilities are kept here or the page would
+ * have none after it.
  */
 export interface SessionRecord {
   token: string;
