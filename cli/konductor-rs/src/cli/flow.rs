@@ -645,7 +645,7 @@ fn run_workflow(
     };
     // The run keeps where its workflow was found and the hash of the file, so `flow verify` can find the same one.
     prepared.scope = Some(scope_name(found.scope).to_string());
-    prepared.workflow_hash = Some(workflow_core::trust::sha256_hex(found.text.as_bytes()));
+    prepared.keep_workflow(&found.text);
     // Kiro CLI starts in the project root and finds an agent there, then in the home folder, and nowhere else. This one
     // catalog checks the agents, builds the trust summary and the ambiguity check, and is the one the harness runs
     // from, so the file the user is shown is the file that runs.

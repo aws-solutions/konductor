@@ -1269,7 +1269,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   line for each stage change and one for the end of the run, written after the state it follows from. It is for display
   only: nothing that decides reads it, and the next state write of the run completes a log that a crash between the two
   writes cut short. A failed append prints one `warning:` line on standard error for the run, naming the file and not its
-  folder, and does not fail the run. While a session runs the state also holds `session_group`, its process group and
+  folder, and does not fail the run. The run folder also holds `workflow.yml` (mode 0600), the exact bytes of the
+  workflow that the run's `workflow_hash` is the hash of, written just before the first state, for a run
+  started by `flow run` or by `flow view` alike. A run from before has none. While a session runs the state also holds `session_group`, its process group and
   the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
   sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
   keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
@@ -1376,7 +1378,14 @@ directory or anything bigger is treated as not there, and a link is never follow
   lines. A poll waits up to 25 seconds in the thread of its connection. At most 2 polls wait for one run and 4 in all,
   and another is answered at once with no events, so waiting polls never fill the 32 connections. That answer costs one read of the run state, and the server does not
   enforce the 1 second wait that a client keeps before it asks again, so a client that loops with no wait still makes
-  requests that each hold a connection for that read. The call that reads a
+  requests that each hold a connection for that read. `GET /api/runs/{id}/workflow` gives the text of that
+  `workflow.yml` and `changed`, true when the workflow in the place the run started from has another hash now, or is
+  gone, or is a file the server does not read. That place is the one the run state records, the project folder, the
+  user folder or the built-in workflows, and the file is found as `flow verify` finds it, so a file of the same name in
+  another place does not stand in for it. A state from before the place was kept is looked up as a bare name, and a
+  place this build does not know reads `true`. A
+  run with no copy is 404 `workflow_not_kept`, and a copy that is a link, not a file, over 262144 bytes, not UTF-8 or
+  not the bytes the run hashed is 500 `io_error`. The text is never written to the log. The call that reads a
   run whose log is behind its state completes the log when the workspace lock is free. Ctrl+C (or the terminate signal) ends the
   sessions of a live run with their process group and then the server, with exit `0`. A second signal ends the program
   at once and leaves the session to end by its own time limit, and the run stays `running` until the next `flow view` or

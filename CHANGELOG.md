@@ -124,7 +124,7 @@ reference.
   the stub and the Rust loader both check.
 - - The canvas server answers `stage_fields` on the workflow, `listAgents` and `listRuns`, and its session reports
   `konductor_version`, `capabilities` and `limits`, so the page loads on the real server as it does on the stub.
-  The `capabilities` of the session list all 13 operations. A run's state document keeps its `goal`, so `flow run --json`
+  The `capabilities` of the session list all 14 operations. A run's state document keeps its `goal`, so `flow run --json`
   prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
   with an empty goal.
 - The workflow canvas reads the session's `capabilities` and greys the Library and New recipe with a plain reason on a server that does not serve them, instead of showing its 404.
@@ -145,6 +145,11 @@ reference.
   more as planned with a line saying what each waits for. The engine builds each into the binary and finds it as
   `library/<name>`. `k-verify` is the first with `intent.accept[].run` checks, which halt the run on the build,
   test or lint status the stage reports for itself.
+- A run keeps the exact bytes of the workflow it started from in `workflow.yml` in its run folder, for runs started by
+  `konductor flow run` and from the canvas alike, and `GET /api/runs/{id}/workflow` gives that text with `changed`, true
+  when the workflow in the place the run started from (the project folder, the user folder or the built-in workflows)
+  no longer has the hash the run recorded. A run from before has no copy and answers 404 `workflow_not_kept`
+  (contract version 1.17.12).
 - `library/k-code-cleanup` is listed as planned: it edits source, and nothing yet holds a run to the files it may
   change.
 - The engine's built-in Library lists every row the canvas stub's Library lists, planned ones included, and a shared

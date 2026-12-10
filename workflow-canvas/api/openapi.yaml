@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.11
+  version: 1.17.12
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -127,7 +127,11 @@ info:
     that `GET /api/runs/{id}` gives for the same run. No request changes.
     Version 1.17.11 only adds: a stage of a run gains `outputs`, the paths its
     result reported, and a `stage_state` event with the status `passed`
-    carries the same list.
+    carries the same list. Version 1.17.12 only adds the
+    operation `getRunWorkflow` and the error code `workflow_not_kept`: a run
+    now keeps the exact text it started from, and the new operation reads it
+    back with whether the saved file has changed since. No field, operation or
+    code is removed, and no call that worked answers differently.
 
     **Conventions**
 
@@ -364,6 +368,23 @@ info:
     The `run_id` is that of the active run, whichever process started it and
     whichever workflow of the workspace it runs, and `GET /api/runs/{id}`
     reads it. `GET /api/runs` lists it only when it is a run of the root.
+
+    **The workflow a run used.** A run keeps the exact bytes of the workflow
+    it started from, the bytes its `workflow_hash` is the hash of.
+    `GET /api/runs/{id}/workflow` returns them as `text`, and `changed`, which
+    is true when the workflow in the place the run started from (the
+    project's folder, the user's folder or the built-in workflows) no longer
+    has that hash, or the run recorded no hash, or the file is gone, or is a
+    file the server does not read (a link, a folder, a file over the limit of
+    a workflow, text that is not UTF-8, or a file it has no permission to
+    open). A run that started from a place this server does not know reads
+    `true`, and a run from before the place was kept is compared with the
+    workflow of that name, found by the usual lookup. A run that started
+    before copies were kept has none, and is 404 `workflow_not_kept`. A copy
+    that the server cannot read, or whose bytes do not hash to the run's
+    `workflow_hash`, is 500 `io_error`, so the text is always the text the
+    run hashed. The call takes the bearer token and the checks of the other
+    reads.
 
     **Run events.** `GET /api/runs/{id}/events` returns what happened in a
     run as an ordered list of events, each with a `seq` that goes up by one
@@ -688,6 +709,7 @@ paths:
                   - getRun
                   - listAgents
                   - getRunEvents
+                  - getRunWorkflow
                   - listRuns
                   - listLibrary
                   - getLibraryWorkflow
@@ -2402,6 +2424,81 @@ paths:
           $ref: '#/components/responses/MethodNotAllowedGet'
         '500':
           $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/workflow:
+    get:
+      operationId: getRunWorkflow
+      summary: Get the workflow a run used
+      description: |
+        Returns the exact text a run started from, and whether the workflow in
+        the place the run started from has changed since. See **The workflow a
+        run used**.
+
+        The checks come in this order: the run (404 `not_found`, for a
+        malformed id as well), then its copy (404 `workflow_not_kept` when the
+        run has none, 500 `io_error` when the copy is a link, is not a file, is
+        over 262144 bytes, is not UTF-8, or does not hash to the run's
+        `workflow_hash`). The `changed` of a run whose workflow is gone from
+        the place the run started from, or cannot be read, is true.
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` that `POST /api/run` returned.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+      responses:
+        '200':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The text the run started from.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunWorkflowResponse'
+              examples:
+                unchanged:
+                  summary: The saved file is the one the run used
+                  value:
+                    text: "format: konductor/1\nname: hello\nversion: 0.1.0\n"
+                    changed: false
+                changed:
+                  summary: The saved file was edited after the run started
+                  value:
+                    text: "format: konductor/1\nname: hello\nversion: 0.1.0\n"
+                    changed: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: >-
+            There is no run with this id, or the run kept no copy of its
+            workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                not_found:
+                  summary: There is no run with this id
+                  value:
+                    error: There is no run with this id.
+                    code: not_found
+                workflow_not_kept:
+                  summary: The run started before copies were kept
+                  value:
+                    error: This run did not keep a copy of its workflow.
+                    code: workflow_not_kept
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedGet'
+        '500':
+          $ref: '#/components/responses/StorageFailure'
 components:
   securitySchemes:
     bearerAuth:
@@ -3808,6 +3905,21 @@ components:
       properties:
         run:
           $ref: '#/components/schemas/Run'
+    RunWorkflowResponse:
+      type: object
+      required: [text, changed]
+      properties:
+        text:
+          type: string
+          description: The exact text the run started from.
+        changed:
+          type: boolean
+          description: >-
+            True when the workflow in the place the run started from no
+            longer has the hash the run recorded, or the run recorded no
+            hash, or the file is gone, or cannot be read by the rules for a
+            workflow file, or cannot be opened, or the place is not one this
+            server knows.
     ErrorCode:
       type: string
       description: |
@@ -3833,6 +3945,7 @@ components:
         - bad_params
         - not_available
         - no_project
+        - workflow_not_kept
         - io_error
     Error:
       type: object

@@ -23,6 +23,7 @@ import type {
   Run,
   RunEvent,
   RunSummary,
+  RunWorkflow,
   SaveResult,
   WorkflowDocument,
   WorkflowView,
@@ -48,6 +49,11 @@ export interface WorkflowApiOptions {
   /** How a run of the root is answered. The default is a run that passes. */
   behavior?: Behavior;
   library?: readonly ShippedWorkflow[];
+  /**
+   * The user's folder of workflows, which a run of a user workflow is compared
+   * with. None by default.
+   */
+  userStore?: WorkflowStore;
   /** The agents the server has, which `listAgents` reports. */
   agents?: readonly Agent[];
 }
@@ -62,6 +68,7 @@ export class WorkflowApi {
   private readonly runs: RunSimulator;
   private readonly behavior: Behavior;
   private readonly library: readonly ShippedWorkflow[];
+  private readonly userStore: WorkflowStore | undefined;
   private readonly agents: readonly Agent[];
   /**
    * The hash of the root file when the stub started, which stands for the
@@ -78,6 +85,7 @@ export class WorkflowApi {
     this.runs = options.runs;
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
+    this.userStore = options.userStore;
     this.agents = options.agents ?? AGENTS;
     this.trustedHash = this.behavior.untrusted
       ? undefined
@@ -174,6 +182,7 @@ export class WorkflowApi {
       stageNames,
       params.goal ?? '',
       this.planOfRun(view),
+      file.text,
     );
     return { run_id: runId };
   }
@@ -309,6 +318,46 @@ export class WorkflowApi {
     const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
     if (!run) throw new ApiError('not_found', 'There is no run with this id.');
     return run;
+  }
+
+  /**
+   * The text a run started from, and whether the workflow in the place the run
+   * started from has other bytes now or is gone. A run of another program, and
+   * one that started before copies were kept, has no copy.
+   */
+  getRunWorkflow(runId: string): RunWorkflow {
+    this.findOtherRun();
+    const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
+    if (!run) throw new ApiError('not_found', 'There is no run with this id.');
+    const text = this.runs.workflowText(runId);
+    if (text === undefined) {
+      throw new ApiError(
+        'workflow_not_kept',
+        'This run did not keep a copy of its workflow.',
+      );
+    }
+    return { text, changed: this.changedSince(runId, run.workflow, text) };
+  }
+
+  /**
+   * Whether the workflow in the place the run started from has other bytes
+   * now, or is gone. A place that is not `project`, `user` or `shipped` is one
+   * of a later build, and cannot be looked at.
+   */
+  private changedSince(runId: string, workflow: string, text: string): boolean {
+    const saved = (() => {
+      switch (this.runs.scopeOf(runId)) {
+        case 'project':
+          return this.store.read(workflow)?.text;
+        case 'user':
+          return this.userStore?.read(workflow)?.text;
+        case 'shipped':
+          return findLibrary(`library/${workflow}`, this.library)?.text;
+        default:
+          return undefined;
+      }
+    })();
+    return saved === undefined || sha256Hex(saved) !== sha256Hex(text);
   }
 
   /**

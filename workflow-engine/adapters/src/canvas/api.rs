@@ -26,7 +26,7 @@ use workflow_core::{check_text, Checked};
 use crate::clock::SystemClock;
 use crate::file_source::{Skip, WriteError};
 use crate::launcher::SystemLauncher;
-use crate::lookup::Found;
+use crate::lookup::{Found, Lookup, Scope};
 use crate::members::{swept_lines, Audience};
 use crate::process::current_owner;
 use crate::run_lock::FileRunLock;
@@ -57,6 +57,7 @@ impl ApiError {
             "forbidden_origin" => (403, "The Origin header does not match this server."),
             "read_only_workflow" => (403, "This workflow is read-only."),
             "not_found" => (404, "There is no such path."),
+            "workflow_not_kept" => (404, "This run did not keep a copy of its workflow."),
             "method_not_allowed" => (405, "This path does not accept that method."),
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
@@ -697,6 +698,81 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
     ok(wrap(&run))
+}
+
+/// Where a run says its workflow was found.
+enum RunPlace {
+    /// The state has no place, because the run began before one was kept.
+    NotRecorded,
+    /// One of the three places this build knows.
+    Known(Scope),
+    /// A place word that a later build wrote.
+    Unknown,
+}
+
+fn place_of(scope: Option<&str>) -> RunPlace {
+    match scope {
+        None => RunPlace::NotRecorded,
+        Some("project") => RunPlace::Known(Scope::Project),
+        Some("user") => RunPlace::Known(Scope::User),
+        Some("shipped") => RunPlace::Known(Scope::Shipped),
+        Some(_) => RunPlace::Unknown,
+    }
+}
+
+/// `getRunWorkflow`: the text the run started from, and whether the saved file has changed since. The run is looked up
+/// as `getRun` does, and the copy is read as the state is: a link, a file that is not a regular file, one over the size
+/// limit of a workflow and one that is not UTF-8 are a storage failure, and the text is never written to the log.
+pub fn get_run_workflow(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    let Some(text) = store.read_workflow(run_id).map_err(io_error)? else {
+        return Err(ApiError::new("workflow_not_kept"));
+    };
+    // A copy that does not hash to what the run recorded is not the workflow the run used, so it is not shown as that.
+    let copy_hash = sha256_hex(text.as_bytes());
+    if run
+        .workflow_hash
+        .as_deref()
+        .is_some_and(|recorded| recorded != copy_hash)
+    {
+        return Err(io_error("the kept workflow is not the one the run hashed"));
+    }
+    // The workflow is compared with the file in the place the run started from, found as `flow verify` finds it: the
+    // project folder, the user folder or the built-in table. A state from before the place was kept is looked up as a
+    // bare name, and a place this build does not know cannot be looked at, so the run reads as changed.
+    let changed = match place_of(run.scope.as_deref()) {
+        RunPlace::Unknown => true,
+        RunPlace::NotRecorded => differs_from_found(shared, &run, &copy_hash, None),
+        RunPlace::Known(scope) => differs_from_found(shared, &run, &copy_hash, Some(scope)),
+    };
+    let mut body = Json::object();
+    body.insert("text", Json::str(&text));
+    body.insert("changed", Json::Bool(changed));
+    ok(body)
+}
+
+/// Whether the workflow of `run`, looked up in `only` (or as a bare name when that is `None`), is not the one whose
+/// hash is `copy_hash`. A file that is gone, or that the file rules do not let the server read (a link, one that is not
+/// a regular file, one over the size limit, one that is not UTF-8), is not found and no longer matches. A state with no
+/// recorded hash cannot say the file is the one the run used.
+fn differs_from_found(shared: &Shared, run: &Run, copy_hash: &str, only: Option<Scope>) -> bool {
+    let lookup = Lookup::new(&shared.config.project_root, shared.config.home.as_deref())
+        .with_shipped(shared.config.library);
+    match lookup.find_in(&run.workflow, only).found {
+        Some(found) => {
+            run.workflow_hash.is_none() || sha256_hex(found.text.as_bytes()) != copy_hash
+        }
+        None => true,
+    }
 }
 
 /// How many runs `listRuns` gives when `limit` is left out, and the most it gives.

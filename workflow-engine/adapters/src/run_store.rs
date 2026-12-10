@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Run state on disk: `<project root>/.konductor/runs/<run-id>/state.json`, git-ignored through
+//! Run state on disk: `<project root>/.konductor/runs/<run-id>/state.json`, with `workflow.yml` beside it (the exact text
+//! of the workflow the run started from), git-ignored through
 //! `.konductor/.gitignore`.
 //!
 //! Each state write also appends the stage changes it makes to `events.jsonl` in the same folder (see
@@ -19,17 +20,21 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use workflow_core::events::Event;
+use workflow_core::limits::MAX_FILE_BYTES;
 use workflow_core::ports::{Clock, PortError, RunStore};
 use workflow_core::run::Run;
 use workflow_core::time::is_run_id;
 
 use crate::clock::SystemClock;
+use crate::file_source::same_file;
 use crate::run_events::{append_missing, read_log, EventSink, NoEvents, EVENTS_FILE};
 
 /// The folder under the project root that holds the runs.
 pub const RUNS_DIR: &str = ".konductor/runs";
 /// The file in each run folder that holds its state.
 pub const STATE_FILE: &str = "state.json";
+/// The file in each run folder that holds the exact text of the workflow the run started from.
+pub const WORKFLOW_FILE: &str = "workflow.yml";
 /// The line in `.konductor/.gitignore` that keeps the runs out of git.
 pub const RUNS_IGNORE_PATTERN: &str = "runs/";
 
@@ -151,8 +156,32 @@ impl RunStore for FileRunStore {
 
     fn discard(&mut self, run_id: &str) -> Result<(), PortError> {
         let dir = self.run_dir(run_id)?;
-        // `remove_dir` removes only an empty folder, so a run with a state is never lost here.
+        // The copy of the workflow that a start wrote before its state failed goes too, but only while there is no
+        // state: a run with a state is never lost here. `remove_dir` removes only an empty folder.
+        let copy = dir.join(WORKFLOW_FILE);
+        let no_state = fs::symlink_metadata(dir.join(STATE_FILE))
+            .is_err_and(|e| e.kind() == ErrorKind::NotFound);
+        if no_state && fs::symlink_metadata(&copy).is_ok_and(|meta| meta.is_file()) {
+            let _ = fs::remove_file(&copy);
+        }
         fs::remove_dir(&dir).map_err(|e| io_error("could not remove", &dir, e))
+    }
+
+    fn write_workflow(&mut self, run_id: &str, text: &str) -> Result<(), PortError> {
+        let dir = self.run_dir(run_id)?;
+        write_replacing_with(
+            &dir.join(WORKFLOW_FILE),
+            text.as_bytes(),
+            Some(PRIVATE_FILE),
+            temp_path,
+        )
+    }
+
+    /// The copy is read like the state: a link, another kind of file, a file over the size limit of a workflow and a
+    /// text that is not UTF-8 are errors, and nothing is read through a link.
+    fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
+        let path = self.run_dir(run_id)?.join(WORKFLOW_FILE);
+        read_regular(&path, MAX_FILE_BYTES as u64)
     }
 
     fn write_state(&mut self, run_id: &str, text: &str) -> Result<(), PortError> {
@@ -266,8 +295,8 @@ fn make_dir(dir: &Path) -> Result<(), PortError> {
 /// The text of a regular file, `None` if there is none, and an error for a link, another kind of file, a file over
 /// `max` bytes or one that is not UTF-8.
 pub(crate) fn read_regular(path: &Path, max: u64) -> Result<Option<String>, PortError> {
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => {}
+    let looked_at = match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => meta,
         Ok(_) => {
             return Err(PortError(format!(
                 "{} is not a regular file (a link is not followed)",
@@ -276,23 +305,100 @@ pub(crate) fn read_regular(path: &Path, max: u64) -> Result<Option<String>, Port
         }
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(io_error("could not read", path, e)),
+    };
+    read_after_look(path, max, looked_at)
+}
+
+/// How many times a name is looked at and opened when another regular file takes its place in between.
+const READ_ATTEMPTS: usize = 3;
+
+/// Reads `path` after a look at it (`looked_at`). A file that is replaced by rename, as a run state is on every write,
+/// can be a new file between the look and the open. That is not a swap for something else, so the name is looked at
+/// again, a few times. A name that is a pipe or another kind of file when it is opened is refused at once.
+fn read_after_look(
+    path: &Path,
+    max: u64,
+    mut looked_at: fs::Metadata,
+) -> Result<Option<String>, PortError> {
+    for attempt in 1..=READ_ATTEMPTS {
+        match read_once(path, max, &looked_at) {
+            Ok(read) => return Ok(read),
+            Err(Attempt::Failed(error)) => return Err(error),
+            Err(Attempt::Replaced(error)) if attempt == READ_ATTEMPTS => return Err(error),
+            Err(Attempt::Replaced(_)) => {
+                looked_at = match fs::symlink_metadata(path) {
+                    Ok(meta) if meta.is_file() => meta,
+                    Ok(_) => {
+                        return Err(PortError(format!(
+                            "{} is not a regular file (a link is not followed)",
+                            path.display()
+                        )))
+                    }
+                    Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+                    Err(e) => return Err(io_error("could not read", path, e)),
+                };
+            }
+        }
     }
+    unreachable!("the last attempt returns")
+}
+
+/// What an attempt to read a name that was looked at gave when it did not read it.
+enum Attempt {
+    /// The read failed, or the open file is not a regular file.
+    Failed(PortError),
+    /// The open file is a regular file, but not the one that was looked at.
+    Replaced(PortError),
+}
+
+/// One attempt of [`read_after_look`], which the tests call alone: opens `path` and reads it, once the open file is the
+/// regular file that `looked_at` described. A name that was swapped for a pipe or another file between the look and
+/// the open is refused, not read.
+#[cfg(test)]
+fn read_looked_at(
+    path: &Path,
+    max: u64,
+    looked_at: &fs::Metadata,
+) -> Result<Option<String>, PortError> {
+    read_once(path, max, looked_at).map_err(|attempt| match attempt {
+        Attempt::Failed(error) | Attempt::Replaced(error) => error,
+    })
+}
+
+fn read_once(path: &Path, max: u64, looked_at: &fs::Metadata) -> Result<Option<String>, Attempt> {
     let file = match open_no_follow(path) {
         Ok(file) => file,
         // Removed since it was looked at.
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(io_error("could not open", path, e)),
+        Err(e) => return Err(Attempt::Failed(io_error("could not open", path, e))),
     };
+    let opened = file
+        .metadata()
+        .map_err(|e| Attempt::Failed(io_error("could not read", path, e)))?;
+    if !opened.is_file() || !same_file(looked_at, &opened) {
+        let error = PortError(format!(
+            "{} changed while it was being opened",
+            path.display()
+        ));
+        return Err(if opened.is_file() {
+            Attempt::Replaced(error)
+        } else {
+            Attempt::Failed(error)
+        });
+    }
     let mut bytes = Vec::new();
     file.take(max + 1)
         .read_to_end(&mut bytes)
-        .map_err(|e| io_error("could not read", path, e))?;
+        .map_err(|e| Attempt::Failed(io_error("could not read", path, e)))?;
     if bytes.len() as u64 > max {
-        return Err(PortError(format!("{} is over {max} bytes", path.display())));
+        return Err(Attempt::Failed(PortError(format!(
+            "{} is over {max} bytes",
+            path.display()
+        ))));
     }
     String::from_utf8(bytes)
         .map(Some)
-        .map_err(|_| PortError(format!("{} is not UTF-8", path.display())))
+        .map_err(|_| Attempt::Failed(PortError(format!("{} is not UTF-8", path.display()))))
 }
 
 /// Replaces `path` with `bytes` as one step: a new file in the same folder, flushed to disk, then renamed over it.
@@ -485,6 +591,90 @@ mod tests {
         fs::write(&gitignore_temp, b"theirs").unwrap();
         store.write_state(&run_id, "{}").unwrap();
         assert!(gitignore_temp.exists());
+    }
+
+    #[test]
+    fn a_copy_is_kept_read_back_and_private_and_discard_drops_one_that_has_no_state() {
+        let project = Scratch::new("workflow-run-store-copy");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        assert_eq!(store.read_workflow(&run_id).unwrap(), None);
+        store.write_workflow(&run_id, "name: a\r\n").unwrap();
+        assert_eq!(
+            store.read_workflow(&run_id).unwrap().as_deref(),
+            Some("name: a\r\n")
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(store.runs_dir().join(&run_id).join(WORKFLOW_FILE))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        // A start that failed before its state was written leaves no folder.
+        store.discard(&run_id).unwrap();
+        assert!(!store.runs_dir().join(&run_id).exists());
+        // A run that has a state is not discarded, and its copy stays.
+        let kept = store.reserve("20261105-1200").unwrap();
+        store.write_workflow(&kept, "name: b\n").unwrap();
+        store.write_state(&kept, "{}").unwrap();
+        assert!(store.discard(&kept).is_err());
+        assert_eq!(
+            store.read_workflow(&kept).unwrap().as_deref(),
+            Some("name: b\n")
+        );
+    }
+
+    /// A name that was a regular file when it was looked at and is another file, or a pipe, by the time it is opened is
+    /// refused. The look is passed in, so the swap is made by the test and does not depend on timing.
+    #[cfg(unix)]
+    #[test]
+    fn a_name_swapped_after_it_was_looked_at_is_not_read() {
+        let dir = Scratch::new("workflow-run-store-swap");
+        let (first, second) = (dir.join("first"), dir.join("second"));
+        fs::write(&first, "one").unwrap();
+        fs::write(&second, "two").unwrap();
+        let looked_at = fs::symlink_metadata(&first).unwrap();
+        // The same file is read.
+        assert_eq!(
+            read_looked_at(&first, 100, &looked_at).unwrap().as_deref(),
+            Some("one")
+        );
+        // Another regular file under the name that was looked at is refused.
+        let error = read_looked_at(&second, 100, &looked_at).unwrap_err();
+        assert!(error.0.contains("changed while"), "{}", error.0);
+        // So is a pipe, which opens at once and would read as empty.
+        let pipe = dir.join("pipe");
+        assert!(std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .unwrap()
+            .success());
+        let error = read_looked_at(&pipe, 100, &looked_at).unwrap_err();
+        assert!(error.0.contains("changed while"), "{}", error.0);
+        // The public read of a name that is a pipe is refused too, by the look.
+        assert!(read_regular(&pipe, 100).is_err());
+    }
+
+    /// A file that another write replaced by rename between the look and the open is a regular file under the same
+    /// name, so it is read, and not refused as a swap. The look is passed in, so the replacement is made by the test.
+    #[cfg(unix)]
+    #[test]
+    fn a_state_replaced_by_rename_after_it_was_looked_at_is_read() {
+        let dir = Scratch::new("workflow-run-store-replaced");
+        let path = dir.join("state.json");
+        fs::write(&path, "old").unwrap();
+        let looked_at = fs::symlink_metadata(&path).unwrap();
+        write_replacing(&path, b"new").unwrap();
+        // The strict read refuses the new file, which is not the one that was looked at.
+        assert!(read_looked_at(&path, 100, &looked_at).is_err());
+        // The read that looks again reads it.
+        assert_eq!(
+            read_after_look(&path, 100, looked_at).unwrap().as_deref(),
+            Some("new")
+        );
     }
 
     #[test]

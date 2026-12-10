@@ -21,6 +21,7 @@ export const ERROR_CODES = [
   'bad_params',
   'not_available',
   'no_project',
+  'workflow_not_kept',
   'io_error',
 ] as const;
 
