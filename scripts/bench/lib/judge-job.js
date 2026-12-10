@@ -938,9 +938,8 @@ function judgeCallFor({ seat, config, layout, judgeCall, kiroCaller = null }) {
  * through the bench judge caller, which gives each call its own scratch HOME and a new conversation, with no resume
  * flag and no stored reply read back. Built per call, so no session is shared.
  */
-function pinnedKiroCaller(timeoutMs) {
-  const { bin } = kiroJudge.checkedKiroBin();
-  return makeKiroCaller({ authDb: defaultAuthDb(), timeoutMs, scratchRoot: os.tmpdir(), kiroBin: bin });
+function pinnedKiroCaller(timeoutMs, { kiroBin = kiroJudge.checkedKiroBin().bin, authDb = defaultAuthDb(), scratchRoot = os.tmpdir() } = {}) {
+  return makeKiroCaller({ authDb, timeoutMs, scratchRoot, kiroBin });
 }
 
 /** The default credential source: a fresh `aws configure export-credentials` for the configured profile. */
@@ -1533,6 +1532,7 @@ module.exports = {
   taskGaps,
   stopFor,
   judgeCallFor,
+  pinnedKiroCaller,
   KIRO_LEDGER_FILE,
   runJudging,
 };

@@ -18,7 +18,7 @@ const { loadBaseline } = require('../../../scripts/bench/lib/baseline');
 const { applyConfigToLayout, pinnedSubjectBin } = require('../../../scripts/bench/lib/layout-config');
 const kiroJudge = require('../../../scripts/bench/lib/kiro-judge');
 const { buildPlan, renderPlan } = require('../../../scripts/bench/lib/plan');
-const { judgeCallFor } = require('../../../scripts/bench/lib/judge-job');
+const { judgeCallFor, pinnedKiroCaller } = require('../../../scripts/bench/lib/judge-job');
 const helpers = require('./helpers');
 
 const settingsFile = (dir, changes) => {
@@ -147,13 +147,28 @@ test('judgeCallFor routes a kiro seat to the kiro judge with the layout credit l
   assert.equal(routed.capCredits, 675);
 });
 
-test('the kiro judge is a fresh session per call: its real caller is the bench judge caller (own scratch HOME, no resume flag)', () => {
-  const read = (rel) => fs.readFileSync(require.resolve(rel), 'utf8');
-  const job = read('../../../scripts/bench/lib/judge-job');
-  assert.match(job, /function pinnedKiroCaller[\s\S]*?makeKiroCaller\(/);
-  for (const src of [job, read('../../../scripts/bench/lib/kiro-judge')]) assert.doesNotMatch(src, /--resume|withCache|cacheFileOf/);
-  assert.equal(kiroJudge.FRESH_SESSION, true);
-});
+test('the kiro judge is a fresh session per call: each call of the real caller gets its own HOME and no resume flag', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const seen = path.join(dir, 'seen.jsonl');
+    const bin = path.join(dir, 'kiro-cli');
+    // The stub records the HOME and the arguments it was started with, and ends the turn with a reply.
+    helpers.write(bin, `#!/usr/bin/env node
+const fs = require('fs');
+fs.appendFileSync(${JSON.stringify(seen)}, JSON.stringify({ home: process.env.HOME, args: process.argv.slice(2) }) + '\\n');
+process.stdout.write(JSON.stringify({ type: 'runFinished', data: { status: 'success', finalText: 'ok' } }) + '\\n');
+`);
+    fs.chmodSync(bin, 0o755);
+    const authDb = path.join(dir, 'data.sqlite3');
+    helpers.write(authDb, '');
+    const call = pinnedKiroCaller(20000, { kiroBin: bin, authDb, scratchRoot: dir });
+    assert.equal((await call({ model: 'm', prompt: 'same prompt' })).text, 'ok');
+    assert.equal((await call({ model: 'm', prompt: 'same prompt' })).text, 'ok');
+    const calls = fs.readFileSync(seen, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    assert.equal(calls.length, 2, 'the same prompt twice is two live runs, none served from a store');
+    assert.notEqual(calls[0].home, calls[1].home);
+    for (const c of calls) assert.ok(!c.args.some((a) => /resume|continue/.test(a)), `no resume flag: ${c.args.join(' ')}`);
+    assert.equal(kiroJudge.FRESH_SESSION, true);
+  }));
 
 test('the plan prints the rerun block: skill text, pilot tasks, each seat with its backend, a fresh session, the credit fit', () =>
   helpers.withTmp((dir) => {
@@ -197,8 +212,9 @@ test('shared_control_run: the without arm, its judgments and the checklists come
     assert.throws(() => createLayout({ root: dir, runId: 'a', sharedRunId: 'a' }), /shared run must be another run/);
   }));
 
-test('the kiro judge refuses a call with no caller, before it reserves anything', async () => {
-  const ledger = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r54-')), 'kiro-ledger.jsonl');
-  await assert.rejects(kiroJudge.judgeCall({ ledgerFile: ledger, capCredits: 30, modelId: 'amazon-ergo', prompt: 'p', label: 'n' }), /caller must be a function/);
-  assert.equal(fs.existsSync(ledger), false);
-});
+test('the kiro judge refuses a call with no caller, before it reserves anything', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const ledger = path.join(dir, 'kiro-ledger.jsonl');
+    await assert.rejects(kiroJudge.judgeCall({ ledgerFile: ledger, capCredits: 30, modelId: 'amazon-ergo', prompt: 'p', label: 'n' }), /caller must be a function/);
+    assert.equal(fs.existsSync(ledger), false);
+  }));

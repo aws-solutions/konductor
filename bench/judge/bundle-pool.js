@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { UNITS } = require('./panel-caller.js');
 const { REASK_WORST_CREDITS } = require('./run.js');
+const { isValidScore } = require('./valid-score.js');
 
 const UNIT_NAMES = ['usd', 'credits'];
 
@@ -56,7 +57,7 @@ function bundleState(dir, judges, packRevision = null) {
   const data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { records: [], notJudged: [] };
   const records = data.records ?? [];
   // packRevision (D-441, a redo on a new pack revision): only a score made against that revision counts; null keeps any valid score.
-  const valid = (j) => records.some((r) => r.judge === j && !r.judgeError && r.dimensions && (packRevision === null || r.packRevision === packRevision));
+  const valid = (j) => records.some((r) => r.judge === j && isValidScore(r, packRevision));
   const missing = judges.filter((j) => !valid(j));
   const notJudged = records.length === 0 && (data.notJudged ?? []).length > 0;
   const errors = records.filter((r) => missing.includes(r.judge) && r.judgeError).map((r) => r.judgeError);

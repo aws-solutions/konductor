@@ -30,11 +30,19 @@ function kiroPin(libSh = path.join(__dirname, '..', 'ops', 'lib.sh')) {
   return { bin, sha };
 }
 
+// Files that passed the pin check in this process, by path, size, mtime and expected sha: a 220 MB build is hashed once, not per call.
+// shortcut: a file replaced with the same size and mtime would pass; the pinned build is read-only, revisit if a pin is ever writable.
+const pinnedOk = new Set();
+
 /** Throws PaidCallRefused unless `bin` is a file whose sha256 is `sha`: a bare name on PATH or another build is refused. */
 function assertPinned(bin, sha) {
-  if (!bin.includes('/') || !fs.statSync(bin, { throwIfNoEntry: false })?.isFile()) throw new PaidCallRefused(`no kiro-cli file at ${bin} (paid calls take a path, not a name on PATH)`);
+  const stat = bin.includes('/') ? fs.statSync(bin, { throwIfNoEntry: false }) : null;
+  if (!stat?.isFile()) throw new PaidCallRefused(`no kiro-cli file at ${bin} (paid calls take a path, not a name on PATH)`);
+  const key = `${bin}\0${stat.size}\0${stat.mtimeMs}\0${sha}`;
+  if (pinnedOk.has(key)) return;
   const got = crypto.createHash('sha256').update(fs.readFileSync(bin)).digest('hex');
   if (got !== sha) throw new PaidCallRefused(`${bin} is not the pinned kiro-cli (sha256 ${sha.slice(0, 12)}); nothing called`);
+  pinnedOk.add(key);
 }
 
 /**

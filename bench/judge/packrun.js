@@ -18,6 +18,7 @@ const { openLedger } = require('../runner/lib/credit-ledger.js');
 const { DEFAULT_BACKEND, checkBackend, planSalt } = require('./backends.js');
 const { judgeOnce, notJudgedReason, runKey, estimateSpend, holdFor, bookCalls, REASK_WORST_CREDITS, REASK_WORST_USD } = require('./run.js');
 const { mergeRecords, addSpend } = require('./merge.js');
+const { isValidScore } = require('./valid-score.js');
 const { writeAtomic } = require('../runner/lib/owned.js');
 const pack = require('./pack/index.js');
 const { assertBlind } = require('./markers.js');
@@ -139,7 +140,7 @@ async function runPackJudging(o) {
   // A judge that already has a valid score for this run under this pack and task revision is not called again: a restart
   // pays only for the judges that failed (a budget stop, a crash), and the merge keeps the earlier record.
   const scored = (judge, p) => (earlier?.records ?? []).some((r) => r.judge === judge && r.armId === p.run.armId && r.taskId === p.run.taskId
-    && r.replicate === p.run.replicate && !r.judgeError && r.dimensions && r.packRevision === thePack.revision && r.taskRevision === taskRevision(p.task));
+    && r.replicate === p.run.replicate && isValidScore(r, thePack.revision) && r.taskRevision === taskRevision(p.task));
   const units = [];
   for (const judge of judges) for (const p of plan) if (!scored(judge, p)) units.push({ judge, p });
   const maxPromptBytes = promptBytesFor(backend);
