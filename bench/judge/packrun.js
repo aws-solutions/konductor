@@ -216,7 +216,7 @@ function mergeAndWrite(run, prev, { thePack, judges, backend, usdMode, limits, s
     ...(usd ? { spentUsd: (prev?.spentUsd || 0) + spentUsd, spentUsdByJudge: addSpend(prev?.spentUsdByJudge, spentUsdByJudge) } : {}),
     invocations: [...(prev?.invocations || []), { at: new Date().toISOString(), judges, spentCredits: spent, ...(usd ? { spentUsd } : {}), calls: calls.length, cachedCalls: calls.filter((c) => c.cached).length }],
     notJudged,
-    records: mergeRecords(prev?.records || [], records),
+    records: mergeRecords(prev?.records || [], records, (r) => isValidScore(r, thePack.revision)),
   };
   writeAtomic(path.join(run.dir, FILE), JSON.stringify(out, null, 2) + '\n');
   return out;
