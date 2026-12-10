@@ -81,6 +81,20 @@ describe('Open yours', () => {
     await waitFor(() => expect(yours.onOpened).toHaveBeenCalledWith(MINE));
   });
 
+  it('opens no other recipe while one open is going on', async () => {
+    const { yours } = subject({
+      open: vi.fn(() => new Promise<WorkflowDocument>(() => {})),
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open notes, this project' }),
+    );
+    expect(yours.open).toHaveBeenCalledTimes(1);
+    expect(yours.open).toHaveBeenCalledWith('mine');
+  });
+
   it('opens nothing when the person keeps the unsaved changes', async () => {
     const { yours } = subject({ beforeOpen: vi.fn(() => false) });
     fireEvent.click(

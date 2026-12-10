@@ -1498,5 +1498,8 @@ describe('App, the start screen of a freshly opened page', () => {
     expect(next.openWorkflow).toHaveBeenCalledWith('mine');
     const designTab = screen.getByRole('tab', { name: 'Design' });
     expect(designTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('run-live-status').textContent).toBe(
+      'mine opened.',
+    );
   });
 });
