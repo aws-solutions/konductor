@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ValidatePort } from '../designer-view/yaml-draft';
 import { checkAnswerOf, HELLO_VIEW } from '../test-support/fixtures';
-import type { ReadRunWorkflow } from './run-copy';
+import type { ReadRunWorkflow, RunWorkflowAnswer } from './run-copy';
 import { useRunCopy } from './use-run-copy';
 
 const RUN = '20261024-0412-a7b3c';
@@ -127,5 +127,45 @@ describe('useRunCopy', () => {
     await act(async () => rejectFirst(new Error('aborted')));
 
     expect(result.current.kind).toBe('read');
+  });
+
+  it('reads a run again whose first read was cut short, even when it answers late', async () => {
+    let answerFirst: () => void = () => {};
+    let calls = 0;
+    const read: ReadRunWorkflow = vi.fn((runId: string) => {
+      calls += 1;
+      const answer = { text: `of ${runId}`, changed: false };
+      return runId === RUN && calls === 1
+        ? new Promise<RunWorkflowAnswer>((resolve) => {
+            answerFirst = () => resolve(answer);
+          })
+        : Promise.resolve(answer);
+    });
+    const { result, rerender } = renderHook(useRunCopy, {
+      initialProps: { read, validate, runId: RUN },
+    });
+
+    rerender({ read, validate, runId: OTHER });
+    await settle();
+    await act(async () => answerFirst());
+    rerender({ read, validate, runId: RUN });
+    await settle();
+
+    expect(result.current.kind).toBe('read');
+  });
+
+  it('reads a run opened again no second time when its read failed', async () => {
+    const read: ReadRunWorkflow = vi.fn(() => Promise.reject(new Error('500')));
+    const { result, rerender } = renderHook(useRunCopy, {
+      initialProps: { read, validate, runId: RUN as string | undefined },
+    });
+    await settle();
+
+    rerender({ read, validate, runId: undefined });
+    rerender({ read, validate, runId: RUN });
+    await settle();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(result.current.kind).toBe('none');
   });
 });
