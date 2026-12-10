@@ -38,10 +38,30 @@ pub struct Prepared {
     pub params: BTreeMap<String, String>,
     /// The full text each stage's session is given, in stage order.
     pub prompts: Vec<String>,
-    /// Where the workflow was found (`project`, `user` or `shipped`) and the SHA-256 of its file, which the caller sets
-    /// and the run state keeps for `flow verify`. [`prepare`] leaves both unset.
+    /// Where the workflow was found (`project`, `user` or `shipped`), which the caller sets. [`prepare`] leaves it
+    /// unset.
     pub scope: Option<String>,
-    pub workflow_hash: Option<String>,
+    /// The SHA-256 of the workflow file and the text that was hashed, set only by [`Prepared::keep_workflow`]. The run
+    /// state keeps the hash for `flow verify`, and the run folder keeps the text. [`prepare`] leaves it unset.
+    kept: Option<(String, String)>,
+}
+
+impl Prepared {
+    /// Records the text of the workflow file the run starts from: its SHA-256 and the text itself, together. This is
+    /// the only way to set either, so a run never has a hash without the copy that the hash is of.
+    pub fn keep_workflow(&mut self, text: &str) {
+        self.kept = Some((crate::trust::sha256_hex(text.as_bytes()), text.to_string()));
+    }
+
+    /// The SHA-256 of the workflow file, once [`Prepared::keep_workflow`] has recorded it.
+    pub fn workflow_hash(&self) -> Option<&str> {
+        self.kept.as_ref().map(|(hash, _)| hash.as_str())
+    }
+
+    /// The text of the workflow file that was hashed, once [`Prepared::keep_workflow`] has recorded it.
+    pub fn workflow_text(&self) -> Option<&str> {
+        self.kept.as_ref().map(|(_, text)| text.as_str())
+    }
 }
 
 /// An input of a run that breaks a rule. Each one is a usage error (exit 64) before anything runs, and a `bad_params`
@@ -238,7 +258,7 @@ pub fn prepare(
         params: values,
         prompts,
         scope: None,
-        workflow_hash: None,
+        kept: None,
     })
 }
 
@@ -541,8 +561,13 @@ fn begin(
         owner: record.owner.clone(),
         session_group: None,
         scope: prepared.scope.clone(),
-        workflow_hash: prepared.workflow_hash.clone(),
+        workflow_hash: prepared.workflow_hash().map(str::to_string),
     };
+    // The copy is written just before the first state, so a run that has a state has its workflow too. A run whose
+    // state is not written is discarded by the caller, copy and all.
+    if let Some(text) = prepared.workflow_text() {
+        store.write_workflow(run_id, text)?;
+    }
     store.write_state(run_id, &run.to_text())?;
     Ok(Started {
         run,
@@ -581,6 +606,13 @@ pub fn execute(
             CheckBudget::new(ports.total_ms)
         });
     for (index, stage) in prepared.workflow.stages.iter().enumerate() {
+        // A stop that came between two stages, or before the first, blocks the stage that was next. No session starts.
+        if store.stop_requested(&run.run_id) {
+            run.halt(index, Reason::Stopped, clock.now_ms());
+            store.write_state(&run.run_id, &run.to_text())?;
+            report(&run.stages[index], None);
+            return Ok(());
+        }
         run.stages[index].status = StageStatus::Running;
         store.write_state(&run.run_id, &run.to_text())?;
         let paths: Vec<&str> = stage
@@ -733,6 +765,9 @@ impl Harness for GuardedHarness<'_> {
 pub fn judge(outcome: &SessionOutcome) -> Result<StageResult, Reason> {
     if outcome.end == SessionEnd::TimedOut {
         return Err(Reason::Timeout);
+    }
+    if outcome.end == SessionEnd::Stopped {
+        return Err(Reason::Stopped);
     }
     if outcome.end != SessionEnd::Exited(0) {
         return Err(Reason::SessionFailed);

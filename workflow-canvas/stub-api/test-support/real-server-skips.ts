@@ -123,6 +123,10 @@ const SKIPS: Skip[] = [
     test: /^POST \/api\/workflows when the workspace is busy > creates nothing while a run is active, then creates after it/,
     why: CLOCK,
   },
+  {
+    test: /^a run blocked for STOPPED > /,
+    why: 'a script of the fake harness has no way to ask for a stop, which a marker in the run folder does, and the Rust tests make one',
+  },
 ];
 
 function fullName(task: Task): string {

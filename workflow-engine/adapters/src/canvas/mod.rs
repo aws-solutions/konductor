@@ -115,7 +115,8 @@ pub struct CanvasConfig {
     /// The folder with `.konductor/`, where the run state is kept.
     pub project_root: PathBuf,
     /// The user's home folder, whose `.konductor/workflows` is the user folder of workflows, if there is a home. The
-    /// session shows paths under it with `~`.
+    /// session shows paths under it with `~`, and a run that started from a user workflow is compared with the file
+    /// there.
     pub home: Option<PathBuf>,
     /// The harness that runs use. The session reports it.
     pub harness: String,

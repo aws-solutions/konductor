@@ -696,6 +696,20 @@ pub enum FlowAction {
         #[arg(long)]
         trust: Option<String>,
     },
+    /// Ask a run that is going on to stop. It saves a stop request in the run's
+    /// folder and signals nothing: the program that owns the run ends the
+    /// session that is open, blocks that stage with the reason `STOPPED`, and
+    /// halts the run with exit code 1, which can take about 12 seconds. It does
+    /// not end a run whose owner is gone: the next `flow run` or `flow view`
+    /// does. A second request changes nothing. An older konductor reads a state
+    /// with the reason `STOPPED` as unreadable: the run leaves its list of
+    /// runs and the canvas answers 404 for it. Exit 0 when the request is
+    /// saved, 1 when the run is not running or the request cannot be saved, 64
+    /// for a run id that is not a run of this project.
+    Stop {
+        /// The id of the run to stop.
+        run_id: String,
+    },
     /// Show what a workflow will run and record that you trust it, or remove
     /// that record. A project workflow, any workflow with a `run` check, and
     /// any workflow in a repository that has tool configuration files, runs
@@ -1238,13 +1252,46 @@ mod tests {
     }
 
     #[test]
-    fn flow_names_only_the_check_show_run_view_verify_and_trust_actions() {
+    fn flow_names_only_the_check_show_run_view_verify_stop_and_trust_actions() {
         let command = Cli::command();
         let flow = command
             .find_subcommand(Commands::FLOW)
             .expect("flow command");
         let names: Vec<&str> = flow.get_subcommands().map(|c| c.get_name()).collect();
-        assert_eq!(names, ["check", "show", "run", "view", "verify", "trust"]);
+        assert_eq!(
+            names,
+            ["check", "show", "run", "view", "verify", "stop", "trust"]
+        );
+    }
+
+    #[test]
+    fn the_help_of_flow_stop_warns_about_an_older_konductor() {
+        let mut command = Cli::command();
+        let flow = command
+            .find_subcommand_mut(Commands::FLOW)
+            .expect("flow command");
+        let stop = flow.find_subcommand_mut("stop").expect("flow stop");
+        let help = stop.render_help().to_string();
+        let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            words.contains(
+                "An older konductor reads a state with the reason `STOPPED` as unreadable"
+            ),
+            "{help}"
+        );
+    }
+
+    #[test]
+    fn parses_flow_stop_with_a_run_id() {
+        let cli = Cli::try_parse_from(["konductor", Commands::FLOW, "stop", "20261105-1200-abcde"])
+            .unwrap();
+        match cli.command {
+            Some(Commands::Flow {
+                action: FlowAction::Stop { run_id },
+            }) => assert_eq!(run_id, "20261105-1200-abcde"),
+            other => panic!("expected flow stop, got {other:?}"),
+        }
+        assert!(Cli::try_parse_from(["konductor", Commands::FLOW, "stop"]).is_err());
     }
 
     #[test]
