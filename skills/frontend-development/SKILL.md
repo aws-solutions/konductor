@@ -9,7 +9,7 @@ tags: [skill, frontend, react, typescript, cloudscape, forms, implementation]
 
 ## Overview
 
-Implements frontend changes with surgical precision — only the specific issue, nothing more. Covers React Hook Form + Zod validation patterns, Cloudscape component compliance, TypeScript type safety, component extraction, and test improvements.
+Implements frontend changes with surgical precision — change only what was asked, and report every behaviour bug seen in the code shown. Covers React Hook Form + Zod validation patterns, Cloudscape component compliance, TypeScript type safety, component extraction, and test improvements.
 
 ## Usage
 
@@ -33,7 +33,7 @@ No native HTML elements in UI code. Use `Box` instead of `<div>`/`<span>`, `Inpu
 
 ## Core Principles
 
-**Always read the complete file before making changes.** Make minimal changes — only fix the specific issue. Follow established patterns. Maintain backward compatibility.
+**Always read the complete file before making changes.** Change only what was asked, but report every behaviour bug you can see in the code shown (null or missing data, an action allowed in the wrong state, a stale validation), each with a one-line fix. Follow established patterns. Maintain backward compatibility.
 
 ## Rules
 
@@ -46,6 +46,7 @@ This is the single rule set for frontend code. `frontend-review` checks changes 
 - Form sub-components use `useFormContext` — no prop drilling
 - Wizard pages wrapped in `FormProvider`
 - Use `.refine()` for cross-field validation, not `.transform()`
+- When a cross-field rule depends on another field, re-validate it when that field changes (`deps` or `trigger`)
 - Use constraint constants for validation messages — not hardcoded strings
 
 ### Cloudscape Compliance
@@ -95,10 +96,10 @@ For each change, provide:
 
 **CRITICAL (must fix before done):**
 
+- Code that crashes or misbehaves on real data (null or undefined props, actions allowed in the wrong state)
 - TypeScript compilation fails
 - Tests fail
 - Native HTML element used instead of Cloudscape component
-- Inline style used (`style={{}}`)
 - Form state managed with `useState` instead of React Hook Form
 
 **CRITICAL (blocks approval):**
@@ -109,6 +110,7 @@ For each change, provide:
 
 - Missing explicit type on `useForm` call
 - Hardcoded validation message instead of constraint constant
+- Inline style used (`style={{}}`)
 - Event handler not memoized with `useCallback` (causes unnecessary re-renders)
 - Dynamic column count in `ColumnLayout`
 
