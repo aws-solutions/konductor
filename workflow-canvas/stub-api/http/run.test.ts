@@ -237,7 +237,10 @@ describe('GET /api/runs/{id}', () => {
         finished_at: null,
         exit_code: null,
         order: ['draft', 'review'],
-        stages: { draft: { status: 'running' }, review: { status: 'pending' } },
+        stages: {
+          draft: { status: 'running', outputs: [] },
+          review: { status: 'pending', outputs: [] },
+        },
         checks: { 'readme-exists': 'deferred' },
       },
     });
@@ -378,9 +381,13 @@ describe('a run that ends with a blocked stage', () => {
         exit_code: 1,
         order: ['draft', 'review', 'wrap-up'],
         stages: {
-          draft: { status: 'passed' },
-          review: { status: 'blocked', reason: 'RESULT_MISSING' },
-          'wrap-up': { status: 'pending' },
+          draft: { status: 'passed', outputs: [] },
+          review: {
+            status: 'blocked',
+            reason: 'RESULT_MISSING',
+            outputs: [],
+          },
+          'wrap-up': { status: 'pending', outputs: [] },
         },
         checks: { 'readme-exists': 'deferred' },
       },
@@ -698,6 +705,7 @@ describe('POST /api/run when a declared output is left unwritten', () => {
     expect(run.stages['draft']).toEqual({
       status: 'blocked',
       reason: 'OUTPUT_MISSING',
+      outputs: [],
     });
   });
 });

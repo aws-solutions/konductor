@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { RunEvent, StageReason, StageStateEvent } from './model.ts';
+import { servedOutputs } from './served-outputs.ts';
 import { formatTimestamp } from './timestamp.ts';
 
 /** What the script of a run needs to know about it. */
@@ -10,6 +11,8 @@ export interface ScriptedRun {
   stageMs: number;
   block?: { at: number; reason: StageReason };
   neverEnds?: boolean;
+  /** The paths each stage reports when it passes, by stage name. */
+  outputs?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** An event of the script, with the time it happens at. */
@@ -28,7 +31,7 @@ type Draft = { time: number } & (
   | {
       type: 'stage_state';
       stage: string;
-      state: Pick<StageStateEvent, 'status' | 'reason'>;
+      state: Pick<StageStateEvent, 'status' | 'reason' | 'outputs'>;
     }
   | { type: 'console'; stage: string; n: number; text: string }
   | { type: 'run_finished'; halted: boolean }
@@ -77,7 +80,10 @@ function draftsOf(run: ScriptedRun): Draft[] {
       state:
         block?.at === index
           ? { status: 'blocked', reason: block.reason }
-          : { status: 'passed' },
+          : {
+              status: 'passed',
+              outputs: servedOutputs(run.outputs?.[stage] ?? []),
+            },
     });
   }
   drafts.push({

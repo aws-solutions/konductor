@@ -343,12 +343,17 @@ export class WorkflowApi {
   private planOfRun(view: WorkflowView): RunPlan {
     const { blocks, unwrittenOutput } = this.behavior;
     const checks = checksOf(view);
+    const outputs = outputsOf(view);
     if (blocks) {
-      return { block: { at: blocks.stage, reason: blocks.reason }, checks };
+      return {
+        block: { at: blocks.stage, reason: blocks.reason },
+        checks,
+        outputs,
+      };
     }
     return declares(view, unwrittenOutput)
-      ? { unwritten: unwrittenOutput, checks }
-      : { checks };
+      ? { unwritten: unwrittenOutput, checks, outputs }
+      : { checks, outputs };
   }
 
   // A missing name is the root; a malformed one is refused.
@@ -391,6 +396,17 @@ function checksOf(view: WorkflowView): RunChecks {
     ids: (view.intent.accept ?? []).map((check) => check.id),
     doneWhen: Object.fromEntries(named),
   };
+}
+
+// The paths each stage declares, in file order. A stage that passes reports
+// them all, because the runner blocks a stage whose declared file is missing.
+function outputsOf(view: WorkflowView): Record<string, string[]> {
+  return Object.fromEntries(
+    view.stages.map((stage) => [
+      stage.name,
+      Object.values(stage.outputs ?? {}),
+    ]),
+  );
 }
 
 // A run takes the goal and the params the workflow declares, and nothing

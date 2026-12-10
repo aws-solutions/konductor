@@ -1243,6 +1243,93 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.17.11 only adds the outputs of a stage and of its passed event', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.11 only adds: a stage of a run gains `outputs`, the paths its result reported, and a `stage_state` event with the status `passed` carries the same list/,
+      );
+    });
+
+    it('says that the outputs of a stage are what its result reported, and empty until it passes', () => {
+      expect(words(String(schema('StageOutputs')['description']))).toMatch(
+        /The list is the stage's own report, kept when the stage passed, and the server does not look at the disk when it answers\..*The list is empty until the stage passes, and for a stage that is `running`, `pending` or `blocked`\. A run kept from before this field was added reads as empty for every stage/,
+      );
+    });
+
+    it('caps the outputs of a stage at 256 paths of 1024 bytes, and says a longer state is cut when served', () => {
+      const outputs = schema('StageOutputs');
+      expect(outputs['maxItems']).toBe(256);
+      expect((outputs['items'] as { maxLength?: number }).maxLength).toBe(1024);
+      expect(words(String(outputs['description']))).toMatch(
+        /A run state that holds more than 256 paths for a stage, or a path of more than 1024 bytes \(bytes, not characters\), is cut when it is served: the first 256 paths are kept and the longer path is left out\./,
+      );
+      const stage = schema('RunStage');
+      const passed = (outputs: string[]) => ({ status: 'passed', outputs });
+      const names = (count: number) =>
+        Array.from({ length: count }, (_, n) => `f${n}.md`);
+      expect(valueMatchesSchema(stage, passed(names(256)))).toBe(true);
+      expect(valueMatchesSchema(stage, passed(names(257)))).toBe(false);
+      expect(valueMatchesSchema(stage, passed(['x'.repeat(1024)]))).toBe(true);
+      expect(valueMatchesSchema(stage, passed(['x'.repeat(1025)]))).toBe(false);
+    });
+
+    it('gives every stage of a run outputs, and empty ones unless the stage passed', () => {
+      const stage = schema('RunStage');
+      const ok = [
+        { status: 'passed', outputs: ['DESIGN.md', 'docs/NOTES.md'] },
+        { status: 'running', outputs: [] },
+        { status: 'blocked', reason: 'OUTPUT_MISSING', outputs: [] },
+      ];
+      const bad = [
+        { status: 'passed' },
+        { status: 'running', outputs: ['DESIGN.md'] },
+        { status: 'blocked', reason: 'OUTPUT_MISSING', outputs: ['DESIGN.md'] },
+        { status: 'pending', outputs: ['DESIGN.md'] },
+        { status: 'passed', outputs: [1] },
+      ];
+      for (const value of ok) {
+        expect(valueMatchesSchema(stage, value), JSON.stringify(value)).toBe(
+          true,
+        );
+      }
+      for (const value of bad) {
+        expect(valueMatchesSchema(stage, value), JSON.stringify(value)).toBe(
+          false,
+        );
+      }
+    });
+
+    it('gives a passed stage event outputs, and no other stage event', () => {
+      const event = spec.components.schemas['StageStateEvent']!;
+      const base = {
+        seq: 4,
+        run_id: '20261024-0412-a7b3c',
+        at: '2026-10-24T04:12:49Z',
+        type: 'stage_state',
+        stage: 'write',
+      };
+      const ok = [
+        { ...base, status: 'passed', outputs: ['DESIGN.md'] },
+        { ...base, status: 'passed', outputs: [] },
+        { ...base, status: 'running' },
+        { ...base, status: 'blocked', reason: 'TIMEOUT' },
+      ];
+      const bad = [
+        { ...base, status: 'passed' },
+        { ...base, status: 'running', outputs: [] },
+        { ...base, status: 'blocked', reason: 'TIMEOUT', outputs: [] },
+      ];
+      for (const value of ok) {
+        expect(valueMatchesSchema(event, value), JSON.stringify(value)).toBe(
+          true,
+        );
+      }
+      for (const value of bad) {
+        expect(valueMatchesSchema(event, value), JSON.stringify(value)).toBe(
+          false,
+        );
+      }
+    });
+
     it('says in the operation text and the 400 response of the events that a run that ended answers an after past its end', () => {
       const operation = (
         spec.paths['/api/runs/{id}/events'] as unknown as {
@@ -1538,7 +1625,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.10');
+      expect(info.version).toBe('1.17.11');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1744,6 +1831,7 @@ describe('workflow canvas API contract', () => {
       stage?: string;
       status?: string;
       reason?: string;
+      outputs?: string[];
       exit_code?: number;
     }
     interface Page {
@@ -1792,17 +1880,23 @@ describe('workflow canvas API contract', () => {
         jsonBodyOf(spec, 'GET /api/runs/{id}', '200').examples!['halted']!
           .value as { run: Record<string, unknown> }
       ).run;
-      const stages: Record<string, Record<string, string>> = Object.fromEntries(
-        (run['order'] as string[]).map((name) => [name, { status: 'pending' }]),
+      const stages: Record<
+        string,
+        Record<string, unknown>
+      > = Object.fromEntries(
+        (run['order'] as string[]).map((name) => [
+          name,
+          { status: 'pending', outputs: [] },
+        ]),
       );
       let status = 'running';
       let exitCode: number | null = null;
       for (const event of page('halted').events) {
         if (event.type === 'stage_state') {
-          const { status: state, reason } = event;
+          const { status: state, reason, outputs = [] } = event;
           stages[event.stage!] = reason
-            ? { status: state!, reason }
-            : { status: state! };
+            ? { status: state!, reason, outputs }
+            : { status: state!, outputs };
         } else if (event.type === 'run_finished') {
           status = event.status!;
           exitCode = event.exit_code!;
@@ -2212,16 +2306,16 @@ describe('workflow canvas API contract', () => {
     it('gives a blocked stage a reason, and no other stage one', () => {
       const stage = schema('RunStage');
       const ok = [
-        { status: 'blocked', reason: 'TIMEOUT' },
-        { status: 'passed' },
-        { status: 'pending' },
-        { status: 'running' },
+        { status: 'blocked', reason: 'TIMEOUT', outputs: [] },
+        { status: 'passed', outputs: [] },
+        { status: 'pending', outputs: [] },
+        { status: 'running', outputs: [] },
       ];
       const bad = [
-        { status: 'blocked' },
-        { status: 'blocked', reason: 'OOPS' },
-        { status: 'passed', reason: 'TIMEOUT' },
-        { status: 'running', reason: 'TIMEOUT' },
+        { status: 'blocked', outputs: [] },
+        { status: 'blocked', reason: 'OOPS', outputs: [] },
+        { status: 'passed', reason: 'TIMEOUT', outputs: [] },
+        { status: 'running', reason: 'TIMEOUT', outputs: [] },
       ];
       for (const value of ok) {
         expect(valueMatchesSchema(stage, value), JSON.stringify(value)).toBe(

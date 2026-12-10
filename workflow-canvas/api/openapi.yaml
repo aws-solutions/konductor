@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.10
+  version: 1.17.11
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -125,6 +125,9 @@ info:
     that has ended, and no call changes. Version 1.17.10 only adds: a run in
     the list of `listRuns` gains `finished_at` and `harness`, with the value
     that `GET /api/runs/{id}` gives for the same run. No request changes.
+    Version 1.17.11 only adds: a stage of a run gains `outputs`, the paths its
+    result reported, and a `stage_state` event with the status `passed`
+    carries the same list.
 
     **Conventions**
 
@@ -2168,8 +2171,10 @@ paths:
                       stages:
                         write:
                           status: passed
+                          outputs: [DRAFT.md]
                         review:
                           status: running
+                          outputs: []
                       checks:
                         plan-exists: verified
                         tests-pass: deferred
@@ -2188,8 +2193,10 @@ paths:
                       stages:
                         write:
                           status: passed
+                          outputs: [DRAFT.md]
                         review:
                           status: passed
+                          outputs: [REVIEW.md]
                       checks:
                         plan-exists: verified
                         tests-pass: verified
@@ -2209,8 +2216,10 @@ paths:
                         write:
                           status: blocked
                           reason: RESULT_MISSING
+                          outputs: []
                         review:
                           status: pending
+                          outputs: []
                       checks:
                         plan-exists: deferred
                         tests-pass: deferred
@@ -2311,6 +2320,7 @@ paths:
                         type: stage_state
                         stage: write
                         status: passed
+                        outputs: [DRAFT.md]
                       - seq: 5
                         run_id: 20261024-0412-a7b3c
                         at: '2026-10-24T04:12:49Z'
@@ -3410,25 +3420,58 @@ components:
         client treats an unknown reason like any other blocked stage.
     RunStage:
       type: object
-      required: [status]
-      description: The state of one stage. A `blocked` stage has a `reason`, and no other stage has one.
+      required: [status, outputs]
+      description: |
+        The state of one stage. A `blocked` stage has a `reason`, and no other
+        stage has one. Every stage has `outputs`.
       properties:
         status:
           $ref: '#/components/schemas/StageStatus'
         reason:
           $ref: '#/components/schemas/StageReason'
-      if:
-        properties:
-          status:
-            const: blocked
-      then:
-        required: [reason]
-        properties:
-          reason:
-            $ref: '#/components/schemas/StageReason'
-      else:
-        properties:
-          reason: false
+        outputs:
+          $ref: '#/components/schemas/StageOutputs'
+      allOf:
+        - if:
+            properties:
+              status:
+                const: blocked
+          then:
+            required: [reason]
+            properties:
+              reason:
+                $ref: '#/components/schemas/StageReason'
+          else:
+            properties:
+              reason: false
+        - if:
+            properties:
+              status:
+                const: passed
+          else:
+            properties:
+              outputs:
+                type: array
+                maxItems: 0
+    StageOutputs:
+      type: array
+      maxItems: 256
+      items:
+        type: string
+        maxLength: 1024
+      description: |
+        The paths, relative to the project, that the result of the stage
+        reported, in the order it reported them. The list is the stage's own
+        report, kept when the stage passed, and the server does not look at
+        the disk when it answers. A stage that passed has its declared
+        outputs on disk, because the runner blocks a stage whose declared
+        file is missing. The list is empty until the stage passes, and for a
+        stage that is `running`, `pending` or `blocked`. A run kept from
+        before this field was added reads as empty for every stage. A run
+        state that holds more than 256 paths for a stage, or a path of more
+        than 1024 bytes (bytes, not characters), is cut when it is served:
+        the first 256 paths are kept and the longer path is left out.
+      examples: [[DESIGN.md]]
     Timestamp:
       type: string
       format: date-time
@@ -3539,7 +3582,9 @@ components:
       required: [seq, run_id, at, type, stage, status]
       description: |
         A stage moved to a new status. A stage starts `pending`, which has no
-        event. A `blocked` stage has a `reason`, as in a run.
+        event. A `blocked` stage has a `reason`, as in a run. An event with the
+        status `passed` has `outputs`, the paths the stage's result reported, as
+        in a run, and no other event has it.
       properties:
         seq:
           $ref: '#/components/schemas/EventSeq'
@@ -3560,18 +3605,33 @@ components:
             `pending`, because a stage never moves back to `pending`.
         reason:
           $ref: '#/components/schemas/StageReason'
-      if:
-        properties:
-          status:
-            const: blocked
-      then:
-        required: [reason]
-        properties:
-          reason:
-            $ref: '#/components/schemas/StageReason'
-      else:
-        properties:
-          reason: false
+        outputs:
+          $ref: '#/components/schemas/StageOutputs'
+      allOf:
+        - if:
+            properties:
+              status:
+                const: blocked
+          then:
+            required: [reason]
+            properties:
+              reason:
+                $ref: '#/components/schemas/StageReason'
+          else:
+            properties:
+              reason: false
+        - if:
+            properties:
+              status:
+                const: passed
+          then:
+            required: [outputs]
+            properties:
+              outputs:
+                $ref: '#/components/schemas/StageOutputs'
+          else:
+            properties:
+              outputs: false
     ConsoleEvent:
       type: object
       required: [seq, run_id, at, type, stage, n, text]
