@@ -168,6 +168,9 @@ export interface RunStage {
 export interface RunSummary {
   run_id: string;
   started_at: string;
+  /** `null` while the run is `running`. */
+  finished_at: string | null;
+  harness: string;
   status: RunStatus;
   /** At most the session's goal limit, in code points. */
   goal: string;

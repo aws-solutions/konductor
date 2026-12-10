@@ -1237,6 +1237,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.17.10 only adds finished_at and harness to a run of the list', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.10 only adds: a run in the list of `listRuns` gains `finished_at` and `harness`, with the value that `GET \/api\/runs\/\{id\}` gives for the same run\. No request changes/,
+      );
+    });
+
     it('says in the operation text and the 400 response of the events that a run that ended answers an after past its end', () => {
       const operation = (
         spec.paths['/api/runs/{id}/events'] as unknown as {
@@ -1532,7 +1538,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.9');
+      expect(info.version).toBe('1.17.10');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2010,11 +2016,46 @@ describe('workflow canvas API contract', () => {
       const row = {
         run_id: '20261024-0412-a7b3c',
         started_at: '2026-10-24T04:12:05Z',
+        finished_at: null,
+        harness: 'kiro-cli',
         status: 'running',
         goal: '',
         goal_truncated: false,
       };
       expect(valueMatchesSchema(summary, row)).toBe(true);
+    });
+
+    it('gives each run of the list its finished_at and harness, as getRun does', () => {
+      const summary = spec.components.schemas['RunSummary']!;
+      const run = spec.components.schemas['Run']!;
+      expect(summary['required']).toEqual(
+        expect.arrayContaining(['finished_at', 'harness']),
+      );
+      const row = {
+        run_id: '20261024-0412-a7b3c',
+        started_at: '2026-10-24T04:12:05Z',
+        finished_at: '2026-10-24T04:12:49Z',
+        harness: 'kiro-cli',
+        status: 'halted',
+        goal: 'Add a greeting',
+        goal_truncated: false,
+      };
+      expect(valueMatchesSchema(summary, row)).toBe(true);
+      const without = (key: string) =>
+        Object.fromEntries(
+          Object.entries(row).filter(([name]) => name !== key),
+        );
+      expect(valueMatchesSchema(summary, without('finished_at'))).toBe(false);
+      expect(valueMatchesSchema(summary, without('harness'))).toBe(false);
+      expect(valueMatchesSchema(summary, { ...row, harness: 'other' })).toBe(
+        false,
+      );
+      const props = (schema: Schema) =>
+        schema['properties'] as Record<string, Schema>;
+      expect(props(summary)['finished_at']!['oneOf']).toEqual(
+        props(run)['finished_at']!['oneOf'],
+      );
+      expect(props(summary)['harness']).toEqual(props(run)['harness']);
     });
 
     it('lists runs of the root only, and says how a client learns another run', () => {

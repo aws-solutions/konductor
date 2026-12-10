@@ -3531,6 +3531,75 @@ fn listruns_shows_the_run_that_is_active_as_running_and_a_run_started_by_the_api
 }
 
 #[test]
+fn listruns_gives_each_run_the_finished_at_and_harness_that_getrun_gives() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-list-ends");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    trust(&f);
+    let started = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let running = field(&started.json(), "run_id");
+    write_run(
+        f.project.path(),
+        "20261024-0412-aaaaa",
+        "hello",
+        "Add a greeting",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    write_run(
+        f.project.path(),
+        "20261024-0430-bbbbb",
+        "hello",
+        "Add a changelog line",
+        "2026-10-24T04:30:11Z",
+        RunStatus::Halted,
+    );
+    // `write_run` ends a run at its start. This one ends later, so a row that took `started_at` for `finished_at`
+    // would differ from the exact value below.
+    {
+        let mut store = FileRunStore::open(f.project.path()).unwrap();
+        let text = store.read_state("20261024-0430-bbbbb").unwrap().unwrap();
+        let mut later = Run::from_text(&text).unwrap();
+        later.finished_at = Some(parse_timestamp("2026-10-24T04:41:37Z").unwrap());
+        store
+            .write_state("20261024-0430-bbbbb", &later.to_text())
+            .unwrap();
+    }
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(rows.len(), 3);
+    for row in &rows {
+        let id = field(row, "run_id");
+        let reply = call(&f, "GET", &format!("/api/runs/{id}"), None);
+        let run = reply.json().get("run").cloned().unwrap();
+        assert_eq!(row.get("finished_at"), run.get("finished_at"), "{id}");
+        assert_eq!(row.get("harness"), run.get("harness"), "{id}");
+    }
+    let row_of = |id: &str| rows.iter().find(|r| field(r, "run_id") == id).unwrap();
+    assert_eq!(row_of(&running).get("finished_at"), Some(&Json::Null));
+    assert_eq!(field(row_of(&running), "status"), "running");
+    assert_eq!(
+        field(row_of("20261024-0412-aaaaa"), "finished_at"),
+        "2026-10-24T04:12:05Z"
+    );
+    assert_eq!(
+        field(row_of("20261024-0430-bbbbb"), "finished_at"),
+        "2026-10-24T04:41:37Z"
+    );
+    assert_eq!(field(row_of("20261024-0430-bbbbb"), "harness"), "fake");
+    assert!(!field(row_of(&running), "harness").is_empty());
+    // Let the run end, so the server can stop.
+    release_pipe(&fifo);
+    wait_for_status(&f, &running, "passed");
+}
+
+#[test]
 fn getrun_of_a_run_whose_owner_is_gone_reads_halted_and_the_state_is_written() {
     let _serial = one_at_a_time();
     let f = signed_in();

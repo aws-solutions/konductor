@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.9
+  version: 1.17.10
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -122,7 +122,9 @@ info:
     already allowed, while a verify holds the lock. Version 1.17.9 adds
     nothing: it makes the operation text of `getRunEvents` and its 400 response
     say the same as that paragraph for an `after` above the last `seq` of a run
-    that has ended, and no call changes.
+    that has ended, and no call changes. Version 1.17.10 only adds: a run in
+    the list of `listRuns` gains `finished_at` and `harness`, with the value
+    that `GET /api/runs/{id}` gives for the same run. No request changes.
 
     **Conventions**
 
@@ -2056,12 +2058,13 @@ paths:
       description: |
         Returns the runs of the root workflow, newest first, so a client can
         show the history of its runs. A row has the run's id, the time it
-        started, its status and its goal, and `GET /api/runs/{id}` reads the
-        rest. The list holds the runs of the root workflow that
-        `GET /api/runs/{id}` can read, whichever process started them, the
-        active one included, and at most `limit` of them. A run of another
-        workflow in the same workspace is not listed, even though
-        `GET /api/runs/{id}` can read it. A client learns its id from the 409
+        started and the time it finished (`null` while it runs), its harness,
+        its status and its goal, and `GET /api/runs/{id}` reads the rest. The
+        list holds the runs of the root workflow that `GET /api/runs/{id}` can
+        read, whichever process started them, the active one included, and at
+        most `limit` of them. A run of another workflow in the same workspace
+        is not listed, even though `GET /api/runs/{id}` can read it. A client
+        learns its id from the 409
         `already_running` answer of `POST /api/run`. Runs that started in the
         same second keep the order in which they started.
       tags: [Run]
@@ -2091,11 +2094,15 @@ paths:
                 runs:
                   - run_id: 20261024-0430-k2m9q
                     started_at: '2026-10-24T04:30:11Z'
+                    finished_at: null
+                    harness: kiro-cli
                     status: running
                     goal: Add a changelog line
                     goal_truncated: false
                   - run_id: 20261024-0412-a7b3c
                     started_at: '2026-10-24T04:12:05Z'
+                    finished_at: '2026-10-24T04:12:49Z'
+                    harness: kiro-cli
                     status: halted
                     goal: Add a greeting to the README
                     goal_truncated: false
@@ -3440,13 +3447,21 @@ components:
             $ref: '#/components/schemas/RunSummary'
     RunSummary:
       type: object
-      required: [run_id, started_at, status, goal, goal_truncated]
+      required:
+        [run_id, started_at, finished_at, harness, status, goal, goal_truncated]
       description: One run of the root workflow in the history.
       properties:
         run_id:
           $ref: '#/components/schemas/RunId'
         started_at:
           $ref: '#/components/schemas/Timestamp'
+        finished_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+          description: The `finished_at` of the run. `null` while the run is `running`.
+        harness:
+          $ref: '#/components/schemas/Harness'
         status:
           $ref: '#/components/schemas/RunStatus'
         goal:
