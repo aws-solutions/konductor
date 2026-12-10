@@ -1520,8 +1520,8 @@ to Canvas returns to the canvas view it was left from.
   other run's.
 - **A past run is drawn against the file as it is saved now.** Nothing in this
   version of the contract carries the workflow a run used: `GET /api/runs`
-  gives a run's id, start, status and goal, and its events give stage names
-  and states. So a run the page did not start itself says, above the drawing,
+  gives a run's id, start, end, harness, status and goal, and its events give
+  stage names and states. So a run the page did not start itself says, above the drawing,
   that the stages are the file as it is saved now; a stage no event of the run
   named is marked as one the run reported nothing of, in its card and in its
   panel, rather than carrying the `Not run` of a stage that was in the run and
@@ -1552,8 +1552,7 @@ to Canvas returns to the canvas view it was left from.
   So for such a list the page says to open a run to see how long it took, and
   the opened run shows it, timed from the `run_finished` event of that run.
   The page reads `finished_at` and `harness` as optional, so it works with a
-  server that lists them and one that does not. `api/openapi.yaml` here does
-  not list them yet; that contract change is the server's.
+  server that lists them and one that does not.
 
 ## Theme
 
