@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/ops/workspace/run-arm-test-on-head.sh (B-017: every script that stays has a test). It moves a detached worktree to the
-// origin head of feat/bench-pilot-nk and runs the arm test on it. The test gives it a throw-away origin and clone, and a fake
-// arm-signed-release-test-v2.sh that prints what it was given, so no model, plant or network is used.
+// `on-head` mode of bench/ops/workspace/arm-signed-release-test-v2.sh (was run-arm-test-on-head.sh, folded under D-352). It moves
+// a detached worktree to the origin head of feat/bench-pilot-nk and runs the arm test on it. The test gives it a throw-away
+// origin and clone, and a fake arm test (ARM_ON_HEAD_CMD) that prints what it was given, so no model, plant or network is used.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 
-const SCRIPT = path.join(__dirname, '..', '..', 'ops', 'workspace', 'run-arm-test-on-head.sh');
+const SCRIPT = path.join(__dirname, '..', '..', 'ops', 'workspace', 'arm-signed-release-test-v2.sh');
 const BRANCH = 'feat/bench-pilot-nk';
 
 function git(cwd, ...args) {
@@ -35,9 +35,9 @@ function makeWorkspace() {
   git(ws, 'clone', '-q', origin, clone);
   const bin = path.join(ws, 'bin');
   fs.mkdirSync(bin);
-  fs.copyFileSync(SCRIPT, path.join(bin, 'run-arm-test-on-head.sh'));
-  fs.writeFileSync(path.join(bin, 'arm-signed-release-test-v2.sh'), '#!/usr/bin/env bash\necho "FAKE-ARM-TEST checkout=$PLANT_CHECKOUT args=$*"\n');
-  return { ws, origin, clone, run: (args = [], env = {}) => spawnSync('bash', [path.join(bin, 'run-arm-test-on-head.sh'), ...args], { encoding: 'utf8', env: { ...process.env, KONDUCTOR_WS: ws, ...env } }) };
+  const fake = path.join(bin, 'fake-arm-test.sh');
+  fs.writeFileSync(fake, '#!/usr/bin/env bash\necho "FAKE-ARM-TEST checkout=$PLANT_CHECKOUT args=$*"\n');
+  return { ws, origin, clone, run: (args = [], env = {}) => spawnSync('bash', [SCRIPT, 'on-head', ...args], { encoding: 'utf8', env: { ...process.env, KONDUCTOR_WS: ws, ARM_ON_HEAD_CMD: fake, ...env } }) };
 }
 
 test('refuses to start without KONDUCTOR_WS', () => {

@@ -35,6 +35,46 @@ set -euo pipefail
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 export PATH="/usr/bin:/bin:$PATH"
 
+# Two folded launchers (DEBT D-352), both free, no model:
+#   on-head [ARGS...]  was run-arm-test-on-head.sh: moves the detached worktree konductor-plant/.worktrees/arm-test to the
+#                      origin head of feat/bench-pilot-nk and runs this test on it (PLANT_CHECKOUT) with ARGS. Test override: ARM_ON_HEAD_CMD.
+#   pose here|compare A.json B.json  was arm-pose-two-host.sh, the two-host pose repeat check of DEBT D-30: `here` writes
+#                      reports/arm-pose-<host>-<date>.json; `compare` exits 0 when both files hold the same poses, 1 and names the difference.
+#                      On the second host (a checkout of the SAME commit): python3.12 -m venv V && V/bin/pip install mujoco==3.13.0
+#                      numpy==2.5.5 cedarpy==4.12.2, then V/bin/python bench/physical/ci/arm_pose_fingerprint.py --out B.json.
+#                      Overrides (env): PLANT_CHECKOUT, PLANT_VENV, PLANT_FFI, POSE_REPORTS.
+arm_on_head() {
+  local clone=$KONDUCTOR_WS/worktrees/konductor-plant branch=feat/bench-pilot-nk head wt
+  wt=$clone/.worktrees/arm-test
+  git -C "$clone" fetch -q origin "$branch"
+  head=$(git -C "$clone" rev-parse "origin/$branch")
+  if [ -e "$wt" ]; then
+    [ -z "$(git -C "$wt" status --porcelain)" ] || { echo "STOP: $wt has changes"; exit 2; }
+    git -C "$wt" checkout -q --detach "$head"
+  else
+    git -C "$clone" worktree add -q --detach "$wt" "$head"
+  fi
+  echo "arm test on $branch head $head ($wt)"
+  exec env PLANT_CHECKOUT="$wt" bash "${ARM_ON_HEAD_CMD:-$0}" "$@"
+}
+arm_pose() {
+  local co=${PLANT_CHECKOUT:-$KONDUCTOR_WS/worktrees/konductor-plant/.worktrees/arm-test} out
+  local venv=${PLANT_VENV:-/home/$USER/.cache/konductor-arm/venv} ffi=${PLANT_FFI:-/local/apollo/package/local_1/AL2023_x86_64/Libffi/Libffi-119967.0-0/lib}
+  local tool=$co/bench/physical/ci/arm_pose_fingerprint.py
+  [ -f "$tool" ] || { echo "STOP: no $tool (set PLANT_CHECKOUT to a checkout at or after the commit that adds it)" >&2; exit 1; }
+  case "${1:-}" in
+    here)
+      out=${POSE_REPORTS:-$KONDUCTOR_WS/reports}/arm-pose-$(hostname -s)-$(date -u +%Y%m%d).json
+      LD_LIBRARY_PATH="$ffi" "$venv/bin/python" "$tool" --out "$out"
+      echo "commit: $(git -C "$co" rev-parse HEAD)   (the second host must use this commit)" ;;
+    compare)
+      [ $# -eq 3 ] || { echo "usage: $0 pose compare A.json B.json" >&2; exit 64; }
+      LD_LIBRARY_PATH="$ffi" "$venv/bin/python" "$tool" --compare "$2" "$3" ;;
+    *) echo "usage: $0 pose here | compare A.json B.json   (the two-host pose repeat check of DEBT D-30)"; exit 64 ;;
+  esac
+}
+case "${1:-}" in on-head) shift; arm_on_head "$@" ;; pose) shift; arm_pose "$@"; exit $? ;; esac
+
 DRY=0; CHECK_ARM_PY=0; CHECK_B=0
 for a in "$@"; do case "$a" in --dry-run) DRY=1 ;; --check-arm-python) CHECK_ARM_PY=1 ;; --check-partB) CHECK_B=1 ;; -h|--help) sed -n '2,33p' "$0"; exit 0 ;; *) echo "unknown arg $a" >&2; exit 64 ;; esac; done
 

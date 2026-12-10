@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/ops/workspace/arm-pose-two-host.sh (B-017): the D-30 two-host pose check. The test gives it a fake checkout (with a stub
+// `pose` mode of bench/ops/workspace/arm-signed-release-test-v2.sh (was arm-pose-two-host.sh, folded under D-352; B-017): the D-30 two-host pose check. The test gives it a fake checkout (with a stub
 // arm_pose_fingerprint.py path) and a fake venv python that prints what it was called with, so no simulator runs.
 
 const test = require('node:test');
@@ -11,7 +11,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 
-const SCRIPT = path.join(__dirname, '..', '..', 'ops', 'workspace', 'arm-pose-two-host.sh');
+const SCRIPT = path.join(__dirname, '..', '..', 'ops', 'workspace', 'arm-signed-release-test-v2.sh');
 
 function setup({ withTool = true } = {}) {
   const ws = mkScratch('armpose-');
@@ -26,7 +26,7 @@ function setup({ withTool = true } = {}) {
   fs.writeFileSync(py, '#!/usr/bin/env bash\necho "PY $* LD=$LD_LIBRARY_PATH"\nexit ${FAKE_PY_EXIT:-0}\n');
   fs.chmodSync(py, 0o755);
   const env = { KONDUCTOR_WS: ws, PLANT_CHECKOUT: checkout, PLANT_VENV: venv, PLANT_FFI: '/ffi', POSE_REPORTS: reports };
-  return { ws, checkout, reports, run: (args, extra = {}) => spawnSync('bash', [SCRIPT, ...args], { encoding: 'utf8', env: { ...process.env, ...env, ...extra } }) };
+  return { ws, checkout, reports, run: (args, extra = {}) => spawnSync('bash', [SCRIPT, 'pose', ...args], { encoding: 'utf8', env: { ...process.env, ...env, ...extra } }) };
 }
 
 test('refuses to start without KONDUCTOR_WS, and with no fingerprint tool in the checkout', () => {
@@ -59,5 +59,5 @@ test('compare: passes both files to the tool and returns its exit code; a wrong 
 test('no or an unknown command prints the header usage and exits 64', () => {
   const r = setup().run(['bogus']);
   assert.equal(r.status, 64);
-  assert.match(r.stdout, /arm-pose-two-host\.sh -- the two-host pose repeat check/);
+  assert.match(r.stdout, /two-host pose repeat check/);
 });

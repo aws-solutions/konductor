@@ -59,8 +59,7 @@ is the docs owner's page and points here.
 
 | File | What it does |
 | --- | --- |
-| `arm-pose-two-host.sh` | The two-host pose repeat check of DEBT D-30, one command per step. Free. |
-| `arm-signed-release-test-v2.sh` | The arm policy test and the five arm controls on a signed release, in one command. |
+| `arm-signed-release-test-v2.sh` | The arm policy test and the five arm controls on a signed release, in one command. Mode `on-head [ARGS]` runs it on the current origin head (was `run-arm-test-on-head.sh`); mode `pose here\|compare A.json B.json` is the two-host pose repeat check of DEBT D-30 (was `arm-pose-two-host.sh`). Both old launcher names still work (D-352). Free. |
 | `../rows.json` | The paid run-sheet rows (`bench/ops/rows.json`, one level up from this table's folder): id, checkout, script, args, fixed env, caps and who approved them, what a row waits for. Read by `bench rows` and `bench run-row ID` (`runner/lib/rows/`), the one command the owner types for any row; it finds the script, env and caps, refuses an unapproved cap, an unfinished dependency or a second paid row. State comes from live processes, done-files and `<workspace>/reports/rows/<id>.json`. Not a script: it needs no launcher. |
 | `debt-paid/bundle-complex.js` | Builds the recheck work dir of a complex task (`cx-` id): `task.json` without review or authorship, the fixture without its answer key, the hidden tests and goldens. Free. |
 | `debt-paid/jobs.txt` | The paid debt jobs (D-132, D-167, D-123, D-159, D-137, D-275, D-284, D-334, D-378, D-81, D-81F, D-81FR, D-102, D-102R, D-115): each job's cap and its calls (name, kind, model, the writer a recheck reads, tasks). |
@@ -89,7 +88,6 @@ is the docs owner's page and points here.
 | `pe-fill.js` | Free. Fills the TBD slots of the PE report draft from the study's `report.json` files (LITE, STANDARD, optional Ergo report); edits the draft in place, leaves a slot with no data as TBD, and a second run changes nothing. With `--review-cost FILE` (the json from `node bench/report/reviewcost.js --json`) it also writes the draft's section 3a, review (maker-checker) cost. |
 | `rebuild-arm-venv.sh` | Checks (`--check`) or rebuilds the arm venv on a Python 3.12 outside the Kiro Crew runtime, with the pinned wheels; keeps the old one as `.broken`. Free; downloads wheels. |
 | `refs-study-lib.sh` | The helpers study R (`run-refs-split.sh`) and study T (`run-study-t.sh`) share: the owner queue state, the runner and frozen-arm checks, the quiet-host wait and `calc`. Sourced, not run; each script sets `BASE_JS` first (D-336). |
-| `run-arm-test-on-head.sh` | Runs `arm-signed-release-test-v2.sh` on the current origin head. |
 | `run-judge-panel-test.sh` | Judges the 24 rating-sheet items with candidate judges (`--judges A,B`, default glm-5 and minimax-m2.5) to find judges that agree with the reference ratings (Fable's step 4); prints agreement and kappa against the owner and Fable. Paid, cap USD 2 by default and USD 5 at most (`--cap`); `--plan` is free. |
 | `run-owner-queue.sh` | The owner's one command for the paid steps approved on 2026-11-30: waits for the study chain, then each step through its own script, lock and cap. Paid; `--plan` is free. Each runs from its own checkout, so the owner line names it: `KONDUCTOR_OPS=<workspace>/worktrees/<checkout> bash <workspace>/scripts/run-owner-queue.sh` (the launcher sets KONDUCTOR_WS, D-343). |
 | `run-cc-plant-check-v2.sh` | The first real Claude Code plant check. Paid. |
