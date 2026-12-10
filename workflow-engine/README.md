@@ -40,7 +40,10 @@ has no canvas server yet.
   the workspace lock under `.konductor/runs/` (each state
   write also appends the stage changes and the end of the run to `events.jsonl` in the run folder, after the state, and
   the next state write of the run completes a log that a crash cut short; the log is for display, so no decision reads
-  it); an in-memory hub of console lines (`run_events.rs`), which a harness gives the lines of a session through a
+  it; a start also writes the exact bytes it hashed for `workflow_hash` to `workflow.yml` in the run folder, before the
+  first state, and a read of it refuses a link, a non-file, a file over the size limit of a workflow and text that is
+  not UTF-8, and a name that was swapped for another file between the look and the open, which every read of a
+  regular file in the run store checks, `state.json` included); an in-memory hub of console lines (`run_events.rs`), which a harness gives the lines of a session through a
   console tap, and which redacts, cuts and numbers them with the stored events and keeps them for a bounded time (a
   token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even when it is an id or
   a git hash, and a token with a `/` is hidden only when it also mixes upper case, lower case and a digit, such as
@@ -63,7 +66,7 @@ has no canvas server yet.
   `docs -> ../shared/docs` must declare the real path, and a link, a folder or a pipe at an output counts as not there.
   The canvas server (`canvas/`) is the HTTP adapter of step 1g. It adds no port to the core. It binds `127.0.0.1` only,
   answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker, the file source
-  and the run state (all 13 operations, the workflow library included, which it takes from the table built into the
+  and the run state (all 14 operations, the workflow library included, which it takes from the table built into the
   binary, and the session lists them all in its `capabilities`), and serves the built page with a
   `Content-Security-Policy` header that has `frame-ancestors 'none'`. It uses the standard library only: one thread for
   each connection, at most 32 open
@@ -80,7 +83,12 @@ has no canvas server yet.
   wrote into, and a sync that fails is logged and not reported, since the file is already in place. It checks the `Host`
   and `Origin` of every call, trades a one-time launch code for a session token, and compares secrets in constant time.
   A run starts through a `RunEntry` that the command passes in, so the server holds no trust or harness code, and
-  `getRun` ends a run whose owner is gone by the dead-owner rule. `getRunEvents` (`canvas/events.rs`) merges the stored
+  `getRun` ends a run whose owner is gone by the dead-owner rule. `getRunWorkflow` returns the copy of a run's
+  workflow with `changed`, which compares the hash of the workflow in the run's `scope` to the run's `workflow_hash`, and a run with no
+  copy is 404 `workflow_not_kept`, and a copy that does not hash to `workflow_hash` is 500 `io_error`. The workflow is
+  found by `Lookup::find_in` with the `project_root` and `home` of `CanvasConfig` and its built-in table, as `flow verify`
+  finds it, so a run of a user or built-in workflow is not compared with a project file of the same name. A state with
+  no `scope` is looked up as a bare name, and an unknown `scope` reads as changed. `getRunEvents` (`canvas/events.rs`) merges the stored
   events of `events.jsonl` with the console lines of the hub, answers up to the hub's snapshot so no stored event is
   skipped, and holds a poll in its connection's thread for up to 25 seconds, with at most 2 waiting polls for a run and 4
   in all (`CanvasConfig` fields), checking every few seconds that the owner of its run lives. To use another transport, replace `canvas/http.rs` and

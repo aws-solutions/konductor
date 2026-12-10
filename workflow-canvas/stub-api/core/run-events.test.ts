@@ -28,16 +28,16 @@ beforeEach(() => {
 // The state that the state events give when applied in order.
 function stateOf(order: readonly string[], events: RunEvent[]) {
   const stages: Run['stages'] = Object.fromEntries(
-    order.map((name) => [name, { status: 'pending' }]),
+    order.map((name) => [name, { status: 'pending', outputs: [] }]),
   );
   let status: Run['status'] = 'running';
   let exitCode: number | null = null;
   for (const event of events) {
     if (event.type === 'stage_state') {
-      const { status: state, reason } = event;
+      const { status: state, reason, outputs = [] } = event;
       stages[event.stage] = reason
-        ? { status: state, reason }
-        : { status: state };
+        ? { status: state, reason, outputs }
+        : { status: state, outputs };
     } else if (event.type === 'run_finished') {
       status = event.status;
       exitCode = event.exit_code;
@@ -52,6 +52,17 @@ describe('the events of a simulated run', () => {
   it.each<[string, RunPlan]>([
     ['passes', {}],
     ['halts', { block: { at: 1, reason: 'RESULT_MISSING' } }],
+    [
+      'passes with outputs',
+      { outputs: { draft: ['DRAFT.md'], review: ['a.md', 'docs/b.md'] } },
+    ],
+    [
+      'halts after a stage that has outputs',
+      {
+        block: { at: 1, reason: 'OUTPUT_MISSING' },
+        outputs: { draft: ['DRAFT.md'], review: ['a.md'] },
+      },
+    ],
   ])(
     'agree with the state of a run that %s, at every step of the clock',
     (_, plan) => {
@@ -140,6 +151,7 @@ describe('the events of a simulated run', () => {
     expect(nextAt).toBeUndefined();
     expect(stateOf(ORDER, events).stages['draft']).toEqual({
       status: 'running',
+      outputs: [],
     });
   });
 

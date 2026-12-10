@@ -496,6 +496,12 @@ impl Harness for ClaudeHarness<'_> {
                 ));
                 (SessionEnd::Interrupted, String::new())
             }
+            LaunchEnd::Stopped => {
+                (self.note)(&format!(
+                    "stage `{stage}`: the Claude Code session was stopped because a stop was requested for the run."
+                ));
+                (SessionEnd::Stopped, String::new())
+            }
             LaunchEnd::NotStarted(why) => {
                 (self.note)(&with_stderr(
                     format!("stage `{stage}`: the Claude Code session could not start: {why}"),

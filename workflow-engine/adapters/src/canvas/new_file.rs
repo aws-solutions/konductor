@@ -203,6 +203,7 @@ mod tests {
                 new_files: Ok(FileSource::under(&project)),
                 library: Box::leak(Box::new(crate::shipped::Library::none())),
                 project_root: project.clone(),
+                home: Some(home.clone()),
                 harness: "fake".to_string(),
                 konductor_version: "0.0.0-test".to_string(),
                 page_dir: dir.join("page"),

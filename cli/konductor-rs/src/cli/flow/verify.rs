@@ -78,7 +78,7 @@ fn check_detail(id: &str, outcome: &Outcome) -> Option<String> {
 }
 
 /// Reads the state of a run, or says why there is none. A run folder that was never made is a usage error too.
-fn read_run(context: &Context, run_id: &str) -> Result<Run, String> {
+pub(super) fn read_run(context: &Context, run_id: &str) -> Result<Run, String> {
     let missing = || format!("There is no run with the id `{run_id}` in this project.");
     let store = match FileRunStore::existing(context.project_root) {
         Ok(Some(store)) => store,

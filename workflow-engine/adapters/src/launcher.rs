@@ -11,6 +11,11 @@
 //! [`LaunchEnd::Interrupted`]. A launch that begins after the flag was set starts nothing. The flag is set by the
 //! caller, which owns the signal handling, so this crate needs no signal crate.
 //!
+//! **Stops.** A launcher given a stop check ([`SystemLauncher::with_stop_check`]) looks at it while it waits, at once
+//! and then at most every [`crate::stop::STOP_POLL`]. When a stop was requested it ends the session's group the same way
+//! and reports [`LaunchEnd::Stopped`]. A launch that begins after a stop was requested starts nothing. A turn of the wait
+//! takes the first of these that holds: the program exited, an interrupt, a stop, the deadline ([`loop_step`]).
+//!
 //! **Deadlines.** The wait uses `std::time::Instant`, which does not move when the wall clock is set, and the runner's
 //! `Clock` stays for the timestamps in the run state.
 //!
@@ -95,6 +100,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::clock::MonotonicClock;
 use crate::marker;
 use crate::members::{self, ProcessTable, Waits};
+use crate::stop::{StopCheck, STOP_POLL};
 use workflow_core::checks::CheckPorts;
 use workflow_core::events::ConsoleTap;
 use workflow_core::limits::{
@@ -153,6 +159,10 @@ pub struct SystemLauncher {
     covered: Option<bool>,
     /// Whether the sweep of an abandoned run also ends a process that carries the marker but left the recorded group.
     end_leftovers: bool,
+    /// The look for a stop request, if the owner has one.
+    stop: Option<StopCheck>,
+    /// The least time between two looks for a stop request.
+    stop_poll: Duration,
 }
 
 /// What a second signal does when the owner only sets the flag, as `flow run` does.
@@ -181,7 +191,25 @@ impl SystemLauncher {
             marker_source: marker::random_bytes,
             covered: None,
             end_leftovers: false,
+            stop: None,
+            stop_poll: STOP_POLL,
         }
+    }
+
+    /// A launcher that ends its session and starts no other once `check` says a stop was requested.
+    pub fn with_stop_check(mut self, check: StopCheck) -> SystemLauncher {
+        self.stop = Some(check);
+        self
+    }
+
+    /// Looks for a stop request at most every `poll`. A test uses a short one.
+    pub fn with_stop_poll(mut self, poll: Duration) -> SystemLauncher {
+        self.stop_poll = poll;
+        self
+    }
+
+    fn stop_look(&self) -> bool {
+        self.stop.as_ref().is_some_and(StopCheck::look)
     }
 
     /// The waits of a sweep for the members of a group: this launcher's grace period, then the wait after the kill.
@@ -441,6 +469,9 @@ impl SystemLauncher {
         if self.interrupted() {
             return ended(LaunchEnd::Interrupted);
         }
+        if self.stop_look() {
+            return ended(LaunchEnd::Stopped);
+        }
         // Without `kill` a group cannot be ended. The fallback of ending only the process this one started would leave
         // the program running with no limit when it runs under `timeout`, so nothing is started.
         let kill_found = match &self.kill_search {
@@ -594,9 +625,19 @@ impl SystemLauncher {
         };
         // Whether the program ended by itself or at the limit under `timeout`, as against being ended by this loop.
         let mut ended_by_itself = false;
+        let mut look = StopLook::new(self.stop_poll);
         let end = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => {
+            let exited = match child.try_wait() {
+                Ok(exited) => exited,
+                Err(error) => {
+                    self.stop_group(pgid, Some(&mut child));
+                    return not_started(format!("waiting for it failed: {error}"));
+                }
+            };
+            let interrupted = exited.is_none() && self.interrupted();
+            let stop = exited.is_none() && !interrupted && look.due() && self.stop_look();
+            match loop_step(exited, interrupted, stop, Instant::now() >= deadline) {
+                LoopStep::Exited(status) => {
                     ended_by_itself = true;
                     let code = exit_status(&status);
                     // 124 and 137 are what `timeout` gives for a program it stopped. They count only after the limit,
@@ -609,7 +650,7 @@ impl SystemLauncher {
                         LaunchEnd::Exited(code)
                     };
                 }
-                Ok(None) if self.interrupted() => {
+                LoopStep::Interrupted => {
                     // A user who waits up to the grace period for the session to end sees why. A second signal is
                     // ignored from here on: the handlers only set the flag, which is already set, so Ctrl-C again does
                     // not cut the grace period short, and only SIGKILL ends this process at once.
@@ -622,16 +663,22 @@ impl SystemLauncher {
                     self.stop_group(pgid, Some(&mut child));
                     break LaunchEnd::Interrupted;
                 }
-                Ok(None) if Instant::now() >= deadline => {
+                LoopStep::Stopped => {
+                    let _ = writeln!(
+                        std::io::stderr(),
+                        "konductor flow: a stop was requested, so the session is being ended, which can take up to {} \
+                         seconds.",
+                        (self.grace + AFTER_KILL).as_secs().max(1)
+                    );
+                    self.stop_group(pgid, Some(&mut child));
+                    break LaunchEnd::Stopped;
+                }
+                LoopStep::TimedOut => {
                     self.stop_group(pgid, Some(&mut child));
                     break LaunchEnd::TimedOut;
                 }
-                Ok(None) => {
+                LoopStep::Wait => {
                     thread::sleep(POLL.min(deadline.saturating_duration_since(Instant::now())))
-                }
-                Err(error) => {
-                    self.stop_group(pgid, Some(&mut child));
-                    return not_started(format!("waiting for it failed: {error}"));
                 }
             }
         };
@@ -764,6 +811,58 @@ fn proc_is_readable() -> bool {
 #[cfg(not(unix))]
 fn proc_is_readable() -> bool {
     false
+}
+
+/// What one turn of the wait loop does.
+#[derive(Debug, PartialEq, Eq)]
+enum LoopStep<S> {
+    Exited(S),
+    Interrupted,
+    Stopped,
+    TimedOut,
+    Wait,
+}
+
+/// The first of these that holds, in this order: the program exited, an interrupt, a stop, the deadline. A program that
+/// exited is never reported as stopped, and an interrupt is reported before a stop that came with it. The stop is looked
+/// at no more often than every `STOP_POLL`, so a marker that lands within one poll before the deadline can lose to it:
+/// that is by design, the order here is only the order of what the loop has seen.
+fn loop_step<S>(
+    exited: Option<S>,
+    interrupted: bool,
+    stop: bool,
+    deadline_passed: bool,
+) -> LoopStep<S> {
+    match exited {
+        Some(status) => LoopStep::Exited(status),
+        None if interrupted => LoopStep::Interrupted,
+        None if stop => LoopStep::Stopped,
+        None if deadline_passed => LoopStep::TimedOut,
+        None => LoopStep::Wait,
+    }
+}
+
+/// Tells when the stop check is next to be looked at: at once, and then once `poll` has passed since the last look.
+struct StopLook {
+    poll: Duration,
+    last: Option<Instant>,
+}
+
+impl StopLook {
+    fn new(poll: Duration) -> StopLook {
+        StopLook { poll, last: None }
+    }
+
+    fn due(&mut self) -> bool {
+        let now = Instant::now();
+        let due = self
+            .last
+            .is_none_or(|last| now.saturating_duration_since(last) >= self.poll);
+        if due {
+            self.last = Some(now);
+        }
+        due
+    }
 }
 
 impl SystemLauncher {
@@ -1285,5 +1384,38 @@ mod tests {
         let mut launcher = SystemLauncher::with_grace_ms(10).with_marker_applies(true);
         let (_, recorded) = launch_true(&mut launcher);
         assert!(recorded.and_then(|group| group.marker).is_some());
+    }
+
+    #[test]
+    fn a_turn_of_the_wait_takes_the_first_of_exit_interrupt_stop_and_deadline() {
+        // Every combination of the four, as `(exited, interrupted, stop, deadline)`.
+        for bits in 0..16u8 {
+            let (exited, interrupted, stop, deadline) =
+                (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0);
+            let want = if exited {
+                LoopStep::Exited(7)
+            } else if interrupted {
+                LoopStep::Interrupted
+            } else if stop {
+                LoopStep::Stopped
+            } else if deadline {
+                LoopStep::TimedOut
+            } else {
+                LoopStep::Wait
+            };
+            let got = loop_step(exited.then_some(7), interrupted, stop, deadline);
+            assert_eq!(got, want, "{bits:04b}");
+        }
+    }
+
+    #[test]
+    fn the_first_look_is_due_at_once_and_the_next_only_after_the_poll() {
+        let mut slow = StopLook::new(Duration::from_secs(3600));
+        assert!(slow.due());
+        assert!(!slow.due());
+        assert!(!slow.due());
+        let mut always = StopLook::new(Duration::ZERO);
+        assert!(always.due());
+        assert!(always.due());
     }
 }

@@ -13,6 +13,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
   OUTPUT_UNCHANGED:
     'A file that the stage must leave behind was not created or changed by the stage.',
   CHECK_FAILED: 'A check that the stage must pass failed.',
+  STOPPED: 'The run was stopped while this stage ran, or before it started.',
 };
 
 /**

@@ -34,7 +34,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use workflow_core::events::ConsoleTaps;
 use workflow_core::json::{self, Json};
@@ -43,6 +43,7 @@ use workflow_core::rules::path_problem;
 
 use crate::clock::SimulatedClock;
 use crate::run_store::read_regular;
+use crate::stop::{StopCheck, STOP_POLL};
 
 /// A script bigger than this is refused. It is larger than the 1 MiB the runner keeps, so a test can send more.
 pub const MAX_SCRIPT_BYTES: u64 = 16 * 1024 * 1024;
@@ -277,6 +278,8 @@ pub struct FakeHarness {
     clock: Rc<SimulatedClock>,
     console: Option<ConsoleTaps>,
     root: Option<PathBuf>,
+    stop: Option<StopCheck>,
+    stop_poll: Duration,
 }
 
 impl FakeHarness {
@@ -286,7 +289,22 @@ impl FakeHarness {
             clock,
             console: None,
             root: None,
+            stop: None,
+            stop_poll: STOP_POLL,
         }
+    }
+
+    /// The harness ends a session with `Stopped` once `check` says a stop was requested, before it starts or while it
+    /// waits on a `wait_for` path.
+    pub fn with_stop_check(mut self, check: StopCheck) -> FakeHarness {
+        self.stop = Some(check);
+        self
+    }
+
+    /// Looks for a stop request every `poll` while a session waits. A test uses a short one.
+    pub fn with_stop_poll(mut self, poll: Duration) -> FakeHarness {
+        self.stop_poll = poll;
+        self
     }
 
     /// The harness gives the lines of each session to the tap that `console` makes for the stage.
@@ -326,9 +344,22 @@ impl Harness for FakeHarness {
                 final_message: String::new(),
             };
         };
+        if self.stop.as_ref().is_some_and(StopCheck::look) {
+            return SessionOutcome {
+                end: SessionEnd::Stopped,
+                final_message: String::new(),
+            };
+        }
         if let Some(path) = &entry.wait_for {
-            match wait_for(path, session.time_limit_ms) {
+            let stop = self.stop.as_ref().map(|check| (check, self.stop_poll));
+            match wait_for(path, session.time_limit_ms, stop) {
                 Waited::Read => {}
+                Waited::Stopped => {
+                    return SessionOutcome {
+                        end: SessionEnd::Stopped,
+                        final_message: String::new(),
+                    };
+                }
                 Waited::Failed => {
                     return SessionOutcome {
                         end: SessionEnd::NotStarted,
@@ -380,11 +411,13 @@ enum Waited {
     Read,
     Failed,
     OutOfTime,
+    Stopped,
 }
 
 /// Reads `path` to its end, for at most `limit_ms` of real time. The read runs on its own thread, because opening a
-/// pipe blocks until a writer opens it. A thread still reading at the limit is left behind and ends with the process.
-fn wait_for(path: &Path, limit_ms: u64) -> Waited {
+/// pipe blocks until a writer opens it. A thread still reading at the limit or at a stop is left behind and ends with
+/// the process. With a stop check, the wait comes back every `poll` to look at it.
+fn wait_for(path: &Path, limit_ms: u64, stop: Option<(&StopCheck, Duration)>) -> Waited {
     let (sender, receiver) = mpsc::channel();
     let path = path.to_path_buf();
     let spawned = std::thread::Builder::new()
@@ -397,9 +430,21 @@ fn wait_for(path: &Path, limit_ms: u64) -> Waited {
     if spawned.is_err() {
         return Waited::Failed;
     }
-    match receiver.recv_timeout(Duration::from_millis(limit_ms)) {
-        Ok(true) => Waited::Read,
-        Ok(false) | Err(RecvTimeoutError::Disconnected) => Waited::Failed,
-        Err(RecvTimeoutError::Timeout) => Waited::OutOfTime,
+    let deadline = Instant::now() + Duration::from_millis(limit_ms);
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let slice = stop.map_or(left, |(_, poll)| poll.min(left));
+        match receiver.recv_timeout(slice) {
+            Ok(true) => return Waited::Read,
+            Ok(false) | Err(RecvTimeoutError::Disconnected) => return Waited::Failed,
+            Err(RecvTimeoutError::Timeout) => {
+                if stop.is_some_and(|(check, _)| check.look()) {
+                    return Waited::Stopped;
+                }
+                if Instant::now() >= deadline {
+                    return Waited::OutOfTime;
+                }
+            }
+        }
     }
 }

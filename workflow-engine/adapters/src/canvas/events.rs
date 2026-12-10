@@ -21,13 +21,13 @@ use std::time::{Duration, Instant};
 use workflow_core::events::{missing, to_line, Event, EventBody, Progress};
 use workflow_core::json::{self, Json};
 use workflow_core::ports::{Claim, LockRecord, RunLock};
-use workflow_core::run::{Run, RunStatus};
+use workflow_core::run::{Run, RunStatus, StageStatus};
 
-use super::api::{io_error, read_run, settle_locked, ApiError, Reply};
+use super::api::{io_error, read_run, served_outputs, settle_locked, ApiError, Reply};
 use super::server::values_in;
 use super::Shared;
 use crate::process::current_owner;
-use crate::run_events::EVENTS_FILE;
+use crate::run_events::{RunEvents, EVENTS_FILE};
 use crate::run_lock::FileRunLock;
 use crate::run_store::FileRunStore;
 
@@ -140,6 +140,8 @@ struct Look {
     finished: bool,
     /// The run is not `running`, so a poll has nothing to wait for.
     ended: bool,
+    /// What each passed stage reported, by stage name, for the `passed` events of this look.
+    outputs: BTreeMap<String, Vec<String>>,
 }
 
 impl Look {
@@ -147,7 +149,12 @@ impl Look {
         let mut body = Json::object();
         body.insert(
             "events",
-            Json::Array(self.events.iter().map(|e| event_json(run_id, e)).collect()),
+            Json::Array(
+                self.events
+                    .iter()
+                    .map(|e| event_json(run_id, e, &self.outputs))
+                    .collect(),
+            ),
         );
         body.insert("next", Json::Number(self.next));
         body.insert("finished", Json::Bool(self.finished));
@@ -155,24 +162,46 @@ impl Look {
     }
 }
 
-/// The served form of an event: the stored line with the run id.
-fn event_json(run_id: &str, event: &Event) -> Json {
+/// What each passed stage of `run` reported, by stage name.
+fn passed_outputs(run: &Run) -> BTreeMap<String, Vec<String>> {
+    run.stages
+        .iter()
+        .filter(|stage| stage.status == StageStatus::Passed)
+        .map(|stage| (stage.name.clone(), served_outputs(&run.run_id, stage)))
+        .collect()
+}
+
+/// The served form of an event: the stored line with the run id. A `passed` stage event also carries the paths the
+/// stage reported, which the log does not keep: the state does.
+fn event_json(run_id: &str, event: &Event, outputs: &BTreeMap<String, Vec<String>>) -> Json {
     let mut json = json::parse(&to_line(event)).unwrap_or_else(|_| Json::object());
     json.insert("run_id", Json::str(run_id));
+    if let EventBody::StageState {
+        stage,
+        status: StageStatus::Passed,
+    } = &event.body
+    {
+        let paths = outputs.get(stage).map_or_else(Vec::new, |paths| {
+            paths.iter().map(|p| Json::str(p)).collect()
+        });
+        json.insert("outputs", Json::Array(paths));
+    }
     json
 }
 
-/// One look at the run: the hub first, the file second, and only the events that the hub's snapshot covers.
-fn look(
-    shared: &Shared,
-    store: &FileRunStore,
-    run_id: &str,
-    run: &Run,
-    after: u64,
-) -> Result<Look, ApiError> {
+/// One look at the run: the hub first, the file second, and only the events that the hub's snapshot covers. The paths
+/// of the `passed` events come from the state, which is read once, after the file: the runner writes the state before
+/// the event, so that state holds the paths of every `passed` event the look serves. The same read tells whether the
+/// run has ended.
+fn look(hub: &RunEvents, store: &FileRunStore, run_id: &str, after: u64) -> Result<Look, ApiError> {
     // A reader that has everything the hub gave out gets no copy of the ring.
-    let snapshot = shared.events.snapshot_after(run_id, after);
+    let snapshot = hub.snapshot_after(run_id, after);
     let stored = store.read_events(run_id).map_err(io_error)?;
+    // A state that cannot be read is an error, as a log that cannot be read is: a stale state would serve a `passed`
+    // event with no paths.
+    let run = read_run(store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(|| ApiError::new("not_found").message("There is no run with this id."))?;
     let finished_at = stored
         .iter()
         .find(|e| matches!(e.body, EventBody::RunFinished { .. }))
@@ -191,6 +220,7 @@ fn look(
             next: after,
             finished: finished_at.is_some(),
             ended,
+            outputs: BTreeMap::new(),
         });
     }
     // A hub that has given out nothing for the run knows nothing of it, as after a restart: the file is all there is.
@@ -212,10 +242,11 @@ fn look(
     if let Some(pending) = pending {
         merged.retain(|e| e.seq < pending);
     }
+    let outputs = passed_outputs(&run);
     let mut events = Vec::new();
     let mut size = 0;
     for event in merged.into_iter().filter(|e| e.seq > after) {
-        size += event_json(run_id, &event).compact().len();
+        size += event_json(run_id, &event, &outputs).compact().len();
         if size > MAX_ANSWER_BYTES && !events.is_empty() {
             break;
         }
@@ -227,6 +258,7 @@ fn look(
         events,
         next,
         ended,
+        outputs,
     })
 }
 
@@ -344,11 +376,12 @@ pub fn get_run_events(
             next: after,
             finished: false,
             ended: false,
+            outputs: BTreeMap::new(),
         }
         .answer(run_id));
     }
     // A start or a sweep that holds `starts` is not waited for: the run is served as the state says it is.
-    let mut run = if run.status == RunStatus::Running {
+    let run = if run.status == RunStatus::Running {
         match quiet(shared) {
             Some(_quiet) => settle_locked(shared, &mut store, run)?.ok_or_else(missing_run)?,
             None => run,
@@ -358,7 +391,7 @@ pub fn get_run_events(
     };
     heal(shared, &store, &run)?;
     let mut seen = signature(shared, &store, run_id);
-    let mut current = look(shared, &store, run_id, &run, after)?;
+    let mut current = look(&shared.events, &store, run_id, after)?;
     let deadline = Instant::now() + Duration::from_secs(wait);
     let mut slot: Option<WaitSlot<'_>> = None;
     let mut next_owner_check = Instant::now() + shared.config.owner_check;
@@ -397,10 +430,7 @@ pub fn get_run_events(
             changed = true;
         }
         if changed {
-            run = read_run(&store, run_id)
-                .map_err(io_error)?
-                .ok_or_else(missing_run)?;
-            current = look(shared, &store, run_id, &run, after)?;
+            current = look(&shared.events, &store, run_id, after)?;
         }
     }
 }
@@ -411,6 +441,109 @@ mod tests {
 
     fn values(text: &[&str]) -> Vec<String> {
         text.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn one_stage_run(run_id: &str, status: StageStatus, reported: &[&str]) -> Run {
+        let finished = status == StageStatus::Passed;
+        Run {
+            run_id: run_id.to_string(),
+            workflow: "hello".to_string(),
+            harness: "fake".to_string(),
+            goal: String::new(),
+            status: if finished {
+                RunStatus::Passed
+            } else {
+                RunStatus::Running
+            },
+            started_at: 1_700_000_000_000,
+            finished_at: finished.then_some(1_700_000_001_000),
+            exit_code: finished.then_some(0),
+            stages: vec![workflow_core::run::StageState {
+                name: "write".to_string(),
+                status,
+                reported_outputs: values(reported),
+            }],
+            checks: BTreeMap::new(),
+            owner: workflow_core::ports::Owner {
+                pid: 4_000_000,
+                started: "2026-01-01T00:00:00Z".to_string(),
+            },
+            session_group: None,
+            scope: None,
+            workflow_hash: None,
+        }
+    }
+
+    #[test]
+    fn a_passed_event_gets_its_paths_from_a_state_read_after_the_log() {
+        use std::sync::Arc;
+        use workflow_core::ports::RunStore;
+
+        let dir = crate::test_scratch::Scratch::new("canvas-look-outputs");
+        let mut store = FileRunStore::open(&dir).unwrap();
+        let id = store.reserve("20261024-0412").unwrap();
+        // The run as a reader first saw it, before the stage passed.
+        let stale = one_stage_run(&id, StageStatus::Running, &[]);
+        store.write_state(&id, &stale.to_text()).unwrap();
+        // The runner then writes the state and the event of the pass.
+        let passed = one_stage_run(&id, StageStatus::Passed, &["../x", "a.md"]);
+        store.write_state(&id, &passed.to_text()).unwrap();
+        let hub = RunEvents::new(Arc::new(crate::clock::SystemClock));
+        let seen = look(&hub, &store, &id, 0).unwrap();
+        let event = seen
+            .events
+            .iter()
+            .find(|e| {
+                matches!(
+                    e.body,
+                    EventBody::StageState {
+                        status: StageStatus::Passed,
+                        ..
+                    }
+                )
+            })
+            .expect("the log holds the passed event");
+        let served = event_json(&id, event, &seen.outputs);
+        assert_eq!(
+            served.compact().matches("\"outputs\":[\"a.md\"]").count(),
+            1,
+            "{}",
+            served.compact()
+        );
+    }
+
+    #[test]
+    fn a_passed_event_carries_at_most_256_paths() {
+        use std::sync::Arc;
+        use workflow_core::ports::RunStore;
+
+        let dir = crate::test_scratch::Scratch::new("canvas-look-outputs-cap");
+        let mut store = FileRunStore::open(&dir).unwrap();
+        let id = store.reserve("20261024-0412").unwrap();
+        let reported: Vec<String> = (0..300).map(|n| format!("f{n}.md")).collect();
+        let refs: Vec<&str> = reported.iter().map(String::as_str).collect();
+        let passed = one_stage_run(&id, StageStatus::Passed, &refs);
+        store.write_state(&id, &passed.to_text()).unwrap();
+        let hub = RunEvents::new(Arc::new(crate::clock::SystemClock));
+        let seen = look(&hub, &store, &id, 0).unwrap();
+        let event = seen
+            .events
+            .iter()
+            .find(|e| {
+                matches!(
+                    e.body,
+                    EventBody::StageState {
+                        status: StageStatus::Passed,
+                        ..
+                    }
+                )
+            })
+            .expect("the log holds the passed event");
+        let served = event_json(&id, event, &seen.outputs);
+        let Some(Json::Array(paths)) = served.get("outputs") else {
+            panic!("no outputs in {}", served.compact());
+        };
+        assert_eq!(paths.len(), 256);
     }
 
     #[test]

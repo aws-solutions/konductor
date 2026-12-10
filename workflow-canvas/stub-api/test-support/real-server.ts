@@ -95,6 +95,10 @@ export const BUSY_RUN_ID = '20261024-0412-00001';
 
 const SUCCESS = 'KONDUCTOR_RESULT {"status": "success", "outputs": []}';
 
+/** The reply of a stage that reports the files it wrote, as a stage that passes does. */
+const succeededWith = (paths: readonly string[]): string =>
+  `KONDUCTOR_RESULT ${JSON.stringify({ status: 'success', outputs: paths })}`;
+
 /** The reply of the fake harness that ends a stage with this reason. */
 const BLOCKING_REPLY: Partial<Record<StageReason, object>> = {
   RESULT_MISSING: { reply: 'I forgot to report.' },
@@ -349,10 +353,11 @@ export async function startRealServer(
       blocked && index === Math.min(blocked.stage, stages.length - 1)
         ? BLOCKING_REPLY[blocked.reason]
         : undefined;
+    const written = (declared.get(stage) ?? []).filter(
+      (o) => !(left?.stage === stage && left.output === o.name),
+    );
     const writes = [
-      ...(declared.get(stage) ?? [])
-        .filter((o) => !(left?.stage === stage && left.output === o.name))
-        .map((o) => ({ path: o.path, content: `${o.name}\n` })),
+      ...written.map((o) => ({ path: o.path, content: `${o.name}\n` })),
       ...(forCheck && stage === blockedStage
         ? []
         : (checked.get(stage) ?? [])
@@ -362,7 +367,8 @@ export async function startRealServer(
       })),
     ];
     const held = options.hold && index === 0 ? { wait_for: pipe } : {};
-    const session = { ...(stop ?? { reply: SUCCESS }), ...held };
+    const success = { reply: succeededWith(written.map((o) => o.path)) };
+    const session = { ...(stop ?? success), ...held };
     return [stage, writes.length > 0 ? { ...session, writes } : session];
   });
   const script = join(dir, 'script.json');
