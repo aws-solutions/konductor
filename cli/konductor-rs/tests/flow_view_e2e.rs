@@ -1819,3 +1819,40 @@ fn a_workflow_in_the_home_folder_is_refused_a_run_and_the_fix_says_to_use_a_proj
         "{fix}"
     );
 }
+
+#[test]
+fn the_session_shows_a_project_under_home_with_a_tilde_and_lists_and_opens_a_user_workflow() {
+    let mut project = Project::new("yours");
+    let _ = std::fs::remove_dir_all(&project.root);
+    project.root = project.home.join("work/app");
+    std::fs::create_dir_all(project.root.join(".git")).unwrap();
+    std::fs::create_dir_all(project.root.join(".konductor/workflows")).unwrap();
+    std::fs::write(
+        project.root.join(".konductor/workflows/hello-plan.yml"),
+        hello_plan(),
+    )
+    .unwrap();
+    std::fs::create_dir_all(project.home.join(".konductor/workflows")).unwrap();
+    std::fs::write(
+        project.home.join(".konductor/workflows/mine.yml"),
+        hello_plan().replace("name: hello-plan", "name: mine"),
+    )
+    .unwrap();
+    let mut view = project.view();
+    let session = view.sign_in();
+    assert_eq!(session["project_root"], "~/work/app");
+    let (status, _, body) = view.call("GET", "/api/workflows", None);
+    assert_eq!(status, 200, "{body}");
+    let listed: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        listed["workflows"],
+        serde_json::json!([
+            {"name": "hello-plan", "scope": "project", "path": "~/work/app/.konductor/workflows/hello-plan.yml"},
+            {"name": "mine", "scope": "user", "path": "~/.konductor/workflows/mine.yml"},
+        ])
+    );
+    let (status, _, body) = view.call("POST", "/api/workflow/open", Some("{\"name\":\"mine\"}"));
+    assert_eq!(status, 200, "{body}");
+    let (_, _, body) = view.call("GET", "/api/workflow", None);
+    assert!(body.contains("\"name\":\"mine\""), "{body}");
+}

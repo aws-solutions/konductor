@@ -107,6 +107,31 @@ impl FileSource {
         }
     }
 
+    /// The names of the `<name>.yml` entries of the folder, in no order. A name here is only a candidate: whether the
+    /// engine may read its file is what [`FileSource::try_workflow_bytes`] says. A folder that cannot be listed has none.
+    pub fn workflow_names(&self) -> Vec<String> {
+        if self.empty {
+            return Vec::new();
+        }
+        let mut folder = self.base.clone();
+        folder.extend(&self.folder);
+        let Ok(entries) = fs::read_dir(&folder) else {
+            return Vec::new();
+        };
+        entries
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter_map(|file| file.strip_suffix(".yml").map(str::to_string))
+            .filter(|name| is_name(name))
+            .collect()
+    }
+
+    /// Where the file of workflow `name` would be, for showing to a person. Nothing is read.
+    pub fn workflow_path(&self, name: &str) -> PathBuf {
+        let mut path = self.base.clone();
+        path.extend(&self.folder);
+        path.join(format!("{name}.yml"))
+    }
+
     /// The bytes of workflow `name`. `Ok(None)` if nothing of that name is there, and `Err` if something is there
     /// that the file rules do not allow the engine to read.
     pub fn try_workflow_bytes(&self, name: &str) -> Result<Option<Vec<u8>>, Skip> {

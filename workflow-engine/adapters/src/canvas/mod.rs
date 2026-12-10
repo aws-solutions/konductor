@@ -19,6 +19,7 @@ mod events;
 mod guards;
 mod http;
 mod library;
+mod local;
 mod new_file;
 mod pages;
 mod server;
@@ -113,6 +114,9 @@ pub struct CanvasConfig {
     pub library: &'static Library,
     /// The folder with `.konductor/`, where the run state is kept.
     pub project_root: PathBuf,
+    /// The user's home folder, whose `.konductor/workflows` is the user folder of workflows, if there is a home. The
+    /// session shows paths under it with `~`.
+    pub home: Option<PathBuf>,
     /// The harness that runs use. The session reports it.
     pub harness: String,
     /// The version of Konductor that serves the API, as `X.Y.Z` with an optional `-` suffix. The session reports it.
@@ -417,6 +421,7 @@ mod tests {
             new_files: Ok(FileSource::under(&dir.join("project"))),
             library: Box::leak(Box::new(Library::none())),
             project_root: dir.join("project"),
+            home: None,
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),
             page_dir: dir.join("page"),

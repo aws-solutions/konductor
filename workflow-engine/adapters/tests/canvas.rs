@@ -391,6 +391,7 @@ fn build_fixture_with(
         owner_check,
     );
     config.library = library;
+    config.home = Some(home.path().to_path_buf());
     let server = CanvasServer::start(config).expect("the server starts");
     let port = server.port();
     Fixture {
@@ -447,6 +448,7 @@ fn config_of(
         },
         library: leaked(Library::none()),
         project_root: project.to_path_buf(),
+        home: None,
         harness: "fake".to_string(),
         konductor_version: "1.2.3-test".to_string(),
         page_dir: page.to_path_buf(),
@@ -1517,6 +1519,7 @@ fn the_session_reply_holds_only_the_fields_the_contract_names() {
             "harness",
             "konductor_version",
             "limits",
+            "project_root",
             "root",
             "token"
         ]
@@ -1588,7 +1591,7 @@ fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
 }
 
 /// What the server answers on each operation of the contract that it serves, with the method and path.
-const SERVED: [(&str, &str, &str); 13] = [
+const SERVED: [(&str, &str, &str); 15] = [
     ("createSession", "POST", "/api/session"),
     ("getWorkflow", "GET", "/api/workflow"),
     ("saveWorkflow", "PUT", "/api/workflow"),
@@ -1610,6 +1613,8 @@ const SERVED: [(&str, &str, &str); 13] = [
         "POST",
         "/api/library/library%2Fabsent/copy",
     ),
+    ("listWorkflows", "GET", "/api/workflows"),
+    ("openWorkflow", "POST", "/api/workflow/open"),
 ];
 
 #[test]
@@ -4665,7 +4670,7 @@ fn sign_in(f: &mut Fixture) {
 /// Stops the server and starts another on the same project, as a restart of `flow view` does. The old token is gone.
 fn restart(f: &mut Fixture) {
     f.server.take().unwrap().stop(Duration::from_secs(5));
-    let config = config_of(
+    let mut config = config_of(
         f.project.path(),
         f.project.path(),
         Placement::Project,
@@ -4674,6 +4679,7 @@ fn restart(f: &mut Fixture) {
         f.clock.clone(),
         OWNER_CHECK,
     );
+    config.home = Some(f.home.path().to_path_buf());
     let server = CanvasServer::start(config).expect("the server starts again");
     f.port = server.port();
     f.server = Some(server);
@@ -6262,6 +6268,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         new_files: Ok(FileSource::under(first.project.path())),
         library: leaked(Library::none()),
         project_root: first.project.path().to_path_buf(),
+        home: Some(first.home.path().to_path_buf()),
         harness: "fake".to_string(),
         konductor_version: "1.2.3-test".to_string(),
         page_dir: first._page.path().to_path_buf(),
@@ -6332,14 +6339,14 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
 fn the_create_path_answers_405_with_allow_and_no_other_method() {
     let _serial = one_at_a_time();
     let f = signed_in();
-    for method in ["GET", "PUT", "DELETE"] {
+    for method in ["PUT", "DELETE"] {
         let reply = call(&f, method, CREATE, None);
         assert_eq!(
             (reply.status, reply.code().as_str()),
             (405, "method_not_allowed"),
             "{method}"
         );
-        assert_eq!(reply.header("allow"), Some("POST"), "{method}");
+        assert_eq!(reply.header("allow"), Some("GET, POST"), "{method}");
     }
     // The path of the root is another path, and `/api/workflows/x` is no path.
     assert_eq!(call(&f, "GET", "/api/workflows/x", None).status, 404);
@@ -6992,4 +6999,202 @@ fn signed_in_with_live(live: Live) -> Fixture {
         .and_then(Json::as_str)
         .map(str::to_string);
     f
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The project root, listWorkflows and openWorkflow
+
+const OPEN: &str = "/api/workflow/open";
+
+fn open_body(name: &str) -> String {
+    let mut body = Json::object();
+    body.insert("name", Json::str(name));
+    body.compact()
+}
+
+fn user_workflows(f: &Fixture) -> PathBuf {
+    f.home.path().join(".konductor/workflows")
+}
+
+/// The `(name, scope, path)` of each entry that `listWorkflows` answers, in its order.
+fn listed_workflows(f: &Fixture) -> Vec<(String, String, String)> {
+    let reply = call(f, "GET", "/api/workflows", None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let field =
+        |entry: &Json, key: &str| entry.get(key).and_then(Json::as_str).unwrap().to_string();
+    reply
+        .json()
+        .get("workflows")
+        .and_then(Json::as_array)
+        .expect("workflows")
+        .iter()
+        .map(|entry| {
+            (
+                field(entry, "name"),
+                field(entry, "scope"),
+                field(entry, "path"),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_session_names_the_project_root_and_a_session_with_no_project_names_none() {
+    let _serial = one_at_a_time();
+    let mut f = fixture(None);
+    let session = session_of(&mut f);
+    assert_eq!(
+        session.get("project_root").and_then(Json::as_str),
+        Some(f.project.path().display().to_string().as_str())
+    );
+    let mut none = build_fixture_placed(
+        None,
+        None,
+        None,
+        Placement::NoProject,
+        leaked(Library::none()),
+    );
+    assert_eq!(session_of(&mut none).get("project_root"), None);
+}
+
+#[test]
+fn listworkflows_lists_each_project_and_user_workflow_once_and_the_project_file_wins() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    fs::create_dir_all(user_workflows(&f)).unwrap();
+    fs::write(user_workflows(&f).join("alpha.yml"), text_named("alpha")).unwrap();
+    fs::write(user_workflows(&f).join("hello.yml"), text_named("hello")).unwrap();
+    fs::write(project_workflows(&f).join("notes.md"), "not a workflow").unwrap();
+    let project_file = project_workflows(&f).join("hello.yml");
+    assert_eq!(
+        listed_workflows(&f),
+        [
+            (
+                "alpha".to_string(),
+                "user".to_string(),
+                "~/.konductor/workflows/alpha.yml".to_string()
+            ),
+            (
+                "hello".to_string(),
+                "project".to_string(),
+                project_file.display().to_string()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn listworkflows_leaves_out_the_built_in_workflows() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::Project, small_library());
+    let names: Vec<String> = listed_workflows(&f)
+        .into_iter()
+        .map(|(name, _, _)| name)
+        .collect();
+    assert_eq!(names, ["hello"]);
+}
+
+#[test]
+fn openworkflow_moves_the_root_to_a_user_file_writes_nothing_and_a_save_goes_to_that_file() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    fs::create_dir_all(user_workflows(&f)).unwrap();
+    fs::write(user_workflows(&f).join("alpha.yml"), text_named("alpha")).unwrap();
+    let project_before = listing(&project_workflows(&f));
+    let opened = call(&f, "POST", OPEN, Some(&open_body("alpha")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    assert_eq!(message_of(&opened, "name"), "alpha");
+    assert_eq!(message_of(&opened, "text"), text_named("alpha"));
+    assert_eq!(
+        message_of(&opened, "hash"),
+        sha256_hex(text_named("alpha").as_bytes())
+    );
+    assert_eq!(root_of(&f), "alpha");
+    assert_eq!(listing(&project_workflows(&f)), project_before);
+    assert_eq!(listing(&user_workflows(&f)), ["alpha.yml"]);
+    let edited = text_named("alpha").replace("Say hello", "Say hi");
+    let mut save = Json::object();
+    save.insert("text", Json::str(&edited));
+    save.insert(
+        "base_hash",
+        Json::str(&sha256_hex(text_named("alpha").as_bytes())),
+    );
+    let saved = call(&f, "PUT", "/api/workflow", Some(&save.compact()));
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    assert_eq!(
+        fs::read_to_string(user_workflows(&f).join("alpha.yml")).unwrap(),
+        edited
+    );
+    assert!(!project_workflows(&f).join("alpha.yml").exists());
+}
+
+#[test]
+fn openworkflow_opens_the_project_file_when_both_folders_have_the_name() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    fs::create_dir_all(user_workflows(&f)).unwrap();
+    fs::write(project_workflows(&f).join("both.yml"), text_named("both")).unwrap();
+    let user_text = text_named("both").replace("Say hello", "Say it from home");
+    fs::write(user_workflows(&f).join("both.yml"), &user_text).unwrap();
+    let opened = call(&f, "POST", OPEN, Some(&open_body("both")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    assert_eq!(message_of(&opened, "text"), text_named("both"));
+}
+
+#[test]
+fn openworkflow_refuses_a_bad_body_a_path_an_unknown_name_and_a_built_in_name() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::Project, small_library());
+    let cases = [
+        ("{}".to_string(), (400, "bad_request")),
+        (
+            "{\"name\":\"hello\",\"text\":\"x\"}".to_string(),
+            (400, "bad_request"),
+        ),
+        ("{\"name\":7}".to_string(), (400, "bad_request")),
+        (open_body("library/zebra"), (400, "bad_name")),
+        (open_body("../hello"), (400, "bad_name")),
+        (open_body("sub/hello"), (400, "bad_name")),
+        (open_body("absent"), (404, "not_found")),
+        (open_body("zebra"), (404, "not_found")),
+    ];
+    for (body, want) in cases {
+        let reply = call(&f, "POST", OPEN, Some(&body));
+        assert_eq!((reply.status, reply.code().as_str()), want, "{body}");
+        assert_eq!(root_of(&f), "hello", "{body}");
+    }
+}
+
+#[test]
+fn openworkflow_while_another_process_holds_the_workspace_is_refused_and_keeps_the_root() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    fs::write(project_workflows(&f).join("other.yml"), text_named("other")).unwrap();
+    let owner = OtherOwner::start(f.project.path(), "20261024-0412-a7b3c");
+    let refused = call(&f, "POST", OPEN, Some(&open_body("other")));
+    assert_eq!(
+        (refused.status, refused.code().as_str()),
+        (409, "already_running")
+    );
+    assert_eq!(message_of(&refused, "run_id"), "20261024-0412-a7b3c");
+    assert_eq!(root_of(&f), "hello");
+    drop(owner);
+    let opened = call(&f, "POST", OPEN, Some(&open_body("other")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    assert_eq!(root_of(&f), "other");
+}
+
+#[test]
+fn the_open_path_answers_405_with_allow_post() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    for method in ["GET", "PUT", "DELETE"] {
+        let reply = call(&f, method, OPEN, None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (405, "method_not_allowed"),
+            "{method}"
+        );
+        assert_eq!(reply.header("allow"), Some("POST"), "{method}");
+    }
 }

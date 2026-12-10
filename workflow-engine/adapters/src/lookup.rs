@@ -106,6 +106,25 @@ impl Lookup {
         self.find_in(name, None)
     }
 
+    /// Each workflow of the project and user folders that a bare name opens, in the order of their names. A name in both
+    /// folders is listed once, with the file that [`Lookup::find`] picks, and a name whose files the engine may not read
+    /// is left out. Built-in workflows are not listed.
+    pub fn list_folders(&self) -> Vec<(String, Found)> {
+        let mut names = self.project.workflow_names();
+        if let Some(user) = &self.user {
+            names.extend(user.workflow_names());
+        }
+        names.sort_unstable();
+        names.dedup();
+        names
+            .into_iter()
+            .filter_map(|name| {
+                let found = self.find_in(&name, None).found?;
+                (found.scope != Scope::Shipped).then_some((name, found))
+            })
+            .collect()
+    }
+
     /// Like [`Lookup::find`], but only in the folder of `scope` when one is given. A run records where its workflow was
     /// found, and `flow verify` asks for that one, so a file of the same name in a nearer folder does not stand in for it.
     pub fn find_in(&self, name: &str, only: Option<Scope>) -> Located {

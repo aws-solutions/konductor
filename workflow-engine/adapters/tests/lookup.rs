@@ -267,6 +267,79 @@ fn a_project_file_that_is_passed_over_is_listed_with_its_reason() {
     );
 }
 
+/// The names and scopes of [`Lookup::list_folders`], in its order.
+fn listed(lookup: &Lookup) -> Vec<(String, Scope)> {
+    lookup
+        .list_folders()
+        .into_iter()
+        .map(|(name, found)| (name, found.scope))
+        .collect()
+}
+
+#[test]
+fn the_folder_list_names_each_workflow_once_in_name_order_and_the_project_file_wins() {
+    let project = TempDir::new("project");
+    let home = TempDir::new("home");
+    project.write(&format!("{WORKFLOWS}/zeta.yml"), b"project zeta");
+    project.write(&format!("{WORKFLOWS}/plan.yml"), b"project plan");
+    home.write(&format!("{WORKFLOWS}/plan.yml"), b"user plan");
+    home.write(&format!("{WORKFLOWS}/alpha.yml"), b"user alpha");
+    let lookup = Lookup::new(project.path(), Some(home.path()));
+    assert_eq!(
+        listed(&lookup),
+        [
+            ("alpha".to_string(), Scope::User),
+            ("plan".to_string(), Scope::Project),
+            ("zeta".to_string(), Scope::Project),
+        ]
+    );
+    let plan = lookup.list_folders().remove(1).1;
+    assert_eq!(plan.text, "project plan");
+    assert_eq!(
+        plan.source.workflow_path("plan"),
+        project.path().join(WORKFLOWS).join("plan.yml")
+    );
+}
+
+#[test]
+fn the_folder_list_leaves_out_built_in_workflows_and_files_that_are_not_workflows() {
+    let project = TempDir::new("project");
+    let home = TempDir::new("home");
+    let table = table();
+    project.write(&format!("{WORKFLOWS}/plan.md"), b"a prompt");
+    project.write(&format!("{WORKFLOWS}/Bad Name.yml"), b"x");
+    project.mkdir(&format!("{WORKFLOWS}/folder.yml"));
+    // A folder file the engine may not read gives way to the built-in `plan`, which is still not listed.
+    project.write(&format!("{WORKFLOWS}/plan.yml"), &vec![b'a'; 262_145]);
+    let lookup = Lookup::new(project.path(), Some(home.path())).with_shipped(&table);
+    assert_eq!(
+        lookup.find("plan").found.expect("shipped").scope,
+        Scope::Shipped
+    );
+    assert_eq!(listed(&lookup), []);
+}
+
+#[test]
+fn the_folder_list_uses_the_user_file_when_the_project_file_cannot_be_read() {
+    let project = TempDir::new("project");
+    let home = TempDir::new("home");
+    project.write(&format!("{WORKFLOWS}/plan.yml"), &vec![b'a'; 262_145]);
+    home.write(&format!("{WORKFLOWS}/plan.yml"), b"user");
+    project.write(&format!("{WORKFLOWS}/big.yml"), &vec![b'a'; 262_145]);
+    let lookup = Lookup::new(project.path(), Some(home.path()));
+    assert_eq!(listed(&lookup), [("plan".to_string(), Scope::User)]);
+}
+
+#[test]
+fn the_folder_list_has_no_user_folder_without_a_home() {
+    let project = TempDir::new("project");
+    project.write(&format!("{WORKFLOWS}/plan.yml"), b"project");
+    assert_eq!(
+        listed(&Lookup::new(project.path(), None)),
+        [("plan".to_string(), Scope::Project)]
+    );
+}
+
 #[cfg(unix)]
 mod unix {
     use super::*;

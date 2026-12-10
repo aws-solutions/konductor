@@ -15,7 +15,7 @@ use super::guards::{bearer, json_content_type, local_host, origin_allowed};
 use super::http::{
     drain_rest, read_body, read_head, respond, Head, ReadError, Response, MAX_BODY_BYTES,
 };
-use super::{library, new_file, Shared};
+use super::{library, local, new_file, Shared};
 
 /// The most connections open at once. When all are taken, a new one closes another to take its place, in this order:
 /// the oldest connection that has not yet passed the token check and is older than [`YOUNG_GRACE`]; the oldest that is
@@ -198,13 +198,16 @@ pub(super) const OPERATIONS: &[&str] = &[
     "listLibrary",
     "getLibraryWorkflow",
     "copyLibraryWorkflow",
+    "listWorkflows",
+    "openWorkflow",
 ];
 
 /// What the router decided a path is.
 enum Route {
     Session,
     Workflow,
-    Create,
+    Open,
+    Workflows,
     Validate,
     Agents,
     Run,
@@ -227,7 +230,8 @@ fn route_of(path: &str) -> Option<Route> {
     match path {
         "/api/session" => Some(Route::Session),
         "/api/workflow" => Some(Route::Workflow),
-        "/api/workflows" => Some(Route::Create),
+        "/api/workflow/open" => Some(Route::Open),
+        "/api/workflows" => Some(Route::Workflows),
         "/api/validate" => Some(Route::Validate),
         "/api/agents" => Some(Route::Agents),
         "/api/run" => Some(Route::Run),
@@ -261,7 +265,8 @@ fn route_of(path: &str) -> Option<Route> {
 fn allowed_methods(route: &Route) -> &'static [&'static str] {
     match route {
         Route::Workflow => &["GET", "PUT"],
-        Route::Session | Route::Create | Route::Validate | Route::Run | Route::LibraryCopy(_) => {
+        Route::Workflows => &["GET", "POST"],
+        Route::Session | Route::Open | Route::Validate | Route::Run | Route::LibraryCopy(_) => {
             &["POST"]
         }
         Route::Agents
@@ -362,6 +367,7 @@ fn answer(
         let mut error = ApiError::new("method_not_allowed");
         error.allow = Some(match methods {
             ["GET", "PUT"] => "GET, PUT",
+            ["GET", "POST"] => "GET, POST",
             ["POST"] => "POST",
             _ => "GET",
         });
@@ -433,7 +439,9 @@ fn answer(
         Route::Session => api::create_session(shared, &body),
         Route::Workflow if head.method == "GET" => api::get_workflow(shared, &names_in(query)),
         Route::Workflow => api::save_workflow(shared, &body),
-        Route::Create => new_file::create_workflow(shared, &body),
+        Route::Workflows if head.method == "GET" => local::list_workflows(shared),
+        Route::Workflows => new_file::create_workflow(shared, &body),
+        Route::Open => local::open_workflow(shared, &body),
         Route::Validate => api::check_workflow(shared, &body),
         Route::Agents => api::list_agents(),
         Route::Run => api::start_run(shared, &body),
@@ -721,6 +729,7 @@ mod tests {
                 .unwrap(),
             )),
             project_root: dir.join("project"),
+            home: None,
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),
             page_dir: dir.join("page"),

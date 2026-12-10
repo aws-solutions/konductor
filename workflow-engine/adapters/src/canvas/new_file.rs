@@ -94,18 +94,7 @@ pub(super) fn adopt_with(
         Err(Skip::Unreadable) => return Err(io_error("the workflow folder could not be read")),
     }
     after_look();
-    match FileRunLock::peek(&shared.config.project_root).map_err(io_error)? {
-        Peek::Held(record) => {
-            let busy = ApiError::new("already_running");
-            return Err(match record {
-                // A verify has no run, so its record has no id to name. It is refused in the words that a start is.
-                Some(record) if record.is_verify() => busy.message(VERIFYING_MESSAGE.to_string()),
-                Some(record) => busy.with("run_id", Json::Str(record.run_id)),
-                None => busy,
-            });
-        }
-        Peek::Free => {}
-    }
+    refuse_while_running(shared)?;
     new_files
         .write_workflow(name, text.as_bytes(), true)
         .map_err(write_error)?;
@@ -126,6 +115,23 @@ pub(super) fn adopt_with(
         status: 200,
         body: document(name, text.as_bytes(), text, checked),
     })
+}
+
+/// The `already_running` refusal while a run, or a `flow verify`, holds the workspace lock. The caller holds `starts`,
+/// so no run starts between this look and its move of the root.
+pub(super) fn refuse_while_running(shared: &Shared) -> Result<(), ApiError> {
+    match FileRunLock::peek(&shared.config.project_root).map_err(io_error)? {
+        Peek::Held(record) => {
+            let busy = ApiError::new("already_running");
+            Err(match record {
+                // A verify has no run, so its record has no id to name. It is refused in the words that a start is.
+                Some(record) if record.is_verify() => busy.message(VERIFYING_MESSAGE.to_string()),
+                Some(record) => busy.with("run_id", Json::Str(record.run_id)),
+                None => busy,
+            })
+        }
+        Peek::Free => Ok(()),
+    }
 }
 
 /// The name is taken. The answer carries no `current_hash`, because the caller asked for a new name and not for the
@@ -203,6 +209,7 @@ mod tests {
                 new_files: Ok(FileSource::under(&project)),
                 library: Box::leak(Box::new(crate::shipped::Library::none())),
                 project_root: project.clone(),
+                home: Some(home.clone()),
                 harness: "fake".to_string(),
                 konductor_version: "0.0.0-test".to_string(),
                 page_dir: dir.join("page"),

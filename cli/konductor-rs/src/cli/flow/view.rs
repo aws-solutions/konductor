@@ -352,6 +352,7 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
         // Where the run state is read. With no project root no run starts, so the working folder only has to be a
         // place where there is nothing to read.
         project_root: run_root.unwrap_or_else(|_| cwd.to_path_buf()),
+        home: home.map(Path::to_path_buf),
         harness: choice.name().to_string(),
         konductor_version: env!("CARGO_PKG_VERSION").to_string(),
         page_dir,
