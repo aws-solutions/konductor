@@ -288,6 +288,20 @@ test('the default mode daemonizes, returns at once, finishes the chain and remov
   } finally { s.done(); }
 });
 
+// D-430: a daemon that ends before the launcher's first poll step has removed its pid file; that is "started then ended"
+// (exit 0), not "did not start". AC_POLL_MS makes the poll step longer than the fake chain. A child that exits non-zero
+// without starting is still "did not start" (code path untested: the parent's own checks refuse first in the sandbox).
+test('a daemon that ends within one poll step is reported as launched', { ...opts, timeout: 90000 }, async () => {
+  const s = sandbox();
+  try {
+    const { env } = chain(s);
+    const r = s.spawn(SCRIPT, [], { ...env, AC_POLL_MS: '15000' });
+    assert.equal(r.status, 0, out(r));
+    assert.match(r.stdout, /LAUNCHED: pid \d+/);
+    assert.equal(state(s).FINAL, 'DONE', read(path.join(s.state, 'after-capability.log')));
+  } finally { s.done(); }
+});
+
 test('--stop on a missing daemon says so, and --status with no state says nothing has run', opts, () => {
   const s = sandbox();
   try {

@@ -175,8 +175,14 @@ async function launchDaemon(ctx) {
   child.unref();
   fs.closeSync(fd);
   let dp = null;
-  // The child claims the pid file after its own preflight, so wait for it (cap 60 s is a failure bound only).
-  for (let i = 0; i < 120 && !(dp = daemonPid(c)); i++) await sleepMs(500);
+  let ended = null;
+  child.on('exit', (code) => { ended = { code }; });
+  // The child claims the pid file after its own preflight, so wait for it (cap 60 s is a failure bound only). A child that
+  // ends before a poll has removed its pid file again: exit 0 is "started then ended" (D-430), anything else is a failed start.
+  // AC_POLL_MS is the poll step (default 500 ms); the test sets it longer than the fake chain.
+  const step = Number(process.env.AC_POLL_MS) || 500;
+  for (let i = 0; i < 120 && !ended && !(dp = daemonPid(c)); i++) await sleepMs(step);
+  if (!dp && ended && ended.code === 0) dp = `${child.pid} (it has already finished)`;
   if (!dp) { process.stdout.write(`the daemon did not start or was refused; see ${c.log}\n`); return 1; }
   process.stdout.write(`LAUNCHED: pid ${dp}\nlog:     tail -f ${c.log}\nstatus:  bash ${c.self} --status\nstop:    bash ${c.self} --stop     (resume: rerun this script)\n`);
   return 0;
