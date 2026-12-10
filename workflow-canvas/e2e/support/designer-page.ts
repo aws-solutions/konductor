@@ -97,9 +97,9 @@ export class DesignerPage {
   }
 
   /**
-   * Scrolls the drawing to the top of the window. The drawing is as tall as
-   * the window, so at page top its lower cards sit below the fold, where a
-   * pointer drag cannot reach them.
+   * Scrolls the drawing to the top of the window, where it fits whole. At page
+   * top its lower cards sit at or below the fold, and a message above the
+   * drawing pushes them further down, out of reach of a pointer drag.
    */
   async scrollToDrawing(): Promise<void> {
     await this.graph.evaluate((el) => el.scrollIntoView({ block: 'start' }));
