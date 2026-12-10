@@ -1085,6 +1085,7 @@ konductor flow check <name> [--json]
 konductor flow show <name> [--json]
 konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--param name=value]... [--trust <hash>] [--end-leftovers] [--json]
 konductor flow verify <run-id> [--trust <hash>] [--json]
+konductor flow stop <run-id> [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
 konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers]
@@ -1121,13 +1122,25 @@ holds. A check that failed after it had been `verified` is printed with a note t
 else in the run changes, apart from the runs that were settled, and an interrupted verify writes nothing. If the result
 cannot be written, it is printed first and then reported, with exit `1`.
 
+`flow stop <run-id>` asks a run that is going on to stop. It makes the empty file `stop` in the run folder and signals
+nothing: the program that owns the run (`flow run` or `flow view`) looks for the file, ends the session that is open,
+blocks that stage with the reason `STOPPED` and halts the run with exit code `1`, which can take about 12 seconds. It
+prints `Saved a stop request for run <id>.`, or with `--json` an object with `run_id` and `stop: "requested"`, and
+exits `0`. A second request changes nothing and exits `0` too. It exits `1` and writes nothing for a run that is not
+running (its status is `passed` or `halted`), for a run that says `running` while no process holds the workspace lock
+(its owner is gone: the next `flow run` or `flow view` ends it, and `flow stop` does not), and for a run whose lock is
+held by another run or by a `flow verify`. It exits `1` too when the file cannot be made, and the message names the
+path from the project root. A run id that is not one, or that is not a run of this project, exits `64`. It finds its
+project root as `flow run` does, so a root that is `$HOME` exits `77`. An older konductor reads a state with the reason
+`STOPPED` as unreadable: the run leaves its list of runs and the canvas answers 404 for it.
+
 A bare `<name>` is looked up in `.konductor/workflows/` of the current directory, then in `~/.konductor/workflows/`.
-`flow run` and `flow trust` first find their project root. It walks up from the current directory to the git top
-folder (the folder that holds `.git`) and takes the nearest folder that has `.konductor/`. If the git top folder is
-`$HOME`, or there is no git folder and the current directory is `$HOME`, it exits `77` without looking for
-`.konductor/` or reading anything in the home folder. `HOME` must be set to an absolute path, or it exits `74`. A git
-folder with no `.konductor/` up to its top is a usage error (`64`, "no .konductor/ found, run konductor init"). With no
-git folder, the current directory is the root. `HOME` is compared by path, after resolving links.
+`flow run`, `flow trust`, `flow verify` and `flow stop` first find their project root. It walks up from the current
+directory to the git top folder (the folder that holds `.git`) and takes the nearest folder that has `.konductor/`. If
+the git top folder is `$HOME`, or there is no git folder and the current directory is `$HOME`, it exits `77` without
+looking for `.konductor/` or reading anything in the home folder. `HOME` must be set to an absolute path, or it exits
+`74`. A git folder with no `.konductor/` up to its top is a usage error (`64`, "no .konductor/ found, run konductor
+init"). With no git folder, the current directory is the root. `HOME` is compared by path, after resolving links.
 The name follows the pattern `^[a-z0-9][a-z0-9-]{0,63}$`. A bare name that no file has falls back to the workflows that
 are built into the program, and `library/<name>` names one of them and skips both folders. Today that is
 `library/k-adversarial-pull-request-review`, `library/k-code-review-workflow`, `library/k-codebase-analysis`,
@@ -1611,10 +1624,10 @@ file or only a file that was passed over, `flow view` of a built-in workflow, a 
 when none or both runner harnesses are installed, or a stage agent that the harness cannot see),
 `65` when the workflow has errors, `74` when the trust record cannot be kept or changed (no usable home folder, a file
 error, or a record that is damaged or from a newer Konductor; a record that cannot be read only trusts nothing), or when
-`flow run` or `flow trust` needs `HOME` and it is unset or not an absolute path, or when `flow view` has no page folder
-or cannot bind its port, `75` when the workspace lock refuses
-the run, and `77` when the workflow is not trusted and you did not confirm it, there was no terminal, or `--trust` did
-not match, or when the project root would be the home folder.
+`flow run`, `flow trust`, `flow verify` or `flow stop` needs `HOME` and it is unset or not an absolute path, or when
+`flow view` has no page folder or cannot bind its port, `75` when the workspace lock refuses the run, and `77` when the
+workflow is not trusted and you did not confirm it, there was no terminal, or `--trust` did not match, or when the
+project root would be the home folder.
 
 
 ### The `fake` harness (test-only)
@@ -1841,7 +1854,7 @@ like any other usage error.
   | Code | Meaning |
   |------|---------|
   | 0 | All passed |
-  | 1 | Halted (timeout / runtime error / parse error) - reused by `doctor` for "at least one check failed/stale", by `verify-run` for a blocked phase, and by `flow run` for a run that halted |
+  | 1 | Halted (timeout / runtime error / parse error) - reused by `doctor` for "at least one check failed/stale", by `verify-run` for a blocked phase, by `flow run` for a run that halted, and by `flow stop` for a run that is not running or a request that cannot be saved |
   | 2 | Unresolved finding at or above the effective severity threshold, from the gate evaluator; the CI-failing signal (**never** used for usage errors). Phase-gated SOPs never judge laxer than HIGH. Emitted by `verify-run` |
   | 3 | Fix-cycle budget exceeded: a recorded count is above `run.data.max_fix_cycles` (default 2 when the session records none; the evaluator notes that default). Emitted by `verify-run` |
   | 4 | User aborted a paused verdict |
@@ -1849,9 +1862,9 @@ like any other usage error.
   | 6 | Success with warnings: `uninstall` when an otherwise-successful run could not remove a tracked `--link-bin` symlink; `verify-run` when a run completed with a skipped gate |
   | 64 | CLI usage error (`EX_USAGE`) - never the reserved code `2`. For `verify-run`, argument problems only, including a `--root` that is not a directory or a `--max-fix-cycles` that is not a non-negative integer |
   | 65 | Content or integrity failure, distinct from a `64` usage error: an unsupported manifest/index `schema_version`, a failed checksum, or, for a SOP session file, a corrupt or invalid session, a broken record (including a non-integer `max_fix_cycles` or counter, a recorded `max_fix_cycles` above a pinned cap (`CAP_RAISED`), or a wrong-typed gate fact), phase order (a started or completed phase after an earlier phase that is still `PENDING` or `IN_PROGRESS`, unless that earlier per-feature phase is held open by a feature, which exits `1`), an unfinished phase or an unexplained skip, missing gate facts or evidence, or, reported last and only when nothing else fired, an in-progress session without `--allow-running`. Also the workflow has errors (`flow check`, `flow show`, `flow run`) |
-  | 74 | The trust record cannot be kept or changed (`flow run`, `flow trust`, `EX_IOERR`): no usable home folder, a file error, or a record that is damaged or from a newer Konductor. Also `flow run` or `flow trust` when `HOME` is unset or not an absolute path; under `--json` the `code` is then `home_unusable`. Nothing ran |
+  | 74 | The trust record cannot be kept or changed (`flow run`, `flow trust`, `EX_IOERR`): no usable home folder, a file error, or a record that is damaged or from a newer Konductor. Also `flow run`, `flow trust`, `flow verify` or `flow stop` when `HOME` is unset or not an absolute path; under `--json` the `code` is then `home_unusable`. Nothing ran |
   | 75 | The workspace lock refuses the run (`flow run`, `EX_TEMPFAIL`): another run is active, the lock cannot be read, or other starts were taking it. Try again later |
-  | 77 | Trust refusal (`flow run`, `flow trust`): the workflow is not trusted and you said no, no terminal was available, `--trust` did not match, or the repository's tool configuration cannot be read in full. Also a project root that is the home folder: the git top folder is `$HOME`, or there is no git folder and the working folder is `$HOME`; under `--json` the `code` is then `project_root_is_home` |
+  | 77 | Trust refusal (`flow run`, `flow trust`): the workflow is not trusted and you said no, no terminal was available, `--trust` did not match, or the repository's tool configuration cannot be read in full. Also a project root that is the home folder (`flow run`, `flow trust`, `flow verify`, `flow stop`): the git top folder is `$HOME`, or there is no git folder and the working folder is `$HOME`; under `--json` the `code` is then `project_root_is_home` |
 
   When several causes apply, the gate evaluator lists all of them but exits with the
   code of the first check that fires. The checks run in this order: session and
