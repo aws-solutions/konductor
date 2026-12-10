@@ -96,6 +96,15 @@ export class DesignerPage {
     await expect(this.saveStatus).toHaveText(status);
   }
 
+  /**
+   * Scrolls the drawing to the top of the window. The drawing is as tall as
+   * the window, so at page top its lower cards sit below the fold, where a
+   * pointer drag cannot reach them.
+   */
+  async scrollToDrawing(): Promise<void> {
+    await this.graph.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  }
+
   /** Asserts the save button can be pressed, or cannot. */
   async expectSaveEnabled(enabled: boolean): Promise<void> {
     if (enabled) await expect(this.save).toBeEnabled();
