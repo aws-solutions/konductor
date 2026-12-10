@@ -395,8 +395,7 @@ test('capture a drawn data link', async ({ canvas }) => {
       name: 'Output design from stage draft to stage draft',
     }),
   ).toBeVisible();
-  // The check of the edit lands a moment later or not before the capture,
-  // so the capture waits for its answer.
+  // Wait for the flow check to settle, so the pill is the same on every run.
   await expect(canvas.page.getByTestId('floor-bar')).toContainText(
     'Flow valid',
   );
