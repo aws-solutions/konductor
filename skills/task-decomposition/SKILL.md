@@ -65,6 +65,10 @@ Each split feature should:
 
 - [Interface 1]: Used by Feature 1 and Feature 2 — define first
 - [Interface 2]: Used by Feature 2 and Feature 3 — define first
+
+## Risks and Conflicts
+
+- Stories that conflict (e.g. delete vs kept records), and cross-cutting work (audit, compliance, accessibility), as scheduled tasks with an owner, not open questions
 ```
 
 ## Execution
@@ -86,11 +90,10 @@ Each split feature should:
 **IMPORTANT (should fix):**
 
 - More than 2 features share the same data model (consider a shared-interfaces feature)
-- A feature is too large (>2 weeks of work for one engineer)
+- A feature is too large (>2 weeks for one engineer). Split it, but keep the user's estimates: the parts must add up to them. Say so if you change one, and why.
+- The request gives people, weeks or estimates, and the split does not check capacity (people × weeks against summed estimates, with what to cut) or give the critical path in weeks
 - A feature is too small (<2 days of work — consider merging)
 
 **SUGGESTION:**
 
 - Could identify a "foundation" feature that defines shared interfaces first
-- Could estimate effort per feature
-- Could suggest implementation order based on dependencies
