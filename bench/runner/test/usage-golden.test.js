@@ -13,7 +13,7 @@ const { sha256 } = require('../lib/util.js');
 const { USAGE } = require('../bench.js');
 
 const BENCH = path.join(__dirname, '..', 'bench.js');
-const PINNED = { lines: 557, sha256: 'c78450c7c291831daf45889ef4ba9a3d263827219960262d595068aa1e344b8f' };
+const PINNED = { lines: 558, sha256: '205b973948659cda8d61220c2f6e96aa0475857b051c8bc32f078e047826d670' };
 
 test('the usage text is the pinned one (B-016: moving it must not change a byte)', () => {
   assert.equal(USAGE.split('\n').length, PINNED.lines);

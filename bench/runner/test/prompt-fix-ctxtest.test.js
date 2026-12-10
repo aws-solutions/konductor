@@ -287,14 +287,14 @@ test('row 52: debt-paid job R52, one doc call by amazon-ergo on the review packe
 });
 
 // Run-sheet row 53 (12-09): the blind Amazon Ergo half of the four-skill deep dive, one doc call per packet, cap 60, not approved yet.
-test('row 53: debt-paid job R53, four Ergo doc calls (one per skill packet), cap 60 at a 15 reserve each, not approved, no wait on row 50', () => {
+test('row 53: debt-paid job R53, four Ergo doc calls (one per skill packet), cap 60 at a 15 reserve each, approved by the owner, no wait on row 50', () => {
   const row = require('../../ops/rows.json').rows.find((r) => r.id === '53');
   assert.deepEqual(row.args, ['R53', '--go', '{caps}']);
   assert.deepEqual(row.planArgs, ['R53', '--plan']);
   assert.deepEqual(row.caps, [{ via: 'arg', flag: '--cap', value: 60, unit: 'credits' }]);
-  assert.equal(row.approved, null, 'the owner has not approved the cap');
+  assert.equal(row.approved, "owner 12-09 about 22:10 UTC: 'Approve row 53 Ergo deep dive, cap 60'", 'approved by the owner at cap 60 (ef4a0ca2a)');
   assert.equal(row.blocked, undefined, 'a blocked row cannot run its free --plan; approved null refuses the start instead');
-  assert.match(row.title, /waits for owner cap approval/);
+  assert.match(row.title, /60 credits/);
   assert.equal(row.needs, undefined, 'it does not wait for row 50');
   assert.equal(row.needsFile.length, 4);
   const skills = ['task-decomposition', 'sprint-planning', 'frontend-development', 'e2e-test-strategy'];

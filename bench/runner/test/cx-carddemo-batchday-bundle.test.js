@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
 const { buildBundle } = require('../../judge/bundle.js');
-const { effectiveLimits, maxPromptBytes, DEFAULTS } = require('../../judge/config.js');
+const { effectiveLimits, DEFAULTS } = require('../../judge/config.js');
 const { rubricPrompt } = require('../../judge/prompts.js');
 
 const COMPLEX = path.join(__dirname, '..', '..', 'packs', 'konductor', 'complex');
@@ -38,7 +38,7 @@ test('the task sets bundle limits that stay under the kiro prompt limit with the
   const key = fs.readFileSync(path.join(fixtureDir, '.bench-answer-key.md'), 'utf8');
   const overhead = Buffer.byteLength(rubricPrompt({ task: { ...task, fixtureDir }, answerKey: key, bundleText: '' }));
   const worst = overhead + limits.maxBundleChars + FINAL_TEXT_ALLOWANCE;
-  assert.ok(worst <= maxPromptBytes('kiro'), `worst prompt ${worst} bytes is over ${maxPromptBytes('kiro')}`);
+  assert.ok(worst <= 120000, `worst prompt ${worst} bytes is over the old argv limit of 120000`);
 });
 
 test('the reference answer reaches the judge whole: no truncated file, no omitted file', () => {
@@ -53,7 +53,7 @@ test('the reference answer reaches the judge whole: no truncated file, no omitte
   assert.ok(bundle.files.every((f) => (f.text?.length ?? 0) < limits.maxFileChars), 'no single file is near the per-file limit');
 });
 
-test('the default bundle cap is above the kiro prompt limit, which is why the task sets its own', () => {
-  // Why the task sets its own limits: the default bundle cap (150000) is above what one kiro prompt can carry.
-  assert.ok(DEFAULTS.limits.maxBundleChars > maxPromptBytes('kiro'));
+test('the default bundle cap is above the old argv prompt limit (120000), which is why the task sets its own', () => {
+  // The kiro prompt goes on stdin now (1a6b4fb79, limit 400000), but the task's own limits keep the old 120000 margin.
+  assert.ok(DEFAULTS.limits.maxBundleChars > 120000);
 });

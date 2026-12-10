@@ -7,7 +7,7 @@ module.exports = `  node bench/runner/bench.js judge --run DIR [--judges a,b] [-
        [--redact-file FILE] [--judge-timeout-sec N] [--bench-dir DIR] [--allow-small-panel] [--kiro-bin PATH]
        [--isolate auto|unshare|sandbox-exec|none] [--hide DIR,DIR] [--auth-db FILE] [--extra-tasks DIR,DIR] [--profile quick|detailed]
        [--judge-backend kiro|opencode|panel] [--budget-usd X | --cap-usd X --cap-credits N [--kiro-sha HEX]] [--aws-creds-file FILE | --aws-export-profile NAME] [--aws-profile bench] [--aws-region us-east-1] [--opencode-bin PATH] [--rg-bin PATH] [--cache DIR]
-       [--criteria-pack quality] [--pack-reason] [--plan] [--quote-match lenient|strict] [--rescore-quotes] [--reask-unquoted] [--judge-view bundle|read]
+       [--criteria-pack quality] [--pack-reason] [--no-cache] [--plan] [--quote-match lenient|strict] [--rescore-quotes] [--reask-unquoted] [--judge-view bundle|read]
        (--judge-view picks how the judge sees every run of the pass and wins over a task's judgeView; bundle, the default, pastes one block of text;
        read gives the judge a copy of the deliverables to read with read-only tools, opencode backend under OS isolation only. See bench/docs/reference.md)
        (--aws-export-profile NAME takes the opencode backend's credentials from aws configure export-credentials --profile NAME instead of a file and asks again when fewer than
@@ -15,6 +15,7 @@ module.exports = `  node bench/runner/bench.js judge --run DIR [--judges a,b] [-
        On either source, 3 calls in a row that fail on their credentials stop the pass: the remaining calls are recorded as skipped and the command exits 3)
        (--criteria-pack quality runs only the quality-dimensions pass over the finished runs and writes judgments-quality.json beside judgments.json; judgments.json is not read or changed.
        Criteria that do not apply to a run are skipped and reported as n/a. The pack pass always matches evidence quotes strictly and refuses --quote-match. See bench/docs/quality-pack.md)
+       (--no-cache, with --criteria-pack, serves no earlier verdict and stores none: every call is live and a new conversation)
        (--quote-match picks the evidence-quote rule that the older fields of judgments.json carry: lenient, the default, or strict; reports score with paraphrase, rebuilt from the outputs, unless the scoring file names another rule. Both rules are applied to every criterion and both
        verdicts are recorded (verdictStrict, verdictLenient, quoteFound), so a report shows either without rescoring. The lenient rule compares words only, accepts quotes joined from
        fragments of 20 or more letters in order and a verbatim quoted span of 40 or more letters, and rejects a quote with 20 or more unsupported letters. Strict needs every segment

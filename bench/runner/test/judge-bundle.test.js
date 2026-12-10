@@ -140,9 +140,10 @@ test('under the default limits a 40000-char file is whole and a 70000-char file 
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('maxPromptBytes is 400000 for opencode and 120000 for kiro or any other backend', () => {
+test('maxPromptBytes is 400000 for opencode, kiro and panel (the prompt goes on stdin) and 120000 for any other backend', () => {
   assert.equal(maxPromptBytes('opencode'), 400000);
-  assert.equal(maxPromptBytes('kiro'), 120000);
+  assert.equal(maxPromptBytes('kiro'), 400000);
+  assert.equal(maxPromptBytes('panel'), 400000);
   assert.equal(maxPromptBytes('other'), 120000);
 });
 

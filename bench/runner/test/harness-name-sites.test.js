@@ -31,6 +31,7 @@ test('the opencode judge backend id is one constant, and opencode config sits un
   const { maxPromptBytes } = require('../../judge/config.js');
   assert.equal(backendRegistry().part(OPENCODE_BACKEND).meta.costUnit, 'usd');
   assert.equal(maxPromptBytes(OPENCODE_BACKEND), 400000);
-  assert.equal(maxPromptBytes(DEFAULT_BACKEND), 120000);
+  assert.equal(maxPromptBytes(DEFAULT_BACKEND), 400000); // the kiro judge prompt goes on stdin since 1a6b4fb79
+  assert.equal(maxPromptBytes('no-such-backend'), 120000);
   assert.equal(harnesses.HARNESSES.opencode.CONFIG_REL, require('node:path').join('.config', 'opencode'));
 });
