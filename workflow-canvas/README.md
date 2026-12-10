@@ -1188,13 +1188,13 @@ recipe declares, with their declared defaults in them, and the **Run** inside
 that panel starts the run. Run stays off until the goal and every required
 input have values that fit the contract. While a run goes on, that place holds
 **Stop run** instead. On a server whose session lists `stopRun`, it calls
-`POST /api/runs/{id}/stop` with `{}` and reads **Stopping** while it asks,
-with a line in the view that the stop was requested. A saved ask can be made
-again, as the contract allows. A 409 `not_running` says there was nothing to
-stop and reads the run once, as the poll does; any other refusal shows in an
-alert and leaves Stop run on to try again. Each answer is also said in the
-page's live region. The stopped run then reads as
-any halted run: the head says `Run halted at <stage>.`, the stage gives the
+`POST /api/runs/{id}/stop` with `{}` and reads **Stopping** while it asks.
+Once the server saves the ask, a line in the view says the stop was requested.
+A saved ask can be made again, as the contract allows. A 409 `not_running` says
+there was nothing to stop and reads the run once, as the poll does; any other
+refusal shows in an alert and leaves Stop run on to try again. Each answer is
+also said in the page's live region. The stopped run then reads as any halted
+run: the head says `Run halted at <stage>.`, the stage gives the
 `STOPPED` sentence, and the Runs list says Halted. On a server that does not
 list `stopRun`, Stop run is off, which the control and a line in the view both
 say. Closing the page stops the reading, not the run.
