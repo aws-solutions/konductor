@@ -3,6 +3,8 @@ import { BaseEdge, type EdgeProps } from '@xyflow/react';
 import { NODE_HEIGHT } from '../graph/layout';
 
 const SIDE_GAP = 48;
+/** How far right of a card a data loop's label reaches: the side gap and half the widest pill. */
+export const DATA_LABEL_REACH = SIDE_GAP + 42;
 const CORNER_RADIUS = 12;
 const CARD_CLEARANCE = 24;
 

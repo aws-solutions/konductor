@@ -824,8 +824,9 @@ The rest wraps the core, so the rules can be tested without a browser:
   graph that reads whole at `READABLE_ZOOM` (0.8) or more is fitted whole. A
   taller one opens fitted to the width and shown from its top, moved down only
   as far as the picked card, which an added stage is; drag the background to
-  see the rest. The Run view always fits the whole graph. The Design pane is
-  as tall as the window less the chrome above it, and never shorter than
+  see the rest. The Run view always fits the whole graph. The Design drawing
+  is as tall as the window less a 32 pixel margin, so a long recipe fills the
+  screen once the page is scrolled to it, and its pane is never shorter than
   `CANVAS_MIN_HEIGHT`. The zoom floor is derived from the tallest graph the API
   allows, the intent and 40 stage cards with a run drawn on them
   (`tallestGraphHeight`), in a pane of that height, so Fit always shows a

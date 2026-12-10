@@ -91,15 +91,15 @@
 }
 
 /*
- * The drawing is as tall as the window less the chrome above it, as the Run
- * floor is, so a long recipe has room to be read. Its height does not follow
+ * The drawing is as tall as the window less a small margin, so once the page
+ * is scrolled to it a long recipe fills the screen. Its height does not follow
  * the columns beside it, so filtering the tray does not resize it. It never
  * drops below what the floor bar and the smallest pane need.
  */
 .wf-layout-drawing {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 230px);
+  height: calc(100vh - 32px);
   min-height: min-content;
 }
 

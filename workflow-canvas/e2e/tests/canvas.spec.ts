@@ -307,12 +307,42 @@ test('gives the Design drawing the height of the window, and never less than the
   await page.setViewportSize({ width: 1280, height: 1200 });
   await expect
     .poll(async () => (await drawing.boundingBox())?.height)
-    .toBeCloseTo(1200 - 230, 0);
+    .toBeCloseTo(1200 - 32, 0);
+  await expect
+    .poll(async () => {
+      const box = await drawing.boundingBox();
+      const paneBox = await pane.boundingBox();
+      return Math.round(
+        (box?.y ?? 0) +
+          (box?.height ?? 0) -
+          (paneBox?.y ?? 0) -
+          (paneBox?.height ?? 0),
+      );
+    })
+    .toBe(0);
 
   await page.setViewportSize({ width: 1280, height: 500 });
   await expect
     .poll(async () => (await pane.boundingBox())?.height)
     .toBeGreaterThanOrEqual(CANVAS_MIN_HEIGHT);
+});
+
+test('keeps the side panel below the drawing in a one-column window', async ({
+  canvas,
+  page,
+}) => {
+  await page.setViewportSize({ width: 860, height: 600 });
+  await canvas.expectWorkflowDrawn();
+  const pane = canvas.graph.locator('.react-flow__pane');
+  const side = page.getByRole('complementary', { name: 'Side panel' });
+
+  await expect
+    .poll(async () => {
+      const paneBox = await pane.boundingBox();
+      const sideBox = await side.boundingBox();
+      return (sideBox?.y ?? 0) - (paneBox?.y ?? 0) - (paneBox?.height ?? 0);
+    })
+    .toBeGreaterThanOrEqual(0);
 });
 
 test('brings a stage added at the end of a tall workflow into sight', async ({

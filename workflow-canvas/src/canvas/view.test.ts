@@ -8,8 +8,10 @@ import {
   type StageSpec,
 } from '../graph';
 import { MAX_STAGES } from '../designer/core';
+import { DATA_LABEL_REACH } from './DataLoopEdge';
 import {
   FIT_PADDING,
+  MINIMAP_GUTTER,
   MIN_ZOOM,
   READABLE_ZOOM,
   readableViewport,
@@ -72,7 +74,7 @@ describe('the canvas view', () => {
 });
 
 describe('where a Design drawing opens', () => {
-  const pane = { width: 600, height: 700 };
+  const pane = { width: 700, height: 700 };
   const topGap = (pane.height - pane.height / (1 + FIT_PADDING)) / 2;
   // The intent and eight stage cards, as an eight-stage recipe draws them.
   const tall = { x: -180, y: 0, width: 360, height: 1424 };
@@ -95,6 +97,17 @@ describe('where a Design drawing opens', () => {
     expect(view?.zoom).toBe(1);
     expect(view?.y).toBeCloseTo(topGap);
     expect(view?.zoom).toBeGreaterThanOrEqual(READABLE_ZOOM);
+  });
+
+  it('leaves the map gutter and a label reach clear right of the cards', () => {
+    const view = readableViewport(tall, pane.width, pane.height);
+    const cardsRight =
+      (tall.x + tall.width) * (view?.zoom ?? 0) + (view?.x ?? 0);
+
+    expect(view?.zoom).toBe(1);
+    expect(pane.width - cardsRight).toBeGreaterThanOrEqual(
+      MINIMAP_GUTTER + DATA_LABEL_REACH,
+    );
   });
 
   it('moves down as far as a picked card below the pane needs', () => {

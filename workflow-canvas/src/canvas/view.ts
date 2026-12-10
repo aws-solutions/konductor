@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getViewportForBounds, type Rect, type Viewport } from '@xyflow/react';
 import { tallestGraphHeight } from '../graph';
+import { DATA_LABEL_REACH } from './DataLoopEdge';
 
 /**
  * The smallest height of the drawing pane, in pixels. The pane is as tall as
@@ -72,8 +73,9 @@ export const READABLE_ZOOM = 0.8;
 
 /**
  * Where a Design drawing of `graph` opens in a pane of `width` by `height`.
- * A graph that fits at `READABLE_ZOOM` or more gets no answer, and is fitted
- * whole. A taller one is fitted to the width and shown from its top, moved
+ * A graph that fits whole at `READABLE_ZOOM` or more, or that the width holds
+ * no larger than its height does, gets no answer and is fitted whole. A
+ * taller one is fitted to the width and shown from its top, moved
  * down only as far as the `picked` card needs to be in sight. The rest is
  * reached by panning.
  */
@@ -93,7 +95,11 @@ export function readableViewport(
       FIT_OPTIONS.padding,
     );
   const whole = fit(graph);
-  const across = fit({ ...graph, height: 0 });
+  const across = fit({
+    ...graph,
+    width: graph.width + DATA_LABEL_REACH,
+    height: 0,
+  });
   if (whole.zoom >= READABLE_ZOOM || across.zoom <= whole.zoom) {
     return undefined;
   }
