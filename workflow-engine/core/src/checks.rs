@@ -31,6 +31,8 @@ pub enum CheckEnd {
     NotStarted(String),
     /// The owner was interrupted while the program ran.
     Interrupted,
+    /// A stop was requested for the run while the program ran, or before it started.
+    Stopped,
 }
 
 /// What a `run` check needs from the world: a launcher, a way to find a program, and the guard that runs before a
@@ -208,6 +210,7 @@ pub fn run_check(
                 }
                 LaunchEnd::NotStarted(why) => CheckEnd::NotStarted(why),
                 LaunchEnd::Interrupted => CheckEnd::Interrupted,
+                LaunchEnd::Stopped => CheckEnd::Stopped,
             }
         }
     }
@@ -289,6 +292,7 @@ pub fn gate_stage(
             CheckEnd::Interrupted => {
                 return Ok(Err(blocked(Reason::SessionFailed, "interrupted")));
             }
+            CheckEnd::Stopped => return Ok(Err(blocked(Reason::Stopped, "stopped"))),
         }
     }
     Ok(Ok(()))

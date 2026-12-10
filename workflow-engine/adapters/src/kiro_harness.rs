@@ -170,6 +170,12 @@ impl Harness for KiroHarness<'_> {
                 ));
                 SessionEnd::Interrupted
             }
+            LaunchEnd::Stopped => {
+                (self.note)(&format!(
+                    "stage `{stage}`: the Kiro CLI session was stopped because a stop was requested for the run."
+                ));
+                SessionEnd::Stopped
+            }
             LaunchEnd::NotStarted(why) => {
                 (self.note)(&with_stderr(
                     format!("stage `{stage}`: the Kiro CLI session could not start: {why}"),

@@ -606,6 +606,13 @@ pub fn execute(
             CheckBudget::new(ports.total_ms)
         });
     for (index, stage) in prepared.workflow.stages.iter().enumerate() {
+        // A stop that came between two stages, or before the first, blocks the stage that was next. No session starts.
+        if store.stop_requested(&run.run_id) {
+            run.halt(index, Reason::Stopped, clock.now_ms());
+            store.write_state(&run.run_id, &run.to_text())?;
+            report(&run.stages[index], None);
+            return Ok(());
+        }
         run.stages[index].status = StageStatus::Running;
         store.write_state(&run.run_id, &run.to_text())?;
         let paths: Vec<&str> = stage
@@ -758,6 +765,9 @@ impl Harness for GuardedHarness<'_> {
 pub fn judge(outcome: &SessionOutcome) -> Result<StageResult, Reason> {
     if outcome.end == SessionEnd::TimedOut {
         return Err(Reason::Timeout);
+    }
+    if outcome.end == SessionEnd::Stopped {
+        return Err(Reason::Stopped);
     }
     if outcome.end != SessionEnd::Exited(0) {
         return Err(Reason::SessionFailed);

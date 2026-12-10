@@ -12,6 +12,9 @@
 // being ended is ignored and does not cut the grace period short. The launcher prints one line when it starts to stop
 // the session, so a user who waits sees why. A SIGKILL cannot be handled. The session runs under `timeout`, which ends it at its limit
 // without the owner, and the next `flow run` ends the group it recorded if it is still there.
+//
+// A stop request is not a signal: it is an empty `stop` file in the run folder, which the launcher looks at while it waits
+// (see `workflow_adapters::stop`). It ends the session the same way and halts the run with the reason `STOPPED`.
 
 use std::io;
 use std::sync::atomic::AtomicBool;

@@ -152,6 +152,7 @@ export const STAGE_REASONS = [
   'OUTPUT_MISSING',
   'OUTPUT_UNCHANGED',
   'CHECK_FAILED',
+  'STOPPED',
 ] as const;
 
 export type StageReason = (typeof STAGE_REASONS)[number];

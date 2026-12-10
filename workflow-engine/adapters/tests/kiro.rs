@@ -14,12 +14,13 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use common::{NoFiles, TempDir};
 use workflow_adapters::process::current_owner;
+use workflow_adapters::stop::StopCheck;
 use workflow_adapters::{
     config_folders, scan_repo_config, FileAgentCatalog, FileRunLock, FileRunStore, FileSource,
     InstalledFiles, KiroEngine, KiroHarness, SimulatedClock, SystemLauncher, TimeoutFlavor,
@@ -390,6 +391,182 @@ fn an_interrupt_ends_the_session_group_and_a_later_launch_starts_nothing() {
     let launched = launch(&mut launcher, &second, &[], dir.path(), 60_000, &mut |_| {
         panic!("no group is recorded for a session that does not start")
     });
+    assert_eq!(launched.end, LaunchEnd::Interrupted);
+    assert!(!marker.exists());
+}
+
+/// A launcher that looks for a stop every 10 ms, with the check `look`.
+fn stopping(look: impl Fn() -> bool + Send + Sync + 'static) -> SystemLauncher {
+    SystemLauncher::with_grace_ms(2_000)
+        .with_stop_check(StopCheck::new(look))
+        .with_stop_poll(Duration::from_millis(10))
+}
+
+#[test]
+fn a_stop_ends_the_session_group_and_a_later_launch_starts_nothing() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("launch-stop");
+    let program = exe(
+        &dir,
+        "hang",
+        &format!(
+            "echo $$ > '{0}/leader'\nsleep 600 &\necho $! > '{0}/child'\nwait",
+            dir.path().display()
+        ),
+    );
+    let requested = Arc::new(AtomicBool::new(false));
+    let mut launcher = {
+        let requested = Arc::clone(&requested);
+        stopping(move || requested.load(Ordering::SeqCst))
+    };
+    // Ask for the stop once the session is running, as a marker made by another process would.
+    let setter = {
+        let (requested, leader, child) = (
+            Arc::clone(&requested),
+            dir.path().join("leader"),
+            dir.path().join("child"),
+        );
+        std::thread::spawn(move || {
+            for _ in 0..500 {
+                if leader.is_file() && child.is_file() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            requested.store(true, Ordering::SeqCst);
+        })
+    };
+    let begun = Instant::now();
+    let launched = launch(
+        &mut launcher,
+        &program,
+        &[],
+        dir.path(),
+        60_000,
+        &mut |_| Ok(()),
+    );
+    setter.join().unwrap();
+    assert_eq!(launched.end, LaunchEnd::Stopped);
+    assert!(begun.elapsed() < Duration::from_secs(15));
+    assert!(!alive(read_pid(&dir.path().join("leader"))));
+    assert!(!alive(read_pid(&dir.path().join("child"))));
+
+    // The request stays, so the next session is not started at all.
+    let marker = dir.path().join("ran");
+    let second = exe(
+        &dir,
+        "second",
+        &format!("echo ran > '{}'", marker.display()),
+    );
+    let launched = launch(&mut launcher, &second, &[], dir.path(), 60_000, &mut |_| {
+        panic!("no group is recorded for a session that does not start")
+    });
+    assert_eq!(launched.end, LaunchEnd::Stopped);
+    assert!(!marker.exists());
+}
+
+#[test]
+fn the_stop_check_is_looked_at_once_at_the_start_and_once_at_the_first_turn_and_then_at_its_poll() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("launch-stop-rate");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let program = exe(&dir, "wait", &format!("read line < '{}'", fifo.display()));
+    let looks = Arc::new(AtomicUsize::new(0));
+    // One look an hour: only the first turn of the wait looks, and no later one does.
+    let mut launcher = {
+        let looks = Arc::clone(&looks);
+        SystemLauncher::with_grace_ms(2_000)
+            .with_stop_check(StopCheck::new(move || {
+                looks.fetch_add(1, Ordering::SeqCst);
+                false
+            }))
+            .with_stop_poll(Duration::from_secs(3600))
+    };
+    let releaser = {
+        let (looks, fifo) = (Arc::clone(&looks), fifo.clone());
+        std::thread::spawn(move || {
+            // The start looks once and the first turn of the wait looks once.
+            for _ in 0..500 {
+                if looks.load(Ordering::SeqCst) >= 2 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            // Many turns of the wait pass, and none of them looks again.
+            std::thread::sleep(Duration::from_millis(200));
+            let seen = looks.load(Ordering::SeqCst);
+            let _ = fs::write(&fifo, b"go\n");
+            seen
+        })
+    };
+    let launched = launch(
+        &mut launcher,
+        &program,
+        &[],
+        dir.path(),
+        60_000,
+        &mut |_| Ok(()),
+    );
+    assert_eq!(launched.end, LaunchEnd::Exited(0));
+    assert_eq!(releaser.join().unwrap(), 2);
+}
+
+#[test]
+fn a_stop_beats_the_deadline_in_the_real_loop() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("launch-stop-deadline");
+    let program = exe(&dir, "hang", "exec sleep 600");
+    // A folder with no `timeout` program in it. Under `timeout` the program ends at its limit by itself and the loop's
+    // own deadline is a grace period and two seconds later, so only without the guard is the deadline the limit.
+    let no_timeout = TempDir::new("launch-stop-no-timeout");
+    let looks = Arc::new(AtomicUsize::new(0));
+    let mut launcher = {
+        let looks = Arc::clone(&looks);
+        SystemLauncher::with_grace_ms(10)
+            .with_stop_check(StopCheck::new(move || {
+                // The look of the start says no. The next look, at the first turn, is made before the deadline is
+                // compared and takes long enough for a limit of 1 ms to pass, then says yes.
+                if looks.fetch_add(1, Ordering::SeqCst) == 0 {
+                    return false;
+                }
+                std::thread::sleep(Duration::from_millis(30));
+                true
+            }))
+            .with_stop_poll(Duration::from_millis(10))
+            .with_timeout_search(no_timeout.path())
+    };
+    assert!(
+        !launcher.guards_limit(),
+        "the launcher found a timeout program"
+    );
+    let launched = launch(&mut launcher, &program, &[], dir.path(), 1, &mut |_| Ok(()));
+    assert_eq!(launched.end, LaunchEnd::Stopped);
+}
+
+#[test]
+fn a_stop_that_comes_with_an_interrupt_is_an_interrupt() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("launch-stop-interrupt");
+    let marker = dir.path().join("ran");
+    let program = exe(
+        &dir,
+        "second",
+        &format!("echo ran > '{}'", marker.display()),
+    );
+    let mut launcher = stopping(|| true).with_interrupt(Arc::new(AtomicBool::new(true)));
+    let launched = launch(
+        &mut launcher,
+        &program,
+        &[],
+        dir.path(),
+        60_000,
+        &mut |_| panic!("no group is recorded for a session that does not start"),
+    );
     assert_eq!(launched.end, LaunchEnd::Interrupted);
     assert!(!marker.exists());
 }
@@ -891,6 +1068,59 @@ fn a_session_that_passes_its_limit_reads_as_timed_out_whichever_status_timeout_g
             assert_eq!(workflow_core::runner::judge(&outcome), Err(Reason::Timeout));
         }
     }
+}
+
+#[test]
+fn a_kiro_session_that_a_stop_ended_is_stopped_with_a_note_and_leaves_no_process() {
+    let _serial = one_at_a_time();
+    let kiro = Kiro::new(&[("k-a", V2_AGENT)]);
+    let leader = kiro.bin.path().join("leader");
+    let program = kiro.program(&format!("echo $$ > '{}'\nexec sleep 600", leader.display()));
+    let (lines, note) = notes();
+    let requested = Arc::new(AtomicBool::new(false));
+    let mut launcher = {
+        let requested = Arc::clone(&requested);
+        stopping(move || requested.load(Ordering::SeqCst))
+    };
+    let catalog = kiro.catalog();
+    let setter = {
+        let (requested, leader) = (Arc::clone(&requested), leader.clone());
+        std::thread::spawn(move || {
+            for _ in 0..500 {
+                if leader.is_file() && fs::metadata(&leader).is_ok_and(|m| m.len() > 0) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            requested.store(true, Ordering::SeqCst);
+        })
+    };
+    let mut harness = KiroHarness::new(
+        &mut launcher,
+        &catalog,
+        program.to_str().unwrap(),
+        kiro.project.path().to_str().unwrap(),
+        note,
+    );
+    let outcome = loop {
+        let outcome = harness.run_session(&session("plan", "k-a", "p"));
+        if outcome.end != SessionEnd::NotStarted {
+            break outcome;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    setter.join().unwrap();
+    assert_eq!(outcome.end, SessionEnd::Stopped);
+    assert_eq!(outcome.final_message, "");
+    assert_eq!(workflow_core::runner::judge(&outcome), Err(Reason::Stopped));
+    let lines = lines.borrow();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("stop was requested for the run")),
+        "{lines:?}"
+    );
+    assert!(!alive(read_pid(&leader)));
 }
 
 #[test]

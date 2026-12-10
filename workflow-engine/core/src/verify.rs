@@ -113,7 +113,8 @@ pub fn verify_checks(workflow: &Workflow, project: &mut Project, total_ms: u64) 
             CheckEnd::Failed(why) => Outcome::Failed(why),
             CheckEnd::TimedOut(why) => Outcome::TimedOut(why),
             CheckEnd::NotStarted(why) => Outcome::NotStarted(why),
-            CheckEnd::Interrupted => {
+            // Nothing sets a stop check for a verify, so a stop cannot end a check here. It reads as an interrupt.
+            CheckEnd::Interrupted | CheckEnd::Stopped => {
                 interrupted = true;
                 Outcome::Interrupted
             }

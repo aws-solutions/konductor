@@ -1379,6 +1379,15 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.17.13 adds the reason STOPPED and what an older program does with it', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.17\.13 adds the reason `STOPPED` to `StageReason`\. A client already treats a reason it does not know like any other blocked stage, so no call changes/,
+      );
+      expect(words(spec.info.description)).toMatch(
+        /- `STOPPED`: the run was asked to stop while this stage ran, or before it started\. A program older than this one reads a run with this reason as unreadable and leaves out its `stage_state` event\./,
+      );
+    });
+
     it('says in the operation text and the 400 response of the events that a run that ended answers an after past its end', () => {
       const operation = (
         spec.paths['/api/runs/{id}/events'] as unknown as {
@@ -1674,7 +1683,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.17.12');
+      expect(info.version).toBe('1.17.13');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2307,6 +2316,7 @@ describe('workflow canvas API contract', () => {
       'OUTPUT_MISSING',
       'OUTPUT_UNCHANGED',
       'CHECK_FAILED',
+      'STOPPED',
     ];
 
     it('takes an optional project workflow name on a run', () => {
