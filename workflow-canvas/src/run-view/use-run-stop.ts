@@ -22,8 +22,9 @@ export interface RunStop {
 
 /**
  * Asks the run `runId` to stop through `stop`. The ask in flight is aborted
- * when the run changes and on unmount, and no state is set after that. The
- * state belongs to its run, so another run starts at `idle`.
+ * when the run changes and on unmount, and no state is set after that. A
+ * change of run drops the state too, so any run, the one left included,
+ * starts at `idle`.
  */
 export function useRunStop({
   stop,
@@ -39,6 +40,7 @@ export function useRunStop({
     () => () => {
       inFlight.current?.abort();
       inFlight.current = undefined;
+      setHeld(undefined);
     },
     [runId],
   );

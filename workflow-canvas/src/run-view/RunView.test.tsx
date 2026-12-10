@@ -851,6 +851,8 @@ describe('RunView, Stop run on a server that can stop a run', () => {
     await pressStop();
     await held.answer('requested');
 
+    // Off by `aria-disabled`, which a focused button keeps its focus through.
+    expect(isOff(stopButton())).toBe(true);
     expect(document.activeElement).toBe(stopButton());
     await pressStop();
     expect(held.stop).toHaveBeenCalledTimes(1);

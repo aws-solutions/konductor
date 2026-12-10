@@ -123,5 +123,7 @@ describe('useRunStop', () => {
     await settle();
 
     expect(result.current.state.kind).toBe('idle');
+    rerender({ stop: held.stop, runId: RUN });
+    expect(result.current.state.kind).toBe('idle');
   });
 });
