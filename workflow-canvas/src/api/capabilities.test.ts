@@ -25,6 +25,7 @@ const REAL_SERVER = [
 const EVERY_OPERATION = [
   ...REAL_SERVER,
   'getRunEvents',
+  'stopRun',
   'listLibrary',
   'getLibraryWorkflow',
   'copyLibraryWorkflow',

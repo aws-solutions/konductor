@@ -23,7 +23,8 @@ use workflow_adapters::canvas::{
 use workflow_adapters::fake_harness::Entry;
 use workflow_adapters::process::current_owner;
 use workflow_adapters::run_events::{test_hooks, RunEvents};
-use workflow_adapters::run_lock::Peek;
+use workflow_adapters::run_lock::{Peek, CLAIM_FILE};
+use workflow_adapters::stop::StopMarker;
 use workflow_adapters::EventSink;
 use workflow_adapters::{
     check_ports, FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, Library, Row,
@@ -41,6 +42,8 @@ use workflow_core::runner::{execute, start};
 use workflow_core::time::parse_timestamp;
 use workflow_core::trust::{decide, sha256_hex, Verdict};
 
+/// How often a run of this suite looks for its stop marker.
+const STOP_POLL_FOR_TESTS: Duration = Duration::from_millis(10);
 const CODE: &str = "test-launch-code";
 const SUCCESS: &str = "KONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}";
 const HELLO: &str = "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Say hello\nstages:\n  - name: write\n    agent: k-developer\n  - name: review\n    agent: k-quality-assurance\n";
@@ -106,6 +109,7 @@ impl Harness for LiveHarness {
             LaunchEnd::TimedOut => SessionEnd::TimedOut,
             LaunchEnd::NotStarted(_) => SessionEnd::NotStarted,
             LaunchEnd::Interrupted => SessionEnd::Interrupted,
+            LaunchEnd::Stopped => SessionEnd::Stopped,
         };
         SessionOutcome {
             end,
@@ -129,6 +133,8 @@ struct TestEntry {
     start_entered: Mutex<Option<mpsc::Sender<()>>>,
     /// The lines that the first stage prints. `None` is the two lines of the stub.
     console: Mutex<Option<Vec<String>>>,
+    /// The final message of a stage, by stage name, where a test wants other than a success that reports no file.
+    replies: Mutex<BTreeMap<String, String>>,
     /// The inputs of each run that the server asked this entry to start, as it was handed them.
     seen: Mutex<Vec<workflow_core::runner::Prepared>>,
     /// A shell command that becomes a `run` check on the first stage, so a test can hold a run inside a check. No
@@ -178,6 +184,8 @@ impl RunEntry for TestEntry {
             });
         }
         let mut prepared = request.prepared.clone();
+        // As the entry of `flow view` does: the run keeps the hash of the file and the text that was hashed.
+        prepared.keep_workflow(&request.found.text);
         self.seen.lock().unwrap().push(prepared.clone());
         if let Some(script) = self.check_script.lock().unwrap().clone() {
             prepared.workflow.intent.accept.push(Check {
@@ -216,8 +224,10 @@ impl RunEntry for TestEntry {
         let hold = self.hold.clone();
         let live = self.live.clone();
         let console = self.console.lock().unwrap().clone();
+        let replies = self.replies.lock().unwrap().clone();
         let cwd = self.project.to_string_lossy().into_owned();
         let cwd_for_checks = cwd.clone();
+        let stop = StopMarker::of_run(&self.project, &run_id).check();
         let handle = std::thread::spawn(move || {
             let mut script = Script::default();
             for (n, stage) in ["write", "review"].iter().enumerate() {
@@ -226,7 +236,7 @@ impl RunEntry for TestEntry {
                     Entry {
                         wait_for: if n == 0 { hold.clone() } else { None },
                         console: if n == 0 { console.clone() } else { None },
-                        ..Entry::new(SUCCESS)
+                        ..Entry::new(replies.get(*stage).map_or(SUCCESS, String::as_str))
                     },
                 );
             }
@@ -234,15 +244,22 @@ impl RunEntry for TestEntry {
             let mut harness: Box<dyn Harness> = match live {
                 Some(live) => Box::new(LiveHarness {
                     gate: live.gate,
-                    launcher: SystemLauncher::new(),
+                    launcher: SystemLauncher::with_grace_ms(500)
+                        .with_stop_check(stop.clone())
+                        .with_stop_poll(STOP_POLL_FOR_TESTS),
                     cwd,
                 }),
-                None => {
-                    Box::new(FakeHarness::new(script, Rc::clone(&clock)).with_console(Some(taps)))
-                }
+                None => Box::new(
+                    FakeHarness::new(script, Rc::clone(&clock))
+                        .with_console(Some(taps))
+                        .with_stop_check(stop.clone())
+                        .with_stop_poll(STOP_POLL_FOR_TESTS),
+                ),
             };
             let mut run = started.run;
-            let mut check_launcher = SystemLauncher::new();
+            let mut check_launcher = SystemLauncher::with_grace_ms(500)
+                .with_stop_check(stop)
+                .with_stop_poll(STOP_POLL_FOR_TESTS);
             let unchanged = || Ok(());
             let mut files = NoFiles;
             let mut project = Project {
@@ -376,6 +393,7 @@ fn build_fixture_with(
         start_gate,
         start_entered: Mutex::new(None),
         console: Mutex::new(None),
+        replies: Mutex::new(BTreeMap::new()),
         seen: Mutex::new(Vec::new()),
         check_script: Mutex::new(None),
         entered: AtomicUsize::new(0),
@@ -391,6 +409,7 @@ fn build_fixture_with(
         owner_check,
     );
     config.library = library;
+    config.home = Some(home.path().to_path_buf());
     let server = CanvasServer::start(config).expect("the server starts");
     let port = server.port();
     Fixture {
@@ -447,6 +466,7 @@ fn config_of(
         },
         library: leaked(Library::none()),
         project_root: project.to_path_buf(),
+        home: None,
         harness: "fake".to_string(),
         konductor_version: "1.2.3-test".to_string(),
         page_dir: page.to_path_buf(),
@@ -1588,7 +1608,7 @@ fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
 }
 
 /// What the server answers on each operation of the contract that it serves, with the method and path.
-const SERVED: [(&str, &str, &str); 13] = [
+const SERVED: [(&str, &str, &str); 15] = [
     ("createSession", "POST", "/api/session"),
     ("getWorkflow", "GET", "/api/workflow"),
     ("saveWorkflow", "PUT", "/api/workflow"),
@@ -1601,6 +1621,12 @@ const SERVED: [(&str, &str, &str); 13] = [
         "GET",
         "/api/runs/20261024-0412-a7b3c/events",
     ),
+    (
+        "getRunWorkflow",
+        "GET",
+        "/api/runs/20261024-0412-a7b3c/workflow",
+    ),
+    ("stopRun", "POST", "/api/runs/20261024-0412-a7b3c/stop"),
     ("listAgents", "GET", "/api/agents"),
     ("listRuns", "GET", "/api/runs"),
     ("listLibrary", "GET", "/api/library"),
@@ -3531,6 +3557,75 @@ fn listruns_shows_the_run_that_is_active_as_running_and_a_run_started_by_the_api
 }
 
 #[test]
+fn listruns_gives_each_run_the_finished_at_and_harness_that_getrun_gives() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-list-ends");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    trust(&f);
+    let started = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let running = field(&started.json(), "run_id");
+    write_run(
+        f.project.path(),
+        "20261024-0412-aaaaa",
+        "hello",
+        "Add a greeting",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    write_run(
+        f.project.path(),
+        "20261024-0430-bbbbb",
+        "hello",
+        "Add a changelog line",
+        "2026-10-24T04:30:11Z",
+        RunStatus::Halted,
+    );
+    // `write_run` ends a run at its start. This one ends later, so a row that took `started_at` for `finished_at`
+    // would differ from the exact value below.
+    {
+        let mut store = FileRunStore::open(f.project.path()).unwrap();
+        let text = store.read_state("20261024-0430-bbbbb").unwrap().unwrap();
+        let mut later = Run::from_text(&text).unwrap();
+        later.finished_at = Some(parse_timestamp("2026-10-24T04:41:37Z").unwrap());
+        store
+            .write_state("20261024-0430-bbbbb", &later.to_text())
+            .unwrap();
+    }
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(rows.len(), 3);
+    for row in &rows {
+        let id = field(row, "run_id");
+        let reply = call(&f, "GET", &format!("/api/runs/{id}"), None);
+        let run = reply.json().get("run").cloned().unwrap();
+        assert_eq!(row.get("finished_at"), run.get("finished_at"), "{id}");
+        assert_eq!(row.get("harness"), run.get("harness"), "{id}");
+    }
+    let row_of = |id: &str| rows.iter().find(|r| field(r, "run_id") == id).unwrap();
+    assert_eq!(row_of(&running).get("finished_at"), Some(&Json::Null));
+    assert_eq!(field(row_of(&running), "status"), "running");
+    assert_eq!(
+        field(row_of("20261024-0412-aaaaa"), "finished_at"),
+        "2026-10-24T04:12:05Z"
+    );
+    assert_eq!(
+        field(row_of("20261024-0430-bbbbb"), "finished_at"),
+        "2026-10-24T04:41:37Z"
+    );
+    assert_eq!(field(row_of("20261024-0430-bbbbb"), "harness"), "fake");
+    assert!(!field(row_of(&running), "harness").is_empty());
+    // Let the run end, so the server can stop.
+    release_pipe(&fifo);
+    wait_for_status(&f, &running, "passed");
+}
+
+#[test]
 fn getrun_of_a_run_whose_owner_is_gone_reads_halted_and_the_state_is_written() {
     let _serial = one_at_a_time();
     let f = signed_in();
@@ -3780,6 +3875,11 @@ impl Held {
 }
 
 fn held() -> Held {
+    held_after(|_| {})
+}
+
+/// [`held`] with `setup` run on the fixture before the run starts.
+fn held_after(setup: impl FnOnce(&Fixture)) -> Held {
     let dir = TempDir::new("canvas-events-hold");
     let fifo = dir.path().join("hold");
     assert!(Command::new("mkfifo")
@@ -3791,6 +3891,7 @@ fn held() -> Held {
     // answers a minute late and the test fails. The tests of a dead owner use the short check.
     let f = signed_in_checking(Some(fifo.clone()), Duration::from_secs(60));
     trust(&f);
+    setup(&f);
     let first = call(&f, "POST", "/api/run", Some(run_body()));
     assert_eq!(first.status, 202);
     let run_id = first
@@ -3913,6 +4014,412 @@ fn events_file(project: &Path, run_id: &str) -> PathBuf {
         .join(".konductor/runs")
         .join(run_id)
         .join("events.jsonl")
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The workflow a run used
+
+fn workflow_path(run_id: &str) -> String {
+    format!("/api/runs/{run_id}/workflow")
+}
+
+fn run_copy(project: &Path, run_id: &str) -> PathBuf {
+    project
+        .join(".konductor/runs")
+        .join(run_id)
+        .join("workflow.yml")
+}
+
+/// A run that has a state and no copy of its workflow, as a run of a version before copies were kept.
+fn run_without_copy(f: &Fixture) -> String {
+    put_run(
+        f.project.path(),
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    )
+}
+
+/// What a read of the workflow of a run gives: the status, the code of an error, and the body.
+fn read_workflow_of(f: &Fixture, run_id: &str) -> (u16, String, Json) {
+    let reply = call(f, "GET", &workflow_path(run_id), None);
+    (reply.status, reply.code(), reply.json())
+}
+
+#[test]
+fn a_run_keeps_the_text_it_started_from_and_the_read_says_whether_the_file_changed() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-workflow-copy-hold");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    trust(&f);
+    let started = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    // The first stage waits on the pipe, so the run is open while the file is edited.
+    wait_for_status(&f, &run_id, "running");
+    // The copy is the bytes that were hashed, kept where only the owner reads them.
+    let copy = fs::read(run_copy(f.project.path(), &run_id)).unwrap();
+    assert_eq!(copy, HELLO.as_bytes());
+    assert_eq!(sha256_hex(&copy), hash_of(&f));
+    use std::os::unix::fs::PermissionsExt;
+    let mode = fs::metadata(run_copy(f.project.path(), &run_id))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+    // The file is as it was: the text, and `changed` false.
+    let (status, _, body) = read_workflow_of(&f, &run_id);
+    assert_eq!(status, 200, "{body:?}");
+    assert_eq!(body.get("text").and_then(Json::as_str), Some(HELLO));
+    assert_eq!(body.get("changed"), Some(&Json::Bool(false)));
+    // The reply holds those two fields and no other.
+    let Json::Object(fields) = &body else {
+        panic!("the reply is not an object");
+    };
+    assert_eq!(
+        fields.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["changed", "text"]
+    );
+    // After an edit the read gives the old text and says the file changed.
+    let edited = HELLO.replace("Say hello", "Say goodbye");
+    let saved = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&save_body(&edited, Some(&hash_of(&f)))),
+    );
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    let (status, _, body) = read_workflow_of(&f, &run_id);
+    assert_eq!(status, 200, "{body:?}");
+    assert_eq!(body.get("text").and_then(Json::as_str), Some(HELLO));
+    assert_eq!(body.get("changed"), Some(&Json::Bool(true)));
+    // Putting the text back makes the file the one the run used again.
+    let restored = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&save_body(HELLO, Some(&hash_of(&f)))),
+    );
+    assert_eq!(restored.status, 200, "{}", restored.body);
+    let (_, _, body) = read_workflow_of(&f, &run_id);
+    assert_eq!(body.get("changed"), Some(&Json::Bool(false)));
+    // A saved file that is gone no longer matches either.
+    fs::remove_file(f.project.path().join(".konductor/workflows/hello.yml")).unwrap();
+    let (status, _, body) = read_workflow_of(&f, &run_id);
+    assert_eq!(status, 200, "{body:?}");
+    assert_eq!(body.get("text").and_then(Json::as_str), Some(HELLO));
+    assert_eq!(body.get("changed"), Some(&Json::Bool(true)));
+    // A copy whose bytes are not the ones the run hashed is refused, and its text is not shown.
+    let swapped = HELLO.replace("Say hello", "swapped-marker-text");
+    fs::write(run_copy(f.project.path(), &run_id), &swapped).unwrap();
+    let reply = call(&f, "GET", &workflow_path(&run_id), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+    assert!(
+        !reply.body.contains("swapped-marker-text"),
+        "{}",
+        reply.body
+    );
+    fs::write(run_copy(f.project.path(), &run_id), HELLO).unwrap();
+    release_pipe(&fifo);
+    wait_for_status(&f, &run_id, "passed");
+}
+
+/// A finished run of `workflow` that started from `scope` (`None` for a state from before the place was kept), whose
+/// state records the hash of `copy` and whose folder holds `copy`.
+fn run_of(f: &Fixture, workflow: &str, scope: Option<&str>, copy: &str) -> String {
+    let run_id = run_without_copy(f);
+    let state = f
+        .project
+        .path()
+        .join(".konductor/runs")
+        .join(&run_id)
+        .join("state.json");
+    let mut run = Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
+    run.workflow = workflow.to_string();
+    run.scope = scope.map(str::to_string);
+    run.workflow_hash = Some(sha256_hex(copy.as_bytes()));
+    fs::write(&state, run.to_text()).unwrap();
+    fs::write(run_copy(f.project.path(), &run_id), copy).unwrap();
+    run_id
+}
+
+fn changed_of(f: &Fixture, run_id: &str) -> bool {
+    let (status, code, body) = read_workflow_of(f, run_id);
+    assert_eq!(status, 200, "{code} {body:?}");
+    match body.get("changed") {
+        Some(Json::Bool(changed)) => *changed,
+        other => panic!("changed is {other:?}"),
+    }
+}
+
+/// The path of a file of the user folder, which is made if it is not there.
+fn user_file(f: &Fixture, name: &str) -> PathBuf {
+    let folder = f.home.path().join(".konductor/workflows");
+    fs::create_dir_all(&folder).unwrap();
+    folder.join(format!("{name}.yml"))
+}
+
+fn project_file(f: &Fixture, name: &str) -> PathBuf {
+    f.project
+        .path()
+        .join(format!(".konductor/workflows/{name}.yml"))
+}
+
+#[test]
+fn a_run_of_a_user_workflow_is_compared_with_the_user_file_even_with_no_project_file_of_that_name()
+{
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    fs::write(user_file(&f, "mine"), HELLO).unwrap();
+    assert!(!project_file(&f, "mine").exists());
+    let run_id = run_of(&f, "mine", Some("user"), HELLO);
+    assert!(!changed_of(&f, &run_id));
+    // A project file of the same name does not stand in for it, whatever it holds.
+    fs::write(project_file(&f, "mine"), "name: other\n").unwrap();
+    assert!(!changed_of(&f, &run_id));
+    // An edit of the user file does.
+    fs::write(user_file(&f, "mine"), format!("{HELLO}# edited\n")).unwrap();
+    assert!(changed_of(&f, &run_id));
+}
+
+#[test]
+fn a_run_of_a_project_workflow_is_not_compared_with_a_user_file_of_that_name() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    fs::write(user_file(&f, "hello"), HELLO).unwrap();
+    fs::write(project_file(&f, "hello"), format!("{HELLO}# edited\n")).unwrap();
+    let run_id = run_of(&f, "hello", Some("project"), HELLO);
+    assert!(changed_of(&f, &run_id));
+    fs::write(project_file(&f, "hello"), HELLO).unwrap();
+    assert!(!changed_of(&f, &run_id));
+}
+
+#[test]
+fn a_run_of_a_shipped_workflow_is_compared_with_the_built_in_text() {
+    let _serial = one_at_a_time();
+    let shipped = shipped_text();
+    let table = Library::from_rows(vec![row("built-in", Some(shipped.clone()))]).unwrap();
+    let f = signed_in_library(Placement::Project, table);
+    // A project file of the same name does not stand in for the built-in one.
+    fs::write(project_file(&f, "built-in"), "name: other\n").unwrap();
+    let same = run_of(&f, "built-in", Some("shipped"), &shipped);
+    assert!(!changed_of(&f, &same));
+    // A run of an earlier build's text reads as changed.
+    let earlier = run_of(&f, "built-in", Some("shipped"), "name: earlier\n");
+    assert!(changed_of(&f, &earlier));
+}
+
+#[test]
+fn a_state_with_no_place_is_looked_up_as_a_bare_name() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_of(&f, "hello", None, HELLO);
+    assert!(!changed_of(&f, &run_id));
+    fs::write(project_file(&f, "hello"), format!("{HELLO}# edited\n")).unwrap();
+    assert!(changed_of(&f, &run_id));
+    fs::remove_file(project_file(&f, "hello")).unwrap();
+    assert!(changed_of(&f, &run_id));
+}
+
+#[test]
+fn a_run_from_a_place_this_build_does_not_know_reads_changed() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    // The project file holds exactly the copy, so only the unknown place makes it read as changed.
+    let run_id = run_of(&f, "hello", Some("future"), HELLO);
+    assert_eq!(
+        fs::read_to_string(project_file(&f, "hello")).unwrap(),
+        HELLO
+    );
+    assert!(changed_of(&f, &run_id));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_user_file_that_is_a_link_or_over_the_size_limit_reads_as_changed() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_of(&f, "mine", Some("user"), HELLO);
+    fs::write(user_file(&f, "mine"), HELLO).unwrap();
+    assert!(!changed_of(&f, &run_id));
+    // A link to a file with the same text is not read.
+    let real = f.home.path().join("real.yml");
+    fs::write(&real, HELLO).unwrap();
+    fs::remove_file(user_file(&f, "mine")).unwrap();
+    std::os::unix::fs::symlink(&real, user_file(&f, "mine")).unwrap();
+    assert!(changed_of(&f, &run_id));
+    // A file over the size limit is not read, whatever its start holds.
+    fs::remove_file(user_file(&f, "mine")).unwrap();
+    let limit = workflow_core::limits::MAX_FILE_BYTES;
+    fs::write(
+        user_file(&f, "mine"),
+        format!("{HELLO}{}", "#".repeat(limit)),
+    )
+    .unwrap();
+    assert!(changed_of(&f, &run_id));
+}
+
+#[test]
+fn a_state_that_records_no_hash_reads_changed_even_when_the_saved_file_has_the_text_of_the_copy() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    // `put_run` writes a state with no `workflow_hash`, and the saved `hello.yml` holds exactly the copy.
+    let run_id = run_without_copy(&f);
+    fs::write(run_copy(f.project.path(), &run_id), HELLO).unwrap();
+    assert_eq!(
+        fs::read_to_string(f.project.path().join(".konductor/workflows/hello.yml")).unwrap(),
+        HELLO
+    );
+    let (status, _, body) = read_workflow_of(&f, &run_id);
+    assert_eq!(status, 200, "{body:?}");
+    assert_eq!(body.get("text").and_then(Json::as_str), Some(HELLO));
+    assert_eq!(body.get("changed"), Some(&Json::Bool(true)));
+}
+
+/// A saved file that the server cannot open (mode 000) reads as changed, like one that is gone. Mode 000 stops no one
+/// who is root, so a run as root fails and says why.
+#[cfg(unix)]
+#[test]
+fn a_saved_file_the_server_cannot_open_reads_changed_and_the_copy_is_still_given() {
+    use std::os::unix::fs::PermissionsExt;
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_without_copy(&f);
+    fs::write(run_copy(f.project.path(), &run_id), HELLO).unwrap();
+    let saved = f.project.path().join(".konductor/workflows/hello.yml");
+    fs::set_permissions(&saved, fs::Permissions::from_mode(0o000)).unwrap();
+    let unreadable = fs::File::open(&saved).is_err();
+    let reply = call(&f, "GET", &workflow_path(&run_id), None);
+    fs::set_permissions(&saved, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(
+        unreadable,
+        "mode 000 is still readable here (running as root), so this test would check nothing: run it as another user"
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let body = reply.json();
+    assert_eq!(body.get("text").and_then(Json::as_str), Some(HELLO));
+    assert_eq!(body.get("changed"), Some(&Json::Bool(true)));
+}
+
+#[test]
+fn a_run_with_no_copy_is_404_workflow_not_kept_and_an_unknown_run_is_404_not_found() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_without_copy(&f);
+    let (status, code, body) = read_workflow_of(&f, &run_id);
+    assert_eq!(
+        (status, code.as_str()),
+        (404, "workflow_not_kept"),
+        "{body:?}"
+    );
+    assert!(body.get("text").is_none());
+    for id in [
+        "20261024-0412-zzzzz",
+        "not-a-run-id",
+        "..",
+        "20261024-0412-a7b3c%2F..",
+    ] {
+        let (status, code, _) = read_workflow_of(&f, id);
+        assert_eq!((status, code.as_str()), (404, "not_found"), "{id}");
+    }
+    // A project that never ran anything has no run folder to look in.
+    let fresh = signed_in();
+    let (status, code, _) = read_workflow_of(&fresh, "20261024-0412-a7b3c");
+    assert_eq!((status, code.as_str()), (404, "not_found"));
+}
+
+#[test]
+fn a_copy_that_is_a_link_is_refused_and_nothing_is_read_through_it() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_without_copy(&f);
+    let outside = f.project.path().join("outside.yml");
+    fs::write(&outside, "name: secret-text-outside\n").unwrap();
+    std::os::unix::fs::symlink(&outside, run_copy(f.project.path(), &run_id)).unwrap();
+    let reply = call(&f, "GET", &workflow_path(&run_id), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+    assert!(
+        !reply.body.contains("secret-text-outside")
+            && !reply.body.contains(f.project.path().to_str().unwrap()),
+        "{}",
+        reply.body
+    );
+}
+
+#[test]
+fn a_copy_that_is_not_a_file_is_refused() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_without_copy(&f);
+    fs::create_dir(run_copy(f.project.path(), &run_id)).unwrap();
+    let reply = call(&f, "GET", &workflow_path(&run_id), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+    // A pipe is not a file either, and is not opened, so the read does not wait for a writer.
+    let piped = run_without_copy(&f);
+    assert!(Command::new("mkfifo")
+        .arg(run_copy(f.project.path(), &piped))
+        .status()
+        .unwrap()
+        .success());
+    let reply = call(&f, "GET", &workflow_path(&piped), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+}
+
+#[test]
+fn a_copy_over_the_size_limit_of_a_workflow_is_refused_and_one_at_the_limit_is_read() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let limit = workflow_core::limits::MAX_FILE_BYTES;
+    let fits = run_without_copy(&f);
+    fs::write(run_copy(f.project.path(), &fits), "#".repeat(limit)).unwrap();
+    let (status, _, body) = read_workflow_of(&f, &fits);
+    assert_eq!(status, 200);
+    assert_eq!(
+        body.get("text").and_then(Json::as_str).map(str::len),
+        Some(limit)
+    );
+    let over = run_without_copy(&f);
+    fs::write(run_copy(f.project.path(), &over), "#".repeat(limit + 1)).unwrap();
+    let reply = call(&f, "GET", &workflow_path(&over), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+    assert!(!reply.body.contains('#'), "{}", reply.body);
+}
+
+#[test]
+fn a_copy_that_is_not_utf8_is_refused() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_without_copy(&f);
+    fs::write(run_copy(f.project.path(), &run_id), [0x66, 0xff, 0xfe]).unwrap();
+    let reply = call(&f, "GET", &workflow_path(&run_id), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+}
+
+#[test]
+fn the_workflow_of_a_run_is_guarded_like_the_other_reads_and_listed_as_served() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_without_copy(&f);
+    assert_list_is_guarded(&f, &workflow_path(&run_id));
+    // A trailing slash, or another suffix, is another path.
+    for path in [
+        format!("/api/runs/{run_id}/workflow/"),
+        format!("/api/runs/{run_id}/workflows"),
+        "/api/runs//workflow".to_string(),
+    ] {
+        assert_eq!(call(&f, "GET", &path, None).code(), "not_found", "{path}");
+    }
 }
 
 #[test]
@@ -4075,6 +4582,280 @@ fn a_held_run_answers_at_once_with_its_running_event_and_no_more() {
         (1, 1, false)
     );
     held.release();
+}
+
+/// The `outputs` of each stage of a run, in the order of the run, as `getRun` serves them.
+fn outputs_by_stage(f: &Fixture, run_id: &str) -> Vec<(String, String, Vec<String>)> {
+    let reply = call(f, "GET", &format!("/api/runs/{run_id}"), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let run = reply.json().get("run").cloned().unwrap();
+    let stages = run.get("stages").cloned().unwrap();
+    run.get("order")
+        .and_then(Json::as_array)
+        .unwrap()
+        .iter()
+        .map(|name| {
+            let name = name.as_str().unwrap();
+            let stage = stages.get(name).unwrap();
+            let paths = stage
+                .get("outputs")
+                .and_then(Json::as_array)
+                .unwrap_or_else(|| panic!("{name} has no outputs: {}", reply.body))
+                .iter()
+                .map(|p| p.as_str().unwrap().to_string())
+                .collect();
+            (
+                name.to_string(),
+                stage
+                    .get("status")
+                    .and_then(Json::as_str)
+                    .unwrap()
+                    .to_string(),
+                paths,
+            )
+        })
+        .collect()
+}
+
+fn paths(list: &[&str]) -> Vec<String> {
+    list.iter().map(|p| p.to_string()).collect()
+}
+
+fn reply_reporting(list: &[&str]) -> String {
+    let quoted: Vec<String> = list.iter().map(|p| format!("\"{p}\"")).collect();
+    format!(
+        "KONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": [{}]}}",
+        quoted.join(", ")
+    )
+}
+
+#[test]
+fn a_run_shows_the_paths_a_stage_reported_once_it_passed_and_none_before() {
+    let _serial = one_at_a_time();
+    let held = held_after(|f| {
+        f.entry.replies.lock().unwrap().insert(
+            "write".to_string(),
+            reply_reporting(&["DRAFT.md", "docs/NOTES.md"]),
+        );
+    });
+    let started = vec![
+        ("write".to_string(), "running".to_string(), Vec::new()),
+        ("review".to_string(), "pending".to_string(), Vec::new()),
+    ];
+    assert_eq!(outputs_by_stage(&held.f, &held.run_id), started);
+    held.release();
+    let events = follow(held.f.port, &held.token(), &held.run_id);
+    let done = wait_for_status(&held.f, &held.run_id, "passed");
+    assert_eq!(done.get("exit_code").and_then(Json::as_u64), Some(0));
+    assert_eq!(
+        outputs_by_stage(&held.f, &held.run_id),
+        vec![
+            (
+                "write".to_string(),
+                "passed".to_string(),
+                paths(&["DRAFT.md", "docs/NOTES.md"])
+            ),
+            ("review".to_string(), "passed".to_string(), Vec::new()),
+        ]
+    );
+    // A `passed` event carries the same list. No other stage event has one.
+    let carried: Vec<(String, Option<Vec<String>>)> = events
+        .iter()
+        .filter(|e| e.get("type").and_then(Json::as_str) == Some("stage_state"))
+        .map(|e| {
+            let list = e.get("outputs").map(|list| {
+                list.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|p| p.as_str().unwrap().to_string())
+                    .collect()
+            });
+            (kind_of(e), list)
+        })
+        .collect();
+    assert_eq!(
+        carried,
+        vec![
+            ("write running".to_string(), None),
+            (
+                "write passed".to_string(),
+                Some(paths(&["DRAFT.md", "docs/NOTES.md"]))
+            ),
+            ("review running".to_string(), None),
+            ("review passed".to_string(), Some(Vec::new())),
+        ]
+    );
+}
+
+#[test]
+fn a_blocked_stage_has_no_outputs_and_the_stage_before_it_keeps_its_own() {
+    let _serial = one_at_a_time();
+    let held = held_after(|f| {
+        let mut replies = f.entry.replies.lock().unwrap();
+        replies.insert("write".to_string(), reply_reporting(&["DRAFT.md"]));
+        replies.insert("review".to_string(), "I forgot to report.".to_string());
+    });
+    held.release();
+    let events = follow(held.f.port, &held.token(), &held.run_id);
+    wait_for_status(&held.f, &held.run_id, "halted");
+    assert_eq!(
+        outputs_by_stage(&held.f, &held.run_id),
+        vec![
+            (
+                "write".to_string(),
+                "passed".to_string(),
+                paths(&["DRAFT.md"])
+            ),
+            ("review".to_string(), "blocked".to_string(), Vec::new()),
+        ]
+    );
+    let blocked = events
+        .iter()
+        .find(|e| kind_of(e) == "review blocked")
+        .expect("the blocked event");
+    assert!(blocked.get("outputs").is_none(), "{}", blocked.compact());
+}
+
+#[test]
+fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let id = "20261024-0412-aaaaa";
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    fs::create_dir(store.runs_dir().join(id)).unwrap();
+    let mut run = Run {
+        run_id: id.to_string(),
+        workflow: "hello".to_string(),
+        harness: "fake".to_string(),
+        goal: "Say hello".to_string(),
+        status: RunStatus::Passed,
+        started_at: 1_700_000_000_000,
+        finished_at: Some(1_700_000_001_000),
+        exit_code: Some(0),
+        stages: vec![StageState {
+            name: "write".to_string(),
+            status: StageStatus::Passed,
+            reported_outputs: paths(&["DRAFT.md"]),
+        }],
+        checks: BTreeMap::new(),
+        owner: Owner {
+            pid: 4_000_000,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        },
+        session_group: None,
+        scope: None,
+        workflow_hash: None,
+    };
+    store.write_state(id, &run.to_text()).unwrap();
+    assert_eq!(
+        outputs_by_stage(&f, id),
+        vec![(
+            "write".to_string(),
+            "passed".to_string(),
+            paths(&["DRAFT.md"])
+        )]
+    );
+    // The same document with no `reported_outputs` key, as an older server wrote it.
+    run.stages[0].reported_outputs.clear();
+    let text = run.to_text();
+    let old = text.replace("  \"reported_outputs\": {},\n", "");
+    assert_ne!(old, text);
+    store.write_state(id, &old).unwrap();
+    assert_eq!(
+        outputs_by_stage(&f, id),
+        vec![("write".to_string(), "passed".to_string(), Vec::new())]
+    );
+}
+
+fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run {
+    let ended = status != StageStatus::Running;
+    Run {
+        run_id: id.to_string(),
+        workflow: "hello".to_string(),
+        harness: "fake".to_string(),
+        goal: "Say hello".to_string(),
+        status: if status == StageStatus::Passed {
+            RunStatus::Passed
+        } else {
+            RunStatus::Halted
+        },
+        started_at: 1_700_000_000_000,
+        finished_at: ended.then_some(1_700_000_001_000),
+        exit_code: ended.then_some(if status == StageStatus::Passed { 0 } else { 1 }),
+        stages: vec![StageState {
+            name: "write".to_string(),
+            status,
+            reported_outputs: paths(reported),
+        }],
+        checks: BTreeMap::new(),
+        owner: Owner {
+            pid: 4_000_000,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        },
+        session_group: None,
+        scope: None,
+        workflow_hash: None,
+    }
+}
+
+#[test]
+fn a_state_with_paths_that_leave_the_project_serves_only_the_ones_that_stay() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let id = "20261024-0412-bbbbb";
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    fs::create_dir(store.runs_dir().join(id)).unwrap();
+    let run = state_with_reported(
+        id,
+        StageStatus::Passed,
+        &["../x", "/abs", "ok.md", "a/../b"],
+    );
+    store.write_state(id, &run.to_text()).unwrap();
+    assert_eq!(
+        outputs_by_stage(&f, id),
+        vec![("write".to_string(), "passed".to_string(), paths(&["ok.md"]))]
+    );
+}
+
+#[test]
+fn a_state_with_too_many_or_too_long_paths_serves_the_first_256_and_none_over_1024_bytes() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let id = "20261024-0412-ddddd";
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    fs::create_dir(store.runs_dir().join(id)).unwrap();
+    let long = "x".repeat(2000);
+    let many: Vec<String> = std::iter::once("first.md".to_string())
+        .chain(std::iter::once(long))
+        .chain((1..300).map(|n| format!("f{n}.md")))
+        .collect();
+    let reported: Vec<&str> = many.iter().map(String::as_str).collect();
+    let run = state_with_reported(id, StageStatus::Passed, &reported);
+    store.write_state(id, &run.to_text()).unwrap();
+    let served = outputs_by_stage(&f, id);
+    let (_, _, got) = &served[0];
+    assert_eq!(got.len(), 256, "the cap is on the count served");
+    assert_eq!(got[0], "first.md");
+    assert_eq!(
+        got[1], "f1.md",
+        "the long path is dropped, its neighbours are not"
+    );
+    assert_eq!(got[255], "f255.md");
+}
+
+#[test]
+fn a_stage_that_did_not_pass_serves_no_outputs_even_when_its_state_holds_some() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let id = "20261024-0412-ccccc";
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    fs::create_dir(store.runs_dir().join(id)).unwrap();
+    let run = state_with_reported(id, StageStatus::Pending, &["ok.md"]);
+    store.write_state(id, &run.to_text()).unwrap();
+    assert_eq!(
+        outputs_by_stage(&f, id),
+        vec![("write".to_string(), "pending".to_string(), Vec::new())]
+    );
 }
 
 #[test]
@@ -6182,6 +6963,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         start_gate: None,
         start_entered: Mutex::new(None),
         console: Mutex::new(None),
+        replies: Mutex::new(BTreeMap::new()),
         seen: Mutex::new(Vec::new()),
         check_script: Mutex::new(None),
         entered: AtomicUsize::new(0),
@@ -6193,6 +6975,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         new_files: Ok(FileSource::under(first.project.path())),
         library: leaked(Library::none()),
         project_root: first.project.path().to_path_buf(),
+        home: None,
         harness: "fake".to_string(),
         konductor_version: "1.2.3-test".to_string(),
         page_dir: first._page.path().to_path_buf(),
@@ -6923,4 +7706,741 @@ fn signed_in_with_live(live: Live) -> Fixture {
         .and_then(Json::as_str)
         .map(str::to_string);
     f
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A stop request, as an owner that looks for the marker sees it
+
+/// Waits for the workspace lock to be free, which is a moment after the state of the run reads its end.
+fn wait_for_free_lock(project: &Path) {
+    let until = Instant::now() + Duration::from_secs(10);
+    while FileRunLock::peek(project).unwrap() != Peek::Free {
+        assert!(Instant::now() < until, "the workspace lock stayed held");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn a_marker_ends_a_held_run_with_the_stage_blocked_stopped() {
+    let _serial = one_at_a_time();
+    let held = held();
+    StopMarker::request(held.f.project.path(), &held.run_id).unwrap();
+    let run = wait_for_status(&held.f, &held.run_id, "halted");
+    assert_eq!(run.get("exit_code").and_then(Json::as_u64), Some(1));
+    let state = run_state(held.f.project.path(), &held.run_id);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::Stopped)
+    );
+    assert_eq!(stage_status(&state, "review"), StageStatus::Pending);
+    wait_for_free_lock(held.f.project.path());
+    // The events end with the stage blocked for the stop, then the end of the run.
+    let all = follow(held.f.port, &held.token(), &held.run_id);
+    let kinds: Vec<String> = all.iter().map(kind_of).collect();
+    assert_eq!(
+        kinds[kinds.len() - 2..],
+        ["write blocked", "run_finished halted"],
+        "{kinds:?}"
+    );
+    let blocked = &all[all.len() - 2];
+    assert_eq!(
+        blocked.get("reason").and_then(Json::as_str),
+        Some("STOPPED")
+    );
+    // A new run starts and goes to its end: the stop belonged to the run it was made for.
+    let second = call(&held.f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(second.status, 202, "{}", second.body);
+    let second_id = second
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    // The session of the stopped run left a reader on the pipe, and it takes a write too. A write that the new run
+    // does not see is tried again, so the pipe is written until the new run has read one.
+    let until = Instant::now() + Duration::from_secs(20);
+    loop {
+        let reply = call(&held.f, "GET", &format!("/api/runs/{second_id}"), None);
+        let run = reply.json().get("run").cloned().unwrap();
+        if run.get("status").and_then(Json::as_str) == Some("passed") {
+            break;
+        }
+        assert!(Instant::now() < until, "the new run never passed");
+        use std::os::unix::fs::OpenOptionsExt;
+        if let Ok(mut pipe) = fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&held.fifo)
+        {
+            let _ = pipe.write_all(b"go");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn a_marker_ends_a_check_that_is_running_and_its_program() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_run_held_in_a_check(&f, "echo here > check-started; sleep 300 & wait");
+    let group = wait_for_group(f.project.path(), &run_id);
+    StopMarker::request(f.project.path(), &run_id).unwrap();
+    wait_for_status(&f, &run_id, "halted");
+    let state = run_state(f.project.path(), &run_id);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::Stopped)
+    );
+    assert_eq!(state.checks["gate"], CheckState::Deferred);
+    assert_eq!(state.exit_code, Some(1));
+    wait_for_free_lock(f.project.path());
+    assert_eq!(SystemLauncher::new().group_state(&group), GroupState::Gone);
+}
+
+/// The owner ends the group of the child it started. The group that the state names is not read for a stop: a state
+/// file is text that anything with the folder can edit, and a stop must not signal a process because a file said so.
+#[test]
+fn the_owner_ends_the_group_it_started_not_the_one_in_the_state() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = start_run_held_in_a_check(&f, "echo here > check-started; sleep 300 & wait");
+    let group = wait_for_group(f.project.path(), &run_id);
+    // A process of its own, in a group of its own, that is no part of the run. It is reaped when it ends, so a signal
+    // that reached it would show as a group that is gone and not as a zombie that still leads it.
+    let bystander = common::leaderless::Decoy::sleeping_and_reaped(&[]);
+    let named = SystemLauncher::identify(bystander.pid()).expect("the bystander's group");
+    assert_eq!(
+        SystemLauncher::new().group_state(&named),
+        GroupState::Matches
+    );
+    // The state now names the bystander's group in place of the check's.
+    let mut store = FileRunStore::existing(f.project.path())
+        .unwrap()
+        .expect("a runs folder");
+    let mut state = run_state(f.project.path(), &run_id);
+    state.session_group = Some(named.clone());
+    store.write_state(&run_id, &state.to_text()).unwrap();
+    StopMarker::request(f.project.path(), &run_id).unwrap();
+    wait_for_status(&f, &run_id, "halted");
+    wait_for_free_lock(f.project.path());
+    assert_eq!(SystemLauncher::new().group_state(&group), GroupState::Gone);
+    assert_eq!(
+        SystemLauncher::new().group_state(&named),
+        GroupState::Matches,
+        "the group that the state named was signalled"
+    );
+}
+
+#[test]
+fn a_marker_ends_a_live_session_with_its_whole_group() {
+    let _serial = one_at_a_time();
+    let f = signed_in_with_live(Live { gate: None });
+    trust(&f);
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let run_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let group = wait_for_group(f.project.path(), &run_id);
+    StopMarker::request(f.project.path(), &run_id).unwrap();
+    wait_for_status(&f, &run_id, "halted");
+    let state = run_state(f.project.path(), &run_id);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::Stopped)
+    );
+    assert_eq!(state.exit_code, Some(1));
+    wait_for_free_lock(f.project.path());
+    assert_eq!(SystemLauncher::new().group_state(&group), GroupState::Gone);
+}
+
+#[test]
+fn a_marker_in_a_finished_run_folder_changes_nothing() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    let first = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(first.status, 202, "{}", first.body);
+    let run_id = first
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &run_id, "passed");
+    wait_for_free_lock(f.project.path());
+    let before = call(&f, "GET", &format!("/api/runs/{run_id}"), None).body;
+    let events_before = call(&f, "GET", &events_path(&run_id, ""), None).body;
+    StopMarker::request(f.project.path(), &run_id).unwrap();
+    assert_eq!(
+        call(&f, "GET", &format!("/api/runs/{run_id}"), None).body,
+        before
+    );
+    assert_eq!(
+        call(&f, "GET", &events_path(&run_id, ""), None).body,
+        events_before
+    );
+    // The next run does not read the marker of the folder before it.
+    let second = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(second.status, 202, "{}", second.body);
+    let second_id = second
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &second_id, "passed");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// stopRun
+
+fn stop_path(run_id: &str) -> String {
+    format!("/api/runs/{run_id}/stop")
+}
+
+fn stop(f: &Fixture, run_id: &str) -> Reply {
+    call(f, "POST", &stop_path(run_id), Some("{}"))
+}
+
+fn marker_of(project: &Path, run_id: &str) -> PathBuf {
+    project.join(".konductor/runs").join(run_id).join("stop")
+}
+
+/// Whether anything at all is named `stop` in the run folder: a link counts, so a marker that was written is found.
+fn has_marker(project: &Path, run_id: &str) -> bool {
+    fs::symlink_metadata(marker_of(project, run_id)).is_ok()
+}
+
+fn running_run(project: &Path) -> String {
+    put_run(
+        project,
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Running,
+        false,
+    )
+}
+
+/// A run that reads `running`, with a program of another owner that holds the lock and names the run in its record.
+fn foreign_run(f: &Fixture) -> (String, OtherOwner) {
+    let run_id = running_run(f.project.path());
+    let owner = OtherOwner::start(f.project.path(), &run_id);
+    (run_id, owner)
+}
+
+fn assert_not_running(reply: &Reply) {
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (409, "not_running"),
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("The run is not running, so there is nothing to stop.")
+    );
+}
+
+fn status_of(reply: &Reply) -> Option<String> {
+    reply
+        .json()
+        .get("run")
+        .and_then(|run| run.get("status"))
+        .and_then(Json::as_str)
+        .map(str::to_string)
+}
+
+#[test]
+fn stop_ends_a_held_run_with_the_stage_blocked_stopped() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let reply = stop(&held.f, &held.run_id);
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    // The answer says the request is saved, and the run it shows is the one that was running.
+    assert_eq!(status_of(&reply).as_deref(), Some("running"));
+    assert_eq!(
+        reply
+            .json()
+            .get("run")
+            .and_then(|run| run.get("run_id"))
+            .and_then(Json::as_str),
+        Some(held.run_id.as_str())
+    );
+    let run = wait_for_status(&held.f, &held.run_id, "halted");
+    assert_eq!(run.get("exit_code").and_then(Json::as_u64), Some(1));
+    let state = run_state(held.f.project.path(), &held.run_id);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::Stopped)
+    );
+    assert_eq!(stage_status(&state, "review"), StageStatus::Pending);
+    wait_for_free_lock(held.f.project.path());
+    let all = follow(held.f.port, &held.token(), &held.run_id);
+    let kinds: Vec<String> = all.iter().map(kind_of).collect();
+    assert_eq!(
+        kinds[kinds.len() - 2..],
+        ["write blocked", "run_finished halted"],
+        "{kinds:?}"
+    );
+    assert_eq!(
+        all[all.len() - 2].get("reason").and_then(Json::as_str),
+        Some("STOPPED")
+    );
+}
+
+#[test]
+fn stop_of_a_run_that_ended_is_409_and_makes_no_marker() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let passed = put_run(
+        project,
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    let halted = put_run(
+        project,
+        [
+            StageStatus::Blocked(workflow_core::Reason::SessionFailed),
+            StageStatus::Pending,
+        ],
+        RunStatus::Halted,
+        false,
+    );
+    for run_id in [&passed, &halted] {
+        assert_not_running(&stop(&f, run_id));
+        assert!(!has_marker(project, run_id), "{run_id}");
+    }
+}
+
+#[test]
+fn a_second_stop_is_202_and_there_is_one_marker() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let first = stop(&f, &run_id);
+    assert_eq!(first.status, 202, "{}", first.body);
+    let second = stop(&f, &run_id);
+    assert_eq!(second.status, 202, "{}", second.body);
+    assert_eq!(status_of(&second).as_deref(), Some("running"));
+    // A request that another program made is the same request.
+    StopMarker::request(project, &run_id).unwrap();
+    assert_eq!(stop(&f, &run_id).status, 202);
+    let folder = project.join(".konductor/runs").join(&run_id);
+    let mut names: Vec<String> = fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["state.json", "stop"]);
+    let meta = fs::symlink_metadata(marker_of(project, &run_id)).unwrap();
+    assert!(meta.is_file());
+    assert_eq!(meta.len(), 0);
+}
+
+#[test]
+fn stop_of_a_run_whose_owner_is_gone_settles_it_and_answers_409() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = dead_run(project);
+    assert_not_running(&stop(&f, &run_id));
+    // The state is read from the file and not through `getRun`, which would settle the run too.
+    let state = run_state(project, &run_id);
+    assert_eq!(state.status, RunStatus::Halted);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::SessionFailed)
+    );
+    assert!(!has_marker(project, &run_id));
+}
+
+#[test]
+fn stop_checks_the_body_then_the_run() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let unknown = "20261024-0412-zzzzz";
+    for body in ["{\"a\":1}", "[]", "null", "\"x\""] {
+        for id in [run_id.as_str(), unknown, "not-a-run"] {
+            let reply = call(&f, "POST", &stop_path(id), Some(body));
+            assert_eq!(
+                (reply.status, reply.code().as_str()),
+                (400, "bad_request"),
+                "{body} for {id}: {}",
+                reply.body
+            );
+        }
+    }
+    // With a body that is right, the run is looked at: a malformed id and one that is not a run are the same 404.
+    for id in [unknown, "not-a-run", "20261024-0412-ABCDE"] {
+        let reply = stop(&f, id);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (404, "not_found"),
+            "{id}: {}",
+            reply.body
+        );
+        assert_eq!(
+            reply.json().get("error").and_then(Json::as_str),
+            Some("There is no run with this id.")
+        );
+    }
+    let over = call(
+        &f,
+        "POST",
+        &stop_path(&run_id),
+        Some(&"x".repeat(1_048_577)),
+    );
+    assert_eq!((over.status, over.code().as_str()), (413, "too_large"));
+    assert!(!has_marker(project, &run_id));
+}
+
+#[test]
+fn stop_needs_the_token_the_host_the_origin_a_post_and_json() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let path = stop_path(&run_id);
+    let code = |reply: Reply| (reply.status, reply.code());
+    let changed = |header: &'static str, value: Option<&'static str>| {
+        call_with(&f, "POST", &path, Some("{}"), &move |name, v| {
+            if name == header {
+                value.map(str::to_string)
+            } else {
+                Some(v)
+            }
+        })
+    };
+    assert_eq!(
+        code(changed("Host", Some("evil.example"))),
+        (403, "forbidden_host".to_string())
+    );
+    let get = call(&f, "GET", &path, None);
+    assert_eq!(get.status, 405);
+    assert_eq!(get.header("allow"), Some("POST"));
+    assert_eq!(
+        code(changed("Origin", Some("http://evil.example"))),
+        (403, "forbidden_origin".to_string())
+    );
+    assert_eq!(
+        code(changed("Authorization", None)),
+        (401, "unauthorized".to_string())
+    );
+    assert_eq!(
+        code(changed("Content-Type", Some("text/plain"))),
+        (400, "bad_request".to_string())
+    );
+    assert!(!has_marker(project, &run_id));
+}
+
+#[test]
+fn stop_does_not_write_through_a_link() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let target = project.join("target.txt");
+    fs::write(&target, "kept").unwrap();
+    std::os::unix::fs::symlink(&target, marker_of(project, &run_id)).unwrap();
+    let reply = stop(&f, &run_id);
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (500, "io_error"),
+        "{}",
+        reply.body
+    );
+    // The path is told from the project root, and the machine's own folders stay with the server.
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some(
+            format!("Could not write the stop request at `.konductor/runs/{run_id}/stop`.")
+                .as_str()
+        )
+    );
+    assert!(
+        !reply.body.contains(&*project.to_string_lossy()),
+        "{}",
+        reply.body
+    );
+    assert_eq!(fs::read_to_string(&target).unwrap(), "kept");
+}
+
+/// What the store says about a folder that it cannot read names the whole path, and none of it reaches a client.
+#[test]
+fn stop_answers_a_failing_store_with_the_fixed_sentence_and_no_path() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let state = project
+        .join(".konductor/runs")
+        .join(&run_id)
+        .join("state.json");
+    let elsewhere = project.join("elsewhere.json");
+    fs::rename(&state, &elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &state).unwrap();
+    let reply = stop(&f, &run_id);
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (500, "io_error"),
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("The server could not read or write its files.")
+    );
+    assert!(
+        !reply.body.contains(&*project.to_string_lossy()),
+        "{}",
+        reply.body
+    );
+    assert!(!has_marker(project, &run_id));
+}
+
+/// A program that leads a group of its own and writes a file when it is sent `TERM`, so a test can see whether a signal
+/// reached the group. Given a lock file, it holds the lock too, as the owner of a run does.
+struct TermTrap {
+    child: Child,
+    termed: PathBuf,
+    group: ProcessGroup,
+}
+
+impl TermTrap {
+    fn start(dir: &Path, lock: Option<&Path>) -> TermTrap {
+        use std::os::unix::process::CommandExt;
+        let termed = dir.join("termed");
+        let ready = dir.join("ready");
+        // The sleeps give up the lock file, so that a program that outlives the shell does not keep the lock.
+        let script = r#"trap 'echo termed > "$1"' TERM
+if [ -n "$3" ]; then exec 9<>"$3"; flock --exclusive 9 || exit 1; fi
+: > "$2"
+while :; do sleep 300 9>&- & wait; done"#;
+        let child = Command::new("sh")
+            .arg("-c")
+            .arg(script)
+            .arg("sh")
+            .arg(&termed)
+            .arg(&ready)
+            .arg(lock.map_or_else(String::new, |path| path.to_string_lossy().into_owned()))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn()
+            .expect("the trap starts");
+        wait_for_file(&ready);
+        let group = SystemLauncher::identify(child.id()).expect("the trap leads its group");
+        TermTrap {
+            child,
+            termed,
+            group,
+        }
+    }
+
+    /// Whether the group was sent `TERM` and said so, looking for `window` before it answers no.
+    fn was_termed_within(&self, window: Duration) -> bool {
+        let until = Instant::now() + window;
+        loop {
+            if self.termed.exists() {
+                return true;
+            }
+            if Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+impl Drop for TermTrap {
+    fn drop(&mut self) {
+        common::leaderless::kill(self.child.id(), true);
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Writes `group` as the session group in the state of the run, as a state file that names a group would.
+fn name_group(project: &Path, run_id: &str, group: ProcessGroup) {
+    let mut store = FileRunStore::existing(project)
+        .unwrap()
+        .expect("a runs folder");
+    let mut state = run_state(project, run_id);
+    state.session_group = Some(group);
+    store.write_state(run_id, &state.to_text()).unwrap();
+}
+
+/// How long a test looks for a signal that must not come. A signal that does come is sent before the route answers.
+const QUIET_WINDOW: Duration = Duration::from_millis(300);
+
+#[test]
+fn stop_never_signals_a_run_whose_lock_is_held() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let record = LockRecord {
+        owner: Owner {
+            pid: 1,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        },
+        run_id: run_id.clone(),
+    };
+    let lock = FileRunLock::new(project);
+    fs::write(lock.path(), record.to_text()).unwrap();
+    let scratch = TempDir::new("canvas-trap");
+    let trap = TermTrap::start(scratch.path(), Some(lock.path()));
+    assert!(matches!(
+        FileRunLock::peek(project).unwrap(),
+        Peek::Held(Some(_))
+    ));
+    name_group(project, &run_id, trap.group.clone());
+    let launcher = || SystemLauncher::new();
+    for round in 1..=2 {
+        let reply = stop(&f, &run_id);
+        assert_eq!(reply.status, 202, "round {round}: {}", reply.body);
+        assert!(!trap.was_termed_within(QUIET_WINDOW), "round {round}");
+        assert_eq!(launcher().group_state(&trap.group), GroupState::Matches);
+    }
+    assert!(has_marker(project, &run_id));
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Running);
+}
+
+#[test]
+fn stop_signals_only_through_the_settle_and_its_start_time_check() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let scratch = TempDir::new("canvas-trap");
+    let trap = TermTrap::start(scratch.path(), None);
+    // The state names the group with another start time: the number now belongs to another process.
+    let mut named = trap.group.clone();
+    named.started = "linux:another".to_string();
+    name_group(project, &run_id, named);
+    assert_not_running(&stop(&f, &run_id));
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Halted);
+    assert!(!trap.was_termed_within(QUIET_WINDOW));
+    assert_eq!(
+        SystemLauncher::new().group_state(&trap.group),
+        GroupState::Matches
+    );
+    assert!(!has_marker(project, &run_id));
+}
+
+#[test]
+fn stop_of_a_run_whose_lock_another_run_holds_is_409() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let other = OtherOwner::start(project, "20261024-0412-zzzzz");
+    assert_not_running(&stop(&f, &run_id));
+    drop(other);
+    // A check of a finished run holds the lock too, and its record names no run.
+    let verify = OtherOwner::start_with_text(
+        project,
+        &LockRecord::verify(Owner {
+            pid: 1,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        })
+        .to_text(),
+    );
+    assert_not_running(&stop(&f, &run_id));
+    // Neither refusal ended the run or made a marker: that run is for whoever looks at it once the lock is free.
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Running);
+    assert!(!has_marker(project, &run_id));
+    drop(verify);
+}
+
+/// A process that holds the claim file of the lock, as a start does for a moment: a peek finds the owner unknown.
+fn hold_claim(project: &Path) -> OtherOwner {
+    let claim = project.join(".konductor/runs").join(CLAIM_FILE);
+    let child = Command::new("sh")
+        .arg("-c")
+        .arg("exec 9<>\"$0\"; flock --exclusive 9 && exec sleep 60")
+        .arg(&claim)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("flock is installed");
+    let until = Instant::now() + Duration::from_secs(10);
+    while FileRunLock::peek(project).unwrap() != Peek::Held(None) {
+        assert!(Instant::now() < until, "the child never took the claim");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    OtherOwner(child)
+}
+
+#[test]
+fn stop_while_the_claim_is_busy_answers_202_and_a_retry_names_the_holder() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let busy = hold_claim(project);
+    // Someone lives while the claim is taken, and a marker for a run that is gone does no harm.
+    let first = stop(&f, &run_id);
+    assert_eq!(first.status, 202, "{}", first.body);
+    assert!(has_marker(project, &run_id));
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Running);
+    drop(busy);
+    // The claim is free and nobody holds the lock, so the run is the dead run of an owner that is gone.
+    assert_not_running(&stop(&f, &run_id));
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Halted);
+}
+
+/// The peek that a stop makes takes the claim file for a moment, and a start in the same server that met it would be
+/// refused with no run named. A start that is at work holds the lock for starts, so a stop waits for it and the two
+/// never meet. The start is held at its gate while the stop is sent, and the stop is not answered until the start has
+/// ended.
+#[test]
+fn a_stop_never_makes_a_start_fail_on_the_lock() {
+    let _serial = one_at_a_time();
+    let (f, release) = gated_fixture();
+    trust(&f);
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let (answered, answers) = mpsc::channel();
+    let (started, stopped) = std::thread::scope(|scope| {
+        let start = scope.spawn(|| call(&f, "POST", "/api/run", Some(run_body())));
+        wait_until("the start to be at work", || {
+            f.entry.entered.load(Ordering::SeqCst) == 1
+        });
+        let stop_while_it_works = scope.spawn(|| {
+            let reply = stop(&f, &run_id);
+            let _ = answered.send(());
+            reply
+        });
+        // A stop that does not wait for the start answers within a moment, and a stop that waits is never answered
+        // before the start is let go.
+        assert!(
+            answers.recv_timeout(Duration::from_millis(300)).is_err(),
+            "the stop was answered while a start was at work"
+        );
+        release.send(()).unwrap();
+        (start.join().unwrap(), stop_while_it_works.join().unwrap())
+    });
+    // The start met the lock of the run, and read its record: it was never refused with the owner unknown.
+    assert_eq!(
+        (started.status, started.code().as_str()),
+        (409, "already_running"),
+        "{}",
+        started.body
+    );
+    assert_eq!(
+        started.json().get("run_id").and_then(Json::as_str),
+        Some(run_id.as_str())
+    );
+    assert_eq!(stopped.status, 202, "{}", stopped.body);
+    assert!(has_marker(project, &run_id));
 }

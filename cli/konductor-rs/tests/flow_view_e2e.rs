@@ -632,6 +632,21 @@ fn a_canvas_run_with_a_failing_check_logs_the_check_and_tells_the_page_only_the_
         Some(64),
         "{state}"
     );
+    // It also keeps the exact bytes it hashed, which `GET /api/runs/{id}/workflow` gives back.
+    assert_eq!(
+        std::fs::read_to_string(
+            project
+                .root
+                .join(format!(".konductor/runs/{run_id}/workflow.yml"))
+        )
+        .unwrap(),
+        workflow
+    );
+    let (status, _, kept) = view.call("GET", &format!("/api/runs/{run_id}/workflow"), None);
+    assert_eq!(status, 200, "{kept}");
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(kept["text"], workflow.as_str());
+    assert_eq!(kept["changed"], false);
     assert_eq!(view.stop("HUP").code(), Some(0));
     let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
     assert!(
@@ -686,6 +701,69 @@ fn a_signal_ends_the_program_of_a_running_check_and_the_server_exits_0() {
     let state: serde_json::Value = serde_json::from_str(&state).unwrap();
     assert_eq!(state["status"], "halted", "{state}");
     assert_eq!(state["checks"]["note-has-text"], "deferred");
+}
+
+/// An empty `stop` file in the run folder, made by hand as `touch` would, ends the program of the check that runs and
+/// halts the run for the stop. The server goes on, and the run reads the same through the page.
+#[test]
+fn a_stop_marker_ends_the_check_of_a_canvas_run_and_the_server_goes_on() {
+    let project = Project::new("stop-marker-check");
+    let pid_file = project.root.join("check.pid");
+    let workflow = checks_example().replace(
+        "run: [test, -s, NOTE.md]",
+        &format!(
+            "run: [sh, -c, 'sleep 300 & echo $! > {}; wait']",
+            pid_file.display()
+        ),
+    );
+    let (view, _log) = view_of_a_workflow_with_checks(&project, "hello-checks", &workflow);
+    let (status, _, body) = view.call("POST", "/api/run", Some("{\"params\":{\"goal\":\"g\"}}"));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    let child = loop {
+        if let Some(pid) = std::fs::read_to_string(&pid_file)
+            .ok()
+            .and_then(|text| text.trim().parse::<u32>().ok())
+        {
+            break pid;
+        }
+        assert!(Instant::now() < until, "the check never started");
+        std::thread::sleep(Duration::from_millis(25));
+    };
+    assert!(alive(child));
+    std::fs::write(
+        project.root.join(format!(".konductor/runs/{run_id}/stop")),
+        "",
+    )
+    .unwrap();
+    let until = Instant::now() + Duration::from_secs(30);
+    let run = loop {
+        let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            break json["run"].clone();
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(run["status"], "halted", "{run}");
+    assert_eq!(run["exit_code"], 1, "{run}");
+    assert_eq!(run["stages"]["note"]["reason"], "STOPPED", "{run}");
+    assert_eq!(run["checks"]["note-has-text"], "deferred", "{run}");
+    let until = Instant::now() + Duration::from_secs(10);
+    while alive(child) {
+        assert!(Instant::now() < until, "the check outlived the stop");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    // The server is still there, and a signal ends it as always.
+    let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(view.stop("HUP").code(), Some(0));
 }
 
 /// A canvas run of a workflow with a `run` check, on a `PATH` with no `timeout` program, says so in the log of the server

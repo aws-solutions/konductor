@@ -25,6 +25,7 @@ pub mod run_events;
 pub mod run_lock;
 pub mod run_store;
 pub mod shipped;
+pub mod stop;
 pub mod terminal;
 #[cfg(test)]
 mod test_scratch;
@@ -53,5 +54,6 @@ pub use run_events::{EventSink, NoEvents};
 pub use run_lock::FileRunLock;
 pub use run_store::{ensure_runs_ignored, FileRunStore};
 pub use shipped::{Entry, Library, Row, Status};
+pub use stop::{StopCheck, StopMarker, STOP_FILE, STOP_POLL};
 pub use terminal::StdTerminal;
 pub use trust_store::FileTrustStore;

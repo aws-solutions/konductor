@@ -121,6 +121,7 @@ More in [Contributing and customizing](appendix/contributing.md).
 | [docs/guides/getting-started-claude.md](../guides/getting-started-claude.md) | Claude Code setup, including agent-teams configuration |
 | [docs/guides/slack-integration.md](../guides/slack-integration.md) | Optional Slack MCP setup for `k-researcher` |
 | [docs/guides/asana-integration.md](../guides/asana-integration.md) | Optional Asana MCP setup for `k-product-manager` |
+| [docs/guides/your-first-workflow.md](../guides/your-first-workflow.md) | Check and run a workflow file with `konductor flow`, with no AI |
 
 ---
 
