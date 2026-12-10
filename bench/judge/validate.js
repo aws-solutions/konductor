@@ -94,6 +94,13 @@ function parseJsonReply(text) {
   const strict = parseJsonStrict(text);
   if (strict.ok) return strict;
   let s = String(text ?? '').trim();
+  // A plan line before the verdict ("I will check the claims first."), each on its own line, with the JSON starting on a line of its
+  // own and running to the end. Same-line prose and anything after the JSON still fail.
+  const lead = s.match(/^(?:(?!```)[^{\n][^\n]*\n|[ \t]*\n)+(?=\{)/);
+  if (lead) {
+    const rest = parseJsonReply(s.slice(lead[0].length));
+    return rest.ok ? { ...rest, prefaced: true } : strict;
+  }
   const fence = s.match(/^```(?:json)?\s*\n([\s\S]*?)\n?```$/i);
   if (fence) s = fence[1].trim();
   try {

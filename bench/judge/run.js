@@ -111,6 +111,7 @@ async function judgeOnce({ caller, model, prompt, check, maxPromptBytes = prompt
     const checked = parsed.ok ? check(parsed.value) : parsed;
     // A reply read only after repairStrings (validate.js) fixed a stray quote mark or escape is marked, so a report can count them.
     if (checked.ok && parsed.repaired) calls[calls.length - 1].jsonRepaired = true;
+    if (checked.ok && parsed.prefaced) calls[calls.length - 1].jsonPrefaced = true;
     if (checked.ok) return { value: checked, calls, parseFailures };
     parseFailures++;
     calls[calls.length - 1].ok = false;
