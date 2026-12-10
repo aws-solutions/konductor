@@ -75,6 +75,15 @@ pub fn list_workflows(shared: &Shared) -> Result<Reply, ApiError> {
 /// `openWorkflow`: a bare name, found in the project or user folder, becomes the session root. A built-in name is not
 /// found here, because a built-in workflow has no file to save and is opened as a Library copy.
 pub fn open_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
+    open_workflow_with(shared, body, &|| {})
+}
+
+/// [`open_workflow`] with a call a test can use once both locks are held.
+pub(super) fn open_workflow_with(
+    shared: &Shared,
+    body: &Json,
+    after_locks: &dyn Fn(),
+) -> Result<Reply, ApiError> {
     only_fields(body, &["name"])?;
     let name = text_of(body, "name")?.ok_or_else(|| ApiError::new("bad_request"))?;
     if !is_name(&name) {
@@ -89,14 +98,10 @@ pub fn open_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
         .saves
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let found = lookup(shared)
-        .find(&name)
-        .found
-        .filter(|found| found.scope != Scope::Shipped)
-        .ok_or_else(|| {
-            ApiError::new("not_found")
-                .message("There is no workflow with this name in your folders.")
-        })?;
+    after_locks();
+    let found = lookup(shared).find(&name).found.ok_or_else(|| {
+        ApiError::new("not_found").message("There is no workflow with this name in your folders.")
+    })?;
     refuse_while_running(shared)?;
     let checked = check_text(&name, &found.text, &found.source);
     {

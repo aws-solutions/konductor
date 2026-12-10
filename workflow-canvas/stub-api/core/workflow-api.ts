@@ -78,12 +78,10 @@ export class WorkflowApi {
   private readonly library: readonly ShippedWorkflow[];
   private readonly agents: readonly Agent[];
   /**
-   * The hash of the root file when the stub started, which stands for the
-   * user's confirmation in a terminal: a root that is not `untrusted` begins
-   * trusted. A save that changes the bytes leaves the record where it is, so
-   * the file stops matching it, as the contract says.
+   * The hash each trusted file had, by name; the root at the start stands for
+   * a terminal trust.
    */
-  private trustedHash: string | undefined;
+  private readonly trusted = new Map<string, string>();
   private otherRunStarted = false;
 
   constructor(options: WorkflowApiOptions) {
@@ -96,9 +94,9 @@ export class WorkflowApi {
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
     this.agents = options.agents ?? AGENTS;
-    this.trustedHash = this.behavior.untrusted
-      ? undefined
-      : this.rootStore.read(this.root)?.hash;
+    const startHash = this.rootStore.read(this.root)?.hash;
+    if (!this.behavior.untrusted && startHash)
+      this.trusted.set(this.root, startHash);
   }
 
   loadWorkflow(name: string | undefined): WorkflowDocument {
@@ -165,7 +163,7 @@ export class WorkflowApi {
     const view = check.view;
     resolveParams(params, view);
     const stageNames = view.stages.map((stage) => stage.name);
-    if (this.trustedHash !== file.hash) throw untrusted(target);
+    if (this.trusted.get(target) !== file.hash) throw untrusted(target);
     this.findOtherRun();
     const active = this.runs.activeRunId();
     if (active) {
@@ -293,7 +291,6 @@ export class WorkflowApi {
       );
     }
     this.store.save(name, text, null);
-    this.trustedHash = undefined;
     this.root = name;
     this.rootStore = this.store;
     return this.loadWorkflow(undefined);
