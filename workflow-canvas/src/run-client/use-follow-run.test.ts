@@ -79,6 +79,14 @@ class HeldSession {
     await settle();
   }
 
+  /** Answers the newest call, which is not the long poll held before it. */
+  async answerNewest(body: unknown): Promise<void> {
+    const call = this.held.pop();
+    if (!call) throw new Error('No call is waiting.');
+    call.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    await settle();
+  }
+
   async drop(): Promise<void> {
     this.held.shift()?.reject(new TypeError('network error'));
     await settle();
@@ -118,6 +126,14 @@ const finishedEvent = (seq: number) => ({
   status: 'passed',
   exit_code: 0,
 });
+const lastLine = {
+  seq: 2,
+  run_id: 'r1',
+  type: 'console',
+  stage: 'draft',
+  n: 1,
+  text: 'last line',
+};
 const page = (events: { seq: number }[], finished = false) => ({
   events,
   next: events.at(-1)?.seq ?? 0,
@@ -473,6 +489,14 @@ describe('useFollowRun without the event stream', () => {
     );
   }
 
+  const STOPPED_STATE = runStateOf(
+    {
+      draft: { status: 'blocked', reason: 'STOPPED' },
+      review: { status: 'pending' },
+    },
+    { status: 'halted', exitCode: 1 },
+  );
+
   const QUEUED = runStateOf({
     draft: { status: 'pending' },
     review: { status: 'pending' },
@@ -627,22 +651,34 @@ describe('useFollowRun without the event stream', () => {
 
     act(() => result.current.readEnd());
     expect(states.calls).toEqual(['r1']);
-    act(() =>
-      states.answer(
-        runStateOf(
-          {
-            draft: { status: 'blocked', reason: 'STOPPED' },
-            review: { status: 'pending' },
-          },
-          { status: 'halted', exitCode: 1 },
-        ),
-      ),
-    );
+    act(() => states.answer(STOPPED_STATE));
     await settle();
+    // The last events are read at once, beside the long poll held open.
+    expect(session.paths.at(-1)).toBe(runEventsPath('r1', 0, 0));
+    await session.answerNewest(page([]));
 
     expect(result.current.status).toEqual({ kind: 'finished' });
     expect(result.current.run?.outcome?.status).toBe('halted');
     expect(session.inFlight).toBe(0);
+  });
+
+  it('keeps the last events that arrive after the read of the run on readEnd', async () => {
+    const session = new HeldSession();
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states, { readEvents: session.readEvents });
+    await settle();
+
+    act(() => result.current.readEnd());
+    act(() => states.answer(STOPPED_STATE));
+    await settle();
+    await session.answerNewest(
+      page([stageState(1, 'draft', 'running'), lastLine]),
+    );
+
+    const draft = result.current.run?.stages.find((s) => s.name === 'draft');
+    expect(draft?.console.map((line) => line.text)).toEqual(['last line']);
+    expect(draft?.status).toBe('blocked');
+    expect(result.current.status).toEqual({ kind: 'finished' });
   });
 
   it('leaves a follow that failed as it is on readEnd', async () => {

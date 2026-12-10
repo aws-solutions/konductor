@@ -967,7 +967,7 @@ describe('RunView, Stop run on a server that can stop a run', () => {
 
   it('reads the run once when the server says it is not running, and shows its end', async () => {
     const held = heldStop();
-    const { states } = drawn({ stop: held.stop, readsRun: true });
+    const { states, events } = drawn({ stop: held.stop, readsRun: true });
     await press();
     await pressStop();
     expect(states.calls).toEqual([]);
@@ -982,6 +982,10 @@ describe('RunView, Stop run on a server that can stop a run', () => {
         ),
       );
     });
+    // The last events are read before the end is shown.
+    await act(async () =>
+      events.answerNewest(eventsAnswer([], { done: true })),
+    );
 
     expect(screen.getByTestId('run-progress').textContent).toContain(
       'Run passed.',

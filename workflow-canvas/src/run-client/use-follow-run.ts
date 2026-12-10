@@ -4,6 +4,7 @@ import type { Scheduler } from '../execution/core/ports';
 import { startFollowing, type FollowedRun } from '../execution/core/run-follow';
 import { applyRunState } from '../execution/core/run-state';
 import {
+  foldEnd,
   followRunEvents,
   type FollowEnd,
   type ReadEvents,
@@ -43,8 +44,9 @@ export interface FollowRunState {
   readonly retry: () => void;
   /**
    * Reads the run once, as the poll does, and ends the follow when that read
-   * says the run has ended. It does nothing without `readRunState`, after a
-   * failed read, or when the follow is not `following`.
+   * says the run has ended, after one more read of the events, as the event
+   * follower makes at its own end. It does nothing without `readRunState`,
+   * after a failed read of the run, or when the follow is not `following`.
    */
   readonly readEnd: () => void;
 }
@@ -220,13 +222,26 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
       }
       if (signal.aborted || !reply.ok) return;
       if (reply.state.status === 'running') return;
-      const state = reached.current;
-      if (state !== undefined && state.status.kind !== 'following') return;
-      const from = state?.run ?? startFollowing(latest.current.order);
-      update({
-        run: applyRunState(from, reply.state),
-        status: { kind: 'finished' },
-      });
+      const following = () => {
+        const state = reached.current;
+        return state === undefined || state.status.kind === 'following';
+      };
+      if (!following()) return;
+      const from = reached.current?.run ?? startFollowing(latest.current.order);
+      const { now } = latest.current;
+      // On the event stream the last events are read first, as the follower
+      // does at its own end; the poll has none to read.
+      const run =
+        readEvents === undefined
+          ? applyRunState(from, reply.state)
+          : await foldEnd(
+              { ports: { readEvents, scheduler, now }, runId, signal },
+              from,
+              from.next,
+              reply.state,
+            );
+      if (signal.aborted || !following()) return;
+      update({ run, status: { kind: 'finished' } });
       // The follower still holds its long poll open; the run has ended.
       controller.abort();
     };
