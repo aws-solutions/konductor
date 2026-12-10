@@ -24,6 +24,7 @@ import { MAX_GOAL_CHARS } from '../../stub-api/core/contract.ts';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
 import type { DesignerPage } from '../support/designer-page';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
+import { sessionWithProject, type SessionReply } from '../support/session';
 
 // Run with `npm run screenshots`. These save the PNGs of the page views. They
 // assert only what they must to reach the state they save.
@@ -91,9 +92,12 @@ test('capture the New recipe review step in the dark mode', async ({
 
 // The `canvas` fixture leaves the start screen, so these open the page
 // themselves.
-async function openStartScreen(page: Page): Promise<WorkflowCanvasPage> {
+async function openStartScreen(
+  page: Page,
+  session?: SessionReply,
+): Promise<WorkflowCanvasPage> {
   const canvas = new WorkflowCanvasPage(page);
-  await canvas.openStartScreen();
+  await canvas.openStartScreen(session);
   return canvas;
 }
 
@@ -108,6 +112,31 @@ test('capture the start screen in the dark mode', async ({ page }) => {
   await canvas.switchTheme();
 
   await saveFullPageScreenshot(page, 'next-start-dark');
+});
+
+// A session that names its project, so the top bar shows the project line
+// above the recipes that Open yours lists.
+async function openYourRecipes(page: Page): Promise<WorkflowCanvasPage> {
+  const canvas = await openStartScreen(page, sessionWithProject());
+  await expect(page.getByRole('list', { name: 'Your recipes' })).toBeVisible();
+  return canvas;
+}
+
+test('capture your recipes and the project folder on the start screen', async ({
+  page,
+}) => {
+  await openYourRecipes(page);
+
+  await saveFullPageScreenshot(page, 'next-start-yours');
+});
+
+test('capture your recipes and the project folder on the start screen in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openYourRecipes(page);
+  await canvas.switchTheme();
+
+  await saveFullPageScreenshot(page, 'next-start-yours-dark');
 });
 
 // A real copy would move the root of the one stub session that every other
