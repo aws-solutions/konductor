@@ -18,7 +18,9 @@ describe('reasonSentence', () => {
   });
 
   it('says a stage blocked for STOPPED was stopped by a stop request', () => {
-    expect(reasonSentence('STOPPED')).toBe('The run was asked to stop.');
+    expect(reasonSentence('STOPPED')).toBe(
+      'The run was stopped while this stage ran, or before it started.',
+    );
   });
 
   it.each(['OUT_OF_CREDIT', '', 'toString', '__proto__'])(
