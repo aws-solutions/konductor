@@ -104,8 +104,10 @@ describe('liveOutputReasonOf', () => {
 
 describe('runStopServed', () => {
   it('asks a run to stop only on a session that lists the call', () => {
-    expect(runStopServed([...EVERY_OPERATION, 'stopRun'])).toBe(true);
-    expect(runStopServed(EVERY_OPERATION)).toBe(false);
+    expect(runStopServed(EVERY_OPERATION)).toBe(true);
+    expect(
+      runStopServed(EVERY_OPERATION.filter((op) => op !== 'stopRun')),
+    ).toBe(false);
   });
 
   it('does not ask on a session that lists nothing', () => {
