@@ -273,7 +273,8 @@ function validateSettings(config, errors) {
  * The settings of a rerun on another checkout's text with a mixed judge panel (run-sheet row 54): judge_backend_by_seat
  * (seat -> opencode or kiro), kiro_cap_credits (the credit cap every kiro seat shares, needed when one is set),
  * skills_root (where the arms read skills/ and agents/, relative to the repository root), only_tasks (the task ids a
- * pilot keeps) and subject_bin with subject_bin_sha256 (the pinned Claude Code file). All are off at their defaults.
+ * pilot keeps), shared_control_run (the run whose without arm and checklists this run reuses) and subject_bin with
+ * subject_bin_sha256 (the pinned Claude Code file). All are off at their defaults.
  */
 function validateRerunSettings(config, errors) {
   const backends = config.judge_backend_by_seat;
@@ -297,6 +298,9 @@ function validateRerunSettings(config, errors) {
   const only = config.only_tasks;
   if (only !== null && (!Array.isArray(only) || !only.length || !only.every((id) => typeof id === 'string' && id)))
     errors.push('only_tasks: must be null or a non-empty list of task ids');
+  // The layout checks the name itself (layout.js requireRunId) when the run opens.
+  if (config.shared_control_run !== null && (typeof config.shared_control_run !== 'string' || !config.shared_control_run.trim()))
+    errors.push('shared_control_run: must be null or a run id');
   const { subject_bin: bin, subject_bin_sha256: sha } = config;
   if ((bin === null) !== (sha === null))
     errors.push(bin === null ? 'subject_bin: set it with subject_bin_sha256' : 'subject_bin_sha256: set it with subject_bin');

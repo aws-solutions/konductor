@@ -282,6 +282,52 @@
         { "path": "{WS}/reports/skill-deep-dive-ergo-packet-e2e-test-strategy-2026-12-09.md", "why": "packet 4 is call E4's whole prompt" }
       ],
       "done": { "file": "{WS}/reports/skill-deep-dive-ergo-reply-e2e-test-strategy-2026-12-09.md" }
+    },
+    {
+      "id": "54a", "title": "skill rerun pilot (row 54, first): Claude Code on 2 task-decomposition tasks, old text (main 715c8f2d8) then fixed text (mate/skill-fix-task-decomposition 32bec7941) sharing one without arm; reading A by luna, Ergo (kiro-cli) and grok-4.7; inside the row-54 caps", "checkout": "r54-bench", "script": "scripts/bench/job.js", "args": ["{each}","--root","{CO}"], "planArgs": ["{each}","--root","{CO}","--dry-run"], "caps": [{"via":"fixed","value":290,"unit":"USD"},{"via":"fixed","value":1350,"unit":"credits"}], "approved": "owner 12-10 about 16:40 UTC: 'Approve C: Claude Code 2 runs'",
+      "each": [
+        ["pairs","--skills","task-decomposition","--run","pilot-main","--config","worktrees/r54-bench/bench/ops/row54/config-pilot-main.json"],
+        ["checklists","--skills","task-decomposition","--run","pilot-main","--config","worktrees/r54-bench/bench/ops/row54/config-pilot-main.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition","--run","pilot-main","--config","worktrees/r54-bench/bench/ops/row54/config-pilot-main.json"],
+        ["pairs","--skills","task-decomposition","--run","pilot-fix","--config","worktrees/r54-bench/bench/ops/row54/config-pilot-fix.json"],
+        ["checklists","--skills","task-decomposition","--run","pilot-fix","--config","worktrees/r54-bench/bench/ops/row54/config-pilot-fix.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition","--run","pilot-fix","--config","worktrees/r54-bench/bench/ops/row54/config-pilot-fix.json"]
+      ]
+    },
+    {
+      "id": "54", "title": "skill rerun (option C): 4 skills (task-decomposition, sprint-planning, frontend-development, e2e-test-strategy), 58 tasks, Claude Code 2.1.330 with Sonnet 5.5, 2 reps; arms without (once a rep), old text (main 715c8f2d8), fixed text (the 4 mate/skill-fix-* branches); reading A by luna, Ergo (kiro-cli) and grok-4.7; rep r1 whole before r2", "checkout": "r54-bench", "script": "scripts/bench/job.js", "args": ["{each}","--root","{CO}"], "planArgs": ["{each}","--root","{CO}","--dry-run"], "caps": [{"via":"fixed","value":290,"unit":"USD"},{"via":"fixed","value":1350,"unit":"credits"}], "approved": "owner 12-10 about 16:40 UTC: 'Approve C: Claude Code 2 runs'", "needs": ["54a"],
+      "each": [
+        ["pairs","--skills","task-decomposition,sprint-planning,frontend-development,e2e-test-strategy","--run","main-r1","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["checklists","--skills","task-decomposition,sprint-planning,frontend-development,e2e-test-strategy","--run","main-r1","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition,sprint-planning,frontend-development,e2e-test-strategy","--run","main-r1","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["pairs","--skills","task-decomposition","--run","fix-td-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-td-r1.json"],
+        ["checklists","--skills","task-decomposition","--run","fix-td-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-td-r1.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition","--run","fix-td-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-td-r1.json"],
+        ["pairs","--skills","sprint-planning","--run","fix-sp-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-sp-r1.json"],
+        ["checklists","--skills","sprint-planning","--run","fix-sp-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-sp-r1.json"],
+        ["judge","--scale","outcome","--skills","sprint-planning","--run","fix-sp-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-sp-r1.json"],
+        ["pairs","--skills","frontend-development","--run","fix-fe-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-fe-r1.json"],
+        ["checklists","--skills","frontend-development","--run","fix-fe-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-fe-r1.json"],
+        ["judge","--scale","outcome","--skills","frontend-development","--run","fix-fe-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-fe-r1.json"],
+        ["pairs","--skills","e2e-test-strategy","--run","fix-e2e-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-e2e-r1.json"],
+        ["checklists","--skills","e2e-test-strategy","--run","fix-e2e-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-e2e-r1.json"],
+        ["judge","--scale","outcome","--skills","e2e-test-strategy","--run","fix-e2e-r1","--config","worktrees/r54-bench/bench/ops/row54/config-fix-e2e-r1.json"],
+        ["pairs","--skills","task-decomposition,sprint-planning,frontend-development,e2e-test-strategy","--run","main-r2","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["checklists","--skills","task-decomposition,sprint-planning,frontend-development,e2e-test-strategy","--run","main-r2","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition,sprint-planning,frontend-development,e2e-test-strategy","--run","main-r2","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["pairs","--skills","task-decomposition","--run","fix-td-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-td-r2.json"],
+        ["checklists","--skills","task-decomposition","--run","fix-td-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-td-r2.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition","--run","fix-td-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-td-r2.json"],
+        ["pairs","--skills","sprint-planning","--run","fix-sp-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-sp-r2.json"],
+        ["checklists","--skills","sprint-planning","--run","fix-sp-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-sp-r2.json"],
+        ["judge","--scale","outcome","--skills","sprint-planning","--run","fix-sp-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-sp-r2.json"],
+        ["pairs","--skills","frontend-development","--run","fix-fe-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-fe-r2.json"],
+        ["checklists","--skills","frontend-development","--run","fix-fe-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-fe-r2.json"],
+        ["judge","--scale","outcome","--skills","frontend-development","--run","fix-fe-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-fe-r2.json"],
+        ["pairs","--skills","e2e-test-strategy","--run","fix-e2e-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-e2e-r2.json"],
+        ["checklists","--skills","e2e-test-strategy","--run","fix-e2e-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-e2e-r2.json"],
+        ["judge","--scale","outcome","--skills","e2e-test-strategy","--run","fix-e2e-r2","--config","worktrees/r54-bench/bench/ops/row54/config-fix-e2e-r2.json"]
+      ]
     }
   ]
 }

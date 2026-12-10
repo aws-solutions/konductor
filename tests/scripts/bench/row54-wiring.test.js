@@ -35,6 +35,7 @@ test('the example holds the row-54 settings at their off defaults', () => {
   assert.equal(example.kiro_cap_credits, null);
   assert.equal(example.subject_bin, null);
   assert.equal(example.subject_bin_sha256, null);
+  assert.equal(example.shared_control_run, null);
 });
 
 test('the row-54 settings are checked: a kiro seat needs a credit cap, a backend is opencode or kiro, a pin needs both fields', () =>
@@ -67,7 +68,7 @@ test('skills_root moves skills/ and agents/ to another checkout (relative to the
       assert.equal(moved.baselinesDir, layout.baselinesDir, 'the baselines stay in the bench checkout');
       const kept = loadBaseline(moved, helpers.SKILL).batches.flatMap((b) => b.tasks.scenarios.map((s) => s.id));
       assert.deepEqual(kept, [firstId]);
-      assert.equal(applyConfigToLayout(layout, { skills_root: null, only_tasks: null }), layout, 'off: the same layout');
+      assert.equal(applyConfigToLayout(layout, { skills_root: null, only_tasks: null, shared_control_run: null }), layout, 'off: the same layout');
     } finally {
       fs.rmSync(other, { recursive: true, force: true });
     }
@@ -175,6 +176,26 @@ test('a plan with none of the rerun settings on has no rerun block', () => {
   assert.equal(plan.rerun, undefined);
   assert.doesNotMatch(renderPlan(plan), /Rerun settings/);
 });
+
+test('shared_control_run: the without arm, its judgments and the checklists come from that run; the with arm stays in this one', () =>
+  helpers.withTmp((dir) => {
+    const config = loadConfig({ file: settingsFile(dir, { shared_control_run: 'main-r1' }) });
+    const layout = applyConfigToLayout(createLayout({ root: dir, runId: 'fix-td-r1' }), config);
+    const own = path.join(dir, 'bench', 'out', 'fix-td-r1');
+    const shared = path.join(dir, 'bench', 'out', 'main-r1');
+    assert.equal(layout.sharedRunId, 'main-r1');
+    assert.equal(layout.answerFile('s', 'b', 't1', 'without'), path.join(shared, 'answers', 's', 'b', 't1.without.json'));
+    assert.equal(layout.answerFile('s', 'b', 't1', 'with'), path.join(own, 'answers', 's', 'b', 't1.with.json'));
+    assert.equal(layout.subjectRunDir('s', 'b', 't1', 'without'), path.join(shared, 'raw', 's', 'b', 't1.without'));
+    assert.equal(layout.subjectRunDir('s', 'b', 't1', 'with'), path.join(own, 'raw', 's', 'b', 't1.with'));
+    assert.equal(layout.checklistFile('s', 'b', 't1'), path.join(shared, 'checklists', 's', 'b', 't1.json'));
+    assert.equal(layout.judgmentFile('outcome', 's', 'b', 't1', 'luna', 'without'), path.join(shared, 'judgments', 'outcome', 's', 'b', 't1.luna.without.json'));
+    assert.equal(layout.judgmentFile('outcome', 's', 'b', 't1', 'luna', 'with'), path.join(own, 'judgments', 'outcome', 's', 'b', 't1.luna.with.json'));
+    const off = createLayout({ root: dir, runId: 'fix-td-r1' });
+    assert.equal(off.answerFile('s', 'b', 't1', 'without'), path.join(own, 'answers', 's', 'b', 't1.without.json'));
+    assert.throws(() => loadConfig({ file: settingsFile(dir, { shared_control_run: '' }) }), /shared_control_run: must be null or a run id/);
+    assert.throws(() => createLayout({ root: dir, runId: 'a', sharedRunId: 'a' }), /shared run must be another run/);
+  }));
 
 test('the kiro judge refuses a call with no caller, before it reserves anything', async () => {
   const ledger = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r54-')), 'kiro-ledger.jsonl');

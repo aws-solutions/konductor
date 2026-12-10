@@ -120,13 +120,21 @@ function requireOneOf(description, value, allowed) {
  * Paths for one repository root and one run. Nothing is read or created here except batches(). `skillsRoot` (default
  * `root`) is the checkout whose skills/ and agents/ the arms read, so a run can measure another commit's skill text
  * against the baselines and the bench code of `root` (run-sheet row 54). `onlyTasks`, when given, is the set of task
- * ids a run keeps (baseline.js loadBaseline drops the rest), for a pilot of a few tasks.
+ * ids a run keeps (baseline.js loadBaseline drops the rest), for a pilot of a few tasks. `sharedRunId`, when given,
+ * is the run whose `without` arm (answers, raw logs, judgments) and checklists this run reads and writes, so two runs
+ * that differ only in the skill text share one control and one checklist per task, and the control is not paid twice.
  */
-function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = root, onlyTasks = null } = {}) {
+function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = root, onlyTasks = null, sharedRunId = null } = {}) {
   const benchDir = path.join(root, 'bench');
   const baselinesDir = path.join(benchDir, 'baselines');
   const outDir = path.join(benchDir, 'out');
   const runDir = path.join(outDir, requireRunId(runId));
+  if (sharedRunId !== null && requireRunId(sharedRunId) === runId)
+    throw new LayoutError(`the shared run must be another run than ${JSON.stringify(runId)}`);
+  const sharedDir = sharedRunId === null ? runDir : path.join(outDir, sharedRunId);
+  // The folder an arm's files live in: the shared run's for the control (without), this run's for the skill arm.
+  // The arm name itself is checked where the file name is built, after the other names, as before.
+  const armRunDir = (arm) => (arm === 'without' ? sharedDir : runDir);
   const controlSkillsDir = path.join(root, 'scripts', 'bench', 'skills');
   const controlsDir = path.join(root, 'scripts', 'bench', 'controls');
   const baselineDir = (skill) =>
@@ -139,9 +147,9 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = r
       isControlName(skill) ? controlSkillsDir : path.join(skillsRoot, 'skills'),
       requireSafeSegment('skill', skill),
     );
-  const taskTree = (kind, skill, batch) =>
+  const taskTree = (kind, skill, batch, base = runDir) =>
     path.join(
-      runDir,
+      base,
       kind,
       requireSafeSegment('skill', skill),
       requireSafeSegment('batch', batch),
@@ -152,6 +160,7 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = r
     runId,
     skillsRoot,
     onlyTasks: onlyTasks ? Object.freeze([...onlyTasks]) : null,
+    sharedRunId,
     skillsDir: path.join(skillsRoot, 'skills'),
     agentsDir: path.join(skillsRoot, 'agents'),
     benchDir,
@@ -195,23 +204,23 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = r
 
     answerFile: (skill, batch, taskId, arm) =>
       path.join(
-        taskTree('answers', skill, batch),
+        taskTree('answers', skill, batch, armRunDir(arm)),
         `${requireSafeSegment('task id', taskId)}.${requireOneOf('arm', arm, ARMS)}.json`,
       ),
     checklistFile: (skill, batch, taskId) =>
       path.join(
-        taskTree('checklists', skill, batch),
+        taskTree('checklists', skill, batch, sharedDir),
         `${requireSafeSegment('task id', taskId)}.json`,
       ),
     /** The folder of one subject run: its raw event log, and nothing else, so the secret sweep scans only that run. */
     subjectRunDir: (skill, batch, taskId, arm) =>
       path.join(
-        taskTree('raw', skill, batch),
+        taskTree('raw', skill, batch, armRunDir(arm)),
         `${requireSafeSegment('task id', taskId)}.${requireOneOf('arm', arm, ARMS)}`,
       ),
     judgmentFile: (scale, skill, batch, taskId, seat, arm) => {
       const dir = path.join(
-        runDir,
+        armRunDir(arm),
         'judgments',
         requireOneOf('scale', scale, SCALES),
         requireSafeSegment('skill', skill),

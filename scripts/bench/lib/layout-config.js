@@ -11,18 +11,19 @@ const { createLayout } = require('./layout');
 const { assertPinned } = require('../../../bench/cap/creditledger');
 
 /**
- * `layout` with the settings' skills root (relative to the layout's root) and pilot task list, or `layout` itself
- * when both are off.
+ * `layout` with the settings' skills root (relative to the layout's root), pilot task list and shared control run, or
+ * `layout` itself when all are off.
  * @param {object} layout createLayout(...)
  * @param {object} config the loaded settings (skills_root, only_tasks)
  */
 function applyConfigToLayout(layout, config) {
-  if (config.skills_root === null && config.only_tasks === null) return layout;
+  if (config.skills_root === null && config.only_tasks === null && config.shared_control_run === null) return layout;
   return createLayout({
     root: layout.root,
     runId: layout.runId,
     skillsRoot: config.skills_root === null ? layout.root : path.resolve(layout.root, config.skills_root),
     onlyTasks: config.only_tasks,
+    sharedRunId: config.shared_control_run,
   });
 }
 

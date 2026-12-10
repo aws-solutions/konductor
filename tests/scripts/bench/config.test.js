@@ -63,6 +63,7 @@ test('the example holds the expected default settings', () => {
     kiro_cap_credits: null,
     skills_root: null,
     only_tasks: null,
+    shared_control_run: null,
     subject_bin: null,
     subject_bin_sha256: null,
   });
@@ -105,6 +106,7 @@ const listSettings = (object, parentPath = '') =>
     if (name === 'judge_backend_by_seat') return [[`${name}.xai`, 'opencode']];
     if (name === 'kiro_cap_credits') return [[name, 100]];
     if (name === 'only_tasks') return [[name, ['t1']]];
+    if (name === 'shared_control_run') return [[name, 'other-run']];
     if (name === 'subject_bin' || name === 'subject_bin_sha256') return [];
     if (!isMap(value))
       return [

@@ -679,7 +679,7 @@ function kiroSeatModels(config) {
 function rerunPlan(context) {
   const { config, layout, pendingByModel } = context;
   const kiroModels = kiroSeatModels(config);
-  const on = kiroModels.size || config.skills_root !== null || config.only_tasks !== null || config.subject_bin !== null;
+  const on = kiroModels.size || config.skills_root !== null || config.only_tasks !== null || config.subject_bin !== null || config.shared_control_run !== null;
   if (!on) return null;
   const kiroCalls = [...kiroModels].reduce(
     (n, model) => n + (pendingByModel.judgeA[model] || 0) + (pendingByModel.judgeB[model] || 0), 0);
@@ -692,6 +692,7 @@ function rerunPlan(context) {
   return {
     skills_root: layout.skillsRoot,
     only_tasks: config.only_tasks,
+    shared_control_run: config.shared_control_run,
     subject_bin: config.subject_bin,
     subject_bin_sha256: config.subject_bin_sha256,
     rubric_writer: rubricWriterModel(config),
@@ -707,6 +708,7 @@ function rerunPlan(context) {
 function renderRerun(rerun) {
   const lines = ['', 'Rerun settings (run-sheet row 54)', `  skill text from: ${rerun.skills_root}`];
   if (rerun.only_tasks) lines.push(`  pilot tasks: ${rerun.only_tasks.join(', ')}`);
+  if (rerun.shared_control_run) lines.push(`  without arm and checklists from run: ${rerun.shared_control_run} (made there once, not paid again)`);
   lines.push(rerun.subject_bin
     ? `  Claude Code: ${rerun.subject_bin} (sha256 ${rerun.subject_bin_sha256.slice(0, 12)}, checked before the pairs job)`
     : '  Claude Code: claude on PATH (no pin set)');
