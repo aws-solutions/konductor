@@ -180,6 +180,7 @@ function drawn({
   stageOutputReason,
   onRunState,
   stop,
+  readsRun = false,
 }: {
   startResult?: Promise<string>;
   /** One answer per start, in order; the last stands for later starts. */
@@ -217,6 +218,8 @@ function drawn({
   onRunState?: (state: RunLifecycle) => void;
   /** Asks a run to stop, on a server that lists `stopRun`. */
   stop?: StopRun;
+  /** The run itself can be read beside its events. */
+  readsRun?: boolean;
 } = {}) {
   const events = new HeldEvents();
   const states = new HeldRunStates();
@@ -245,7 +248,7 @@ function drawn({
   const ports: RunViewPorts = {
     start,
     readEvents: noEventStream ? undefined : events.readEvents,
-    ...(noEventStream ? { readRunState: states.readRunState } : {}),
+    ...(noEventStream || readsRun ? { readRunState: states.readRunState } : {}),
     listRuns,
     readChecks,
     ...(stop ? { stop } : {}),
@@ -837,25 +840,87 @@ describe('RunView, Stop run on a server that can stop a run', () => {
     expect(goingNote()).toBe(STOP_ASKING);
 
     await held.answer('requested');
-    expect(stopButton().textContent).toContain('Stopping');
+    expect(stopButton().textContent).toContain('Stop run');
     expect(goingNote()).toBe(STOP_REQUESTED);
     expect(document.querySelector(OWN_LIVE_REGION)).toBeNull();
   });
 
-  it('keeps the keyboard on Stop run while it waits', async () => {
+  it('keeps the keyboard on Stop run while it asks, and asks again once saved', async () => {
     const held = heldStop();
     drawn({ stop: held.stop });
     await press();
     stopButton().focus();
 
     await pressStop();
-    await held.answer('requested');
-
     // Off by `aria-disabled`, which a focused button keeps its focus through.
     expect(isOff(stopButton())).toBe(true);
     expect(document.activeElement).toBe(stopButton());
     await pressStop();
     expect(held.stop).toHaveBeenCalledTimes(1);
+
+    await held.answer('requested');
+    expect(isOff(stopButton())).toBe(false);
+    await pressStop();
+    expect(held.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives the keyboard to Run when the run ends while Stop run holds it', async () => {
+    const held = heldStop();
+    const { events } = drawn({ stop: held.stop });
+    await press();
+    stopButton().focus();
+    await pressStop();
+    await held.answer('requested');
+
+    await answer(
+      events,
+      eventsAnswer(
+        [
+          running(1, 'draft'),
+          blocked(2, 'draft', 'STOPPED'),
+          finished(3, 'halted'),
+        ],
+        { done: true },
+      ),
+    );
+
+    expect(document.activeElement).toBe(screen.getByTestId('run-open-goal'));
+  });
+
+  it('leaves the keyboard alone when the run ends while it is elsewhere', async () => {
+    const held = heldStop();
+    const { events } = drawn({ stop: held.stop });
+    await press();
+    stopButton().focus();
+    stopButton().blur();
+
+    await answer(
+      events,
+      eventsAnswer([running(1, 'draft'), finished(2, 'halted')], {
+        done: true,
+      }),
+    );
+
+    expect(document.activeElement).not.toBe(
+      screen.getByTestId('run-open-goal'),
+    );
+  });
+
+  it('drops the refusal alert once the run ends', async () => {
+    const held = heldStop();
+    const { events } = drawn({ stop: held.stop });
+    await press();
+    await pressStop();
+    await held.refuse(new Error('There is no run with this id.'));
+
+    await answer(
+      events,
+      eventsAnswer([running(1, 'draft'), finished(2, 'halted')], {
+        done: true,
+      }),
+    );
+
+    expect(screen.queryByTestId('run-stop-error')).toBeNull();
   });
 
   it('says there was nothing to stop when the run was not running', async () => {
@@ -869,6 +934,31 @@ describe('RunView, Stop run on a server that can stop a run', () => {
     expect(goingNote()).toBe(STOP_NOT_RUNNING);
     expect(stopButton().textContent).toContain('Stop run');
     expect(screen.queryByTestId('run-stop-error')).toBeNull();
+  });
+
+  it('reads the run once when the server says it is not running, and shows its end', async () => {
+    const held = heldStop();
+    const { states } = drawn({ stop: held.stop, readsRun: true });
+    await press();
+    await pressStop();
+    expect(states.calls).toEqual([]);
+
+    await held.answer('not_running');
+    expect(states.calls).toEqual([RUN_ID]);
+    await act(async () => {
+      states.answer(
+        runStateOf(
+          { draft: { status: 'passed' }, review: { status: 'passed' } },
+          { status: 'passed', exitCode: 0 },
+        ),
+      );
+    });
+
+    expect(screen.getByTestId('run-progress').textContent).toContain(
+      'Run passed.',
+    );
+    expect(goingNote()).toBeUndefined();
+    expect(isOff(runButton())).toBe(false);
   });
 
   it('shows a refusal and lets the person ask again', async () => {

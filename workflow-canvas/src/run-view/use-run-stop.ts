@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useRef, useState } from 'react';
 import { messageOf } from '../api/message-of';
-import { isStopping, type RunStopState, type StopRun } from './run-stop';
+import type { RunStopState, StopRun } from './run-stop';
 
 const IDLE: RunStopState = { kind: 'idle' };
 
@@ -16,23 +16,26 @@ interface Held {
 /** The ask to stop the run being followed, and the way to make it. */
 export interface RunStop {
   readonly state: RunStopState;
-  /** Asks the run to stop. It does nothing while an ask is in flight or saved. */
+  /** Asks the run to stop. It does nothing while an ask is in flight. */
   ask(): void;
 }
 
 /**
- * Asks the run `runId` to stop through `stop`. The ask in flight is aborted
- * when the run changes and on unmount, and no state is set after that. A
- * change of run drops the state too, so any run, the one left included,
- * starts at `idle`.
+ * Asks the run `runId` to stop through `stop`. A saved ask can be made
+ * again, as the contract allows. The ask in flight is aborted when the run
+ * changes and on unmount, and no state is set after that. A change of run
+ * drops the state too, so any run, the one left included, starts at `idle`.
  */
 export function useRunStop({
   stop,
   runId,
+  onNotRunning,
 }: {
   /** `undefined` for a server that does not serve the call. */
   readonly stop: StopRun | undefined;
   readonly runId: string | undefined;
+  /** Told when the server answers that the run is not running. */
+  readonly onNotRunning?: () => void;
 }): RunStop {
   const [held, setHeld] = useState<Held>();
   const inFlight = useRef<AbortController>(undefined);
@@ -49,8 +52,7 @@ export function useRunStop({
     if (
       stop === undefined ||
       runId === undefined ||
-      inFlight.current !== undefined ||
-      isStopping(state)
+      inFlight.current !== undefined
     ) {
       return;
     }
@@ -63,7 +65,12 @@ export function useRunStop({
     };
     setHeld({ runId, state: { kind: 'asking' } });
     stop(runId, controller.signal).then(
-      (answer) => settle({ kind: answer }),
+      (answer) => {
+        settle({ kind: answer });
+        if (answer === 'not_running' && !controller.signal.aborted) {
+          onNotRunning?.();
+        }
+      },
       (error: unknown) =>
         settle({ kind: 'failed', message: messageOf(error, NO_ANSWER) }),
     );

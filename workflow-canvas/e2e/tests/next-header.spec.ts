@@ -132,8 +132,11 @@ test('asks the run to stop on a server that lists stopRun', async ({
   await canvas.stopRun.click();
 
   await expect(page.getByTestId('run-going-note')).toHaveText(STOP_REQUESTED);
-  await expect(canvas.stopRun).toContainText('Stopping');
+  await expect(page.getByTestId('run-live-status')).toHaveText(STOP_REQUESTED);
   expect(asked).toEqual([{}]);
+
+  await canvas.stopRun.click();
+  await expect.poll(() => asked.length).toBe(2);
 });
 
 test('sends the keyboard to the opened stage when a run starts', async ({

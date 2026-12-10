@@ -2,12 +2,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Scheduler } from '../execution/core/ports';
 import { startFollowing, type FollowedRun } from '../execution/core/run-follow';
+import { applyRunState } from '../execution/core/run-state';
 import {
   followRunEvents,
   type FollowEnd,
   type ReadEvents,
 } from './follow-run-events';
-import { pollRunState, type ReadRunState } from './poll-run';
+import {
+  pollRunState,
+  POLL_REQUEST_LIMIT_MS,
+  type ReadRunState,
+} from './poll-run';
+import { withLimit } from './read-retry';
 
 /**
  * Where following a run is. `session_lost` means the server answered 401:
@@ -35,6 +41,12 @@ export interface FollowRunState {
    * hook has unmounted.
    */
   readonly retry: () => void;
+  /**
+   * Reads the run once, as the poll does, and ends the follow when that read
+   * says the run has ended. It does nothing without `readRunState`, after a
+   * failed read, or when the follow is not `following`.
+   */
+  readonly readEnd: () => void;
 }
 
 /** What `useFollowRun` needs. */
@@ -89,6 +101,7 @@ interface Followed extends Reached {
 interface Follower {
   readonly source: Source;
   readonly resume: (from: FollowedRun) => void;
+  readonly readEnd: () => Promise<void>;
 }
 
 // Stage names cannot hold a line break, so this tells two orders apart.
@@ -191,8 +204,35 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
         .catch(() => undefined);
     };
     queue(startFollowing(latest.current.order));
+    const readEnd = async () => {
+      if (readRunState === undefined) return;
+      const { scheduler } = latest.current;
+      let reply;
+      try {
+        reply = await withLimit(
+          scheduler,
+          signal,
+          POLL_REQUEST_LIMIT_MS,
+          (limited) => readRunState(runId, limited),
+        );
+      } catch {
+        return;
+      }
+      const state = reached.current;
+      if (signal.aborted || !reply.ok || reply.state.status === 'running')
+        return;
+      if (state !== undefined && state.status.kind !== 'following') return;
+      const from = state?.run ?? startFollowing(latest.current.order);
+      update({
+        run: applyRunState(from, reply.state),
+        status: { kind: 'finished' },
+      });
+      // The follower still holds its long poll open; the run has ended.
+      controller.abort();
+    };
     follower.current = {
       source,
+      readEnd,
       resume: (from) => {
         // The state of the follower that gave up stays until a read brings
         // something, so the status is set here. A new source needs no such
@@ -218,8 +258,12 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
     live.resume(state.run);
   }, []);
 
+  const readEnd = useCallback(() => {
+    void follower.current?.readEnd();
+  }, []);
+
   if (reader === undefined || runId === undefined) {
-    return { status: IDLE, retry };
+    return { status: IDLE, retry, readEnd };
   }
   const reading = follower.current;
   // The state of the follower reading now, and only while it is the one
@@ -231,7 +275,7 @@ export function useFollowRun(input: FollowRunInput): FollowRunState {
     followed.source === reading.source &&
     sameSource(reading.source, { reader, runId, orderKey })
   ) {
-    return { run: followed.run, status: followed.status, retry };
+    return { run: followed.run, status: followed.status, retry, readEnd };
   }
-  return { run: startFollowing(order), status: FOLLOWING, retry };
+  return { run: startFollowing(order), status: FOLLOWING, retry, readEnd };
 }

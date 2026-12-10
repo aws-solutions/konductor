@@ -17,7 +17,8 @@ export type StopRun = (
 
 /**
  * Where the page's own ask to stop the run is. The run shows no sign that a
- * request was saved, so `requested` lasts until the run ends.
+ * request was saved, so `requested` lasts until the run ends or the person
+ * asks again.
  */
 export type RunStopState =
   | { readonly kind: 'idle' }
@@ -30,22 +31,20 @@ export type RunStopState =
 export const CANNOT_STOP_RUN =
   'This version of the API has no call that stops a run. Closing the page stops the reading, not the run.';
 
+/** What the page says while the ask to stop is in flight. */
 export const STOP_ASKING = 'Asking the server to stop the run.';
 
+/** What the page says once the server has saved the ask. */
 // The contract allows about 12 seconds for the stage to read `blocked`.
 export const STOP_REQUESTED =
-  'Stop requested. The stage that is going should be stopped within about 12 seconds.';
+  'Stop requested. The server allows about 12 seconds for the stage to stop. If the run goes on, press Stop run again.';
 
+/** What the page says when the run was not running by the time it asked. */
 export const STOP_NOT_RUNNING =
   'The server says the run is not going any more, so there was nothing to stop.';
 
 /** The header of the alert of a stop the server did not take. */
 export const STOP_FAILED = 'The run could not be asked to stop';
-
-/** Whether Stop run is pressed and waits for the run to end. */
-export function isStopping(state: RunStopState): boolean {
-  return state.kind === 'asking' || state.kind === 'requested';
-}
 
 /**
  * The line under the header while a run goes on: why Stop run is off on a
@@ -60,5 +59,16 @@ export function stopNote(
   if (state.kind === 'asking') return STOP_ASKING;
   if (state.kind === 'requested') return STOP_REQUESTED;
   if (state.kind === 'not_running') return STOP_NOT_RUNNING;
+  return undefined;
+}
+
+/**
+ * The sentence the page's live region announces for the ask to stop, once
+ * the server has answered it.
+ */
+export function stopAnnouncement(state: RunStopState): string | undefined {
+  if (state.kind === 'requested') return STOP_REQUESTED;
+  if (state.kind === 'not_running') return STOP_NOT_RUNNING;
+  if (state.kind === 'failed') return `${STOP_FAILED}. ${state.message}`;
   return undefined;
 }

@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CANNOT_STOP_RUN,
-  isStopping,
   STOP_ASKING,
+  STOP_FAILED,
   STOP_NOT_RUNNING,
   STOP_REQUESTED,
+  stopAnnouncement,
   stopNote,
   type RunStopState,
 } from './run-stop';
@@ -32,15 +33,15 @@ describe('stopNote', () => {
   });
 });
 
-describe('isStopping', () => {
-  it('holds Stop run while the ask is in flight or saved', () => {
-    expect(isStopping({ kind: 'asking' })).toBe(true);
-    expect(isStopping({ kind: 'requested' })).toBe(true);
+describe('stopAnnouncement', () => {
+  it('announces each answer of the server', () => {
+    expect(stopAnnouncement({ kind: 'requested' })).toBe(STOP_REQUESTED);
+    expect(stopAnnouncement({ kind: 'not_running' })).toBe(STOP_NOT_RUNNING);
+    expect(stopAnnouncement(FAILED)).toBe(`${STOP_FAILED}. No answer.`);
   });
 
-  it('lets Stop run be pressed again otherwise', () => {
-    expect(isStopping({ kind: 'idle' })).toBe(false);
-    expect(isStopping({ kind: 'not_running' })).toBe(false);
-    expect(isStopping(FAILED)).toBe(false);
+  it('announces nothing before an answer', () => {
+    expect(stopAnnouncement({ kind: 'idle' })).toBeUndefined();
+    expect(stopAnnouncement({ kind: 'asking' })).toBeUndefined();
   });
 });

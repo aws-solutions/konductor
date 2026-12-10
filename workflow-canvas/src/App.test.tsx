@@ -24,6 +24,7 @@ import {
 } from './test-support/held-events';
 import type { NextPorts } from './next-ui/next-http';
 import { fakeNextPorts } from './test-support/next-ports';
+import { STOP_REQUESTED } from './run-view/run-stop';
 import type { LoadResult } from './workflow/load-workflow';
 
 const settled = (result: LoadResult) => Promise.resolve(result);
@@ -430,6 +431,51 @@ describe('App', () => {
 
     await screen.findByText('The launch code is not valid.');
     expect(screen.getByTestId('run-live-status').textContent).toBe('');
+  });
+
+  it('announces the answer to an ask to stop in the one live region', async () => {
+    const base = loaded(HELLO_DOCUMENT);
+    const capabilities = [
+      'createSession',
+      'getWorkflow',
+      'saveWorkflow',
+      'checkWorkflow',
+      'startRun',
+      'getRun',
+      'listAgents',
+      'getRunEvents',
+      'listRuns',
+      'stopRun',
+    ];
+    const next = fakeNextPorts();
+    render(
+      <App
+        load={settled(
+          base.ok
+            ? { ...base, workflow: { ...base.workflow, capabilities } }
+            : base,
+        )}
+        nextPortsFor={() => next}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    startRunFromHeader();
+    await screen.findByTestId('run-stage-panel');
+
+    const regions = () =>
+      document.querySelectorAll('[aria-live], [role="status"], [role="alert"]')
+        .length;
+    const before = regions();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('run-stop'));
+    });
+
+    expect(next.stopRun).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('run-live-status').textContent).toBe(
+      STOP_REQUESTED,
+    );
+    expect(regions()).toBe(before);
   });
 
   it('announces nothing before a run is started', async () => {

@@ -10,7 +10,7 @@ import type { RunSummaryRow } from '../execution/core/run-history';
 import { ParamFields } from './ParamFields';
 import type { ParamBox } from './run-params';
 import { joinedGoalSentence, startsOnEnter } from './run-start';
-import { CANNOT_STOP_RUN, isStopping, type RunStopState } from './run-stop';
+import { CANNOT_STOP_RUN, type RunStopState } from './run-stop';
 
 const GOAL_DESCRIPTION =
   'What the run should achieve. Every stage is given it.';
@@ -57,6 +57,7 @@ export function RunGoalMenu({
   running: boolean;
   /** Whether the server can be asked to stop a run. */
   stopServed: boolean;
+  /** Where the ask to stop the run is. */
   stopState: RunStopState;
   onGoal: (goal: string) => void;
   onParam: (name: string, text: string) => void;
@@ -65,12 +66,23 @@ export function RunGoalMenu({
 }) {
   const [open, setOpen] = useState(false);
   const wasRunning = useRef(running);
+  const stopHasFocus = useRef(false);
+  const [runFocus, setRunFocus] = useState(0);
   // A start the server took replaces Run with Stop run, so the panel closes.
   // The keyboard is not sent to that Stop run: on a server that cannot stop
   // a run it is disabled and cannot hold focus. The Run view moves the
-  // keyboard to the Agent view's heading instead.
+  // keyboard to the Agent view's heading instead. When the run ends while
+  // Stop run holds the keyboard, Run takes its place and the keyboard with
+  // it, as the focused button leaves the page.
   useEffect(() => {
-    if (running && !wasRunning.current) setOpen(false);
+    if (running && !wasRunning.current) {
+      setOpen(false);
+      setRunFocus(0);
+    }
+    if (!running && wasRunning.current && stopHasFocus.current) {
+      stopHasFocus.current = false;
+      setRunFocus((request) => request + 1);
+    }
     wasRunning.current = running;
   }, [running]);
   // An untouched box of a recipe with no default goal is empty because
@@ -96,18 +108,26 @@ export function RunGoalMenu({
     );
   }
   if (running) {
-    const stopping = isStopping(stopState);
+    const asking = stopState.kind === 'asking';
     // `loading` keeps the button focusable and ignores a press, so the
     // keyboard stays where the person pressed it. The run view says what the
     // ask is waiting on.
     return (
       <Button
-        loading={stopping}
+        loading={asking}
         data-testid="run-stop"
         iconName="close"
         onClick={onStop}
+        nativeButtonAttributes={{
+          onFocus: () => {
+            stopHasFocus.current = true;
+          },
+          onBlur: () => {
+            stopHasFocus.current = false;
+          },
+        }}
       >
-        {stopping ? 'Stopping' : 'Stop run'}
+        {asking ? 'Stopping' : 'Stop run'}
       </Button>
     );
   }
@@ -117,6 +137,7 @@ export function RunGoalMenu({
       variant="primary"
       open={open}
       onOpen={setOpen}
+      focusRequest={runFocus}
       testId="run-open-goal"
       panelTestId="run-goal-panel"
     >

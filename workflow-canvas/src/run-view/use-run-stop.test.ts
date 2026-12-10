@@ -80,7 +80,7 @@ describe('useRunStop', () => {
     expect(result.current.state.kind).toBe('requested');
   });
 
-  it('asks once while an ask is in flight or saved', async () => {
+  it('asks once while an ask is in flight, and again once it is saved', async () => {
     const held = heldStop();
     const { result } = renderHook(useRunStop, {
       initialProps: { stop: held.stop, runId: RUN },
@@ -90,11 +90,36 @@ describe('useRunStop', () => {
       result.current.ask();
       result.current.ask();
     });
+    expect(held.stop).toHaveBeenCalledTimes(1);
     held.answer('requested');
     await settle();
     act(() => result.current.ask());
 
-    expect(held.stop).toHaveBeenCalledTimes(1);
+    expect(held.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for a read of the run when the server says it is not running', async () => {
+    const onNotRunning = vi.fn();
+    const { result } = renderHook(useRunStop, {
+      initialProps: { stop: stopWith('not_running'), runId: RUN, onNotRunning },
+    });
+
+    act(() => result.current.ask());
+    await settle();
+
+    expect(onNotRunning).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for no read when the server saved the ask', async () => {
+    const onNotRunning = vi.fn();
+    const { result } = renderHook(useRunStop, {
+      initialProps: { stop: stopWith('requested'), runId: RUN, onNotRunning },
+    });
+
+    act(() => result.current.ask());
+    await settle();
+
+    expect(onNotRunning).not.toHaveBeenCalled();
   });
 
   it('asks nothing without a stop or a run', () => {

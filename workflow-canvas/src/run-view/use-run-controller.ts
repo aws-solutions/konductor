@@ -419,7 +419,12 @@ export function useRunController({
     ticking: status === 'following' && !runFinished,
   });
   const stageSpans = useStageClock({ runId, run, now: ports.now });
-  const stop = useRunStop({ stop: ports.stop, runId });
+  // A 409 `not_running` asks for a read of the run, as the contract says.
+  const stop = useRunStop({
+    stop: ports.stop,
+    runId,
+    onNotRunning: follow.readEnd,
+  });
   const decision = {
     start: started,
     runFinished,

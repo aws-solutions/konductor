@@ -617,4 +617,45 @@ describe('useFollowRun without the event stream', () => {
       'pending',
     ]);
   });
+
+  it('reads the run once on readEnd, and finishes with its end', async () => {
+    const session = new HeldSession();
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states, { readEvents: session.readEvents });
+    await settle();
+    expect(states.calls).toEqual([]);
+
+    act(() => result.current.readEnd());
+    expect(states.calls).toEqual(['r1']);
+    act(() =>
+      states.answer(
+        runStateOf(
+          {
+            draft: { status: 'blocked', reason: 'STOPPED' },
+            review: { status: 'pending' },
+          },
+          { status: 'halted', exitCode: 1 },
+        ),
+      ),
+    );
+    await settle();
+
+    expect(result.current.status).toEqual({ kind: 'finished' });
+    expect(result.current.run?.outcome?.status).toBe('halted');
+    expect(session.inFlight).toBe(0);
+  });
+
+  it('follows on when readEnd reads a run that is still running', async () => {
+    const session = new HeldSession();
+    const states = new HeldRunStates();
+    const { result } = renderPoll(states, { readEvents: session.readEvents });
+    await settle();
+
+    act(() => result.current.readEnd());
+    act(() => states.answer(QUEUED));
+    await settle();
+
+    expect(result.current.status).toEqual({ kind: 'following' });
+    expect(session.inFlight).toBe(1);
+  });
 });
