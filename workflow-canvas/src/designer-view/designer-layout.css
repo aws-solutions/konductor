@@ -90,6 +90,23 @@
   text-transform: uppercase;
 }
 
+/*
+ * The drawing is as tall as the window less the chrome above it, as the Run
+ * floor is, so a long recipe has room to be read. Its height does not follow
+ * the columns beside it, so filtering the tray does not resize it. It never
+ * drops below what the floor bar and the smallest pane need.
+ */
+.wf-layout-drawing {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 230px);
+  min-height: min-content;
+}
+
+.wf-layout-drawing > .wf-canvas {
+  flex: 1 1 auto;
+}
+
 /* A narrow window has room for one column, as the Designer has below 900
    pixels. The columns keep the order of the page, so the visual order is the
    keyboard order: the components, the drawing, then the side panel, whose

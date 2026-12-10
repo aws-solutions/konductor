@@ -163,6 +163,7 @@ reference.
 - `library/k-verify` writes its evidence report when the build, tests or lint fail, then stops.
 - The workflow canvas shows the workflow's name as its title, with Design and Run as a switch in the page header.
 - The workflow canvas announces "Ready. Press Run to start." only once a workflow has loaded.
+- The Design canvas is as tall as the window, and a long recipe opens readable from its top; drag to pan, Fit shows it all.
 - The workflow canvas draws run-order ports as small dots that show on hover, focus or select, in place of jigsaw tabs.
 - The workflow canvas API session response reports `konductor_version`, `capabilities` and `limits`.
 - The workflow canvas shows the goal of a run it did not start, from the list of past runs, quotes only the start of a long one, and says when that goal was cut.

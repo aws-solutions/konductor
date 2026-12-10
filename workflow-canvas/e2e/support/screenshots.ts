@@ -39,7 +39,8 @@ const FITTED_SHARE = 0.5;
  * moving. The canvas fits a drawing again once all its cards are measured, which
  * on a slow host can come after the text of the page is up, and a capture taken
  * before that shows a drawing a fraction of its size. A drawing at full size
- * (zoom 1) needs no fit, so it counts as fitted.
+ * (zoom 1), as a tall Design drawing opens, needs no fit, so it counts as
+ * fitted.
  */
 async function waitForGraphFit(page: Page): Promise<void> {
   // The still-count lives on the page, so a second capture on the same page
