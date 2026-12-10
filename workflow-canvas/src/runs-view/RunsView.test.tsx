@@ -39,6 +39,9 @@ import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import { RunsView, type LiveRun } from './RunsView';
 
 const PASSED_ID = '20261024-0412-a7b3c';
+// The harness a row of the list names, which differs from what a read of the
+// run and the session would give, so a test can tell where it came from.
+const ROW_HARNESS = 'codex';
 const LIVE_ID = '20261024-0430-k2m9q';
 // Six seconds after the started_at of the passed row below.
 const NOW = Date.parse('2026-10-24T04:12:11Z');
@@ -58,6 +61,16 @@ const RUNS: RunSummaryRow[] = [
     goal: 'Add another greeting',
     goal_truncated: false,
   },
+];
+
+// The same runs from a server that lists the end and harness of each.
+const RUNS_WITH_END: RunSummaryRow[] = [
+  {
+    ...RUNS[0]!,
+    finished_at: '2026-10-24T04:12:49Z',
+    harness: ROW_HARNESS,
+  },
+  { ...RUNS[1]!, finished_at: null, harness: ROW_HARNESS },
 ];
 
 const SAVED_SOURCE = { view: HELLO_VIEW, text: HELLO_TEXT };
@@ -194,12 +207,58 @@ describe('RunsView, the list', () => {
     expect(rows[1]?.textContent).toContain('Passed');
   });
 
-  it('says where the duration is, since the list does not carry it', () => {
+  it('says where the duration is when the list does not carry it', () => {
     drawn();
 
     expect(screen.getByTestId('runs-duration-note').textContent).toBe(
       DURATION_NOT_IN_LIST,
     );
+  });
+
+  it('shows how long each finished run took, from its row', () => {
+    drawn({ runs: RUNS_WITH_END });
+    const [running, passed] = screen.getAllByTestId('runs-row');
+
+    expect(passed?.textContent).toContain('Took 0:44');
+    expect(running?.textContent).toContain('Running');
+    expect(running?.textContent).not.toContain('Took');
+    expect(running?.textContent).not.toContain('Running for');
+    expect(screen.queryByTestId('runs-duration-note')).toBeNull();
+  });
+
+  it('gives a passed row of an older server no time, and keeps the note', () => {
+    drawn();
+    const [, passed] = screen.getAllByTestId('runs-row');
+
+    expect(passed?.textContent).not.toContain('Running for');
+    expect(passed?.textContent).not.toContain('Took');
+    expect(screen.getByTestId('runs-duration-note')).toBeTruthy();
+  });
+
+  it('keeps the note when any row lacks its end', () => {
+    drawn({ runs: [RUNS_WITH_END[0]!, RUNS[1]!] });
+
+    expect(screen.getByTestId('runs-duration-note')).toBeTruthy();
+  });
+
+  it('shows the harness of a row that names one, and none for one that does not', () => {
+    drawn({ runs: [RUNS_WITH_END[0]!, RUNS[1]!] });
+    const harnesses = screen.getAllByTestId('runs-row-harness');
+
+    expect(harnesses.map((each) => each.textContent)).toEqual([ROW_HARNESS]);
+  });
+
+  it('shows the goal of each run, marks a cut one, and says when there is none', () => {
+    drawn({
+      runs: [
+        { ...RUNS[0]!, goal: 'Add a long greeting', goal_truncated: true },
+        { ...RUNS[1]!, goal: '' },
+      ],
+    });
+    const [none, cut] = screen.getAllByTestId('runs-row-goal');
+
+    expect(cut?.textContent).toBe('Goal: Add a long greeting… (cut short)');
+    expect(none?.textContent).toBe('No goal');
   });
 
   it('says a workflow with no run has none, and reads nothing', () => {
@@ -934,6 +993,48 @@ describe('RunsView, the harness of the run that is opened', () => {
     const agent = screen.getByRole('tabpanel', { name: 'Agent' });
     expect(agent.textContent).toContain(RUN_HARNESS);
     expect(agent.textContent).not.toContain(SESSION_HARNESS);
+  });
+
+  it('takes the harness from the row of the list, and reads none', async () => {
+    const { readRunHarness } = await openPastRun({ runs: RUNS_WITH_END });
+
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(ROW_HARNESS);
+    expect(agent.textContent).not.toContain(
+      'The harness this run used could not be read',
+    );
+    expect(readRunHarness).not.toHaveBeenCalled();
+  });
+
+  it('takes the row harness of a live run the page did not start', async () => {
+    const { readRunHarness } = drawn({
+      runs: RUNS_WITH_END,
+      live: liveRunOf({ ofThisRun: false, startedHere: false }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    expect(readRunHarness).not.toHaveBeenCalled();
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(ROW_HARNESS);
+  });
+
+  it('keeps the session harness for a run the page started, whatever its row says', async () => {
+    const { readRunHarness } = drawn({
+      runs: RUNS_WITH_END,
+      live: liveRunOf(),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+
+    expect(readRunHarness).not.toHaveBeenCalled();
+    const agent = screen.getByRole('tabpanel', { name: 'Agent' });
+    expect(agent.textContent).toContain(SESSION_HARNESS);
+    expect(agent.textContent).not.toContain(ROW_HARNESS);
   });
 
   it('says the harness of such a run is the current setting until it is read', async () => {

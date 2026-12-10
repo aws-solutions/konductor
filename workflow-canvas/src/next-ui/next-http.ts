@@ -27,6 +27,7 @@ import {
   RunStartUnsure,
 } from '../execution/core/ports';
 import type { RunSummaryRow } from '../execution/core/run-history';
+import { isStageOutputs } from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import { runEventsPath } from '../run-client/follow-run-events';
@@ -165,8 +166,8 @@ export interface NextPorts {
   readonly readRunState: ReadRunState;
   /**
    * The harness a run used, as `GET /api/runs/{id}` reports it. A past run
-   * is read for this one field, which the list of runs does not carry and
-   * the events of a run do not report.
+   * is read for this one field only when its row in the list has none, as an
+   * older server's rows do not, since the events of a run do not report it.
    */
   readonly readRunHarness: ReadRunHarness;
   /**
@@ -275,22 +276,34 @@ const RUN_STATUSES: ReadonlySet<unknown> = new Set([
   'halted',
 ]);
 
+// `finished_at` and `harness` came to `RunSummary` later than the rest, so a
+// row without them is an older server's and is kept, while a row that has
+// them of the wrong type is a bad reply.
 function runOf(value: unknown): RunSummaryRow {
   if (!isObject(value)) throw new ApiError(BAD_REPLY, 200);
   const { run_id: runId, started_at: startedAt, status, goal } = value;
+  const { finished_at: finishedAt, harness } = value;
   const truncated = value.goal_truncated;
   if (
     typeof runId !== 'string' ||
     typeof startedAt !== 'string' ||
     typeof goal !== 'string' ||
     typeof truncated !== 'boolean' ||
-    !RUN_STATUSES.has(status)
+    !RUN_STATUSES.has(status) ||
+    !(
+      finishedAt === undefined ||
+      finishedAt === null ||
+      typeof finishedAt === 'string'
+    ) ||
+    !(harness === undefined || isHarness(harness))
   ) {
     throw new ApiError(BAD_REPLY, 200);
   }
   return {
     run_id: runId,
     started_at: startedAt,
+    ...(finishedAt === undefined ? {} : { finished_at: finishedAt }),
+    ...(harness === undefined ? {} : { harness }),
     status: status as RunSummaryRow['status'],
     goal,
     goal_truncated: truncated,
@@ -392,15 +405,22 @@ const STAGE_STATES = ['pending', 'running', 'passed', 'blocked'] as const;
 const RUN_STATES = ['running', 'passed', 'halted'] as const;
 
 // One stage of a run. A status this page does not know is a reply it cannot
-// draw, so it makes the reply a bad one rather than a stage of no state.
+// draw, so it makes the reply a bad one rather than a stage of no state. So
+// does `outputs` that is not a list of paths. An older server sends no
+// `outputs`, and the contract keeps the list empty until a stage passes, so
+// it is kept for a `passed` stage only.
 function runStageStateOf(value: unknown): RunStageState {
   const stage = isObject(value) ? value : undefined;
   const status = STAGE_STATES.find((known) => known === stage?.status);
   if (status === undefined) throw new ApiError(BAD_REPLY, 200);
-  const { reason } = stage ?? {};
+  const { reason, outputs } = stage ?? {};
+  if (outputs !== undefined && !isStageOutputs(outputs)) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
   return {
     status,
     ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
+    ...(status === 'passed' && outputs !== undefined ? { outputs } : {}),
   };
 }
 

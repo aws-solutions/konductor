@@ -1250,9 +1250,14 @@ draws the floor of the one that is opened.
   run, and the agent and harness that run it all stay above the tabs, so none
   of them is hidden behind one. **Agent** is the tab a run is watched on:
   tiles for **Doing now**, **Time** and **Harness** over the output that
-  harness streams. **Output** lists the outputs the stage declares, with a
-  note that the run does not report which of them the stage left behind,
-  because this version of the contract has no such field; **YAML** shows the
+  harness streams. **Output** lists the outputs the stage declares. For a
+  stage that passed, it then lists the paths the stage reported, under
+  **Reported when it passed**: the server keeps the stage's own report and
+  does not check those paths on disk. A passed stage with an empty list says
+  the run reported no paths for it, since a run kept before the server
+  reported paths reads as empty too. A stage that has not passed, or a run
+  whose server sends no `outputs`, keeps the note under its declared outputs
+  that the run does not report which of them the stage left behind; **YAML** shows the
   lines of the saved file that the stage takes up (`range`), read-only.
   **Stages** is every stage of the recipe as a row, its kind icon, its name,
   where it is, the latest line of its output and how long it worked, so a
@@ -1480,9 +1485,11 @@ The code follows the ports-and-adapters split of the graph:
 ## The Runs place
 
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
-lists the past runs of the open recipe, newest first, with the state, the id
-and the start time of each, and an **Open** control per row. Opening one shows
-its floor: the same drawing and Agent view as the Run view, for that run.
+lists the past runs of the open recipe, newest first, with the state, the id,
+the start time and the goal of each, and an **Open** control per row. A row
+also shows how long its run took and its harness when the server lists them.
+Opening one shows its floor: the same drawing and Agent view as the Run view,
+for that run.
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 
@@ -1512,10 +1519,11 @@ to Canvas returns to the canvas view it was left from.
   warning for that failed read is shown in the opened run too. A run whose
   events stop without a `run_finished` says `Ended`, which is all that is
   known of it.
-- **The harness of a past run is the run's own.** `GET /api/runs` carries no
-  harness and the events of a run report none, but `Run.harness` does, so
-  opening a run the page did not start reads `GET /api/runs/{id}` once for
-  that one field (`readRunHarness`). Until that read lands, and if it fails,
+- **The harness of a past run is the run's own.** Opening a run the page did
+  not start takes the `harness` of its row in `GET /api/runs`. An older server
+  lists no harness, and the events of a run report none, but `Run.harness`
+  does, so for such a row the page reads `GET /api/runs/{id}` once for that
+  one field (`readRunHarness`). Until that read lands, and if it fails,
   the Agent tab says the harness it shows is the current setting rather than
   the run's. Only a run this page started itself keeps the session harness,
   which is the one it started on, and reads nothing: a run the page follows
@@ -1556,13 +1564,17 @@ to Canvas returns to the canvas view it was left from.
   contract says, so an older run's console says that no live output is
   available. Its stage states stay, because the server keeps a run's
   `stage_state` and `run_finished` events past that minute.
-- **Duration is not in the list.** `RunSummary` in `api/openapi.yaml` carries
-  `started_at` and no end, and reading `GET /api/runs/{id}` once per row would
-  be one request per run, up to 200. So the list says to open a run to see how
-  long it took, and the opened run shows it, timed from the `run_finished`
-  event of that run. A `finished_at` (or a duration) on `RunSummary` would let
-  the list show it; that is a server dependency, and no contract or stub change
-  was made for it here.
+- **The list shows a duration when the server lists the end.** A row with a
+  `finished_at` says `Took m:ss`, from its `started_at` to that end. A running
+  row (`finished_at: null`) shows its `Running` state and no figure, because
+  the list is not read again on a timer and a figure would go stale. A row
+  with no `finished_at` comes from a server older than that field, and reading
+  `GET /api/runs/{id}` once per row would be one request per run, up to 200.
+  So for such a list the page says to open a run to see how long it took, and
+  the opened run shows it, timed from the `run_finished` event of that run.
+  The page reads `finished_at` and `harness` as optional, so it works with a
+  server that lists them and one that does not. `api/openapi.yaml` here does
+  not list them yet; that contract change is the server's.
 
 ## Theme
 

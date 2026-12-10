@@ -110,6 +110,29 @@ describe('parseRunEventsAnswer', () => {
     ]);
   });
 
+  it('keeps the paths a passed stage reported', () => {
+    const event = { ...STAGE, status: 'passed', outputs: ['PLAN.md', 'a.md'] };
+
+    expect(parseRunEventsAnswer(one(event))?.events).toEqual([
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'a',
+        status: 'passed',
+        at: '2026-10-24T04:12:05Z',
+        outputs: ['PLAN.md', 'a.md'],
+      },
+    ]);
+  });
+
+  it('reads a passed stage with no paths, as an older server sends it', () => {
+    const [event] = parseRunEventsAnswer(
+      one({ ...STAGE, status: 'passed' }),
+    )!.events;
+
+    expect(event).not.toHaveProperty('outputs');
+  });
+
   it('keeps an event of a later type as its seq and type only', () => {
     expect(
       parseRunEventsAnswer(
@@ -153,6 +176,18 @@ describe('parseRunEventsAnswer', () => {
     [
       'a reason on a stage that is not blocked',
       one({ ...STAGE, status: 'passed', reason: 'TIMEOUT' }),
+    ],
+    [
+      'paths on a stage that has not passed',
+      one({ ...STAGE, outputs: ['PLAN.md'] }),
+    ],
+    [
+      'paths that are not a list',
+      one({ ...STAGE, status: 'passed', outputs: 'PLAN.md' }),
+    ],
+    [
+      'a path that is not text',
+      one({ ...STAGE, status: 'passed', outputs: ['PLAN.md', 3] }),
     ],
     ['a stage_state with no stage', one(without(STAGE, 'stage'))],
     ['a console line numbered 0', one({ ...LINE, n: 0 })],
