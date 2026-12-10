@@ -99,14 +99,9 @@ pub(super) fn open_workflow_with(
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     after_locks();
-    let found = lookup(shared)
-        .find(&name)
-        .found
-        .filter(|found| found.scope != Scope::Shipped)
-        .ok_or_else(|| {
-            ApiError::new("not_found")
-                .message("There is no workflow with this name in your folders.")
-        })?;
+    let found = lookup(shared).find(&name).found.ok_or_else(|| {
+        ApiError::new("not_found").message("There is no workflow with this name in your folders.")
+    })?;
     refuse_while_running(shared)?;
     let checked = check_text(&name, &found.text, &found.source);
     {
