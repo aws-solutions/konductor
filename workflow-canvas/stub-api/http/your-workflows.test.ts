@@ -101,6 +101,18 @@ describe('POST /api/workflow/open', () => {
     expectError(run, 409, 'trust_required');
   });
 
+  it('keeps the trust of the start root after a create and an open back to it', async () => {
+    await stub().client.post('/api/workflows', {
+      name: 'fresh',
+      text: oneStage('fresh'),
+    });
+    await stub().client.post(OPEN, { name: 'hello' });
+    const run = await stub().client.post('/api/run', {
+      params: { goal: 'Run it' },
+    });
+    expect(run.status).toBe(202);
+  });
+
   it.each([
     [{}, 400, 'bad_request'],
     [{ name: 'mine', text: 'x' }, 400, 'bad_request'],
