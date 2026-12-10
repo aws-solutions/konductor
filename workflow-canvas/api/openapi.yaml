@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.9
+  version: 1.17.14
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -122,7 +122,21 @@ info:
     already allowed, while a verify holds the lock. Version 1.17.9 adds
     nothing: it makes the operation text of `getRunEvents` and its 400 response
     say the same as that paragraph for an `after` above the last `seq` of a run
-    that has ended, and no call changes.
+    that has ended, and no call changes. Version 1.17.10 only adds: a run in
+    the list of `listRuns` gains `finished_at` and `harness`, with the value
+    that `GET /api/runs/{id}` gives for the same run. No request changes.
+    Version 1.17.11 only adds: a stage of a run gains `outputs`, the paths its
+    result reported, and a `stage_state` event with the status `passed`
+    carries the same list. Version 1.17.12 only adds the
+    operation `getRunWorkflow` and the error code `workflow_not_kept`: a run
+    now keeps the exact text it started from, and the new operation reads it
+    back with whether the saved file has changed since. No field, operation or
+    code is removed, and no call that worked answers differently. Version
+    1.17.13 adds the reason `STOPPED` to `StageReason`. A client already
+    treats a reason it does not know like any other blocked stage, so no call
+    changes. Version 1.17.14 adds the operation `stopRun` and the error code
+    `not_running`. A client that does not call `stopRun` is not affected, and
+    one that sees `not_running` treats it like any other 409.
 
     **Conventions**
 
@@ -312,6 +326,9 @@ info:
     - `OUTPUT_UNCHANGED`: a declared output exists but the stage did not create
       or change it.
     - `CHECK_FAILED`: a `done_when` check failed.
+    - `STOPPED`: the run was asked to stop while this stage ran, or before it
+      started. A program older than this one reads a run with this reason as
+      unreadable and leaves out its `stage_state` event.
 
     A blocked stage ends the run as `halted`, with `exit_code` 1 in this
     version. The stages after it stay `pending`. When every stage has passed,
@@ -359,6 +376,23 @@ info:
     The `run_id` is that of the active run, whichever process started it and
     whichever workflow of the workspace it runs, and `GET /api/runs/{id}`
     reads it. `GET /api/runs` lists it only when it is a run of the root.
+
+    **The workflow a run used.** A run keeps the exact bytes of the workflow
+    it started from, the bytes its `workflow_hash` is the hash of.
+    `GET /api/runs/{id}/workflow` returns them as `text`, and `changed`, which
+    is true when the workflow in the place the run started from (the
+    project's folder, the user's folder or the built-in workflows) no longer
+    has that hash, or the run recorded no hash, or the file is gone, or is a
+    file the server does not read (a link, a folder, a file over the limit of
+    a workflow, text that is not UTF-8, or a file it has no permission to
+    open). A run that started from a place this server does not know reads
+    `true`, and a run from before the place was kept is compared with the
+    workflow of that name, found by the usual lookup. A run that started
+    before copies were kept has none, and is 404 `workflow_not_kept`. A copy
+    that the server cannot read, or whose bytes do not hash to the run's
+    `workflow_hash`, is 500 `io_error`, so the text is always the text the
+    run hashed. The call takes the bearer token and the checks of the other
+    reads.
 
     **Run events.** `GET /api/runs/{id}/events` returns what happened in a
     run as an ordered list of events, each with a `seq` that goes up by one
@@ -683,6 +717,8 @@ paths:
                   - getRun
                   - listAgents
                   - getRunEvents
+                  - getRunWorkflow
+                  - stopRun
                   - listRuns
                   - listLibrary
                   - getLibraryWorkflow
@@ -2056,12 +2092,13 @@ paths:
       description: |
         Returns the runs of the root workflow, newest first, so a client can
         show the history of its runs. A row has the run's id, the time it
-        started, its status and its goal, and `GET /api/runs/{id}` reads the
-        rest. The list holds the runs of the root workflow that
-        `GET /api/runs/{id}` can read, whichever process started them, the
-        active one included, and at most `limit` of them. A run of another
-        workflow in the same workspace is not listed, even though
-        `GET /api/runs/{id}` can read it. A client learns its id from the 409
+        started and the time it finished (`null` while it runs), its harness,
+        its status and its goal, and `GET /api/runs/{id}` reads the rest. The
+        list holds the runs of the root workflow that `GET /api/runs/{id}` can
+        read, whichever process started them, the active one included, and at
+        most `limit` of them. A run of another workflow in the same workspace
+        is not listed, even though `GET /api/runs/{id}` can read it. A client
+        learns its id from the 409
         `already_running` answer of `POST /api/run`. Runs that started in the
         same second keep the order in which they started.
       tags: [Run]
@@ -2091,11 +2128,15 @@ paths:
                 runs:
                   - run_id: 20261024-0430-k2m9q
                     started_at: '2026-10-24T04:30:11Z'
+                    finished_at: null
+                    harness: kiro-cli
                     status: running
                     goal: Add a changelog line
                     goal_truncated: false
                   - run_id: 20261024-0412-a7b3c
                     started_at: '2026-10-24T04:12:05Z'
+                    finished_at: '2026-10-24T04:12:49Z'
+                    harness: kiro-cli
                     status: halted
                     goal: Add a greeting to the README
                     goal_truncated: false
@@ -2161,8 +2202,10 @@ paths:
                       stages:
                         write:
                           status: passed
+                          outputs: [DRAFT.md]
                         review:
                           status: running
+                          outputs: []
                       checks:
                         plan-exists: verified
                         tests-pass: deferred
@@ -2181,8 +2224,10 @@ paths:
                       stages:
                         write:
                           status: passed
+                          outputs: [DRAFT.md]
                         review:
                           status: passed
+                          outputs: [REVIEW.md]
                       checks:
                         plan-exists: verified
                         tests-pass: verified
@@ -2202,8 +2247,10 @@ paths:
                         write:
                           status: blocked
                           reason: RESULT_MISSING
+                          outputs: []
                         review:
                           status: pending
+                          outputs: []
                       checks:
                         plan-exists: deferred
                         tests-pass: deferred
@@ -2304,6 +2351,7 @@ paths:
                         type: stage_state
                         stage: write
                         status: passed
+                        outputs: [DRAFT.md]
                       - seq: 5
                         run_id: 20261024-0412-a7b3c
                         at: '2026-10-24T04:12:49Z'
@@ -2383,6 +2431,202 @@ paths:
                 code: not_found
         '405':
           $ref: '#/components/responses/MethodNotAllowedGet'
+        '500':
+          $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/workflow:
+    get:
+      operationId: getRunWorkflow
+      summary: Get the workflow a run used
+      description: |
+        Returns the exact text a run started from, and whether the workflow in
+        the place the run started from has changed since. See **The workflow a
+        run used**.
+
+        The checks come in this order: the run (404 `not_found`, for a
+        malformed id as well), then its copy (404 `workflow_not_kept` when the
+        run has none, 500 `io_error` when the copy is a link, is not a file, is
+        over 262144 bytes, is not UTF-8, or does not hash to the run's
+        `workflow_hash`). The `changed` of a run whose workflow is gone from
+        the place the run started from, or cannot be read, is true.
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` that `POST /api/run` returned.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+      responses:
+        '200':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: The text the run started from.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunWorkflowResponse'
+              examples:
+                unchanged:
+                  summary: The saved file is the one the run used
+                  value:
+                    text: "format: konductor/1\nname: hello\nversion: 0.1.0\n"
+                    changed: false
+                changed:
+                  summary: The saved file was edited after the run started
+                  value:
+                    text: "format: konductor/1\nname: hello\nversion: 0.1.0\n"
+                    changed: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: >-
+            There is no run with this id, or the run kept no copy of its
+            workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                not_found:
+                  summary: There is no run with this id
+                  value:
+                    error: There is no run with this id.
+                    code: not_found
+                workflow_not_kept:
+                  summary: The run started before copies were kept
+                  value:
+                    error: This run did not keep a copy of its workflow.
+                    code: workflow_not_kept
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedGet'
+        '500':
+          $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/stop:
+    post:
+      operationId: stopRun
+      summary: Ask a run to stop
+      description: |
+        Asks a run to stop. Send `{}`. The server saves the request and
+        answers at once. The run's owner ends the session that is open, marks
+        that stage `blocked` with the reason `STOPPED`, and ends the run as
+        `halted` with `exit_code` 1. Stages after it stay `pending`. A stop
+        between two stages blocks the stage that was next, and that stage may
+        have no `running` event of its own: its `running` and `blocked` events
+        arrive together, so it shows no time. Any run of the workspace can be
+        stopped, whichever program started it. An older konductor reads a
+        state with the reason `STOPPED` as unreadable: the run leaves
+        `listRuns` and `getRun` answers 404 for it.
+
+        The checks come in this order: the body (400 `bad_request`), the run
+        (404 `not_found`, for a malformed id as well), then the state of the
+        run (409 `not_running`), then the holder of the workspace lock (409
+        `not_running`).
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` that `POST /api/run` returned.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              description: No fields. Send `{}`.
+            example: {}
+      responses:
+        '202':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The request was saved. The run is still `running`. A request is
+            not a result: the run can still end `passed` (its last stage was
+            already passing), end `halted` for another reason (a limit hit
+            first, or its owner died), or go on, when the program that owns it
+            is older than this operation. Allow about 12 seconds for the stage
+            to read `blocked` (10 seconds of grace for a session that ignores
+            the terminate signal, and a little more). The run shows no sign
+            that a request was saved, so the page keeps its own "Stopping"
+            state and may call again: a second request answers 202 too. When
+            the workspace claim is busy or its record cannot be read, the
+            request is still saved, and the run can end with another reason
+            (for example `SESSION_FAILED`) if its owner is already gone.
+            Follow the run with `getRunEvents`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunStatusResponse'
+              example:
+                run:
+                  run_id: 20261024-0412-a7b3c
+                  workflow: hello
+                  harness: kiro-cli
+                  status: running
+                  started_at: '2026-10-24T04:12:05Z'
+                  finished_at: null
+                  exit_code: null
+                  order: [write, review]
+                  stages:
+                    write:
+                      status: passed
+                      outputs: [DRAFT.md]
+                    review:
+                      status: running
+                      outputs: []
+                  checks:
+                    plan-exists: verified
+                    tests-pass: deferred
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: There is no run with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There is no run with this id.
+                code: not_found
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The run is not running. It ended a moment ago, or its owner is gone
+            and the server ended it as any read does, or another run or check
+            holds the workspace. This is a normal answer, not a failure to
+            show: read the run again with `getRun`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The run is not running, so there is nothing to stop.
+                code: not_running
+        '413':
+          $ref: '#/components/responses/TooLarge'
         '500':
           $ref: '#/components/responses/StorageFailure'
 components:
@@ -3385,7 +3629,7 @@ components:
       enum: [pending, running, passed, blocked]
       description: |
         `pending` has not started. `running` is in progress. `passed` finished
-        well. `blocked` failed and stopped the run.
+        well. `blocked` did not pass and stopped the run.
     StageReason:
       type: string
       enum:
@@ -3397,31 +3641,65 @@ components:
         - OUTPUT_MISSING
         - OUTPUT_UNCHANGED
         - CHECK_FAILED
+        - STOPPED
       description: |
         Why a stage is `blocked`, as a stable code. The list under **How a run
         goes** says when each is used. A later release may add reasons, so a
         client treats an unknown reason like any other blocked stage.
     RunStage:
       type: object
-      required: [status]
-      description: The state of one stage. A `blocked` stage has a `reason`, and no other stage has one.
+      required: [status, outputs]
+      description: |
+        The state of one stage. A `blocked` stage has a `reason`, and no other
+        stage has one. Every stage has `outputs`.
       properties:
         status:
           $ref: '#/components/schemas/StageStatus'
         reason:
           $ref: '#/components/schemas/StageReason'
-      if:
-        properties:
-          status:
-            const: blocked
-      then:
-        required: [reason]
-        properties:
-          reason:
-            $ref: '#/components/schemas/StageReason'
-      else:
-        properties:
-          reason: false
+        outputs:
+          $ref: '#/components/schemas/StageOutputs'
+      allOf:
+        - if:
+            properties:
+              status:
+                const: blocked
+          then:
+            required: [reason]
+            properties:
+              reason:
+                $ref: '#/components/schemas/StageReason'
+          else:
+            properties:
+              reason: false
+        - if:
+            properties:
+              status:
+                const: passed
+          else:
+            properties:
+              outputs:
+                type: array
+                maxItems: 0
+    StageOutputs:
+      type: array
+      maxItems: 256
+      items:
+        type: string
+        maxLength: 1024
+      description: |
+        The paths, relative to the project, that the result of the stage
+        reported, in the order it reported them. The list is the stage's own
+        report, kept when the stage passed, and the server does not look at
+        the disk when it answers. A stage that passed has its declared
+        outputs on disk, because the runner blocks a stage whose declared
+        file is missing. The list is empty until the stage passes, and for a
+        stage that is `running`, `pending` or `blocked`. A run kept from
+        before this field was added reads as empty for every stage. A run
+        state that holds more than 256 paths for a stage, or a path of more
+        than 1024 bytes (bytes, not characters), is cut when it is served:
+        the first 256 paths are kept and the longer path is left out.
+      examples: [[DESIGN.md]]
     Timestamp:
       type: string
       format: date-time
@@ -3440,13 +3718,21 @@ components:
             $ref: '#/components/schemas/RunSummary'
     RunSummary:
       type: object
-      required: [run_id, started_at, status, goal, goal_truncated]
+      required:
+        [run_id, started_at, finished_at, harness, status, goal, goal_truncated]
       description: One run of the root workflow in the history.
       properties:
         run_id:
           $ref: '#/components/schemas/RunId'
         started_at:
           $ref: '#/components/schemas/Timestamp'
+        finished_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+          description: The `finished_at` of the run. `null` while the run is `running`.
+        harness:
+          $ref: '#/components/schemas/Harness'
         status:
           $ref: '#/components/schemas/RunStatus'
         goal:
@@ -3524,7 +3810,9 @@ components:
       required: [seq, run_id, at, type, stage, status]
       description: |
         A stage moved to a new status. A stage starts `pending`, which has no
-        event. A `blocked` stage has a `reason`, as in a run.
+        event. A `blocked` stage has a `reason`, as in a run. An event with the
+        status `passed` has `outputs`, the paths the stage's result reported, as
+        in a run, and no other event has it.
       properties:
         seq:
           $ref: '#/components/schemas/EventSeq'
@@ -3545,18 +3833,33 @@ components:
             `pending`, because a stage never moves back to `pending`.
         reason:
           $ref: '#/components/schemas/StageReason'
-      if:
-        properties:
-          status:
-            const: blocked
-      then:
-        required: [reason]
-        properties:
-          reason:
-            $ref: '#/components/schemas/StageReason'
-      else:
-        properties:
-          reason: false
+        outputs:
+          $ref: '#/components/schemas/StageOutputs'
+      allOf:
+        - if:
+            properties:
+              status:
+                const: blocked
+          then:
+            required: [reason]
+            properties:
+              reason:
+                $ref: '#/components/schemas/StageReason'
+          else:
+            properties:
+              reason: false
+        - if:
+            properties:
+              status:
+                const: passed
+          then:
+            required: [outputs]
+            properties:
+              outputs:
+                $ref: '#/components/schemas/StageOutputs'
+          else:
+            properties:
+              outputs: false
     ConsoleEvent:
       type: object
       required: [seq, run_id, at, type, stage, n, text]
@@ -3610,7 +3913,7 @@ components:
     RunStatus:
       type: string
       enum: [running, passed, halted]
-      description: '`halted` means a stage failed and the run stopped.'
+      description: '`halted` means a stage was blocked and the run stopped.'
     CheckState:
       type: string
       enum: [verified, deferred]
@@ -3733,6 +4036,21 @@ components:
       properties:
         run:
           $ref: '#/components/schemas/Run'
+    RunWorkflowResponse:
+      type: object
+      required: [text, changed]
+      properties:
+        text:
+          type: string
+          description: The exact text the run started from.
+        changed:
+          type: boolean
+          description: >-
+            True when the workflow in the place the run started from no
+            longer has the hash the run recorded, or the run recorded no
+            hash, or the file is gone, or cannot be read by the rules for a
+            workflow file, or cannot be opened, or the place is not one this
+            server knows.
     ErrorCode:
       type: string
       description: |
@@ -3751,6 +4069,7 @@ components:
         - method_not_allowed
         - conflict
         - already_running
+        - not_running
         - harness_unavailable
         - trust_required
         - too_large
@@ -3758,6 +4077,7 @@ components:
         - bad_params
         - not_available
         - no_project
+        - workflow_not_kept
         - io_error
     Error:
       type: object

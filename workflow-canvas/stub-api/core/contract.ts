@@ -6,6 +6,10 @@ export const API_VERSION = 1;
 export const HARNESS = 'kiro-cli';
 export const MAX_TEXT_BYTES = 262_144;
 export const MAX_GOAL_CHARS = 2048;
+/** The most paths served for the outputs of one stage. */
+export const MAX_SERVED_OUTPUTS = 256;
+/** The most bytes in a path served for the outputs of a stage. */
+export const MAX_SERVED_PATH_BYTES = 1024;
 /**
  * The most characters in a param other than the goal: 64 KiB, so a value
  * such as a diff can be passed inline.
