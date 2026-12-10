@@ -10,6 +10,7 @@ import {
   type Ref,
 } from 'react';
 import type { WorkflowView } from '../api/types';
+import type { ValidatePort } from '../designer-view/yaml-draft';
 import type { Scheduler } from '../execution/core/ports';
 import { RunFloor } from '../execution/RunFloor';
 import type { FollowedRun } from '../execution/core/run-follow';
@@ -36,7 +37,9 @@ import type { FollowStatus } from '../run-client/use-follow-run';
 import { useFollowRun } from '../run-client/use-follow-run';
 import type { ReadRunState } from '../run-client/poll-run';
 import { FollowAlerts } from '../run-view/FollowAlerts';
+import type { ReadRunWorkflow } from '../run-view/run-copy';
 import type { RunSource } from '../run-view/run-source';
+import { useRunCopy } from '../run-view/use-run-copy';
 import { runTiming } from '../run-view/run-timing';
 import { useRunClock } from '../run-view/use-run-clock';
 import { useRunHarness } from './use-run-harness';
@@ -52,9 +55,13 @@ export interface LiveRun {
   readonly source: RunSource;
   /**
    * Whether `source` is the file that run started from, which it is for a run
-   * this page started itself.
+   * this page started itself and for one drawn from the server's copy.
    */
   readonly ofThisRun: boolean;
+  /** Whether this page started that run, so the session harness is its own. */
+  readonly startedHere: boolean;
+  /** Whether the server says the file saved now is not that run's own. */
+  readonly changed: boolean;
   /**
    * Where the page's own follower of that run got to. This place reads no
    * events for it, so a follow that failed or lost its session is only known
@@ -189,9 +196,11 @@ function OpenedRun({
  * the `run_finished` event of that run, and a run still going has its clock
  * ticking.
  *
- * A past run is drawn against the file as it is saved now. This version of
- * the API keeps no workflow for a run, so the floor says that of any run
- * this page did not start itself.
+ * A past run is drawn against the copy of its file the server kept, read
+ * before the run is followed so its events are read once, in that file's
+ * order. A server that does not serve that copy, a run that kept none, or a
+ * copy the server now rejects leaves the file as it is saved now, and the
+ * floor says so.
  *
  * Open and All runs each take away the control that was pressed, so the focus
  * moves with the screen: to the opened run's region on the way in, and back to
@@ -207,6 +216,8 @@ export function RunsView({
   readEvents,
   readRunState,
   readRunHarness,
+  readRunWorkflow,
+  validate,
   scheduler,
   now,
   live,
@@ -241,6 +252,13 @@ export function RunsView({
    * the list of runs nor the events of a run carry it.
    */
   readRunHarness: ReadRunHarness | undefined;
+  /**
+   * Reads the file a run started from; `undefined` without a session, and for
+   * a server that does not serve it.
+   */
+  readRunWorkflow?: ReadRunWorkflow | undefined;
+  /** Checks that file for its drawing; `undefined` without a session. */
+  validate?: ValidatePort | undefined;
   scheduler: Scheduler;
   /** The time now, in milliseconds. */
   now: () => number;
@@ -290,17 +308,25 @@ export function RunsView({
     refreshRuns();
   }, [refreshRuns]);
   const isLive = opened !== undefined && opened === live.runId;
-  const order = useMemo(
-    () => workflow.stages.map((stage) => stage.name),
-    [workflow],
-  );
   // The page follows its own run already, so only another run is read here.
+  const copy = useRunCopy({
+    read: readRunWorkflow,
+    validate,
+    runId: isLive ? undefined : opened,
+  });
+  const pastView = copy.kind === 'read' ? copy.copy.source.view : workflow;
+  const order = useMemo(
+    () => pastView.stages.map((stage) => stage.name),
+    [pastView],
+  );
+  // The follower waits for the copy, so the events are read once, in the
+  // order of the file the run used.
   const follow = useFollowRun({
     readEvents,
     readRunState,
     scheduler,
     now,
-    runId: isLive ? undefined : opened,
+    runId: isLive || copy.kind === 'reading' ? undefined : opened,
     order,
   });
   // The session harness is the run's own only for a run this page started
@@ -309,7 +335,7 @@ export function RunsView({
   // other run has its harness read once, the one the page follows included.
   // Until that read lands, or when it fails, the floor says the harness it
   // shows is the current setting rather than passing it off as the run's.
-  const harnessOfThePage = isLive && live.ofThisRun;
+  const harnessOfThePage = isLive && live.startedHere;
   const readHarness = useRunHarness({
     read: readRunHarness,
     runId: harnessOfThePage ? undefined : opened,
@@ -320,9 +346,17 @@ export function RunsView({
     ? harness
     : (readHarness.harness ?? harness);
   const run = isLive ? live.run : follow.run;
-  // The live run keeps the file it started from; any other run has no file of
-  // its own to be had, so it is drawn against the one saved now.
-  const drawn = isLive ? live.source : { view: workflow, text };
+  // The live run keeps the file it started from; any other run is drawn from
+  // the server's copy, or else against the one saved now.
+  const drawn = isLive
+    ? live.source
+    : copy.kind === 'read'
+      ? copy.copy.source
+      : { view: workflow, text };
+  const drawnOfThisRun = isLive ? live.ofThisRun : copy.kind === 'read';
+  const drawnChanged = isLive
+    ? live.changed
+    : copy.kind === 'read' && copy.copy.changed;
   const ended = isLive ? live.ended : follow.status.kind === 'finished';
   const over = ended || run?.outcome !== undefined;
   const pastSpans = useStageClock({
@@ -402,7 +436,8 @@ export function RunsView({
           harness={runHarness}
           harnessOfThisRun={ofThisRunHarness}
           text={drawn.text}
-          workflowOfThisRun={isLive && live.ofThisRun}
+          workflowOfThisRun={drawnOfThisRun}
+          workflowChanged={drawnChanged}
           run={run}
           runId={opened}
           progress={progress}

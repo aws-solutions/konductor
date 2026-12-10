@@ -7,14 +7,21 @@ import {
 } from './run-follow';
 
 /**
- * What the floor says above a drawing that is not the run's own file. This
- * version of the API keeps no workflow for a run: `GET /api/runs` gives a
- * run's id, start, status and goal, and its events give stage names and
- * states, so a run the page did not start can only be drawn against the file
- * as it is saved now.
+ * What the floor says above a drawing that is not the run's own file. A run
+ * the page did not start is drawn against the file as it is saved now when
+ * the server does not serve `GET /api/runs/{id}/workflow`, kept no copy for
+ * that run, or kept one it now rejects.
  */
 export const FILE_NOT_OF_RUN =
   'This is the recipe as it is saved now. The API does not keep the file a run used, so a stage this run never named is marked as one it reported nothing of.';
+
+/**
+ * What the floor says above the run's own file when the server says the file
+ * saved now is not that one. The server also says so when it could not
+ * compare the two, so the sentence claims no more than that.
+ */
+export const FILE_CHANGED_SINCE_RUN =
+  'This is the recipe this run used. The one saved now is different, or could not be compared with it.';
 
 // The stages the run's events named that the drawing does not have. A save
 // that took a stage out of the file leaves the run that ran it with nowhere
@@ -27,14 +34,17 @@ function strayStageNote(run: FollowedRun): string | undefined {
 
 /**
  * What the floor says above the drawing of `run` when the file drawn is not
- * the one that run used, or `undefined` when it is the run's own file or
- * there is no run to draw.
+ * the one that run used, or is the run's own and `changed` says the saved
+ * file is not. `undefined` for the run's own file otherwise, and when there
+ * is no run to draw.
  */
 export function runFileNote(
   run: FollowedRun | undefined,
   ofThisRun: boolean,
+  changed = false,
 ): string | undefined {
-  if (ofThisRun || run === undefined) return undefined;
+  if (run === undefined) return undefined;
+  if (ofThisRun) return changed ? FILE_CHANGED_SINCE_RUN : undefined;
   const stray = strayStageNote(run);
   return stray === undefined ? FILE_NOT_OF_RUN : `${FILE_NOT_OF_RUN} ${stray}`;
 }

@@ -14,7 +14,7 @@ import {
 } from '../test-support/held-events';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
 import { UNFOLLOWED_RUN_REASON, UNREAD_RUN_REASON } from './run-start';
-import { savedSourceOf } from '../test-support/fixtures';
+import { checkAnswerOf, savedSourceOf } from '../test-support/fixtures';
 import type { RunSource } from './run-source';
 import { useRunController, type RunViewPorts } from './use-run-controller';
 
@@ -158,6 +158,88 @@ describe('useRunController, the sentence the page announces', () => {
 
     expect(result.current.lifecycle.status).toBe('Run passed.');
     expect(result.current.lifecycle.status).not.toContain('of 2');
+  });
+});
+
+// A run the page joined is drawn from the copy the server kept of its file,
+// on a server that serves it. The follower waits for that copy, so the events
+// are read once, in the order of the file the run used.
+describe('useRunController, a joined run and the file it used', () => {
+  const COPY_STAGES = ['plan', 'review'];
+  const joined = () =>
+    vi.fn(() =>
+      Promise.reject(new RunAlreadyActive('A run is going.', RUN_ID)),
+    );
+  const validate = vi.fn(() =>
+    Promise.resolve(checkAnswerOf(savedSourceOf(COPY_STAGES).view)),
+  );
+
+  it('waits for the copy, then follows the run in the order of the copy', async () => {
+    let land: (answer: { text: string; changed: boolean }) => void = () => {};
+    const readRunWorkflow = vi.fn(
+      () =>
+        new Promise<{ text: string; changed: boolean }>((resolve) => {
+          land = resolve;
+        }),
+    );
+    const { events, result, started } = following({
+      start: joined(),
+      readRunWorkflow,
+      validate,
+    });
+    await started();
+
+    expect(readRunWorkflow).toHaveBeenCalledWith(RUN_ID, expect.anything());
+    expect(events.calls).toEqual([]);
+
+    await act(async () => land({ text: 'the text of the run', changed: true }));
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'plan'), finished(2, 'passed')])),
+    );
+
+    expect(events.calls).toHaveLength(1);
+    expect(result.current.runSource).toMatchObject({
+      ofThisRun: true,
+      startedHere: false,
+      changed: true,
+      source: { text: 'the text of the run' },
+    });
+    expect(result.current.run?.stages.map((stage) => stage.name)).toEqual(
+      COPY_STAGES,
+    );
+    expect(result.current.lifecycle.status).toBe(
+      'Run passed. 1 of 2 stages passed.',
+    );
+  });
+
+  it('follows against the saved file when the copy cannot be read', async () => {
+    const { events, result, started } = following({
+      start: joined(),
+      readRunWorkflow: vi.fn(() =>
+        Promise.reject(new Error('This run did not keep a copy.')),
+      ),
+      validate,
+    });
+    await started();
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'draft'), finished(2, 'passed')])),
+    );
+
+    expect(result.current.runSource.ofThisRun).toBe(false);
+    expect(result.current.runSource.changed).toBe(false);
+    expect(result.current.lifecycle.status).toBe('Run passed.');
+  });
+
+  it('reads no copy of a run it started itself', async () => {
+    const readRunWorkflow = vi.fn(() =>
+      Promise.resolve({ text: 'x', changed: true }),
+    );
+    const { result, started } = following({ readRunWorkflow, validate });
+    await started();
+
+    expect(readRunWorkflow).not.toHaveBeenCalled();
+    expect(result.current.runSource.startedHere).toBe(true);
+    expect(result.current.runSource.changed).toBe(false);
   });
 });
 

@@ -14,6 +14,7 @@ import {
   createReasonOf,
   libraryReasonsOf,
   liveOutputReasonOf,
+  runWorkflowServed,
   STAGE_OUTPUT_UNAVAILABLE,
 } from './api/capabilities';
 import { Breadcrumbs } from './chrome/Breadcrumbs';
@@ -241,6 +242,11 @@ export function App({
   const readEvents =
     liveOutputReason === undefined ? nextPorts?.readEvents : undefined;
   const readRunState = nextPorts?.readRunState;
+  // A run the page did not start is drawn from the file it used only on a
+  // server that lists the read of that file.
+  const readRunWorkflow = runWorkflowServed(capabilities)
+    ? nextPorts?.readRunWorkflow
+    : undefined;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -287,11 +293,21 @@ export function App({
             readRunState,
             listRuns: (signal) => nextPorts.listRuns(signal),
             readChecks: nextPorts.readChecks,
+            readRunWorkflow,
+            validate: nextPorts.validate,
             scheduler,
             now: () => Date.now(),
           }
         : NO_RUN_PORTS,
-    [nextPorts, opened, readEvents, readRunState, scheduler, workflowName],
+    [
+      nextPorts,
+      opened,
+      readEvents,
+      readRunState,
+      readRunWorkflow,
+      scheduler,
+      workflowName,
+    ],
   );
   // The page follows the run, not the view that draws it: a person who looks
   // at Design must not take the only follower off the page.
@@ -368,6 +384,8 @@ export function App({
                 harness={loaded.harness}
                 text={runSource.source.text}
                 workflowOfThisRun={runSource.ofThisRun}
+                harnessOfThisRun={runSource.startedHere}
+                workflowChanged={runSource.changed}
                 reasonSentence={reasonSentence}
                 unsaved={unsaved}
                 {...(workflowName === undefined ? {} : { workflowName })}
@@ -448,6 +466,8 @@ export function App({
             ? {}
             : { outputReason: STAGE_OUTPUT_UNAVAILABLE })}
           readRunHarness={nextPorts.readRunHarness}
+          readRunWorkflow={readRunWorkflow}
+          validate={nextPorts.validate}
           scheduler={scheduler}
           now={() => Date.now()}
           live={{
@@ -457,6 +477,8 @@ export function App({
             ended: nextRunner.ended,
             source: runSource.source,
             ofThisRun: runSource.ofThisRun,
+            startedHere: runSource.startedHere,
+            changed: runSource.changed,
             joined: nextRunner.runJoined,
             stageSpans: nextRunner.stageSpans,
             nowMs: nextRunner.nowMs,

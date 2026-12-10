@@ -165,7 +165,8 @@ export function parseIntent(value: unknown): WorkflowView['intent'] {
   };
 }
 
-function parseView(value: unknown): WorkflowView | null {
+/** Reads the `view` of a workflow, as a check, a load or a save gives it. */
+export function parseView(value: unknown): WorkflowView | null {
   if (value === null) return null;
   const view = objectOf(value);
   return {

@@ -1079,6 +1079,52 @@ describe('createNextPorts, the harness of a run', () => {
   });
 });
 
+describe('createNextPorts, the file a run used', () => {
+  const signal = () => new AbortController().signal;
+
+  it('reads the text and the changed flag of the run', async () => {
+    const { fetchFn, calls } = serverOf({
+      body: { text: 'format: konductor/1\n', changed: true },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const answer = await ports.readRunWorkflow(RUN_ID, signal());
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}/workflow`);
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(answer).toEqual({ text: 'format: konductor/1\n', changed: true });
+  });
+
+  it('rejects with the code of a run that kept no copy', async () => {
+    const { fetchFn } = serverOf({
+      status: 404,
+      body: {
+        error: 'This run did not keep a copy of its workflow.',
+        code: 'workflow_not_kept',
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.readRunWorkflow(RUN_ID, signal())).rejects.toMatchObject(
+      { status: 404, code: 'workflow_not_kept' },
+    );
+  });
+
+  it.each([
+    ['no text', { changed: false }],
+    ['a text that is not a string', { text: 7, changed: false }],
+    ['no changed flag', { text: 'x' }],
+    ['a changed flag that is not a boolean', { text: 'x', changed: 'yes' }],
+  ])('refuses a reply with %s', async (_what, body) => {
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.readRunWorkflow(RUN_ID, signal())).rejects.toThrow(
+      ApiError,
+    );
+  });
+});
+
 describe('createNextPorts, the events of a run', () => {
   it('asks for the events after the sequence it was given', async () => {
     const { calls, fetchFn } = serverOf({ body: { events: [], next: 0 } });

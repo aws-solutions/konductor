@@ -67,6 +67,8 @@ export function RunView({
   harness,
   text,
   workflowOfThisRun = true,
+  harnessOfThisRun = workflowOfThisRun,
+  workflowChanged = false,
   workflowName,
   reasonSentence = () => undefined,
   unsaved = false,
@@ -77,8 +79,8 @@ export function RunView({
   controller: RunController;
   /**
    * The workflow the drawing and the run are read against: the file kept
-   * when this page asked for the run, or the file as it is saved now for a
-   * run it did not start.
+   * when this page asked for the run, the copy the server kept for a run it
+   * did not start, or else the file as it is saved now.
    */
   workflow: WorkflowView;
   /** The harness that runs the stages, shown on each card. */
@@ -87,10 +89,18 @@ export function RunView({
   text: string;
   /**
    * Whether `workflow` and `text` are the file the run being followed
-   * started from. A run this page did not start has none here, and the panel
-   * says its keys are the file as it is now.
+   * started from. Without it the panel says its keys are the file as it is
+   * now.
    */
   workflowOfThisRun?: boolean;
+  /**
+   * Whether `harness` is the one the run used, which it is for a run this
+   * page started. The run's own file can come from the server, its harness
+   * cannot, so the two are told apart.
+   */
+  harnessOfThisRun?: boolean;
+  /** Whether the server says the file saved now is not the run's own. */
+  workflowChanged?: boolean;
   /** The name of the open workflow, for its trust command. */
   workflowName?: string;
   /** The sentence for the reason code of a blocked stage. */
@@ -179,12 +189,12 @@ export function RunView({
         harness={harness}
         // This view is given the harness of the session it is in, and reads
         // no run's own: for a run it did not start, that harness is the
-        // current setting and not the one the run used, which is the same
-        // thing the file it draws is.
-        harnessOfThisRun={workflowOfThisRun}
+        // current setting and not the one the run used.
+        harnessOfThisRun={harnessOfThisRun}
         runJoined={controller.runJoined}
         text={text}
         workflowOfThisRun={workflowOfThisRun}
+        workflowChanged={workflowChanged}
         run={controller.run}
         runId={controller.runId}
         progress={controller.progress}

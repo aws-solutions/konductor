@@ -28,6 +28,7 @@ import {
 } from '../execution/core/ports';
 import type { RunSummaryRow } from '../execution/core/run-history';
 import type { ReadEvents } from '../run-client/follow-run-events';
+import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
@@ -168,6 +169,12 @@ export interface NextPorts {
    * the events of a run do not report.
    */
   readonly readRunHarness: ReadRunHarness;
+  /**
+   * The text a run started from, and whether the saved file has changed
+   * since, as `GET /api/runs/{id}/workflow` gives them. Only a server whose
+   * session lists `getRunWorkflow` is asked.
+   */
+  readonly readRunWorkflow: ReadRunWorkflow;
   /** Checks a text and keeps the lines of each stage of its view. */
   readonly validate: (
     request: ValidateRequest,
@@ -438,6 +445,19 @@ function harnessOf(body: unknown): string {
   const harness = isObject(run) ? run.harness : undefined;
   if (!isHarness(harness)) throw new ApiError(BAD_REPLY, 200);
   return harness;
+}
+
+// The answer of `GET /api/runs/{id}/workflow`, whose two fields are both
+// required.
+function runWorkflowOf(body: unknown): RunWorkflowAnswer {
+  if (
+    !isObject(body) ||
+    typeof body.text !== 'string' ||
+    typeof body.changed !== 'boolean'
+  ) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  return { text: body.text, changed: body.changed };
 }
 
 /** The most stages a workflow may have, as the contract allows. */
@@ -749,6 +769,14 @@ export function createNextPorts(
     readRunHarness: async (runId, signal) =>
       harnessOf(
         await send(`/api/runs/${encodeURIComponent(runId)}`, {}, signal),
+      ),
+    readRunWorkflow: async (runId, signal) =>
+      runWorkflowOf(
+        await send(
+          `/api/runs/${encodeURIComponent(runId)}/workflow`,
+          {},
+          signal,
+        ),
       ),
     validate: async (request, signal) =>
       checkAnswerOf(

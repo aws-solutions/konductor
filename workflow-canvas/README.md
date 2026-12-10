@@ -1203,10 +1203,16 @@ draws the floor of the one that is opened.
   against the kept copy as well as drawn from it: the order its events are
   replayed in is that file's stage order, so renaming a stage and saving
   leaves the run's own stages and the counts above them alone. A run this page did not start,
-  one it joined or took up again after a reload, has no such copy: this
-  version of the API does not give a run its own recipe, so the view shows
-  the file as it is now, says so above the drawing, and marks a stage that
-  run's events never named as one it reported nothing of: `Not reported`, with
+  one it joined or took up again after a reload, has no such copy here. On a
+  server whose session lists `getRunWorkflow`, the page reads the copy the
+  server kept (`GET /api/runs/{id}/workflow`), checks its text with
+  `POST /api/validate` for the drawing, and only then follows the run, so its
+  events are read once, in that file's order. When the server says the file
+  saved now has `changed`, the floor says so above the drawing. Without that
+  call, for a run that kept no copy, for a copy the server now rejects, and
+  for any failed read, the view shows the file as it is now, says so above
+  the drawing, and marks a stage that run's events never named as one it
+  reported nothing of: `Not reported`, with
   an empty bar and no line of output, which is not the `No run yet` of a card
   with no run behind it at all. It has no components tray, no dragging and no
   data handle, an output link cannot be picked or deleted on it, and the
@@ -1235,7 +1241,8 @@ draws the floor of the one that is opened.
   against the file as it is saved now has no count and no bar at all: the
   stages of a file that is not the run's own are nothing to count it against,
   and a share of that total would be a claim about a run whose recipe the
-  API does not keep. Its outcome, its elapsed time and the stage it has at
+  page does not have. A run drawn from the copy the server kept is counted
+  like one this page started. Its outcome, its elapsed time and the stage it has at
   work or stopped at are its own, so those stay, and the sentence the page
   announces drops the count with them.
 - The **Agent view** down the side belongs to the picked stage. Its name, a
@@ -1265,8 +1272,8 @@ draws the floor of the one that is opened.
   stays chosen as the run moves from stage to stage: with no card picked the
   panel follows the stage at work, so a run is watched without choosing
   anything. A stage with no keys to show belongs to a run drawn against the
-  file as it is saved now, which is a run this page did not start, or to a run
-  whose events name a stage the file does not have.
+  file as it is saved now, which is a run this page did not start and has no
+  copy of, or to a run whose events name a stage the file does not have.
 - **Doing now** is the latest line the stage's harness printed, because the
   run streams `console` events and nothing finer; for a stage that has printed
   none it says where the stage is instead. **Time** is how long the stage has
@@ -1515,19 +1522,27 @@ to Canvas returns to the canvas view it was left from.
   but did not start, having joined it after a 409 or taken it up again after a
   reload, ran on whatever harness started it, so its harness is read like any
   other run's.
-- **A past run is drawn against the file as it is saved now.** Nothing in this
-  version of the contract carries the workflow a run used: `GET /api/runs`
-  gives a run's id, start, status and goal, and its events give stage names
-  and states. So a run the page did not start itself says, above the drawing,
-  that the stages are the file as it is saved now; a stage no event of the run
-  named is marked as one the run reported nothing of, in its card and in its
-  panel, rather than carrying the `Not run` of a stage that was in the run and
-  did not start; and a stage the run's events name that the file no longer has
-  is named in that note. A run this page started is drawn from the file it
-  kept at that moment, as the Run view draws it, and says none of this. An
-  immutable workflow snapshot or revision on a run, which a client could read
-  back, would let a past run be drawn as it ran; that is a server dependency,
-  and no contract or stub change was made for it here.
+- **A past run is drawn from the file it used.** On a server whose session
+  lists `getRunWorkflow`, opening a run the page did not start reads
+  `GET /api/runs/{id}/workflow`, which answers with the run's text and
+  `changed`. The text is checked with `POST /api/validate`, whose `view` is
+  what the floor draws, and the run's events are read only once that is done,
+  in the order of that file. When `changed` is true the note above the
+  drawing says the recipe saved now is different, or could not be compared
+  with it, since the server also says `changed` when it cannot compare the
+  two. A session that lists nothing is not asked, because a server from
+  before that list has no such call. A run this page started is drawn from
+  the file it kept at that moment, as the Run view draws it, and asks for no
+  copy.
+- **Without that file a past run is drawn against the file as it is saved
+  now.** That is a server without the call, a run that kept no copy (404
+  `workflow_not_kept`), a copy whose check comes back with no `view`, and any
+  failed or cut-short read. Such a run says, above the drawing, that the
+  stages are the file as it is saved now; a stage no event of the run named
+  is marked as one the run reported nothing of, in its card and in its panel,
+  rather than carrying the `Not run` of a stage that was in the run and did
+  not start; and a stage the run's events name that the file no longer has
+  is named in that note.
 - A run still going that the page is not already following has its own clock
   in this place, ticking every `RUN_TICK_MS`, so its elapsed time moves on
   through a stage that sends nothing for the twenty seconds a long poll can be

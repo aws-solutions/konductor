@@ -13,6 +13,10 @@ import {
   DURATION_NOT_IN_LIST,
   type ReadRunHarness,
 } from '../execution/core/runs-place';
+import {
+  FILE_CHANGED_SINCE_RUN,
+  FILE_NOT_OF_RUN,
+} from '../execution/core/run-floor';
 import { NO_STAGE_SPANS } from '../execution/core/stage-clock';
 import { STATE_NOT_REPORTED } from '../execution/core/stage-detail';
 import {
@@ -23,8 +27,15 @@ import {
   passed,
   running,
 } from '../test-support/held-events';
-import { HELLO_TEXT, HELLO_VIEW, stageViewOf } from '../test-support/fixtures';
+import {
+  checkAnswerOf,
+  HELLO_TEXT,
+  HELLO_VIEW,
+  stageViewOf,
+} from '../test-support/fixtures';
 import type { FollowStatus } from '../run-client/use-follow-run';
+import type { ValidatePort } from '../designer-view/yaml-draft';
+import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import { RunsView, type LiveRun } from './RunsView';
 
 const PASSED_ID = '20261024-0412-a7b3c';
@@ -60,6 +71,8 @@ const NO_LIVE_RUN: LiveRun = {
   ended: false,
   source: SAVED_SOURCE,
   ofThisRun: false,
+  startedHere: false,
+  changed: false,
   joined: false,
   stageSpans: NO_STAGE_SPANS,
   nowMs: 0,
@@ -95,6 +108,8 @@ function drawn({
   waits = new EventWaits(),
   now = () => NOW,
   readRunHarness = vi.fn(() => Promise.resolve(RUN_HARNESS)),
+  readRunWorkflow,
+  validate,
 }: {
   runs?: readonly RunSummaryRow[];
   failure?: string;
@@ -105,6 +120,8 @@ function drawn({
   waits?: EventWaits;
   now?: () => number;
   readRunHarness?: ReadRunHarness | undefined;
+  readRunWorkflow?: ReadRunWorkflow;
+  validate?: ValidatePort;
 } = {}) {
   const view = (shown: readonly RunSummaryRow[]) => (
     <RunsView
@@ -116,6 +133,8 @@ function drawn({
       text={HELLO_TEXT}
       readEvents={events.readEvents}
       readRunHarness={readRunHarness}
+      readRunWorkflow={readRunWorkflow}
+      validate={validate}
       scheduler={waits}
       now={now}
       live={live}
@@ -150,6 +169,8 @@ function liveRunOf(over: Partial<LiveRun> = {}): LiveRun {
     ended: false,
     source: SAVED_SOURCE,
     ofThisRun: true,
+    startedHere: true,
+    changed: false,
     joined: false,
     stageSpans: NO_STAGE_SPANS,
     nowMs: 0,
@@ -609,6 +630,109 @@ describe('RunsView, a run drawn against the file saved now', () => {
   });
 });
 
+// The run's own file is the one the stub serves; the file saved now has lost
+// its draft stage.
+const checksAs =
+  (view: WorkflowView | null): ValidatePort =>
+  () =>
+    Promise.resolve(checkAnswerOf(view));
+const copyOf =
+  (changed: boolean): ReadRunWorkflow =>
+  () =>
+    Promise.resolve({ text: HELLO_TEXT, changed });
+
+describe('RunsView, a past run drawn from the file it used', () => {
+  const ranBoth = (events: HeldEvents) =>
+    act(async () => {
+      events.answer(
+        eventsAnswer(
+          [passed(1, 'draft'), passed(2, 'review'), finished(3, 'passed')],
+          { done: true },
+        ),
+      );
+    });
+
+  it('reads the events only once the copy is in, and draws the copy', async () => {
+    let land: (answer: RunWorkflowAnswer) => void = () => {};
+    const { events } = drawn({
+      workflow: SAVED_SINCE,
+      readRunWorkflow: () =>
+        new Promise((resolve) => {
+          land = resolve;
+        }),
+      validate: checksAs(HELLO_VIEW),
+    });
+
+    openRun(PASSED_ID);
+    await settle();
+    expect(events.calls).toEqual([]);
+
+    await act(async () => land({ text: HELLO_TEXT, changed: false }));
+    await ranBoth(events);
+
+    expect(events.calls).toHaveLength(1);
+    expect(screen.queryByTestId('run-file-note')).toBeNull();
+    expect(screen.getByTestId('node-stage-draft').textContent).toContain(
+      'Passed',
+    );
+    expect(screen.queryByTestId('node-stage-release')).toBeNull();
+  });
+
+  it('says the saved file is not the one the run used when the server says so', async () => {
+    const { events } = drawn({
+      workflow: SAVED_SINCE,
+      readRunWorkflow: copyOf(true),
+      validate: checksAs(HELLO_VIEW),
+    });
+
+    openRun(PASSED_ID);
+    await settle();
+    await ranBoth(events);
+
+    expect(screen.getByTestId('run-file-note').textContent).toBe(
+      FILE_CHANGED_SINCE_RUN,
+    );
+  });
+
+  it.each([
+    [
+      'the read fails',
+      () => Promise.reject(new Error('Not kept.')),
+      HELLO_VIEW,
+    ],
+    ['the server now rejects the copy', copyOf(true), null],
+  ] as const)(
+    'keeps the saved file and its note when %s',
+    async (_what, read, view) => {
+      const { events } = drawn({
+        workflow: SAVED_SINCE,
+        readRunWorkflow: read,
+        validate: checksAs(view),
+      });
+
+      openRun(PASSED_ID);
+      await settle();
+      await ranBoth(events);
+
+      const note = screen.getByTestId('run-file-note').textContent ?? '';
+      expect(note).toContain(FILE_NOT_OF_RUN);
+      expect(note).not.toContain(FILE_CHANGED_SINCE_RUN);
+      expect(screen.getByTestId('node-stage-release')).toBeTruthy();
+    },
+  );
+
+  it('still reads the harness of a live run drawn from the copy of the server', async () => {
+    const { readRunHarness } = drawn({
+      live: liveRunOf({ ofThisRun: true, startedHere: false }),
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(readRunHarness).toHaveBeenCalledWith(LIVE_ID, expect.anything());
+  });
+});
+
 describe('RunsView, the state of the run that is opened', () => {
   it('says what the events of the run say, not a list row left behind', async () => {
     // The list still has the run as running and could not be read again, as
@@ -785,7 +909,7 @@ describe('RunsView, the harness of the run that is opened', () => {
   // the session's is no more the run's here than it is for a past run.
   it('reads the harness of a live run the page did not start', async () => {
     const { readRunHarness } = drawn({
-      live: liveRunOf({ ofThisRun: false }),
+      live: liveRunOf({ ofThisRun: false, startedHere: false }),
     });
 
     openRun(LIVE_ID);
@@ -800,7 +924,7 @@ describe('RunsView, the harness of the run that is opened', () => {
 
   it('says the harness of such a run is the current setting until it is read', async () => {
     drawn({
-      live: liveRunOf({ ofThisRun: false }),
+      live: liveRunOf({ ofThisRun: false, startedHere: false }),
       readRunHarness: vi.fn(() => Promise.reject(new Error('No run.'))),
     });
 
