@@ -9,6 +9,7 @@
 // in a run whose artifact types the pack revision changed (t2, t6 after D-329) every judged criterion, elsewhere only those
 // the stored judges split on.
 //   node sheet.js ROOT RUNS_FILE OUT_DIR SHEET_MD [--extra DIR] [--key FILE]
+//   node sheet.js --spot-check STUDY_DIR OUT.md KEY.json    the pair-level spot-check of the judges on a quality-pack study (spot-check.js)
 // ROOT holds the runs (only read). OUT_DIR gets sheet.json and key.json (or --key FILE, kept away from the rater); SHEET_MD the readable sheet.
 
 const fs = require('node:fs');
@@ -269,7 +270,22 @@ function build({ root, runsFile, extraDirs }) {
   return { pack, items, key, notes, ruleNotes: ruleNotes(spec.ruleNotes?.notes, items), howTo: spec.howTo?.lines ?? [] };
 }
 
+/** --spot-check STUDY_DIR OUT.md KEY.json: the person spot-check sheet of the judges (spot-check.js) from a quality-pack study's run folders. */
+function spotCheck([root, mdPath, keyPath]) {
+  const { readStudy, summarizeStudy } = require('../../report/quality-runs.js');
+  const { loadTasks, suiteExtraDirs, BENCH_DIR } = require('../../runner/lib/tasks.js');
+  const tasks = loadTasks(BENCH_DIR, { extraDirs: suiteExtraDirs('pack') });
+  const classOf = (id) => tasks.get(id)?.class ?? 'unknown';
+  const { md, key } = require('./spot-check.js').buildSpotCheck({ root, summary: summarizeStudy(readStudy(root), { classOf }), classOf });
+  for (const f of [mdPath, keyPath]) if (fs.existsSync(f)) throw new Error(`${f} exists; nothing written`);
+  fs.writeFileSync(mdPath, md);
+  fs.writeFileSync(keyPath, `${JSON.stringify(key, null, 2)}\n`);
+  console.log(`spot-check sheet: ${key.items.length} items, ${new Set(key.items.map((i) => i.class)).size} task types; ${mdPath}, key ${keyPath}`);
+  return 0;
+}
+
 function main(argv) {
+  if (argv[0] === '--spot-check') return spotCheck(argv.slice(1));
   const [root, runsFile, outDir, mdPath] = argv;
   const i = argv.indexOf('--extra');
   const { pack, items, key, notes, ruleNotes: rn, howTo, howToTitle, cells } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });

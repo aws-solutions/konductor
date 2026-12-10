@@ -6,6 +6,7 @@
 // person rated pass, partial or fail. "cannot tell" and blank ratings are counted apart and never paired.
 //   node score.js SHEET_DIR [KEY]               reads SHEET_DIR/sheet.json and KEY (default SHEET_DIR/key.json), and each item's
 //                                               judgments-quality.json; a prefilled sheet must have every item reviewed first
+//   node score.js --spot-check SHEET.md KEY.json   the owner's filled spot-check sheet (sheet.js --spot-check) against the panel and each judge
 //   node score.js SHEET_DIR --status            free, no key: items reviewed, ratings changed from the prefill, items left
 //   node score.js SHEET_DIR --prefill FILE      writes sheet.json from another rater's filled sheet (FILE, only read), after
 //                                               keeping the empty one as sheet.empty.json; refused when sheet.json holds ratings
@@ -153,7 +154,20 @@ function printStatus(sheet) {
   console.log(`still unreviewed: ${r.unreviewed.join(', ') || 'none'}`);
 }
 
+/** --spot-check SHEET.md KEY.json: the owner's picks in a filled spot-check sheet (spot-check.js) against the panel and each judge. */
+function spotCheck([sheetFile, keyFile]) {
+  const sc = require('./spot-check.js');
+  const r = sc.scoreSpotCheck(sc.parseSheet(fs.readFileSync(sheetFile, 'utf8')), readJson(keyFile));
+  console.log(`rated ${r.rated}, blank ${r.blank}`);
+  const line = (name, v) => console.log(`  ${name}: agrees with you on ${v.agree} of ${v.n}`);
+  line('panel', r.panel);
+  for (const [j, v] of Object.entries(r.byJudge)) line(j, v);
+  console.log(`  your scores vs the panel's: mean difference ${r.scoreMae.value === null ? 'n/a' : r.scoreMae.value.toFixed(1)} points over ${r.scoreMae.n} scores`);
+  return 0;
+}
+
 function main(argv) {
+  if (argv[0] === '--spot-check') return spotCheck(argv.slice(1));
   const [dir] = argv;
   const file = path.join(dir, 'sheet.json');
   if (argv[1] === '--prefill') {

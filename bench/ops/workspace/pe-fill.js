@@ -4,6 +4,7 @@
 // Free, no model call. Reads the report.json files that run-rerun-v5.sh writes and edits the draft in place, so the draft stays one document.
 // A slot it has no data for stays as it is; running it again after the Ergo report exists fills the Ergo row and changes nothing else.
 //   node pe-fill.js --draft FILE --lite <report-lite/kiro/report.json> --standard <report-standard-a/kiro/report.json> [--ergo <study>-ergo/report/kiro/report.json]
+//        [--study <study folder with <step>/<batch>/<task>/<arm>/rN/judgments-quality.json>: a quality-pack study, fills the judged-quality cells]
 //        [--luna-id gpt-5.6-luna] [--ergo-id amazon-ergo] [--cap 6500] [--review-cost review-cost.json] [--out FILE] [--print]
 // --review-cost alone (no --lite/--standard) writes only section 3a, review (maker-checker) cost, from report/reviewcost.js --json.
 // shortcut: reads the overall and per-class scopes of each report and pools LITE and STANDARD by run count; the PE draft's #446 row and
@@ -23,13 +24,16 @@ const f1 = (v) => v.toFixed(1);
 const signed = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`;
 const comma = (v) => Math.round(v).toLocaleString('en-US');
 
+/** { base, head } points of a quality-study block (report/quality-runs.js), or empty when the block is missing. */
+const panelOf = (b) => (b ? { base: b.baseMean, head: b.headMean } : { base: null, head: null });
+
 const scopeOf = (rep, arm, scope) => rep?.arms?.[arm]?.[scope] ?? null;
 
 /**
  * The numbers the draft needs. `lite` and `standard` are the study's report.json files (with the first judge's scores), `ergo` the report
  * over the Ergo-merged copies or null. Points are 0..100, credits per run are total over runs.
  */
-function collect({ lite, standard, ergo = null, judgeIds = { luna: 'gpt-5.6-luna', ergo: 'amazon-ergo' } }) {
+function collect({ lite, standard, ergo = null, judgeIds = { luna: 'gpt-5.6-luna', ergo: 'amazon-ergo' }, study = null }) {
   const steps = [lite, standard].filter(Boolean);
   const first = steps[0];
   if (!first) throw new Error('--lite or --standard is needed');
@@ -58,7 +62,7 @@ function collect({ lite, standard, ergo = null, judgeIds = { luna: 'gpt-5.6-luna
     scope,
     runs: steps.reduce((a, r) => a + (scopeOf(r, base, scope)?.n ?? 0), 0),
     hidden: pair((arm) => pool(steps.map((r) => hiddenOf(r, arm, scope)))),
-    quality: luna ? luna.byScope(scope) : { base: null, head: null },
+    quality: study ? panelOf(study.byClass[scope]) : luna ? luna.byScope(scope) : { base: null, head: null },
     credits: creditsOf(scope),
   }));
   const cp = steps.map((r) => r.completePairs).filter(Boolean);
@@ -66,6 +70,7 @@ function collect({ lite, standard, ergo = null, judgeIds = { luna: 'gpt-5.6-luna
     base, head, model: first.run?.model ?? null, floor: first.aaNoise?.floorPts ?? 5, noise: first.aaNoise?.available ? first.aaNoise : null,
     hidden: { lite: hidden(lite), standard: hidden(standard), all: { base: pool(steps.map((r) => hiddenOf(r, base))), head: pool(steps.map((r) => hiddenOf(r, head))) } },
     quality: { luna: luna ? { base: luna.base, head: luna.head } : null, ergo: ergoJ ? { base: ergoJ.base, head: ergoJ.head } : null },
+    study,
     credits, spent: credits?.spent ?? null, types,
     pairs: cp.length ? cp.reduce((a, c) => a + c.pairs.length, 0) : null, unpaired: cp.flatMap((c) => c.unpaired),
   };
@@ -81,14 +86,23 @@ function pointsRow(label, p, d) {
   return `| ${label} | ${f1(p.base)} | ${f1(p.head)} | ${signed(gap)} | ${noise} | ${reading(gap, d.floor)} |`;
 }
 
+/** The quality-pack sentence: the panel's points, the pair record at 5 points, and judge agreement on commonly graded points. */
+function studySentence(s) {
+  const a = s.agreement;
+  return `Judged quality by the three-judge panel: ${f1(s.headMean)} against ${f1(s.baseMean)} (${signed(s.gap)}, range ${signed(s.ciLow)} to ${signed(s.ciHigh)}), `
+    + `${s.wins} wins, ${s.losses} losses and ${s.ties} ties over ${s.pairs} matched pairs; all three judges gave the same mark on ${((a.all3 / a.points) * 100).toFixed(1)}% of ${comma(a.points)} graded points.`;
+}
+
 function answerText(d) {
   const h = d.hidden.all;
   const parts = [];
   if (h.base !== null && h.head !== null) parts.push(`Konductor v2.1 passed ${f1(h.head)}% of the hidden tests against ${f1(h.base)}% for plain Claude (${signed(h.head - h.base)} points; the rule says under ${d.floor} points is noise).`);
-  if (d.quality.luna) parts.push(`Judged quality by Luna: ${f1(d.quality.luna.head)} against ${f1(d.quality.luna.base)} (${signed(d.quality.luna.head - d.quality.luna.base)}).`);
+  if (d.study) parts.push(studySentence(d.study));
+  if (d.quality.luna && !d.study) parts.push(`Judged quality by Luna: ${f1(d.quality.luna.head)} against ${f1(d.quality.luna.base)} (${signed(d.quality.luna.head - d.quality.luna.base)}).`);
   if (d.quality.ergo) parts.push(`Judged quality by Ergo: ${f1(d.quality.ergo.head)} against ${f1(d.quality.ergo.base)} (${signed(d.quality.ergo.head - d.quality.ergo.base)}).`);
   if (d.credits) parts.push(`It cost ${(d.credits.head / d.credits.base).toFixed(2)}x the credits per run (${d.credits.head.toFixed(2)} against ${d.credits.base.toFixed(2)}).`);
-  parts.push(d.quality.ergo ? 'Two judge families scored it; the third is not seated, so quality gaps stay a hint.' : 'One judge family (Luna) scored it so far, so quality gaps are a hint.');
+  if (d.study) parts.push('Three judge families scored it; no person has rated a sample yet, so quality gaps are a hint.');
+  else parts.push(d.quality.ergo ? 'Two judge families scored it; the third is not seated, so quality gaps stay a hint.' : 'One judge family (Luna) scored it so far, so quality gaps are a hint.');
   if (d.unpaired.length) parts.push(`${d.unpaired.length} unpaired cell(s) were left out of every number (section 5).`);
   return parts.join(' ');
 }
@@ -116,7 +130,10 @@ function fill(draft, d) {
   if (d.spent !== null) t = t.replace(/Actual: .*?\. \|/, `Actual: ${comma(d.spent)} credits. |`);
   t = setRow(t, '| Hidden-test pass rate, LITE |', pointsRow('Hidden-test pass rate, LITE', d.hidden.lite, d));
   t = setRow(t, '| Hidden-test pass rate, STANDARD |', pointsRow('Hidden-test pass rate, STANDARD', d.hidden.standard, d));
-  t = setRow(t, '| Judged quality (Luna) |', pointsRow('Judged quality (Luna)', d.quality.luna, d));
+  if (d.study) {
+    t = setRow(t, '| Judged quality (Luna) |', pointsRow(`Judged quality, three judges (${d.study.pairs} pairs)`, panelOf(d.study), d));
+    t = t.split('\n').filter((l) => !l.startsWith('| Judged quality (Ergo) |')).join('\n');
+  } else t = setRow(t, '| Judged quality (Luna) |', pointsRow('Judged quality (Luna)', d.quality.luna, d));
   t = setRow(t, '| Judged quality (Ergo) |', pointsRow('Judged quality (Ergo)', d.quality.ergo, d));
   if (d.credits) t = setRow(t, '| Credits per run |', `| Credits per run | ${d.credits.base.toFixed(2)} | ${d.credits.head.toFixed(2)} | ${(d.credits.head / d.credits.base).toFixed(2)}x | none (rule: ${d.floor}) | credits, lower is cheaper |`);
   const rows = typeRows(d);
@@ -152,6 +169,15 @@ function fillReviewCost(draft, cost) {
   return draft.replace(/^## 4\./m, `${section}\n## 4.`);
 }
 
+/** The quality-pack summary of the study folder `root` (report/quality-runs.js), task types from the bench task files; null without a root. */
+function studyOf(root) {
+  if (!root) return null;
+  const { readStudy, summarizeStudy } = require('../../report/quality-runs.js');
+  const { loadTasks, suiteExtraDirs, BENCH_DIR } = require('../../runner/lib/tasks.js');
+  const tasks = loadTasks(BENCH_DIR, { extraDirs: suiteExtraDirs('pack') }); // the konductor scenario tasks (t1..t13, probe) live in the pack suite
+  return summarizeStudy(readStudy(root), { classOf: (id) => tasks.get(id)?.class ?? 'unknown' });
+}
+
 function main(argv) {
   const opt = (k) => { const i = argv.indexOf(`--${k}`); return i < 0 ? null : argv[i + 1]; };
   const draft = opt('draft');
@@ -159,7 +185,7 @@ function main(argv) {
   const reviewOnly = Boolean(opt('review-cost')) && !opt('lite') && !opt('standard');
   if (!draft || (!opt('lite') && !opt('standard') && !reviewOnly)) { console.error('usage: node pe-fill.js --draft FILE --lite report.json --standard report.json [--ergo report.json] [--review-cost review-cost.json] [--out FILE] [--print]'); return 64; }
   const text = fs.readFileSync(draft, 'utf8');
-  const filled = reviewOnly ? text : fill(text, collect({ lite: read(opt('lite')), standard: read(opt('standard')), ergo: read(opt('ergo')), judgeIds: { luna: opt('luna-id') ?? 'gpt-5.6-luna', ergo: opt('ergo-id') ?? 'amazon-ergo' } }));
+  const filled = reviewOnly ? text : fill(text, collect({ lite: read(opt('lite')), standard: read(opt('standard')), ergo: read(opt('ergo')), study: studyOf(opt('study')), judgeIds: { luna: opt('luna-id') ?? 'gpt-5.6-luna', ergo: opt('ergo-id') ?? 'amazon-ergo' } }));
   const out = opt('review-cost') ? fillReviewCost(filled, read(opt('review-cost'))) : filled;
   if (argv.includes('--print')) { process.stdout.write(out); return 0; }
   fs.writeFileSync(opt('out') ?? draft, out);
@@ -169,4 +195,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { collect, fill, fillReviewCost };
+module.exports = { collect, fill, fillReviewCost, studyOf };

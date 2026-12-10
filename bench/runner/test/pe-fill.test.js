@@ -54,6 +54,26 @@ test('fill replaces every slot it has data for, leaves the rest as TBD, and a se
   assert.equal(fill(out, d), out);
 });
 
+// A quality-pack study: report.json has no rubric scores (rubric null), the judged numbers come from summarizeStudy over the run folders.
+const noRubric = (r) => ({ ...r, arms: Object.fromEntries(Object.entries(r.arms).map(([a, scopes]) => [a, Object.fromEntries(Object.entries(scopes).map(([s, c]) => [s, { ...c, rubric: null }]))])) });
+const block = (baseMean, headMean, pairs, extra = {}) => ({ pairs, baseMean, headMean, gap: headMean - baseMean, ciLow: -0.4, ciHigh: 2.2, wins: 0, losses: 0, ties: pairs, ...extra });
+const STUDY = {
+  ...block(46.7, 47.6, 227, { wins: 44, losses: 35, ties: 148 }),
+  byClass: { design: block(45.2, 48.0, 79) },
+  agreement: { points: 4054, all3: 2266, pairwise: {} }, leftOut: [],
+};
+
+test('a quality-pack study fills the judged-quality row, the per-type quality gap, and the pair and agreement sentence from the run folders', () => {
+  const d = collect({ lite: noRubric(report()), standard: noRubric(report()), ergo: null, study: STUDY });
+  const out = fill(DRAFT, d);
+  assert.match(out, /\| Judged quality, three judges \(227 pairs\) \| 46\.7 \| 47\.6 \| \+0\.9 \| none \(rule: 5\) \| inside the 5-point rule: not a result \|/);
+  assert.ok(!/Judged quality \((Luna|Ergo)\)/.test(out), 'the one-judge rows are replaced');
+  assert.match(out, /\| design \| 80 runs \| \+20\.0 \| \+2\.8 \| 3\.33x \|/);
+  assert.match(out, /44 wins, 35 losses and 148 ties over 227 matched pairs/);
+  assert.match(out, /all three judges gave the same mark on 55\.9% of 4,054 graded points/);
+  assert.equal(fill(out, d), out);
+});
+
 // The review-cost summary the review-cost CLI writes: per arm, overall cell.
 const cell = (o) => ({ runs: 10, credits: 100, byTime: 5, byCalls: 20, byText: 10, reviewSpawns: 8, runsWithReview: 4, reviewRoundsPerRun: 0.8, fixSpawnsPerRun: 0.2, requests: 50, allCalls: 120, ...o });
 const COST = { overall: { arms: { vanilla: { all: cell({ credits: 40, byTime: 0, byCalls: 0, byText: 0, reviewSpawns: 0, runsWithReview: 0, reviewRoundsPerRun: 0 }) }, k7: { all: cell({}) } } } };
