@@ -41,7 +41,11 @@
 
 const fs = require('fs');
 const { ARMS, LayoutError } = require('./layout');
-const { seatsOf, rubricWriterModel } = require('./config');
+const path = require('path');
+const { seatsOf, rubricWriterModel, judgeBackend } = require('./config');
+const kiroJudge = require('./kiro-judge');
+const { WORST_PER_CALL } = require('../../../bench/cap/creditledger');
+const { KIRO_LEDGER_FILE } = kiroJudge;
 const { callCeiling, judgeMaxOutputTokens } = require('./call-ceiling');
 const {
   callCost,
@@ -378,8 +382,11 @@ function pricePending(
   kinds,
 ) {
   const cost = { mean: 0, p90: 0 };
+  const kiroModels = kiroSeatModels(config);
   for (const kind of kinds)
     for (const [model, count] of Object.entries(pendingByModel[kind])) {
+      // A kiro judge seat spends credits under kiro_cap_credits (kiro-judge.js); rerunPlan prices it.
+      if (kind.startsWith('judge') && kiroModels.has(model)) continue;
       const price = callCost(config, CALL_LABEL[kind], model, costProfile);
       cost.mean += count * price.mean;
       cost.p90 += count * price.p90;
@@ -622,7 +629,9 @@ function buildPlan({ layout, config, skills, costProfile = defaultProfile() }) {
             : Infinity,
         })
       : null;
+  const rerun = rerunPlan(context);
   return {
+    ...(rerun ? { rerun } : {}),
     run_id: layout.runId,
     max_usd: config.max_usd,
     run_usd: roundToCents(runUsd),
@@ -654,6 +663,64 @@ function buildPlan({ layout, config, skills, costProfile = defaultProfile() }) {
     refused,
     ok: refused.length === 0,
   };
+}
+
+/** The model ids of the judge seats that run through kiro-cli (judge_backend_by_seat). */
+function kiroSeatModels(config) {
+  return new Set(seatsOf(config).filter((seat) => judgeBackend(config, seat) === 'kiro').map((seat) => config.models.judges[seat]));
+}
+
+/**
+ * The rerun settings block of a plan (run-sheet row 54), or null when none is on: where the skill text comes from,
+ * the pilot's tasks, the Claude Code pin, each judge seat with its model and backend, whether every judge call is a
+ * fresh session, and the credit fit of the kiro seats under reserve and settle (each call reserves 15, the run goes
+ * on while spent + expected + one reserve is within kiro_cap_credits; kiro-judge.js MEASURED_JUDGE_CREDITS).
+ */
+function rerunPlan(context) {
+  const { config, layout, pendingByModel } = context;
+  const kiroModels = kiroSeatModels(config);
+  const on = kiroModels.size || config.skills_root !== null || config.only_tasks !== null || config.subject_bin !== null;
+  if (!on) return null;
+  const kiroCalls = [...kiroModels].reduce(
+    (n, model) => n + (pendingByModel.judgeA[model] || 0) + (pendingByModel.judgeB[model] || 0), 0);
+  const spent = kiroModels.size ? kiroJudge.creditsSpent(path.join(layout.outDir, KIRO_LEDGER_FILE)) : 0;
+  const { mean, high } = kiroJudge.MEASURED_JUDGE_CREDITS;
+  const expected = roundToCents(kiroCalls * mean);
+  const worst = roundToCents(kiroCalls * high);
+  const cap = config.kiro_cap_credits;
+  const need = roundToCents(spent + expected + (kiroCalls ? WORST_PER_CALL : 0));
+  return {
+    skills_root: layout.skillsRoot,
+    only_tasks: config.only_tasks,
+    subject_bin: config.subject_bin,
+    subject_bin_sha256: config.subject_bin_sha256,
+    rubric_writer: rubricWriterModel(config),
+    seats: seatsOf(config).map((seat) => ({ seat, model: config.models.judges[seat], backend: judgeBackend(config, seat) })),
+    fresh_session: kiroJudge.FRESH_SESSION,
+    kiro: kiroModels.size
+      ? { calls: kiroCalls, cap_credits: cap, spent_credits: spent, expected_credits: expected, worst_credits: worst, need_credits: need, fits: cap !== null && need <= cap }
+      : null,
+  };
+}
+
+/** The text lines of the rerun block. */
+function renderRerun(rerun) {
+  const lines = ['', 'Rerun settings (run-sheet row 54)', `  skill text from: ${rerun.skills_root}`];
+  if (rerun.only_tasks) lines.push(`  pilot tasks: ${rerun.only_tasks.join(', ')}`);
+  lines.push(rerun.subject_bin
+    ? `  Claude Code: ${rerun.subject_bin} (sha256 ${rerun.subject_bin_sha256.slice(0, 12)}, checked before the pairs job)`
+    : '  Claude Code: claude on PATH (no pin set)');
+  lines.push(`  checklist writer: ${rerun.rubric_writer}`);
+  for (const s of rerun.seats)
+    lines.push(`  judge seat ${s.seat}: ${s.model} on ${s.backend === 'kiro' ? 'kiro-cli (pinned, credits)' : 'opencode (Bedrock, USD)'}`);
+  lines.push(`fresh session per judge call: ${rerun.fresh_session ? 'yes' : 'NO'} (opencode: a private sandbox per call; kiro-cli: own scratch HOME, new conversation, no resume flag, no stored reply read back)`);
+  if (rerun.kiro) {
+    const k = rerun.kiro;
+    const m = kiroJudge.MEASURED_JUDGE_CREDITS;
+    lines.push(`  kiro seats: ${k.calls} calls, expected ${k.expected_credits} credits, worst ${k.worst_credits} (measured per call ${m.mean}, high ${m.high})`);
+    lines.push(`  credit fit (reserve and settle): spent ${k.spent_credits} + expected ${k.expected_credits} + one reserve ${WORST_PER_CALL} = ${k.need_credits} ${k.fits ? '<=' : '>'} cap ${k.cap_credits}: ${k.fits ? 'fits' : 'does not fit'}`);
+  }
+  return lines;
 }
 
 function renderPlan(plan) {
@@ -737,6 +804,7 @@ function renderPlan(plan) {
   lines.push(
     'Not checked offline: AWS credentials and Bedrock model availability. Stage 1 of a run checks them.',
   );
+  if (plan.rerun) lines.push(...renderRerun(plan.rerun));
   if (plan.warnings.length)
     lines.push(
       '',

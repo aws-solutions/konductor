@@ -59,6 +59,12 @@ test('the example holds the expected default settings', () => {
     },
     runner_profile: 'legacy',
     subject_concurrency: 6,
+    judge_backend_by_seat: {},
+    kiro_cap_credits: null,
+    skills_root: null,
+    only_tasks: null,
+    subject_bin: null,
+    subject_bin_sha256: null,
   });
 });
 
@@ -94,6 +100,12 @@ const listSettings = (object, parentPath = '') =>
     const name = parentPath ? `${parentPath}.${key}` : key;
     // The runner profile is one of a fixed set of names, so the other shipped profile is the changed value.
     if (name === 'runner_profile') return [[name, 'natural']];
+    // The row-54 settings take checked values: a backend names a seat, a cap is a number, a pilot lists task ids.
+    // subject_bin and subject_bin_sha256 are only valid together (row54-wiring.test.js sets the pair).
+    if (name === 'judge_backend_by_seat') return [[`${name}.xai`, 'opencode']];
+    if (name === 'kiro_cap_credits') return [[name, 100]];
+    if (name === 'only_tasks') return [[name, ['t1']]];
+    if (name === 'subject_bin' || name === 'subject_bin_sha256') return [];
     if (!isMap(value))
       return [
         [

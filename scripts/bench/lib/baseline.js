@@ -124,17 +124,17 @@ function loadBaseline(layout, skill) {
     const kept = tasks && fs.existsSync(layout.keptFile(skill, batch))
       ? readChecked(layout.keptFile(skill, batch), 'kept', { skill, batch, tasks })
       : null;
+    // The trims in his `trims` form, so the report reads them as before.
+    const trimmed = tasks && kept
+      ? { ...tasks, scenarios: scenariosOf(tasks, kept), trims: [...(tasks.trims || []), ...droppedTrims(tasks, kept)] }
+      : tasks;
     if (tasks)
       baseline.batches.push({
         batch,
-        // The trims in his `trims` form, so the report reads them as before.
-        tasks: kept
-          ? {
-              ...tasks,
-              scenarios: scenariosOf(tasks, kept),
-              trims: [...(tasks.trims || []), ...droppedTrims(tasks, kept)],
-            }
-          : tasks,
+        // A pilot's layout keeps only its named tasks (layout.onlyTasks); the frozen files are not changed.
+        tasks: layout.onlyTasks
+          ? { ...trimmed, scenarios: trimmed.scenarios.filter((s) => layout.onlyTasks.includes(s.id)) }
+          : trimmed,
         // The bucket of each checklist item; null when the sidecar failed its check (listed in problems).
         buckets: buckets || null,
         stale: rulesSha !== null && tasks.rules_sha256 !== rulesSha,

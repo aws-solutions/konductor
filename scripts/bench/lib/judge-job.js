@@ -69,11 +69,16 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const awsCredentials = require('./aws-credentials');
 const { CredentialError } = awsCredentials;
-const { judgeConcurrency, rubricWriterModel } = require('./config');
+const { judgeBackend, judgeConcurrency, rubricWriterModel } = require('./config');
+const kiroJudge = require('./kiro-judge');
+const { KIRO_LEDGER_FILE } = kiroJudge;
+const { makeKiroCaller } = require('../../../bench/judge/model');
+const { defaultAuthDb } = require('../../../bench/runner/lib/sandbox');
 const { callCost } = require('./cost-profile');
 const { loadBaseline, loadExclusions } = require('./baseline');
 const { FormatError } = require('./formats');
@@ -908,7 +913,34 @@ function stopFor(error) {
   if (error instanceof LedgerError) return { kind: 'ledger', message };
   if (error instanceof SystemicFailureError)
     return { kind: 'systemic', message };
+  // A kiro judge seat refused by its credit cap or its kiro-cli pin (kiro-judge.js): nothing was called.
+  if (error instanceof kiroJudge.KiroJudgeStop) return { kind: 'spend', message };
   return null;
+}
+
+/**
+ * The call one judge seat makes. A seat whose backend is `kiro` (judge_backend_by_seat) goes through the pinned
+ * kiro-cli (kiro-judge.js), with the run's credit ledger `<outDir>/kiro-ledger.jsonl` and the kiro_cap_credits cap;
+ * every other seat keeps `judgeCall` (OpenCode on Bedrock). The kiro call carries `backend`, `ledgerFile` and
+ * `capCredits` so the plan and the tests can read where it goes. `kiroCaller` replaces kiro-cli in tests.
+ */
+function judgeCallFor({ seat, config, layout, judgeCall, kiroCaller = null }) {
+  if (judgeBackend(config, seat) !== 'kiro') return judgeCall;
+  const ledgerFile = path.join(layout.outDir, KIRO_LEDGER_FILE);
+  const capCredits = config.kiro_cap_credits;
+  const call = async ({ modelId, prompt, label, timeoutMs = kiroJudge.DEFAULT_TIMEOUT_MS }) =>
+    kiroJudge.judgeCall({ ledgerFile, capCredits, modelId, prompt, label, timeoutMs, caller: kiroCaller ?? pinnedKiroCaller(timeoutMs) });
+  return Object.assign(call, { backend: 'kiro', ledgerFile, capCredits });
+}
+
+/**
+ * The caller of one kiro judge call: the pinned kiro-cli (checked by sha256 first, kiro-judge.js checkedKiroBin)
+ * through the bench judge caller, which gives each call its own scratch HOME and a new conversation, with no resume
+ * flag and no stored reply read back. Built per call, so no session is shared.
+ */
+function pinnedKiroCaller(timeoutMs) {
+  const { bin } = kiroJudge.checkedKiroBin();
+  return makeKiroCaller({ authDb: defaultAuthDb(), timeoutMs, scratchRoot: os.tmpdir(), kiroBin: bin });
 }
 
 /** The default credential source: a fresh `aws configure export-credentials` for the configured profile. */
@@ -946,8 +978,9 @@ async function judgeTry(ctx, job, state) {
   const { config, summary } = ctx;
   state.attempts += 1;
   let result;
+  const seatCall = judgeCallFor({ seat: job.seat, config, layout: ctx.layout, judgeCall: ctx.judgeCall, kiroCaller: ctx.kiroCaller });
   try {
-    result = await ctx.judgeCall({
+    result = await seatCall({
       ...ctx.callOptions,
       ledger: ctx.ledger,
       config,
@@ -966,13 +999,15 @@ async function judgeTry(ctx, job, state) {
     if (error && error.fatal) throw error;
     throw new JudgeCallBug(error);
   }
-  const callUsd = bookedUsd(
+  // A kiro seat spends credits in its own ledger (kiro-judge.js), never USD.
+  const callUsd = result.costUnit === 'credits' ? 0 : bookedUsd(
     result,
     config,
     'judge',
     job.model,
     ctx.callOptions.costProfile,
   );
+  if (result.costUnit === 'credits') ctx.credits = (ctx.credits ?? 0) + result.credits;
   ctx.usd += callUsd;
   state.usd += callUsd;
   state.last = { result, scored: null };
@@ -1384,6 +1419,7 @@ async function runJudging({
   dryRun = false,
   log = () => {},
   judgeCall = opencode.judgeCall,
+  kiroCaller = null,
   callOptions = {},
   getCredentials = exportForConfig,
   readVersion = readVersionForConfig,
@@ -1422,9 +1458,10 @@ async function runJudging({
   describeJobs(summary, jobs);
   // Each pending judgment at its seat model's upper estimate (p90). The ledger reserves more for each call, its ceiling
   // (opencode.js callCeiling), so a projection that fits can still meet a ledger refusal when max_usd is tight.
+  // A kiro seat spends credits under its own cap (kiro-judge.js), so it adds no USD.
   summary.projected_usd = roundUsd(
     jobs
-      .filter((job) => job.state === 'pending')
+      .filter((job) => job.state === 'pending' && judgeBackend(config, job.seat) !== 'kiro')
       .reduce((total, job) => total + judgeCallP90(config, job.model), 0),
   );
   logJudgingPlan({ log, summary, prompt: judgeFor(scale), scale, judged });
@@ -1450,7 +1487,7 @@ async function runJudging({
   if (!pending.length) return finish();
 
   // The run context every judgment shares; `usd` is what the calls booked so far.
-  const ctx = { usd: 0, config, scale, summary, judgeCall, callOptions, now, retry, log };
+  const ctx = { usd: 0, credits: 0, config, scale, summary, judgeCall, kiroCaller, layout, callOptions, now, retry, log };
   try {
     const spentSoFar = runUsdSoFar(layout);
     if (spentSoFar + summary.projected_usd > config.max_usd) {
@@ -1468,6 +1505,7 @@ async function runJudging({
     summary.stop = stop;
   } finally {
     summary.usd = roundUsd(ctx.usd);
+    if (ctx.credits) summary.kiro_credits = roundUsd(ctx.credits);
   }
   return finish();
 }
@@ -1494,5 +1532,7 @@ module.exports = {
   storing,
   taskGaps,
   stopFor,
+  judgeCallFor,
+  KIRO_LEDGER_FILE,
   runJudging,
 };

@@ -32,5 +32,11 @@
   "judge_concurrency": 3,
   "judge_concurrency_by_seat": {
     "xai": 12
-  }
+  },
+  "judge_backend_by_seat": {},
+  "kiro_cap_credits": null,
+  "skills_root": null,
+  "only_tasks": null,
+  "subject_bin": null,
+  "subject_bin_sha256": null
 }

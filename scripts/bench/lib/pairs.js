@@ -444,7 +444,7 @@ async function runPairs({
       ledger: tracker.ledger,
       version:
         skillsVersion === undefined
-          ? await readSkillsVersion(layout.root)
+          ? await readSkillsVersion(layout.skillsRoot ?? layout.root)
           : skillsVersion,
       now: subject.now || Date.now,
       // Runs in a row in which no try got a result. A lone failure is bad luck; a streak is a fault of the setup.

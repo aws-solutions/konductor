@@ -44,6 +44,7 @@ const { loadConfig, ConfigError } = require('./config');
 const { itemNames, loadLadder, validateLadder } = require('./dose-ladder');
 const jobDir = require('./job-dir');
 const { REPO_ROOT, SCALES, createLayout } = require('./layout');
+const { applyConfigToLayout } = require('./layout-config');
 const { listControlSkills: presentControls, listSkills } = require('./skills');
 const {
   PROVIDERS,
@@ -129,6 +130,8 @@ function resolveJobRequest(job, options = {}) {
     if (!(error instanceof ConfigError)) throw error;
     throw new UsageError(error.message);
   }
+  // skills_root and only_tasks (row 54): the arms read another checkout's skills, a pilot keeps its named tasks.
+  layout = applyConfigToLayout(layout, config);
   if (!options.skills)
     throw new UsageError('--skills is required: name the skills to run');
   const { ladder, ladderFile } = readLadderOption(job, options.ladder);

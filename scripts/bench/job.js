@@ -57,6 +57,7 @@ const {
   parseJobCommand,
 } = require('./lib/launch');
 const { runPairs } = require('./lib/pairs');
+const { pinnedSubjectBin } = require('./lib/layout-config');
 const { redact } = require('./lib/redact');
 const { stubJobOptions } = require('./lib/stub-provider');
 
@@ -286,6 +287,9 @@ async function main(
     print(
       `${job}: run ${request.layout.runId}, skills ${request.skills.join(', ')}${request.scale ? `, scale ${request.scale}` : ''}${request.provider === 'stub' ? ', stub provider' : ''}${dryRun ? ', dry run' : ''}, pid ${process.pid}`,
     );
+    // A pinned Claude Code (subject_bin, row 54) is checked by sha256 before the pairs job starts; a test's bin still wins.
+    const pinnedBin = job === 'pairs' && request.provider !== 'stub' ? pinnedSubjectBin(request.config) : undefined;
+    if (pinnedBin) pairsOptions = mergeOptions({ subject: { bin: pinnedBin } }, pairsOptions);
     const { summary, last } =
       job === 'checklists'
         ? await checklistsJob(request, { dryRun, print, checklistOptions })

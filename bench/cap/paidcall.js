@@ -13,7 +13,6 @@
 // The read, the check and the reserve run under a lock on the ledger, so parallel callers cannot both pass the cap.
 // kiro-cli gets the runner's env allowlist (runner/lib/env.js), never the host env; BENCH_PAID_ENV_KEEP adds names.
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -21,48 +20,8 @@ const { spawnSync } = require('node:child_process');
 const { parseStream, aggregateStream } = require('../runner/lib/stream.js');
 const sb = require('../runner/lib/sandbox.js');
 const { buildChildEnv } = require('../runner/lib/env.js');
-const { withFileLock } = require('../runner/lib/file-lock.js');
-const { readJsonl, totalsOf, reservedOf } = require('../core/spend.js');
-
-/** The owner's rule: the credits each paid call is counted at, at least. */
-const WORST_PER_CALL = 15;
-const TIMEOUT_MS = 25 * 60 * 1000;
-
-class PaidCallRefused extends Error {}
-
-/**
- * The kiro-cli build paid calls default to (D-312), read from its one home, bench/ops/lib.sh (KIRO_PIN_BIN,
- * KIRO_PIN_SHA). Returns { bin, sha }; throws when the file lacks either line.
- */
-function kiroPin(libSh = path.join(__dirname, '..', 'ops', 'lib.sh')) {
-  const text = fs.readFileSync(libSh, 'utf8');
-  const bin = /^KIRO_PIN_BIN=(\S+)$/m.exec(text)?.[1];
-  const sha = /^KIRO_PIN_SHA=([0-9a-f]{64})$/m.exec(text)?.[1];
-  if (!bin || !sha) throw new Error(`${libSh} has no kiro-cli pin (KIRO_PIN_BIN, KIRO_PIN_SHA)`);
-  return { bin, sha };
-}
-
-/** Throws PaidCallRefused unless `bin` is a file whose sha256 is `sha`: a bare name on PATH or another build is refused. */
-function assertPinned(bin, sha) {
-  if (!bin.includes('/') || !fs.statSync(bin, { throwIfNoEntry: false })?.isFile()) throw new PaidCallRefused(`no kiro-cli file at ${bin} (paid calls take a path, not a name on PATH)`);
-  const got = crypto.createHash('sha256').update(fs.readFileSync(bin)).digest('hex');
-  if (got !== sha) throw new PaidCallRefused(`${bin} is not the pinned kiro-cli (sha256 ${sha.slice(0, 12)}); nothing called`);
-}
-
-/**
- * Credits the ledger counts so far: settled calls at their real cost, plus what open reservations hold, plus expired
- * unsettled reserves (core/spend.js totalsOf and reservedOf); 0 when the file does not exist. A row of the older
- * format (no `type`, a `counted` field) counts at its `counted`. A line that is not JSON (a write cut by a kill)
- * counts as one more call at 15, so a torn line never under-counts.
- */
-function ledgerSpent(file, now = Date.now()) {
-  const { entries, bad } = readJsonl(file);
-  const legacy = entries.filter((e) => e.type === undefined);
-  const typed = entries.filter((e) => e.type !== undefined);
-  // A legacy row with no finite `counted` counts at the worst case: a NaN total would let `NaN > cap` pass the guard.
-  const legacyCounted = (e) => (typeof e.counted === 'number' && Number.isFinite(e.counted) ? e.counted : WORST_PER_CALL);
-  return legacy.reduce((s, e) => s + legacyCounted(e), 0) + totalsOf(typed, { now }).credits + reservedOf(typed, now).credits + bad * WORST_PER_CALL;
-}
+// The ledger and pin helpers live in creditledger.js (pure, no child_process) so a dry run can load them alone.
+const { WORST_PER_CALL, TIMEOUT_MS, STALE_MARGIN_MS, PaidCallRefused, kiroPin, assertPinned, ledgerSpent, reserveCredits, settleCredits } = require('./creditledger.js');
 
 /**
  * Measured real credits per call, the 90th percentile of the pilot ledgers (Fable's review, 2026-12-07: 92 answer, 36
@@ -111,9 +70,6 @@ function paidEnv(baseEnv, home, tmpdir) {
   if (env.KIRO_AGENT_ENGINE === undefined) delete env.KIRO_AGENT_ENGINE;
   return env;
 }
-
-// A scratch HOME lives at most one call; one older than the call timeout plus this was left by a killed caller.
-const STALE_MARGIN_MS = 5 * 60 * 1000;
 
 /**
  * Removes the `home-*` scratch dirs under `workDir` older than `maxAgeMs` (a SIGKILL skips the cleanup that removes
@@ -174,19 +130,7 @@ function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb =
   fs.mkdirSync(workDir, { recursive: true });
   // The reservation is written before the call, so a kill during it (Ctrl-C, SIGKILL, a reboot) still leaves the call
   // counted at 15; the settle line after it adds the real credits above 15. The ledger never under-counts.
-  fs.mkdirSync(path.dirname(ledger), { recursive: true });
-  const at = new Date().toISOString();
-  const id = crypto.randomUUID();
-  const expires = new Date(Date.now() + Math.max(timeoutMs, TIMEOUT_MS) + STALE_MARGIN_MS).toISOString();
-  withFileLock(`${ledger}.lock`, () => {
-    const spent = ledgerSpent(ledger);
-    if (spent + reserve > cap) {
-      const why = `refused before calling ${model}: spent ${spent} + worst ${reserve} would pass the cap ${cap}`;
-      fs.writeFileSync(`${out}.refused`, `${why}\n`);
-      throw new PaidCallRefused(why);
-    }
-    fs.appendFileSync(ledger, `${JSON.stringify({ type: 'reserve', id, label, model, credits: reserve, counted: reserve, reserved: true, expires, at })}\n`);
-  });
+  const { id, at } = reserveCredits({ ledger, cap, reserve, label, model, timeoutMs, refusedFile: `${out}.refused` });
   sweepStaleHomes(workDir, Math.max(timeoutMs, TIMEOUT_MS) + STALE_MARGIN_MS);
   const home = fs.mkdtempSync(path.join(workDir, 'home-'));
   const cwd = path.join(home, 'cwd');
@@ -208,7 +152,7 @@ function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb =
   const agg = aggregateStream(parseStream(r.stdout ?? '').events);
   const finished = agg.runFinishedStatus === 'success' && agg.meteringEntries > 0;
   const counted = countedOf(agg.credits, finished, reserve);
-  fs.appendFileSync(ledger, `${JSON.stringify({ type: 'settle', id, label, model, credits: counted, counted: counted - reserve, settles: at, callCounted: counted, real: agg.meteringEntries ? agg.credits : null, rc: r.status, finished, at: new Date().toISOString() })}\n`);
+  settleCredits({ ledger, id, at, label, model, counted, reserve, extra: { real: agg.meteringEntries ? agg.credits : null, rc: r.status, finished } });
   if (!finished || !agg.finalText) throw new Error(`${label}: ${model} gave no finished reply (exit ${r.status}); counted ${counted} credits, see ${out}.err`);
   const reply = { model, text: agg.finalText, real: agg.credits, counted };
   fs.writeFileSync(done, `${JSON.stringify(reply, null, 2)}\n`);
@@ -243,4 +187,4 @@ function paidJson(o, parse, read = jsonOf) {
   }
 }
 
-module.exports = { WORST_PER_CALL, MEASURED_CALL, expectedCredits, reserveSettleFit, kiroPin, assertPinned, sweepStaleHomes, PaidCallRefused, ReplyUnreadable, ledgerSpent, assertOutsideHome, countedOf, paidCall, jsonOf, paidJson };
+module.exports = { WORST_PER_CALL, MEASURED_CALL, expectedCredits, reserveSettleFit, kiroPin, assertPinned, sweepStaleHomes, PaidCallRefused, ReplyUnreadable, ledgerSpent, reserveCredits, settleCredits, assertOutsideHome, countedOf, paidCall, jsonOf, paidJson };

@@ -116,8 +116,13 @@ function requireOneOf(description, value, allowed) {
   return value;
 }
 
-/** Paths for one repository root and one run. Nothing is read or created here except batches(). */
-function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID } = {}) {
+/**
+ * Paths for one repository root and one run. Nothing is read or created here except batches(). `skillsRoot` (default
+ * `root`) is the checkout whose skills/ and agents/ the arms read, so a run can measure another commit's skill text
+ * against the baselines and the bench code of `root` (run-sheet row 54). `onlyTasks`, when given, is the set of task
+ * ids a run keeps (baseline.js loadBaseline drops the rest), for a pilot of a few tasks.
+ */
+function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = root, onlyTasks = null } = {}) {
   const benchDir = path.join(root, 'bench');
   const baselinesDir = path.join(benchDir, 'baselines');
   const outDir = path.join(benchDir, 'out');
@@ -131,7 +136,7 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID } = {}) {
     );
   const skillDir = (skill) =>
     path.join(
-      isControlName(skill) ? controlSkillsDir : path.join(root, 'skills'),
+      isControlName(skill) ? controlSkillsDir : path.join(skillsRoot, 'skills'),
       requireSafeSegment('skill', skill),
     );
   const taskTree = (kind, skill, batch) =>
@@ -145,8 +150,10 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID } = {}) {
   return Object.freeze({
     root,
     runId,
-    skillsDir: path.join(root, 'skills'),
-    agentsDir: path.join(root, 'agents'),
+    skillsRoot,
+    onlyTasks: onlyTasks ? Object.freeze([...onlyTasks]) : null,
+    skillsDir: path.join(skillsRoot, 'skills'),
+    agentsDir: path.join(skillsRoot, 'agents'),
     benchDir,
     configFile: path.join(benchDir, 'config.json'),
     exclusionsFile: path.join(benchDir, 'exclusions.json'),

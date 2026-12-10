@@ -45,7 +45,10 @@ const OPEN_MAPS = new Set([
   'judge_timeout_ms_by_seat',
   'judge_max_output_tokens_by_seat',
   'judge_concurrency_by_seat',
+  'judge_backend_by_seat',
 ]);
+/** The programs a judge seat may run through: OpenCode on Bedrock (USD), or the pinned kiro-cli (credits). */
+const JUDGE_BACKENDS = Object.freeze(['opencode', 'kiro']);
 // The output limit of a judge call, in tokens: opencode.js writes it into the model entry and prices the reservation
 // with it. Below 256 a reply cannot hold a verdict; 128000 is the largest output limit a pinned model has.
 const MIN_OUTPUT_TOKENS = 256;
@@ -263,7 +266,50 @@ function validateSettings(config, errors) {
     errors.push(
       `subject_concurrency: must be a whole number from 1 to ${MAX_SUBJECT_CONCURRENCY}`,
     );
+  validateRerunSettings(config, errors);
 }
+
+/**
+ * The settings of a rerun on another checkout's text with a mixed judge panel (run-sheet row 54): judge_backend_by_seat
+ * (seat -> opencode or kiro), kiro_cap_credits (the credit cap every kiro seat shares, needed when one is set),
+ * skills_root (where the arms read skills/ and agents/, relative to the repository root), only_tasks (the task ids a
+ * pilot keeps) and subject_bin with subject_bin_sha256 (the pinned Claude Code file). All are off at their defaults.
+ */
+function validateRerunSettings(config, errors) {
+  const backends = config.judge_backend_by_seat;
+  let kiroSeats = 0;
+  if (!isPlainObject(backends)) errors.push('judge_backend_by_seat: must be an object of seat backends');
+  else
+    for (const [seat, backend] of Object.entries(backends)) {
+      if (!Object.hasOwn(config.models.judges, seat))
+        errors.push(`judge_backend_by_seat.${seat}: no such judge seat in models.judges (remove the entry)`);
+      if (!JUDGE_BACKENDS.includes(backend))
+        errors.push(`judge_backend_by_seat.${seat}: must be "opencode" or "kiro", got ${JSON.stringify(backend)}`);
+      if (backend === 'kiro') kiroSeats += 1;
+    }
+  const cap = config.kiro_cap_credits;
+  if (cap !== null && (typeof cap !== 'number' || !Number.isFinite(cap) || cap <= 0))
+    errors.push('kiro_cap_credits: must be null or a number above 0');
+  else if (kiroSeats && cap === null)
+    errors.push('kiro_cap_credits: a kiro judge seat needs a credit cap above 0');
+  if (config.skills_root !== null && (typeof config.skills_root !== 'string' || !config.skills_root.trim()))
+    errors.push('skills_root: must be null or a non-empty path');
+  const only = config.only_tasks;
+  if (only !== null && (!Array.isArray(only) || !only.length || !only.every((id) => typeof id === 'string' && id)))
+    errors.push('only_tasks: must be null or a non-empty list of task ids');
+  const { subject_bin: bin, subject_bin_sha256: sha } = config;
+  if ((bin === null) !== (sha === null))
+    errors.push(bin === null ? 'subject_bin: set it with subject_bin_sha256' : 'subject_bin_sha256: set it with subject_bin');
+  else if (bin !== null) {
+    if (typeof bin !== 'string' || !path.isAbsolute(bin))
+      errors.push('subject_bin: must be an absolute path to the pinned Claude Code file');
+    if (typeof sha !== 'string' || !/^[0-9a-f]{64}$/.test(sha))
+      errors.push('subject_bin_sha256: must be 64 lowercase hex characters');
+  }
+}
+
+/** The backend a judge seat runs through: judge_backend_by_seat[seat], else opencode. */
+const judgeBackend = (config, seat) => (config.judge_backend_by_seat || {})[seat] || 'opencode';
 
 const deepFreeze = (object) => {
   if (object && typeof object === 'object')
@@ -351,4 +397,6 @@ module.exports = {
   rubricWriterModel,
   seatsOf,
   judgeConcurrency,
+  judgeBackend,
+  JUDGE_BACKENDS,
 };

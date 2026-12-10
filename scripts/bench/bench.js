@@ -60,6 +60,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createLayout } = require('./lib/layout');
+const { applyConfigToLayout } = require('./lib/layout-config');
 const { loadConfig, ConfigError } = require('./lib/config');
 const { defaultProfile, CostProfileError } = require('./lib/cost-profile');
 const { rebuildProfile } = require('./lib/cost-profile-rebuild');
@@ -360,7 +361,8 @@ function openLayoutAndConfig(options) {
       throw error;
     throw new UsageError(error.message);
   }
-  return { layout, config };
+  // skills_root and only_tasks (row 54): the arms read another checkout's skills, a pilot keeps its named tasks.
+  return { layout: applyConfigToLayout(layout, config), config };
 }
 
 /**
