@@ -83,6 +83,12 @@ describe('where a Design drawing opens', () => {
     expect(readableViewport(short, pane.width, pane.height)).toBeUndefined();
   });
 
+  it('fits whole a graph that reads at 0.9, though the width holds zoom 1', () => {
+    const middling = { x: -180, y: 0, width: 360, height: 696 };
+
+    expect(readableViewport(middling, pane.width, pane.height)).toBeUndefined();
+  });
+
   it('shows a tall graph from its top, fitted to the width', () => {
     const view = readableViewport(tall, pane.width, pane.height);
 
