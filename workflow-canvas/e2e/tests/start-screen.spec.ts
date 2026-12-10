@@ -2,6 +2,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
+import {
+  serverSession,
+  sessionWithout,
+  sessionWithProject,
+} from '../support/session';
 
 const START = { level: 1, name: 'How do you want to start?' } as const;
 
@@ -75,4 +80,58 @@ test('has no accessibility violations on the start screen in both themes', async
 
   await canvas.switchTheme();
   await expectNoAccessibilityViolations(page);
+});
+
+test.describe('your recipes on the start screen', () => {
+  test('shows the project folder and lists the other recipes with where each lives', async ({
+    page,
+  }) => {
+    await new WorkflowCanvasPage(page).openStartScreen(sessionWithProject());
+
+    await expect(page.locator('.wf-project')).toHaveText(
+      `Project: ${serverSession().project_root}`,
+    );
+    const yours = page.getByRole('list', { name: 'Your recipes' });
+    await expect(
+      yours.getByRole('button', { name: 'Open weekly-notes, all projects' }),
+    ).toBeVisible();
+    await expect(
+      yours.getByText('~/.konductor/workflows/weekly-notes.yml'),
+    ).toBeVisible();
+    await expect(
+      yours.getByRole('button', { name: /^Open hello,/ }),
+    ).toHaveCount(0);
+    await expectNoAccessibilityViolations(page);
+  });
+
+  test('shows the command for each recipe on a server that cannot open one', async ({
+    page,
+  }) => {
+    await new WorkflowCanvasPage(page).openStartScreen(
+      sessionWithout(['openWorkflow']),
+    );
+
+    await expect(
+      page.getByText('konductor flow view weekly-notes'),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^Open weekly-notes/ }),
+    ).toHaveCount(0);
+  });
+
+  test('keeps the card as it was on a server that cannot list them', async ({
+    page,
+  }) => {
+    await new WorkflowCanvasPage(page).openStartScreen(
+      sessionWithout(['listWorkflows', 'openWorkflow']),
+    );
+
+    await expect(
+      page.getByText('Keep working on hello, the recipe this page opened on.'),
+    ).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Your recipes' })).toHaveCount(
+      0,
+    );
+    await expect(page.locator('.wf-project')).toHaveCount(0);
+  });
 });

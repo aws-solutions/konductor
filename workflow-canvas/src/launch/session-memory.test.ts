@@ -41,6 +41,17 @@ describe('sessionStorageMemory', () => {
     );
   });
 
+  it('recalls the project folder it remembered, so a reload still shows it', () => {
+    const sessionStorage = memoryStorage();
+    const withProject: SessionRecord = { ...RECORD, projectRoot: '~/work/app' };
+
+    sessionStorageMemory({ sessionStorage }).remember(withProject);
+
+    expect(sessionStorageMemory({ sessionStorage }).recall()).toEqual(
+      withProject,
+    );
+  });
+
   it('recalls a record that lists no capabilities', () => {
     const sessionStorage = memoryStorage();
 
@@ -88,6 +99,10 @@ describe('sessionStorageMemory', () => {
     [
       'a record with a capability that is not a string',
       '{"token":"token-1","harness":"kiro-cli","capabilities":[7]}',
+    ],
+    [
+      'a record whose project folder is not a string',
+      '{"token":"token-1","harness":"kiro-cli","projectRoot":7}',
     ],
   ])('recalls nothing from %s', (_name, stored) => {
     const sessionStorage = memoryStorage();

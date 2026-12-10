@@ -13,7 +13,7 @@ import {
   parseRunStarted,
   parseWorkflowDocument,
 } from '../api/parse';
-import type { LibraryEntry, WorkflowDocument } from '../api/types';
+import type { LibraryEntry, LocalRecipe, WorkflowDocument } from '../api/types';
 import {
   parseWorkflowExtras,
   type WorkflowExtras,
@@ -70,6 +70,8 @@ const COPY_UNCERTAIN =
   "The copy may have been created, but the server's current recipe could not be confirmed. Reload the page before editing or running anything.";
 const CREATE_UNCERTAIN =
   "The recipe may have been created, but the server's current recipe could not be confirmed. Reload the page before editing or running anything.";
+const OPEN_UNCERTAIN =
+  "The recipe may have been opened, but the server's current recipe could not be confirmed. Reload the page before editing or running anything.";
 
 /** The status that says the server no longer knows the session. */
 const SESSION_LOST_STATUS = 401;
@@ -134,6 +136,16 @@ export interface NextPorts {
   readonly createWorkflow: (
     name: string,
     text: string,
+    signal?: AbortSignal,
+  ) => Promise<WorkflowDocument>;
+  /** The recipes of the project and user folders, as `GET /api/workflows` lists them. */
+  readonly listWorkflows: (signal?: AbortSignal) => Promise<LocalRecipe[]>;
+  /**
+   * Opens a recipe of the project or user folder, as
+   * `POST /api/workflow/open` does, and resolves to it as the new root.
+   */
+  readonly openWorkflow: (
+    name: string,
     signal?: AbortSignal,
   ) => Promise<WorkflowDocument>;
   readonly listRuns: ListRuns;
@@ -225,6 +237,33 @@ function libraryEntryOf(value: unknown): LibraryEntry {
     : { name, title, summary, status, waits: waits as string };
 }
 
+const RECIPE_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+function localRecipeOf(value: unknown): LocalRecipe {
+  if (!isObject(value)) throw new ApiError(BAD_REPLY, 200);
+  const name = textOrFail(value.name);
+  const path = textOrFail(value.path);
+  const { scope } = value;
+  if (
+    !RECIPE_NAME.test(name) ||
+    path === '' ||
+    (scope !== 'project' && scope !== 'user')
+  ) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  return { name, scope, path };
+}
+
+function localRecipesOf(body: unknown): LocalRecipe[] {
+  const workflows = isObject(body) ? body.workflows : undefined;
+  if (!Array.isArray(workflows)) throw new ApiError(BAD_REPLY, 200);
+  const parsed = workflows.map(localRecipeOf);
+  if (new Set(parsed.map((one) => one.name)).size !== parsed.length) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  return parsed;
+}
+
 function libraryOf(body: unknown): LibraryEntry[] {
   const entries = isObject(body) ? body.entries : undefined;
   if (!Array.isArray(entries) || entries.length > MAX_LIBRARY_ENTRIES) {
@@ -256,6 +295,23 @@ function checkedDocumentOf(
     !LIBRARY_HASH.test(document.hash) ||
     document.view === null ||
     document.view.name !== viewName
+  ) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  return document;
+}
+
+// The document of an opened recipe: as a created one, but a file with errors
+// opens too, with no view, as the root of a fresh page does.
+function openedDocumentOf(body: unknown, name: string): WorkflowDocument {
+  const document = parseWorkflowDocument(body);
+  if (
+    document.name !== name ||
+    document.readOnly ||
+    document.text === null ||
+    document.hash === null ||
+    !LIBRARY_HASH.test(document.hash) ||
+    (document.view !== null && document.view.name !== name)
   ) {
     throw new ApiError(BAD_REPLY, 200);
   }
@@ -611,12 +667,13 @@ export function createNextPorts(
   const moveRoot = async (
     as: string,
     call: () => Promise<unknown>,
-    wantedText: () => Promise<string>,
+    wantedText: (() => Promise<string>) | undefined,
     uncertain: string,
     signal: AbortSignal | undefined,
+    readDocument: typeof checkedDocumentOf = checkedDocumentOf,
   ): Promise<WorkflowDocument> => {
     try {
-      return checkedDocumentOf(await call(), as, false);
+      return readDocument(await call(), as, false);
     } catch (error) {
       if (
         !(error instanceof ApiError) ||
@@ -625,12 +682,14 @@ export function createNextPorts(
         throw error;
       }
       try {
-        const root = checkedDocumentOf(
+        const root = readDocument(
           await send('/api/workflow', {}, signal),
           as,
           false,
         );
-        if (root.text !== (await wantedText())) {
+        // An open writes nothing, so the file it asked for has whatever text
+        // it has, and the name alone says the root moved.
+        if (wantedText && root.text !== (await wantedText())) {
           throw new ApiError(BAD_REPLY, 200);
         }
         return root;
@@ -681,6 +740,17 @@ export function createNextPorts(
         () => Promise.resolve(text),
         CREATE_UNCERTAIN,
         signal,
+      ),
+    listWorkflows: async (signal) =>
+      localRecipesOf(await send('/api/workflows', {}, signal)),
+    openWorkflow: (name, signal) =>
+      moveRoot(
+        name,
+        () => send('/api/workflow/open', jsonPost({ name }), signal),
+        undefined,
+        OPEN_UNCERTAIN,
+        signal,
+        openedDocumentOf,
       ),
     listRuns: async (signal) => runsOf(await send('/api/runs', {}, signal)),
     startRun: async (name, params, signal) => {

@@ -14,6 +14,7 @@ import {
   createReasonOf,
   libraryReasonsOf,
   liveOutputReasonOf,
+  serves,
   STAGE_OUTPUT_UNAVAILABLE,
 } from './api/capabilities';
 import { Breadcrumbs } from './chrome/Breadcrumbs';
@@ -396,6 +397,11 @@ export function App({
     setCanvasView(target);
     setView(target);
   };
+  // The one question before anything moves the root while the draft has
+  // changes: a Library copy, a new recipe, or one of yours.
+  const confirmRootMove = (what: string) =>
+    !unsaved ||
+    window.confirm(`Opening ${what} drops unsaved changes. Continue?`);
   const libraryView: PageView<ViewId> = {
     id: 'library',
     label: 'Library',
@@ -409,10 +415,7 @@ export function App({
           activeRunReason={nextRun.active ? ACTIVE_RUN_REASON : undefined}
           {...(libraryReasons === undefined ? {} : { library: libraryReasons })}
           {...(createReason === undefined ? {} : { createReason })}
-          beforeRootMove={(what) =>
-            !unsaved ||
-            window.confirm(`Opening ${what} drops unsaved changes. Continue?`)
-          }
+          beforeRootMove={confirmRootMove}
           onAnnounce={setLibraryAnnouncement}
           onRootUncertain={(message) => {
             setRootBlocked(message);
@@ -518,6 +521,22 @@ export function App({
           setStarting(false);
           setLanding('designer');
         }}
+        {...(serves(capabilities, 'listWorkflows')
+          ? {
+              yours: {
+                list: nextPorts.listWorkflows,
+                ...(serves(capabilities, 'openWorkflow')
+                  ? { open: nextPorts.openWorkflow }
+                  : {}),
+                ...(nextRun.active ? { openRefusal: ACTIVE_RUN_REASON } : {}),
+                beforeOpen: confirmRootMove,
+                onOpened: (document: WorkflowDocument) => {
+                  setLibraryAnnouncement(`${document.name} opened.`);
+                  openMovedRoot({ source, document }, 'designer');
+                },
+              },
+            }
+          : {})}
       />
     ) : undefined;
   useEffect(
@@ -528,6 +547,9 @@ export function App({
     <>
       <TopBar
         mode={mode}
+        {...(opened?.projectRoot === undefined
+          ? {}
+          : { project: opened.projectRoot })}
         place={isPlace(view) ? view : 'canvas'}
         onPlace={(place) => {
           setLibraryAnnouncement('');

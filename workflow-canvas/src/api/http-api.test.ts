@@ -170,6 +170,29 @@ describe('createHttpApi', () => {
     ]);
   });
 
+  it('reads the project folder of a session that names one', async () => {
+    const { api } = apiFor(
+      reply({ ...SESSION_BODY, project_root: '~/work/app' }),
+    );
+
+    expect((await api.createSession('c')).projectRoot).toBe('~/work/app');
+  });
+
+  it.each([
+    ['no project folder', undefined],
+    ['an empty project folder', ''],
+    ['a project folder that is not a string', 7],
+  ])(
+    'leaves out the project folder of a session with %s',
+    async (_what, projectRoot) => {
+      const { api } = apiFor(
+        reply({ ...SESSION_BODY, project_root: projectRoot }),
+      );
+
+      expect(await api.createSession('c')).not.toHaveProperty('projectRoot');
+    },
+  );
+
   it('leaves out the capabilities of a session that lists none', async () => {
     const { api } = apiFor(reply(SESSION_BODY));
 

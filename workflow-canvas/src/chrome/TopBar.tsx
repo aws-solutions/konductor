@@ -9,14 +9,17 @@ export const TOP_BAR_ID = 'wf-top-bar';
 /** A place in the workflow shell. */
 export type ShellPlace = 'library' | 'canvas' | 'runs';
 
-/** The product bar with its places and theme control. */
+/** The product bar with its places, the project folder and the theme control. */
 export function TopBar({
   mode,
+  project,
   place,
   onPlace,
   onToggle,
 }: {
   mode: ThemeMode;
+  /** The project folder the session names, shown read-only. */
+  project?: string;
   place: ShellPlace;
   onPlace: (place: ShellPlace) => void;
   onToggle: () => void;
@@ -52,6 +55,11 @@ export function TopBar({
           Runs
         </button>
       </nav>
+      {project !== undefined && (
+        <p className="wf-project">
+          Project: <span>{project}</span>
+        </p>
+      )}
       <button
         type="button"
         className="wf-theme-toggle"

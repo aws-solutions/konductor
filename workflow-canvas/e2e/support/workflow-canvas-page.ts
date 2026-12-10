@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, type Locator, type Page } from '@playwright/test';
 import { STUB_LAUNCH_CODE } from '../../playwright.shared';
-import { sharedSession } from './session';
+import { sharedSession, type SessionReply } from './session';
 
 /** View labels in display order, including the places of the top bar. */
 export const TAB_NAMES = ['Design', 'Run', 'Library', 'Runs'] as const;
@@ -141,9 +141,11 @@ export class WorkflowCanvasPage {
   }
 
   /** Opens a fresh page, which lands on the start screen, and waits for it. */
-  async openStartScreen(): Promise<void> {
+  async openStartScreen(
+    session: SessionReply = sharedSession(),
+  ): Promise<void> {
     await this.page.route('**/api/session', (route) =>
-      route.fulfill({ json: sharedSession() }),
+      route.fulfill({ json: session }),
     );
     await this.page.goto(`/#${STUB_LAUNCH_CODE}`);
     await expect(

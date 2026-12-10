@@ -24,6 +24,8 @@ export interface Session {
    * page makes of that.
    */
   capabilities?: readonly string[];
+  /** The project folder, home shown as `~`; left out by a server that has none or names none. */
+  projectRoot?: string;
 }
 
 /**
@@ -151,6 +153,14 @@ export interface StageFields {
 }
 
 /** One row in the shipped workflow library. */
+/** A recipe of the project or user folder, as `GET /api/workflows` lists it. */
+export interface LocalRecipe {
+  name: string;
+  scope: 'project' | 'user';
+  /** The file, home shown as `~`. */
+  path: string;
+}
+
 export interface LibraryEntry {
   name: string;
   title: string;

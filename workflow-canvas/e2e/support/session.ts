@@ -16,6 +16,7 @@ export interface SessionReply {
   harness: string;
   api_version: number;
   capabilities?: string[];
+  project_root?: string;
 }
 
 /**
@@ -52,11 +53,23 @@ export function serverSession(): SessionReply {
   return JSON.parse(stored) as SessionReply;
 }
 
-/** The session that the global setup opened, serving the whole contract. */
+/**
+ * The session that the global setup opened, serving the whole contract. It
+ * leaves out the project folder, whose path differs from server to server and
+ * would change the top bar of every screenshot; `sessionWithProject` has it.
+ */
 export function sharedSession(): SessionReply {
+  const session: SessionReply = { ...serverSession() };
+  delete session.project_root;
+  return { ...session, capabilities: [...CONTRACT_OPERATIONS] };
+}
+
+/** The shared session with the project folder that the server named. */
+export function sessionWithProject(): SessionReply {
+  const { project_root: projectRoot } = serverSession();
   return {
-    ...serverSession(),
-    capabilities: [...CONTRACT_OPERATIONS],
+    ...sharedSession(),
+    ...(projectRoot === undefined ? {} : { project_root: projectRoot }),
   };
 }
 

@@ -303,12 +303,16 @@ export function parseSession(body: unknown): Session {
     session.capabilities === undefined
       ? undefined
       : arrayOf(session.capabilities).map(stringOf);
+  const projectRoot = session.project_root;
   return {
     token: stringOf(session.token),
     root: stringOf(session.root),
     harness: harnessOf(session.harness),
     apiVersion: typeof version === 'number' ? version : fail(),
     ...(capabilities === undefined ? {} : { capabilities }),
+    ...(typeof projectRoot === 'string' && projectRoot !== ''
+      ? { projectRoot }
+      : {}),
   };
 }
 

@@ -137,6 +137,8 @@ reference.
   `GET /api/runs/{id}` gives for the same run, on the real server and the stub (contract version 1.17.10).
 - The canvas session names its project folder, `GET /api/workflows` lists the project and user workflows, and
   `POST /api/workflow/open` opens one (contract version 1.18.0).
+- The canvas top bar shows the project folder, and Open yours on the start screen lists your project and user recipes
+  and opens one in Design.
 - Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis`, `library/k-test-coverage-review` and

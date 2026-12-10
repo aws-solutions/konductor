@@ -4,19 +4,31 @@ import Button from '@cloudscape-design/components/button';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
 import Container from '@cloudscape-design/components/container';
 import Header from '@cloudscape-design/components/header';
+import SpaceBetween from '@cloudscape-design/components/space-between';
 import { useRef, useState, type ReactNode } from 'react';
-import type { WorkflowDocument } from '../api/types';
+import type { LocalRecipe, WorkflowDocument } from '../api/types';
 import { starterOf, starterText } from '../designer/core/starters';
 import { nameErrorOf } from '../library-view/name-rule';
 import { NO_AGENTS, NO_AGENTS_FIX } from '../library-view/NewWorkflowDialog';
 import { RecipeNameDialog } from '../library-view/RecipeNameDialog';
 import { settleRootMove } from '../library-view/root-move';
+import { YourRecipes } from './YourRecipes';
 
 /** The outcome a blank recipe starts with, until its person edits it. */
 export const BLANK_OUTCOME = 'Say what the run must achieve.';
 
 /** The canvas view a Library pick lands on once its copy is made. */
 export type StartLanding = 'designer' | 'execution';
+
+/** What "Open yours" needs to list the recipes of the two folders and open one. */
+export interface YoursPorts {
+  list: (signal: AbortSignal) => Promise<LocalRecipe[]>;
+  /** Left out when the server cannot open one; see `YourRecipes`. */
+  open?: (name: string) => Promise<WorkflowDocument>;
+  openRefusal?: string;
+  beforeOpen: (name: string) => boolean;
+  onOpened: (document: WorkflowDocument) => void;
+}
 
 function Choice({
   title,
@@ -39,7 +51,8 @@ function Choice({
  * The first view of a freshly opened page: start a blank recipe, copy or
  * start from one in the Library, or keep the recipe the page opened on.
  * Blank asks only for a name; the Library choices hand over to the Library,
- * where the person picks a recipe and names the copy.
+ * where the person picks a recipe and names the copy. With `yours`, "Open
+ * yours" also lists the recipes of the project and user folders.
  */
 export function StartScreen({
   root,
@@ -51,6 +64,7 @@ export function StartScreen({
   onRootUncertain,
   onLibrary,
   onKeep,
+  yours,
 }: {
   /** The name of the recipe the page opened on. */
   root: string;
@@ -65,6 +79,8 @@ export function StartScreen({
   onRootUncertain: (message: string) => void;
   onLibrary: (landing: StartLanding) => void;
   onKeep: () => void;
+  /** Left out for a server that does not list them: the card keeps the opened recipe only. */
+  yours?: YoursPorts;
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
@@ -155,8 +171,23 @@ export function StartScreen({
         />
         <Choice
           title="Open yours"
-          summary={`Keep working on ${root}, the recipe this page opened on.`}
-          action={<Button onClick={onKeep}>{`Keep editing ${root}`}</Button>}
+          summary={
+            yours
+              ? `Keep working on ${root}, the recipe this page opened on, or open another of yours.`
+              : `Keep working on ${root}, the recipe this page opened on.`
+          }
+          action={
+            <SpaceBetween size="s">
+              <Button onClick={onKeep}>{`Keep editing ${root}`}</Button>
+              {yours && (
+                <YourRecipes
+                  root={root}
+                  {...yours}
+                  onRootUncertain={onRootUncertain}
+                />
+              )}
+            </SpaceBetween>
+          }
         />
       </ColumnLayout>
       <RecipeNameDialog
