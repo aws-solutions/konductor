@@ -152,7 +152,6 @@ export interface StageFields {
   agent: StageField[];
 }
 
-/** One row in the shipped workflow library. */
 /** A recipe of the project or user folder, as `GET /api/workflows` lists it. */
 export interface LocalRecipe {
   name: string;
@@ -161,6 +160,7 @@ export interface LocalRecipe {
   path: string;
 }
 
+/** One row in the shipped workflow library. */
 export interface LibraryEntry {
   name: string;
   title: string;

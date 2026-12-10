@@ -658,11 +658,12 @@ export function createNextPorts(
     body: JSON.stringify(body),
   });
   /**
-   * A call that moves the session root: a library copy, or a create. A reply
-   * that never came, or one this page cannot read, may still have written the
-   * file, so the page reads the root back and opens it only when the root is
-   * the workflow it asked for with the bytes it asked for. Anything else, or
-   * either read failing, leaves the page to be reloaded.
+   * A call that moves the session root: a library copy, a create or an open.
+   * A reply that never came, or one this page cannot read, may still have
+   * moved the root, so the page reads the root back and opens it only when
+   * the root is the workflow it asked for, with the bytes it asked for when
+   * `wantedText` is given. Anything else, or either read failing, leaves the
+   * page to be reloaded.
    */
   const moveRoot = async (
     as: string,
