@@ -12,6 +12,7 @@
 set -Eeuo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 S=${S:-${KIT_DIR:?set S (the study directory) or KIT_DIR}}
+# shellcheck disable=SC2034  # read by the kit's lib.sh
 KIT_SRC=$HERE   # the kit sourced below finds lib.sh here
 K=${K:-$HERE/run-2x2.sh}
 LOG=$S/overnight.log
@@ -33,6 +34,7 @@ stop() { # the first reason wins; a dry run writes no stop file
   [ "$DRY" = 1 ] || [ -f "$STOPF" ] || printf '%s %s\n' "$(date '+%F %T')" "$*" >"$STOPF"
   exit 1
 }
+# shellcheck disable=SC2154  # c is set inside the trap string
 trap 'c=$BASH_COMMAND; stop "unexpected failure at line $LINENO: ${c%%$'"'"'\n'"'"'*}"' ERR
 
 if [ "$STATUS" != 1 ]; then   # --status reads only the log and markers; every other mode needs these
@@ -89,6 +91,7 @@ creds_ok() { # the AWS profile works and lasts NEED_MIN more minutes, by its own
   log "credentials ok: $m minutes by expiry, until $CREDS_UNTIL by the clock"
 }
 usd_spent_all() { # run costs of Claude Code in every set, plus judging in every set
+  # shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (D-426)
   awk -v a="$(spent_in usd $(stage_dirs 1 cc) $(stage_dirs 2 cc))" -v b="$(spent_in judge $(stage_dirs 1 kiro) $(stage_dirs 1 cc) $(stage_dirs 2 kiro) $(stage_dirs 2 cc))" 'BEGIN { printf "%.4f", a + b }'
 }
 planned_usd() { # FILE: the judge-plan estimate in USD (the "high" figure when there is one); "unknown" when any line has no figure
@@ -138,7 +141,9 @@ stage2_pair() {
   [ "$rk" = 0 ] && [ "$rc" = 0 ] || stop "stage 2 did not finish (kiro exit $rk, cc exit $rc): read $SL/kiro.log and $SL/cc.log; judging not started. Rerun overnight.sh to resume"
 }
 
+# shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (D-426)
 rem1() { awk -v c="$CAP1_JUDGE" -v s="$(spent_in judge $(stage_dirs 1 kiro) $(stage_dirs 1 cc))" 'BEGIN { printf "%.4f", c - s }'; }
+# shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (D-426)
 rem2() { awk -v c="$CAP2_JUDGE" -v s="$(spent_in judge $(stage_dirs 2 kiro) $(stage_dirs 2 cc))" -v t="$TOTAL_USD" -v u="$(usd_spent_all)" 'BEGIN { a = c - s; b = t - u; printf "%.4f", (a < b ? a : b) }'; }
 
 log "overnight.sh $([ "$DRY" = 1 ] && echo '(dry run) ')on COMMIT $(grep ^COMMIT= "$S/freeze.env" | cut -d= -f2), label: $BUILD_LABEL"

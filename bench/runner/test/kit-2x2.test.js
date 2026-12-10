@@ -61,9 +61,7 @@ test('every kit script passes bash -n, has an SPDX line 2, and names no host pat
 test('shellcheck passes on every kit script when shellcheck is installed', (t) => {
   const has = spawnSync('shellcheck', ['--version'], { encoding: 'utf8' });
   if (has.error || has.status !== 0) return t.skip('shellcheck is not installed');
-  // shortcut: errors only. The kit scripts carry about 44 warnings (SC2046, SC2034 ...) that no run saw while shellcheck
-  // was not installed; the kit stays frozen while a study runs, so the clean-up is DEBT D-426. Back to 'warning' then.
-  const r = spawnSync('shellcheck', ['-S', 'error', ...SCRIPTS.map((f) => path.join(KIT, f)), path.join(PROBE, 'run-probe.sh')], { encoding: 'utf8' });
+  const r = spawnSync('shellcheck', ['-S', 'warning', ...SCRIPTS.map((f) => path.join(KIT, f)), path.join(PROBE, 'run-probe.sh')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout);
 });
 
@@ -394,6 +392,23 @@ function stageStudy(envOver = {}) {
 const runStage = (env, set, which) => spawnSync('bash', ['-c', `set -euo pipefail; source "$KIT"; load_frozen; stage ${set} ${which}`], {
   encoding: 'utf8', timeout: 60000, env: cleanEnv({ ...env, KIT: path.join(KIT, 'run-2x2.sh') }),
 });
+// D-426: `$(stage_dirs ...)` is left to split on purpose (stage 2 is two dirs on one line); the shellcheck disables
+// there rest on this test: both dirs are summed, and an unquoted-list change that dropped one would show here.
+test('run-2x2.sh: stage_dirs lists a stage\'s dirs and spent_in sums every one of them', () => {
+  const root = tmp();
+  for (const d of ['held', 'held-sop']) {
+    const dir = path.join(root, d, 'kiro', 'konductor', 't1', '1');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ status: 'success', credits: 2 }));
+  }
+  const body = 'set -euo pipefail; source "$KIT"; spent_in credits $(stage_dirs 2 kiro); stage_dirs 2 kiro';
+  const r = spawnSync('bash', ['-c', body], { encoding: 'utf8', timeout: 60000, env: cleanEnv({ KIT: path.join(KIT, 'run-2x2.sh'), S: root }) });
+  assert.equal(r.status, 0, r.stderr);
+  const [sum, dirs] = r.stdout.trim().split('\n');
+  assert.equal(Number(sum), 4);
+  assert.equal(dirs, `${root}/held/kiro ${root}/held-sop/kiro`);
+});
+
 const budgets = (calls, flag) => calls.map((c) => Number(c[c.indexOf(flag) + 1]));
 
 test('run-2x2.sh stage 1 kiro: every DEV batch runs with the cap less the spend so far, and a rerun resumes', () => {

@@ -11,6 +11,7 @@
 set -Eeuo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 S=${S:-${KIT_DIR:?set S (the study directory) or KIT_DIR}}
+# shellcheck disable=SC2034  # read by the kit's lib.sh
 KIT_SRC=$HERE   # the kit sourced below finds lib.sh here
 K=${K:-$HERE/run-2x2-kiro.sh}
 LOG=$S/overnight.log
@@ -30,6 +31,7 @@ stop() { # the first reason wins; a dry run writes no stop file
   [ "$DRY" = 1 ] || [ -f "$STOPF" ] || printf '%s %s\n' "$(date '+%F %T')" "$*" >"$STOPF"
   exit 1
 }
+# shellcheck disable=SC2154  # c is set inside the trap string
 trap 'c=$BASH_COMMAND; stop "unexpected failure at line $LINENO: ${c%%$'"'"'\n'"'"'*}"' ERR
 
 if [ "$STATUS" != 1 ]; then   # --status reads only the log and markers; every other mode needs these
@@ -119,6 +121,7 @@ stage3_kiro() {
   [ "$m" = 0 ] || log "note: $m planned cells have no result (the cap guard may have skipped late replicates): $(bash "$K" missing </dev/null | head -n 3 | tr '\n' ';')"
 }
 
+# shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (D-426)
 rem3() { awk -v c="$CEIL3_JUDGE" -v s="$(spent_in judge $(stage_dirs 3 kiro))" -v t="$TOTAL_USD" 'BEGIN { a = c - s; printf "%.4f", (a < t ? a : t) }'; }  # soft cap $20; the ceiling is the rest of the approved total
 
 log "overnight-kiro.sh $([ "$DRY" = 1 ] && echo '(dry run) ')on COMMIT $(grep ^COMMIT= "$S/freeze.env" | cut -d= -f2), label: $BUILD_LABEL"
@@ -128,6 +131,7 @@ mkdir -p "$S"; [ "$DRY" = 1 ] || rm -f "$STOPF"
 
 if [ "$DRY" = 1 ]; then
   log "[dry-run] checks: load $(load_now); markers: $(ls "$ST" | tr '\n' ' ')"
+  # shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (D-426)
   log "[dry-run] judging ceiling left \$$(rem3 || echo n/a) (soft cap \$$CAP3_JUDGE); credits spent so far $(spent_in credits $(stage_dirs 3 kiro) || echo n/a) (soft cap $CAP3_CR, ceiling $CEIL3_CR); python3: $(python3 --version 2>&1)"
   ( creds_ok ) || log "[dry-run] the credentials check above would stop a real run (no AWS credentials in this shell?)"
 fi

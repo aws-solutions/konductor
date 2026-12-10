@@ -158,7 +158,9 @@ enough() { awk -v l="$1" -v m="$2" 'BEGIN { exit !(l >= m) }'; }
 # ---- runs
 resume_of() { [ -f "$1/run-config.json" ] && printf -- '--resume%s' "${RESUME_ERRORS:+ --resume-errors}"; return 0; }
 cc_batch() { # TASKS OFFSET CAP
-  local l; l=$(left "$3" "$(spent_in usd $(stage_dirs "$STAGE" cc))")
+  local l
+  # shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (kit-2x2.test.js, D-426)
+  l=$(left "$3" "$(spent_in usd $(stage_dirs "$STAGE" cc))")
   enough "$l" 1 || die "Claude Code cap of \$$3 reached (\$$l left)"
   fresh_creds
   say "claude code: $1, replicate $(($2 + 1)), budget \$$l"

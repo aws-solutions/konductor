@@ -34,17 +34,23 @@ BJ=$R/bench/runner/bench.js
 X=$R/bench/packs/konductor/rootcause,$R/bench/packs/konductor/sdlc   # extra task dirs: rootcause tasks and the sdlc suite
 # SR-32 split, recorded before any run: a task is DEV when sha256("konductor-2x2 SR-32 split v1:" + id), first 8 hex
 # digits as a number, is divisible by 3; otherwise HELD-OUT. `check` recomputes it and refuses any edit of these lists.
+# shellcheck disable=SC2034  # the split lists are read by lib.sh (split-check)
 SPLIT_SALT="konductor-2x2 SR-32 split v1:"
+# shellcheck disable=SC2034
 DEV=("sdlc-prod-readiness,sdlc-problem-framing" "rc-dynamodb-design,rc-req-to-design")
+# shellcheck disable=SC2034
 HELD=("hard-seat-holds,rc-agents-md,req-vague-request" "hard-export-formats,rc-threat-model"
   "hard-batch-flaky,design-hold-service" "hard-catalog-limits,orch-input-validation" "orch-search-hardening,review-inventory-security"
   "sdlc-spike-dedupe,sdlc-arch-decision")
 # HELD-OUT tasks of class sop: Kiro loads SOPs for them, Claude Code cannot while SOPs are user-only. They stay HELD-OUT
 # (the hash split is unchanged) but run into their own dirs and join the verdict only when freeze found SOP parity.
+# shellcheck disable=SC2034  # read by lib.sh (split-check)
 HELD_SOP=("plan-multipart-feature,sop-test-coverage-review")
 # Added 2026-11-18 (a4d4df02), split by the same rule; existing assignments unchanged. Fewer replicates keep the
 # approved caps: the DEV one runs once, last in stage 1; the two HELD-OUT ones run twice, in the HELD-OUT dirs.
+# shellcheck disable=SC2034  # read by lib.sh (split-check)
 DEV_NEW=("sdlc-design-review-gaps") DEV_NEW_REPS=1
+# shellcheck disable=SC2034
 HELD_NEW=("sdlc-code-review,sdlc-review-audit") HELD_NEW_REPS=2
 LISTING_JS=${LISTING_JS:-$KIT_SRC/listing-check.js}
 PY312_BIN=${PY312_BIN:-$S/pybin}         # a dir whose python3 and python are Python 3.12 (see bench/docs/repeat.md)
@@ -68,6 +74,7 @@ load_frozen() {
   if [ "${KONDUCTOR_REF:-origin/main}" = origin/main ] && [ "$now" != "$COMMIT" ] && [ "${ALLOW_MAIN_MOVED:-}" != 1 ]; then
     die "origin/main moved from $COMMIT to $now during the study; nothing was run. Pause merges, or set ALLOW_MAIN_MOVED=1 to go on (the study stays on $COMMIT)"
   fi
+  # shellcheck disable=SC2043  # one dir today; the loop stays as in run-2x2.sh, which has several
   for d in "$S"/rerun/kiro; do
     [ -f "$d/run-config.json" ] || continue
     for c in $(grep -hoE '"commitSha": *"[0-9a-f]{40}"' "$d/run-config.json" "$d"/run-configs/*.json 2>/dev/null | grep -oE '[0-9a-f]{40}' | sort -u); do
@@ -77,11 +84,13 @@ load_frozen() {
   COMMON=(--suite rootcause --seed "$SEED" --parallel 1 --repo-root "$R" --cache "$SHARED/cache" --cargo-target "$SHARED/cargo-target"
     --extra-tasks "$R/bench/packs/konductor/sdlc" --hide "$R" --isolate unshare --effort "$EFFORT" --timeout-sec "$TIMEOUT_SEC")
   KIRO=(--arms "vanilla,konductor=$COMMIT" --model claude-sonnet-5.5 --agent-engine v3 --kiro-bin "$KBIN")
+  # shellcheck disable=SC2034  # read by lib.sh's cc_batch
   CC=(--arms "cc-vanilla,cc-konductor=$COMMIT" --model us.anthropic.claude-sonnet-5-5 --claude-bin "$CBIN"
     --aws-profile "$AWSP" --aws-region "$REGION" --run-budget-usd "$RUN_CAP_USD")
 }
 use_set() { # 1|dev or 2|held: stage 1 is the DEV set, stage 2 the HELD-OUT set; each has its own dirs
   case "$1" in 3 | rerun) SET=rerun ;; *) die "this copy has one set: 3 (rerun)" ;; esac
+  # shellcheck disable=SC2034  # CD is read by lib.sh's cc_batch; this copy has no Claude Code arm
   KD=$S/$SET/kiro CD=$S/$SET/none
 }
 
@@ -114,7 +123,10 @@ soft_warn() { # KIND SPENT SOFT_CAP: warn (never stop) from 90% of the soft cap 
   printf '%s WARNING: %s spent %s is past 90%% of the soft cap %s (the run goes on; it stops at the ceiling)\n' "$(date '+%F %T')" "$1" "$2" "$3" | tee -a "$S/soft-cap-warnings.log" >&2
 }
 kiro_batch() { # TASKS OFFSET CEILING
-  local l; soft_warn credits "$(spent_in credits $(stage_dirs "$STAGE" kiro))" "$CAP3_CR"
+  local l
+  # shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (D-426)
+  soft_warn credits "$(spent_in credits $(stage_dirs "$STAGE" kiro))" "$CAP3_CR"
+  # shellcheck disable=SC2046  # as above
   l=$(left "$3" "$(spent_in credits $(stage_dirs "$STAGE" kiro))")
   enough "$l" 5 || die "Kiro ceiling of $3 credits reached ($l left); the soft cap was $CAP3_CR"
   kiro_login
@@ -139,10 +151,13 @@ judge_dir() { # DIR BASELINE CAP PLAN(0|1)
   [ "$4" = 1 ] && plan=(--plan)
   local J=(--extra-tasks "$X" --judge-backend opencode --judges "$PANEL" --aws-export-profile "$AWSP" --aws-region "$REGION"
     --opencode-bin "$(command -v opencode)" --concurrency 2 --isolate unshare --hide "$R")
+  # shellcheck disable=SC2046  # as above
   soft_warn judge-usd "$(spent_in judge $(stage_dirs "$STAGE" kiro))" "$CAP3_JUDGE"
+  # shellcheck disable=SC2046
   l=$(left "$3" "$(spent_in judge $(stage_dirs "$STAGE" kiro))")
   enough "$l" 0.5 || die "judging ceiling of \$$3 reached"
   node "$BJ" judge --run "$1" "${J[@]}" --mode rubric,pairwise,graded --baseline "$2" --budget-usd "$l" "${plan[@]}"
+  # shellcheck disable=SC2046
   l=$(left "$3" "$(spent_in judge $(stage_dirs "$STAGE" kiro))")
   node "$BJ" judge --run "$1" "${J[@]}" --criteria-pack quality --budget-usd "$l" "${plan[@]}"
 }

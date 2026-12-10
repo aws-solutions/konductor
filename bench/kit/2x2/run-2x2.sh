@@ -32,6 +32,7 @@ BJ=$R/bench/runner/bench.js
 X=$R/bench/packs/konductor/rootcause,$R/bench/packs/konductor/sdlc   # extra task dirs: rootcause tasks and the sdlc suite
 # SR-32 split, recorded before any run: a task is DEV when sha256("konductor-2x2 SR-32 split v1:" + id), first 8 hex
 # digits as a number, is divisible by 3; otherwise HELD-OUT. `check` recomputes it and refuses any edit of these lists.
+# shellcheck disable=SC2034  # read by lib.sh (split-check)
 SPLIT_SALT="konductor-2x2 SR-32 split v1:"
 DEV=("sdlc-prod-readiness,sdlc-problem-framing" "rc-dynamodb-design,rc-req-to-design")
 HELD=("hard-seat-holds,rc-agents-md,req-vague-request" "hard-export-formats,rc-threat-model"
@@ -106,7 +107,9 @@ stage_dirs() { # stage_dirs 1|2 kiro|cc: the dirs a stage's cap is counted over
 # A rerun of any stage is safe: once a harness dir has a run-config, every batch passes --resume, so finished cells are
 # kept and only cells with no result.json run again. RESUME_ERRORS=1 also reruns errored cells (read their stderr first).
 kiro_batch() { # TASKS OFFSET CAP
-  local l; l=$(left "$3" "$(spent_in credits $(stage_dirs "$STAGE" kiro))")
+  local l
+  # shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (D-426)
+  l=$(left "$3" "$(spent_in credits $(stage_dirs "$STAGE" kiro))")
   enough "$l" 5 || die "Kiro cap of $3 credits reached ($l left)"
   kiro_login
   say "kiro: $1, replicate $(($2 + 1)), budget $l credits"
@@ -141,9 +144,11 @@ judge_dir() { # DIR BASELINE CAP PLAN(0|1)
   [ "$4" = 1 ] && plan=(--plan)
   local J=(--extra-tasks "$X" --judge-backend opencode --judges "$PANEL" --aws-export-profile "$AWSP" --aws-region "$REGION"
     --opencode-bin "$(command -v opencode)" --concurrency 2 --isolate unshare --hide "$R")
+  # shellcheck disable=SC2046  # stage_dirs prints a list of dirs, split on purpose (D-426)
   l=$(left "$3" "$(spent_in judge $(stage_dirs "$STAGE" kiro) $(stage_dirs "$STAGE" cc))")
   enough "$l" 0.5 || die "judging cap of \$$3 reached"
   node "$BJ" judge --run "$1" "${J[@]}" --mode rubric,pairwise,graded --baseline "$2" --budget-usd "$l" "${plan[@]}"
+  # shellcheck disable=SC2046
   l=$(left "$3" "$(spent_in judge $(stage_dirs "$STAGE" kiro) $(stage_dirs "$STAGE" cc))")
   node "$BJ" judge --run "$1" "${J[@]}" --criteria-pack quality --budget-usd "$l" "${plan[@]}"
 }
@@ -189,7 +194,7 @@ gate() { # STAGE. free: the stage gate numbers from the saved results
   local k c; k=$(stage_dirs "$1" kiro) c=$(stage_dirs "$1" cc)
   # shellcheck disable=SC2086
   say "spent: Kiro $(spent_in credits $k) credits, Claude Code \$$(spent_in usd $c), judging \$$(spent_in judge $k $c)"
-  local sets=dev; [ "$1" = 2 ] && sets="held held-sop"
+  local gate_sets=dev; [ "$1" = 2 ] && gate_sets="held held-sop"   # a string; stage() has an array called sets
   git -C "$R" ls-tree --name-only "$COMMIT" skills/ | sed 's#^skills/##' >"$TMPDIR/konductor-skills.txt"
   node -e '
     const fs = require("fs"), path = require("path"), [S, list, SETS, allowUnrecorded] = process.argv.slice(1);
@@ -241,7 +246,7 @@ gate() { # STAGE. free: the stage gate numbers from the saved results
       }
     }
     if (stop) { console.log("[2x2] gate: STOP, do not start the next stage"); process.exit(1); }
-    console.log("[2x2] gate: ok for these checks; also read NO DATA runs, judge seats and pairwise order flips (25% limit) in the reports");' "$S" "$TMPDIR/konductor-skills.txt" "$sets" "${LISTING_UNRECORDED_OK:-0}"
+    console.log("[2x2] gate: ok for these checks; also read NO DATA runs, judge seats and pairwise order flips (25% limit) in the reports");' "$S" "$TMPDIR/konductor-skills.txt" "$gate_sets" "${LISTING_UNRECORDED_OK:-0}"
 }
 
 missing() { # free: planned cells with no result.json, per set and harness

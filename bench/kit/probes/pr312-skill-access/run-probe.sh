@@ -26,7 +26,7 @@ set -euo pipefail
 
 if [ "$MODE" = --table ]; then python3 "$HERE/table.py" --run "$OUT"; exit 0; fi
 COMMIT=$(git -C "$R" rev-parse "$BUILD_REF^{commit}") || die "build ref $BUILD_REF not found in $R"
-TASKS=$(ls "$HERE"/tasks/pr312-probe-*.json | xargs -n1 basename | sed 's/\.json$//' | paste -sd, -)
+TASKS=$(cd "$HERE/tasks" && printf '%s\n' pr312-probe-*.json | sed 's/\.json$//' | paste -sd, -)
 [ "$(printf '%s\n' "$TASKS" | tr ',' '\n' | wc -l)" = 12 ] || die "expected 12 probe tasks in $HERE/tasks"
 python3 --version 2>&1 | grep -q '^Python 3\.12\.' || die "python3 is not 3.12 on PATH (PY312_BIN=$PY312_BIN): make $S/pybin first, see bench/docs/repeat.md"
 say "PR312 functional probe: konductor commit $COMMIT ($BUILD_REF), 12 prompts, soft cap $SOFT_CR credits, ceiling $CEIL_CR"
