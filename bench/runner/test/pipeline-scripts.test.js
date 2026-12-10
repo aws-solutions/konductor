@@ -155,6 +155,24 @@ test('run-real-pilot: the default mode daemonizes, logs to the state dir and rem
   } finally { s.done(); }
 });
 
+// D-430 (third report): a child that finishes while the launcher is between two polls removes its pid file first, so the
+// launcher must take the pid from `$!` and not wait for the file. A `sleep` shim makes the first poll step 3 s long, so the
+// fake child is done and its pid file gone; with the pid-file wait the launcher dies "daemon did not start".
+test('run-real-pilot: a daemon that ends before the launcher looks for its pid file is still reported as launched', { ...opts, timeout: 60000 }, async () => {
+  const s = sandbox();
+  try {
+    const shim = path.join(s.root, 'sleep-shim');
+    fs.mkdirSync(shim);
+    const first = path.join(s.root, 'sleep-first');
+    fs.writeFileSync(path.join(shim, 'sleep'), `#!/usr/bin/env bash\nif [ "$1" = 0.5 ] && [ ! -e "${first}" ]; then : > "${first}"; exec /usr/bin/sleep 3; fi\nif [ "$1" = 0.5 ]; then exec /usr/bin/sleep 0.01; fi\nexec /usr/bin/sleep "$@"\n`, { mode: 0o755 });
+    const env = { ...pilotEnv(s), PATH: `${shim}${path.delimiter}${s.base.PATH}` };
+    const r = s.spawn('run-real-pilot.sh', [], env);
+    assert.equal(r.status, 0, out(r));
+    assert.match(r.stdout, /LAUNCHED: pid \d+/);
+    assert.ok(await until(() => /DONE: 2\/2/.test(read(path.join(s.state, 'real-pilot.log')))), read(path.join(s.state, 'real-pilot.log')));
+  } finally { s.done(); }
+});
+
 // The preflight lists processes matching BENCH_PROC_PATTERN. Its own pgrep, the command-substitution subshell around it
 // and a pgrep that another script is running at the same moment are not bench runs; a real process matching the pattern is.
 const marker = (tag) => `kd-fake-bench-${tag}-${process.pid}-${Date.now()}`;

@@ -576,8 +576,8 @@ if [ "${RP_CHILD:-0}" != 1 ]; then
   if [ "$MODE" = daemon ]; then
     rm -f "$PIDFILE"
     RP_CHILD=1 RP_V="$V" RP_HEAD="$RP_HEAD" RP_ORCH="$RP_ORCH" RP_MAIN="$RP_MAIN" setsid nohup bash "$SCRIPT" --foreground >> "$LOG" 2>&1 < /dev/null &
-    for _ in $(seq 1 120); do [ -s "$PIDFILE" ] && break; sleep 0.5; done
-    dp=$(daemon_pid) || die "daemon did not start; see $LOG (last lines: $(tail -n 5 "$LOG" 2>/dev/null | tr '\n' '|'))"
+    # The pid comes from `$!` (setsid and nohup exec in place): a child that ends before the first poll has already removed its pid file (D-430).
+    dp=$!
     say "LAUNCHED: pid $dp, study $V"
     say "log:    tail -f $LOG"
     say "status: bash $SCRIPT --status"
