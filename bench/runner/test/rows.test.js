@@ -336,11 +336,24 @@ test('the owner order decides next: the running row first, then the next unfinis
   assert.match(renderRows(rows, of('ready', 'ready', 'ready', 'waiting'), []), /next: bench run-row 3$/);
 });
 
-test('the real registry names the owner order 48, 50, 51, 52, 53, and row 51 waits on row 50', () => {
+test('the real registry names the owner order 48, 48b, 50, 51, 52, 53, and row 51 waits on row 50', () => {
   const { order } = loadRegistry(REAL_ROWS);
-  assert.deepEqual(order, ['48', '50', '51', '52', '53']);
+  assert.deepEqual(order, ['48', '48b', '50', '51', '52', '53']);
   const rows = loadRows(REAL_ROWS);
   assert.deepEqual(rows.find((r) => r.id === '51').needs, ['50']);
+});
+
+test('row 48b (D-441) judges the 19 redo tasks on one bundle at a time inside row 48\'s caps, with its own done file, and is approved in words', () => {
+  const rows = loadRows(REAL_ROWS);
+  const [r48, r48b] = ['48', '48b'].map((id) => rows.find((r) => r.id === id));
+  assert.deepEqual(r48b.caps, r48.caps, 'the same caps: its spend counts with row 48\'s since the first start');
+  assert.equal(r48b.env.JUDGE_PARALLEL, '1');
+  assert.deepEqual(r48b.overrides, { parallel: 'JUDGE_PARALLEL' });
+  assert.match(r48b.env.REDO_TASKS, /redo-d441-tasks\.txt$/);
+  assert.notEqual(r48b.done.file, r48.done.file, 'row 48\'s done file is not its own');
+  assert.match(r48b.approved, /owner 12-10/);
+  const list = fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'workspace', 'redo-d441-tasks.txt'), 'utf8').split('\n').filter(Boolean);
+  assert.equal(list.length, 19);
 });
 
 test('renderRows says there is nothing ready when every row is done or locked', () => {

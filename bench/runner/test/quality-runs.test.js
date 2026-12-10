@@ -60,6 +60,17 @@ test('summarizeStudy pairs by step, task and run number, counts win/loss/tie at 
   assert.equal(s.byClass.y.pairs, 1);
 });
 
+test('a study judged on two pack revisions (a redo, D-441) says how many runs sit on each', () => {
+  const root = mkScratch('qruns-');
+  put(root, 'lite', 't-a', 'vanilla', 1, [0.5, 0.5, 0.5]);
+  put(root, 'lite', 't-a', 'k', 1, [0.6, 0.6, 0.6]);
+  const dir = path.join(root, 'lite', 'b', 't-a', 'k', 'r1', 'judgments-quality.json');
+  const q = JSON.parse(fs.readFileSync(dir, 'utf8'));
+  fs.writeFileSync(dir, JSON.stringify({ records: q.records.map((r) => ({ ...r, packRevision: 'new' })) }));
+  const s = summarizeStudy(readStudy(root), { classOf: () => 'x' });
+  assert.deepEqual(s.byPackRevision, { new: 1, unknown: 1 });
+});
+
 test('summarizeStudy agreement counts only points all three judges graded, and direction follows the 5-point class', () => {
   const root = mkScratch('qruns-');
   const v = (x, y, z) => [{ p1: x, p2: x }, { p1: y, p2: x }, { p1: z, p2: 'fail' }];

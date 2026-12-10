@@ -25,7 +25,7 @@ fs.mkdirSync(path.join(run, 'judge'), { recursive: true });
 const at = new Date().toISOString();
 fs.appendFileSync(path.join(run, 'judge', 'panel-ledger.jsonl'), JSON.stringify({ type: 'settle', id: run, unit: 'credits', judge: 'amazon-ergo', credits: 8, at }) + '\\n');
 const judges = v('--judges').split(',');
-fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: judges.map((judge) => ({ judge, judgeError: null, dimensions: { a: 1 } })) }));
+fs.writeFileSync(path.join(run, 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: judges.map((judge) => ({ judge, judgeError: null, dimensions: { a: 1 }, ...(process.env.FAKE_PACK_REV ? { packRevision: process.env.FAKE_PACK_REV } : {}) })) }));
 fs.appendFileSync(path.join(run, 'judge.args'), JSON.stringify({ to: v('--judge-timeout-sec'), cc: v('--cap-credits'), conc: v('--concurrency'), backend: v('--judge-backend') }));
 `;
 
@@ -51,6 +51,23 @@ test('every bundle is judged by a routed panel pass with all three judges at onc
     assert.equal(panelSpentSince(path.join(s.dir, 'root')).credits, 24);
     assert.equal(await main(s.argv), 0);   // restart: nothing left, nothing spent
     assert.equal(panelSpentSince(path.join(s.dir, 'root')).credits, 24);
+  } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
+});
+
+test('D-441: --pack-revision judges again a bundle scored on an older pack revision; without it that bundle is skipped, as before', async () => {
+  const s = setup(['a', 'b']);
+  try {
+    const judges = ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7'];
+    for (const r of s.runs) fs.writeFileSync(path.join(r, 'judgments-quality.json'), JSON.stringify({ notJudged: [], records: judges.map((judge) => ({ judge, judgeError: null, dimensions: { a: 1 }, packRevision: 'old' })) }));
+    assert.equal(await main(s.argv), 0);
+    assert.ok(!fs.existsSync(path.join(s.runs[0], 'judge.args')), 'no pass ran: every judge has a valid score');
+    assert.equal(panelSpentSince(path.join(s.dir, 'root')).credits, 0);
+    process.env.FAKE_PACK_REV = 'new';
+    try { assert.equal(await main([...s.argv, '--pack-revision', 'new']), 0); } finally { delete process.env.FAKE_PACK_REV; }
+    for (const r of s.runs) assert.ok(fs.existsSync(path.join(r, 'judge.args')), 'a fresh pass ran on each');
+    assert.equal(panelSpentSince(path.join(s.dir, 'root')).credits, 16);
+    assert.equal(await main([...s.argv, '--pack-revision', 'new']), 0);   // restart: scores on the new revision are skipped
+    assert.equal(panelSpentSince(path.join(s.dir, 'root')).credits, 16);
   } finally { fs.rmSync(s.dir, { recursive: true, force: true }); }
 });
 

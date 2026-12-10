@@ -49,7 +49,7 @@ case "$#:${2:-}" in 1:) ;; 2:--plan) MODE=plan ;; 2:--foreground) MODE=fg ;; *) 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 R=${R:-$(cd "$HERE/../../.." && pwd -P)}
 S=${S:-/var/tmp/konductor-prompt-fix-v4}
-PACK_REV=${PACK_REV:-7a4704facfda}
+PACK_REV=${PACK_REV:-8f23b0b7ba9a}   # the shipped pack: 7a4704facfda plus the 19 taskArtifacts entries of D-441 (criteria and judge rules unchanged)
 CAP_A=4; CAP_B=6
 # min A B: the smaller number; NaN unless A is a number above 0, so a test PACK_CAP can only lower a cap (N1).
 min() { node -p "const a = Number(process.argv[1]); a > 0 ? Math.min(a, $2) : NaN" "$1"; }

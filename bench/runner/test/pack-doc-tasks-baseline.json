@@ -1,0 +1,27 @@
+{
+  "_comment": "D-441. Tasks of the pack suite that ask for a written markdown file while quality-pack.json taskArtifacts has no entry for them, so the pack infers code. The clean study (ab452a31e0a0) judged t10-arch-outbox, t10-tpm-ring-rollout, t10-tpm-ring-rollout-v4 and t12-handoff-export-dates with graded points (they change code as well), so they are not in its 56 all-absent pairs. The rest were not in that study. Each is real code that also writes a document, or a document task that needs its entry before a study runs it. Declare a task in taskArtifacts and remove it here; the list only shrinks.",
+  "tasks": [
+    "autonomy-league-table",
+    "hard-billing-reconcile",
+    "orch-reorder-bug",
+    "orch-wrap-feature",
+    "t10-arch-outbox",
+    "t10-dev-config-reload",
+    "t10-pm-plan-limits",
+    "t10-tpm-ring-rollout",
+    "t10-tpm-ring-rollout-v4",
+    "t12-handoff-export-dates",
+    "t13-doc-agents-onboarding",
+    "t13-log-batch-slowdown",
+    "t13-triage-crash-reports",
+    "t5-qa-checkout-strategy-v4",
+    "t5-qa-checkout-strategy-v5",
+    "t5-qa-sync-strategy-v4",
+    "t8-dec-deploy-strategy-v7",
+    "t8-heldout-incident-handoff",
+    "t8-heldout-rollback-decision",
+    "t8-inc-checkout-latency",
+    "t8-pm-cache-stampede",
+    "t8-pm-cert-expiry-region"
+  ]
+}

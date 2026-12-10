@@ -165,6 +165,21 @@ test('a bundle is complete only when every panel judge has a valid score', () =>
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('D-441: with a pack revision, only a score made against that revision counts; without one, any valid score does (row 48 is unchanged)', () => {
+  const dir = tmp();
+  try {
+    const at = (rev) => THREE.map((j) => ({ ...rec(j), packRevision: rev }));
+    putScores(path.join(dir, 'old'), at('7a4704facfda'));
+    putScores(path.join(dir, 'new'), at('8f23b0b7ba9a'));
+    putScores(path.join(dir, 'mix'), [...at('8f23b0b7ba9a').slice(0, 2), ...at('7a4704facfda').slice(2)]);
+    for (const d of ['old', 'new', 'mix']) assert.equal(bundleState(path.join(dir, d), THREE).complete, true, `${d}: no revision asked`);
+    assert.equal(bundleState(path.join(dir, 'old'), THREE, '8f23b0b7ba9a').complete, false);
+    assert.equal(bundleState(path.join(dir, 'new'), THREE, '8f23b0b7ba9a').complete, true);
+    const mix = bundleState(path.join(dir, 'mix'), THREE, '8f23b0b7ba9a');
+    assert.deepEqual([mix.complete, mix.missing, mix.partly], [false, [THREE[2]], true]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a call with no reported cost settles at its reserve and the row says so; a call with a real cost does not', async () => {
   const dir = tmp();
   try {

@@ -25,8 +25,10 @@ test('a new revision; e1daa0ab7c06 is kept, still hashes to its name, and the lo
   assert.equal(P.loadPackRevision('quality', OLD).revision, OLD);
   const log = P.packRevisions('quality');
   assert.equal(log.at(-1).revision, pack.revision);
-  assert.match(log.at(-1).changes, /D-344/);
-  assert.match(log.at(-1).changes, /D-345/);
+  const fixList = log.find((x) => x.revision === '7a4704facfda'); // D-441 added a later entry (8f23b0b7ba9a); the fix list's own entry stands
+  assert.match(fixList.changes, /D-344/);
+  assert.match(fixList.changes, /D-345/);
+  assert.match(log.at(-1).changes, /D-441/);
 });
 
 test('the rule wording of Fable\'s list is in the anchors', () => {
@@ -95,7 +97,14 @@ test('D-344: the pack lists the unchanged files three tasks point to, and the co
 test('the freeze record: 7a4704facfda is frozen with quote scorer 2 and its judge rules hash; e1daa0ab7c06 is kept unchanged', () => {
   const e = P.packRevisions('quality').find((x) => x.revision === '7a4704facfda');
   assert.deepEqual(e.frozen, { date: '2026-12-01', by: 'Fable, AGREE FREEZE', quoteScorer: 2, judgeRulesSha256: '6a54d68c17d84c3f' });
-  assert.equal(pack.revision, '7a4704facfda', 'the frozen pack is the shipped one: a change needs a new revision and a new freeze');
+  // D-441 (2026-12-10) moved the shipped pack to 8f23b0b7ba9a: only taskArtifacts changed, so the criteria and judge rules of 7a4704facfda stand.
+  const shipped = P.packRevisions('quality').find((x) => x.revision === pack.revision);
+  assert.equal(pack.revision, '8f23b0b7ba9a', 'the frozen pack is the shipped one: a change needs a new revision and a new freeze');
+  assert.equal(shipped.frozen.judgeRulesSha256, e.frozen.judgeRulesSha256);
+  const { taskArtifacts, ...rest } = pack;
+  const { taskArtifacts: oldTaskArtifacts, ...oldRest } = P.loadPackRevision('quality', '7a4704facfda');
+  assert.deepEqual({ ...rest, revision: null }, { ...oldRest, revision: null }, '8f23b0b7ba9a differs from 7a4704facfda only in taskArtifacts');
+  assert.deepEqual(Object.keys(taskArtifacts).filter((k) => !(k in oldTaskArtifacts)).length, 19);
   assert.equal(pack.judgeRulesSha256, e.frozen.judgeRulesSha256);
   assert.equal(P.PACK_QUOTE_SCORER, e.frozen.quoteScorer);
   assert.equal(P.packRevisions('quality').find((x) => x.revision === OLD).frozen, undefined);

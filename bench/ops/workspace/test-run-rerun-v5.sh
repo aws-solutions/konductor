@@ -330,6 +330,13 @@ fresh; CAP_T=500 run standard --foreground
 grep -q 'STOP: cap' "$T/out" && n1=$(grep -c '^judge .*plan=false' "$CALLS") && [ "$n1" -lt 4 ] || fail "judge cap did not stop"
 : > "$CALLS"; JUDGE_CAP_T=20 run judge --foreground || fail "judge resume exit"
 [ "$(cruns)" = 0 ] && [ $((n1 + $(grep -c '^judge .*plan=false' "$CALLS"))) = 4 ] || fail "judge resume repeated or skipped a run"
+# REDO_TASKS (D-441), on the judged study above: judge mode judges again only the runs of the listed tasks; the plan says how many of how many,
+# the other runs are untouched and no report is rebuilt; a missing list file stops before any call
+printf '%s\n' "$(node -p "require('$T/gate-full.json').run[0].id")" > "$T/redo-tasks.txt"
+REDO_TASKS=$T/redo-tasks.txt JUDGE_CAP_T=20 run judge --plan; grep -q 'REDO (D-441): 2 of 4 finished runs, the 1 tasks in ' "$T/out" && grep -q 'the other 2 runs, their bundles and their scores are not touched' "$T/out" || fail "redo plan line: $(grep -i redo "$T/out")"
+: > "$CALLS"; REDO_TASKS=$T/redo-tasks.txt JUDGE_CAP_T=20 run judge --foreground || fail "redo exit: $(tail -3 "$T/out")"
+[ "$(grep -c '^judge .*plan=false' "$CALLS")" = 0 ] && ! grep -q '^report ' "$CALLS" || fail "redo of judged runs on the same pack revision made $(grep -c '^judge .*plan=false' "$CALLS") judge calls and $(grep -c '^report ' "$CALLS") reports"
+: > "$CALLS"; REDO_TASKS=$T/none.txt JUDGE_CAP_T=20 run judge --foreground; grep -q 'REDO_TASKS needs the judge mode and a file of task ids' "$T/out" && [ ! -s "$CALLS" ] || fail "redo without a list file"
 ok
 # 14i. frozen judge inputs: with the study's arm/plan.json naming the frozen bench commit, Ergo mode refuses (and --plan says so) when a judge
 #      input changed in the checkout since that commit, and goes on when only ledger code changed

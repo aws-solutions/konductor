@@ -56,7 +56,7 @@ function readStudy(root) {
     }
     for (const recs of byRun.values()) {
       const judges = Object.fromEntries(recs.map((r) => [r.judge, judgeScore(r)]).filter(([, s]) => s !== null));
-      runs.push({ dir, step: rel.split(path.sep)[0], task: recs[0].taskId, arm: recs[0].armId, rep: recs[0].replicate, judges, score: runScore(judges), points: pointsOf(recs) });
+      runs.push({ dir, rev: recs[0].packRevision ?? 'unknown', step: rel.split(path.sep)[0], task: recs[0].taskId, arm: recs[0].armId, rep: recs[0].replicate, judges, score: runScore(judges), points: pointsOf(recs) });
     }
   }
   return runs;
@@ -127,7 +127,9 @@ function summarizeStudy(runs, { classOf = () => 'unknown', base = 'vanilla' } = 
   const both = (p, j) => fin(p.base.judges[j]) && fin(p.head.judges[j]);
   const judgeGap = Object.fromEntries(judges.map((j) => [j, mean(pairs.filter((p) => both(p, j)).map((p) => p.head.judges[j] - p.base.judges[j]))]));
   const direction = Object.fromEntries(judges.map((j) => [j, pairs.filter((p) => both(p, j) && cls(p.head.judges[j] - p.base.judges[j]) === cls(gapOf(p))).length]));
-  return { base, head, ...block(pairs), byClass: group((p) => classOf(p.task)), byStep: group((p) => p.step), judgeGap, direction, agreement: agreementOf(runs), leftOut, pairList: pairs };
+  const byPackRevision = {};
+  for (const r of pairs.flatMap((p) => [p.base, p.head])) byPackRevision[r.rev] = (byPackRevision[r.rev] ?? 0) + 1;
+  return { base, head, ...block(pairs), byPackRevision, byClass: group((p) => classOf(p.task)), byStep: group((p) => p.step), judgeGap, direction, agreement: agreementOf(runs), leftOut, pairList: pairs };
 }
 
 module.exports = { judgeScore, runScore, readStudy, summarizeStudy, pairUp, MARGIN };

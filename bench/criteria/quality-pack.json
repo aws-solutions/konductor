@@ -121,6 +121,57 @@
     ],
     "sdlc-review-audit": [
       "review-audit"
+    ],
+    "t4-arch-tenant-abac": [
+      "design"
+    ],
+    "t4-iam-privesc-groups": [],
+    "t4-iam-ci-deploy-role": [],
+    "t8-neg-alert-threshold": [],
+    "t5-qa-checkout-strategy": [
+      "plan"
+    ],
+    "t5-qa-sync-strategy": [
+      "plan"
+    ],
+    "t5-qa-suite-audit": [
+      "review-audit"
+    ],
+    "t5-qa-acceptance-criteria": [
+      "requirements"
+    ],
+    "t8-dec-deploy-strategy": [
+      "decision"
+    ],
+    "t8-nfr-slo-burn": [
+      "design"
+    ],
+    "t8-tpm-rollout-regions": [
+      "plan"
+    ],
+    "t8-rollout-ledger-migration": [
+      "plan"
+    ],
+    "t8-inc-memory-leak": [
+      "guide"
+    ],
+    "t8-inc-queue-backlog": [
+      "guide"
+    ],
+    "t8-oncall-alert-review": [
+      "review-audit"
+    ],
+    "t8-runbook-db-failover": [
+      "guide"
+    ],
+    "t9-review-checkout-ui": [
+      "code-review"
+    ],
+    "t9-e2e-no-approval-control": [
+      "plan"
+    ],
+    "t13-log-auth-credential-stuffing": [
+      "guide"
     ]
   },
   "declaredOnly": [

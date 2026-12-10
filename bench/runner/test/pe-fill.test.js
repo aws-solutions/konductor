@@ -60,7 +60,7 @@ const block = (baseMean, headMean, pairs, extra = {}) => ({ pairs, baseMean, hea
 const STUDY = {
   ...block(46.7, 47.6, 227, { wins: 44, losses: 35, ties: 148 }),
   byClass: { design: block(45.2, 48.0, 79) },
-  agreement: { points: 4054, all3: 2266, pairwise: {} }, leftOut: [],
+  agreement: { points: 4054, all3: 2266, pairwise: {} }, leftOut: ['a', 'b', 'c', 'd'], byPackRevision: { '8f23b0b7ba9a': 112, '7a4704facfda': 342 },
 };
 
 test('a quality-pack study fills the judged-quality row, the per-type quality gap, and the pair and agreement sentence from the run folders', () => {
@@ -71,6 +71,8 @@ test('a quality-pack study fills the judged-quality row, the per-type quality ga
   assert.match(out, /\| design \| 80 runs \| \+20\.0 \| \+2\.8 \| 3\.33x \|/);
   assert.match(out, /44 wins, 35 losses and 148 ties over 227 matched pairs/);
   assert.match(out, /all three judges gave the same mark on 55\.9% of 4,054 graded points/);
+  assert.match(out, /4 runs have no score from three judges and are left out/);
+  assert.match(out, /112 runs were judged on pack 8f23b0b7ba9a and 342 on pack 7a4704facfda/);
   assert.equal(fill(out, d), out);
 });
 

@@ -51,11 +51,12 @@ const BUDGET_ERROR = /budget reached|\bcap\b/i;
  * every panel judge has a record without judgeError and with dimensions, or when the run was not judged at all
  * (a notJudged entry and no records); `missing` the judges without a valid score; `budget` the first budget or cap error among them.
  */
-function bundleState(dir, judges) {
+function bundleState(dir, judges, packRevision = null) {
   const file = path.join(dir, 'judgments-quality.json');
   const data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { records: [], notJudged: [] };
   const records = data.records ?? [];
-  const valid = (j) => records.some((r) => r.judge === j && !r.judgeError && r.dimensions);
+  // packRevision (D-441, a redo on a new pack revision): only a score made against that revision counts; null keeps any valid score.
+  const valid = (j) => records.some((r) => r.judge === j && !r.judgeError && r.dimensions && (packRevision === null || r.packRevision === packRevision));
   const missing = judges.filter((j) => !valid(j));
   const notJudged = records.length === 0 && (data.notJudged ?? []).length > 0;
   const errors = records.filter((r) => missing.includes(r.judge) && r.judgeError).map((r) => r.judgeError);
@@ -79,9 +80,9 @@ function bundleState(dir, judges) {
  */
 async function runBundlePool({
   units, parallel, caps, full, judges, spentOf, ledgerOf, launch, log = () => {}, note = () => {}, backoffMs = OUTAGE_BACKOFF_MS,
-  now = Date.now, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = Date.now, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), packRevision = null,
 }) {
-  const pending = units.filter((u) => !bundleState(u.dir, judges).complete);
+  const pending = units.filter((u) => !bundleState(u.dir, judges, packRevision).complete);
   const skipped = units.length - pending.length;
   const inflight = new Map();
   const failed = [];
@@ -133,7 +134,7 @@ async function runBundlePool({
     }
     const { u, r } = await Promise.race([...inflight.values()].map((f) => f.p));
     inflight.delete(u.id);
-    const st = bundleState(u.dir, judges);
+    const st = bundleState(u.dir, judges, packRevision);
     if (r.ok && st.complete) { fs.writeFileSync(u.done, ''); done++; streak = 0; outage = null; } else if (st.service && !st.complete && !st.local && !st.budget && !stopped) {
       // A provider outage ("temporarily unavailable", throttling, 5xx), not a bad judge: pause, then ask this bundle again after 2, 5 and 10 min.
       // Only its missing judge is called again (a scored judge is skipped). It is not a quality failure, so the 3-in-a-row and 5% rules do not see it.

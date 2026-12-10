@@ -1,6 +1,6 @@
 {
   "_comment": "`order` is the owner's run order of 12-09 (48, 50, 51, 52); `bench rows` names the next row from it (an id with no row yet is skipped; row 52 is a review only and does not wait for row 50, decided 12-09). The owner's paid run-sheet rows (reports/owner-run-sheet-2026-12-07.md). `bench run-row ID` starts one, `bench rows` shows their state. Fields are described in runner/lib/rows/registry.js. {WS} is the workspace, {CO} the row's checkout under <WS>/worktrees. `approved` is who approved the caps and when; null refuses a start. A cap with via=fixed is set inside the script (shown, not passed). Row 48 caps are the ones the owner started it with on 12-09. Rows 34, 42 and 49 have no run to start and are not here. `approved` is set only where the run sheet records the owner's words; null otherwise, and a null refuses a start. A row that ran before run-row existed is done from its evidence (`done`: rows 2, 3, 5); rows 1, 4 and 8 have no evidence either way. Row 18 has two lines (18a, 18b) that wait for the owner's panel pick; rows 9, 10, 10b, 11 and 15 are not here (study ended, replaced by row 48, or free).",
-  "order": ["48", "50", "51", "52", "53"],
+  "order": ["48", "48b", "50", "51", "52", "53"],
   "rows": [
     {
       "id": "48", "title": "judge the clean study with 3 families (luna, Ergo, grok-4.7)", "checkout": "judge-3fam-d",
@@ -9,6 +9,16 @@
       "caps": [{ "via": "env", "name": "JUDGE_CAP", "value": 16, "unit": "USD" }, { "via": "env", "name": "JUDGE_CAP_CREDITS", "value": 4500, "unit": "credits" }],
       "approved": "owner 12-09 (this chat: 'Approve 3-judge scoring, credits 3,500' at 05:20, then 'Raise scoring cap to 4,500' at 13:43)", "overrides": { "parallel": "JUDGE_PARALLEL" },
       "detaches": true, "done": { "file": "/var/tmp/konductor-bench-ab452a31e0a0/followup/judge-pool.status", "contains": "STATUS complete" },
+      "running": { "lock": "/var/tmp/konductor-bench-ab452a31e0a0/wait.lock" }
+    },
+    {
+      "id": "48b", "title": "D-441: judge again the 112 runs of the 19 document tasks that scored 0 for both arms (pack 8f23b0b7ba9a), inside row 48's cap", "checkout": "judge-redo-d441",
+      "script": "bench/ops/workspace/run-rerun-v5.sh", "args": ["judge"], "planArgs": ["judge", "--plan"],
+      "env": { "STD_REPS": "2", "ARM_FROM": "ab452a31e0a051e7a1642407bdf358a08ebebf38", "ARM_NAME": "konductor-7pr", "PANEL": "gpt-5.6-luna,amazon-ergo,grok-4.7", "JUDGE_PARALLEL": "1", "REDO_TASKS": "{CO}/bench/ops/workspace/redo-d441-tasks.txt" },
+      "caps": [{ "via": "env", "name": "JUDGE_CAP", "value": 16, "unit": "USD" }, { "via": "env", "name": "JUDGE_CAP_CREDITS", "value": 4500, "unit": "credits" }],
+      "approved": "owner 12-10 (this chat, to mate: 'Fix D-441 now as row 48b, inside row 48's approved cap ... Rejudging runs that our own bug voided counts as a rerun inside that approval, not a new spend'); the caps are row 48's and count its spend since its first start (2,472 credits and USD 2.21 by 12-10, so about 2,028 credits and USD 13.8 are left)",
+      "overrides": { "parallel": "JUDGE_PARALLEL" },
+      "detaches": true, "done": { "file": "/var/tmp/konductor-bench-ab452a31e0a0/followup/judge-pool-redo.status", "contains": "STATUS complete" },
       "running": { "lock": "/var/tmp/konductor-bench-ab452a31e0a0/wait.lock" }
     },
     {

@@ -7,6 +7,7 @@
 //   --parallel N      bundles at once (default 2)        --concurrency N   judges of one bundle at once (default: the panel size)
 //   --plan 1          free and read-only: count complete, partly done and to-do bundles, print the slice line, judge nothing
 //   --judges A,B,C --bench BENCH_JS --profile NAME --cap-usd X --cap-credits Y --since ISO --spent-dir DIR [--kiro-bin PATH]
+//   --pack-revision REV  (a redo on a new pack revision, D-441) only a score made against REV counts, so a bundle scored on an older revision is judged again
 // Exits 0 when every bundle is judged, 1 when a pass failed or the cap stopped it (rerun to resume: a bundle whose judges
 // all have a valid score is skipped, the .judged marker is not read; a budget or cap error prints a STOP line).
 
@@ -105,7 +106,7 @@ async function mapLimit(items, n, fn) {
  * the judge prompts of every bundle still to judge (a dry `judge --plan` each), printing the largest. Returns 1 when a bundle cannot be sent.
  */
 async function printPlan({ units, judges, full, rows, caps, parallel, o, concurrency }) {
-  const states = units.map((u) => bundleState(u.dir, judges));
+  const states = units.map((u) => bundleState(u.dir, judges, o['pack-revision'] ?? null));
   const complete = states.filter((s) => s.complete).length;
   const partly = states.filter((s) => !s.complete && s.partly).length;
   console.log(`judge pool plan: ${units.length} bundles: ${complete} complete, ${partly} partly done, ${units.length - complete - partly} to do; a complete bundle is not redone, a partly done one is judged for its missing judges only`);
@@ -141,7 +142,7 @@ async function main(argv) {
   const judges = o.judges.split(',');
   if (o.plan) return printPlan({ units, judges, full, rows, caps, parallel: o.parallel, o, concurrency });
   const r = await runBundlePool({
-    units, parallel: o.parallel, caps, full, judges,
+    units, parallel: o.parallel, caps, full, judges, packRevision: o['pack-revision'] ?? null,
     spentOf: () => panelSpentSince(o['spent-dir'], o.since),
     ledgerOf: (dir) => panelSpentSince(dir, ''),
     launch: (u, c) => runPass(o, concurrency, u, c),

@@ -25,6 +25,10 @@
 #             becomes "the checkout holds the frozen commit and no judge input changed since" (rerun-plan.js judge-head: prompt, bundle,
 #             pack, criteria, rubrics and answer keys; a changed one refuses the start), so the judges read what the study froze.
 #               ARM_FROM=<main sha> JUDGE_CAP=<USD> [JUDGE_CAP_CREDITS=<credits>] bash run-rerun-v5.sh judge
+#             REDO_TASKS=<file of task ids, one a line> (D-441, row 48b) with judge: judges again only the runs of those tasks, on the shipped
+#             pack revision (pool-cli --pack-revision: a score on an older revision does not count). The pack may differ from the frozen one in
+#             new taskArtifacts entries only (judge-head ... redo); the bundles, prompts and the other runs' scores are not touched, the study's
+#             reports are not rebuilt, and the pool's manifest and status file get a -redo name. Fresh sessions and --no-cache as in every judge pass.
 #
 # The arm: ARM_FROM is a konductor commit on origin/main; the arm is the bench's git-ref arm konductor-main=<full sha>. The first paid
 # start freezes it in $S/arm/plan.json with the checkout's commit; every later start and every run checks both (the checkout pin).
@@ -289,7 +293,7 @@ arm_why() {
   [ -s "$ARMD/plan.json" ] || return 0
   [ "$(arm_get konductorSha)" = "$ARM_SHA" ] || { echo "the study $S is frozen for konductor $(arm_get konductorSha | cut -c1-12), not ${ARM_SHA:0:12}: use that commit or a new S"; return 0; }
   [ "$(arm_get arm)" = "$ARM_NAME=$ARM_SHA" ] || { echo "the study $S is frozen for the arm $(arm_get arm | cut -d= -f1), not $ARM_NAME: use that ARM_NAME or a new S"; return 0; }
-  [ "$GIT_CHECK" = 0 ] || [ "$(bench_head)" = "$(arm_get benchSha)" ] || { [ "$MODE_ARG" = judge ] && node "$RP" judge-head "$R" "$(arm_get benchSha)"; } \
+  [ "$GIT_CHECK" = 0 ] || [ "$(bench_head)" = "$(arm_get benchSha)" ] || { [ "$MODE_ARG" = judge ] && node "$RP" judge-head "$R" "$(arm_get benchSha)" ${REDO_TASKS:+redo}; } \
     || echo "$R is at $(bench_head | cut -c1-9), not the commit the study was frozen at ($(arm_get benchSha | cut -c1-9)); check it out again"
 }
 
@@ -500,6 +504,7 @@ rerun_plan_mode() {
   echo "forecast against the cap: expected $exp, high $high, every run at its hard limit $ceil credits; CAP ${CAP:-not set} (the runs stop at it)"
   if judges_mode; then
     echo "judges (after both runs): $(panel_text), $runs runs, USD $(calc "$runs * 0.0204") mean to $(calc "$runs * 0.0297") at p90; proposed JUDGE_CAP USD $(node -p "Math.ceil($runs * 0.0297 * 1.3)"); JUDGE_CAP ${JUDGE_CAP:-not set}"
+    [ -z "${REDO_TASKS:-}" ] || redo_line
     if [ -n "$PANEL" ] && [ "$(panel_backends)" != opencode ]; then
       echo "judge parallel: JUDGE_PARALLEL=${JUDGE_PARALLEL:-2} bundles at once, the judges of a bundle at once (a bundle takes about the slowest judge, not the sum); each pass gets a slice of the caps, a bundle with a valid score from every judge is skipped on restart (the .judged marker is not read), and a budget or cap error stops the pass with a STOP line"
       echo "judge routing (bench judge --judge-backend panel; USD cap JUDGE_CAP for the opencode judges, credit cap JUDGE_CAP_CREDITS ${JUDGE_CAP_CREDITS:-not set} for the kiro-cli ones, pinned kiro-cli):"
@@ -523,7 +528,7 @@ pool_plan() {
     for rel in "${RUNS[@]}"; do [ -z "$rel" ] || printf '%s\t%s\n' "$RR/$root/$rel" "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" >> "$m"; done
   done
   node "$POOL_CLI" --plan 1 --manifest "$m" --parallel "${JUDGE_PARALLEL:-2}" --judges "$PANEL" --bench "$BENCH_JS" --profile "${PROFILE:-none}" \
-    --cap-usd "${JUDGE_CAP:-0}" --cap-credits "${JUDGE_CAP_CREDITS:-0}" --since "" --spent-dir "$RR" || echo "judge pool plan: REFUSED (see above)"
+    --cap-usd "${JUDGE_CAP:-0}" --cap-credits "${JUDGE_CAP_CREDITS:-0}" --since "" --spent-dir "$RR" $(redo_pack_args) || echo "judge pool plan: REFUSED (see above)"
   rm -f "$m"
 }
 
@@ -574,6 +579,7 @@ run_mode() {
   local why st exp
   [ "$MODE_ARG" = judge ] || [ -n "$CAP" ] || stop "no cap approved: set CAP (see --plan for the proposed cap); nothing started"
   [ ! -e "$RR/REFUSED" ] || stop "$RR/REFUSED exists: a refused read stopped this study; fix the install, then remove it by hand"
+  [ -z "${REDO_TASKS:-}" ] || { [ "$MODE_ARG" = judge ] && [ -s "$REDO_TASKS" ]; } || stop "REDO_TASKS needs the judge mode and a file of task ids ($REDO_TASKS); nothing started"
   why=$(runner_why); [ -z "$why" ] || stop "$why"
   why=$(fixes_why); [ -z "$why" ] || stop "$why"
   kiro_pinned "$KBIN" "$KBIN_PIN"
@@ -589,7 +595,8 @@ run_mode() {
     node -e "process.exit($CAP >= $exp ? 0 : 1)" || stop "CAP $CAP is under the expected $exp credits: the mode would stop part way; nothing started"
     for st in $(steps_of "$MODE_ARG"); do run_step "$st"; done
   fi
-  if judges_mode; then judge_all; for st in $(steps_of full); do report_for "$st"; done; fi
+  # A redo (REDO_TASKS) leaves the study's reports alone: they cover every run, and most of those stay on the older pack revision.
+  if judges_mode; then judge_all; [ -n "${REDO_TASKS:-}" ] || for st in $(steps_of full); do report_for "$st"; done; fi
 }
 
 # ---- judging (full only)
@@ -602,9 +609,25 @@ paired_runs() {
   arms=$(finished_in "$1" | cut -d/ -f3 | sort -u | wc -l)
   while read -r rel; do
     n=$(find "$RR/$1/$(dirname "$(dirname "$rel")")" -name "$(basename "$rel").done" | wc -l)
-    [ "$n" = "$arms" ] && echo "$rel"
+    [ "$n" = "$arms" ] || continue
+    # REDO_TASKS (D-441): only the runs of the tasks listed in that file; every other run is left as it is.
+    [ -z "${REDO_TASKS:-}" ] || grep -qxF -- "$(echo "$rel" | cut -d/ -f2)" "$REDO_TASKS" || continue
+    echo "$rel"
   done < <(finished_in "$1")
   return 0
+}
+
+# redo_line: the plan line of a redo: how many runs of how many listed tasks are judged again, on which pack revision, and that no other run is touched.
+redo_line() {
+  local root n=0 total=0
+  [ -s "$REDO_TASKS" ] || { echo "REDO_TASKS $REDO_TASKS is not a file with task ids: the redo would stop"; return 0; }
+  for root in $(steps_of full); do n=$((n + $(paired_runs "$root" | wc -l))); total=$((total + $(finished_in "$root" | wc -l))); done
+  echo "REDO (D-441): $n of $total finished runs, the $(grep -c . "$REDO_TASKS") tasks in $REDO_TASKS, judged again on pack $(redo_pack_args | cut -d' ' -f2) (a score on another revision does not count); the other $((total - n)) runs, their bundles and their scores are not touched; the study reports are not rebuilt"
+}
+
+# redo_pack_args: for a redo (REDO_TASKS set), the pool flag that makes only a score on the shipped pack revision count; else nothing.
+redo_pack_args() {
+  [ -z "${REDO_TASKS:-}" ] || echo "--pack-revision $(node -p "require('$R/bench/judge/pack/load.js').loadPack('quality').revision")"
 }
 
 # judge_all: the blind quality pack on every finished lite run, then every standard run; each run once, both under JUDGE_CAP.
@@ -613,7 +636,7 @@ judge_all() {
   STEP=judge
   git_checks "the blind-bundle fix D-324" "$BLIND_FIX"; host_checks
   # A panel with a kiro-cli judge goes through judge_pool: JUDGE_PARALLEL bundles at once, the judges of a bundle at once.
-  [ "$(panel_backends)" = opencode ] || { manifest=$FU/judge-manifest.tsv; mkdir -p "$FU"; : > "$manifest"; }
+  [ "$(panel_backends)" = opencode ] || { manifest=$FU/judge-manifest${REDO_TASKS:+-redo}.tsv; mkdir -p "$FU"; : > "$manifest"; }
   for root in $(steps_of full); do
     mapfile -t RUNS < <(if [ "$MODE_ARG" = judge ]; then paired_runs "$root"; else finished_in "$root"; fi)
     [ "${#RUNS[@]}" -gt 0 ] || continue
@@ -644,7 +667,7 @@ judge_pool() {
   case "$par" in ''|*[!0-9]*|0) stop "JUDGE_PARALLEL is a whole number of 1 or more, not $par" ;; esac
   say "judge pool: $par bundle(s) at once, caps USD $JUDGE_CAP and $JUDGE_CAP_CREDITS credits ($(wc -l < "$1") bundles listed, judged ones are skipped)"
   run_child node "$POOL_CLI" --manifest "$1" --parallel "$par" --judges "$PANEL" --bench "$BENCH_JS" --profile "$PROFILE" \
-    --cap-usd "$JUDGE_CAP" --cap-credits "$JUDGE_CAP_CREDITS" --since "$(since)" --spent-dir "$RR" --status-file "$FU/judge-pool.status" --stop-file "$S/rerun.stop" >> "$LOG" 2>&1 || rc=$?
+    --cap-usd "$JUDGE_CAP" --cap-credits "$JUDGE_CAP_CREDITS" --since "$(since)" --spent-dir "$RR" --status-file "$FU/judge-pool${REDO_TASKS:+-redo}.status" --stop-file "$S/rerun.stop" $(redo_pack_args) >> "$LOG" 2>&1 || rc=$?
   [ "$rc" = 0 ] || stop "the judge pool stopped (see above); rerun to resume"
 }
 

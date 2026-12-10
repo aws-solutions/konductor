@@ -215,15 +215,34 @@ const JUDGE_INPUTS = ['bench/judge/pack', 'bench/judge/view', 'bench/judge/views
   'bench/judge/revision.js', 'bench/judge/redact.js', 'bench/judge/markers.js', 'bench/judge/quote.js', 'bench/judge/validate.js', 'bench/judge/score.js', 'bench/criteria',
   'bench/plugins/opencode/judge-models.json', ':(glob)bench/packs/konductor/scenarios/t*/*.json', ':(glob)bench/packs/konductor/fixtures/**/.bench-answer-key.md'];
 
-function judgeHead(r, pin) {
+const QUALITY_PACK = 'bench/criteria/quality-pack.json';
+const PACK_FILES = [QUALITY_PACK, 'bench/criteria/revisions'];
+
+/**
+ * Why quality-pack.json at HEAD is not the pack at `pin` plus new taskArtifacts entries, or null. A redo of some runs on a new pack
+ * revision (D-441) may change nothing else in it: not an anchor, a rule or an old task's declared types.
+ */
+function packRedoProblem(git, pin) {
+  const at = (rev) => JSON.parse(git('show', `${rev}:${QUALITY_PACK}`).stdout);
+  const [old, now] = [at(pin), at('HEAD')];
+  const { taskArtifacts: oldTa, ...oldRest } = old;
+  const { taskArtifacts: nowTa, ...nowRest } = now;
+  if (JSON.stringify(oldRest) !== JSON.stringify(nowRest)) return `${QUALITY_PACK} changed beyond taskArtifacts: a judge input differs, so the judges would not read what the study froze`;
+  const moved = Object.keys(oldTa).find((k) => JSON.stringify(nowTa[k]) !== JSON.stringify(oldTa[k]));
+  return moved ? `${QUALITY_PACK} taskArtifacts entry ${moved} changed since the frozen commit: only new entries may be added` : null;
+}
+
+function judgeHead(r, pin, { packRedo = false } = {}) {
   const git = (...a) => require('node:child_process').spawnSync('git', ['-C', r, ...a], { encoding: 'utf8' });
   if (git('merge-base', '--is-ancestor', pin, 'HEAD').status !== 0) return `${r} does not hold the frozen bench commit ${String(pin).slice(0, 9)}`;
-  const changed = git('diff', '--name-only', '--diff-filter=MDRT', pin, 'HEAD', '--', ...JUDGE_INPUTS).stdout.split('\n').filter(Boolean);
+  const inputs = packRedo ? [...JUDGE_INPUTS, ...PACK_FILES.map((f) => `:(exclude)${f}`)] : JUDGE_INPUTS;
+  const changed = git('diff', '--name-only', '--diff-filter=MDRT', pin, 'HEAD', '--', ...inputs).stdout.split('\n').filter(Boolean);
+  if (!changed.length && packRedo) return packRedoProblem(git, pin);
   return changed.length ? `${changed[0]} changed since the frozen commit ${String(pin).slice(0, 9)}${changed.length > 1 ? ` (and ${changed.length - 1} more)` : ''}: a judge input differs, so the judges would not read what the study froze` : null;
 }
 
 function main([cmd, step, gateFile, a, b, c]) {
-  if (cmd === 'judge-head') { const why = judgeHead(step, gateFile); if (why) { console.log(why); return 1; } return 0; }
+  if (cmd === 'judge-head') { const why = judgeHead(step, gateFile, { packRedo: a === 'redo' }); if (why) { console.log(why); return 1; } return 0; }
   if (cmd === 'extract') { const t = extract(step); console.log(`${Object.keys(t.tasks).length} tasks, median v4 ratio ${t.ratio.median}`); return 0; }
   const g = gateFile ? readGate(gateFile) : null;
   if (cmd === 'cells') { for (const x of cells(step, g)) console.log(`${x.batch} ${x.task} ${x.arm} ${x.rep}`); return 0; }

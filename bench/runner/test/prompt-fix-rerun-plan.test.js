@@ -32,6 +32,26 @@ test('judgeHead: a judge-only checkout must hold the commit the study was frozen
   assert.match(judgeHead(repo, pin), /does not hold the frozen bench commit/);
 });
 
+test('judgeHead with packRedo (D-441): the pack may gain taskArtifacts entries and nothing else; other judge inputs still refuse', () => {
+  const repo = mkScratch('judgehead-redo-');
+  const git = (...a) => require('node:child_process').execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  const put = (f, text) => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), text); };
+  const pack = (o) => put('bench/criteria/quality-pack.json', JSON.stringify({ id: 'quality', criteria: [{ id: 'c1', levels: { fail: 'x' } }], taskArtifacts: { a: ['code'] }, ...o }));
+  const commit = (m) => { git('add', '-A'); git('commit', '-q', '-m', m); };
+  pack({}); put('bench/judge/system-prompt.js', 'a'); commit('frozen');
+  const frozen = git('rev-parse', 'HEAD');
+  pack({ taskArtifacts: { a: ['code'], b: ['plan'], c: [] } }); put('bench/criteria/revisions/quality-x.json', '{}'); commit('declare b and c');
+  assert.match(judgeHead(repo, frozen), /bench\/criteria\/quality-pack\.json changed/, 'refused without packRedo');
+  assert.equal(judgeHead(repo, frozen, { packRedo: true }), null);
+  pack({ taskArtifacts: { a: ['plan'], b: ['plan'] } }); commit('an old entry changed');
+  assert.match(judgeHead(repo, frozen, { packRedo: true }), /taskArtifacts entry a changed/);
+  pack({ taskArtifacts: { a: ['code'], b: ['plan'] }, criteria: [{ id: 'c1', levels: { fail: 'y' } }] }); commit('an anchor changed');
+  assert.match(judgeHead(repo, frozen, { packRedo: true }), /quality-pack\.json changed beyond taskArtifacts/);
+  pack({ taskArtifacts: { a: ['code'], b: ['plan'] } }); put('bench/judge/system-prompt.js', 'b'); commit('prompt');
+  assert.match(judgeHead(repo, frozen, { packRedo: true }), /bench\/judge\/system-prompt\.js changed/);
+});
+
 // A gate of 3 tasks in 2 batches (t3 is skipped by the gate and is not in `run`), and an old-credits table with one task of each source.
 const GATE = {
   run: [{ id: 't1-a', batch: 't1', credits: 2 }, { id: 't1-b', batch: 't1' }, { id: 't2-c', batch: 't2', credits: 9 }],

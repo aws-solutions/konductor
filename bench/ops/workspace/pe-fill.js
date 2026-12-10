@@ -89,8 +89,11 @@ function pointsRow(label, p, d) {
 /** The quality-pack sentence: the panel's points, the pair record at 5 points, and judge agreement on commonly graded points. */
 function studySentence(s) {
   const a = s.agreement;
+  const revs = Object.entries(s.byPackRevision ?? {}).filter(([r]) => r !== 'unknown');
+  const split = revs.length > 1 ? ` ${revs[0][1]} runs were judged on pack ${revs[0][0]}${revs.slice(1).map(([r, n]) => ` and ${n} on pack ${r}`).join('')}.` : '';
   return `Judged quality by the three-judge panel: ${f1(s.headMean)} against ${f1(s.baseMean)} (${signed(s.gap)}, range ${signed(s.ciLow)} to ${signed(s.ciHigh)}), `
-    + `${s.wins} wins, ${s.losses} losses and ${s.ties} ties over ${s.pairs} matched pairs; all three judges gave the same mark on ${((a.all3 / a.points) * 100).toFixed(1)}% of ${comma(a.points)} graded points.`;
+    + `${s.wins} wins, ${s.losses} losses and ${s.ties} ties over ${s.pairs} matched pairs; all three judges gave the same mark on ${((a.all3 / a.points) * 100).toFixed(1)}% of ${comma(a.points)} graded points. `
+    + `${s.leftOut.length} runs have no score from three judges and are left out.${split}`;
 }
 
 function answerText(d) {

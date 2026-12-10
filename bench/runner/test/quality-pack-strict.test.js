@@ -19,7 +19,8 @@ const QUOTE_IDS = ['mod-no-duplication', 'maint-magic-constants', 'maint-naming'
 const NEW_KEYS = ['id', 'description', 'judgeRules', 'reason'];
 
 test('quality-strict is a new pack beside the frozen quality pack, which stays 7a4704facfda; its log names its base and its freeze', () => {
-  assert.equal(BASE.revision, '7a4704facfda', 'the frozen pack is not edited');
+  // D-441 (2026-12-10) added 19 taskArtifacts entries to quality, 7a4704facfda -> 8f23b0b7ba9a; criteria and rules are the same as 7a4704facfda's, which the strict pack is based on.
+  assert.equal(BASE.revision, '8f23b0b7ba9a', 'the frozen pack is not edited');
   assert.equal(STRICT.id, 'quality-strict');
   assert.notEqual(STRICT.revision, BASE.revision);
   const log = P.packRevisions('quality-strict');
@@ -43,8 +44,10 @@ test('no bar moves: every criterion and every other part is the frozen pack\'s o
     if (c.evidence?.quote !== b.evidence?.quote) changed.push(c.id);
   });
   assert.deepEqual(changed.sort(), [...QUOTE_IDS].sort());
-  const rest = (p) => Object.fromEntries(Object.entries(p).filter(([k]) => !['criteria', 'revision', ...NEW_KEYS].includes(k)));
+  const rest = (p) => Object.fromEntries(Object.entries(p).filter(([k]) => !['criteria', 'revision', 'taskArtifacts', ...NEW_KEYS].includes(k)));
   assert.deepEqual(rest(STRICT), rest(BASE));
+  // D-441: quality gained 19 taskArtifacts entries; the strict pack, which no study judges with yet, keeps the older list. Every entry it has is quality's own.
+  for (const [id, types] of Object.entries(STRICT.taskArtifacts)) assert.deepEqual(BASE.taskArtifacts[id], types, id);
   assert.equal(STRICT.judgeRulesSha256, BASE.judgeRulesSha256, 'the shared rules in ask.js are not changed');
 });
 
