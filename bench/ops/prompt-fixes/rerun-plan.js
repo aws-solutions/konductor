@@ -210,9 +210,10 @@ function lines(step, gate) {
 // Returns why R may not run it, or null.
 // Files whose change since PIN would change what a judge reads: the prompt, bundle, quote and mask code, the pack and its criteria, the judge
 // model list, the tasks' rubrics and answer keys. A file added since (a new task) does not count; the ledger and routing code is not listed.
+// validate.js (the reply parser) is not listed since D-445: it decides which replies are read, not what a judge reads; a more lenient parser keeps every earlier accepted reply accepted.
 // 2026-12-08: no judge input differed between a325e9a5a and 6dbc8831d (204 LITE prompts and bundles, every task revision, pack 7a4704facfda).
 const JUDGE_INPUTS = ['bench/judge/pack', 'bench/judge/view', 'bench/judge/views.js', 'bench/judge/bundle.js', 'bench/judge/prompts.js', 'bench/judge/system-prompt.js',
-  'bench/judge/revision.js', 'bench/judge/redact.js', 'bench/judge/markers.js', 'bench/judge/quote.js', 'bench/judge/validate.js', 'bench/judge/score.js', 'bench/criteria',
+  'bench/judge/revision.js', 'bench/judge/redact.js', 'bench/judge/markers.js', 'bench/judge/quote.js', 'bench/judge/score.js', 'bench/criteria',
   'bench/plugins/opencode/judge-models.json', ':(glob)bench/packs/konductor/scenarios/t*/*.json', ':(glob)bench/packs/konductor/fixtures/**/.bench-answer-key.md'];
 
 const QUALITY_PACK = 'bench/criteria/quality-pack.json';

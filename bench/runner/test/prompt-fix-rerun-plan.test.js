@@ -32,6 +32,19 @@ test('judgeHead: a judge-only checkout must hold the commit the study was frozen
   assert.match(judgeHead(repo, pin), /does not hold the frozen bench commit/);
 });
 
+test('judgeHead (D-445): the reply parser (validate.js) is not a judge input, so a change there does not refuse a judge-only start', () => {
+  const repo = mkScratch('judgehead-parse-');
+  const git = (...a) => require('node:child_process').execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  const put = (f, text) => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), text); };
+  put('bench/judge/validate.js', 'a'); put('bench/judge/prompts.js', 'a'); git('add', '-A'); git('commit', '-q', '-m', 'frozen');
+  const frozen = git('rev-parse', 'HEAD');
+  put('bench/judge/validate.js', 'b'); git('add', '-A'); git('commit', '-q', '-m', 'parser reads a plan line');
+  assert.equal(judgeHead(repo, frozen), null);
+  put('bench/judge/prompts.js', 'b'); git('add', '-A'); git('commit', '-q', '-m', 'prompt');
+  assert.match(judgeHead(repo, frozen), /bench\/judge\/prompts\.js changed/, 'a prompt change still refuses');
+});
+
 test('judgeHead with packRedo (D-441): the pack may gain taskArtifacts entries and nothing else; other judge inputs still refuse', () => {
   const repo = mkScratch('judgehead-redo-');
   const git = (...a) => require('node:child_process').execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
