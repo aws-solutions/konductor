@@ -280,7 +280,7 @@ Integration Points:
 - Bug fixes require E2E tests for affected journeys
 - No new features, minimal E2E test additions
 - Focus: Validate bug fix + critical existing journeys
-- E2E Test Count: Low (affected journeys + smoke tests)
+- E2E Test Count: Low. Add only the tests for the fixed journey (one to a few), and defer every other candidate to the next release, whatever its score.
 
 **Calculate Change Impact Score:**
 
@@ -317,6 +317,8 @@ Impact Score Ranges:
 **Objective:** Determine which user journeys and integration points require E2E tests.
 
 Include critical user journeys, high-risk integration points and regulatory or compliance requirements as must-have, and high-business-impact flows as should-have. Exclude simple CRUD operations, internal service interactions, UI-only interactions and background processes: integration or component tests are enough for them. Build a candidate list with an ID, the journey or integration point, why it needs E2E, its risk and its dependencies.
+
+For each candidate, name the cheapest test level that proves it. Test the rule inside a flow (payment retry, authorization, saved data) with API or integration tests, and keep the browser test to the journey itself. Add a "Level" column to the matrix.
 
 Read Stage 6 in `references/stage-details.md` when you reach this stage; it has the selection criteria in full and a worked candidate.
 
