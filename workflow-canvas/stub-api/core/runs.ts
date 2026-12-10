@@ -64,6 +64,8 @@ interface StartedRun {
    */
   scope: string;
   script: TimedEvent[];
+  /** When a stop ended the run, which is in the middle of a stage and not at the end of one. */
+  endsAt?: number;
 }
 
 /** The events of a run that have happened by now. */
@@ -148,6 +150,32 @@ export class RunSimulator {
     this.runs.set(run.runId, run);
     this.latest = run;
     return run.runId;
+  }
+
+  /**
+   * Ends a run that has not finished: the stage it is in is blocked with `STOPPED`, at once, and the stages after it
+   * stay pending. The real server ends a stage a moment after the request, and a stub has no process to end.
+   */
+  stop(runId: string): void {
+    const run = this.runs.get(runId);
+    if (!run || this.isDone(run)) return;
+    const now = this.clock.now();
+    const elapsed = Math.max(0, now - run.startedAt);
+    const current = run.plan.neverEnds ? 0 : Math.floor(elapsed / this.stageMs);
+    run.plan = {
+      ...run.plan,
+      neverEnds: false,
+      block: { at: Math.min(current, run.order.length - 1), reason: 'STOPPED' },
+    };
+    run.endsAt = now;
+    run.script = scriptOf({
+      runId,
+      startedAt: run.startedAt,
+      order: run.order,
+      stageMs: this.stageMs,
+      block: run.plan.block,
+      endsAt: now,
+    });
   }
 
   /** The runs of `workflow` so far, newest first, at most `limit` of them. */
@@ -252,6 +280,7 @@ export class RunSimulator {
   }
 
   private finishTime(run: StartedRun): number {
+    if (run.endsAt !== undefined) return run.endsAt;
     const timed = (run.plan.block?.at ?? run.order.length - 1) + 1;
     return run.startedAt + timed * this.stageMs;
   }

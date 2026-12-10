@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.17.13
+  version: 1.17.14
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -134,7 +134,9 @@ info:
     code is removed, and no call that worked answers differently. Version
     1.17.13 adds the reason `STOPPED` to `StageReason`. A client already
     treats a reason it does not know like any other blocked stage, so no call
-    changes.
+    changes. Version 1.17.14 adds the operation `stopRun` and the error code
+    `not_running`. A client that does not call `stopRun` is not affected, and
+    one that sees `not_running` treats it like any other 409.
 
     **Conventions**
 
@@ -716,6 +718,7 @@ paths:
                   - listAgents
                   - getRunEvents
                   - getRunWorkflow
+                  - stopRun
                   - listRuns
                   - listLibrary
                   - getLibraryWorkflow
@@ -2505,6 +2508,127 @@ paths:
           $ref: '#/components/responses/MethodNotAllowedGet'
         '500':
           $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/stop:
+    post:
+      operationId: stopRun
+      summary: Ask a run to stop
+      description: |
+        Asks a run to stop. Send `{}`. The server saves the request and
+        answers at once. The run's owner ends the session that is open, marks
+        that stage `blocked` with the reason `STOPPED`, and ends the run as
+        `halted` with `exit_code` 1. Stages after it stay `pending`. A stop
+        between two stages blocks the stage that was next, and that stage may
+        have no `running` event of its own: its `running` and `blocked` events
+        arrive together, so it shows no time. Any run of the workspace can be
+        stopped, whichever program started it. An older konductor reads a
+        state with the reason `STOPPED` as unreadable: the run leaves
+        `listRuns` and `getRun` answers 404 for it.
+
+        The checks come in this order: the body (400 `bad_request`), the run
+        (404 `not_found`, for a malformed id as well), then the state of the
+        run (409 `not_running`), then the holder of the workspace lock (409
+        `not_running`).
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` that `POST /api/run` returned.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              description: No fields. Send `{}`.
+            example: {}
+      responses:
+        '202':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The request was saved. The run is still `running`. A request is
+            not a result: the run can still end `passed` (its last stage was
+            already passing), end `halted` for another reason (a limit hit
+            first, or its owner died), or go on, when the program that owns it
+            is older than this operation. Allow about 12 seconds for the stage
+            to read `blocked` (10 seconds of grace for a session that ignores
+            the terminate signal, and a little more). The run shows no sign
+            that a request was saved, so the page keeps its own "Stopping"
+            state and may call again: a second request answers 202 too. When
+            the workspace claim is busy or its record cannot be read, the
+            request is still saved, and the run can end with another reason
+            (for example `SESSION_FAILED`) if its owner is already gone.
+            Follow the run with `getRunEvents`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunStatusResponse'
+              example:
+                run:
+                  run_id: 20261024-0412-a7b3c
+                  workflow: hello
+                  harness: kiro-cli
+                  status: running
+                  started_at: '2026-10-24T04:12:05Z'
+                  finished_at: null
+                  exit_code: null
+                  order: [write, review]
+                  stages:
+                    write:
+                      status: passed
+                      outputs: [DRAFT.md]
+                    review:
+                      status: running
+                      outputs: []
+                  checks:
+                    plan-exists: verified
+                    tests-pass: deferred
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: There is no run with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There is no run with this id.
+                code: not_found
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The run is not running. It ended a moment ago, or its owner is gone
+            and the server ended it as any read does, or another run or check
+            holds the workspace. This is a normal answer, not a failure to
+            show: read the run again with `getRun`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The run is not running, so there is nothing to stop.
+                code: not_running
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '500':
+          $ref: '#/components/responses/StorageFailure'
 components:
   securitySchemes:
     bearerAuth:
@@ -3505,7 +3629,7 @@ components:
       enum: [pending, running, passed, blocked]
       description: |
         `pending` has not started. `running` is in progress. `passed` finished
-        well. `blocked` failed and stopped the run.
+        well. `blocked` did not pass and stopped the run.
     StageReason:
       type: string
       enum:
@@ -3789,7 +3913,7 @@ components:
     RunStatus:
       type: string
       enum: [running, passed, halted]
-      description: '`halted` means a stage failed and the run stopped.'
+      description: '`halted` means a stage was blocked and the run stopped.'
     CheckState:
       type: string
       enum: [verified, deferred]
@@ -3945,6 +4069,7 @@ components:
         - method_not_allowed
         - conflict
         - already_running
+        - not_running
         - harness_unavailable
         - trust_required
         - too_large

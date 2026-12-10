@@ -23,7 +23,7 @@ use workflow_adapters::canvas::{
 use workflow_adapters::fake_harness::Entry;
 use workflow_adapters::process::current_owner;
 use workflow_adapters::run_events::{test_hooks, RunEvents};
-use workflow_adapters::run_lock::Peek;
+use workflow_adapters::run_lock::{Peek, CLAIM_FILE};
 use workflow_adapters::stop::StopMarker;
 use workflow_adapters::EventSink;
 use workflow_adapters::{
@@ -1608,7 +1608,7 @@ fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
 }
 
 /// What the server answers on each operation of the contract that it serves, with the method and path.
-const SERVED: [(&str, &str, &str); 14] = [
+const SERVED: [(&str, &str, &str); 15] = [
     ("createSession", "POST", "/api/session"),
     ("getWorkflow", "GET", "/api/workflow"),
     ("saveWorkflow", "PUT", "/api/workflow"),
@@ -1626,6 +1626,7 @@ const SERVED: [(&str, &str, &str); 14] = [
         "GET",
         "/api/runs/20261024-0412-a7b3c/workflow",
     ),
+    ("stopRun", "POST", "/api/runs/20261024-0412-a7b3c/stop"),
     ("listAgents", "GET", "/api/agents"),
     ("listRuns", "GET", "/api/runs"),
     ("listLibrary", "GET", "/api/library"),
@@ -7892,4 +7893,554 @@ fn a_marker_in_a_finished_run_folder_changes_nothing() {
         .unwrap()
         .to_string();
     wait_for_status(&f, &second_id, "passed");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// stopRun
+
+fn stop_path(run_id: &str) -> String {
+    format!("/api/runs/{run_id}/stop")
+}
+
+fn stop(f: &Fixture, run_id: &str) -> Reply {
+    call(f, "POST", &stop_path(run_id), Some("{}"))
+}
+
+fn marker_of(project: &Path, run_id: &str) -> PathBuf {
+    project.join(".konductor/runs").join(run_id).join("stop")
+}
+
+/// Whether anything at all is named `stop` in the run folder: a link counts, so a marker that was written is found.
+fn has_marker(project: &Path, run_id: &str) -> bool {
+    fs::symlink_metadata(marker_of(project, run_id)).is_ok()
+}
+
+fn running_run(project: &Path) -> String {
+    put_run(
+        project,
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Running,
+        false,
+    )
+}
+
+/// A run that reads `running`, with a program of another owner that holds the lock and names the run in its record.
+fn foreign_run(f: &Fixture) -> (String, OtherOwner) {
+    let run_id = running_run(f.project.path());
+    let owner = OtherOwner::start(f.project.path(), &run_id);
+    (run_id, owner)
+}
+
+fn assert_not_running(reply: &Reply) {
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (409, "not_running"),
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("The run is not running, so there is nothing to stop.")
+    );
+}
+
+fn status_of(reply: &Reply) -> Option<String> {
+    reply
+        .json()
+        .get("run")
+        .and_then(|run| run.get("status"))
+        .and_then(Json::as_str)
+        .map(str::to_string)
+}
+
+#[test]
+fn stop_ends_a_held_run_with_the_stage_blocked_stopped() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let reply = stop(&held.f, &held.run_id);
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    // The answer says the request is saved, and the run it shows is the one that was running.
+    assert_eq!(status_of(&reply).as_deref(), Some("running"));
+    assert_eq!(
+        reply
+            .json()
+            .get("run")
+            .and_then(|run| run.get("run_id"))
+            .and_then(Json::as_str),
+        Some(held.run_id.as_str())
+    );
+    let run = wait_for_status(&held.f, &held.run_id, "halted");
+    assert_eq!(run.get("exit_code").and_then(Json::as_u64), Some(1));
+    let state = run_state(held.f.project.path(), &held.run_id);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::Stopped)
+    );
+    assert_eq!(stage_status(&state, "review"), StageStatus::Pending);
+    wait_for_free_lock(held.f.project.path());
+    let all = follow(held.f.port, &held.token(), &held.run_id);
+    let kinds: Vec<String> = all.iter().map(kind_of).collect();
+    assert_eq!(
+        kinds[kinds.len() - 2..],
+        ["write blocked", "run_finished halted"],
+        "{kinds:?}"
+    );
+    assert_eq!(
+        all[all.len() - 2].get("reason").and_then(Json::as_str),
+        Some("STOPPED")
+    );
+}
+
+#[test]
+fn stop_of_a_run_that_ended_is_409_and_makes_no_marker() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let passed = put_run(
+        project,
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    let halted = put_run(
+        project,
+        [
+            StageStatus::Blocked(workflow_core::Reason::SessionFailed),
+            StageStatus::Pending,
+        ],
+        RunStatus::Halted,
+        false,
+    );
+    for run_id in [&passed, &halted] {
+        assert_not_running(&stop(&f, run_id));
+        assert!(!has_marker(project, run_id), "{run_id}");
+    }
+}
+
+#[test]
+fn a_second_stop_is_202_and_there_is_one_marker() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let first = stop(&f, &run_id);
+    assert_eq!(first.status, 202, "{}", first.body);
+    let second = stop(&f, &run_id);
+    assert_eq!(second.status, 202, "{}", second.body);
+    assert_eq!(status_of(&second).as_deref(), Some("running"));
+    // A request that another program made is the same request.
+    StopMarker::request(project, &run_id).unwrap();
+    assert_eq!(stop(&f, &run_id).status, 202);
+    let folder = project.join(".konductor/runs").join(&run_id);
+    let mut names: Vec<String> = fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["state.json", "stop"]);
+    let meta = fs::symlink_metadata(marker_of(project, &run_id)).unwrap();
+    assert!(meta.is_file());
+    assert_eq!(meta.len(), 0);
+}
+
+#[test]
+fn stop_of_a_run_whose_owner_is_gone_settles_it_and_answers_409() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = dead_run(project);
+    assert_not_running(&stop(&f, &run_id));
+    // The state is read from the file and not through `getRun`, which would settle the run too.
+    let state = run_state(project, &run_id);
+    assert_eq!(state.status, RunStatus::Halted);
+    assert_eq!(
+        stage_status(&state, "write"),
+        StageStatus::Blocked(workflow_core::Reason::SessionFailed)
+    );
+    assert!(!has_marker(project, &run_id));
+}
+
+#[test]
+fn stop_checks_the_body_then_the_run() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let unknown = "20261024-0412-zzzzz";
+    for body in ["{\"a\":1}", "[]", "null", "\"x\""] {
+        for id in [run_id.as_str(), unknown, "not-a-run"] {
+            let reply = call(&f, "POST", &stop_path(id), Some(body));
+            assert_eq!(
+                (reply.status, reply.code().as_str()),
+                (400, "bad_request"),
+                "{body} for {id}: {}",
+                reply.body
+            );
+        }
+    }
+    // With a body that is right, the run is looked at: a malformed id and one that is not a run are the same 404.
+    for id in [unknown, "not-a-run", "20261024-0412-ABCDE"] {
+        let reply = stop(&f, id);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (404, "not_found"),
+            "{id}: {}",
+            reply.body
+        );
+        assert_eq!(
+            reply.json().get("error").and_then(Json::as_str),
+            Some("There is no run with this id.")
+        );
+    }
+    let over = call(
+        &f,
+        "POST",
+        &stop_path(&run_id),
+        Some(&"x".repeat(1_048_577)),
+    );
+    assert_eq!((over.status, over.code().as_str()), (413, "too_large"));
+    assert!(!has_marker(project, &run_id));
+}
+
+#[test]
+fn stop_needs_the_token_the_host_the_origin_a_post_and_json() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let path = stop_path(&run_id);
+    let code = |reply: Reply| (reply.status, reply.code());
+    let changed = |header: &'static str, value: Option<&'static str>| {
+        call_with(&f, "POST", &path, Some("{}"), &move |name, v| {
+            if name == header {
+                value.map(str::to_string)
+            } else {
+                Some(v)
+            }
+        })
+    };
+    assert_eq!(
+        code(changed("Host", Some("evil.example"))),
+        (403, "forbidden_host".to_string())
+    );
+    let get = call(&f, "GET", &path, None);
+    assert_eq!(get.status, 405);
+    assert_eq!(get.header("allow"), Some("POST"));
+    assert_eq!(
+        code(changed("Origin", Some("http://evil.example"))),
+        (403, "forbidden_origin".to_string())
+    );
+    assert_eq!(
+        code(changed("Authorization", None)),
+        (401, "unauthorized".to_string())
+    );
+    assert_eq!(
+        code(changed("Content-Type", Some("text/plain"))),
+        (400, "bad_request".to_string())
+    );
+    assert!(!has_marker(project, &run_id));
+}
+
+#[test]
+fn stop_does_not_write_through_a_link() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let target = project.join("target.txt");
+    fs::write(&target, "kept").unwrap();
+    std::os::unix::fs::symlink(&target, marker_of(project, &run_id)).unwrap();
+    let reply = stop(&f, &run_id);
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (500, "io_error"),
+        "{}",
+        reply.body
+    );
+    // The path is told from the project root, and the machine's own folders stay with the server.
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some(
+            format!("Could not write the stop request at `.konductor/runs/{run_id}/stop`.")
+                .as_str()
+        )
+    );
+    assert!(
+        !reply.body.contains(&*project.to_string_lossy()),
+        "{}",
+        reply.body
+    );
+    assert_eq!(fs::read_to_string(&target).unwrap(), "kept");
+}
+
+/// What the store says about a folder that it cannot read names the whole path, and none of it reaches a client.
+#[test]
+fn stop_answers_a_failing_store_with_the_fixed_sentence_and_no_path() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let state = project
+        .join(".konductor/runs")
+        .join(&run_id)
+        .join("state.json");
+    let elsewhere = project.join("elsewhere.json");
+    fs::rename(&state, &elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &state).unwrap();
+    let reply = stop(&f, &run_id);
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (500, "io_error"),
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("The server could not read or write its files.")
+    );
+    assert!(
+        !reply.body.contains(&*project.to_string_lossy()),
+        "{}",
+        reply.body
+    );
+    assert!(!has_marker(project, &run_id));
+}
+
+/// A program that leads a group of its own and writes a file when it is sent `TERM`, so a test can see whether a signal
+/// reached the group. Given a lock file, it holds the lock too, as the owner of a run does.
+struct TermTrap {
+    child: Child,
+    termed: PathBuf,
+    group: ProcessGroup,
+}
+
+impl TermTrap {
+    fn start(dir: &Path, lock: Option<&Path>) -> TermTrap {
+        use std::os::unix::process::CommandExt;
+        let termed = dir.join("termed");
+        let ready = dir.join("ready");
+        // The sleeps give up the lock file, so that a program that outlives the shell does not keep the lock.
+        let script = r#"trap 'echo termed > "$1"' TERM
+if [ -n "$3" ]; then exec 9<>"$3"; flock --exclusive 9 || exit 1; fi
+: > "$2"
+while :; do sleep 300 9>&- & wait; done"#;
+        let child = Command::new("sh")
+            .arg("-c")
+            .arg(script)
+            .arg("sh")
+            .arg(&termed)
+            .arg(&ready)
+            .arg(lock.map_or_else(String::new, |path| path.to_string_lossy().into_owned()))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn()
+            .expect("the trap starts");
+        wait_for_file(&ready);
+        let group = SystemLauncher::identify(child.id()).expect("the trap leads its group");
+        TermTrap {
+            child,
+            termed,
+            group,
+        }
+    }
+
+    /// Whether the group was sent `TERM` and said so, looking for `window` before it answers no.
+    fn was_termed_within(&self, window: Duration) -> bool {
+        let until = Instant::now() + window;
+        loop {
+            if self.termed.exists() {
+                return true;
+            }
+            if Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+impl Drop for TermTrap {
+    fn drop(&mut self) {
+        common::leaderless::kill(self.child.id(), true);
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Writes `group` as the session group in the state of the run, as a state file that names a group would.
+fn name_group(project: &Path, run_id: &str, group: ProcessGroup) {
+    let mut store = FileRunStore::existing(project)
+        .unwrap()
+        .expect("a runs folder");
+    let mut state = run_state(project, run_id);
+    state.session_group = Some(group);
+    store.write_state(run_id, &state.to_text()).unwrap();
+}
+
+/// How long a test looks for a signal that must not come. A signal that does come is sent before the route answers.
+const QUIET_WINDOW: Duration = Duration::from_millis(300);
+
+#[test]
+fn stop_never_signals_a_run_whose_lock_is_held() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let record = LockRecord {
+        owner: Owner {
+            pid: 1,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        },
+        run_id: run_id.clone(),
+    };
+    let lock = FileRunLock::new(project);
+    fs::write(lock.path(), record.to_text()).unwrap();
+    let scratch = TempDir::new("canvas-trap");
+    let trap = TermTrap::start(scratch.path(), Some(lock.path()));
+    assert!(matches!(
+        FileRunLock::peek(project).unwrap(),
+        Peek::Held(Some(_))
+    ));
+    name_group(project, &run_id, trap.group.clone());
+    let launcher = || SystemLauncher::new();
+    for round in 1..=2 {
+        let reply = stop(&f, &run_id);
+        assert_eq!(reply.status, 202, "round {round}: {}", reply.body);
+        assert!(!trap.was_termed_within(QUIET_WINDOW), "round {round}");
+        assert_eq!(launcher().group_state(&trap.group), GroupState::Matches);
+    }
+    assert!(has_marker(project, &run_id));
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Running);
+}
+
+#[test]
+fn stop_signals_only_through_the_settle_and_its_start_time_check() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let scratch = TempDir::new("canvas-trap");
+    let trap = TermTrap::start(scratch.path(), None);
+    // The state names the group with another start time: the number now belongs to another process.
+    let mut named = trap.group.clone();
+    named.started = "linux:another".to_string();
+    name_group(project, &run_id, named);
+    assert_not_running(&stop(&f, &run_id));
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Halted);
+    assert!(!trap.was_termed_within(QUIET_WINDOW));
+    assert_eq!(
+        SystemLauncher::new().group_state(&trap.group),
+        GroupState::Matches
+    );
+    assert!(!has_marker(project, &run_id));
+}
+
+#[test]
+fn stop_of_a_run_whose_lock_another_run_holds_is_409() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let other = OtherOwner::start(project, "20261024-0412-zzzzz");
+    assert_not_running(&stop(&f, &run_id));
+    drop(other);
+    // A check of a finished run holds the lock too, and its record names no run.
+    let verify = OtherOwner::start_with_text(
+        project,
+        &LockRecord::verify(Owner {
+            pid: 1,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        })
+        .to_text(),
+    );
+    assert_not_running(&stop(&f, &run_id));
+    // Neither refusal ended the run or made a marker: that run is for whoever looks at it once the lock is free.
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Running);
+    assert!(!has_marker(project, &run_id));
+    drop(verify);
+}
+
+/// A process that holds the claim file of the lock, as a start does for a moment: a peek finds the owner unknown.
+fn hold_claim(project: &Path) -> OtherOwner {
+    let claim = project.join(".konductor/runs").join(CLAIM_FILE);
+    let child = Command::new("sh")
+        .arg("-c")
+        .arg("exec 9<>\"$0\"; flock --exclusive 9 && exec sleep 60")
+        .arg(&claim)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("flock is installed");
+    let until = Instant::now() + Duration::from_secs(10);
+    while FileRunLock::peek(project).unwrap() != Peek::Held(None) {
+        assert!(Instant::now() < until, "the child never took the claim");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    OtherOwner(child)
+}
+
+#[test]
+fn stop_while_the_claim_is_busy_answers_202_and_a_retry_names_the_holder() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let run_id = running_run(project);
+    let busy = hold_claim(project);
+    // Someone lives while the claim is taken, and a marker for a run that is gone does no harm.
+    let first = stop(&f, &run_id);
+    assert_eq!(first.status, 202, "{}", first.body);
+    assert!(has_marker(project, &run_id));
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Running);
+    drop(busy);
+    // The claim is free and nobody holds the lock, so the run is the dead run of an owner that is gone.
+    assert_not_running(&stop(&f, &run_id));
+    assert_eq!(run_state(project, &run_id).status, RunStatus::Halted);
+}
+
+/// The peek that a stop makes takes the claim file for a moment, and a start in the same server that met it would be
+/// refused with no run named. A start that is at work holds the lock for starts, so a stop waits for it and the two
+/// never meet. The start is held at its gate while the stop is sent, and the stop is not answered until the start has
+/// ended.
+#[test]
+fn a_stop_never_makes_a_start_fail_on_the_lock() {
+    let _serial = one_at_a_time();
+    let (f, release) = gated_fixture();
+    trust(&f);
+    let project = f.project.path();
+    let (run_id, _owner) = foreign_run(&f);
+    let (answered, answers) = mpsc::channel();
+    let (started, stopped) = std::thread::scope(|scope| {
+        let start = scope.spawn(|| call(&f, "POST", "/api/run", Some(run_body())));
+        wait_until("the start to be at work", || {
+            f.entry.entered.load(Ordering::SeqCst) == 1
+        });
+        let stop_while_it_works = scope.spawn(|| {
+            let reply = stop(&f, &run_id);
+            let _ = answered.send(());
+            reply
+        });
+        // A stop that does not wait for the start answers within a moment, and a stop that waits is never answered
+        // before the start is let go.
+        assert!(
+            answers.recv_timeout(Duration::from_millis(300)).is_err(),
+            "the stop was answered while a start was at work"
+        );
+        release.send(()).unwrap();
+        (start.join().unwrap(), stop_while_it_works.join().unwrap())
+    });
+    // The start met the lock of the run, and read its record: it was never refused with the owner unknown.
+    assert_eq!(
+        (started.status, started.code().as_str()),
+        (409, "already_running"),
+        "{}",
+        started.body
+    );
+    assert_eq!(
+        started.json().get("run_id").and_then(Json::as_str),
+        Some(run_id.as_str())
+    );
+    assert_eq!(stopped.status, 202, "{}", stopped.body);
+    assert!(has_marker(project, &run_id));
 }

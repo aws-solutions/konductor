@@ -14,6 +14,7 @@ use std::time::Duration;
 use workflow_core::ports::PortError;
 use workflow_core::time::is_run_id;
 
+use crate::run_lock::{FileRunLock, Peek};
 use crate::run_store::RUNS_DIR;
 
 /// The file in a run folder that asks for a stop.
@@ -39,6 +40,42 @@ impl std::fmt::Debug for StopCheck {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("StopCheck")
     }
+}
+
+/// Who holds the workspace lock, as far as a stop of one run is concerned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Holder {
+    /// Nobody: the run's owner is gone.
+    Free,
+    /// The record of the lock names this run.
+    ThisRun,
+    /// The lock is held and its record cannot be read, or another start is taking it at this moment.
+    Unknown,
+    /// The record names another run, or a `flow verify`.
+    Other,
+}
+
+impl Holder {
+    /// What the lock says about `run_id`, from what [`FileRunLock::peek`] found.
+    pub fn of(peek: &Peek, run_id: &str) -> Holder {
+        match peek {
+            Peek::Free => Holder::Free,
+            Peek::Held(None) => Holder::Unknown,
+            Peek::Held(Some(record)) if record.run_id == run_id => Holder::ThisRun,
+            Peek::Held(Some(_)) => Holder::Other,
+        }
+    }
+
+    /// Whether a marker for the run can be acted on. A held lock with an unknown record counts: someone lives, and a
+    /// marker for a run that is gone is harmless.
+    pub fn owner_lives(self) -> bool {
+        matches!(self, Holder::ThisRun | Holder::Unknown)
+    }
+}
+
+/// Who holds the lock of the project at `project_root`, for a stop of `run_id`. Nothing is taken or written.
+pub fn holder(project_root: &Path, run_id: &str) -> Result<Holder, PortError> {
+    Ok(Holder::of(&FileRunLock::peek(project_root)?, run_id))
 }
 
 /// The marker of one run.
@@ -208,6 +245,44 @@ mod tests {
             error.0
         );
         assert!(!error.0.contains(&*root.to_string_lossy()), "{}", error.0);
+    }
+
+    #[test]
+    fn the_holder_of_the_lock_is_alive_only_for_this_run_or_unknown() {
+        use workflow_core::ports::{LockRecord, Owner};
+        let owner = || Owner {
+            pid: 7,
+            started: "2026-01-01T00:00:00Z".to_string(),
+        };
+        let record = |run_id: &str| LockRecord {
+            owner: owner(),
+            run_id: run_id.to_string(),
+        };
+        let cases = [
+            (Peek::Free, Holder::Free, false),
+            (Peek::Held(Some(record(RUN))), Holder::ThisRun, true),
+            (Peek::Held(None), Holder::Unknown, true),
+            (
+                Peek::Held(Some(record("20261105-1200-zzzzz"))),
+                Holder::Other,
+                false,
+            ),
+            (
+                Peek::Held(Some(LockRecord::verify(owner()))),
+                Holder::Other,
+                false,
+            ),
+        ];
+        for (peek, holder, lives) in cases {
+            assert_eq!(Holder::of(&peek, RUN), holder, "{peek:?}");
+            assert_eq!(holder.owner_lives(), lives, "{peek:?}");
+        }
+    }
+
+    #[test]
+    fn a_project_with_no_runs_folder_has_no_holder() {
+        let root = Scratch::new("stop-holder");
+        assert_eq!(holder(&root, RUN).expect("peek"), Holder::Free);
     }
 
     #[test]

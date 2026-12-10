@@ -361,6 +361,24 @@ export class WorkflowApi {
   }
 
   /**
+   * Asks a run to stop and gives the run as it was. The stub ends the run at once, so a read after this one shows it
+   * `halted`; the real server needs a moment.
+   */
+  stopRun(runId: string): Run {
+    this.findOtherRun();
+    const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
+    if (!run) throw new ApiError('not_found', 'There is no run with this id.');
+    if (run.status !== 'running') {
+      throw new ApiError(
+        'not_running',
+        'The run is not running, so there is nothing to stop.',
+      );
+    }
+    this.runs.stop(runId);
+    return run;
+  }
+
+  /**
    * The events of a run after the `seq` given, as far as they have happened.
    * `nextAt` says when the next one happens, for a caller that waits for it.
    */

@@ -14,6 +14,7 @@ export const ERROR_CODES = [
   'method_not_allowed',
   'conflict',
   'already_running',
+  'not_running',
   'harness_unavailable',
   'trust_required',
   'too_large',
