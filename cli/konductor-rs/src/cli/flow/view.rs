@@ -34,8 +34,8 @@ use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
     check_ports, config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock,
     FileRunStore, FileSource, FileTrustStore, HarnessChoice, InstalledFiles, Library, ProjectDir,
-    Scope, Script, SimulatedClock, Status, StdTerminal, SystemClock, SystemLauncher,
-    NO_TIMEOUT_WARNING,
+    Scope, Script, SimulatedClock, Status, StdTerminal, StopCheck, StopMarker, SystemClock,
+    SystemLauncher, NO_TIMEOUT_WARNING,
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
@@ -352,6 +352,7 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
         // Where the run state is read. With no project root no run starts, so the working folder only has to be a
         // place where there is nothing to read.
         project_root: run_root.unwrap_or_else(|_| cwd.to_path_buf()),
+        home: home.map(Path::to_path_buf),
         harness: choice.name().to_string(),
         konductor_version: env!("CARGO_PKG_VERSION").to_string(),
         page_dir,
@@ -611,9 +612,7 @@ impl RunEntry for ViewEntry {
         // The server prepared the inputs before it asked for trust, so a bad param is answered before anything else.
         let mut prepared = request.prepared.clone();
         prepared.scope = Some(super::scope_name(request.found.scope).to_string());
-        prepared.workflow_hash = Some(workflow_core::trust::sha256_hex(
-            request.found.text.as_bytes(),
-        ));
+        prepared.keep_workflow(&request.found.text);
         let mut store = FileRunStore::open(root)
             .map_err(|error| StartRefusal::Storage(error.0))?
             .with_sink(request.events.clone());
@@ -673,9 +672,11 @@ impl RunEntry for ViewEntry {
         let (installed, config, needed) =
             (assessment.installed, assessment.config, assessment.needed);
         let name = request.name.to_string();
+        let stop = StopMarker::of_run(&root, &run_id).check();
         let handle = std::thread::spawn(move || {
             run_in_background(
                 interrupt,
+                stop,
                 found_program,
                 started.run,
                 &prepared,
@@ -716,6 +717,7 @@ fn console_taps(events: &Arc<RunEvents>, run: &Run, choice: &HarnessChoice) -> O
 #[allow(clippy::too_many_arguments)]
 fn run_in_background(
     interrupt: Arc<AtomicBool>,
+    stop: StopCheck,
     program: Option<String>,
     mut run: workflow_core::run::Run,
     prepared: &workflow_core::runner::Prepared,
@@ -739,9 +741,11 @@ fn run_in_background(
     // The harness holds a mutable borrow of the launcher below, so the checks get one of their own.
     let mut check_launcher = SystemLauncher::new()
         .with_interrupt(Arc::clone(&interrupt))
+        .with_stop_check(stop.clone())
         .with_second_signal_note(SECOND_SIGNAL_NOTE);
     let mut launcher = SystemLauncher::new()
         .with_interrupt(interrupt)
+        .with_stop_check(stop.clone())
         .with_second_signal_note(SECOND_SIGNAL_NOTE);
     // Without `timeout` the stage limit lasts only while this process does, as `flow run` says before its first session
     // and before the first check.
@@ -767,6 +771,7 @@ fn run_in_background(
         root,
         color,
         console,
+        stop,
     );
     // The runner reads the tool configuration files again before each session, as `flow run` does.
     let context = Context {

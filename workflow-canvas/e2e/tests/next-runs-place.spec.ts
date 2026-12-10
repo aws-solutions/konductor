@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { STUB_LAUNCH_CODE } from '../../playwright.shared';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
-import { expect, openWith, test } from '../support/fixtures';
+import { expect, openWith, openWithout, test } from '../support/fixtures';
 import {
   answerRunWith,
   consoleLine,
@@ -462,14 +462,16 @@ test('keeps the file saved now and its note for a run that kept no copy', async 
 });
 
 test('asks for no copy on a server that does not list the call', async ({
-  canvas,
+  page,
 }) => {
   const asked: string[] = [];
-  canvas.page.on('request', (request) => {
+  page.on('request', (request) => {
     if (request.url().endsWith('/workflow') && request.url().includes('/runs/'))
       asked.push(request.url());
   });
-  await listOnlyOtherRun(canvas);
+  await routeOnlyOtherRun(page);
+  const canvas = await openWithout(page, ['getRunWorkflow']);
+  await canvas.selectTab('Runs');
 
   await openRun(canvas, OTHER_RUN).click();
 

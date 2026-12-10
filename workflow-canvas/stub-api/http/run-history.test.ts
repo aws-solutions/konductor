@@ -14,6 +14,8 @@ const RUNS = '/api/runs';
 interface Row {
   run_id: string;
   started_at: string;
+  finished_at: string | null;
+  harness: string;
   status: string;
   goal: string;
   goal_truncated: boolean;
@@ -47,6 +49,8 @@ describe('GET /api/runs', () => {
       {
         run_id: second,
         started_at: '2026-10-24T04:12:11Z',
+        finished_at: '2026-10-24T04:12:17Z',
+        harness: 'kiro-cli',
         status: 'passed',
         goal: 'Add a changelog line',
         goal_truncated: false,
@@ -54,6 +58,8 @@ describe('GET /api/runs', () => {
       {
         run_id: first,
         started_at: '2026-10-24T04:12:05Z',
+        finished_at: '2026-10-24T04:12:11Z',
+        harness: 'kiro-cli',
         status: 'passed',
         goal: 'Add a greeting',
         goal_truncated: false,
@@ -135,5 +141,56 @@ describe('GET /api/runs with a run that another program started', () => {
       run: { run_id: runId, status: 'running' },
     });
     expect(await rows(stub())).toHaveLength(1);
+  });
+});
+
+// The first stage of the run waits until `release()`, so which rows are
+// running does not depend on how fast the harness is.
+describe('GET /api/runs, finished_at and harness', () => {
+  const stub = useStub({ hold: true });
+  const MOST_POLLS = 200;
+
+  interface Ends {
+    finished_at: string | null;
+    harness: string;
+  }
+
+  async function endsOf(runId: string): Promise<Ends> {
+    const reply = await stub().client.get(`/api/runs/${runId}`);
+    return (reply.body as { run: Ends }).run;
+  }
+
+  // Lets the run end: the stub when its clock moves, the real server when the
+  // harness goes on.
+  async function untilPassed(runId: string): Promise<void> {
+    for (let poll = 0; poll < MOST_POLLS; poll++) {
+      stub().clock.advance(DEFAULT_STAGE_MS);
+      const [row] = await rows(stub());
+      if (row?.run_id === runId && row.status === 'passed') return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(`the run did not pass in ${MOST_POLLS} polls`);
+  }
+
+  it('gives a run the finished_at and harness that getRun gives, while it runs and after', async () => {
+    const started = await stub().client.post('/api/run', {
+      params: { goal: 'Add a greeting' },
+    });
+    const runId = (started.body as { run_id: string }).run_id;
+
+    const [running] = await rows(stub());
+    expect(running).toMatchObject({ run_id: runId, status: 'running' });
+    expect(running?.finished_at).toBeNull();
+    expect(running?.harness).toBe((await endsOf(runId)).harness);
+
+    await stub().release();
+    await untilPassed(runId);
+    const [passed] = await rows(stub());
+    const read = await endsOf(runId);
+    expect(passed?.finished_at).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+    );
+    expect(passed?.finished_at).toBe(read.finished_at);
+    expect(passed?.harness).toBe(read.harness);
   });
 });
