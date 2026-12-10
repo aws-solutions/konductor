@@ -87,7 +87,7 @@ describe('the shipped code review workflow', () => {
     (checked.view?.stages ?? []).map((stage) => [stage.name, stage]),
   );
 
-  it('declares the params of the port, with source_dir required', () => {
+  it('declares the params of the port, with source_dir defaulting to the project root', () => {
     const params = checked.view?.params ?? {};
     expect(Object.keys(params)).toEqual([
       'goal',
@@ -98,7 +98,8 @@ describe('the shipped code review workflow', () => {
       'base_branch',
       'output_file',
     ]);
-    expect(params['source_dir']?.required).toBe(true);
+    expect(params['source_dir']?.required).toBeUndefined();
+    expect(params['source_dir']?.default).toBe('.');
     expect(params['review_type']?.default).toBe('all');
     expect(params['cr_url']?.required).toBeUndefined();
     // No param type exists for a closed set of values, so the description

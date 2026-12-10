@@ -468,7 +468,7 @@ fn every_stage_that_judges_the_change_resolves_the_run_input_itself() {
         );
     }
 
-    // `ingest` keeps the file list and the context, and declares both.
+    // `ingest` keeps the file list, the context and the diff it fetched from `pr_url`, and declares all three.
     assert_eq!(
         outputs_of(&text, "ingest"),
         vec![
@@ -480,30 +480,74 @@ fn every_stage_that_judges_the_change_resolves_the_run_input_itself() {
                 "context".to_string(),
                 "adversarial-review/context.md".to_string()
             ),
+            ("diff".to_string(), "adversarial-review/pr.diff".to_string()),
         ],
-        "ingest declares the shape of the change and the context around it",
+        "ingest declares the shape of the change, the context around it and the fetched diff",
     );
+    // A run given only `pr_url` has an empty `diff_input`, so every judging stage falls back to the fetched diff.
     for stage in JUDGES_THE_CHANGE {
         let prompt = prompt_of(stage);
-        for reference in ["{ingest.changes}", "{ingest.context}"] {
+        for reference in ["{ingest.changes}", "{ingest.context}", "{ingest.diff}"] {
             assert!(
                 prompt.contains(reference),
                 "the stage {stage} must read {reference}",
             );
         }
-    }
-
-    // No stage reads a diff file that nothing writes any more.
-    for stage in &stages {
         assert!(
-            !stage
-                .prompt
-                .clone()
-                .unwrap_or_default()
-                .contains("{ingest.diff}"),
-            "the stage {} must not reference an output ingest no longer declares",
-            stage.name,
+            prompt.contains("diff_input [{run.diff_input}]")
+                && prompt.contains("Where the brackets are empty, the change is the"),
+            "the stage {stage} must read {DIFF_INPUT} in brackets and fall back to the fetched diff when it is empty",
         );
+    }
+}
+
+#[test]
+fn ingest_needs_diff_input_or_pr_url_and_fetches_with_read_only_gh() {
+    let text = port_text();
+    let ingest = stages_of(&text)
+        .into_iter()
+        .find(|stage| stage.name == "ingest")
+        .and_then(|stage| stage.prompt)
+        .expect("the port has an ingest prompt");
+
+    // Neither param is required: the format has no one-of key, so `ingest` is where the run stops without both.
+    let checked = check_text(NAME, &text, &MemorySource::default());
+    let workflow = checked.workflow.expect("the port checks clean");
+    for param in ["diff_input", "pr_url"] {
+        let declared = workflow
+            .params
+            .get(param)
+            .unwrap_or_else(|| panic!("the port declares {param}"));
+        assert!(
+            declared.required != Some(true),
+            "{param} is optional, so a run may give only the other",
+        );
+    }
+    assert!(
+        ingest.contains("diff_input is [{run.diff_input}] and pr_url is [{run.pr_url}]"),
+        "ingest reads both params in brackets, since an empty param renders as nothing",
+    );
+    assert!(
+        ingest.contains(
+            "When both are empty, write no file and end with exactly: \
+             `Give diff_input or pr_url. This review needs one of them.`"
+        ),
+        "with neither param, ingest writes no output, so the run halts with the stop line",
+    );
+    assert!(
+        ingest.contains("When diff_input is given, it is the change and pr_url is context only."),
+        "diff_input wins when both are given",
+    );
+
+    // The fetch uses only read-only commands, and a failed fetch writes nothing so the run halts.
+    for command in [
+        "`gh auth status`",
+        "`gh pr view <pr_url> --json url,headRefOid,baseRefName,headRepository`",
+        "`gh pr diff <pr_url> > {ingest.diff}`",
+        "Run no other `gh` command: no review, comment, checkout or merge.",
+        "write no file, and end with the line for the case",
+    ] {
+        assert!(ingest.contains(command), "ingest must say: {command}");
     }
 }
 
@@ -817,6 +861,31 @@ fn each_golden_prompt_lists_the_files_its_stage_must_write() {
         let line = format!("Files this stage must write: {}.\n", paths.join(", "));
         assert!(prompt.contains(&line), "{}: {prompt}", stage.name);
     }
+}
+
+#[test]
+fn a_run_given_only_pr_url_reviews_the_diff_ingest_fetched() {
+    let url = "https://github.com/org/repo/pull/7";
+    let prompts = rendered_prompts(&[("pr_url", url)]);
+    assert!(prompts[0].contains(&format!("diff_input is [] and pr_url is [{url}]")));
+    for (stage, prompt) in stages_of(&port_text()).iter().zip(&prompts) {
+        if JUDGES_THE_CHANGE.contains(&stage.name.as_str()) {
+            assert!(
+                prompt.contains("diff_input [], the input adversarial-review/changes.md describes")
+                    && prompt.contains("the change is the file adversarial-review/pr.diff"),
+                "{} must read the fetched diff when diff_input is empty: {prompt}",
+                stage.name,
+            );
+        }
+    }
+}
+
+#[test]
+fn a_run_with_neither_param_starts_and_ingest_stops_it() {
+    // Nothing before stage 1 refuses the run, so ingest carries the stop line.
+    let prompts = rendered_prompts(&[]);
+    assert!(prompts[0].contains("diff_input is [] and pr_url is []"));
+    assert!(prompts[0].contains("`Give diff_input or pr_url. This review needs one of them.`"));
 }
 
 #[test]

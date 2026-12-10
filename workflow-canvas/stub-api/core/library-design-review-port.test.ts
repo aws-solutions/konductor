@@ -47,9 +47,12 @@ describe('the shipped principal engineer design review workflow', () => {
     const params = checked.view?.params ?? {};
     expect(Object.keys(params)).toEqual(['goal', 'doc_input', 'output_file']);
     expect(params['doc_input']?.required).toBe(true);
-    expect(params['output_file']?.default).toBe(
-      'docs/design/principal-engineer-review.md',
-    );
+    expect(params['output_file']?.default).toBeUndefined();
+    for (const stage of ['load', 'output']) {
+      expect(byName.get(stage)?.prompt).toContain(
+        'Where the brackets are empty, the copy path is `<doc-name>-principal-engineer-review.md` in the same folder as {run.doc_input}',
+      );
+    }
   });
 
   it('runs one stage per step, and one per round of the loop', () => {

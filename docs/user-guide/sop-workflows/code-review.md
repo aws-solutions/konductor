@@ -46,7 +46,7 @@ orchestrators route it there.
 
 | Parameter | Required | Default |
 | --- | --- | --- |
-| `source_dir` | **Yes** | — |
+| `source_dir` | No | the current directory |
 | `review_type` | No | `all` — or `backend`, `frontend`, `infra` |
 | `output_file` | No | `code-review-report.md` |
 | `environment` | No | none, passed to `infra-validation`, which then assumes Production |
@@ -314,14 +314,13 @@ that fails or refuses is spawned once more; if it fails again it is recorded as
 
 | Parameter | Required | Default |
 | --- | --- | --- |
-| `diff_input` | **Yes, always** | — git diff output, file paths, a revision range, or raw PR diff content |
-| `pr_url` | No | none — **context only**. Step 0 uses it to read linked issues and design docs; it never derives the diff |
+| `diff_input` | **One of `diff_input` or `pr_url`** | git diff output, file paths, a revision range, or raw PR diff content |
+| `pr_url` | **One of `diff_input` or `pr_url`** | a GitHub pull request URL. Step 0 reads its linked issues and design docs, and fetches its diff when `diff_input` is not given |
 | `output_file` | No | `adversarial-review-report.md` |
 
-You must always supply `diff_input`. **`pr_url` is not a substitute**: the SOP states that diff
-auto-fetch from a URL is unsupported — no agent here has a tool that resolves a pull-request URL
-to its diff — so it asks for `diff_input` even when `pr_url` is present. The SOP will not ask for
-`output_file`.
+Give `diff_input` or `pr_url`. With only `pr_url`, Step 0 fetches the diff with read-only `gh`
+commands (`gh auth status`, `gh pr view`, `gh pr diff`), so `gh` must be signed in. With both,
+`diff_input` is the change and `pr_url` is context only. The SOP will not ask for `output_file`.
 
 ### Flow
 

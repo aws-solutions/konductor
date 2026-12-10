@@ -47,10 +47,10 @@
 #
 # The declared outputs and the files the checks name are fixed paths, because
 # the format defines no reference in either. The report is copied to
-# `output_file`. `output_file` defaults to
-# `docs/design/principal-engineer-review.md`, the SOP's default for a run with
-# no path, because a default cannot be built from `doc_input`. Pass
-# `output_file` to keep the reports of two documents apart.
+# `output_file`. A default cannot be built from `doc_input`, so `output_file`
+# has none, and the `load` and `output` stages build the SOP's default when it
+# is empty: `<doc-name>-principal-engineer-review.md` beside the document. So
+# the reports of two documents do not overwrite each other.
 format: konductor/1
 version: 0.1.0
 intent:
@@ -105,18 +105,20 @@ params:
     description: The path of the design document to review. The document itself is never edited; corrections go to a working copy.
     required: true
   output_file:
-    description: The path to copy the review report to. The report is always written to the path its check names as well.
-    default: docs/design/principal-engineer-review.md
+    description: Also copy the report to this path. Left empty, it goes beside the document as <doc-name>-principal-engineer-review.md.
 stages:
   - name: load
     agent: k-architect
     prompt: >-
-      Check that {run.doc_input} is a file, that neither it nor {run.output_file} is inside `pe-review/`, and that the
+      The copy path is output_file [{run.output_file}]. Where the brackets are empty, the copy path is
+      `<doc-name>-principal-engineer-review.md` in the same folder as {run.doc_input}, with `<doc-name>` the
+      document's file name without its extension.
+      Check that {run.doc_input} is a file, that neither it nor the copy path is inside `pe-review/`, and that the
       two are not the same file, then take stock of the document. Change no file other than the files this stage must
       write, and run no build and no test.
       Write {load.status} with exactly one line and nothing else: `document: missing` where {run.doc_input} is not a
-      file you can read, `document: conflict` where {run.doc_input} or {run.output_file} resolves to a path inside the
-      project's `pe-review/` folder, ignoring case where the file system does, or {run.output_file} resolves to the same
+      file you can read, `document: conflict` where {run.doc_input} or the copy path resolves to a path inside the
+      project's `pe-review/` folder, ignoring case where the file system does, or the copy path resolves to the same
       path as {run.doc_input}, or `document: found` where none of these holds. The check this stage is judged by passes
       only on `found`, so a run whose document is not there, whose document or report copy is inside `pe-review/`, or
       whose report copy would overwrite the document halts here. Say in {load.inventory} which path was missing or which
@@ -362,8 +364,11 @@ stages:
     agent: k-architect
     prompt: >-
       Write the review report to {output.report}. That is the file this stage is judged by, so it is always written,
-      and the same report is copied to {run.output_file} so the run gets it where it asked. Change no file other
-      than the files this stage must write and {run.output_file}, and never edit {run.doc_input}.
+      and the same report is copied to the copy path so the run gets it where it asked.
+      The copy path is output_file [{run.output_file}]. Where the brackets are empty, the copy path is
+      `<doc-name>-principal-engineer-review.md` in the same folder as {run.doc_input}, with `<doc-name>` the
+      document's file name without its extension.
+      Change no file other than the files this stage must write and the copy path, and never edit {run.doc_input}.
       Read {load.inventory} for the title, {quality-gate.findings} for the quality score, {principles.evaluation} for
       the confidence scores, and {round-1.status}, {round-2.status}, {round-3.status}, {round-4.status} and
       {round-5.status} for the history. A round whose first line starts `Round status: ran` or is

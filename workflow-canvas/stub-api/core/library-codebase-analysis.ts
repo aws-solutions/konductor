@@ -99,13 +99,13 @@ params:
     description: What the analysis is for.
     default: Analyse the codebase and report its architecture, its patterns, its quality and its technical debt.
   codebase_path:
-    description: The directory holding the codebase to analyse. Every stage reads from there.
+    description: The folder to analyse. A single dot is the project root.
     default: .
   focus_areas:
     description: 'The sections to analyse, comma separated, from architecture, solid, patterns, dependencies, security, performance, testing and debt, or all. Any other value halts the run.'
     default: all
   output_file:
-    description: Another path to copy the report to. It is always written to the file the check names as well.
+    description: Also copy the report to this path. It is always saved as codebase-analysis.md too.
     default: codebase-analysis.md
 stages:
   - name: resolve

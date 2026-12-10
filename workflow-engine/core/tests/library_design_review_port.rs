@@ -246,25 +246,35 @@ fn no_stage_writes_the_input_document() {
             "the stage {name} must leave the input document alone",
         );
     }
-    // The run writes under `pe-review/` and copies the report to `output_file`, so load halts on a document at
-    // either and on an `output_file` under `pe-review/`.
+    // The run writes under `pe-review/` and copies the report to the copy path, so load halts on a document at
+    // either and on a copy path under `pe-review/`.
     let load = prompt(&workflow, "load");
     assert!(
         load.contains(
-            "{run.doc_input} or {run.output_file} resolves to a path inside the project's `pe-review/` folder"
+            "{run.doc_input} or the copy path resolves to a path inside the project's `pe-review/` folder"
         ),
-        "load halts where the document or output_file is under pe-review/"
+        "load halts where the document or the copy path is under pe-review/"
     );
     assert!(
-        load.contains("or {run.output_file} resolves to the same path as {run.doc_input}"),
-        "load halts where output_file is the document"
+        load.contains("or the copy path resolves to the same path as {run.doc_input}"),
+        "load halts where the copy path is the document"
     );
     assert_eq!(workflow.params["doc_input"].required, Some(true));
-    assert_eq!(
-        workflow.params["output_file"].default.as_deref(),
-        Some("docs/design/principal-engineer-review.md")
-    );
+    // With no `output_file`, the report goes beside the document as the SOP says, so two documents never share one
+    // copy. Both stages that use the copy path build it the same way.
+    assert_eq!(workflow.params["output_file"].default, None);
+    for name in ["load", "output"] {
+        assert!(
+            prompt(&workflow, name).contains(COPY_PATH),
+            "the stage {name} must build the copy path beside the document when output_file is empty"
+        );
+    }
 }
+
+/// How the load and output stages name the report copy: `output_file`, or the SOP's default beside the document.
+const COPY_PATH: &str = "The copy path is output_file [{run.output_file}]. Where the brackets are empty, the copy \
+     path is `<doc-name>-principal-engineer-review.md` in the same folder as {run.doc_input}, with `<doc-name>` the \
+     document's file name without its extension.";
 
 /// How a write rule names a stage's own outputs: the runner lists them on the prompt's `Files this stage must write`
 /// line, so the rule draws no output link of its own.
@@ -277,7 +287,7 @@ const OTHER_WRITES: &[(&str, &str)] = &[
     ("round-3", "the working copy"),
     ("round-4", "the working copy"),
     ("round-5", "the working copy"),
-    ("output", "{run.output_file}"),
+    ("output", "the copy path"),
 ];
 
 /// The files a prompt's one `Change no file other than A and B` rule names.
@@ -524,7 +534,7 @@ fn the_report_pins_the_lines_its_sop_writes_and_reads_every_round() {
             && check.kind
                 == CheckKind::File("pe-review/principal-engineer-review.md".to_string())));
     assert!(
-        output.contains("{run.output_file}"),
+        output.contains("so the run gets it where it asked") && output.contains(COPY_PATH),
         "the report is copied where the run asked"
     );
 }

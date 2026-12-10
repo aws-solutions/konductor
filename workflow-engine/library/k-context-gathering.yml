@@ -23,7 +23,7 @@
 # gather more; the questions file names what would answer each open question.
 # To go on, start the run again with those answers in the `answers` param: the
 # questions stage reads it as context the caller vouches for, beside what was
-# gathered. `answers` is an input the SOP does not have. Nothing checks that
+# gathered. The SOP takes the same optional `answers`. Nothing checks that
 # `answers` follows a halted run; the questions stage only marks where it used
 # them. `grep` has to be on PATH for the check to run at all, which is a
 # dependency the format gives no way to declare.
@@ -92,11 +92,11 @@ params:
     description: 'What to analyze: a feature area, a part of the codebase, a system component, or a bug.'
     required: true
   analysis_questions:
-    description: Questions the analysis must answer, asked on top of the five it always answers.
+    description: Extra questions the analysis must answer, on top of its five standard ones.
   scope:
     description: The folders, services or components to focus on. With none, the whole project is searched.
   answers:
-    description: Answers to questions an earlier run left open, given by the caller. The questions stage reads them as context beside what was gathered.
+    description: Your answers to questions an earlier run left open. Leave empty on a first run.
 stages:
   - name: gather
     agent: k-developer

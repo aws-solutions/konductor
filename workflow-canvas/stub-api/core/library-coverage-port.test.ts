@@ -53,14 +53,13 @@ describe('the shipped test coverage review workflow', () => {
     expect(checked.view?.name).toBe(NAME);
   });
 
-  it('takes each scope flag as an optional claim that defaults to false', () => {
+  it('asks for the e2e planning answer before the run starts', () => {
     const params = checked.view?.params ?? {};
     expect(Object.keys(params)).toEqual([
       'goal',
       'source_dir',
       'test_dir',
-      'scope_confirmed',
-      'scope_declined',
+      'e2e_planning',
       'dry_run',
       'stories_file',
       'design_file',
@@ -68,22 +67,16 @@ describe('the shipped test coverage review workflow', () => {
     ]);
     expect(params['source_dir']?.required).toBe(true);
     expect(params['test_dir']?.required).toBe(true);
-    expect(params['scope_confirmed']?.required).toBeUndefined();
-    expect(params['scope_confirmed']?.default).toBe('false');
-    expect(params['scope_declined']?.required).toBeUndefined();
-    expect(params['scope_declined']?.default).toBe('false');
+    expect(params['e2e_planning']?.required).toBe(true);
+    expect(params['e2e_planning']?.default).toBeUndefined();
     expect(params['dry_run']?.required).toBeUndefined();
     expect(params['dry_run']?.default).toBe('false');
     expect(params['stories_file']?.required).toBeUndefined();
     expect(params['design_file']?.required).toBeUndefined();
     expect(params['output_dir']?.default).toBe('test-coverage-review/');
-    // No boolean type exists, so the description names the literal it reads,
-    // and says the run cannot tell who set it.
-    expect(params['scope_confirmed']?.description).toContain(
-      'The literal true',
-    );
-    expect(params['scope_confirmed']?.description).toContain(
-      'the run cannot tell who did',
+    // No enum type exists, so the description names the two words it reads.
+    expect(params['e2e_planning']?.description).toContain(
+      'Write plan or skip.',
     );
   });
 
@@ -169,11 +162,11 @@ describe('the shipped test coverage review workflow', () => {
       summary: 'coverage/gap-summary.md',
     });
     const confirm = byName.get('confirm')?.prompt ?? '';
-    expect(confirm).toContain('{run.scope_confirmed}');
+    expect(confirm).toContain('{run.e2e_planning}');
     expect(confirm).toContain('`scope: confirmed`');
     expect(confirm).toContain('`scope: declined`');
-    expect(confirm).toContain('`scope: not answered`');
-    expect(confirm).toContain('{run.scope_declined}');
+    expect(confirm).toContain('`scope: invalid` for any other value');
+    expect(confirm).not.toContain('scope_confirmed');
   });
 
   it('tells an unevaluated security pass apart from a clean one', () => {

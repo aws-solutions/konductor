@@ -9,9 +9,10 @@ This SOP runs comprehensive verification to ensure task completion with collecte
 
 ## Parameters
 
-- **source_dir** (required): Path to the source directory to verify
+- **source_dir** (optional, default: current directory): Path to the source directory to verify
 - **success_criteria** (optional): Specific criteria to verify against (from the plan SOP)
 - **build_system** (optional, default: auto-detect): Build system to use — `npm`, `cargo`, `go`, `python`, `gradle`, `maven`
+- **output_file** (optional, default: `verification-evidence.md`): File to write the Step 7 evidence report to
 
 **Constraints for parameter acquisition:**
 

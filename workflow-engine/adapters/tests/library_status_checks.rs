@@ -98,6 +98,7 @@ const CASES: &[Case] = &[
         check: "scope-decided",
         passes: &["scope: confirmed", "scope: declined"],
         fails: &[
+            "scope: invalid",
             "scope: not answered",
             "scope: conflicting",
             "scope: dry run",

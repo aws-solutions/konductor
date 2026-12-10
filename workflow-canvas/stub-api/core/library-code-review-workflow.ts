@@ -99,19 +99,19 @@ params:
     description: What the review is for.
     default: Review the changed files with the skill that covers each one, and report what survives a critique.
   source_dir:
-    description: The directory holding the source to review. Every command of this workflow runs there.
-    required: true
+    description: The folder to review. A single dot is the project root.
+    default: '.'
   review_type:
     description: 'The categories to review, as one of backend, frontend, infra or all. A category the value excludes is skipped with its reason.'
     default: all
   environment:
     description: 'The environment the infrastructure is for, as one of Development, Staging or Production. With none, the infrastructure review assumes Production and says so.'
   cr_url:
-    description: The code review the change belongs to. Context only; the diff is never fetched from it, and it is carried into the adversarial handoff note.
+    description: The pull request or code review this change belongs to. Only passed on to the adversarial review note.
   base_branch:
-    description: The branch to diff against. With none, the discover stage resolves the remote's default branch and falls back to main only when that cannot be resolved.
+    description: The branch to compare against. Left empty, the remote's default branch is used, or main.
   output_file:
-    description: Another path to copy the report to. It is always written to the file the check names as well.
+    description: Also copy the report to this path. It is always saved as code-review-report.md too.
     default: code-review-report.md
 stages:
   - name: discover

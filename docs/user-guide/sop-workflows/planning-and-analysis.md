@@ -46,6 +46,7 @@ Run the k-plan SOP. objective: add rate limiting to the public API
 | `objective` | **Yes** | — |
 | `scope` | No | none — boundaries such as specific directories, services, or components |
 | `constraints` | No | none — deadlines, technology restrictions, team availability |
+| `output_file` | No | `work-plan.md` |
 
 ### Flow
 
@@ -139,6 +140,7 @@ Run the k-context-gathering SOP. target: the authentication middleware
 | `target` | **Yes** | — |
 | `analysis_questions` | No | none — added to the five standard questions |
 | `scope` | No | none — directories, services, or components to focus on |
+| `answers` | No | none, for answers to questions an earlier run left open |
 
 ### Flow
 
@@ -243,9 +245,10 @@ Run the k-verify SOP. source_dir: src/
 
 | Parameter | Required | Default |
 | --- | --- | --- |
-| `source_dir` | **Yes** | — |
+| `source_dir` | No | the current directory |
 | `success_criteria` | No | none — typically carried over from `k-plan` |
 | `build_system` | No | auto-detect. One of `npm`, `cargo`, `go`, `python`, `gradle`, `maven` |
+| `output_file` | No | `verification-evidence.md` |
 
 ### Flow
 

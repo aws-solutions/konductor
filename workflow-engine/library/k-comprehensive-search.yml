@@ -92,7 +92,7 @@ params:
     description: 'What to search for: a pattern, a term, a concept, or a documentation topic.'
     required: true
   search_scope:
-    description: 'Where to search: `codebase`, `documentation`, or `both`. Any other value halts the run before any search.'
+    description: 'Where to search: codebase, documentation or both. Any other value stops the run before it searches.'
     default: both
   project_root:
     description: The folder the codebase search starts from. A single dot is the project root itself.

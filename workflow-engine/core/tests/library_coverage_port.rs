@@ -316,10 +316,10 @@ fn every_step_of_the_sop_reaches_a_stage() {
 
 #[test]
 fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
-    // The SOP's three Step 3 flags are all read by the confirm stage.
+    // Step 3's answer and `dry_run` are both read by the confirm stage.
     let text = port_text();
     let confirm = prompt_of(&text, "confirm");
-    for param in ["scope_confirmed", "scope_declined", "dry_run"] {
+    for param in ["e2e_planning", "dry_run"] {
         assert!(
             text.lines().any(|line| line.trim() == format!("{param}:")),
             "the port declares {param}",
@@ -329,21 +329,38 @@ fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
             "the confirm stage reads {param}",
         );
     }
-    // None is required, and each defaults to false: only a caller's explicit `true` counts.
-    for param in ["scope_confirmed", "scope_declined", "dry_run"] {
-        let declared: Vec<&str> = text
-            .lines()
+    let declared = |param: &str| -> Vec<String> {
+        text.lines()
             .skip_while(|line| line.trim() != format!("{param}:"))
             .skip(1)
             .take_while(|line| line.starts_with("    "))
-            .collect();
+            .map(str::to_string)
+            .collect()
+    };
+    // The answer has no default, so the run cannot start without it: nobody is there to ask at Step 3.
+    let answer = declared("e2e_planning");
+    assert!(
+        answer.contains(&"    required: true".to_string()),
+        "e2e_planning is required"
+    );
+    assert!(
+        !answer.iter().any(|line| line.contains("default")),
+        "e2e_planning has no default"
+    );
+    let dry_run = declared("dry_run");
+    assert!(
+        dry_run.contains(&"    default: 'false'".to_string()),
+        "dry_run defaults to false"
+    );
+    assert!(
+        !dry_run.iter().any(|line| line.contains("required")),
+        "dry_run is optional"
+    );
+    // The SOP keeps its two flags, and says how the recipe's one answer maps onto them.
+    for param in ["scope_confirmed", "scope_declined"] {
         assert!(
-            declared.contains(&"    default: 'false'"),
-            "{param} defaults to false"
-        );
-        assert!(
-            !declared.iter().any(|line| line.contains("required")),
-            "{param} is optional"
+            !text.lines().any(|line| line.trim() == format!("{param}:")),
+            "the port does not declare {param}",
         );
     }
     assert!(
@@ -351,8 +368,10 @@ fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
         "the SOP is what asks an unattended caller for it",
     );
     assert!(
-        sop_text().contains("Leaving both false is not equivalent to declining"),
-        "the SOP is what keeps an unanswered scope apart from a declined one",
+        sop_text().contains(
+            "`e2e_planning`: `plan` is `scope_confirmed=true` and `skip` is `scope_declined=true`"
+        ),
+        "the SOP maps the recipe's answer onto its own flags",
     );
     let header = header_prose(&text);
     assert!(
@@ -360,8 +379,8 @@ fn the_port_declares_the_step_3_params_it_reads_and_no_other() {
         "the header says which steps the declined path still runs",
     );
     assert!(
-        header.contains("leaving both `false` is not the same as declining"),
-        "the header keeps an unanswered scope apart from a declined one",
+        header.contains("`plan` is the SOP's `scope_confirmed` and `skip` is its `scope_declined`"),
+        "the header maps the answer onto the SOP's flags",
     );
 }
 
@@ -508,18 +527,17 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
         );
     }
 
-    // Step 3 reads the scope off the run rather than asking inside it. A dry run, a conflict and a scope nobody
-    // answered halt there; only a confirmed or a declined scope goes on.
+    // Step 3 reads the scope off the run rather than asking inside it. A dry run and an answer that is neither
+    // `plan` nor `skip` halt there; only a confirmed or a declined scope goes on.
     let confirm = prompt_of(&text, "confirm");
     assert!(
-        confirm.contains("{run.scope_confirmed}"),
+        confirm.contains("{run.e2e_planning}"),
         "the confirm stage reads the scope off the run",
     );
     for line in [
-        "`scope: confirmed`",
-        "`scope: declined`",
-        "`scope: not answered`",
-        "`scope: conflicting`",
+        "`scope: confirmed` where {run.e2e_planning} is the literal `plan`",
+        "`scope: declined` where it is the literal `skip`",
+        "`scope: invalid` for any other value",
         "`scope: dry run`",
     ] {
         assert!(
@@ -528,7 +546,7 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
         );
     }
     assert!(
-        confirm.contains("do not set one yourself"),
+        confirm.contains("do not choose one yourself"),
         "the confirm stage must refuse to authorise the run on its own, as the SOP requires",
     );
 }

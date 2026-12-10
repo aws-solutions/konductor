@@ -17,25 +17,24 @@ export const TEST_COVERAGE_REVIEW_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # file's stem.
 #
 # Every step reaches a stage, Step 3's scope confirmation included. The SOP
-# counts \`scope_confirmed\` and \`scope_declined\` only when the user's own answer
-# set them, and says an unattended caller must set the one that matches, because
-# nobody is there to ask. This run cannot tell who set a param: a model that
-# starts it can pass \`true\` as easily as a person can. So each value is a
-# caller's claim, not a recorded human decision, and the port does not claim to
-# keep one. Both are optional and default to \`false\`; only the literal \`true\`
-# counts.
+# asks the user whether to plan end-to-end tests for the gaps it finds, and
+# takes a caller's answer as \`scope_confirmed\` or \`scope_declined\`. A run has
+# nobody to ask, so the port asks before the run starts: \`e2e_planning\` is
+# required, so the Run button stays off until it has a value. \`plan\` is the
+# SOP's \`scope_confirmed\` and \`skip\` is its \`scope_declined\`. This run cannot
+# tell who set a param: a model that starts it can pass \`plan\` as easily as a
+# person can. So the value is a caller's claim, not a recorded human decision,
+# and the port does not claim to keep one.
 #
-# The SOP says leaving both \`false\` is not the same as declining: it means the
-# user was never asked. With nobody to ask, the confirm stage writes
-# \`scope: not answered\` and the run halts there on its check. Both \`true\` is a
-# contradiction the SOP forbids, so it halts the same way. On \`scope_confirmed\`
-# alone, Steps 4 and 5 run as the SOP writes them. On \`scope_declined\` alone, the
-# confirm stage writes \`scope: declined\`: Step 4 plans nothing, and the security
-# stage runs no skill, because Step 5's skill would stop to ask about the tool
-# type, the stack and the approach when the scope is not confirmed, and nobody
-# is there to answer. It records the findings as NOT EVALUATED instead, and
-# Steps 6 and 7 still run. The report then says NOT READY, which is the SOP's
-# rule for findings nobody evaluated.
+# Any value other than \`plan\` or \`skip\` is no answer: the confirm stage writes
+# \`scope: invalid\` and the run halts there on its check. On \`plan\`, Steps 4
+# and 5 run as the SOP writes them. On \`skip\`, the confirm stage writes
+# \`scope: declined\`: Step 4 plans nothing, and the security stage runs no
+# skill, because Step 5's skill would stop to ask about the tool type, the
+# stack and the approach when the scope is not confirmed, and nobody is there
+# to answer. It records the findings as NOT EVALUATED instead, and Steps 6 and
+# 7 still run. The report then says NOT READY, which is the SOP's rule for
+# findings nobody evaluated.
 #
 # \`dry_run\` takes precedence, as the SOP says. On \`true\` the confirm stage writes
 # \`scope: dry run\` and the gap summary says what would be planned, and the run
@@ -119,21 +118,18 @@ params:
   test_dir:
     description: The directory holding the test files.
     required: true
-  scope_confirmed:
-    description: 'The literal true when the user authorised planning end-to-end tests for whatever gaps the analysis finds. Only the user may set it; the run cannot tell who did. With neither this nor scope_declined true, the run halts after the gap summary.'
-    default: 'false'
-  scope_declined:
-    description: 'The literal true when the user was asked whether to plan end-to-end tests and said no. The run then plans none, leaves the security findings NOT EVALUATED, and still writes the report, which then says NOT READY. Both this and scope_confirmed true halts the run.'
-    default: 'false'
+  e2e_planning:
+    description: 'Plan end-to-end tests for the gaps found? Write plan or skip. Only you can decide this.'
+    required: true
   dry_run:
-    description: 'The literal true to stop after the coverage analysis and say what would be planned, whatever the scope flags say.'
+    description: 'The literal true to stop after the coverage analysis and say what would be planned, whatever e2e_planning says.'
     default: 'false'
   stories_file:
     description: The user stories or acceptance criteria to map the tests to. With none, the coverage analysis maps no acceptance criteria.
   design_file:
     description: The system design document, used for the threat context of the security test plan. With none, the security tests are generated from the code alone.
   output_dir:
-    description: The directory to copy every report to, and where the security skill writes its own files. Each report is always written to the path its check names as well.
+    description: The folder to copy every report to, and where the security skill writes its own files. The report is always saved as test-coverage-review-report.md too.
     default: test-coverage-review/
 stages:
   - name: discover
@@ -182,15 +178,14 @@ stages:
       Read {coverage.analysis} and write the gap summary to {confirm.summary}: the total gaps at each of CRITICAL,
       IMPORTANT and SUGGESTION, and one line for each CRITICAL gap. That summary is what the SOP shows a user before
       the planning starts, and the report reads it later.
-      Then read {run.dry_run}, {run.scope_confirmed} and {run.scope_declined}, and write {confirm.status} with
-      exactly one line and nothing else. Only the literal \`true\` counts as true; anything else, empty included, is
-      false. Write \`scope: dry run\` where {run.dry_run} is true, whatever the other two say. Otherwise write
-      \`scope: conflicting\` where both {run.scope_confirmed} and {run.scope_declined} are true, \`scope: confirmed\`
-      where only {run.scope_confirmed} is, \`scope: declined\` where only {run.scope_declined} is, and
-      \`scope: not answered\` where neither is. The check this stage is judged by passes on \`confirmed\` and
-      \`declined\` only, so a dry run, a conflict and a scope nobody answered all halt here: the SOP stops a dry run
-      at this step, forbids both flags, and asks the user when neither is set, and nobody is there to ask. Do not
-      read a value as \`true\` because the analysis found gaps worth planning for, and do not set one yourself.
+      Then read {run.dry_run} and {run.e2e_planning}, and write {confirm.status} with exactly one line and nothing
+      else. Only the literal \`true\` counts as true for {run.dry_run}; anything else, empty included, is false.
+      Write \`scope: dry run\` where {run.dry_run} is true, whatever {run.e2e_planning} says. Otherwise write
+      \`scope: confirmed\` where {run.e2e_planning} is the literal \`plan\`, \`scope: declined\` where it is the literal
+      \`skip\`, and \`scope: invalid\` for any other value. The check this stage is judged by passes on \`confirmed\`
+      and \`declined\` only, so a dry run and an answer that is neither \`plan\` nor \`skip\` halt here: the SOP stops a
+      dry run at this step, and nobody is there to ask what an unclear answer meant. Do not read a value as \`plan\`
+      because the analysis found gaps worth planning for, and do not choose one yourself.
       Say in {confirm.summary} what the run would plan where the line is not \`scope: confirmed\`, so a caller can
       start the run again with the user's answer rather than repeating the analysis.
       Change no source file, and write no test or plan here.

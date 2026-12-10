@@ -77,10 +77,10 @@ params:
     description: What the critique is for.
     default: Critique the local change before it goes to review.
   critique_scope:
-    description: 'What to critique: `uncommitted`, `last N`, a `branch1...branch2` comparison, or file and directory paths.'
+    description: 'What to critique: uncommitted, last N (for example last 3), branch1...branch2, or file and folder paths.'
     default: uncommitted
   output_dir:
-    description: The directory the SOP's numbered critique file goes in. The same critique is written to the file the check names.
+    description: The folder for the numbered critique file (critique-NNN.md). The same critique is also saved as pre-cr-critique.md.
     default: .agents/scratchpad
   focus_areas:
     description: Areas of concern to surface first, comma separated. All six dimensions are critiqued whatever it says.

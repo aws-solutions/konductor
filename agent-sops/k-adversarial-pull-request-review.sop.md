@@ -10,27 +10,28 @@ Structure: one coordinator (the orchestrator running this SOP), three parallel `
 
 ## Parameters
 
-- **diff_input** (required in Konductor — see the `pr_url` note below): The changes to review. Accepts:
+- **diff_input** (one of `diff_input` or `pr_url` is required): The changes to review. Accepts:
   - Git diff output (`git diff` or `git diff HEAD~N`)
   - File paths to read directly
   - A revision range to diff (for example `main...HEAD`)
   - Raw pull request diff content
-- **pr_url** (optional, context only in Konductor): Pull request URL. **Diff auto-fetch from `pr_url` is unsupported in Konductor** — no agent in this package has a tool that resolves an arbitrary pull-request URL to its diff content (see Roles); `diff_input` MUST always be supplied directly, even when `pr_url` is also given. When `pr_url` is present, the Step 0 context spawn (a read-only `k-developer` session, see the Execution context note) reads the pull request description and the issues or design docs it links; the coordinator does not fetch them itself.
+- **pr_url** (one of `diff_input` or `pr_url` is required): A GitHub pull request URL. When `diff_input` is not given, the Step 0 context spawn fetches the diff with `gh pr diff <pr_url>` and records the pull request's head commit. When both are given, `diff_input` is the change and `pr_url` is context only. Either way, the Step 0 context spawn reads the pull request description and the issues or design docs it links; the coordinator does not fetch them itself.
 - **output_file** (optional, default: `adversarial-review-report.md`): Path to write the findings report
 
 **Constraints for parameter acquisition:**
 
-- You MUST have `diff_input` — if it is not provided, ask for it before proceeding, even when `pr_url` is present (diff auto-fetch from `pr_url` is unsupported in Konductor — see the `pr_url` note above)
-- You MUST NOT ask for `output_file` — use the default and proceed
+- You MUST have `diff_input` or `pr_url`. If neither is provided, ask for one before proceeding
+- You MUST NOT ask for `output_file`. Use the default and proceed
 - If `diff_input` is file paths, You MUST verify the files exist before proceeding
-- If `pr_url` is provided, You MUST pass it to the Step 0 context spawn, which reads the pull request's own description for linked issues/docs; You MUST NOT attempt to derive `diff_input` from it
+- If only `pr_url` is provided, the Step 0 context spawn MUST fetch the diff with read-only `gh` commands (`gh auth status`, `gh pr view`, `gh pr diff`) and MUST NOT run any `gh` command that writes (review, comment, checkout, merge). If the fetch fails, it MUST report why and ask for `diff_input`
+- If `pr_url` is provided, You MUST pass it to the Step 0 context spawn, which reads the pull request's own description for linked issues/docs
 
 ## Roles
 
 - **Coordinator**: the orchestrator running this SOP (`konductor`, `konductor-mux-orchestrator` or `konductor-cmux-orchestrator`; only they declare it). It runs Steps 0 to 3 itself (read-only work and spawns), relays every findings list unchanged, and never generates, filters or judges a finding. On the two multiplexer orchestrators each spawn is a pane dispatched through `mux-dispatch` or `cmux-dispatch`; the pass writes its findings list to a result file and the coordinator reads it. `k-architect` and `k-developer` do not declare this SOP: asked directly for an adversarial review, they say to run it through `konductor`.
 - **Generator** (one session per pass): `k-developer` running one of `adversarial-code-review-pass-security`, `-integrity`, or `-schema` (Step 2), or the reuse pass (Step 3). Native code-diff lens, produces candidate findings. The passes never see each other or the checker.
 - **Validator / Checker**: `k-architect`, spawned fresh in Step 4 after every pass has returned, running `adversarial-code-review` in Validator Mode. It receives only the diff, the Step 0 context summary and the findings lists, so it has generated nothing it is about to filter. See Step 4.
-- **Historical filter**: this SOP invokes `historical-issues-registry` in load and filter phases. **Currently unavailable in Konductor:** `historical-issues-registry` is an abstract skill: per its own Usage section, it is "Not run standalone... provide the concrete mapping for your platform in a delta layer that extends this skill." No such delta exists for Konductor today. `k-architect`'s own toolset is `@builtin` and named `@aws-mcp` tools only (no spawn tool; see `k-architect.agent-spec.json`). Neither exposes an API for reading a pull request's prior review comment threads, and no other tooling capable of providing one is available to any agent in this package. This is why Steps 0.5 and 5 below are documented as no-ops rather than silently returning empty results. The same absence of a pull-request-reading tool also means no agent here can resolve an arbitrary `pr_url` to its diff content either; see the Parameters section's `pr_url` note and Step 0 for how that separate gap is handled.
+- **Historical filter**: this SOP invokes `historical-issues-registry` in load and filter phases. **Currently unavailable in Konductor:** `historical-issues-registry` is an abstract skill: per its own Usage section, it is "Not run standalone... provide the concrete mapping for your platform in a delta layer that extends this skill." No such delta exists for Konductor today. `k-architect`'s own toolset is `@builtin` and named `@aws-mcp` tools only (no spawn tool; see `k-architect.agent-spec.json`). Neither exposes an API for reading a pull request's prior review comment threads, and no other tooling capable of providing one is available to any agent in this package. This is why Steps 0.5 and 5 below are documented as no-ops rather than silently returning empty results.
 
 Independence rests on three properties held together: different persona per role (generator is `k-developer`, checker is `k-architect` — never the same agent grading its own findings), a checker session that starts after the passes returned and inherits none of their context, and the mechanical literal-diff-verification rule inside the checker skill.
 
@@ -42,7 +43,7 @@ Before reviewing the diff, autonomously gather the context needed to produce cod
 
 **Constraints:**
 
-- If `pr_url` is provided without `diff_input`, You MUST NOT attempt to fetch the pull request diff from it — diff auto-fetch from `pr_url` is unsupported in Konductor (see Parameters). Ask for `diff_input` directly instead
+- If `pr_url` is provided without `diff_input`, the context spawn MUST fetch the diff from it as the Parameters section says, and MUST report a failed fetch with its reason instead of guessing the change
 - You MUST search for linked issues, design docs, or referenced documentation in the diff or commit message and read them
 - You MUST search the codebase for existing patterns related to the changed files: error-mapping layers, transaction helpers, validation middleware, pagination utilities
 - You MUST limit ramp-up to: the pull request description and linked issues (max 3), directly referenced design docs (max 3), and a targeted codebase search for patterns in the changed files only
@@ -75,6 +76,7 @@ Resolve `diff_input` to reviewable content.
 - For file paths or a revision range within the Direct Work read budget: You MUST read each file directly, or print the range's diff; each file in it counts toward the budget
 - For file paths or a revision range beyond that budget: You MUST verify they exist and count the files with read-only listings (`ls`, `git diff --stat`), then carry the paths or the revision range in every brief instead of their content; the generators and the checker read or diff them (see the Execution context note)
 - For git diff strings: You MUST parse them as-is without running any git commands
+- For a diff fetched from `pr_url`: You MUST parse it as-is, like a git diff string, and record the pull request's head commit with the file count
 - You MUST exclude binary files, lock files, build artifacts, and `.js.map` files
 - You MUST report the file count and approximate lines changed
 - If the resolved diff is empty, You MUST inform the user and stop
