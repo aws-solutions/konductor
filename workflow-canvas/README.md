@@ -1475,9 +1475,11 @@ The code follows the ports-and-adapters split of the graph:
 ## The Runs place
 
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
-lists the past runs of the open recipe, newest first, with the state, the id
-and the start time of each, and an **Open** control per row. Opening one shows
-its floor: the same drawing and Agent view as the Run view, for that run.
+lists the past runs of the open recipe, newest first, with the state, the id,
+the start time and the goal of each, and an **Open** control per row. A row
+also shows how long its run took and its harness when the server lists them.
+Opening one shows its floor: the same drawing and Agent view as the Run view,
+for that run.
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 
@@ -1507,10 +1509,11 @@ to Canvas returns to the canvas view it was left from.
   warning for that failed read is shown in the opened run too. A run whose
   events stop without a `run_finished` says `Ended`, which is all that is
   known of it.
-- **The harness of a past run is the run's own.** `GET /api/runs` carries no
-  harness and the events of a run report none, but `Run.harness` does, so
-  opening a run the page did not start reads `GET /api/runs/{id}` once for
-  that one field (`readRunHarness`). Until that read lands, and if it fails,
+- **The harness of a past run is the run's own.** Opening a run the page did
+  not start takes the `harness` of its row in `GET /api/runs`. An older server
+  lists no harness, and the events of a run report none, but `Run.harness`
+  does, so for such a row the page reads `GET /api/runs/{id}` once for that
+  one field (`readRunHarness`). Until that read lands, and if it fails,
   the Agent tab says the harness it shows is the current setting rather than
   the run's. Only a run this page started itself keeps the session harness,
   which is the one it started on, and reads nothing: a run the page follows
@@ -1519,8 +1522,8 @@ to Canvas returns to the canvas view it was left from.
   other run's.
 - **A past run is drawn against the file as it is saved now.** Nothing in this
   version of the contract carries the workflow a run used: `GET /api/runs`
-  gives a run's id, start, status and goal, and its events give stage names
-  and states. So a run the page did not start itself says, above the drawing,
+  gives a run's id, start, end, harness, status and goal, and its events give
+  stage names and states. So a run the page did not start itself says, above the drawing,
   that the stages are the file as it is saved now; a stage no event of the run
   named is marked as one the run reported nothing of, in its card and in its
   panel, rather than carrying the `Not run` of a stage that was in the run and
@@ -1542,13 +1545,16 @@ to Canvas returns to the canvas view it was left from.
   contract says, so an older run's console says that no live output is
   available. Its stage states stay, because the server keeps a run's
   `stage_state` and `run_finished` events past that minute.
-- **Duration is not in the list.** `RunSummary` in `api/openapi.yaml` carries
-  `started_at` and no end, and reading `GET /api/runs/{id}` once per row would
-  be one request per run, up to 200. So the list says to open a run to see how
-  long it took, and the opened run shows it, timed from the `run_finished`
-  event of that run. A `finished_at` (or a duration) on `RunSummary` would let
-  the list show it; that is a server dependency, and no contract or stub change
-  was made for it here.
+- **The list shows a duration when the server lists the end.** A row with a
+  `finished_at` says `Took m:ss`, from its `started_at` to that end. A running
+  row (`finished_at: null`) shows its `Running` state and no figure, because
+  the list is not read again on a timer and a figure would go stale. A row
+  with no `finished_at` comes from a server older than that field, and reading
+  `GET /api/runs/{id}` once per row would be one request per run, up to 200.
+  So for such a list the page says to open a run to see how long it took, and
+  the opened run shows it, timed from the `run_finished` event of that run.
+  The page reads `finished_at` and `harness` as optional, so it works with a
+  server that lists them and one that does not.
 
 ## Theme
 

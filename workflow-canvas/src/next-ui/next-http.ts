@@ -164,8 +164,8 @@ export interface NextPorts {
   readonly readRunState: ReadRunState;
   /**
    * The harness a run used, as `GET /api/runs/{id}` reports it. A past run
-   * is read for this one field, which the list of runs does not carry and
-   * the events of a run do not report.
+   * is read for this one field only when its row in the list has none, as an
+   * older server's rows do not, since the events of a run do not report it.
    */
   readonly readRunHarness: ReadRunHarness;
   /** Checks a text and keeps the lines of each stage of its view. */
@@ -268,22 +268,34 @@ const RUN_STATUSES: ReadonlySet<unknown> = new Set([
   'halted',
 ]);
 
+// `finished_at` and `harness` came to `RunSummary` later than the rest, so a
+// row without them is an older server's and is kept, while a row that has
+// them of the wrong type is a bad reply.
 function runOf(value: unknown): RunSummaryRow {
   if (!isObject(value)) throw new ApiError(BAD_REPLY, 200);
   const { run_id: runId, started_at: startedAt, status, goal } = value;
+  const { finished_at: finishedAt, harness } = value;
   const truncated = value.goal_truncated;
   if (
     typeof runId !== 'string' ||
     typeof startedAt !== 'string' ||
     typeof goal !== 'string' ||
     typeof truncated !== 'boolean' ||
-    !RUN_STATUSES.has(status)
+    !RUN_STATUSES.has(status) ||
+    !(
+      finishedAt === undefined ||
+      finishedAt === null ||
+      typeof finishedAt === 'string'
+    ) ||
+    !(harness === undefined || isHarness(harness))
   ) {
     throw new ApiError(BAD_REPLY, 200);
   }
   return {
     run_id: runId,
     started_at: startedAt,
+    ...(finishedAt === undefined ? {} : { finished_at: finishedAt }),
+    ...(harness === undefined ? {} : { harness }),
     status: status as RunSummaryRow['status'],
     goal,
     goal_truncated: truncated,
