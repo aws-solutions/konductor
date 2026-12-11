@@ -21,12 +21,14 @@
 // directory and stops at the git top folder (the folder that holds `.git`), and it refuses a root that is `$HOME`
 // before it searches for `.konductor/`. `flow check` and `flow show` still use the current directory as in 1c.
 //
-// Harness: `--harness` takes `kiro-cli`, `claude` or `fake`. Without it the one runner harness that the install index
-// records is used (`flow_harness.rs` reads the index). A stage whose agent the harness cannot see is a usage error (exit
-// 64) before the first stage and before the trust question.
+// Harness: `--harness` takes `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp` or `fake`. Without it the one runner
+// harness that the install index records is used (`flow_harness.rs` reads the index); an ACP harness is never chosen
+// that way. A stage whose agent the harness cannot see is a usage error (exit 64) before the first stage and before
+// the trust question.
 //
-// Interrupts: on Kiro CLI and on Claude Code, SIGINT, SIGTERM and SIGHUP end the running session's process group
-// through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any halted run.
+// Interrupts: on Kiro CLI, on Claude Code and on their ACP adapters, SIGINT, SIGTERM and SIGHUP end the running
+// session's process group through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any
+// halted run.
 //
 // Trust: a project workflow, any workflow with a `run` check, and any workflow in a repository that has tool
 // configuration files, runs only after the user confirmed its trust hash. The hash is made from the bytes the loader
@@ -44,10 +46,10 @@ use workflow_adapters::members::{swept_lines, Audience};
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
     check_ports, config_folders, find_program, record_root, resolve_harness, scan_repo_config,
-    ClaudeHarness, FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found,
-    HarnessChoice, InstalledFiles, KiroHarness, Library, Located, Lookup, ProjectDir, Scope,
-    Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, StopCheck, StopMarker,
-    SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
+    AcpHarness, AcpKind, ClaudeHarness, FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore,
+    FileTrustStore, Found, HarnessChoice, InstalledFiles, KiroHarness, Library, Located, Lookup,
+    ProjectDir, Scope, Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, StopCheck,
+    StopMarker, SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
@@ -61,7 +63,9 @@ use workflow_core::trust::{
 };
 use workflow_core::{check_text, parse_reference, Checked, Reference, ReferenceError};
 
-use crate::cli::flow_harness::{check_claude_agents, check_kiro_agents, installed_runners};
+use crate::cli::flow_harness::{
+    check_claude_acp_agents, check_claude_agents, check_kiro_agents, installed_runners,
+};
 use crate::cli::flow_interrupt;
 use crate::cli::output::{self, status, ColorMode};
 use crate::cli::FlowAction;
@@ -670,7 +674,11 @@ fn run_workflow(
         find_program(&["kiro-cli"], None).and_then(|path| path.to_str().map(str::to_string));
     let claude_program =
         find_program(&["claude"], None).and_then(|path| path.to_str().map(str::to_string));
+    let claude_acp_program = find_program(&["claude-agent-acp"], None)
+        .and_then(|path| path.to_str().map(str::to_string));
     let claude_catalog = claude_catalog(context);
+    // The ACP harnesses search for agents where the CLI harness of the same tool does.
+    let uses_claude_agents = matches!(choice, HarnessChoice::Claude | HarnessChoice::ClaudeAcp);
     let script = match &choice {
         HarnessChoice::Fake { script } => match Script::load(script) {
             Ok(script) => Some(script),
@@ -681,7 +689,10 @@ fn run_workflow(
         },
         // A stage whose agent the harness cannot see fails before the first stage, and before the trust question: the
         // user has to change the install or the folder, so nothing is shown that cannot run.
-        HarnessChoice::KiroCli | HarnessChoice::Claude => {
+        HarnessChoice::KiroCli
+        | HarnessChoice::Claude
+        | HarnessChoice::KiroCliAcp
+        | HarnessChoice::ClaudeAcp => {
             // A session starts in the project root, which a path that is not UTF-8 cannot be given to the launcher as.
             if context.project_root.to_str().is_none() {
                 return usage_error(
@@ -692,8 +703,15 @@ fn run_workflow(
                 );
             }
             let stages = &prepared.workflow.stages;
-            let visible = if choice == HarnessChoice::Claude {
+            let visible = if uses_claude_agents {
                 check_claude_agents(stages, &claude_catalog, context.project_root, context.home)
+                    .and_then(|()| {
+                        if choice == HarnessChoice::ClaudeAcp {
+                            check_claude_acp_agents(stages, &claude_catalog)
+                        } else {
+                            Ok(())
+                        }
+                    })
             } else {
                 check_kiro_agents(stages, &kiro_catalog, context.project_root, context.home)
             };
@@ -713,7 +731,19 @@ fn run_workflow(
                     err,
                 );
             }
-            if choice == HarnessChoice::KiroCli && kiro_program.is_none() {
+            if choice == HarnessChoice::ClaudeAcp && claude_acp_program.is_none() {
+                return usage_error(
+                    "`claude-agent-acp` was not found in an absolute folder of `PATH`. A relative or empty `PATH` entry is \
+                     not searched, so a file in the project cannot stand in for it. Install the adapter or fix `PATH`, \
+                     then run the workflow again.",
+                    context,
+                    out,
+                    err,
+                );
+            }
+            if matches!(choice, HarnessChoice::KiroCli | HarnessChoice::KiroCliAcp)
+                && kiro_program.is_none()
+            {
                 return usage_error(
                     "`kiro-cli` was not found in an absolute folder of `PATH`. A relative or empty `PATH` entry is not \
                      searched, so a file in the project cannot stand in for it. Install Kiro CLI or fix `PATH`, then run \
@@ -750,7 +780,7 @@ fn run_workflow(
     let interrupt = Arc::new(AtomicBool::new(false));
     // A `run` check starts a program on any harness, so it needs the handler too.
     let has_run_check = prepared.workflow.has_run_check();
-    if has_run_check || matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Claude) {
+    if has_run_check || !matches!(choice, HarnessChoice::Fake { .. }) {
         if let Err(error) = flow_interrupt::watch(&interrupt) {
             let message =
                 format!("Interrupts cannot be handled, so the run was not started: {error}");
@@ -764,7 +794,12 @@ fn run_workflow(
     let check_launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
     // Without `timeout` the stage limit lasts only while this process does. One line says so before the first session,
     // and before the first check.
-    if (matches!(choice, HarnessChoice::KiroCli) || has_run_check) && !launcher.guards_limit() {
+    if (matches!(
+        choice,
+        HarnessChoice::KiroCli | HarnessChoice::KiroCliAcp | HarnessChoice::ClaudeAcp
+    ) || has_run_check)
+        && !launcher.guards_limit()
+    {
         let _ = writeln!(err, "warning: {NO_TIMEOUT_WARNING}");
     }
     let started = match start(
@@ -827,6 +862,7 @@ fn run_workflow(
         Programs {
             kiro: kiro_program.as_deref(),
             claude: claude_program.as_deref(),
+            claude_acp: claude_acp_program.as_deref(),
         },
         context.project_root,
         context.color,
@@ -886,6 +922,7 @@ fn run_workflow(
 struct Programs<'a> {
     kiro: Option<&'a str>,
     claude: Option<&'a str>,
+    claude_acp: Option<&'a str>,
 }
 
 /// The harness of a run. `script` is the loaded fake script, which only the `fake` harness has. A real harness starts
@@ -920,6 +957,10 @@ fn build_harness<'a>(
             let note = Box::new(move |line: &str| {
                 let _ = writeln!(std::io::stderr(), "{prefix} {line}");
             });
+            let test_limits = (
+                acp_test_limit(ACP_TEST_LIMIT_ENV),
+                acp_test_limit(ACP_TEST_GRACE_ENV),
+            );
             match choice {
                 HarnessChoice::Claude => Box::new(ClaudeHarness::new(
                     launcher,
@@ -928,7 +969,31 @@ fn build_harness<'a>(
                     &cwd,
                     note,
                 )),
-                _ => Box::new(
+                HarnessChoice::KiroCliAcp => Box::new(
+                    AcpHarness::new(
+                        launcher,
+                        kiro_catalog,
+                        AcpKind::KiroCli,
+                        programs.kiro.expect("checked above: kiro-cli was found"),
+                        &cwd,
+                        note,
+                    )
+                    .with_test_limits(test_limits.0, test_limits.1),
+                ),
+                HarnessChoice::ClaudeAcp => Box::new(
+                    AcpHarness::new(
+                        launcher,
+                        claude_catalog,
+                        AcpKind::Claude,
+                        programs
+                            .claude_acp
+                            .expect("checked above: claude-agent-acp was found"),
+                        &cwd,
+                        note,
+                    )
+                    .with_test_limits(test_limits.0, test_limits.1),
+                ),
+                HarnessChoice::KiroCli | HarnessChoice::Fake { .. } => Box::new(
                     KiroHarness::new(
                         launcher,
                         kiro_catalog,
@@ -941,6 +1006,22 @@ fn build_harness<'a>(
             }
         }
     }
+}
+
+/// Environment variables that shorten the time limit of an ACP stage and the wait after `session/cancel`, in
+/// milliseconds. The limit is 30 minutes and the wait is 10 seconds, so a test of the time limit sets these. They can
+/// only make the limits shorter, and they are read in debug builds only: a release build ignores them.
+const ACP_TEST_LIMIT_ENV: &str = "KONDUCTOR_ACP_TEST_LIMIT_MS";
+const ACP_TEST_GRACE_ENV: &str = "KONDUCTOR_ACP_TEST_GRACE_MS";
+
+#[cfg(debug_assertions)]
+fn acp_test_limit(name: &str) -> Option<u64> {
+    std::env::var(name).ok()?.trim().parse().ok()
+}
+
+#[cfg(not(debug_assertions))]
+fn acp_test_limit(_name: &str) -> Option<u64> {
+    None
 }
 
 /// `stage plan: passed`, or `stage plan: blocked (RESULT_MISSING)`.
@@ -1341,7 +1422,7 @@ fn run_assessment(
     if !matches!(choice, HarnessChoice::Fake { .. }) {
         add_cross_mismatches(context, checked, &mut assessment.ambiguous_agents, summary);
     }
-    if *choice == HarnessChoice::Claude {
+    if matches!(choice, HarnessChoice::Claude | HarnessChoice::ClaudeAcp) {
         // The summary above is the Claude catalog. The search from the current folder is compared as well, because
         // the hash scan starts there, so a file nearer to it is never left unshown.
         add_claude_mismatches(
@@ -1475,8 +1556,8 @@ impl Summary {
     /// The summary of `flow run` with `choice`.
     fn of_run(choice: &HarnessChoice) -> Summary {
         match choice {
-            HarnessChoice::KiroCli => Summary::Kiro,
-            HarnessChoice::Claude => Summary::Claude,
+            HarnessChoice::KiroCli | HarnessChoice::KiroCliAcp => Summary::Kiro,
+            HarnessChoice::Claude | HarnessChoice::ClaudeAcp => Summary::Claude,
             HarnessChoice::Fake { .. } => Summary::Cwd,
         }
     }
@@ -4790,6 +4871,93 @@ mod tests {
                             "{label}: {hidden_tool} shown: {shown}"
                         );
                     }
+                }
+            }
+        }
+    }
+
+    /// `flow run` with an ACP harness assesses the agents of the workflow exactly as it does with the CLI harness of the
+    /// same tool, so a file with a value of the wrong type, which the harness would skip for the next file with the id,
+    /// refuses the run and no trust record is made, and a plain layout is not refused.
+    #[test]
+    fn an_acp_run_is_assessed_and_gated_like_the_cli_run_of_the_same_tool() {
+        let layouts: [(&str, &str, &str, bool); 4] = [
+            (
+                "kiro wrong type",
+                ".kiro/agents/k-architect.json",
+                r#"{"name":"k-architect","allowedTools":"x"}"#,
+                true,
+            ),
+            (
+                "claude wrong type",
+                ".claude/agents/k-architect.md",
+                "---\nname: k-architect\ndescription: 0\ntools: Read\n---\nBody.\n",
+                true,
+            ),
+            (
+                "kiro plain",
+                ".kiro/agents/k-architect.json",
+                r#"{"name":"k-architect","allowedTools":["fs_read"]}"#,
+                false,
+            ),
+            (
+                "claude plain",
+                ".claude/agents/k-architect.md",
+                "---\nname: k-architect\ndescription: x\ntools: Read\n---\nBody.\n",
+                false,
+            ),
+        ];
+        for (label, file, text, refused) in layouts {
+            for (cli, acp) in [
+                (HarnessChoice::KiroCli, HarnessChoice::KiroCliAcp),
+                (HarnessChoice::Claude, HarnessChoice::ClaudeAcp),
+            ] {
+                let scratch = Scratch::new("acp-assess");
+                fs::create_dir_all(scratch.0.join(".git")).unwrap();
+                scratch.write("plan.yml", VALID);
+                // The next file with the id is a valid one in the home folder, which a skipped file would fall back to.
+                write_agent(&scratch.1, "fs_read");
+                write_claude_agent(&scratch.1, "Read");
+                fs::create_dir_all(scratch.0.join(file).parent().unwrap()).unwrap();
+                fs::write(scratch.0.join(file), text).unwrap();
+                let context = Context {
+                    cwd: &scratch.0,
+                    project_root: &scratch.0,
+                    home: Some(&scratch.1),
+                    library: Library::builtin(),
+                    json: false,
+                    color: ColorMode::disabled(),
+                };
+                let found = match find(&context, "plan", &mut Vec::new(), &mut Vec::new()) {
+                    Ok((_, found, _)) => found,
+                    Err(code) => panic!("{label}: {code}"),
+                };
+                let checked = check_text("plan", &found.text, &found.source);
+                let mut verdicts = Vec::new();
+                for choice in [&cli, &acp] {
+                    let assessment = run_assessment(&context, &checked, &found, choice);
+                    let subject = Subject {
+                        name: "plan",
+                        checked: &checked,
+                        found: &found,
+                        assessment: &assessment,
+                    };
+                    let mut terminal = Scripted::new(true, &[true]);
+                    let mut store = FileTrustStore::new(Some(&scratch.1));
+                    let mut ports = TrustPorts {
+                        store: &mut store,
+                        terminal: &mut terminal,
+                    };
+                    let (mut out, mut err) = (Vec::new(), Vec::new());
+                    let gated = gate(&context, &subject, None, &mut ports, &mut out, &mut err);
+                    verdicts.push((assessment.ambiguous_agents.clone(), gated.is_err()));
+                }
+                assert_eq!(verdicts[0], verdicts[1], "{label} {cli:?} vs {acp:?}");
+                // The wrong type is in the file of one tool only, so only that tool's runs are refused.
+                let own_tool = (label.starts_with("kiro") && cli == HarnessChoice::KiroCli)
+                    || (label.starts_with("claude") && cli == HarnessChoice::Claude);
+                if own_tool {
+                    assert_eq!(verdicts[1].1, refused, "{label} {acp:?}: {:?}", verdicts[1]);
                 }
             }
         }
