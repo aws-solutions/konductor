@@ -174,6 +174,13 @@ async function withRetry(
           `the call can never work as it is, so it was not retried: ${message}`,
           attempt,
         );
+      // A provider outage is not retried at once: the caller waits it out (judge-job.js, 2, 5 and 10 min).
+      if (kind === 'outage')
+        throw new CallError(
+          'outage',
+          `the provider is unavailable: ${message}`,
+          attempt,
+        );
       if (kind === 'refusal') {
         refusals += 1;
         if (isLastAttempt || refusals >= maxRefusals)

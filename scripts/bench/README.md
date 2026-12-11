@@ -838,7 +838,8 @@ What happens when a call goes wrong:
 | every try failed                                                      | kept as `<file>.failed-<time>` with the error and the last reply; no judgment file, so it stays pending, never a 0            |
 | the provider blocked the reply                                        | one more try to confirm it; blocks count across launches, and at 3 the judgment is written as `refused`                       |
 | the provider says the call can never work (access denied)             | not retried; stays pending                                                                                                    |
-| 4 judgments in a row failed every try (blocks and the above excepted) | the job stops (`systemic`): that points at the credentials or the provider                                                    |
+| a provider outage ("temporarily unavailable", "overloaded")           | no quick retry: the seat waits 2, 5 and 10 min and asks again in a new call each time; after that the seat stops               |
+| 4 judgments of one seat in a row failed every try (blocks and the above excepted) | that seat stops; the other seats finish, then the job stops (`systemic`) naming the seat and the judgments not tried |
 | credentials missing, expired, or within 3 minutes of expiry           | no new call starts; the job stops (`credentials`)                                                                             |
 | the ledger refuses a call, or cannot be used                          | the job stops (`spend`, `ledger`)                                                                                             |
 | a judgment cannot be stored (disk full, read-only folder)             | no new call starts, the calls in flight finish, and the job ends with the error (a system error, exit 74 with "cannot write") |

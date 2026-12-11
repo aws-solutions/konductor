@@ -55,8 +55,12 @@
  *   - an error that says the call can never work (access denied, an invalid request, no such model) is not retried.
  *     Only the provider's errors are sorted by their text: a reply the parser rejects is always a temporary failure,
  *     whatever words the judge used in it.
- *   - 4 judgments in a row that fail every try (blocks and permanent errors excluded) stop the job (systemic): that
- *     points at a credential or provider problem, not bad luck.
+ *   - a provider outage ("temporarily unavailable", "overloaded") is not retried at once: the seat waits 2, 5 and 10
+ *     min (bench/judge/outage.js, as D-444) and asks again in a new call each time; after the last wait the seat stops.
+ *   - 4 judgments in a row of one seat that fail every try (blocks and permanent errors excluded) stop that seat
+ *     (systemic): that points at a credential or provider problem, not bad luck. A stopped seat starts no new call;
+ *     every other seat finishes, then the job ends `stopped` (systemic), naming each stopped seat and the judgments
+ *     it left (summary.not_tried), which a rerun asks.
  *   - fresh credentials are exported once for the configured profile, and no call starts within 3 minutes of their
  *     expiry; a credential error from a call stops the job too. Nothing more is written for that judgment.
  *   - a result that cannot be stored (a full disk, a read-only folder) and a bug in a call end the job with that error:
@@ -132,6 +136,7 @@ const {
 const { viewOutcomeTask } = require('./scale-view');
 const { fileTime, supersede } = require('./supersede');
 const { judgeRequest, loadTaskSet } = require('./tasks');
+const { OUTAGE_BACKOFF_MS, UNAVAILABLE_ERROR } = require('../../../bench/judge/outage');
 
 const JUDGMENT_KIND = 'judgment';
 const STATUS_VALID = 'valid';
@@ -193,8 +198,12 @@ class InvalidReplyError extends Error {
 }
 
 /** The retry class of a failed try: a provider error by its text (retry.js), an invalid reply always `transient`. */
-const classifyTry = (error) =>
-  error instanceof InvalidReplyError ? 'transient' : classifyError(error);
+const classifyTry = (error) => {
+  if (error instanceof InvalidReplyError) return 'transient';
+  const kind = classifyError(error);
+  // A provider outage ("temporarily unavailable") is waited out (waitOutOutage), not retried at once.
+  return kind === 'transient' && UNAVAILABLE_ERROR.test(String(error && error.message)) ? 'outage' : kind;
+};
 
 /** The judgment record in `file`, or null when there is none or it cannot be read as JSON. */
 function readJudgment(file) {
@@ -1074,8 +1083,60 @@ function recordFailedJudgment(ctx, job, error, state, refusals) {
     log(`  ${job.label}: failed (${error.kind}), stays pending: ${reason}`);
   }
   // Counted after the record is stored, so the systemic stop that this may throw loses no paid judgment.
-  // A permanent failure or a provider block neither counts nor resets the streak.
-  if (error.kind === 'transient') ctx.breaker.recordFailure(reason);
+  // A permanent failure or a provider block neither counts nor resets the streak. Each seat has its own streak.
+  if (error.kind === 'transient') breakerFor(ctx, job.seat).recordFailure(reason);
+}
+
+/** The seat's own breaker (4 failed judgments in a row stop that seat, not the job). */
+function breakerFor(ctx, seat) {
+  if (!ctx.breakers.has(seat)) ctx.breakers.set(seat, createBreaker({ after: JUDGE_SYSTEMIC_AFTER, redact: ctx.runRedactor }));
+  return ctx.breakers.get(seat);
+}
+
+/**
+ * Stops one seat: its judgments not yet started are not tried (listed in summary.not_tried), the other seats go
+ * on, and the job ends with a systemic stop that names the seat once every other call is done.
+ */
+function stopSeat(ctx, seat, message) {
+  if (!ctx.stoppedSeats.has(seat)) {
+    ctx.stoppedSeats.set(seat, message);
+    ctx.log(`  seat ${seat} stopped: ${message}`);
+  }
+}
+
+/**
+ * Waits out a provider outage for one judgment (D-444's schedule, bench/judge/outage.js): the other judgments of the
+ * seat wait behind it, it is asked again in a new call after 2, 5 and 10 min, and after the last wait the seat stops.
+ * Returns the outcome of an ask that scored, or throws the CallError of an ask that failed otherwise.
+ * @param {object} ctx the run context; ctx.retry.sleep replaces the wait in tests.
+ * @param {object} job the judgment.
+ * @param {object} state { attempts, refusalsNow, usd, last } of this judgment.
+ * @param {object} options withRetry options for each new ask.
+ * @param {CallError} first the outage error of the first ask.
+ */
+async function waitOutOutage(ctx, job, state, options, first) {
+  const sleep = ctx.retry.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const since = new Date(ctx.now()).toISOString().slice(11, 16);
+  let release;
+  ctx.outageGates.set(job.seat, new Promise((resolve) => { release = resolve; }));
+  let last = first;
+  try {
+    for (const [n, ms] of OUTAGE_BACKOFF_MS.entries()) {
+      ctx.log(`  ${job.seat} unavailable: waiting ${ms / 60000} min before asking ${job.label} again (try ${n + 1} of ${OUTAGE_BACKOFF_MS.length})`);
+      await sleep(ms);
+      try {
+        return await withRetry(() => judgeTry(ctx, job, state), options);
+      } catch (error) {
+        if (!(error instanceof CallError) || error.kind !== 'outage') throw error;
+        last = error;
+      }
+    }
+    stopSeat(ctx, job.seat, `unavailable after waits of 2, 5 and 10 min (since ${since} UTC): ${oneLine(ctx.runRedactor(last.message, { maxChars: REASON_CHARS }))}`);
+    throw last;
+  } finally {
+    ctx.outageGates.delete(job.seat);
+    release();
+  }
 }
 
 /**
@@ -1088,7 +1149,6 @@ function recordFailedJudgment(ctx, job, error, state, refusals) {
  */
 function recordValidJudgment(ctx, job, outcome, state, refusals) {
   const { now, log } = ctx;
-  ctx.breaker.recordSuccess();
   const record = validRecord(job, {
     scored: outcome.scored,
     result: outcome.result,
@@ -1113,26 +1173,45 @@ function recordValidJudgment(ctx, job, outcome, state, refusals) {
  * @param {object} job the pending judgment.
  */
 async function judgeOne(ctx, job) {
-  const prior = priorRefusals(job);
-  const state = { attempts: 0, refusalsNow: 0, usd: 0, last: null };
-  let outcome;
-  try {
-    outcome = await withRetry(() => judgeTry(ctx, job, state), {
-      attempts: JUDGE_ATTEMPTS,
-      // A block counts across launches. A launch confirms a block once (retry.js), and never tries more blocks
-      // than the judgment has left.
-      maxRefusals: Math.max(1, Math.min(RETRY_MAX_REFUSALS, MAX_REFUSALS - prior)),
-      // The breaker is not passed to withRetry: it counts a failure only after the failed record is stored,
-      // so the stop that follows loses no paid judgment.
-      classify: classifyTry,
-      redact: ctx.runRedactor,
-      ...ctx.retry,
-    });
-  } catch (error) {
-    if (!(error instanceof CallError) || error.fatal) throw error;
-    recordFailedJudgment(ctx, job, error, state, prior + state.refusalsNow);
+  // A judgment of a seat in an outage waits for the judgment that is waiting it out; a stopped seat asks no more.
+  while (ctx.outageGates.has(job.seat)) await ctx.outageGates.get(job.seat);
+  if (ctx.stoppedSeats.has(job.seat)) {
+    ctx.summary.not_tried.push(job.label);
     return;
   }
+  const prior = priorRefusals(job);
+  const state = { attempts: 0, refusalsNow: 0, usd: 0, last: null };
+  const options = {
+    attempts: JUDGE_ATTEMPTS,
+    // A block counts across launches. A launch confirms a block once (retry.js), and never tries more blocks
+    // than the judgment has left.
+    maxRefusals: Math.max(1, Math.min(RETRY_MAX_REFUSALS, MAX_REFUSALS - prior)),
+    // The breaker is not passed to withRetry: it counts a failure only after the failed record is stored,
+    // so the stop that follows loses no paid judgment.
+    classify: classifyTry,
+    redact: ctx.runRedactor,
+    ...ctx.retry,
+  };
+  let outcome;
+  try {
+    try {
+      outcome = await withRetry(() => judgeTry(ctx, job, state), options);
+    } catch (error) {
+      if (!(error instanceof CallError) || error.kind !== 'outage') throw error;
+      outcome = await waitOutOutage(ctx, job, state, options, error);
+    }
+  } catch (error) {
+    if (!(error instanceof CallError) || error.fatal) throw error;
+    try {
+      recordFailedJudgment(ctx, job, error, state, prior + state.refusalsNow);
+    } catch (stop) {
+      // The seat's breaker tripped: that seat stops, every other seat finishes (stopSeat).
+      if (!(stop instanceof SystemicFailureError)) throw stop;
+      stopSeat(ctx, job.seat, stop.message);
+    }
+    return;
+  }
+  breakerFor(ctx, job.seat).recordSuccess();
   recordValidJudgment(ctx, job, outcome, state, prior + state.refusalsNow);
 }
 
@@ -1197,6 +1276,7 @@ function newJudgingSummary(scale) {
     other_arm_unusable: 0,
     projected_usd: 0,
     results: { judged: [], ineligible: [], failed: [], refused: [] },
+    not_tried: [],
     cut_off: 0,
     blocked: [],
     remaining: 0,
@@ -1373,7 +1453,8 @@ async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion
   );
   ctx.ledger = tracker.ledger;
   // Shared by every seat: 4 judgments in a row that fail every try stop the job, whichever seats they are on.
-  ctx.breaker = createBreaker({ after: JUDGE_SYSTEMIC_AFTER, redact: ctx.runRedactor });
+  // One breaker per seat (breakerFor), so a failing seat stops alone and the others finish.
+  ctx.breakers = new Map();
   return tracker.estimated;
 }
 
@@ -1486,7 +1567,7 @@ async function runJudging({
   if (!pending.length) return finish();
 
   // The run context every judgment shares; `usd` is what the calls booked so far.
-  const ctx = { usd: 0, credits: 0, config, scale, summary, judgeCall, kiroCaller, layout, callOptions, now, retry, log };
+  const ctx = { usd: 0, credits: 0, config, scale, summary, judgeCall, kiroCaller, layout, callOptions, now, retry, log, stoppedSeats: new Map(), outageGates: new Map() };
   try {
     const spentSoFar = runUsdSoFar(layout);
     if (spentSoFar + summary.projected_usd > config.max_usd) {
@@ -1498,6 +1579,12 @@ async function runJudging({
     }
     estimatedCalls = await openJudgingRun(ctx, { layout, config, getCredentials, readVersion });
     await judgePending(ctx, pending);
+    // A stopped seat ends the job once every other seat is done: one systemic stop that names each seat and what
+    // it left (summary.not_tried), so a rerun asks only those.
+    if (ctx.stoppedSeats.size) {
+      const left = summary.not_tried.length ? `; ${summary.not_tried.length} judgment(s) not tried: ${summary.not_tried.slice(0, 10).join(', ')}${summary.not_tried.length > 10 ? ', ...' : ''}` : '';
+      summary.stop = { kind: 'systemic', message: redact([...ctx.stoppedSeats].map(([seat, why]) => `seat ${seat}: ${why}`).join(' | ') + left, { maxChars: STOP_MESSAGE_CHARS * 4 }) };
+    }
   } catch (error) {
     const stop = stopFor(error);
     if (!stop) throw error;
@@ -1518,6 +1605,7 @@ module.exports = {
   JUDGE_ATTEMPTS,
   MAX_REFUSALS,
   JUDGE_SYSTEMIC_AFTER,
+  OUTAGE_BACKOFF_MS,
   FAILED_MARK,
   RUNNABLE_STATUSES,
   readJudgment,

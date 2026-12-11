@@ -2329,6 +2329,58 @@ test('4 judgments in a row that fail every try stop the job (systemic); nothing 
     assert.equal(summary.remaining, 30);
   }));
 
+// ---- a provider outage (row 54, 12-11: Ergo 'temporarily unavailable'), waited out per seat like D-444 ------------
+const UNAVAILABLE = "kiro-cli exit 1, status null: an error in the response stream: The model you've selected is temporarily unavailable.";
+const oneAtATime = () => helpers.exampleConfig({ judge_concurrency: 1, judge_concurrency_by_seat: { xai: 1 } });
+
+test('an outage error is not retried at once: the judgment waits 2 min and is asked again in a new call, then scores', () =>
+  withRepo(async ({ layout, run }) => {
+    const target = labelOf(TASKS[0], 'openai');
+    const pauses = [];
+    let tries = 0;
+    const stub = stubJudge(async (args) =>
+      args.label === target && ++tries === 1 ? failedResult(UNAVAILABLE) : okResult(labelsReply(args.prompt)),
+    );
+    const summary = await run(stub, { config: oneAtATime(), retry: { sleep: async (ms) => { pauses.push(ms); }, baseMs: 5 } });
+    assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
+    assert.equal(stub.calls.filter((call) => call.label === target).length, 2);
+    assert.deepEqual(pauses, [judgeJob.OUTAGE_BACKOFF_MS[0]]);
+    assert.deepEqual(judgeJob.OUTAGE_BACKOFF_MS, [120000, 300000, 600000]);
+    assert.equal(judgmentOf(layout, 'items', TASKS[0], 'openai').status, 'valid');
+  }));
+
+test('an outage that outlasts 2, 5 and 10 min stops that seat only: every other seat finishes, then the job exits with a list', () =>
+  withRepo(async ({ run }) => {
+    const pauses = [];
+    const stub = stubJudge(async (args) =>
+      args.label.includes(':xai:') ? failedResult(UNAVAILABLE) : okResult(labelsReply(args.prompt)),
+    );
+    const summary = await run(stub, { config: oneAtATime(), retry: { sleep: async (ms) => { pauses.push(ms); }, baseMs: 5 } });
+    assert.equal(summary.status, 'stopped');
+    assert.equal(summary.stop.kind, 'systemic');
+    assert.match(summary.stop.message, /^seat xai: unavailable after waits of 2, 5 and 10 min/);
+    assert.match(summary.stop.message, /9 judgment\(s\) not tried: /);
+    assert.equal(stub.calls.filter((call) => call.label.includes(':xai:')).length, 4, 'the first call and one call after each wait');
+    assert.deepEqual(pauses, judgeJob.OUTAGE_BACKOFF_MS);
+    assert.equal(summary.results.judged.length, 20, 'anthropic and openai judged every answer');
+    assert.equal(summary.results.failed.length, 1);
+    assert.equal(summary.not_tried.length, 9);
+  }));
+
+test('4 failures in a row on one seat stop that seat only; the other seats finish before the job stops', () =>
+  withRepo(async ({ run }) => {
+    const stub = stubJudge(async (args) =>
+      args.label.includes(':xai:') ? failedResult('exit 7: boom') : okResult(labelsReply(args.prompt)),
+    );
+    const summary = await run(stub, { config: oneAtATime() });
+    assert.equal(summary.status, 'stopped');
+    assert.equal(summary.stop.kind, 'systemic');
+    assert.match(summary.stop.message, /^seat xai: ABORT-SYSTEMIC: 4 calls in a row failed every try/);
+    assert.equal(summary.results.judged.length, 20);
+    assert.equal(summary.results.failed.length, 4);
+    assert.equal(summary.not_tried.length, 6);
+  }));
+
 test('the job passes a redactor with the exported values to the ledger, the retry helper and the breaker, so a bare value is removed from a label and from the stop message', () =>
   withRepo(async ({ layout, run }) => {
     const bare = FRESH.secretAccessKey;

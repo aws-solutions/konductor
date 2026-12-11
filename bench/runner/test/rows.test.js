@@ -191,6 +191,18 @@ test('a row with a lock file is running while the lock is held, whatever the com
   assert.equal(free.get('48').state, 'ready');
 });
 
+test('rows that share one script and start with {each} are told apart by checkout and run id: a live job of one is not the others (12-11: 54, 55a, 55)', () => {
+  const s = setUp([]);
+  const each = (id, checkout, run) => row(id, { checkout, script: 'scripts/bench/job.js', args: ['{each}', '--root', '{CO}'], each: [['pairs', '--run', run], ['judge', '--run', run]] });
+  const rows = [each('54', 'r54-bench', 'main-r1'), each('55a', 'r55-bench', 'k-pilot-main'), each('55', 'r55-bench', 'k-main-r1')];
+  const job = (checkout, run) => ({ pid: 77, cmd: ['node', path.join(s.ws, 'worktrees', checkout, 'scripts/bench/job.js'), 'pairs', '--run', run, '--root', path.join(s.ws, 'worktrees', checkout)] });
+  const view = (procs) => Object.fromEntries([...rowStates(rows, { ws: s.ws, procs })].map(([id, v]) => [id, v.state]));
+  assert.deepEqual(view([job('r54-bench', 'main-r1')]), { 54: 'running', '55a': 'ready', 55: 'ready' });
+  assert.deepEqual(view([job('r55-bench', 'k-main-r1')]), { 54: 'ready', '55a': 'ready', 55: 'running' });
+  assert.deepEqual(view([job('other', 'main-r1')]), { 54: 'ready', '55a': 'ready', 55: 'ready' }, 'job.js of another checkout is no row here');
+  assert.deepEqual(view([]), { 54: 'ready', '55a': 'ready', 55: 'ready' });
+});
+
 test('a record with a pid is running only while that pid still has the recorded start time (a reused pid is not the row)', () => {
   const s = setUp([]);
   writeRecord(s.ws, 'a', { pid: 99, pidStart: '1000' });

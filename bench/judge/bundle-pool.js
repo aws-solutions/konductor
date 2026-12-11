@@ -43,8 +43,7 @@ const MIN_SAMPLE = 20;
 const MAX_FAIL_SHARE = 0.05;
 // A provider outage is waited out, not counted against the judge: the bundle is asked again after 2, 5 and 10 min (a named, bounded wait),
 // and a 4th failure ends the pass with 'STOP: <judge> unavailable since HH:MM' (about 20 min). A bad or empty reply is never waited for.
-const OUTAGE_BACKOFF_MS = [2, 5, 10].map((m) => m * 60000);
-const SERVICE_ERROR = /temporarily unavailable|service unavailable|throttl|too many requests|rate limit|overloaded|internal server error|\b(?:HTTP|status|code)\s*5\d\d\b/i;
+const { OUTAGE_BACKOFF_MS, SERVICE_ERROR } = require('./outage.js');
 const BUDGET_ERROR = /budget reached|\bcap\b/i;
 
 /**

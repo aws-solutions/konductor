@@ -8,7 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readJsonOrNull, readTextOrNull } = require('../util.js');
-const { expand } = require('./registry.js');
+const { checkoutDir, expand } = require('./registry.js');
 
 const stateDir = (ws) => path.join(ws, 'reports', 'rows');
 
@@ -63,9 +63,22 @@ function matcher(row) {
   return [path.basename(row.script || ''), ...(first ? [first] : [])];
 }
 
+/**
+ * True when `proc` is one of the jobs of a row that runs one script per `each` entry (rows 54, 55a, 55 all run
+ * scripts/bench/job.js): its command line has the script of the row's checkout and the `--run` id of one entry, so a
+ * job of another row or another checkout is not taken for this one.
+ */
+function isEachJob(row, proc, ws) {
+  const script = path.join(checkoutDir(row, ws), row.script);
+  const runs = new Set(row.each.filter((entry) => entry.includes('--run')).map((entry) => entry[entry.indexOf('--run') + 1]));
+  const at = proc.cmd.indexOf('--run');
+  return proc.cmd.includes(script) && at >= 0 && runs.has(proc.cmd[at + 1]);
+}
+
 /** The first process that matches the row: every word of its matcher is in the process's command line. */
-function runningProc(row, procs) {
+function runningProc(row, procs, ws) {
   if (!row.script) return null;
+  if (row.each && !row.running && ws) return procs.find((p) => isEachJob(row, p, ws)) || null;
   const words = matcher(row);
   return procs.find((p) => words.every((w) => p.cmd.some((c) => c.includes(w)))) || null;
 }
@@ -73,7 +86,7 @@ function runningProc(row, procs) {
 /** The pid that runs the row now, or null: its lock file when the row names one, else a process with its script in the command line. */
 function runningPid(row, ctx) {
   if (row.running && row.running.lock) return (ctx.lockHolder || lockHolder)(expand(row.running.lock, row, ctx.ws));
-  const proc = runningProc(row, ctx.procs);
+  const proc = runningProc(row, ctx.procs, ctx.ws);
   return proc ? proc.pid : null;
 }
 
