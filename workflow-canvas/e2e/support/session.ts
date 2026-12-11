@@ -61,6 +61,18 @@ export function sharedSession(): SessionReply {
 }
 
 /**
+ * The shared session with those operations added to its `capabilities`, for
+ * an operation the page calls that this copy of the contract does not have
+ * yet. The page reads it only from a session that lists it.
+ */
+export function sessionWith(operations: readonly string[]): SessionReply {
+  return {
+    ...sharedSession(),
+    capabilities: [...CONTRACT_OPERATIONS, ...operations],
+  };
+}
+
+/**
  * The shared session with those operations taken out of its `capabilities`,
  * so a test sees the page as it is against a server that does not serve them.
  * It reads the same whichever server the run is against.

@@ -169,6 +169,7 @@ reference.
 - The canvas intent card opens its outcome for editing, and renaming a stage moves the `{stage.output}` references to it.
 - A freshly opened canvas page asks how to start: Blank (name only), Copy from Library, Start from Library, or keep the opened recipe.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
+- The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 
 ### Changed
 
@@ -190,6 +191,7 @@ reference.
 - The workflow canvas stops following a run whose events stay quiet once the run itself says it has ended, so a run whose events log the server cannot complete no longer looks like it never ends.
 - The workflow canvas times each stage from the `at` of its events, so a stage that started before the page joined, or one of a past run opened from Runs, shows its own time, and the checks list says Deferred means a check has not passed.
 - The workflow canvas Runs list shows each run's goal, and how long it took and its harness when the server lists them.
+- The workflow canvas Stop run button asks the server to stop the run when its session lists `stopRun`.
 - The workflow canvas keeps the Run panel and the checks list inside a narrow window, and scrolls the Run panel when the window is short.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index

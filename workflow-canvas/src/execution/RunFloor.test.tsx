@@ -544,7 +544,7 @@ describe('RunFloor drawing a run it is not the file of', () => {
 
     const note = screen.getByTestId('run-file-note').textContent ?? '';
     expect(note).toContain('the recipe as it is saved now');
-    expect(note).toContain('The API does not keep the file a run used');
+    expect(note).toContain('The page could not get the file this run used');
   });
 
   it('names the stage the run reported that the file no longer has', () => {

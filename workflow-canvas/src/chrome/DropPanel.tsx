@@ -44,6 +44,7 @@ export function DropPanel({
   variant,
   testId,
   panelTestId,
+  focusRequest = 0,
   children,
 }: {
   /** The words on the button that opens the panel. */
@@ -55,6 +56,8 @@ export function DropPanel({
   variant?: ButtonProps['variant'];
   testId: string;
   panelTestId: string;
+  /** A changed non-zero value takes the keyboard to the button. */
+  focusRequest?: number;
   /** What the panel holds. It is mounted only while the panel is open. */
   children: ReactNode;
 }) {
@@ -87,6 +90,9 @@ export function DropPanel({
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, [open]);
+  useEffect(() => {
+    if (focusRequest) trigger.current?.focus();
+  }, [focusRequest]);
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
