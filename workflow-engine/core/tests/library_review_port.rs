@@ -539,9 +539,11 @@ fn ingest_needs_diff_input_or_pr_url_and_fetches_with_read_only_gh() {
         "diff_input wins when both are given",
     );
 
-    // The fetch uses only read-only commands, and a failed fetch writes nothing so the run halts.
+    // The fetch checks the URL first and uses only read-only commands, and a failed fetch writes nothing so the run
+    // halts.
     for command in [
-        "`gh auth status`",
+        "with nothing before or after it. If it is not, run no command",
+        "`gh auth status --hostname <host>`",
         "`gh pr view <pr_url> --json url,headRefOid,baseRefName,headRepository`",
         "`gh pr diff <pr_url> > {ingest.diff}`",
         "Run no other `gh` command: no review, comment, checkout or merge.",

@@ -121,7 +121,11 @@ stages:
       When diff_input is given, it is the change and pr_url is context only. It is diff output, file paths, a
       revision range, or raw diff content. Write \`No pull request diff: the change was given in diff_input.\` to
       {ingest.diff}.
-      When only pr_url is given, fetch the change from it once. Run \`gh auth status\`, then
+      When only pr_url is given, first check that it is exactly \`https://<host>/<owner>/<repo>/pull/<number>\`,
+      with nothing before or after it. If it is not, run no command and end with
+      \`Only GitHub pull request URLs can be fetched. Give diff_input for <url>.\`
+      Otherwise fetch the change from it once, with the URL in single quotes in every command. Run
+      \`gh auth status --hostname <host>\`, then
       \`gh pr view <pr_url> --json url,headRefOid,baseRefName,headRepository\`, then
       \`gh pr diff <pr_url> > {ingest.diff}\`. Run no other \`gh\` command: no review, comment, checkout or merge. If
       a command fails, delete {ingest.diff} if it was left behind, write no file, and end with the line for the
@@ -134,9 +138,9 @@ stages:
       Read the change without changing a file, running a build or running a test. Leave binary files, lock files,
       build artifacts and \`.js.map\` files out of what you report. Stop and say so if what is left is empty.
       Write the changed files, their count and the lines changed to {ingest.changes}, and for a fetched pull
-      request its head commit and its repository. Every stage that judges the change resolves it for itself, so
-      this is the shape of the change for them to work from, never a copy of the change for them to review instead
-      of it.
+      request the head commit \`gh pr view\` reported and its repository. Every stage that judges the change
+      resolves it for itself, so this is the shape of the change for them to work from, never a copy of the change
+      for them to review instead of it.
       Then gather the context a reviewer needs: the issues and design documents the change or its commit message
       links, at most three of each, and the patterns the changed files already use, such as error mapping,
       transaction helpers, validation middleware and pagination utilities. When pr_url is given, read that pull

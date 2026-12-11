@@ -23,7 +23,7 @@ Structure: one coordinator (the orchestrator running this SOP), three parallel `
 - You MUST have `diff_input` or `pr_url`. If neither is provided, ask for one before proceeding
 - You MUST NOT ask for `output_file`. Use the default and proceed
 - If `diff_input` is file paths, You MUST verify the files exist before proceeding
-- If only `pr_url` is provided, the Step 0 context spawn MUST fetch the diff with read-only `gh` commands (`gh auth status`, `gh pr view`, `gh pr diff`) and MUST NOT run any `gh` command that writes (review, comment, checkout, merge). If the fetch fails, it MUST report why and ask for `diff_input`
+- If only `pr_url` is provided, the Step 0 context spawn MUST first check that it is a pull request URL (`https://<host>/<owner>/<repo>/pull/<number>`), then fetch the diff with read-only `gh` commands (`gh auth status --hostname <host>`, `gh pr view`, `gh pr diff`) and MUST NOT run any `gh` command that writes (review, comment, checkout, merge). If the fetch fails, it MUST report why and ask for `diff_input`
 - If `pr_url` is provided, You MUST pass it to the Step 0 context spawn, which reads the pull request's own description for linked issues/docs
 
 ## Roles

@@ -113,6 +113,16 @@ describe('the shipped review workflow', () => {
     ]);
   });
 
+  it('fetches only a pull request URL, with read-only gh', () => {
+    const ingest = checked.view?.stages.find(
+      (stage) => stage.name === 'ingest',
+    )?.prompt;
+    expect(ingest).toContain(
+      'with nothing before or after it. If it is not, run no command',
+    );
+    expect(ingest).toContain('`gh auth status --hostname <host>`');
+  });
+
   it('passes the findings between stages through declared outputs', () => {
     const byName = new Map(
       (checked.view?.stages ?? []).map((stage) => [stage.name, stage]),
