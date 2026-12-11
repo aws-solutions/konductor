@@ -124,7 +124,9 @@ function requireOneOf(description, value, allowed) {
  * is the run whose `without` arm (answers, raw logs, judgments) and checklists this run reads and writes, so two runs
  * that differ only in the skill text share one control and one checklist per task, and the control is not paid twice.
  */
-function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = root, onlyTasks = null, sharedRunId = null } = {}) {
+function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = root, onlyTasks = null, sharedRunId = null, reportLabel = null } = {}) {
+  // A labelled reading (config report_label, row 54e) writes report-<label>.json and .md beside the plain report.
+  const reportStem = reportLabel === null ? 'report' : `report-${requireSafeSegment('report label', reportLabel)}`;
   const benchDir = path.join(root, 'bench');
   const baselinesDir = path.join(benchDir, 'baselines');
   const outDir = path.join(benchDir, 'out');
@@ -171,8 +173,8 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = r
     outDir,
     ledgerFile: path.join(outDir, 'ledger.jsonl'),
     runDir,
-    reportJson: path.join(runDir, 'report.json'),
-    reportMd: path.join(runDir, 'report.md'),
+    reportJson: path.join(runDir, `${reportStem}.json`),
+    reportMd: path.join(runDir, `${reportStem}.md`),
     /** The private job folder: the logs and pid files of the jobs started for this run (job-dir.js). */
     jobsDir: path.join(runDir, 'jobs'),
 

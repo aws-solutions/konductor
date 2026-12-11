@@ -340,6 +340,21 @@
       ]
     },
     {
+      "id": "54e", "title": "row 54 with Ergo: Amazon Ergo judges the same row-54 answers as an added seat (reading A); the calibrated reading is luna, Ergo and grok (report-calibrated.md), DeepSeek stays a weak extra in report.md; nothing else is asked again", "checkout": "r54-bench", "script": "scripts/bench/job.js", "args": ["{each}","--root","{CO}"], "planArgs": ["{each}","--root","{CO}","--dry-run"], "caps": [{"via":"fixed","value":1350,"unit":"credits"}], "approved": "owner 12-11 (option C, through mate: 'when Ergo is back, Ergo judges the same answers'), inside row 54's 1,350-credit cap", "needs": ["54"], "needsFile": [{"path":"{WS}/reports/ergo-up.txt","why":"Ergo answered a probe call; write the probe time and reply here"}], "note": "Ergo 348 calls at kiro-judge.js MEASURED_JUDGE_CREDITS: expected 560, p90 898, worst 1,204 credits (row 54a measured 0.81 a call: about 282). The row-54 credit ledger holds 334.84 already, so the worst case does not fit the 1,350 cap; the job stops at the cap.",
+      "each": [
+        ["judge","--scale","outcome","--skills","task-decomposition,sprint-planning,frontend-development,e2e-test-strategy","--run","main-r1","--config","worktrees/r54-bench/bench/ops/row54e/config-main.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition","--run","fix-td-r1","--config","worktrees/r54-bench/bench/ops/row54e/config-fix-td-r1.json"],
+        ["judge","--scale","outcome","--skills","sprint-planning","--run","fix-sp-r1","--config","worktrees/r54-bench/bench/ops/row54e/config-fix-sp-r1.json"],
+        ["judge","--scale","outcome","--skills","frontend-development","--run","fix-fe-r1","--config","worktrees/r54-bench/bench/ops/row54e/config-fix-fe-r1.json"],
+        ["judge","--scale","outcome","--skills","e2e-test-strategy","--run","fix-e2e-r1","--config","worktrees/r54-bench/bench/ops/row54e/config-fix-e2e-r1.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition,sprint-planning,frontend-development,e2e-test-strategy","--run","main-r2","--config","worktrees/r54-bench/bench/ops/row54e/config-main.json"],
+        ["judge","--scale","outcome","--skills","task-decomposition","--run","fix-td-r2","--config","worktrees/r54-bench/bench/ops/row54e/config-fix-td-r2.json"],
+        ["judge","--scale","outcome","--skills","sprint-planning","--run","fix-sp-r2","--config","worktrees/r54-bench/bench/ops/row54e/config-fix-sp-r2.json"],
+        ["judge","--scale","outcome","--skills","frontend-development","--run","fix-fe-r2","--config","worktrees/r54-bench/bench/ops/row54e/config-fix-fe-r2.json"],
+        ["judge","--scale","outcome","--skills","e2e-test-strategy","--run","fix-e2e-r2","--config","worktrees/r54-bench/bench/ops/row54e/config-fix-e2e-r2.json"]
+      ]
+    },
+    {
       "id": "55a", "title": "Kiro check B pilot (row 55, first): Kiro CLI (pinned kiro-cli 3.7.0, claude-sonnet-5.5, one turn, no tools) on 2 task-decomposition tasks, old text then fixed text sharing one without arm; reading A by luna, Ergo, grok-4.7; inside the row-55 caps", "checkout": "r55-bench", "script": "scripts/bench/job.js", "args": ["{each}","--root","{CO}"], "planArgs": ["{each}","--root","{CO}","--dry-run"], "caps": [{"via":"fixed","value":1450,"unit":"credits"},{"via":"fixed","value":40,"unit":"USD"}], "approved": "owner 12-11 about 03:20 UTC: 'Add Kiro check B after row 54, cap 1,450'", "needs": ["54"], "note": "owner 12-11: as row 54, judges luna, DeepSeek V3.2 and grok on OpenCode (Ergo off), concurrency luna 1, deepseek 1, grok 2.",
       "each": [
         ["pairs","--skills","task-decomposition","--run","k-pilot-main","--config","worktrees/r55-bench/bench/ops/row55/config-pilot-main.json"],

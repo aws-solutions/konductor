@@ -65,6 +65,7 @@ test('the example holds the expected default settings', () => {
     only_tasks: null,
     shared_control_run: null,
     subject_backend: 'claude',
+    report_label: null,
     subject_bin: null,
     subject_bin_sha256: null,
   });
@@ -110,6 +111,7 @@ const listSettings = (object, parentPath = '') =>
     if (name === 'shared_control_run') return [[name, 'other-run']];
     // subject_backend kiro needs kiro_cap_credits with it (row55-kiro-subject.test.js sets the pair).
     if (name === 'subject_backend') return [];
+    if (name === 'report_label') return [[name, 'other-reading']];
     if (name === 'subject_bin' || name === 'subject_bin_sha256') return [];
     if (!isMap(value))
       return [

@@ -46,6 +46,7 @@ const { RUNNABLE_STATUSES, planJudging } = require('./judge-job');
 const { labelSkill } = require('./labels');
 const { readLedger } = require('./ledger');
 const { buildPlan } = require('./plan');
+const { panelOf } = require('./judge-panel');
 const { JsonFileError } = require('./read-file');
 const {
   CONVENTION_CONTROL,
@@ -428,6 +429,8 @@ function collectReport({
     spend,
     warnings: [...new Set(warnings)],
   });
+  // Which judges read this run and whether each passed calibration (judge-panel.js); report.md names them at the top.
+  report.panel = panelOf(config);
   return {
     report,
     markdown: renderReportMarkdown(report),

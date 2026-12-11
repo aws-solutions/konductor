@@ -55,7 +55,7 @@ const SUBJECT_BACKENDS = Object.freeze(['claude', 'kiro']);
  * Top-level settings a file may leave out, with the value it then has. Only settings added after a committed run's
  * settings files were frozen go here (subject_backend, row 55: the row-54 files stay byte-identical and still load).
  */
-const DEFAULTED = Object.freeze({ subject_backend: 'claude' });
+const DEFAULTED = Object.freeze({ subject_backend: 'claude', report_label: null });
 // The output limit of a judge call, in tokens: opencode.js writes it into the model entry and prices the reservation
 // with it. Below 256 a reply cannot hold a verdict; 128000 is the largest output limit a pinned model has.
 const MIN_OUTPUT_TOKENS = 256;
@@ -300,6 +300,9 @@ function validateRerunSettings(config, errors) {
     errors.push('kiro_cap_credits: must be null or a number above 0');
   else if (kiroSeats && cap === null)
     errors.push('kiro_cap_credits: a kiro judge seat needs a credit cap above 0');
+  // report_label (row 54e): a second reading of the same run writes report-<label>.* beside report.*.
+  if (config.report_label !== null && (typeof config.report_label !== 'string' || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(config.report_label)))
+    errors.push('report_label: must be null or a name of lowercase letters, digits and "-"');
   // subject_backend (row 55): kiro runs the subject on the pinned kiro-cli, in credits under the same cap.
   if (!SUBJECT_BACKENDS.includes(config.subject_backend))
     errors.push(`subject_backend: must be "claude" or "kiro", got ${JSON.stringify(config.subject_backend)}`);

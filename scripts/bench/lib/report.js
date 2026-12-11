@@ -32,6 +32,7 @@ const {
   VERDICT_RULES_DATE,
 } = require('./labels');
 const { ARMS } = require('./layout');
+const { panelLines } = require('./judge-panel');
 const { redact } = require('./redact');
 const {
   CONTROLS_LINE,
@@ -461,6 +462,8 @@ function headLines(report) {
     '',
     `Run \`${oneLine(report.run_id)}\`. Generated ${report.generated_at}. Label rules dated ${report.label_rules_date}; control pass rules dated ${report.pass_rules_date}.`,
     '',
+    // The judges of this reading and their calibration (judge-panel.js), set by run-report.js.
+    ...(report.panel ? panelLines(report.panel) : []),
   ];
   if (report.provider === 'stub')
     lines.push(

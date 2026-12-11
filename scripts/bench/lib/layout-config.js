@@ -17,13 +17,15 @@ const { assertPinned } = require('../../../bench/cap/creditledger');
  * @param {object} config the loaded settings (skills_root, only_tasks)
  */
 function applyConfigToLayout(layout, config) {
-  if (config.skills_root === null && config.only_tasks === null && config.shared_control_run === null) return layout;
+  const reportLabel = config.report_label ?? null;
+  if (config.skills_root === null && config.only_tasks === null && config.shared_control_run === null && reportLabel === null) return layout;
   return createLayout({
     root: layout.root,
     runId: layout.runId,
     skillsRoot: config.skills_root === null ? layout.root : path.resolve(layout.root, config.skills_root),
     onlyTasks: config.only_tasks,
     sharedRunId: config.shared_control_run,
+    reportLabel,
   });
 }
 

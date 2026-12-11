@@ -2,6 +2,10 @@
 
 Run `stub-e2e`. Generated 2026-11-12T12:00:00.000Z. Label rules dated 2026-11-10; control pass rules dated 2026-11-18.
 
+Judge panel: anthropic us.anthropic.claude-opus-5-5 (claude, uncalibrated, kappa not tested), openai us.openai.gpt-6.1-terra (gpt, uncalibrated, kappa not tested), xai us.xai.grok-4.7 (grok, calibrated, kappa 0.63). Calibration bar 0.4.
+
+**2 seats uncalibrated (claude not tested, GPT not tested).** Read the labels below as provisional until a reading with calibrated seats only.
+
 **STUB DATA: not a measurement.** This run used the stub provider, which makes up its answers, judgments and costs. Nothing below says anything about a skill.
 
 Controls: **NONE** (no control was read in this report, so the readings are not trusted).
