@@ -252,7 +252,8 @@ test('a broken committed profile stops plan with exit 64 and names the file', ()
     for (const part of [path.join('scripts', 'bench'), 'bench'])
       fs.cpSync(path.join(repoRoot, part), path.join(dir, part), {
         recursive: true,
-        filter: (source) => !source.includes(`${path.sep}out`),
+        // Leave out run output folders (`out`), not every path that starts with those letters (bench/judge/outage.js).
+        filter: (source) => !source.split(path.sep).includes('out'),
       });
     const brokenFile = path.join(
       dir,

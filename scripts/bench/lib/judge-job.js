@@ -57,6 +57,8 @@
  *     whatever words the judge used in it.
  *   - a provider outage ("temporarily unavailable", "overloaded") is not retried at once: the seat waits 2, 5 and 10
  *     min (bench/judge/outage.js, as D-444) and asks again in a new call each time; after the last wait the seat stops.
+ *   - a kiro seat whose last 3 calls in the credit ledger all failed unavailable within 30 min (kiro-judge.js
+ *     recentOutage) is asked once, alone, before its pool; still down, the seat stops at once (no wait, no retry).
  *   - 4 judgments in a row of one seat that fail every try (blocks and permanent errors excluded) stop that seat
  *     (systemic): that points at a credential or provider problem, not bad luck. A stopped seat starts no new call;
  *     every other seat finishes, then the job ends `stopped` (systemic), naming each stopped seat and the judgments
@@ -1179,6 +1181,25 @@ async function judgeOne(ctx, job) {
     ctx.summary.not_tried.push(job.label);
     return;
   }
+  // The kiro pre-check (runJudging): this seat's model was down at its last calls, so this judgment asks once, alone,
+  // and the seat's other judgments wait for its answer.
+  const probe = ctx.precheck.delete(job.seat);
+  if (!probe) return judgeAsked(ctx, job, false);
+  let release;
+  ctx.outageGates.set(job.seat, new Promise((resolve) => { release = resolve; }));
+  try {
+    return await judgeAsked(ctx, job, true);
+  } finally {
+    ctx.outageGates.delete(job.seat);
+    release();
+  }
+}
+
+/**
+ * Asks for one judgment with retries (one try only for the pre-check `probe`), waits out an outage, then stores the
+ * valid, refused or failed record. A probe that meets an outage stops its seat instead of waiting.
+ */
+async function judgeAsked(ctx, job, probe) {
   const prior = priorRefusals(job);
   const state = { attempts: 0, refusalsNow: 0, usd: 0, last: null };
   const options = {
@@ -1195,9 +1216,13 @@ async function judgeOne(ctx, job) {
   let outcome;
   try {
     try {
-      outcome = await withRetry(() => judgeTry(ctx, job, state), options);
+      outcome = await withRetry(() => judgeTry(ctx, job, state), probe ? { ...options, attempts: 1 } : options);
     } catch (error) {
       if (!(error instanceof CallError) || error.kind !== 'outage') throw error;
+      if (probe) {
+        stopSeat(ctx, job.seat, `still unavailable at the pre-check (its last ${kiroJudge.OUTAGE_CALLS} calls failed unavailable within ${kiroJudge.OUTAGE_WINDOW_MS / 60000} min; asked once): ${oneLine(ctx.runRedactor(error.message, { maxChars: REASON_CHARS }))}`);
+        throw error;
+      }
       outcome = await waitOutOutage(ctx, job, state, options, error);
     }
   } catch (error) {
@@ -1567,7 +1592,7 @@ async function runJudging({
   if (!pending.length) return finish();
 
   // The run context every judgment shares; `usd` is what the calls booked so far.
-  const ctx = { usd: 0, credits: 0, config, scale, summary, judgeCall, kiroCaller, layout, callOptions, now, retry, log, stoppedSeats: new Map(), outageGates: new Map() };
+  const ctx = { usd: 0, credits: 0, config, scale, summary, judgeCall, kiroCaller, layout, callOptions, now, retry, log, stoppedSeats: new Map(), outageGates: new Map(), precheck: new Set() };
   try {
     const spentSoFar = runUsdSoFar(layout);
     if (spentSoFar + summary.projected_usd > config.max_usd) {
@@ -1578,6 +1603,11 @@ async function runJudging({
       return summary;
     }
     estimatedCalls = await openJudgingRun(ctx, { layout, config, getCredentials, readVersion });
+    // A kiro seat whose last calls all failed unavailable lately is asked once before its pool (judgeOne), so a
+    // seat that is still down burns one reserve, not one per judgment.
+    for (const seat of new Set(pending.map((job) => job.seat)))
+      if (judgeBackend(config, seat) === 'kiro' && kiroJudge.recentOutage(path.join(layout.outDir, KIRO_LEDGER_FILE), config.models.judges[seat], now()))
+        ctx.precheck.add(seat);
     await judgePending(ctx, pending);
     // A stopped seat ends the job once every other seat is done: one systemic stop that names each seat and what
     // it left (summary.not_tried), so a rerun asks only those.

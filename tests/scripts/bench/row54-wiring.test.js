@@ -125,7 +125,7 @@ test('the kiro judge refuses a call whose reserve would pass the credit cap, bef
     assert.equal(second.calls.length, 0);
   }));
 
-test('the kiro judge reports a failed call as not ok, settled at its real credits', () =>
+test('the kiro judge reports a failed call as not ok, settled at its real credits, and the settle row keeps the error', () =>
   helpers.withTmpAsync(async (dir) => {
     const ledger = path.join(dir, 'kiro-ledger.jsonl');
     const caller = async () => ({ text: '', credits: 0.4, error: 'kiro-cli exit 1, status failed: model temporarily unavailable' });
@@ -133,6 +133,29 @@ test('the kiro judge reports a failed call as not ok, settled at its real credit
     assert.equal(result.ok, false);
     assert.match(result.error, /temporarily unavailable/);
     assert.equal(kiroJudge.creditsSpent(ledger), 0.4);
+    const settle = fs.readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((r) => r.type === 'settle');
+    assert.match(settle.error, /temporarily unavailable/, 'the pre-check reads the error from the ledger');
+    const ok = await kiroJudge.judgeCall({ ledgerFile: ledger, capCredits: 30, modelId: 'amazon-ergo', prompt: 'p', label: 'd', caller: async () => ({ text: 'x', credits: 1 }) });
+    assert.equal(ok.ok, true);
+    assert.equal(fs.readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1).error, null);
+  }));
+
+test('recentOutage: the seat model\'s last 3 settles all failed unavailable within 30 min; an older, a mixed or a short run is no outage', () =>
+  helpers.withTmp((dir) => {
+    const ledger = path.join(dir, 'kiro-ledger.jsonl');
+    const now = Date.parse('2026-12-11T06:00:00Z');
+    const row = (min, error, model = 'amazon-ergo', real = null) => JSON.stringify({ type: 'settle', model, real, error, at: new Date(now - min * 60000).toISOString() });
+    const down = "kiro-cli exit 1, status null: The model you've selected is temporarily unavailable.";
+    const seed = (rows) => fs.writeFileSync(ledger, `${rows.join('\n')}\n`);
+    seed([row(20, down), row(10, down), row(9, null, 'gpt', 0.1), row(5, down)]);
+    assert.equal(kiroJudge.recentOutage(ledger, 'amazon-ergo', now), true);
+    seed([row(40, down), row(10, down), row(5, down)]);
+    assert.equal(kiroJudge.recentOutage(ledger, 'amazon-ergo', now), false, 'one of the 3 is older than 30 min');
+    seed([row(20, down), row(10, null, 'amazon-ergo', 0.8), row(5, down)]);
+    assert.equal(kiroJudge.recentOutage(ledger, 'amazon-ergo', now), false, 'a success among the 3');
+    seed([row(10, down), row(5, down)]);
+    assert.equal(kiroJudge.recentOutage(ledger, 'amazon-ergo', now), false, 'fewer than 3 calls');
+    assert.equal(kiroJudge.recentOutage(path.join(dir, 'none.jsonl'), 'amazon-ergo', now), false);
   }));
 
 test('judgeCallFor routes a kiro seat to the kiro judge with the layout credit ledger and cap; other seats keep the default call', () => {

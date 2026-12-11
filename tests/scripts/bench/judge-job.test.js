@@ -2367,6 +2367,49 @@ test('an outage that outlasts 2, 5 and 10 min stops that seat only: every other 
     assert.equal(summary.not_tried.length, 9);
   }));
 
+// ---- the kiro seat pre-check (owner 12-11): a seat whose last 3 calls failed unavailable asks once first ------------
+const kiroSeatConfig = () => helpers.exampleConfig({ judge_concurrency: 1, judge_concurrency_by_seat: { xai: 1 }, judge_backend_by_seat: { xai: 'kiro' }, kiro_cap_credits: 1000 });
+function seedOutage(layout, minutesAgo = [20, 10, 5]) {
+  fs.mkdirSync(layout.outDir, { recursive: true });
+  const rows = minutesAgo.map((m) => JSON.stringify({ type: 'settle', id: `x${m}`, model: 'us.xai.grok-4.7', credits: 15, counted: 0, real: null, error: UNAVAILABLE, at: new Date(NOW_MS - m * 60000).toISOString() }));
+  fs.appendFileSync(path.join(layout.outDir, 'kiro-ledger.jsonl'), `${rows.join('\n')}\n`);
+}
+
+test('kiro pre-check: after 3 recent unavailable calls the seat asks once; still down, its pool never starts and the others finish', () =>
+  withRepo(async ({ layout, run }) => {
+    seedOutage(layout);
+    const asked = [];
+    const kiroCaller = async ({ prompt }) => { asked.push(prompt); return { text: '', credits: null, error: UNAVAILABLE }; };
+    const pauses = [];
+    const summary = await run(stubJudge(), { config: kiroSeatConfig(), kiroCaller, retry: { sleep: async (ms) => { pauses.push(ms); }, baseMs: 0 } });
+    assert.equal(asked.length, 1, 'one ask, no quick retry and no outage wait');
+    assert.deepEqual(pauses, []);
+    assert.equal(summary.status, 'stopped');
+    assert.match(summary.stop.message, /^seat xai: still unavailable at the pre-check/);
+    assert.equal(summary.results.judged.length, 20, 'anthropic and openai judged every answer');
+    assert.equal(summary.not_tried.length, 9);
+  }));
+
+test('kiro pre-check: an ask that scores lets the seat judge the rest; old failures (over 30 min) skip the pre-check', () =>
+  withRepo(async ({ layout, run }) => {
+    seedOutage(layout);
+    const ok = async ({ prompt }) => ({ text: labelsReply(prompt), credits: 0.5 });
+    const back = await run(stubJudge(), { config: kiroSeatConfig(), kiroCaller: ok });
+    assert.equal(back.status, 'done', JSON.stringify(back.stop));
+    assert.equal(back.results.judged.length, 30);
+  }));
+
+test('kiro pre-check: failures older than 30 min do not trigger it; the seat waits out an outage as usual', () =>
+  withRepo(async ({ layout, run }) => {
+    seedOutage(layout, [50, 45, 40]);
+    let calls = 0;
+    const flaky = async ({ prompt }) => (++calls === 1 ? { text: '', credits: null, error: UNAVAILABLE } : { text: labelsReply(prompt), credits: 0.5 });
+    const pauses = [];
+    const summary = await run(stubJudge(), { config: kiroSeatConfig(), kiroCaller: flaky, retry: { sleep: async (ms) => { pauses.push(ms); }, baseMs: 0 } });
+    assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
+    assert.deepEqual(pauses, [judgeJob.OUTAGE_BACKOFF_MS[0]], 'the normal 2 min wait, not the pre-check');
+  }));
+
 test('4 failures in a row on one seat stop that seat only; the other seats finish before the job stops', () =>
   withRepo(async ({ run }) => {
     const stub = stubJudge(async (args) =>

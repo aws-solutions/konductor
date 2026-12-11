@@ -13,6 +13,8 @@
  */
 'use strict';
 
+const fs = require('fs');
+const { UNAVAILABLE_ERROR } = require('../../../bench/judge/outage');
 const { WORST_PER_CALL, PaidCallRefused, kiroPin, assertPinned, ledgerSpent, reserveCredits, settleCredits } = require('../../../bench/cap/creditledger');
 
 /** Each call runs in a new kiro-cli session (own scratch HOME, no resume); the plan prints this. */
@@ -44,6 +46,38 @@ class KiroJudgeStop extends Error {
     this.name = 'KiroJudgeStop';
     this.fatal = true;
   }
+}
+
+/** The pre-check of a kiro seat (owner 12-11): this many last calls, all failed unavailable, within this window. */
+const OUTAGE_CALLS = 3;
+const OUTAGE_WINDOW_MS = 30 * 60 * 1000;
+
+/**
+ * True when the last OUTAGE_CALLS settled calls of `model` in the credit ledger all failed with a provider-unavailable
+ * error (bench/judge/outage.js UNAVAILABLE_ERROR) within OUTAGE_WINDOW_MS of `now`. A row with no error (a success,
+ * or one written before the error was recorded) is no outage. The judge job then asks the seat once before its pool.
+ * @param {string} ledgerFile the credit ledger
+ * @param {string} model the seat's model id
+ * @param {number} now the time in ms
+ */
+function recentOutage(ledgerFile, model, now) {
+  let text;
+  try {
+    text = fs.readFileSync(ledgerFile, 'utf8');
+  } catch {
+    return false;
+  }
+  const settles = [];
+  for (const line of text.split('\n')) {
+    try {
+      const row = JSON.parse(line);
+      if (row.type === 'settle' && row.model === model) settles.push(row);
+    } catch {
+      // A torn line is no call.
+    }
+  }
+  const last = settles.slice(-OUTAGE_CALLS);
+  return last.length === OUTAGE_CALLS && last.every((row) => row.real == null && UNAVAILABLE_ERROR.test(row.error || '') && now - Date.parse(row.at) <= OUTAGE_WINDOW_MS);
 }
 
 /** Credits the ledger counts so far (settled, plus open and expired reserves). */
@@ -95,7 +129,8 @@ async function judgeCall({ ledgerFile, capCredits, modelId, prompt, label, timeo
   }
   const real = Number.isFinite(reply.credits) ? reply.credits : null;
   const counted = real ?? WORST_PER_CALL;
-  settleCredits({ ledger: ledgerFile, id: held.id, at: held.at, label, model: modelId, counted, extra: { real } });
+  // The error goes in the settle row, so a later start can see that the seat's model is down (recentOutage).
+  settleCredits({ ledger: ledgerFile, id: held.id, at: held.at, label, model: modelId, counted, extra: { real, error: reply.error ? String(reply.error).slice(0, 300) : null } });
   const text = reply.text ?? '';
   const timedOut = /timed out/.test(reply.error ?? '');
   const ok = !reply.error && text.trim().length > 0;
@@ -117,4 +152,4 @@ async function judgeCall({ ledgerFile, capCredits, modelId, prompt, label, timeo
   };
 }
 
-module.exports = { FRESH_SESSION, MEASURED_JUDGE_CREDITS, MEASURED_SUBJECT_CREDITS, KIRO_LEDGER_FILE, DEFAULT_TIMEOUT_MS, KiroJudgeStop, checkedKiroBin, judgeCall, creditsSpent };
+module.exports = { FRESH_SESSION, MEASURED_JUDGE_CREDITS, MEASURED_SUBJECT_CREDITS, KIRO_LEDGER_FILE, DEFAULT_TIMEOUT_MS, KiroJudgeStop, checkedKiroBin, judgeCall, creditsSpent, recentOutage, OUTAGE_CALLS, OUTAGE_WINDOW_MS };
