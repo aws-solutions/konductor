@@ -1529,4 +1529,125 @@ describe('App, the start screen of a freshly opened page', () => {
 
     expect(await startHeading()).toBeTruthy();
   });
+
+  const EVERY_OTHER_OPERATION = [
+    'getWorkflow',
+    'saveWorkflow',
+    'checkWorkflow',
+    'createWorkflow',
+    'startRun',
+    'getRun',
+    'getRunEvents',
+    'listRuns',
+    'listAgents',
+    'listLibrary',
+    'getLibraryWorkflow',
+    'copyLibraryWorkflow',
+  ];
+
+  const MINE = {
+    name: 'mine',
+    scope: 'user' as const,
+    path: '~/.konductor/workflows/mine.yml',
+  };
+
+  function openWith(
+    over: { capabilities?: readonly string[]; projectRoot?: string },
+    next: NextPorts,
+  ) {
+    const base = loaded(HELLO_DOCUMENT);
+    const load = settled(
+      base.ok ? { ...base, workflow: { ...base.workflow, ...over } } : base,
+    );
+    const { container } = render(
+      <App load={load} startScreen nextPortsFor={() => next} />,
+    );
+    return container;
+  }
+
+  it('shows the project folder the session names in the top bar, as text', async () => {
+    const container = openWith({ projectRoot: '~/work/app' }, fakeNextPorts());
+    await startHeading();
+    const line = container.querySelector('.wf-project');
+    expect(line?.textContent).toBe('Project: ~/work/app');
+    expect(line?.querySelector('input, button, a')).toBeNull();
+  });
+
+  it('shows no project line for a session that names none', async () => {
+    const container = openWith({}, fakeNextPorts());
+    await startHeading();
+    expect(container.querySelector('.wf-project')).toBeNull();
+  });
+
+  it("keeps today's Open yours on a server that cannot list your recipes", async () => {
+    const next = fakeNextPorts({ listWorkflows: vi.fn(async () => [MINE]) });
+    openWith({ capabilities: EVERY_OTHER_OPERATION }, next);
+    await startHeading();
+    expect(
+      screen.getByText(
+        'Keep working on hello, the recipe this page opened on.',
+      ),
+    ).toBeTruthy();
+    expect(next.listWorkflows).not.toHaveBeenCalled();
+    expect(screen.queryByText('mine')).toBeNull();
+  });
+
+  it('shows the command for each recipe on a server that lists but cannot open', async () => {
+    const next = fakeNextPorts({ listWorkflows: vi.fn(async () => [MINE]) });
+    openWith(
+      { capabilities: [...EVERY_OTHER_OPERATION, 'listWorkflows'] },
+      next,
+    );
+    expect(await screen.findByText('konductor flow view mine')).toBeTruthy();
+    expect(next.openWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('opens one of your recipes on Design', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(async () => renamed('mine')),
+    });
+    openWith({}, next);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    await screen.findByRole('heading', { level: 1, name: /mine/ });
+    expect(next.openWorkflow).toHaveBeenCalledWith('mine');
+    const designTab = screen.getByRole('tab', { name: 'Design' });
+    expect(designTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('run-live-status').textContent).toBe(
+      'mine opened.',
+    );
+  });
+
+  it('holds every other start choice and the places still while an open is in flight', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    openWith({}, next);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    for (const name of [
+      'Keep editing hello',
+      'Start blank',
+      'Copy from Library',
+      'Start from Library',
+    ]) {
+      expect(
+        screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+        name,
+      ).toBe('true');
+    }
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    for (const name of ['Library', 'Canvas', 'Runs']) {
+      expect(
+        within(places).getByRole('button', { name }).hasAttribute('disabled'),
+        name,
+      ).toBe(true);
+    }
+  });
 });

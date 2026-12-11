@@ -9,14 +9,20 @@ export const TOP_BAR_ID = 'wf-top-bar';
 /** A place in the workflow shell. */
 export type ShellPlace = 'library' | 'canvas' | 'runs';
 
-/** The product bar with its places and theme control. */
+/** The product bar with its places, the project folder and the theme control. */
 export function TopBar({
   mode,
+  project,
   place,
+  placesLocked = false,
   onPlace,
   onToggle,
 }: {
   mode: ThemeMode;
+  /** Holds the places still while the session root moves. */
+  placesLocked?: boolean;
+  /** The project folder the session names, shown read-only. */
+  project?: string;
   place: ShellPlace;
   onPlace: (place: ShellPlace) => void;
   onToggle: () => void;
@@ -30,6 +36,7 @@ export function TopBar({
       <nav className="wf-places" aria-label="Places">
         <button
           type="button"
+          disabled={placesLocked}
           id={viewTabId('library')}
           aria-current={place === 'library' ? 'page' : undefined}
           onClick={() => onPlace('library')}
@@ -38,6 +45,7 @@ export function TopBar({
         </button>
         <button
           type="button"
+          disabled={placesLocked}
           aria-current={place === 'canvas' ? 'page' : undefined}
           onClick={() => onPlace('canvas')}
         >
@@ -45,6 +53,7 @@ export function TopBar({
         </button>
         <button
           type="button"
+          disabled={placesLocked}
           id={viewTabId('runs')}
           aria-current={place === 'runs' ? 'page' : undefined}
           onClick={() => onPlace('runs')}
@@ -52,6 +61,11 @@ export function TopBar({
           Runs
         </button>
       </nav>
+      {project !== undefined && (
+        <p className="wf-project" title={project}>
+          Project: <span>{project}</span>
+        </p>
+      )}
       <button
         type="button"
         className="wf-theme-toggle"

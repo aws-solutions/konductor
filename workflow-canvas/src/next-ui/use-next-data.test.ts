@@ -26,6 +26,10 @@ function portsOf(over: Partial<NextPorts> = {}): NextPorts {
     createWorkflow: vi.fn(() =>
       Promise.reject(new Error('No workflow was created.')),
     ),
+    listWorkflows: vi.fn(() => Promise.resolve([])),
+    openWorkflow: vi.fn(() =>
+      Promise.reject(new Error('No workflow was opened.')),
+    ),
     listRuns: vi.fn(() => Promise.resolve([])),
     startRun: vi.fn(() => Promise.resolve(RUN_STARTED)),
     readChecks: vi.fn(() => Promise.resolve({})),

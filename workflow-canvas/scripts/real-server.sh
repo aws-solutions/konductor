@@ -35,6 +35,10 @@ make_project() {
     # Kiro finds an agent by the `name` in its JSON, so each file names its own agent.
     echo "{\"name\":\"$agent\",\"allowedTools\":[\"fs_read\",\"fs_write\"]}" >"$work/project/.kiro/agents/$agent.json"
   done
+  # The user folder has the stub's user recipe, so the start screen lists one recipe of each scope.
+  mkdir -p "$work/home/.konductor/workflows"
+  (cd "$here" && node -e "import('./stub-api/core/sample.ts').then((m) => process.stdout.write(m.SAMPLE_USER_FILES['weekly-notes']))") \
+    >"$work/home/.konductor/workflows/weekly-notes.yml"
   # A test of the editing project saves a stage with `prompt_file: review.md`, which the real server checks is there.
   echo 'Check that the greeting is clear and correct.' >"$work/project/.konductor/workflows/review.md"
   cat >"$work/fake-bin/kiro-cli" <<'SCRIPT'

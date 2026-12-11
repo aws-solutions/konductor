@@ -238,8 +238,18 @@ recipe it showed. The screen offers four ways to start:
   a note giving the `konductor flow trust` command for it. The note can be
   closed. A run can only use the recipe the session is on, so a Library recipe
   runs through a copy. **New recipe** in the Library still opens in Design.
-- **Open yours** keeps the recipe the page was opened on. The API lists no
-  other recipe of the project, so that is the only one offered.
+- **Open yours** keeps the recipe the page was opened on, and lists the other
+  recipes of `<project>/.konductor/workflows/` ("this project") and
+  `~/.konductor/workflows/` ("all projects") with their paths. Opening one asks
+  first when the draft has unsaved changes, then opens it in Design. Until the
+  server answers, the other choices and the places wait. With a server that
+  cannot list them, the card shows the opened recipe only. With one that lists
+  but cannot open them, it shows the `konductor flow view <name>` command for
+  each.
+
+The top bar shows the project folder the session names, as **Project:** and the
+path, read-only. A session with no project folder, or a server that names none,
+shows no project line.
 
 The Library and Runs places stay reachable; Canvas shows the start screen again
 until a choice is made. Both Library choices are greyed, with the reason, when

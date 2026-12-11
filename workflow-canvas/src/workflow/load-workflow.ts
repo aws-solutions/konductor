@@ -26,6 +26,8 @@ export interface LoadedWorkflow {
   edits: EditPort;
   /** What the session said the server serves; see `api/capabilities.ts`. */
   capabilities?: readonly string[];
+  /** The project folder the session names, for showing. */
+  projectRoot?: string;
   /** Rebuilds file-bound calls after the session root changes. */
   retarget?: (document: WorkflowDocument) => LoadedWorkflow;
 }
@@ -170,6 +172,9 @@ async function loadWith(
     ...(session.capabilities === undefined
       ? {}
       : { capabilities: session.capabilities }),
+    ...(session.projectRoot === undefined
+      ? {}
+      : { projectRoot: session.projectRoot }),
     retarget: loaded,
   });
   const document = await guard(api.getWorkflow(session.token));
@@ -229,16 +234,14 @@ async function openWithCode(
 ): Promise<LoadResult> {
   const startKept = memory.recall();
   try {
-    const { token, harness, apiVersion, capabilities } = await tradeLaunchCode(
-      api,
-      launchCode,
-      signal,
-    );
+    const { token, harness, apiVersion, capabilities, projectRoot } =
+      await tradeLaunchCode(api, launchCode, signal);
     if (apiVersion !== SUPPORTED_API_VERSION) return failure(UNSUPPORTED_API);
     const session = {
       token,
       harness,
       ...(capabilities === undefined ? {} : { capabilities }),
+      ...(projectRoot === undefined ? {} : { projectRoot }),
     };
     keepEarly(memory, session, startKept, pasted && startKept !== undefined);
     return await loadWith(api, session, memory);

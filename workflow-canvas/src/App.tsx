@@ -16,6 +16,7 @@ import {
   liveOutputReasonOf,
   runStopServed,
   runWorkflowServed,
+  serves,
   STAGE_OUTPUT_UNAVAILABLE,
 } from './api/capabilities';
 import { Breadcrumbs } from './chrome/Breadcrumbs';
@@ -256,6 +257,9 @@ export function App({
   const [rootBlocked, setRootBlocked] = useState<string>();
   const [libraryAnnouncement, setLibraryAnnouncement] = useState('');
   const [starting, setStarting] = useState(startScreen);
+  // An open of one of your recipes moves the server's root; until it settles
+  // nothing else on the page may move or edit the root the reply replaces.
+  const [rootMoving, setRootMoving] = useState(false);
   // Where the next Library copy lands: Run only when the start screen asked
   // to start from a Library recipe as it is.
   const [landing, setLanding] = useState<CanvasView>('designer');
@@ -426,6 +430,11 @@ export function App({
     setCanvasView(target);
     setView(target);
   };
+  // The one question before anything moves the root while the draft has
+  // changes: a Library copy, a new recipe, or one of yours.
+  const confirmRootMove = (what: string) =>
+    !unsaved ||
+    window.confirm(`Opening ${what} drops unsaved changes. Continue?`);
   const libraryView: PageView<ViewId> = {
     id: 'library',
     label: 'Library',
@@ -439,10 +448,7 @@ export function App({
           activeRunReason={nextRun.active ? ACTIVE_RUN_REASON : undefined}
           {...(libraryReasons === undefined ? {} : { library: libraryReasons })}
           {...(createReason === undefined ? {} : { createReason })}
-          beforeRootMove={(what) =>
-            !unsaved ||
-            window.confirm(`Opening ${what} drops unsaved changes. Continue?`)
-          }
+          beforeRootMove={confirmRootMove}
           onAnnounce={setLibraryAnnouncement}
           onRootUncertain={(message) => {
             setRootBlocked(message);
@@ -552,6 +558,24 @@ export function App({
           setStarting(false);
           setLanding('designer');
         }}
+        {...(serves(capabilities, 'listWorkflows')
+          ? {
+              yours: {
+                list: nextPorts.listWorkflows,
+                ...(serves(capabilities, 'openWorkflow')
+                  ? { open: nextPorts.openWorkflow }
+                  : {}),
+                ...(nextRun.active ? { openRefusal: ACTIVE_RUN_REASON } : {}),
+                beforeOpen: confirmRootMove,
+                onMoving: setRootMoving,
+                onOpened: (document: WorkflowDocument) => {
+                  setLibraryAnnouncement(`${document.name} opened.`);
+                  openMovedRoot({ source, document }, 'designer');
+                },
+              },
+            }
+          : {})}
+        moving={rootMoving}
       />
     ) : undefined;
   useEffect(
@@ -562,6 +586,10 @@ export function App({
     <>
       <TopBar
         mode={mode}
+        placesLocked={rootMoving}
+        {...(opened?.projectRoot === undefined
+          ? {}
+          : { project: opened.projectRoot })}
         place={isPlace(view) ? view : 'canvas'}
         onPlace={(place) => {
           setLibraryAnnouncement('');

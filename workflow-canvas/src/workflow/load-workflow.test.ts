@@ -53,6 +53,23 @@ describe('loadWorkflow', () => {
     });
   });
 
+  it('carries the project folder of the session to the page and its memory', async () => {
+    const api = fakeApi({
+      createSession: vi
+        .fn()
+        .mockResolvedValue({ ...HELLO_SESSION, projectRoot: '~/work/app' }),
+    });
+    const memory = freshMemory();
+
+    const result = await loadWorkflow(api, 'code-1', memory);
+
+    expect(result.ok && result.workflow.projectRoot).toBe('~/work/app');
+    expect(
+      result.ok && result.workflow.retarget?.(HELLO_DOCUMENT).projectRoot,
+    ).toBe('~/work/app');
+    expect(memory.recall()?.projectRoot).toBe('~/work/app');
+  });
+
   it('ties the edit calls to the session token', async () => {
     const api = fakeApi();
     const result = await loadWorkflow(api, 'code-1', freshMemory());

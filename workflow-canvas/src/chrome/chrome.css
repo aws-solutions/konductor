@@ -76,6 +76,35 @@
   font-size: 10px;
 }
 
+/* The project folder sits at the right, and the theme toggle after it. */
+.wf-project {
+  margin: 0 0 0 auto;
+  overflow: hidden;
+  color: var(--wf-color-text-muted);
+  font: 500 12px var(--wf-font-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-project span {
+  color: var(--wf-color-text);
+  font-family: var(--wf-font-code);
+}
+
+.wf-project + .wf-theme-toggle {
+  margin-left: 0;
+}
+
+.wf-your-recipes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wf-your-recipes li + li {
+  margin-top: 4px;
+}
+
 /* The Design and Run switch uses the active page palette. */
 .wf-mode-switch {
   display: inline-flex;

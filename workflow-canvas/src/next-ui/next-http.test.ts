@@ -1701,3 +1701,116 @@ describe('createNextPorts, when a call cannot be made', () => {
     await expect(ports.loadExtras()).rejects.toThrow(ApiError);
   });
 });
+
+describe('createNextPorts, your recipes', () => {
+  const MINE = {
+    name: 'mine',
+    scope: 'user',
+    path: '~/.konductor/workflows/mine.yml',
+  };
+  const opened = {
+    ...DOCUMENT,
+    name: 'mine',
+    view: { ...DOCUMENT.view, name: 'mine' },
+  };
+
+  it('lists the recipes of the two folders with their scope and path', async () => {
+    const { calls, fetchFn } = serverOf({ body: { workflows: [MINE] } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.listWorkflows()).resolves.toEqual([MINE]);
+    expect(calls[0]?.path).toBe('/api/workflows');
+  });
+
+  it.each([
+    [
+      'a scope it does not know',
+      { workflows: [{ ...MINE, scope: 'shipped' }] },
+    ],
+    ['a name that is a path', { workflows: [{ ...MINE, name: 'a/b' }] }],
+    ['an empty path', { workflows: [{ ...MINE, path: '' }] }],
+    ['a name twice', { workflows: [MINE, MINE] }],
+    ['no list', {}],
+  ])('refuses a list with %s', async (_label, body) => {
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.listWorkflows()).rejects.toThrow(ApiError);
+  });
+
+  it('posts the bare name and opens the recipe as the new root', async () => {
+    const { calls, fetchFn } = serverOf({ body: opened });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.openWorkflow('mine')).resolves.toMatchObject({
+      name: 'mine',
+      readOnly: false,
+    });
+    expect(calls[0]?.path).toBe('/api/workflow/open');
+    expect(calls[0]?.init).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ name: 'mine' }),
+    });
+  });
+
+  it('opens a recipe with errors, which has no view', async () => {
+    const { fetchFn } = serverOf({ body: { ...opened, view: null } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.openWorkflow('mine')).resolves.toMatchObject({
+      name: 'mine',
+      view: null,
+    });
+  });
+
+  it('refuses an answer that opened another recipe', async () => {
+    const { fetchFn } = serverOf({ body: opened });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.openWorkflow('other')).rejects.toThrow(ApiError);
+  });
+
+  it('passes an active run through with the server sentence', async () => {
+    const { calls, fetchFn } = serverOf({
+      status: 409,
+      body: {
+        error: 'A run is already active in this workspace.',
+        code: 'already_running',
+        run_id: RUN_ID,
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const failure = await ports
+      .openWorkflow('mine')
+      .catch((error: unknown) => error);
+    expect((failure as ApiError).code).toBe('already_running');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('confirms an open whose reply was lost by the name of the root', async () => {
+    const { calls, fetchFn } = sequenceServerOf([
+      { status: 500, body: { error: 'Reply lost.' } },
+      { body: opened },
+    ]);
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.openWorkflow('mine')).resolves.toMatchObject({
+      name: 'mine',
+    });
+    expect(calls).toEqual(['/api/workflow/open', '/api/workflow']);
+  });
+
+  it('blocks the page when the root after a lost reply is another recipe', async () => {
+    const { fetchFn } = sequenceServerOf([
+      { status: 500, body: { error: 'Reply lost.' } },
+      { body: DOCUMENT },
+    ]);
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const failure = await ports
+      .openWorkflow('mine')
+      .catch((error: unknown) => error);
+    expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
+  });
+});

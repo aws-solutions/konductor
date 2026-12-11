@@ -9,14 +9,16 @@ export const SESSION_KEY = 'konductor-workflow-canvas-session';
 export const PENDING_KEY = 'konductor-workflow-canvas-pending-session';
 
 /**
- * What the page needs to open the workflow again: the token, the harness and
- * what the server serves. A reload does not trade a launch code, so the
- * capabilities are kept here or the page would have none after it.
+ * What the page needs to open the workflow again: the token, the harness,
+ * what the server serves and the project folder it names. A reload does not
+ * trade a launch code, so the capabilities are kept here or the page would
+ * have none after it.
  */
 export interface SessionRecord {
   token: string;
   harness: Harness;
   capabilities?: readonly string[];
+  projectRoot?: string;
 }
 
 /**
@@ -48,12 +50,16 @@ function areCapabilities(value: unknown): boolean {
 
 function isRecord(value: unknown): value is SessionRecord {
   if (typeof value !== 'object' || value === null) return false;
-  const { token, harness, capabilities } = value as Record<string, unknown>;
+  const { token, harness, capabilities, projectRoot } = value as Record<
+    string,
+    unknown
+  >;
   return (
     typeof token === 'string' &&
     token !== '' &&
     isHarness(harness) &&
-    areCapabilities(capabilities)
+    areCapabilities(capabilities) &&
+    (projectRoot === undefined || typeof projectRoot === 'string')
   );
 }
 
@@ -84,7 +90,7 @@ export function sessionStorageMemory(
     }
   };
   const write = (
-    { token, harness, capabilities }: SessionRecord,
+    { token, harness, capabilities, projectRoot }: SessionRecord,
     key: string,
   ) => {
     try {
@@ -94,6 +100,7 @@ export function sessionStorageMemory(
           token,
           harness,
           ...(capabilities === undefined ? {} : { capabilities }),
+          ...(projectRoot === undefined ? {} : { projectRoot }),
         }),
       );
     } catch {
