@@ -318,8 +318,9 @@ that fails or refuses is spawned once more; if it fails again it is recorded as
 | `pr_url` | **One of `diff_input` or `pr_url`** | a GitHub pull request URL. Step 0 reads its linked issues and design docs, and fetches its diff when `diff_input` is not given |
 | `output_file` | No | `adversarial-review-report.md` |
 
-Give `diff_input` or `pr_url`. With only `pr_url`, Step 0 fetches the diff with read-only `gh`
-commands (`gh auth status`, `gh pr view`, `gh pr diff`), so `gh` must be signed in. With both,
+Give `diff_input` or `pr_url`. With only `pr_url`, Step 0 checks that it is a pull request URL,
+then fetches the diff with read-only `gh` commands (`gh auth status --hostname <host>`,
+`gh pr view`, `gh pr diff`), so `gh` must be signed in. With both,
 `diff_input` is the change and `pr_url` is context only. The SOP will not ask for `output_file`.
 
 ### Flow
@@ -327,11 +328,11 @@ commands (`gh auth status`, `gh pr view`, `gh pr diff`), so `gh` must be signed 
 ```mermaid
 %%{init:{'theme':'base','themeVariables':{'fontSize':'14px','primaryColor':'#eef2f7','primaryTextColor':'#0f172a','primaryBorderColor':'#40556e','lineColor':'#7a8899','textColor':'#0f172a','edgeLabelBackground':'#ffffff','clusterBkg':'#fafbfc','clusterBorder':'#c9d2dc'}}}%%
 flowchart TD
-    P{"diff_input<br/>given?"} -->|No| Ask["Ask for it, wait<br/>(pr_url does not substitute)"]
+    P{"diff_input or<br/>pr_url given?"} -->|No| Ask["Ask for one, wait"]
     Ask --> P
     P -->|Yes| S0
 
-    S0["0. Context ramp-up<br/>read pr_url for linked docs (never for the diff)<br/>read linked issues (max 3)<br/>read referenced design docs (max 3)<br/>search codebase for existing patterns:<br/>error mapping · transactions · validation · pagination<br/>one pass per source, no recursive following<br/>never block on missing context"]
+    S0["0. Context ramp-up<br/>read pr_url for linked docs<br/>fetch its diff when diff_input is not given<br/>read linked issues (max 3)<br/>read referenced design docs (max 3)<br/>search codebase for existing patterns:<br/>error mapping · transactions · validation · pagination<br/>one pass per source, no recursive following<br/>never block on missing context"]
 
     S0 --> Half["0.5. Load prior review state<br/>ALWAYS SKIPPED here — a documented no-op<br/>recorded as 'historical filtering unavailable',<br/>never as 'no prior revisions'"]
     Half --> S1["1. Ingest diff<br/>exclude binaries, lock files,<br/>build artifacts, .js.map<br/>report file count + lines changed"]
