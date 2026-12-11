@@ -43,8 +43,11 @@ export interface RunEventsPage {
 }
 
 export interface WorkflowApiOptions {
-  /** The one workflow that can be loaded, saved, checked and run. */
-  root: string;
+  /**
+   * The one workflow that can be loaded, saved, checked and run. Left out, no
+   * workflow is open, as for `flow view` with no name.
+   */
+  root?: string;
   /** The project folder, where the root starts and a new file goes. */
   store: WorkflowStore;
   /**
@@ -67,7 +70,7 @@ export interface WorkflowApiOptions {
  * contract's order and throws an `ApiError` for the first one that fails.
  */
 export class WorkflowApi {
-  root: string;
+  root: string | undefined;
   readonly projectRoot: string | undefined;
   private readonly store: WorkflowStore;
   private readonly userStore: WorkflowStore;
@@ -94,14 +97,19 @@ export class WorkflowApi {
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
     this.agents = options.agents ?? AGENTS;
-    const startHash = this.rootStore.read(this.root)?.hash;
-    if (!this.behavior.untrusted && startHash)
+    const startHash =
+      this.root === undefined
+        ? undefined
+        : this.rootStore.read(this.root)?.hash;
+    if (this.root !== undefined && !this.behavior.untrusted && startHash)
       this.trusted.set(this.root, startHash);
   }
 
   loadWorkflow(name: string | undefined): WorkflowDocument {
-    const target = this.nameOrRoot(name);
-    if (target !== this.root) {
+    const given = this.checkedName(name);
+    const root = this.open();
+    const target = given ?? root;
+    if (target !== root) {
       throw new ApiError('not_found', 'There is no workflow with this name.');
     }
     const file = this.rootStore.read(target);
@@ -197,6 +205,8 @@ export class WorkflowApi {
 
   /** The runs of the root, newest first: the stub keeps every run it played. */
   listRuns(limit: number): { runs: RunSummary[] } {
+    // With no workflow open there is no root, so no run belongs to it.
+    if (this.root === undefined) return { runs: [] };
     this.findOtherRun();
     return { runs: this.runs.list(this.root, limit) };
   }
@@ -207,13 +217,16 @@ export class WorkflowApi {
    * same run. It never ends.
    */
   private findOtherRun(): void {
-    if (!this.behavior.busy || this.otherRunStarted) return;
-    const file = this.rootStore.read(this.root);
-    const view = file && checkWorkflowText(file.text, this.root).view;
+    const root = this.root;
+    if (!this.behavior.busy || this.otherRunStarted || root === undefined) {
+      return;
+    }
+    const file = this.rootStore.read(root);
+    const view = file && checkWorkflowText(file.text, root).view;
     if (!view) return;
     this.otherRunStarted = true;
     const stageNames = view.stages.map((stage) => stage.name);
-    this.runs.start(this.root, stageNames, goalOfOther(view), {
+    this.runs.start(root, stageNames, goalOfOther(view), {
       neverEnds: true,
       checks: checksOf(view),
     });
@@ -497,18 +510,36 @@ export class WorkflowApi {
       : { checks, outputs };
   }
 
-  // A missing name is the root; a malformed one is refused.
-  private nameOrRoot(name: string | undefined): string {
-    if (name === undefined) return this.root;
-    if (!isName(name)) {
+  // A missing name stays missing, which means the root; a malformed one is refused.
+  private checkedName(name: string | undefined): string | undefined {
+    if (name !== undefined && !isName(name)) {
       throw badName();
     }
     return name;
   }
 
+  /**
+   * The open workflow, or the 409 that says there is none. It comes after the
+   * format of the name and before the name is compared with the root.
+   */
+  private open(): string {
+    if (this.root === undefined) {
+      throw new ApiError(
+        'no_workflow_open',
+        'No workflow is open. Open or create one first.',
+        {
+          fix: 'Open one of your workflows, copy one from the Library, or make a new one.',
+        },
+      );
+    }
+    return this.root;
+  }
+
   private writableName(name: string | undefined): string {
-    const target = this.nameOrRoot(name);
-    if (target !== this.root) {
+    const given = this.checkedName(name);
+    const root = this.open();
+    const target = given ?? root;
+    if (target !== root) {
       throw new ApiError(
         'read_only_workflow',
         'The session root changed. Reload the page before saving, checking, or running.',

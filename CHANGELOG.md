@@ -19,6 +19,10 @@ reference.
   be bound exits `74` and names the port, before the trust question is asked. `0` and anything that is not 1 to 65535 is a
   usage error (`64`). The launch code, the `Host` and `Origin` checks and the session token do not change. No contract
   change.
+- `konductor flow view` with no name starts the server with no workflow open: nothing is looked up and no trust
+  question is asked. The session leaves out `root`, `getWorkflow`, `saveWorkflow`, `checkWorkflow` and `startRun` answer
+  409 `no_workflow_open`, and `listRuns` answers an empty list, until a workflow is opened, copied or made (contract
+  version 1.20.0).
 - `workflow-canvas/`, a browser UI for designing and running workflows (Vite, React, Cloudscape), with CI.
 - Playwright end-to-end tests and screenshots for `workflow-canvas/`, run in CI.
 - HTTP API contract for the workflow canvas (`workflow-canvas/api/openapi.yaml`), checked by `npm run api:lint`.

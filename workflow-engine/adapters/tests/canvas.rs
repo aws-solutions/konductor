@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 
 use common::{NoFiles, TempDir};
 use workflow_adapters::canvas::{
-    CanvasConfig, CanvasServer, RunEntry, StartRefusal, StartRequest, StartedRun, MAX_WAITS_IN_ALL,
-    MAX_WAITS_PER_RUN,
+    CanvasConfig, CanvasServer, OpenRoot, RunEntry, StartRefusal, StartRequest, StartedRun,
+    MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN,
 };
 use workflow_adapters::fake_harness::Entry;
 use workflow_adapters::process::current_owner;
@@ -316,6 +316,8 @@ enum Placement {
     UserFile,
     /// The root is a file of the project, and the session has no project folder to write new files in.
     NoProject,
+    /// No workflow is open, as for `flow view` with no name. New files go to the project.
+    NothingOpen,
 }
 
 const NO_PROJECT_FIX: &str = "Start flow view in a project, a folder that has a .konductor folder.";
@@ -452,13 +454,15 @@ fn config_of(
     owner_check: Duration,
 ) -> CanvasConfig {
     CanvasConfig {
-        root: "hello".to_string(),
-        source: FileSource::under(root_folder),
-        scope: if placement == Placement::UserFile {
-            Scope::User
-        } else {
-            Scope::Project
-        },
+        root: (placement != Placement::NothingOpen).then(|| OpenRoot {
+            name: "hello".to_string(),
+            source: FileSource::under(root_folder),
+            scope: if placement == Placement::UserFile {
+                Scope::User
+            } else {
+                Scope::Project
+            },
+        }),
         new_files: if placement == Placement::NoProject {
             Err(NO_PROJECT_FIX.to_string())
         } else {
@@ -6974,9 +6978,11 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         entered: AtomicUsize::new(0),
     });
     let second = CanvasServer::start(CanvasConfig {
-        root: "hello".to_string(),
-        source: FileSource::under(first.project.path()),
-        scope: Scope::Project,
+        root: Some(OpenRoot {
+            name: "hello".to_string(),
+            source: FileSource::under(first.project.path()),
+            scope: Scope::Project,
+        }),
         new_files: Ok(FileSource::under(first.project.path())),
         library: leaked(Library::none()),
         project_root: first.project.path().to_path_buf(),
@@ -8680,4 +8686,299 @@ fn the_open_path_answers_405_with_allow_post() {
         );
         assert_eq!(reply.header("allow"), Some("POST"), "{method}");
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A session with no workflow open (`flow view` with no name)
+
+/// The body of a save (`with_hash`) or a check, with the name of the workflow when there is one.
+fn named_body(name: Option<&str>, with_hash: bool) -> String {
+    let mut body = Json::object();
+    if let Some(name) = name {
+        body.insert("name", Json::str(name));
+    }
+    body.insert("text", Json::str(HELLO));
+    if with_hash {
+        body.insert("base_hash", Json::Null);
+    }
+    body.compact()
+}
+
+#[test]
+fn a_session_with_nothing_open_has_no_root_field_and_keeps_the_project_root() {
+    let _serial = one_at_a_time();
+    let mut f = build_fixture_placed(
+        None,
+        None,
+        None,
+        Placement::NothingOpen,
+        leaked(Library::none()),
+    );
+    let json = session_of(&mut f);
+    assert!(json.get("root").is_none(), "{json:?}");
+    assert!(json.get("project_root").is_some(), "{json:?}");
+    assert!(json.get("token").is_some(), "{json:?}");
+}
+
+#[test]
+fn with_nothing_open_the_four_operations_on_the_root_are_409_no_workflow_open() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let before = listing(&project_workflows(&f));
+    let calls = [
+        ("GET", "/api/workflow", None),
+        ("PUT", "/api/workflow", Some(save_body(HELLO, None))),
+        ("POST", "/api/validate", Some(named_body(None, false))),
+        ("POST", "/api/run", Some(run_body().to_string())),
+    ];
+    for (method, path, body) in calls {
+        let reply = call(&f, method, path, body.as_deref());
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (409, "no_workflow_open"),
+            "{method} {path}: {}",
+            reply.body
+        );
+        assert!(
+            !message_of(&reply, "fix").is_empty(),
+            "{method} {path} has a fix"
+        );
+    }
+    // A name does not make a root of a workflow that is not open, even one that is in the folder.
+    let mut run = Json::object();
+    run.insert("name", Json::str("hello"));
+    let mut params = Json::object();
+    params.insert("goal", Json::str("Say hello"));
+    run.insert("params", params);
+    for (method, path, body) in [
+        ("PUT", "/api/workflow", named_body(Some("hello"), true)),
+        ("POST", "/api/validate", named_body(Some("hello"), false)),
+        ("POST", "/api/run", run.compact()),
+    ] {
+        let reply = call(&f, method, path, Some(&body));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (409, "no_workflow_open"),
+            "{method} {path} named: {}",
+            reply.body
+        );
+    }
+    assert_eq!(
+        listing(&project_workflows(&f)),
+        before,
+        "nothing was written"
+    );
+}
+
+#[test]
+fn with_nothing_open_a_body_or_a_name_that_is_malformed_is_still_a_400_or_422_first() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let bad_name = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&named_body(Some("Not A Name"), true)),
+    );
+    assert_eq!(
+        (bad_name.status, bad_name.code().as_str()),
+        (400, "bad_name")
+    );
+    let bad_body = call(&f, "PUT", "/api/workflow", Some("[]"));
+    assert_eq!(
+        (bad_body.status, bad_body.code().as_str()),
+        (400, "bad_request")
+    );
+    let no_goal = call(&f, "POST", "/api/run", Some("{\"params\":{}}"));
+    assert_eq!(
+        (no_goal.status, no_goal.code().as_str()),
+        (422, "bad_params")
+    );
+}
+
+#[test]
+fn with_nothing_open_listruns_is_an_empty_list_and_not_a_refusal() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let reply = call(&f, "GET", "/api/runs", None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(reply.body, "{\"runs\":[]}");
+}
+
+#[test]
+fn an_open_or_a_create_with_nothing_open_sets_the_root_and_the_four_operations_work() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let opened = call(&f, "POST", OPEN, Some(&open_body("hello")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    assert_eq!(root_of(&f), "hello");
+    let hash = hash_of(&f);
+    let changed = format!("{HELLO}# saved with nothing open at the start\n");
+    let saved = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&save_body(&changed, Some(&hash))),
+    );
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    // The save went to the file that was opened.
+    assert_eq!(
+        fs::read_to_string(project_workflows(&f).join("hello.yml")).unwrap(),
+        changed
+    );
+    let other = signed_in_placed(Placement::NothingOpen);
+    let created = call(
+        &other,
+        "POST",
+        CREATE,
+        Some(&create_body("fresh", &text_named("fresh"))),
+    );
+    assert_eq!(created.status, 200, "{}", created.body);
+    assert_eq!(root_of(&other), "fresh");
+    assert_eq!(
+        fs::read_to_string(project_workflows(&other).join("fresh.yml")).unwrap(),
+        text_named("fresh")
+    );
+}
+
+#[test]
+fn a_copy_from_the_library_with_nothing_open_sets_the_root_and_the_old_name_is_then_read_only() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::NothingOpen, small_library());
+    let copied = call(
+        &f,
+        "POST",
+        &format!("{}/copy", entry_path("ready")),
+        Some(&copy_body("mine")),
+    );
+    assert_eq!(copied.status, 200, "{}", copied.body);
+    assert_eq!(root_of(&f), "mine");
+    assert_eq!(
+        fs::read_to_string(project_workflows(&f).join("mine.yml")).unwrap(),
+        shipped_text()
+    );
+    // The root moved from nothing to `mine`, so a page that still names another workflow is refused as a stale page.
+    let stale = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&named_body(Some("hello"), true)),
+    );
+    assert_eq!(
+        (stale.status, stale.code().as_str()),
+        (403, "read_only_workflow"),
+        "{}",
+        stale.body
+    );
+    // After a second move (an open) the name of the copy is no longer the root, so it is stale too. This checks the
+    // names the root answers to; the generation counter itself is pinned in the unit tests of `new_file.rs`.
+    let opened = call(&f, "POST", OPEN, Some(&open_body("hello")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    let stale = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&named_body(Some("mine"), true)),
+    );
+    assert_eq!(
+        (stale.status, stale.code().as_str()),
+        (403, "read_only_workflow"),
+        "{}",
+        stale.body
+    );
+}
+
+/// The body of a check, which has a text and no `base_hash`.
+fn check_body(text: &str) -> String {
+    let mut body = Json::object();
+    body.insert("text", Json::str(text));
+    body.compact()
+}
+
+#[test]
+fn with_nothing_open_the_409_comes_before_the_hash_the_text_and_the_name_checks() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let too_large = "a".repeat(262_145);
+    let mut bad_hash = Json::object();
+    bad_hash.insert("text", Json::str(HELLO));
+    bad_hash.insert("base_hash", Json::str("zz"));
+    let mut other = Json::object();
+    other.insert("name", Json::str("other"));
+    other.insert("text", Json::str(HELLO));
+    other.insert("base_hash", Json::Null);
+    let calls = [
+        ("a bad base_hash", "PUT", bad_hash.compact()),
+        ("a text over the limit", "PUT", save_body(&too_large, None)),
+        ("a text with errors", "PUT", save_body("a: [", None)),
+        ("another name", "PUT", other.compact()),
+        ("a text over the limit", "POST", check_body(&too_large)),
+        ("a text with errors", "POST", check_body("a: [")),
+    ];
+    for (what, method, body) in calls {
+        let path = if method == "PUT" {
+            "/api/workflow"
+        } else {
+            "/api/validate"
+        };
+        let reply = call(&f, method, path, Some(&body));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (409, "no_workflow_open"),
+            "{method} {path} with {what}: {}",
+            reply.body
+        );
+    }
+    let other_read = call(&f, "GET", "/api/workflow?name=other", None);
+    assert_eq!(
+        (other_read.status, other_read.code().as_str()),
+        (409, "no_workflow_open"),
+        "a read of another name is not a 404: {}",
+        other_read.body
+    );
+    // A `name` that is malformed, or given twice, is the 400 of the name format, before the 409.
+    for query in ["?name=Not%20A%20Name", "?name=hello&name=hello"] {
+        let reply = call(&f, "GET", &format!("/api/workflow{query}"), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (400, "bad_name"),
+            "{query}: {}",
+            reply.body
+        );
+    }
+}
+
+#[test]
+fn with_nothing_open_the_library_the_runs_and_the_workflows_of_the_project_answer_as_before() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::NothingOpen, small_library());
+    let library = call(&f, "GET", "/api/library", None);
+    assert_eq!(library.status, 200, "{}", library.body);
+    let entry = call(&f, "GET", &entry_path("ready"), None);
+    assert_eq!(entry.status, 200, "{}", entry.body);
+    let workflows = call(&f, "GET", "/api/workflows", None);
+    assert_eq!(workflows.status, 200, "{}", workflows.body);
+    assert!(workflows.body.contains("\"hello\""), "{}", workflows.body);
+    // A run that does not exist is 404 whether or not a workflow is open.
+    let stop = call(&f, "POST", "/api/runs/20261024-0412-a7b3c/stop", Some("{}"));
+    assert_eq!(
+        (stop.status, stop.code().as_str()),
+        (404, "not_found"),
+        "{}",
+        stop.body
+    );
+    let run = call(&f, "GET", "/api/runs/20261024-0412-a7b3c", None);
+    assert_eq!(
+        (run.status, run.code().as_str()),
+        (404, "not_found"),
+        "{}",
+        run.body
+    );
+    let run_workflow = call(&f, "GET", "/api/runs/20261024-0412-a7b3c/workflow", None);
+    assert_eq!(
+        (run_workflow.status, run_workflow.code().as_str()),
+        (404, "not_found"),
+        "{}",
+        run_workflow.body
+    );
 }

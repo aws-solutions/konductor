@@ -499,6 +499,9 @@ them pass. `GET /api/runs` lists the runs it played since it started. It runs
 one run at a time and
 never fails a stage.
 
+`STUB_NO_ROOT=1` starts the session with no workflow open, as `konductor flow view` with no name does: the session has no
+`root`, and the calls that need one answer 409 `no_workflow_open` until `POST /api/workflow/open` or a create makes one.
+
 `STUB_WORKFLOW` picks the workflow of the session, to show the other answers of
 `POST /api/run`. `untrusted` refuses a run with `trust_required`. `blocked`
 ends a run with a blocked stage and its `reason`, and the stage after it stays
@@ -570,7 +573,7 @@ a second run against the same server fails with a 401.
 
 ### Run the page against the Rust server
 
-`konductor flow view <name>` is the real server. It prints a launch address, `http://127.0.0.1:<port>/#<code>`, and
+`konductor flow view [<name>]` is the real server. It prints a launch address, `http://127.0.0.1:<port>/#<code>`, and
 serves the page from the folder named by `KONDUCTOR_CANVAS_DIR` (build it with `npm run build`, which makes `dist/`).
 To use the dev server or the e2e tests with it, give the origin to `WC_API_TARGET`. Start `flow view` from a project
 that has the workflow, a folder with `.konductor/workflows/hello.yml`:

@@ -650,17 +650,19 @@ pub enum FlowAction {
         #[arg(long = "end-leftovers")]
         end_leftovers: bool,
     },
-    /// Start the workflow canvas on a workflow, on the loopback address, and
-    /// print the launch address on one line. The address holds a one-time
-    /// code that works for 60 seconds. No browser is opened. A workflow that
-    /// needs confirmation is shown and asked about first, when there is a
-    /// terminal. The page comes from `KONDUCTOR_CANVAS_DIR`, or from `dist/`
-    /// next to this program. Ctrl+C ends the server and any live session
+    /// Start the workflow canvas on a workflow, or on none, on the loopback
+    /// address, and print the launch address on one line. The address holds a
+    /// one-time code that works for 60 seconds. No browser is opened. A named
+    /// workflow that needs confirmation is shown and asked about first, when
+    /// there is a terminal. The page comes from `KONDUCTOR_CANVAS_DIR`, or from
+    /// `dist/` next to this program. Ctrl+C ends the server and any live session
     /// (exit 0). Exit 64 for a usage error, 74 when the page folder is
     /// missing or the port cannot be bound.
     View {
-        /// The workflow name, which is its file name without `.yml`.
-        name: String,
+        /// The workflow name, which is its file name without `.yml`. Without it
+        /// the page starts with nothing open, and you open, copy or make one
+        /// there.
+        name: Option<String>,
         /// The program that runs each stage of a run started from the
         /// canvas: `kiro-cli`, `claude` or `fake` (`fake` is for tests).
         /// Without it the one runner harness that `konductor install`
@@ -1430,13 +1432,17 @@ mod tests {
                 other => panic!("expected Flow view, got {other:?}"),
             })
         };
-        assert_eq!(parse(&["a"]).unwrap(), ("a".into(), None));
+        assert_eq!(parse(&["a"]).unwrap(), (Some("a".into()), None));
         assert_eq!(
             parse(&["a", "--harness", "claude"]).unwrap(),
-            ("a".into(), Some("claude".into()))
+            (Some("a".into()), Some("claude".into()))
         );
-        // A name is required, and a goal is not a `view` input.
-        assert!(parse(&[]).is_err());
+        // The name is optional (no name opens the page with nothing open), and a goal is not a `view` input.
+        assert_eq!(parse(&[]).unwrap(), (None, None));
+        assert_eq!(
+            parse(&["--harness", "claude"]).unwrap(),
+            (None, Some("claude".into()))
+        );
         assert!(parse(&["a", "--goal", "x"]).is_err());
     }
 

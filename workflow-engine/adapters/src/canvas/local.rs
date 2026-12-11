@@ -14,7 +14,7 @@ use crate::lookup::{Lookup, Scope};
 
 use super::api::{document, ok, only_fields, text_of, ApiError, Reply};
 use super::new_file::refuse_while_running;
-use super::{Root, Shared};
+use super::{OpenRoot, Root, Shared};
 
 /// `<home>/rest` as `~/rest`, and any other path as it is, for showing to a person.
 pub(super) fn display_path(path: &Path, home: Option<&Path>) -> String {
@@ -116,9 +116,11 @@ pub(super) fn open_workflow_with(
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *root = Root {
-            name: name.clone(),
-            source: found.source.clone(),
-            scope: found.scope,
+            open: Some(OpenRoot {
+                name: name.clone(),
+                source: found.source.clone(),
+                scope: found.scope,
+            }),
             generation: root.generation + 1,
         };
     }
