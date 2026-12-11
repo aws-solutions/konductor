@@ -91,8 +91,8 @@ const EXIT_ROOT_IS_HOME: u8 = 77;
 const EXIT_NOT_TRUSTED: u8 = 77;
 /// The environment variable that holds a trust hash, in place of `--trust`.
 const TRUST_ENV: &str = "KONDUCTOR_TRUST";
-/// How many characters of the trust hash the user types to confirm.
-const CODE_LENGTH: usize = 8;
+/// How many characters of the trust hash the question shows. The summary shows all of it.
+const HASH_PREFIX_LENGTH: usize = 8;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Command {
@@ -1824,6 +1824,13 @@ fn not_trusted(
     refusal("trust_required", message, Some(hash), context, out, err)
 }
 
+/// Why a person cannot be asked, as a clause for a sentence: no terminal, or a terminal that cannot take the question.
+fn cannot_ask_because(terminal: &dyn Terminal) -> &'static str {
+    terminal
+        .why_unavailable()
+        .unwrap_or("there is no terminal to ask")
+}
+
 /// The trust refusal when there is no terminal to ask. Under `--json` its envelope has no `trust_hash`: the text tells the
 /// caller not to take the hash from a script, and handing it out here would let a script feed it straight back to
 /// `--trust`. The hash is in `flow check`, and in the refusal for a `--trust` that did not match.
@@ -1989,8 +1996,9 @@ fn gate(
             } else {
                 String::new()
             };
+            let reason = cannot_ask_because(&*ports.terminal);
             let message = format!(
-                "The workflow `{name}` is not trusted, and there is no terminal to ask, so {nothing}.{why} Review \
+                "The workflow `{name}` is not trusted, and {reason}, so {nothing}.{why} Review \
                  it and the files it lists with `konductor flow trust {name}` in a terminal. To run it once without \
                  a terminal, pass `--trust <hash>` (or set {TRUST_ENV}=<hash>) with the hash of the version you \
                  reviewed. Do not take the hash from a file in the repository, such as `.envrc`, or work it out in the \
@@ -2013,12 +2021,12 @@ fn gate(
                     err,
                 ));
             };
-            let question = if assessment.for_verify {
-                "Trust this workflow and verify it?"
+            let then = if assessment.for_verify {
+                " and verify it"
             } else {
-                "Trust this workflow and run it?"
+                " and run it"
             };
-            if !confirmed_with(ports, &summary, hash, question) {
+            if !confirmed_with(ports, name, &summary, hash, then) {
                 let message = format!("The workflow `{name}` was not trusted, so {nothing}.");
                 return Err(not_trusted(&message, hash, context, out, err));
             }
@@ -2035,26 +2043,50 @@ fn gate(
     }
 }
 
-/// Shows the summary and asks the user to type the first characters of `hash`. A bare yes is not enough: a key
-/// pressed before the summary was on screen is already waiting in the input, and it must not be able to confirm what
-/// the user has not seen.
-fn confirmed(ports: &mut TrustPorts, summary: &str, hash: &str, then_run: bool) -> bool {
-    let what = if then_run {
-        "Trust this workflow and run it?"
-    } else {
-        "Trust this workflow?"
-    };
-    confirmed_with(ports, summary, hash, what)
+/// Shows the summary and asks the user to answer y or n. The question names the workflow, which the first line of the
+/// summary also does, and the first characters of its hash.
+fn confirmed(
+    ports: &mut TrustPorts,
+    name: &str,
+    summary: &str,
+    hash: &str,
+    then_run: bool,
+) -> bool {
+    confirmed_with(
+        ports,
+        name,
+        summary,
+        hash,
+        if then_run { " and run it" } else { "" },
+    )
 }
 
-/// [`confirmed`] with the question as it is put.
-fn confirmed_with(ports: &mut TrustPorts, summary: &str, hash: &str, what: &str) -> bool {
-    let code: String = hash.chars().take(CODE_LENGTH).collect();
-    let question = format!(
-        "{what} To confirm, type {code} (the first {CODE_LENGTH} characters of the trust hash). Anything else \
-         cancels:"
+/// [`confirmed`] with the name of the workflow, and the words that follow it in the question: what else a yes does.
+///
+/// A key pressed before the question was on screen is already waiting in the input, and it must not answer what the
+/// user has not seen. The terminal shows the question, drops the input that waits and the input that arrives in the
+/// next moment, and only then reads a line (`Terminal::confirm`). That lowers the risk and does not remove it: input
+/// that is still on its way after the drop is read as the answer. The question names the workflow and the start of
+/// its hash, and a line before it says the same, so a `y` is tied to text that stays on screen when a long summary
+/// scrolls away.
+fn confirmed_with(
+    ports: &mut TrustPorts,
+    name: &str,
+    summary: &str,
+    hash: &str,
+    then: &str,
+) -> bool {
+    let name = workflow_core::trust::plain(name);
+    let prefix: String = hash.chars().take(HASH_PREFIX_LENGTH).collect();
+    let lines = summary.lines().count();
+    // The line stands apart from the summary by one blank line, whatever the summary ended with.
+    let shown = format!(
+        "{}\n\nSummary of '{name}' above: {lines} {}, trust hash {prefix}.\n",
+        summary.trim_end_matches('\n'),
+        if lines == 1 { "line" } else { "lines" }
     );
-    ports.terminal.confirm(summary, &question, &code)
+    let question = format!("Trust '{name}' ({prefix}){then}? [y/N] ");
+    ports.terminal.confirm(&shown, &question)
 }
 
 /// `flow trust <name> [--yes]`.
@@ -2122,16 +2154,22 @@ fn trust_workflow(
     }
     if !yes {
         if !ports.terminal.is_available() {
+            let reason = cannot_ask_because(&*ports.terminal);
+            let mut reason_chars = reason.chars();
+            let reason = reason_chars
+                .next()
+                .map(|first| first.to_uppercase().chain(reason_chars).collect::<String>())
+                .unwrap_or_default();
             let message = format!(
-                "There is no terminal to ask, so `{reference}` was not trusted. Run `konductor flow trust {reference}` in a \
-                 terminal, or pass `--yes` to confirm without being asked."
+                "{reason}, so `{reference}` was not trusted. Run `konductor flow trust {reference}` in a terminal, or \
+                 pass `--yes` to confirm without being asked."
             );
             return refuse_without_terminal(&message, context, out, err);
         }
         let Some(summary) = summary_text(&subject) else {
             return runtime_error("The workflow cannot be summarised.", context, out, err);
         };
-        if !confirmed(ports, &summary, hash, true) {
+        if !confirmed(ports, &reference, &summary, hash, false) {
             let message = format!("The workflow `{reference}` was not trusted.");
             return not_trusted(&message, hash, context, out, err);
         }
@@ -2301,7 +2339,8 @@ mod tests {
             no.shown[0]
         );
         assert!(
-            no.questions[0].starts_with("Trust this workflow and verify it?"),
+            no.questions[0].starts_with("Trust '")
+                && no.questions[0].ends_with(" and verify it? [y/N] "),
             "{}",
             no.questions[0]
         );
@@ -3251,27 +3290,51 @@ mod tests {
 
     // --- trust ------------------------------------------------------------------------------------------------
 
-    /// A terminal that answers from a list and keeps what it was shown.
+    /// What the terminal was shown, without the line that `confirmed_with` adds after the summary.
+    fn summary_part(shown: &str) -> String {
+        let summary = shown
+            .rsplit_once("\n\nSummary of '")
+            .map_or(shown, |(summary, _)| summary);
+        format!("{summary}\n")
+    }
+
+    /// A terminal that answers from lists and keeps what it was shown. Like a real one, it gives what is waiting
+    /// before what arrived in the drain window, and that before what is typed after it, and it drops the first two
+    /// only when it is told to discard.
     struct Scripted {
         available: bool,
-        answers: Vec<bool>,
+        /// Typed before the question was shown.
+        waiting: Vec<String>,
+        /// Arrives inside the drain window, after the question was shown.
+        late: Vec<String>,
+        /// Typed after the drain window.
+        typed: Vec<String>,
         shown: Vec<String>,
         questions: Vec<String>,
-        /// What the user would have to type for each question.
-        codes: Vec<String>,
+        /// The port calls, in order.
+        calls: Vec<&'static str>,
         /// Runs after the summary is shown and before the answer is given, like an edit made while the user reads.
         while_reading: Option<Box<dyn Fn()>>,
+        /// What an unavailable terminal says is the matter, when it is not that there is no terminal.
+        reason: Option<&'static str>,
     }
 
     impl Scripted {
+        /// `answers` are typed after the question, as `y` or `n`.
         fn new(available: bool, answers: &[bool]) -> Scripted {
             Scripted {
                 available,
-                answers: answers.to_vec(),
+                waiting: Vec::new(),
+                late: Vec::new(),
+                typed: answers
+                    .iter()
+                    .map(|yes| if *yes { "y" } else { "n" }.to_string())
+                    .collect(),
                 shown: Vec::new(),
                 questions: Vec::new(),
-                codes: Vec::new(),
+                calls: Vec::new(),
                 while_reading: None,
+                reason: None,
             }
         }
     }
@@ -3281,28 +3344,45 @@ mod tests {
             self.available
         }
 
-        fn confirm(&mut self, summary: &str, question: &str, code: &str) -> bool {
+        fn why_unavailable(&self) -> Option<&'static str> {
+            (!self.available).then(|| self.reason.unwrap_or("there is no terminal to ask"))
+        }
+
+        fn show(&mut self, summary: &str, question: &str) {
+            self.calls.push("show");
             self.shown.push(summary.to_string());
             self.questions.push(question.to_string());
-            self.codes.push(code.to_string());
+        }
+
+        fn discard_pending_input(&mut self) {
+            self.calls.push("discard");
+            self.waiting.clear();
+            self.late.clear();
+        }
+
+        fn read_answer(&mut self) -> Option<String> {
+            self.calls.push("read");
             if let Some(edit) = &self.while_reading {
                 edit();
             }
-            self.answers.remove(0)
+            [&mut self.waiting, &mut self.late, &mut self.typed]
+                .into_iter()
+                .find(|queue| !queue.is_empty())
+                .map(|queue| queue.remove(0))
         }
     }
 
-    /// `flow run` and `flow trust` start the run on a yes, so they say so. `flow view` runs nothing at that point.
+    /// Only `flow run` starts the run on a yes, so only it says so. `flow trust` and `flow view` run nothing at that
+    /// point. The question names the workflow and the first 8 characters of its hash, and ends in `[y/N] `.
     #[test]
     fn the_trust_question_says_it_runs_the_workflow_only_when_it_does() {
         let home = std::env::temp_dir().join(format!("konductor-question-{}", std::process::id()));
         std::fs::create_dir_all(&home).unwrap();
+        let summary =
+            "Workflow: plan\nPath: .konductor/workflows/plan.yml\nTrust hash: 8bb804da0000\n";
         for (then_run, expected) in [
-            (
-                true,
-                "Trust this workflow and run it? To confirm, type 8bb804da ",
-            ),
-            (false, "Trust this workflow? To confirm, type 8bb804da "),
+            (true, "Trust 'plan' (8bb804da) and run it? [y/N] "),
+            (false, "Trust 'plan' (8bb804da)? [y/N] "),
         ] {
             let mut terminal = Scripted::new(true, &[false]);
             let mut store = FileTrustStore::new(Some(&home));
@@ -3310,13 +3390,62 @@ mod tests {
                 store: &mut store,
                 terminal: &mut terminal,
             };
-            assert!(!confirmed(&mut ports, "summary", "8bb804da0000", then_run));
-            assert!(
-                terminal.questions[0].starts_with(expected),
-                "{}",
-                terminal.questions[0]
-            );
+            assert!(!confirmed(
+                &mut ports,
+                "plan",
+                summary,
+                "8bb804da0000",
+                then_run
+            ));
+            assert_eq!(terminal.questions, [expected]);
         }
+        // The verify gate puts the same question with its own ending.
+        let mut terminal = Scripted::new(true, &[false]);
+        let mut store = FileTrustStore::new(Some(&home));
+        let mut ports = TrustPorts {
+            store: &mut store,
+            terminal: &mut terminal,
+        };
+        assert!(!confirmed_with(
+            &mut ports,
+            "plan",
+            summary,
+            "8bb804da0000",
+            " and verify it"
+        ));
+        assert_eq!(
+            terminal.questions,
+            ["Trust 'plan' (8bb804da) and verify it? [y/N] "]
+        );
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// When a long summary scrolls away, the last thing on screen before the question says which workflow it was
+    /// about, how long the summary was and the start of the hash.
+    #[test]
+    fn a_line_before_the_question_names_the_workflow_and_counts_the_summary_lines() {
+        let home = std::env::temp_dir().join(format!("konductor-lead-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let summary = "Workflow: plan\nPath: p.yml\nTrust hash: 8bb804da0000\n";
+        let mut terminal = Scripted::new(true, &[false]);
+        let mut store = FileTrustStore::new(Some(&home));
+        let mut ports = TrustPorts {
+            store: &mut store,
+            terminal: &mut terminal,
+        };
+        assert!(!confirmed(
+            &mut ports,
+            "plan",
+            summary,
+            "8bb804da0000",
+            true
+        ));
+        assert_eq!(
+            terminal.shown,
+            [format!(
+                "{summary}\nSummary of 'plan' above: 3 lines, trust hash 8bb804da.\n"
+            )]
+        );
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -3411,16 +3540,13 @@ mod tests {
         let (code, out, err) = run_trusted(&scratch, &mut terminal, None);
         assert_eq!(code, 0, "{out} {err}");
         assert!(ran(&scratch));
-        // The user types the first characters of the hash that the summary shows, and the question says so.
+        // The summary shows the whole hash, and the question that follows it names the workflow and the first 8.
         let hash = hash_of(&scratch, "plan");
-        assert_eq!(terminal.codes, [hash[..8].to_string()]);
         assert!(terminal.shown[0].contains(&format!("Trust hash: {hash}\n")));
-        assert!(
-            terminal.questions[0].contains(&format!("type {} ", &hash[..8])),
-            "{:?}",
-            terminal.questions
+        assert_eq!(
+            terminal.questions,
+            [format!("Trust 'plan' ({}) and run it? [y/N] ", &hash[..8])]
         );
-        assert!(!terminal.questions[0].contains("y/N"));
         let mut terminal = Scripted::new(true, &[]);
         let second = run_trusted(&scratch, &mut terminal, None);
         assert_eq!(second.0, 0, "{} {}", second.1, second.2);
@@ -3437,6 +3563,143 @@ mod tests {
         assert!(err.contains("was not trusted, so nothing ran"), "{err}");
         assert!(!ran(&scratch));
         assert!(!scratch.1.join(".konductor/trust.json").exists());
+    }
+
+    /// A `y` that was typed before the question was on screen is waiting in the input. It is dropped, not read.
+    #[test]
+    fn a_y_typed_before_the_question_does_not_confirm() {
+        let scratch = Scratch::new("trust-type-ahead");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[]);
+        terminal.waiting = vec!["y".to_string()];
+        let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED, "{err}");
+        assert!(!ran(&scratch));
+        assert!(!scratch.1.join(".konductor/trust.json").exists());
+    }
+
+    /// A `y` that arrives inside the drain window, after the question is shown, is dropped too.
+    #[test]
+    fn a_y_that_arrives_just_after_the_question_does_not_confirm() {
+        let scratch = Scratch::new("trust-late");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[]);
+        terminal.late = vec!["y".to_string()];
+        let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED, "{err}");
+        assert!(!scratch.1.join(".konductor/trust.json").exists());
+    }
+
+    /// The input is dropped after the question is shown, because a question that is not on screen yet cannot be
+    /// answered, and before the answer is read, so that nothing typed earlier is.
+    #[test]
+    fn the_input_is_dropped_after_the_question_is_shown_and_before_it_is_read() {
+        let scratch = Scratch::new("trust-order");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[true]);
+        assert_eq!(run_trusted(&scratch, &mut terminal, None).0, 0);
+        assert_eq!(terminal.calls, ["show", "discard", "read"]);
+    }
+
+    #[test]
+    fn a_y_typed_after_the_question_records_trust() {
+        let scratch = Scratch::new("trust-after");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[]);
+        terminal.typed = vec!["Yes".to_string()];
+        let (code, out, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, 0, "{out} {err}");
+        let hash = hash_of(&scratch, "plan");
+        assert!(
+            std::fs::read_to_string(scratch.1.join(".konductor/trust.json"))
+                .unwrap()
+                .contains(&hash)
+        );
+    }
+
+    /// Only `y` and `yes` confirm. The words that are close to them do not, and neither does the end of the input.
+    #[test]
+    fn anything_but_y_or_yes_declines_at_the_prompt() {
+        for answer in ["", "n", "ye", "yep", "yes please", "no"] {
+            let scratch = Scratch::new("trust-else");
+            scratch.write("plan.yml", VALID);
+            let mut terminal = Scripted::new(true, &[]);
+            terminal.typed = vec![answer.to_string()];
+            let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+            assert_eq!(code, EXIT_NOT_TRUSTED, "{answer:?}: {err}");
+            assert!(!scratch.1.join(".konductor/trust.json").exists());
+        }
+        let scratch = Scratch::new("trust-eof");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[]);
+        assert_eq!(
+            run_trusted(&scratch, &mut terminal, None).0,
+            EXIT_NOT_TRUSTED,
+            "the end of the input is no"
+        );
+        assert!(terminal.calls.contains(&"read"));
+    }
+
+    /// With no terminal nothing is shown, dropped or read, and the exit is 77 as before.
+    #[test]
+    fn a_run_without_a_terminal_exits_77_and_never_touches_the_terminal() {
+        let scratch = Scratch::new("trust-untouched");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(false, &[true]);
+        terminal.waiting = vec!["y".to_string()];
+        let (code, _, _) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(terminal.calls.is_empty(), "{:?}", terminal.calls);
+    }
+
+    /// A terminal that cannot be asked says why. A person at a terminal in raw mode, or in the background, is not told
+    /// that there is no terminal.
+    #[test]
+    fn a_refusal_says_why_the_terminal_cannot_be_asked() {
+        let scratch = Scratch::new("trust-why");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(false, &[]);
+        terminal.reason = Some("the terminal is not in line mode");
+        let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(
+            err.contains("and the terminal is not in line mode, so nothing ran"),
+            "{err}"
+        );
+        assert!(!err.contains("there is no terminal"), "{err}");
+        let (code, _, err) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(
+            err.contains("The terminal is not in line mode, so `plan` was not trusted."),
+            "{err}"
+        );
+        // Without a reason, it is the old sentence.
+        let mut none = Scripted::new(false, &[]);
+        let (_, _, err) = run_trusted(&scratch, &mut none, None);
+        assert!(err.contains("and there is no terminal to ask, so"), "{err}");
+    }
+
+    /// `--yes` and `--trust <hash>` are read before any question, so they ask nothing.
+    #[test]
+    fn yes_flag_and_trust_hash_ask_nothing() {
+        let scratch = Scratch::new("trust-flags");
+        scratch.write("plan.yml", VALID);
+        let hash = hash_of(&scratch, "plan");
+        let mut terminal = Scripted::new(true, &[]);
+        assert_eq!(run_trusted(&scratch, &mut terminal, Some(&hash)).0, 0);
+        assert!(terminal.calls.is_empty(), "{:?}", terminal.calls);
+        let mut terminal = Scripted::new(true, &[]);
+        let (code, _, err) = trust_cmd_in(
+            &scratch,
+            &mut terminal,
+            Some("plan"),
+            true,
+            None,
+            false,
+            Library::builtin(),
+        );
+        assert_eq!(code, 0, "{err}");
+        assert!(terminal.calls.is_empty(), "{:?}", terminal.calls);
     }
 
     #[test]
@@ -5242,7 +5505,7 @@ mod tests {
             run_trusted(&scratch, &mut terminal, None).0,
             EXIT_NOT_TRUSTED
         );
-        let plain = terminal.shown[0].clone();
+        let plain = summary_part(&terminal.shown[0]);
         assert!(!plain.contains("Hint:"), "{plain}");
         // An entry with no records: the summary and the hint line after it.
         record_install(&scratch, IndexEntryStatus::Complete, &[]);
@@ -5251,7 +5514,10 @@ mod tests {
             run_trusted(&scratch, &mut terminal, None).0,
             EXIT_NOT_TRUSTED
         );
-        assert_eq!(terminal.shown[0], format!("{plain}\n{hint}\n"));
+        assert_eq!(
+            summary_part(&terminal.shown[0]),
+            format!("{plain}\n{hint}\n")
+        );
         // The hint is one separate line at the end, with no run of blank lines before it.
         assert!(
             !terminal.shown[0].contains("\n\n\n"),
@@ -5262,7 +5528,7 @@ mod tests {
         let mut terminal = Scripted::new(true, &[false]);
         let (code, _, _) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
         assert_eq!(code, EXIT_NOT_TRUSTED);
-        assert!(terminal.shown[0].ends_with(&format!("\n{hint}\n")));
+        assert!(summary_part(&terminal.shown[0]).ends_with(&format!("\n{hint}\n")));
         // An entry that holds records: no hint.
         record_install(
             &scratch,
@@ -5559,6 +5825,14 @@ mod tests {
         let (code, _, _) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
         assert_eq!(code, EXIT_NOT_TRUSTED);
         assert!(!scratch.1.join(".konductor/trust.json").exists());
+        // `flow trust` runs nothing, so its question does not say "and run it".
+        assert_eq!(terminal.questions.len(), 1);
+        assert!(
+            terminal.questions[0].starts_with("Trust 'plan' (")
+                && terminal.questions[0].ends_with(")? [y/N] "),
+            "{:?}",
+            terminal.questions
+        );
         let (code, out, _) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
         assert_eq!(code, 0);
         assert!(out.starts_with("Trusted `plan` ("), "{out}");
@@ -5574,6 +5848,31 @@ mod tests {
         assert_eq!(
             (code, out.as_str()),
             (0, "`plan` has no trust record. Nothing was removed.\n")
+        );
+    }
+
+    /// A shipped workflow is asked about by its reference, the name its record is kept under.
+    #[test]
+    fn flow_trust_of_a_shipped_workflow_names_its_reference_in_the_question() {
+        let table = table();
+        let scratch = Scratch::new("trust-shipped-question");
+        with_tool_configuration(&scratch);
+        let mut terminal = Scripted::new(true, &[true]);
+        let (code, out, err) = trust_cmd_in(
+            &scratch,
+            &mut terminal,
+            Some("library/plan"),
+            false,
+            None,
+            false,
+            &table,
+        );
+        assert_eq!(code, 0, "{out} {err}");
+        assert_eq!(terminal.questions.len(), 1);
+        assert!(
+            terminal.questions[0].starts_with("Trust 'library/plan' ("),
+            "{:?}",
+            terminal.questions
         );
     }
 

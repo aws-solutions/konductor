@@ -456,7 +456,7 @@ fn ask_to_trust(
         terminal: &mut terminal,
     };
     // `flow view` runs nothing at this point, so the question does not say it will.
-    if confirmed(&mut ports, &summary, hash, false) {
+    if confirmed(&mut ports, name, &summary, hash, false) {
         if let Err(error) = ports.store.record(&key, name, hash) {
             let _ = writeln!(
                 std::io::stderr(),

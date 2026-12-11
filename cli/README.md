@@ -1334,11 +1334,20 @@ directory or anything bigger is treated as not there, and a link is never follow
   `--json` the envelope's `code` tells them apart: `already_running` (with `run_id` and `pid`) or `lock_unreadable`.
 
 
-- `flow trust <name>` shows what the workflow will run and asks you to confirm it. To confirm, you type the first 8
-  characters of the trust hash, which the summary shows. A bare `y` does not confirm, so a key pressed before the
-  summary was on screen cannot trust a workflow you have not read. On a match it records the workflow's trust hash. On a
-  workflow that is already trusted at its current hash it says so and exits 0; `--yes` records it again without the
-  summary or the question. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
+- `flow trust <name>` shows what the workflow will run and asks you to confirm it: `Trust 'plan' (8bb804da)? [y/N]`,
+  with the workflow name and the first 8 characters of its trust hash. Only `y` or `yes`, in any case, confirms.
+  Anything else is no. The command shows the question first and then drops the input that was already waiting and the
+  input that arrives in the next 500 ms, so a key pressed before the question was on screen does not answer it. That
+  lowers the risk and does not remove it. On a slow remote terminal (ssh, mosh), input still in flight after the
+  500 ms can arrive later and answer the question, so do not type ahead there and read the question before you answer.
+  A `y` followed by Ctrl-D with no line end is not an answer: the line must end with Enter, and a partial line at the
+  end of the input is no. If something you typed in those 500 ms was dropped, the terminal says so. A terminal that
+  is not in line mode, a process that is not in the foreground of its terminal, and a command whose input and output
+  are different terminals cannot be asked, and the command exits 77 as it does without a terminal, naming which of
+  these it was. On yes it records the workflow's
+  trust hash. On a workflow that is already trusted at its current hash it says so and exits 0; `--yes` records it
+  again without the summary or the question. `flow run` and `flow verify` ask the same way, with `and run it` and
+  `and verify it` after the name. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
   below), `flow trust` says so, exits 0 and writes nothing. There is no repo-wide form.
 
 - `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, and makes a new
