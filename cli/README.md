@@ -1091,7 +1091,7 @@ konductor flow verify <run-id> [--trust <hash>] [--json]
 konductor flow stop <run-id> [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
-konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers] [--port <n>]
+konductor flow view [<name>] [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers] [--port <n>]
 ```
 
 A workflow is a YAML file, `<name>.yml`, that lists the stages of a piece of work and the agent that does each one.
@@ -1415,7 +1415,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   `and verify it` after the name. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
   below), `flow trust` says so, exits 0 and writes nothing. There is no repo-wide form.
 
-- `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, and makes a new
+- `flow view [<name>]` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, and makes a new
   one in the project's `.konductor/workflows/` (a session with no project folder answers `no_project`; with no git
   folder and no `.konductor/`, the working folder is the project), on the loopback
   address (`127.0.0.1`, a port the system picks or the one that `--port` names, never another address) and prints one line:
@@ -1446,15 +1446,15 @@ directory or anything bigger is treated as not there, and a link is never follow
   root and a `flow run` at the root contend for one lock. `.konductor/runs/` is made, with `.konductor/.gitignore`, when
   the first run starts. A workflow that is not in a project is refused a run. No call of the canvas grants trust.
   `trust_required` names the command to run in a terminal. If the workflow needs your confirmation and there is a
-  terminal, `flow view` shows the summary of `flow trust` and asks the same question before the server starts. If you
-  cancel, or there is no terminal, the server still starts, and a run is refused until you run `flow trust <name>`. A
-  Run from the page of a workflow that is still not trusted asks at the same terminal while the page waits (`y` trusts
-  it and starts the run; the page waits up to 12 seconds). That question shows every stage's prompt in full with its
-  `{run.<param>}` references unfilled, the params with their defaults and each stage's outcome, as well as the summary,
-  and every line the page wrote (the summary, each stage's header, its prompt and outcome, the goal and the params)
-  starts with `| `. A Ctrl+C ends the question with "Question cancelled with Ctrl+C", and the terminate signal or a
-  hangup with "The server stopped while the question was open"; neither trusts anything. A `y` trusts that text, as
-  `flow trust` does, and does not cover the
+  terminal, `flow view` shows the summary of `flow trust` and asks the same question before the server starts, when
+  you gave a name. If you cancel, or there is no terminal, the server still starts, and a run is refused until you run
+  `flow trust <name>`. A Run from the page of a workflow that is still not trusted asks at the same terminal while the
+  page waits (`y` trusts it and starts the run; the page waits up to 12 seconds). That question shows every stage's
+  prompt in full with its `{run.<param>}` references unfilled, the params with their defaults and each stage's outcome,
+  as well as the summary, and every line the page wrote (the summary, each stage's header, its prompt and outcome,
+  the goal and the params) starts with `| `. A Ctrl+C ends the question with "Question cancelled with Ctrl+C", and the
+  terminate signal or a hangup with "The server stopped while the question was open"; neither trusts anything. A `y`
+  trusts that text, as `flow trust` does, and does not cover the
   goal or the params of the Run, which are listed apart: a later Run of the same file with another goal asks nothing.
   Nothing is asked if the question would take more than 200 rows plus the closing three lines, or 16 KiB (a line
   counts as the rows it wraps to at the width of the terminal, 80 if unknown, and three or more blank lines, or
@@ -1516,6 +1516,13 @@ directory or anything bigger is treated as not there, and a link is never follow
   do not open the printed address: the launch code is in that address, and whatever listens on that port on your
   machine could read it. That a held port is refused is tested on Linux only. On macOS and BSD a program that listens
   on all addresses on the same port does not stop a bind to `127.0.0.1`, so pick an unused port there too.
+
+- `flow view` with no name looks nothing up and asks no trust question. The server starts with no workflow open, and
+  the page or a client opens, copies or makes one. The session has no `root` until then, and `getWorkflow`,
+  `saveWorkflow`, `checkWorkflow` and `startRun` answer 409 `no_workflow_open`, with a `fix`. `listRuns` answers an
+  empty list, and the workflows of the project are still listed. A name that is not a name is still a usage error, `64`.
+  Without a project, the note about the missing project is still printed, and making a workflow answers
+  `no_project` (contract 1.30.0).
 
 **Trust.** A project workflow runs only after you confirm it, once for each workflow. So does any workflow with a
 `run` check, in every scope, because the check starts a program with your rights. The summary shows each command whole.
