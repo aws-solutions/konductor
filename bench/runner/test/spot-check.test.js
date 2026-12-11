@@ -48,6 +48,11 @@ test('buildSpotCheck leaves out pairs where no point was graded for either answe
   assert.equal(s.pairs, 2);
 });
 
+test('parseSheet reads the ticks of the Better line only, not a checkbox inside an answer excerpt', () => {
+  const sheet = '## Item 1\n\n> - [x] A done item\n> - [x] B done item\n\nBetter: [ ] A  [ ] B  [ ] about the same\n\nScore A (0-100): ____   Score B (0-100): ____\n\n## Item 2\n\nBetter: [ ] A  [x] B  [ ] about the same\n\nScore A (0-100): 40   Score B (0-100): 70\n';
+  assert.deepEqual(parseSheet(sheet), [{ n: 1, better: null, scoreA: null, scoreB: null }, { n: 2, better: 'B', scoreA: 40, scoreB: 70 }]);
+});
+
 test('panelMark is the mark most judges gave, split when all differ', () => {
   assert.equal(panelMark({ a: 'pass', b: 'pass', c: 'fail' }), 'pass');
   assert.equal(panelMark({ a: 'pass', b: 'partial', c: 'fail' }), 'split');

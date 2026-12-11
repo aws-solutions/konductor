@@ -121,7 +121,8 @@ function buildSpotCheck({ root, summary, classOf, n = 20, top = 5, seed = 1, exc
 function parseSheet(md) {
   return md.split(/^## Item /m).slice(1).map((part) => {
     const n = Number(part.match(/^(\d+)/)[1]);
-    const box = (label) => new RegExp(`\\[[xX]\\] ${label}`).test(part);
+    const betterLine = part.match(/^Better:.*$/m)?.[0] ?? '';   // only this line: an answer excerpt may hold "- [x] A ..." of its own
+    const box = (label) => new RegExp(`\\[[xX]\\] ${label}`).test(betterLine);
     const better = box('A') ? 'A' : box('B') ? 'B' : box('about the same') ? 'same' : null;
     const score = (side) => { const m = part.match(new RegExp(`Score ${side} \\(0-100\\):\\s*(\\d+(?:\\.\\d+)?)`)); return m ? Number(m[1]) : null; };
     return { n, better, scoreA: score('A'), scoreB: score('B') };
