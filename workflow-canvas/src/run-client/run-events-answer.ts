@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { RunEvent } from '../execution/core/run-follow';
+import { isStageOutputs, type RunEvent } from '../execution/core/run-follow';
 import { timestampMs } from '../execution/core/timestamp';
 
 /** The answer of `GET /api/runs/{id}/events`, as `api/openapi.yaml` gives it. */
@@ -44,11 +44,20 @@ function isTimestamp(value: unknown): value is string {
 
 // The contract requires `at`, but an event without a readable one still moves
 // the stage: only its time is lost, and the page then times what it watched.
+// It requires `outputs` on a `passed` event too, but an older server sends
+// none, so only a `passed` event whose list is not a list of paths is one
+// this page does not read. The contract keeps the list empty until a stage
+// passes, so on another status it is dropped and the stage still moves, as
+// the read of the run does.
 function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
-  const { stage, status, reason, at } = fields;
+  const { stage, status, reason, at, outputs } = fields;
   if (!isText(stage) || !STAGE_STATUSES.has(status)) return undefined;
   if (status === 'blocked' && !isText(reason)) return undefined;
   if (status !== 'blocked' && reason !== undefined) return undefined;
+  const passed = status === 'passed';
+  if (passed && outputs !== undefined && !isStageOutputs(outputs)) {
+    return undefined;
+  }
   return {
     seq,
     type: 'stage_state',
@@ -56,6 +65,7 @@ function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
     status: status as 'running' | 'passed' | 'blocked',
     ...(isText(reason) ? { reason } : {}),
     ...(isTimestamp(at) ? { at } : {}),
+    ...(passed && isStageOutputs(outputs) ? { outputs } : {}),
   };
 }
 

@@ -68,6 +68,29 @@ export function createReasonOf(capabilities: Capabilities): string | undefined {
     : CREATE_UNAVAILABLE;
 }
 
+// Unlike `serves`, a session that lists nothing does not count: such a server
+// predates the operations this is asked about, and the page goes on as it did
+// without them.
+function lists(capabilities: Capabilities, operation: string): boolean {
+  return capabilities?.includes(operation) === true;
+}
+
+/**
+ * Whether the page may read the file a past run used. A server that does not
+ * list it has the saved file drawn without asking.
+ */
+export function runWorkflowServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'getRunWorkflow');
+}
+
+/**
+ * Whether Stop run may ask a run to stop. A server that does not list it
+ * keeps Stop run off, with `CANNOT_STOP_RUN` to say why.
+ */
+export function runStopServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'stopRun');
+}
+
 /**
  * Why the output of a stage cannot be shown, when it cannot. Without the
  * event stream the run is followed by reading the run itself, which reports

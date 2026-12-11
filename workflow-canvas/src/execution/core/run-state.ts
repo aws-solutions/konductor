@@ -11,6 +11,11 @@ export interface RunStageState {
   readonly status: 'pending' | 'running' | 'passed' | 'blocked';
   /** Set when `status` is `blocked`. */
   readonly reason?: string;
+  /**
+   * The paths the stage reported, set only when `status` is `passed` and the
+   * server reports them.
+   */
+  readonly outputs?: readonly string[];
 }
 
 /**
@@ -39,12 +44,31 @@ function outcomeOf(state: RunState): RunOutcome | undefined {
   };
 }
 
+function samePaths(
+  one: readonly string[] | undefined,
+  other: readonly string[] | undefined,
+): boolean {
+  if (one === undefined || other === undefined) return one === other;
+  return (
+    one.length === other.length && one.every((path, at) => path === other[at])
+  );
+}
+
 function stageWith(
   stage: FollowedStage,
   reported: RunStageState | undefined,
 ): FollowedStage {
   if (reported === undefined) return stage;
-  if (reported.status === stage.status && reported.reason === stage.reason) {
+  // A read with no paths does not take away the ones the events gave.
+  const outputs =
+    reported.status === 'passed'
+      ? (reported.outputs ?? stage.outputs)
+      : undefined;
+  if (
+    reported.status === stage.status &&
+    reported.reason === stage.reason &&
+    samePaths(outputs, stage.outputs)
+  ) {
     return stage;
   }
   return {
@@ -54,6 +78,7 @@ function stageWith(
     dropped: stage.dropped,
     ...stageTimes(stage),
     ...(reported.reason === undefined ? {} : { reason: reported.reason }),
+    ...(outputs === undefined ? {} : { outputs }),
   };
 }
 

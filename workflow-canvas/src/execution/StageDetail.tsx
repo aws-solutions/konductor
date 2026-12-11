@@ -42,8 +42,8 @@ export function StageDetail({
   /**
    * A changed non-zero value takes the keyboard to this heading. The Run view
    * asks for that when a run starts: the Run the person pressed goes with the
-   * panel it was in, and the Stop run that replaces it is disabled, so
-   * without this the focus would fall to the document body.
+   * panel it was in, so without this the focus would fall to the document
+   * body.
    */
   focusRequest?: number;
   /** Gives the sentence for a reason code, as the run view says it. */

@@ -1221,9 +1221,17 @@ there opens a panel with the **Goal** box and a box for every other param the
 recipe declares, with their declared defaults in them, and the **Run** inside
 that panel starts the run. Run stays off until the goal and every required
 input have values that fit the contract. While a run goes on, that place holds
-**Stop run** instead, which is off: this version of the API has no call that
-stops a run, which the control and a line in the view both say. Closing the
-page stops the reading, not the run.
+**Stop run** instead. On a server whose session lists `stopRun`, it calls
+`POST /api/runs/{id}/stop` with `{}` and reads **Stopping** while it asks.
+Once the server saves the ask, a line in the view says the stop was requested.
+A saved ask can be made again, as the contract allows. A 409 `not_running` says
+there was nothing to stop and reads the run once, as the poll does; any other
+refusal shows in an alert and leaves Stop run on to try again. Each answer is
+also said in the page's live region. The stopped run then reads as any halted
+run: the head says `Run halted at <stage>.`, the stage gives the
+`STOPPED` sentence, and the Runs list says Halted. On a server that does not
+list `stopRun`, Stop run is off, which the control and a line in the view both
+say. Closing the page stops the reading, not the run.
 
 The past runs are not here: the **Runs** place is the list of them, and it
 draws the floor of the one that is opened.
@@ -1237,10 +1245,16 @@ draws the floor of the one that is opened.
   against the kept copy as well as drawn from it: the order its events are
   replayed in is that file's stage order, so renaming a stage and saving
   leaves the run's own stages and the counts above them alone. A run this page did not start,
-  one it joined or took up again after a reload, has no such copy: this
-  version of the API does not give a run its own recipe, so the view shows
-  the file as it is now, says so above the drawing, and marks a stage that
-  run's events never named as one it reported nothing of: `Not reported`, with
+  one it joined or took up again after a reload, has no such copy here. On a
+  server whose session lists `getRunWorkflow`, the page reads the copy the
+  server kept (`GET /api/runs/{id}/workflow`), checks its text with
+  `POST /api/validate` for the drawing, and only then follows the run, so its
+  events are read once, in that file's order. When the server says the file
+  saved now has `changed`, the floor says so above the drawing. Without that
+  call, for a run that kept no copy, for a copy the server now rejects, and
+  for any failed read, the view shows the file as it is now, says so above
+  the drawing, and marks a stage that run's events never named as one it
+  reported nothing of: `Not reported`, with
   an empty bar and no line of output, which is not the `No run yet` of a card
   with no run behind it at all. It has no components tray, no dragging and no
   data handle, an output link cannot be picked or deleted on it, and the
@@ -1269,17 +1283,23 @@ draws the floor of the one that is opened.
   against the file as it is saved now has no count and no bar at all: the
   stages of a file that is not the run's own are nothing to count it against,
   and a share of that total would be a claim about a run whose recipe the
-  API does not keep. Its outcome, its elapsed time and the stage it has at
-  work or stopped at are its own, so those stay, and the sentence the page
-  announces drops the count with them.
+  page does not have. A run drawn from the copy the server kept is counted
+  like one this page started. Its outcome, its elapsed time and the stage it
+  has at work or stopped at are its own, so those stay, and the sentence the
+  page announces drops the count with them.
 - The **Agent view** down the side belongs to the picked stage. Its name, a
   pill with its state, the checks its `done_when` waits for, why it stopped the
   run, and the agent and harness that run it all stay above the tabs, so none
   of them is hidden behind one. **Agent** is the tab a run is watched on:
   tiles for **Doing now**, **Time** and **Harness** over the output that
-  harness streams. **Output** lists the outputs the stage declares, with a
-  note that the run does not report which of them the stage left behind,
-  because this version of the contract has no such field; **YAML** shows the
+  harness streams. **Output** lists the outputs the stage declares. For a
+  stage that passed, it then lists the paths the stage reported, under
+  **Reported when it passed**: the server keeps the stage's own report and
+  does not check those paths on disk. A passed stage with an empty list says
+  the run reported no paths for it, since a run kept before the server
+  reported paths reads as empty too. A stage that has not passed, or a run
+  whose server sends no `outputs`, keeps the note under its declared outputs
+  that the run does not report which of them the stage left behind; **YAML** shows the
   lines of the saved file that the stage takes up (`range`), read-only.
   **Stages** is every stage of the recipe as a row, its kind icon, its name,
   where it is, the latest line of its output and how long it worked, so a
@@ -1299,8 +1319,8 @@ draws the floor of the one that is opened.
   stays chosen as the run moves from stage to stage: with no card picked the
   panel follows the stage at work, so a run is watched without choosing
   anything. A stage with no keys to show belongs to a run drawn against the
-  file as it is saved now, which is a run this page did not start, or to a run
-  whose events name a stage the file does not have.
+  file as it is saved now, which is a run this page did not start and has no
+  copy of, or to a run whose events name a stage the file does not have.
 - **Doing now** is the latest line the stage's harness printed, because the
   run streams `console` events and nothing finer; for a stage that has printed
   none it says where the stage is instead. **Time** is how long the stage has
@@ -1336,15 +1356,17 @@ draws the floor of the one that is opened.
   values, then the page follows the run through `GET /api/runs/{id}/events`, a
   long poll the server may hold open for `LONG_POLL_WAIT_S` seconds. Enter in
   the Goal box starts a run, like the button; Enter in another input adds a
-  line. A start the server takes replaces Run with **Stop run**, which is off,
-  so the keyboard goes to the heading of the Agent view instead: the Run that
-  was pressed leaves the page with the panel, and a disabled button cannot
-  hold focus. Closing the panel any other way, with Escape or a click
-  outside, puts the keyboard back on the **Run** that opened it. A
-  start the server refuses leaves the panel open with the typed values in it,
-  so the refusal is read beside the boxes it is about. A start whose outcome
-  the page cannot tell keeps Run where it is, off, with the reason on it: the
-  page will not show a Stop run for a run it cannot say is going.
+  line. A start the server takes replaces Run with **Stop run**, and the
+  keyboard goes to the heading of the Agent view: the Run that was pressed
+  leaves the page with the panel, and on a server that cannot stop a run Stop
+  run is off and cannot hold focus. A run that ends while Stop run holds the
+  keyboard gives it to the **Run** that takes its place. Closing the panel
+  any other way, with Escape or a click outside, puts the keyboard back on
+  the **Run** that opened it. A start the server refuses leaves the panel
+  open with the typed values in it, so the refusal is read beside the boxes
+  it is about. A start whose outcome the page cannot tell keeps Run where it
+  is, off, with the reason on it: the page will not show a Stop run for a run
+  it cannot say is going.
 - If the server answers 409 `already_running`, as it does when a run from
   another tab is going, the page follows the run named in that answer instead
   of starting one, and the inputs typed are not used for it. A line above the
@@ -1552,19 +1574,28 @@ to Canvas returns to the canvas view it was left from.
   but did not start, having joined it after a 409 or taken it up again after a
   reload, ran on whatever harness started it, so its harness is read like any
   other run's.
-- **A past run is drawn against the file as it is saved now.** Nothing in this
-  version of the contract carries the workflow a run used: `GET /api/runs`
-  gives a run's id, start, end, harness, status and goal, and its events give
-  stage names and states. So a run the page did not start itself says, above the drawing,
-  that the stages are the file as it is saved now; a stage no event of the run
-  named is marked as one the run reported nothing of, in its card and in its
-  panel, rather than carrying the `Not run` of a stage that was in the run and
-  did not start; and a stage the run's events name that the file no longer has
-  is named in that note. A run this page started is drawn from the file it
-  kept at that moment, as the Run view draws it, and says none of this. An
-  immutable workflow snapshot or revision on a run, which a client could read
-  back, would let a past run be drawn as it ran; that is a server dependency,
-  and no contract or stub change was made for it here.
+- **A past run is drawn from the file it used.** On a server whose session
+  lists `getRunWorkflow`, opening a run the page did not start reads
+  `GET /api/runs/{id}/workflow`, which answers with the run's text and
+  `changed`. The text is checked with `POST /api/validate`, whose `view` is
+  what the floor draws, and the run's events are read only once that is done,
+  in the order of that file. When `changed` is true the note above the
+  drawing says the recipe saved now is different, or could not be compared
+  with it, since the server also says `changed` when it cannot compare the
+  two. A session that lists nothing is not asked, because a server from
+  before that list has no such call. A run this page started is drawn from
+  the file it kept at that moment, as the Run view draws it, and asks for no
+  copy.
+- **Without that file a past run is drawn against the file as it is saved
+  now.** That is a server without the call, a run that kept no copy (404
+  `workflow_not_kept`), a copy whose check comes back with no `view`, such as
+  the copy of another workflow joined on the Run page, which is checked as
+  the root, and any failed or cut-short read. Such a run says, above the
+  drawing, that the stages are the file as it is saved now; a stage no event
+  of the run named is marked as one the run reported nothing of, in its card
+  and in its panel, rather than carrying the `Not run` of a stage that was in
+  the run and did not start; and a stage the run's events name that the file
+  no longer has is named in that note.
 - A run still going that the page is not already following has its own clock
   in this place, ticking every `RUN_TICK_MS`, so its elapsed time moves on
   through a stage that sends nothing for the twenty seconds a long poll can be

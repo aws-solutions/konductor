@@ -528,6 +528,34 @@ mod tests {
         }
     }
 
+    /// A save of a user root is refused when an open in its gap moves the root to the project file of the same name,
+    /// which only the generation tells apart.
+    #[test]
+    fn a_save_of_a_user_root_is_refused_after_an_open_of_the_project_file_of_its_name() {
+        let hash = workflow_core::trust::sha256_hex(HELLO.as_bytes());
+        let mut save = Json::object();
+        save.insert("text", Json::str(&format!("{HELLO}# edited\n")));
+        save.insert("base_hash", Json::Str(hash));
+        let session = Session::new("open-gap-same-name", true);
+        std::fs::write(session.file("hello"), HELLO).unwrap();
+        let shared = session.shared();
+        let open_the_project_file = || {
+            super::super::local::open_workflow(&shared, &open_body("hello"))
+                .expect("the open works");
+        };
+        let refused = save_workflow_with(&shared, &save, &open_the_project_file)
+            .err()
+            .expect("the save is refused");
+        assert_eq!((refused.status, refused.code), (403, "read_only_workflow"));
+        for file in [
+            session.file("hello"),
+            session.home.join(".konductor/workflows/hello.yml"),
+        ] {
+            let text = std::fs::read_to_string(file).unwrap();
+            assert!(!text.contains("# edited"), "the save wrote nothing");
+        }
+    }
+
     /// A start that read the root and then waits for its lock is refused when an open moves the root in that gap.
     #[test]
     fn a_start_that_began_before_an_open_is_refused_after_it() {
