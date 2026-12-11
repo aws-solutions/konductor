@@ -8,6 +8,7 @@ import Header from '@cloudscape-design/components/header';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -31,6 +32,24 @@ import { messageOf, settleRootMove } from './root-move';
 function copyNameOf(entry: LibraryEntry): string {
   const bare = entry.name.slice('library/'.length);
   return `${bare.slice(0, 59)}-copy`;
+}
+
+function EntryDetails({
+  entry,
+  badge,
+}: {
+  entry: LibraryEntry;
+  badge: ReactNode;
+}) {
+  return (
+    <SpaceBetween size="s">
+      <Box>{entry.summary}</Box>
+      <SpaceBetween direction="horizontal" size="xs" alignItems="center">
+        {badge}
+        {entry.waits && <Box color="text-body-secondary">{entry.waits}</Box>}
+      </SpaceBetween>
+    </SpaceBetween>
+  );
 }
 
 function EntryCard({
@@ -80,12 +99,7 @@ function EntryCard({
         </Header>
       }
     >
-      <SpaceBetween size="s">
-        <Box>{entry.summary}</Box>
-        <SpaceBetween direction="horizontal" size="xs" alignItems="center">
-          <Badge color="green">Ready</Badge>
-        </SpaceBetween>
-      </SpaceBetween>
+      <EntryDetails entry={entry} badge={<Badge color="green">Ready</Badge>} />
     </Container>
   );
 }
@@ -93,13 +107,10 @@ function EntryCard({
 function UpcomingCard({ entry }: { entry: LibraryEntry }) {
   return (
     <Container header={<Header variant="h3">{entry.title}</Header>}>
-      <SpaceBetween size="s">
-        <Box>{entry.summary}</Box>
-        <SpaceBetween direction="horizontal" size="xs" alignItems="center">
-          <Badge color="grey">Upcoming</Badge>
-          <Box color="text-body-secondary">{entry.waits}</Box>
-        </SpaceBetween>
-      </SpaceBetween>
+      <EntryDetails
+        entry={entry}
+        badge={<Badge color="grey">Upcoming</Badge>}
+      />
     </Container>
   );
 }
@@ -197,6 +208,9 @@ export function LibraryView({
   const [read, setRead] = useState<LibraryState>();
   const list: LibraryState =
     read?.ports === ports ? read : { ports, phase: 'loading' };
+  const entries = list.phase === 'loaded' ? list.entries : [];
+  const ready = entries.filter((entry) => entry.status === 'ready');
+  const upcoming = entries.filter((entry) => entry.status === 'planned');
   const [opened, setOpened] = useState<{
     entry: LibraryEntry;
     document?: WorkflowDocument;
@@ -449,30 +463,21 @@ export function LibraryView({
                 No shipped recipes are available.
               </Box>
             )}
-            {list.phase === 'loaded' &&
-              list.entries
-                .filter((entry) => entry.status === 'ready')
-                .map((entry) => (
-                  <EntryCard
-                    key={entry.name}
-                    entry={entry}
-                    activeRunReason={activeRunReason}
-                    {...(library === undefined ? {} : { library })}
-                    onOpen={() => open(entry)}
-                    onStart={() => startFrom(entry)}
-                    openRef={(button) => {
-                      if (button) entryButtons.current.set(entry.name, button);
-                      else entryButtons.current.delete(entry.name);
-                    }}
-                  />
-                ))}
-            {list.phase === 'loaded' && (
-              <UpcomingSection
-                entries={list.entries.filter(
-                  (entry) => entry.status === 'planned',
-                )}
+            {ready.map((entry) => (
+              <EntryCard
+                key={entry.name}
+                entry={entry}
+                activeRunReason={activeRunReason}
+                {...(library === undefined ? {} : { library })}
+                onOpen={() => open(entry)}
+                onStart={() => startFrom(entry)}
+                openRef={(button) => {
+                  if (button) entryButtons.current.set(entry.name, button);
+                  else entryButtons.current.delete(entry.name);
+                }}
               />
-            )}
+            ))}
+            <UpcomingSection entries={upcoming} />
           </SpaceBetween>
         )}
         {creating && (
