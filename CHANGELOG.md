@@ -186,6 +186,7 @@ reference.
 - `library/k-verify` writes its evidence report when the build, tests or lint fail, then stops.
 - The workflow canvas shows the workflow's name as its title, with Design and Run as a switch in the page header.
 - The workflow canvas announces "Ready. Press Run to start." only once a workflow has loaded.
+- The Design canvas is as tall as the window, and a long recipe opens readable from its top; drag to pan, Fit shows it all.
 - The workflow canvas draws run-order ports as small dots that show on hover, focus or select, in place of jigsaw tabs.
 - The workflow canvas API session response reports `konductor_version`, `capabilities` and `limits`.
 - The workflow canvas shows the goal of a run it did not start, from the list of past runs, quotes only the start of a long one, and says when that goal was cut.
@@ -193,6 +194,7 @@ reference.
 - The workflow canvas times each stage from the `at` of its events, so a stage that started before the page joined, or one of a past run opened from Runs, shows its own time, and the checks list says Deferred means a check has not passed.
 - The workflow canvas Runs list shows each run's goal, and how long it took and its harness when the server lists them.
 - The workflow canvas Stop run button asks the server to stop the run when its session lists `stopRun`.
+- The workflow canvas keeps the Run panel and the checks list inside a narrow window, and scrolls the Run panel when the window is short.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`

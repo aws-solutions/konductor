@@ -88,17 +88,9 @@
   color: var(--wf-text-muted);
 }
 
-/* The drawing sits under the floor bar and keeps its own height. */
+/* The drawing sits under the floor bar and takes the height left under it. */
 .wf-canvas-flow {
   position: relative;
-  flex: none;
-}
-
-/*
- * With `fill`, the drawing takes the height its container gives it instead.
- * The Run view asks for this so that the cards of a run use the whole floor.
- */
-.wf-canvas-flow-fill {
   flex: 1 1 auto;
   min-height: 0;
 }
