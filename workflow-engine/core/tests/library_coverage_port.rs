@@ -588,6 +588,7 @@ fn an_answer_that_is_neither_plan_nor_skip_stops_the_run_before_the_analysis() {
         .map(|stage| stage.name)
         .collect();
     assert_eq!(order.first().map(String::as_str), Some("discover"));
+    assert_eq!(order.get(1).map(String::as_str), Some("coverage"));
     assert!(
         prompt_of(&text, "confirm").contains(
             "Read {run.e2e_planning} as the discover stage did, with the spaces around it removed and in any case."
