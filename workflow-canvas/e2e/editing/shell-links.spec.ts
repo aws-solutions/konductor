@@ -20,6 +20,7 @@ async function dragLink(
   sourceName: string,
   targetName: string,
 ) {
+  await designer.scrollToDrawing();
   const source = designer.stage(sourceName).locator('.wf-data-port-out');
   const target = designer.stage(targetName).locator('.wf-data-port-in');
   const sourceBox = await stableBox(source);
@@ -37,6 +38,7 @@ async function dragSequence(
   sourceName: string,
   targetName: string,
 ) {
+  await designer.scrollToDrawing();
   const source = designer.stage(sourceName).locator('.wf-port-out');
   const target = designer.stage(targetName).locator('.wf-port-in');
   const sourceBox = await stableBox(source);

@@ -53,8 +53,8 @@ export function RunDrawing({
   return (
     <WorkflowCanvas
       graph={graph}
-      // The Run floor is as tall as the window, so the drawing fills it.
-      fill
+      // A run is watched by its cards, so every one of them stays in sight.
+      fitWhole
       floor={{
         file: spec.name,
         summary: floorSummary(graph),

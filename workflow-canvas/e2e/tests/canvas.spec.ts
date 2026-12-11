@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Locator } from '@playwright/test';
 import { STUB_LAUNCH_CODE } from '../../playwright.shared';
-import { MIN_ZOOM } from '../../src/canvas/view';
+import {
+  CANVAS_MIN_HEIGHT,
+  MIN_ZOOM,
+  READABLE_ZOOM,
+} from '../../src/canvas/view';
 import { expect, test } from '../support/fixtures';
 import {
   answerRunWith,
@@ -221,7 +225,12 @@ function workflowOf(count: number) {
  * floor being derived from the tallest allowed graph prevents.
  */
 async function expectFitNotClamped(canvas: WorkflowCanvasPage) {
-  const scale = await canvas.page.evaluate(() => {
+  expect(await zoomOf(canvas)).toBeGreaterThan(MIN_ZOOM);
+}
+
+/** The zoom the drawing is shown at. */
+async function zoomOf(canvas: WorkflowCanvasPage): Promise<number> {
+  return canvas.page.evaluate(() => {
     const viewport = document.querySelector<HTMLElement>(
       '.react-flow__viewport',
     );
@@ -229,8 +238,25 @@ async function expectFitNotClamped(canvas: WorkflowCanvasPage) {
       /scale\(([\d.]+)\)/.exec(viewport?.style.transform ?? '')?.[1] ?? '0',
     );
   });
+}
 
-  expect(scale).toBeGreaterThan(MIN_ZOOM);
+/** Asserts that a node lies inside the drawing pane, top to bottom. */
+async function expectInPane(canvas: WorkflowCanvasPage, node: Locator) {
+  const pane = await canvas.graph.locator('.react-flow__pane').boundingBox();
+  const box = await node.boundingBox();
+  expect(box?.y).toBeGreaterThanOrEqual(pane?.y ?? 0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
+    (pane?.y ?? 0) + (pane?.height ?? 0),
+  );
+}
+
+/** Asserts a tall drawing opened readable, with its intent at the top. */
+async function expectReadableFromTop(canvas: WorkflowCanvasPage) {
+  await expect.poll(() => zoomOf(canvas)).toBeGreaterThanOrEqual(READABLE_ZOOM);
+  const pane = await canvas.graph.locator('.react-flow__pane').boundingBox();
+  const intent = await canvas.node('node-intent').boundingBox();
+  expect(intent?.y).toBeGreaterThanOrEqual(pane?.y ?? 0);
+  expect(intent?.y).toBeLessThan((pane?.y ?? 0) + 0.2 * (pane?.height ?? 0));
 }
 
 /** Asserts that every node of the graph lies inside the canvas. */
@@ -249,7 +275,7 @@ async function expectEveryNodeInCanvas(canvas: WorkflowCanvasPage) {
   }
 }
 
-test('fits every node of a workflow of 40 stages in the canvas', async ({
+test('opens a workflow of 40 stages readable from its top, and Fit shows every node', async ({
   page,
 }) => {
   await page.route('**/api/session', (route) =>
@@ -262,7 +288,84 @@ test('fits every node of a workflow of 40 stages in the canvas', async ({
   await canvas.open(STUB_LAUNCH_CODE);
 
   await expect(canvas.graph.locator('.react-flow__node')).toHaveCount(41);
-  await expectEveryNodeInCanvas(canvas);
+  await expectReadableFromTop(canvas);
+
+  await canvas.graph.getByRole('button', { name: 'Fit' }).click();
+
+  await expect(() => expectEveryNodeInCanvas(canvas)).toPass();
+  await expectFitNotClamped(canvas);
+});
+
+test('gives the Design drawing the height of the window, and never less than the smallest pane', async ({
+  canvas,
+  page,
+}) => {
+  await canvas.expectWorkflowDrawn();
+  const drawing = page.getByRole('region', { name: 'Drawing' });
+  const pane = canvas.graph.locator('.react-flow__pane');
+
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await expect
+    .poll(async () => (await drawing.boundingBox())?.height)
+    .toBeCloseTo(1200 - 32, 0);
+  await expect
+    .poll(async () => {
+      const box = await drawing.boundingBox();
+      const paneBox = await pane.boundingBox();
+      return Math.round(
+        (box?.y ?? 0) +
+          (box?.height ?? 0) -
+          (paneBox?.y ?? 0) -
+          (paneBox?.height ?? 0),
+      );
+    })
+    .toBe(0);
+
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect
+    .poll(async () => (await pane.boundingBox())?.height)
+    .toBeGreaterThanOrEqual(CANVAS_MIN_HEIGHT);
+});
+
+test('keeps the side panel below the drawing in a one-column window', async ({
+  canvas,
+  page,
+}) => {
+  await page.setViewportSize({ width: 860, height: 600 });
+  await canvas.expectWorkflowDrawn();
+  const pane = canvas.graph.locator('.react-flow__pane');
+  const side = page.getByRole('complementary', { name: 'Side panel' });
+
+  await expect
+    .poll(async () => {
+      const paneBox = await pane.boundingBox();
+      const sideBox = await side.boundingBox();
+      return (sideBox?.y ?? 0) - (paneBox?.y ?? 0) - (paneBox?.height ?? 0);
+    })
+    .toBeGreaterThanOrEqual(0);
+});
+
+test('brings a stage added at the end of a tall workflow into sight', async ({
+  page,
+}) => {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: sharedSession() }),
+  );
+  await page.route('**/api/workflow', (route) =>
+    route.fulfill({ json: workflowOf(10) }),
+  );
+  const canvas = new WorkflowCanvasPage(page);
+  await canvas.open(STUB_LAUNCH_CODE);
+  await expect(canvas.graph.locator('.react-flow__node')).toHaveCount(11);
+  await expectReadableFromTop(canvas);
+
+  await page.getByRole('button', { name: /^Add agent-/ }).click();
+
+  await expect(canvas.graph.locator('.react-flow__node')).toHaveCount(12);
+  await expect(() =>
+    expectInPane(canvas, canvas.graph.locator('.react-flow__node').last()),
+  ).toPass();
+  expect(await zoomOf(canvas)).toBeGreaterThanOrEqual(READABLE_ZOOM);
 });
 
 test('fits every node of a 40-stage run in the canvas, run cards and all', async ({
@@ -344,7 +447,7 @@ test('turns off every stage insertion path at 40 stages', async ({ page }) => {
   );
 });
 
-test('fits the nodes of a bigger workflow that replaces the one on the page', async ({
+test('opens a bigger workflow that replaces the one on the page readable from its top', async ({
   canvas,
   page,
 }) => {
@@ -359,7 +462,7 @@ test('fits the nodes of a bigger workflow that replaces the one on the page', as
   );
 
   await expect(canvas.graph.locator('.react-flow__node')).toHaveCount(41);
-  await expectEveryNodeInCanvas(canvas);
+  await expectReadableFromTop(canvas);
 });
 
 test('shows the harness of the session as it is, fake included, with no way to pick it', async ({

@@ -777,7 +777,7 @@ The rest wraps the core, so the rules can be tested without a browser:
   the open tab does not reload the page: when the fragment is shaped like a
   launch code (16 to 256 characters, no whitespace; the API sets no alphabet)
   the page opens a session with it and changes to the new recipe only if
-  that works, and fits the graph to it. A refused code leaves the recipe on
+  that works, and shows its graph afresh. A refused code leaves the recipe on
   the page. A short anchor such as `#top` changes nothing; a longer one is
   offered as a code and refused. When several codes are in flight, the latest
   one that works wins.
@@ -854,11 +854,17 @@ The rest wraps the core, so the rules can be tested without a browser:
   shows no data handle and offers no action on an output link, though it still
   draws those links. Each node can be reached with the Tab key and has a name
   for screen readers, which ends with "selected" for the selected stage. The
-  view fits the graph again when a stage is added or deleted. Its zoom floor
-  is derived from the tallest graph the API allows, the intent and 40 stage
-  cards with a run drawn on them (`tallestGraphHeight`), so the view always
-  starts zoomed out far enough to show a whole recipe, where the text is
-  small; use the zoom controls to read it. Every node states the size it draws
+  view places the graph again when a stage is added or deleted. On Design, a
+  graph that reads whole at `READABLE_ZOOM` (0.8) or more is fitted whole. A
+  taller one opens fitted to the width and shown from its top, moved down only
+  as far as the picked card, which an added stage is; drag the background to
+  see the rest. The Run view always fits the whole graph. The Design drawing
+  is as tall as the window less a 32 pixel margin, so a long recipe fills the
+  screen once the page is scrolled to it, and its pane is never shorter than
+  `CANVAS_MIN_HEIGHT`. The zoom floor is derived from the tallest graph the API
+  allows, the intent and 40 stage cards with a run drawn on them
+  (`tallestGraphHeight`), in a pane of that height, so Fit always shows a
+  whole recipe. Every node states the size it draws
   at, because a canvas that is not told a node's size throws away the bounds
   of that node's ports and draws no edge from them until it has measured the
   card again. A node cuts a long name or

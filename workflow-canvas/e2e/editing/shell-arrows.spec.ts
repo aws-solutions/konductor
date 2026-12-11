@@ -90,6 +90,7 @@ async function dragTo(
   from: ReturnType<typeof dot>,
   to: ReturnType<typeof dot>,
 ): Promise<void> {
+  await designer.scrollToDrawing();
   const start = await boxOf(from);
   const end = await boxOf(to);
   const mouse = designer.page.mouse;
@@ -262,6 +263,7 @@ test('moves the stage when the end of an arrow is dragged onto another card', as
   designer,
 }) => {
   await withThree(designer);
+  await designer.scrollToDrawing();
   const end = await boxOf(dot(designer, 'review', 'in'));
   const onto = await boxOf(dot(designer, 'agent-1', 'in'));
 
@@ -373,6 +375,7 @@ test('reconnects a run-order arrow on a recipe that has a data link', async ({
 
   // The end of draft -> review, dropped on agent-1, says agent-1 runs right
   // after draft. The data link is not in the way of it.
+  await designer.scrollToDrawing();
   const end = await boxOf(dot(designer, 'review', 'in'));
   const onto = await boxOf(dot(designer, 'agent-1', 'in'));
   const mouse = designer.page.mouse;
