@@ -27,8 +27,12 @@ export interface YoursPorts {
   open?: (name: string) => Promise<WorkflowDocument>;
   openRefusal?: string;
   beforeOpen: (name: string) => boolean;
+  onMoving: (moving: boolean) => void;
   onOpened: (document: WorkflowDocument) => void;
 }
+
+/** Why the other start choices wait while one of your recipes opens. */
+export const ROOT_MOVING = 'A recipe is opening. Wait for it to finish.';
 
 function Choice({
   title,
@@ -65,6 +69,7 @@ export function StartScreen({
   onLibrary,
   onKeep,
   yours,
+  moving = false,
 }: {
   /** The name of the recipe the page opened on. */
   root: string;
@@ -81,15 +86,20 @@ export function StartScreen({
   onKeep: () => void;
   /** Left out for a server that does not list them: the card keeps the opened recipe only. */
   yours?: YoursPorts;
+  /** Whether an open of one of your recipes is in flight. */
+  moving?: boolean;
 }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
   const inFlight = useRef(false);
+  const movingReason = moving ? ROOT_MOVING : undefined;
   const blankRefusal =
     createRefusal ??
+    movingReason ??
     (agents.length === 0 ? `${NO_AGENTS} ${NO_AGENTS_FIX}` : undefined);
+  const libraryWait = libraryRefusal ?? movingReason;
 
   function createBlank() {
     if (
@@ -148,8 +158,8 @@ export function StartScreen({
           summary="Pick a shipped recipe and edit your own copy of it."
           action={
             <Button
-              disabled={libraryRefusal !== undefined}
-              disabledReason={libraryRefusal}
+              disabled={libraryWait !== undefined}
+              disabledReason={libraryWait}
               onClick={() => onLibrary('designer')}
             >
               Copy from Library
@@ -161,8 +171,8 @@ export function StartScreen({
           summary="Pick a shipped recipe and run it as it is. The page makes a copy for the run."
           action={
             <Button
-              disabled={libraryRefusal !== undefined}
-              disabledReason={libraryRefusal}
+              disabled={libraryWait !== undefined}
+              disabledReason={libraryWait}
               onClick={() => onLibrary('execution')}
             >
               Start from Library
@@ -178,7 +188,11 @@ export function StartScreen({
           }
           action={
             <SpaceBetween size="s">
-              <Button onClick={onKeep}>{`Keep editing ${root}`}</Button>
+              <Button
+                disabled={moving}
+                disabledReason={movingReason}
+                onClick={onKeep}
+              >{`Keep editing ${root}`}</Button>
               {yours && (
                 <YourRecipes
                   root={root}

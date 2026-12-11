@@ -1502,4 +1502,34 @@ describe('App, the start screen of a freshly opened page', () => {
       'mine opened.',
     );
   });
+
+  it('holds every other start choice and the places still while an open is in flight', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    openWith({}, next);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    for (const name of [
+      'Keep editing hello',
+      'Start blank',
+      'Copy from Library',
+      'Start from Library',
+    ]) {
+      expect(
+        screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+        name,
+      ).toBe('true');
+    }
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    for (const name of ['Library', 'Canvas', 'Runs']) {
+      expect(
+        within(places).getByRole('button', { name }).hasAttribute('disabled'),
+        name,
+      ).toBe(true);
+    }
+  });
 });

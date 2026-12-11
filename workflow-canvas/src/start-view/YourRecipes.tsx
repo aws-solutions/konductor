@@ -29,6 +29,7 @@ export function YourRecipes({
   open,
   openRefusal,
   beforeOpen,
+  onMoving,
   onOpened,
   onRootUncertain,
 }: {
@@ -39,6 +40,8 @@ export function YourRecipes({
   openRefusal?: string;
   /** Asks before an open of `name` drops unsaved changes; `false` keeps the page as it is. */
   beforeOpen: (name: string) => boolean;
+  /** Told when an open starts and when it settles, so the page can hold everything else still meanwhile. */
+  onMoving: (moving: boolean) => void;
   onOpened: (document: WorkflowDocument) => void;
   onRootUncertain: (message: string) => void;
 }) {
@@ -65,6 +68,7 @@ export function YourRecipes({
   function openOne(name: string) {
     if (!open || inFlight.current || !beforeOpen(name)) return;
     inFlight.current = true;
+    onMoving(true);
     setOpening(name);
     setFailure(undefined);
     void settleRootMove(
@@ -77,6 +81,7 @@ export function YourRecipes({
       'The recipe was not opened.',
     ).finally(() => {
       inFlight.current = false;
+      onMoving(false);
       setOpening(undefined);
     });
   }

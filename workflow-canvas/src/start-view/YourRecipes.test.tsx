@@ -28,6 +28,7 @@ function subject(over: Partial<YoursPorts> = {}, withYours = true) {
     list: vi.fn(() => Promise.resolve(RECIPES)),
     open: vi.fn(() => Promise.resolve(MINE)),
     beforeOpen: vi.fn(() => true),
+    onMoving: vi.fn(),
     onOpened: vi.fn(),
     ...over,
   };
@@ -95,6 +96,18 @@ describe('Open yours', () => {
     expect(yours.open).toHaveBeenCalledWith('mine');
   });
 
+  it('says an open is moving the root until the server answers', async () => {
+    const { yours } = subject({
+      open: vi.fn(() => Promise.reject(new ApiError('Refused.', 409))),
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+    expect(yours.onMoving).toHaveBeenLastCalledWith(true);
+    await screen.findByRole('alert');
+    expect(yours.onMoving).toHaveBeenLastCalledWith(false);
+  });
+
   it('opens nothing when the person keeps the unsaved changes', async () => {
     const { yours } = subject({ beforeOpen: vi.fn(() => false) });
     fireEvent.click(
@@ -146,6 +159,7 @@ describe('Open yours', () => {
     const yours: YoursPorts = {
       list: vi.fn(() => Promise.resolve(RECIPES)),
       beforeOpen: vi.fn(() => true),
+      onMoving: vi.fn(),
       onOpened: vi.fn(),
     };
     render(

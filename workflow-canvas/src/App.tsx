@@ -248,6 +248,9 @@ export function App({
   const [rootBlocked, setRootBlocked] = useState<string>();
   const [libraryAnnouncement, setLibraryAnnouncement] = useState('');
   const [starting, setStarting] = useState(startScreen);
+  // An open of one of your recipes moves the server's root; until it settles
+  // nothing else on the page may move or edit the root the reply replaces.
+  const [rootMoving, setRootMoving] = useState(false);
   // Where the next Library copy lands: Run only when the start screen asked
   // to start from a Library recipe as it is.
   const [landing, setLanding] = useState<CanvasView>('designer');
@@ -530,6 +533,7 @@ export function App({
                   : {}),
                 ...(nextRun.active ? { openRefusal: ACTIVE_RUN_REASON } : {}),
                 beforeOpen: confirmRootMove,
+                onMoving: setRootMoving,
                 onOpened: (document: WorkflowDocument) => {
                   setLibraryAnnouncement(`${document.name} opened.`);
                   openMovedRoot({ source, document }, 'designer');
@@ -537,6 +541,7 @@ export function App({
               },
             }
           : {})}
+        moving={rootMoving}
       />
     ) : undefined;
   useEffect(
@@ -547,6 +552,7 @@ export function App({
     <>
       <TopBar
         mode={mode}
+        placesLocked={rootMoving}
         {...(opened?.projectRoot === undefined
           ? {}
           : { project: opened.projectRoot })}
