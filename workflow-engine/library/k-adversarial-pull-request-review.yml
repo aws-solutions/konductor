@@ -110,12 +110,13 @@ stages:
       revision range, or raw diff content. Write `No pull request diff: the change was given in diff_input.` to
       {ingest.diff}.
       When only pr_url is given, first check that it is exactly `https://<host>/<owner>/<repo>/pull/<number>`,
-      with nothing before or after it. If it is not, run no command and end with
+      with nothing before or after it, where <host>, <owner> and <repo> hold only letters, digits, dots,
+      hyphens and underscores, and <number> only digits. If it is not, run no command, write no file, and end with
       `Only GitHub pull request URLs can be fetched. Give diff_input for <url>.`
       Otherwise fetch the change from it once, with the URL in single quotes in every command. Run
       `gh auth status --hostname <host>`, then
-      `gh pr view <pr_url> --json url,headRefOid,baseRefName,headRepository`, then
-      `gh pr diff <pr_url> > {ingest.diff}`. Run no other `gh` command: no review, comment, checkout or merge. If
+      `gh pr view '<pr_url>' --json url,headRefOid,baseRefName,headRepository`, then
+      `gh pr diff '<pr_url>' > {ingest.diff}`. Run no other `gh` command: no review, comment, checkout or merge. If
       a command fails, delete {ingest.diff} if it was left behind, write no file, and end with the line for the
       case, with the angle brackets filled in:
       `gh is not installed, so the pull request cannot be fetched. Install gh, or give diff_input.`,

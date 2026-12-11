@@ -118,7 +118,7 @@ describe('the shipped review workflow', () => {
       (stage) => stage.name === 'ingest',
     )?.prompt;
     expect(ingest).toContain(
-      'with nothing before or after it. If it is not, run no command',
+      'If it is not, run no command, write no file, and end with',
     );
     expect(ingest).toContain('`gh auth status --hostname <host>`');
   });
