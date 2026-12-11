@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import Button, { type ButtonProps } from '@cloudscape-design/components/button';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react';
+import { panelMaxHeight, panelMaxWidth, panelShift } from './drop-panel-fit';
 import './drop-panel.css';
 
 /**
@@ -20,6 +27,12 @@ import './drop-panel.css';
  * closed when the focus leaves instead: a dialog that a refused run opens
  * takes the focus, and closing the panel then would take away the boxes that
  * dialog is about.
+ *
+ * The panel stays inside the window: it is no wider than the window, slides
+ * right when the button is too near the left edge, and scrolls inside itself
+ * when it is taller than the room under the button. Only a button too near
+ * the foot of the window opens a panel that runs past it, for the page to
+ * scroll to.
  *
  * The caller holds `open`, so it can close the panel for a reason of its own,
  * such as a run that has started.
@@ -50,6 +63,7 @@ export function DropPanel({
 }) {
   const panelId = useId();
   const box = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<ButtonProps.Ref | null>(null);
   const wasOpen = useRef(open);
   // Closing the panel takes away whatever in it held the keyboard, so the
@@ -57,6 +71,24 @@ export function DropPanel({
   useEffect(() => {
     if (wasOpen.current && !open) trigger.current?.focus();
     wasOpen.current = open;
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const fit = () => {
+      const anchor = box.current?.getBoundingClientRect();
+      const shown = panel.current;
+      if (!anchor || !shown) return;
+      // clientWidth leaves out a page scrollbar; innerWidth counts it.
+      const width = document.documentElement.clientWidth;
+      shown.style.maxWidth = `${panelMaxWidth(width)}px`;
+      const shift = panelShift(anchor.right, shown.offsetWidth);
+      shown.style.right = `${-shift}px`;
+      const top = shown.getBoundingClientRect().top;
+      shown.style.maxHeight = `${panelMaxHeight(top, window.innerHeight)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
   }, [open]);
   useEffect(() => {
     if (focusRequest) trigger.current?.focus();
@@ -94,7 +126,12 @@ export function DropPanel({
         {label}
       </Button>
       {open && (
-        <div className="wf-drop-panel" id={panelId} data-testid={panelTestId}>
+        <div
+          ref={panel}
+          className="wf-drop-panel"
+          id={panelId}
+          data-testid={panelTestId}
+        >
           {children}
         </div>
       )}

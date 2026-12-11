@@ -37,6 +37,7 @@ test('drags a stage by its grip to a new place, which the text follows', async (
   designer,
 }) => {
   expect(await order(designer)).toEqual(['draft', 'review']);
+  await designer.scrollToDrawing();
   const draft = await designer.stage('draft').boundingBox();
 
   // Drag the grip of the second card to the top of the first one.
@@ -57,6 +58,7 @@ test('drags a stage by its grip to a new place, which the text follows', async (
 });
 
 test('drags a stage to the end of the order', async ({ designer }) => {
+  await designer.scrollToDrawing();
   const review = await designer.stage('review').boundingBox();
   const top = await graphTop(designer);
 
