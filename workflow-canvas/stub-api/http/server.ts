@@ -8,7 +8,9 @@ import { RunSimulator } from '../core/runs.ts';
 import {
   FIXTURES,
   SAMPLE_FILES,
+  SAMPLE_PROJECT_ROOT,
   SAMPLE_ROOT,
+  SAMPLE_USER_FILES,
   type Behavior,
 } from '../core/sample.ts';
 import { WorkflowStore } from '../core/store.ts';
@@ -33,6 +35,10 @@ export interface StubOptions {
   stageMs?: number;
   /** The workflow files at the start, by name. */
   files?: Readonly<Record<string, string>>;
+  /** The files of the user folder at the start, by name. */
+  userFiles?: Readonly<Record<string, string>>;
+  /** The project folder the session names; `null` for a session with none. */
+  projectRoot?: string | null;
   /** The workflow of the session. It is `hello`, which runs and passes. */
   root?: string;
   /** How a run is answered. The default is that of the fixture of the root. */
@@ -76,6 +82,11 @@ export async function startStub(
     library: options.library,
     agents: options.agents,
     store: new WorkflowStore(options.files ?? SAMPLE_FILES),
+    userStore: new WorkflowStore(options.userFiles ?? SAMPLE_USER_FILES),
+    projectRoot:
+      options.projectRoot === null
+        ? undefined
+        : (options.projectRoot ?? SAMPLE_PROJECT_ROOT),
     runs: new RunSimulator({
       clock,
       suffix: options.runSuffix ?? newRunSuffix,

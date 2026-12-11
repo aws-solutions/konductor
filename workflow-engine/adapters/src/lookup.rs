@@ -53,6 +53,14 @@ pub struct Skipped {
     pub reason: Skip,
 }
 
+/// A workflow that [`Lookup::list_folders`] lists: its name, and the folder that a bare name opens it from.
+#[derive(Debug, Clone)]
+pub struct Listed {
+    pub name: String,
+    pub scope: Scope,
+    pub source: FileSource,
+}
+
 /// What lookup found, and what it passed over on the way.
 #[derive(Debug)]
 pub struct Located {
@@ -73,6 +81,15 @@ impl Lookup {
     pub fn new(project_root: &Path, home: Option<&Path>) -> Lookup {
         Lookup {
             project: FileSource::under(project_root),
+            user: home.map(FileSource::under),
+            shipped: Library::none(),
+        }
+    }
+
+    /// The user folder only, for a session with no project: a name is not looked up in the working folder.
+    pub fn without_project(home: Option<&Path>) -> Lookup {
+        Lookup {
+            project: FileSource::empty(),
             user: home.map(FileSource::under),
             shipped: Library::none(),
         }
@@ -104,6 +121,29 @@ impl Lookup {
     /// and is listed in `skipped` so the caller can say which file was used and why a nearer one was not.
     pub fn find(&self, name: &str) -> Located {
         self.find_in(name, None)
+    }
+
+    /// Each workflow of the project and user folders that a bare name opens, in the order of their names. A name in both
+    /// folders is listed once, with the file that [`Lookup::find`] picks, and a name whose files the engine may not read
+    /// is left out. Built-in workflows are not listed. Each file is read to apply that rule, and its text is dropped.
+    pub fn list_folders(&self) -> Vec<Listed> {
+        let mut names = self.project.workflow_names();
+        if let Some(user) = &self.user {
+            names.extend(user.workflow_names());
+        }
+        names.sort_unstable();
+        names.dedup();
+        names
+            .into_iter()
+            .filter_map(|name| {
+                let Found { scope, source, .. } = self.find_in(&name, None).found?;
+                (scope != Scope::Shipped).then_some(Listed {
+                    name,
+                    scope,
+                    source,
+                })
+            })
+            .collect()
     }
 
     /// Like [`Lookup::find`], but only in the folder of `scope` when one is given. A run records where its workflow was

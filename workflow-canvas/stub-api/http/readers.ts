@@ -163,3 +163,8 @@ export const readCreateWorkflowRequest = object<{
   name: string,
   text: string,
 });
+
+/** Reads the name of a project or user workflow to open. */
+export const readOpenWorkflowRequest = object<{ name: string }>({
+  name: string,
+});

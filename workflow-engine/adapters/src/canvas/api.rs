@@ -1035,6 +1035,12 @@ pub fn create_session(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
         ),
     );
     session.insert("limits", limits_json());
+    // Only a session that has a project names one: without it the lookup reads the working folder, which is no project.
+    if shared.config.new_files.is_ok() {
+        let root =
+            super::local::display_path(&shared.config.project_root, shared.config.home.as_deref());
+        session.insert("project_root", Json::Str(root));
+    }
     ok(session)
 }
 

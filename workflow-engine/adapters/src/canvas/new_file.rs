@@ -94,18 +94,7 @@ pub(super) fn adopt_with(
         Err(Skip::Unreadable) => return Err(io_error("the workflow folder could not be read")),
     }
     after_look();
-    match FileRunLock::peek(&shared.config.project_root).map_err(io_error)? {
-        Peek::Held(record) => {
-            let busy = ApiError::new("already_running");
-            return Err(match record {
-                // A verify has no run, so its record has no id to name. It is refused in the words that a start is.
-                Some(record) if record.is_verify() => busy.message(VERIFYING_MESSAGE.to_string()),
-                Some(record) => busy.with("run_id", Json::Str(record.run_id)),
-                None => busy,
-            });
-        }
-        Peek::Free => {}
-    }
+    refuse_while_running(shared)?;
     new_files
         .write_workflow(name, text.as_bytes(), true)
         .map_err(write_error)?;
@@ -126,6 +115,23 @@ pub(super) fn adopt_with(
         status: 200,
         body: document(name, text.as_bytes(), text, checked),
     })
+}
+
+/// The `already_running` refusal while a run, or a `flow verify`, holds the workspace lock. The caller holds `starts`,
+/// so no run starts between this look and its move of the root.
+pub(super) fn refuse_while_running(shared: &Shared) -> Result<(), ApiError> {
+    match FileRunLock::peek(&shared.config.project_root).map_err(io_error)? {
+        Peek::Held(record) => {
+            let busy = ApiError::new("already_running");
+            Err(match record {
+                // A verify has no run, so its record has no id to name. It is refused in the words that a start is.
+                Some(record) if record.is_verify() => busy.message(VERIFYING_MESSAGE.to_string()),
+                Some(record) => busy.with("run_id", Json::Str(record.run_id)),
+                None => busy,
+            })
+        }
+        Peek::Free => Ok(()),
+    }
 }
 
 /// The name is taken. The answer carries no `current_hash`, because the caller asked for a new name and not for the
@@ -314,6 +320,25 @@ mod tests {
     }
 
     #[test]
+    fn an_open_holds_starts_and_saves_and_moves_the_generation() {
+        let session = Session::new("open-locks", false);
+        let shared = session.shared();
+        std::fs::write(session.file("other"), text_of_workflow("other")).unwrap();
+        let before = shared.root().generation;
+        let mut body = Json::object();
+        body.insert("name", Json::str("other"));
+        let seen = std::cell::Cell::new(false);
+        let reply = super::super::local::open_workflow_with(&shared, &body, &|| {
+            assert!(shared.starts.try_lock().is_err(), "starts is held");
+            assert!(shared.saves.try_lock().is_err(), "saves is held");
+            seen.set(true);
+        });
+        assert!(reply.is_ok());
+        assert!(seen.get(), "the seam was called");
+        assert_eq!(shared.root().generation, before + 1);
+    }
+
+    #[test]
     fn a_create_holds_starts_and_saves_when_it_works() {
         let session = Session::new("locks", false);
         let shared = session.shared();
@@ -439,6 +464,116 @@ mod tests {
                 "{label}"
             );
         }
+    }
+
+    /// An open that waits for `saves` already holds `starts`, the order a create takes them in, so the two cannot wait
+    /// on each other.
+    #[test]
+    fn an_open_takes_starts_before_it_waits_for_saves() {
+        let session = Session::new("open-order", false);
+        std::fs::write(session.file("other"), text_of_workflow("other")).unwrap();
+        let shared = session.shared();
+        let held = shared.saves.lock().unwrap();
+        let opener = {
+            let shared = Arc::clone(&shared);
+            std::thread::spawn(move || {
+                super::super::local::open_workflow(&shared, &open_body("other")).is_ok()
+            })
+        };
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut starts_taken = false;
+        while std::time::Instant::now() < until {
+            if shared.starts.try_lock().is_err() {
+                starts_taken = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        drop(held);
+        assert!(opener.join().unwrap(), "the open works once saves is free");
+        assert!(
+            starts_taken,
+            "the open held starts while it waited for saves"
+        );
+    }
+
+    fn open_body(name: &str) -> Json {
+        let mut body = Json::object();
+        body.insert("name", Json::str(name));
+        body
+    }
+
+    /// A save that read the root and then waits for its lock is refused when an open moves the root in that gap, as it
+    /// is after a create.
+    #[test]
+    fn a_save_that_began_before_an_open_is_refused_after_it() {
+        let hash = workflow_core::trust::sha256_hex(HELLO.as_bytes());
+        let mut save = Json::object();
+        save.insert("text", Json::str(&format!("{HELLO}# edited\n")));
+        save.insert("base_hash", Json::Str(hash));
+        let session = Session::new("open-gap-save", false);
+        std::fs::write(session.file("other"), text_of_workflow("other")).unwrap();
+        let shared = session.shared();
+        let open_the_other = || {
+            super::super::local::open_workflow(&shared, &open_body("other"))
+                .expect("the open works");
+        };
+        let refused = save_workflow_with(&shared, &save, &open_the_other)
+            .err()
+            .expect("the save is refused");
+        assert_eq!((refused.status, refused.code), (403, "read_only_workflow"));
+        for name in ["hello", "other"] {
+            let text = std::fs::read_to_string(session.file(name)).unwrap();
+            assert!(!text.contains("# edited"), "{name}: the save wrote nothing");
+        }
+    }
+
+    /// A save of a user root is refused when an open in its gap moves the root to the project file of the same name,
+    /// which only the generation tells apart.
+    #[test]
+    fn a_save_of_a_user_root_is_refused_after_an_open_of_the_project_file_of_its_name() {
+        let hash = workflow_core::trust::sha256_hex(HELLO.as_bytes());
+        let mut save = Json::object();
+        save.insert("text", Json::str(&format!("{HELLO}# edited\n")));
+        save.insert("base_hash", Json::Str(hash));
+        let session = Session::new("open-gap-same-name", true);
+        std::fs::write(session.file("hello"), HELLO).unwrap();
+        let shared = session.shared();
+        let open_the_project_file = || {
+            super::super::local::open_workflow(&shared, &open_body("hello"))
+                .expect("the open works");
+        };
+        let refused = save_workflow_with(&shared, &save, &open_the_project_file)
+            .err()
+            .expect("the save is refused");
+        assert_eq!((refused.status, refused.code), (403, "read_only_workflow"));
+        for file in [
+            session.file("hello"),
+            session.home.join(".konductor/workflows/hello.yml"),
+        ] {
+            let text = std::fs::read_to_string(file).unwrap();
+            assert!(!text.contains("# edited"), "the save wrote nothing");
+        }
+    }
+
+    /// A start that read the root and then waits for its lock is refused when an open moves the root in that gap.
+    #[test]
+    fn a_start_that_began_before_an_open_is_refused_after_it() {
+        let session = Session::new("open-gap-start", false);
+        std::fs::write(session.file("other"), text_of_workflow("other")).unwrap();
+        let shared = session.shared();
+        let mut params = Json::object();
+        params.insert("goal", Json::str("x"));
+        let mut run = Json::object();
+        run.insert("params", params);
+        let open_the_other = || {
+            super::super::local::open_workflow(&shared, &open_body("other"))
+                .expect("the open works");
+        };
+        let refused = start_run_with(&shared, &run, &open_the_other)
+            .err()
+            .expect("the start is refused");
+        assert_eq!((refused.status, refused.code), (403, "read_only_workflow"));
     }
 
     #[test]

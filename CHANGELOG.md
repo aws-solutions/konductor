@@ -148,6 +148,8 @@ reference.
 - `konductor flow stop <run-id>` asks a run that is going on to stop, from a terminal: it saves the stop request in the
   run folder and exits 0, and the program that owns the run ends the session and halts the run. It exits 1 for a run that
   is not running, including one whose owner is gone, and 64 for a run id that is not a run of the project.
+- The canvas session names its project folder, `GET /api/workflows` lists the project and user workflows, and
+  `POST /api/workflow/open` opens one (contract version 1.18.0).
 - Nine more shipped workflows ported from agent SOPs: `library/k-comprehensive-search`,
   `library/k-context-gathering`, `library/k-pre-cr-critique`, `library/k-plan`, `library/k-verify`,
   `library/k-code-review-workflow`, `library/k-codebase-analysis`, `library/k-test-coverage-review` and

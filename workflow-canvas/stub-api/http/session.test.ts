@@ -28,6 +28,8 @@ describe('POST /api/session', () => {
         'createSession',
         'getWorkflow',
         'saveWorkflow',
+        'openWorkflow',
+        'listWorkflows',
         'createWorkflow',
         'listLibrary',
         'getLibraryWorkflow',
@@ -48,6 +50,7 @@ describe('POST /api/session', () => {
         prompt_chars: 32_768,
         goal_chars: 2048,
       },
+      project_root: '~/projects/demo',
     });
   });
 

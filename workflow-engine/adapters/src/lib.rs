@@ -47,7 +47,7 @@ pub use launcher::{
     check_ports, find_check_program, find_program, SystemLauncher, TimeoutFlavor,
     NO_TIMEOUT_WARNING,
 };
-pub use lookup::{Found, Located, Lookup, Scope, ShippedName, Skipped};
+pub use lookup::{Found, Listed, Located, Lookup, Scope, ShippedName, Skipped};
 pub use project_files::ProjectDir;
 pub use repo_config::{config_folders, record_root, scan as scan_repo_config, InstalledFiles};
 pub use run_events::{EventSink, NoEvents};

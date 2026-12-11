@@ -94,6 +94,8 @@ canvas calls. It covers these operations:
 | `POST /api/session`             | `createSession`       | Exchange the launch code for a token    |
 | `GET /api/workflow`             | `getWorkflow`         | Load a workflow                         |
 | `PUT /api/workflow`             | `saveWorkflow`        | Save a workflow                         |
+| `POST /api/workflow/open`       | `openWorkflow`        | Open a project or user workflow         |
+| `GET /api/workflows`            | `listWorkflows`       | List the project and user workflows     |
 | `POST /api/workflows`           | `createWorkflow`      | Create a workflow and open it           |
 | `GET /api/library`              | `listLibrary`         | List shipped workflows                  |
 | `GET /api/library/{name}`       | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
@@ -200,6 +202,26 @@ or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and
 opens the new workflow only when the root is the name it asked for with the
 text it sent; anything else blocks editing and running until the page is
 reloaded, exactly as a Library copy does.
+
+## Your workflows
+
+The session names its project folder in `project_root`, with the home folder
+written as `~`, and leaves it out when it has none. `GET /api/workflows` lists
+the workflows of `<project>/.konductor/workflows/` and `~/.konductor/workflows/`
+by `name`, `scope` (`project` or `user`) and `path`, each name once: the
+project file wins, as a bare name opens it. The shipped workflows stay in
+`GET /api/library`. A session with no project folder lists and opens from the
+user folder only. Each folder is read up to its first 512 entries.
+
+`POST /api/workflow/open` takes a bare `name`, finds it with that same lookup
+and makes it the session root, writing nothing. A save then writes that file.
+A path or a `library/` id is 400 `bad_name`, a name neither folder has is 404
+`not_found`, and a run active anywhere in the workspace is 409
+`already_running`, as for a create. The stub serves a user folder of its own
+and names `~/projects/demo` as its project. In the stub an opened workflow needs
+trust, unless it is the root the stub started on. The real server asks it of a
+user workflow only when the workflow has a `run` check or the repo has tool
+configuration files.
 
 ## The start screen
 

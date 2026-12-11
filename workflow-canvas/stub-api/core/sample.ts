@@ -79,6 +79,17 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
 /** The workflow the stub serves unless it is told another, and so the root. */
 export const SAMPLE_ROOT = 'hello';
 
+/** The project folder the stub's session names, as a real server shows it. */
+export const SAMPLE_PROJECT_ROOT = '~/projects/demo';
+
+/**
+ * The files of the user folder at the start, by name. It names no prompt
+ * file: a real server reads one from the user folder, which has none.
+ */
+export const SAMPLE_USER_FILES: Readonly<Record<string, string>> = {
+  'weekly-notes': workflow('weekly-notes', { prompts: false }),
+};
+
 /** The files at the start: one per fixture, by name. */
 export const SAMPLE_FILES: Readonly<Record<string, string>> =
   Object.fromEntries(

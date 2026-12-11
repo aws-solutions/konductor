@@ -11,6 +11,7 @@ import {
   readCheckRequest,
   readCreateWorkflowRequest,
   readLibraryCopyRequest,
+  readOpenWorkflowRequest,
   readRunRequest,
   readSaveRequest,
   readSessionRequest,
@@ -99,7 +100,7 @@ export function buildRoutes(
           handle: ({ body }) => {
             const { code } = readSessionRequest(body);
             const token = session.exchange(code);
-            const { root } = api;
+            const { root, projectRoot } = api;
             return ok({
               token,
               root,
@@ -108,6 +109,7 @@ export function buildRoutes(
               konductor_version: KONDUCTOR_VERSION,
               capabilities: capabilitiesOf(routes, without),
               limits: SESSION_LIMITS,
+              project_root: projectRoot,
             });
           },
         },
@@ -129,8 +131,24 @@ export function buildRoutes(
       },
     },
     {
+      pattern: /^\/api\/workflow\/open$/,
+      operations: {
+        POST: {
+          id: 'openWorkflow',
+          secured: true,
+          handle: ({ body }) =>
+            ok(api.openWorkflow(readOpenWorkflowRequest(body).name)),
+        },
+      },
+    },
+    {
       pattern: /^\/api\/workflows$/,
       operations: {
+        GET: {
+          id: 'listWorkflows',
+          secured: true,
+          handle: () => ok(api.listWorkflows()),
+        },
         POST: {
           id: 'createWorkflow',
           secured: true,
