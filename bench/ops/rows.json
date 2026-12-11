@@ -355,6 +355,17 @@
       ]
     },
     {
+      "id": "54c", "title": "row 54 controls: the bench's convention control (8 tasks, Claude Code 2.1.330 with Sonnet 5.5 under k-developer, both readings) and harm ladder (doses D0, D1, D2, D4, authored answers, reading A) on row 54's setup and panel (luna, DeepSeek V3.2, grok-4.7; Ergo fallback, off), in its own run folder ctl-r54; a pass makes row 54's readings trusted; before or after 54e", "checkout": "r54-bench", "script": "scripts/bench/job.js", "args": ["{each}","--root","{CO}"], "planArgs": ["{each}","--root","{CO}","--dry-run"], "caps": [{"via":"fixed","value":290,"unit":"USD"}], "approved": "owner 12-10 about 16:40 UTC: 'Approve C: Claude Code 2 runs' (row 54's USD 290 cap, 30.15 settled; controls asked through mate 12-11)", "needs": ["54"], "note": "Same config as row 54 (bench/ops/row54/config-main.json): the controls' own files are read from scripts/bench, never from skills_root. Read with: bench.js report --skills convention-control,dose-ladder --run ctl-r54 --config bench/ops/row54/config-main.json. No kiro call, so no credits.",
+      "each": [
+        ["pairs","--skills","convention-control","--run","ctl-r54","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["checklists","--skills","convention-control","--run","ctl-r54","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["judge","--scale","outcome","--skills","convention-control","--run","ctl-r54","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["judge","--scale","items","--skills","convention-control","--run","ctl-r54","--config","worktrees/r54-bench/bench/ops/row54/config-main.json"],
+        ["checklists","--skills","fixture-d0,fixture-d1,fixture-d2,fixture-d4","--run","ctl-r54","--config","worktrees/r54-bench/bench/ops/row54/config-main.json","--ladder","worktrees/r54-bench/scripts/bench/controls/dose-ladder-v1.json"],
+        ["judge","--scale","outcome","--skills","fixture-d0,fixture-d1,fixture-d2,fixture-d4","--run","ctl-r54","--config","worktrees/r54-bench/bench/ops/row54/config-main.json","--ladder","worktrees/r54-bench/scripts/bench/controls/dose-ladder-v1.json"]
+      ]
+    },
+    {
       "id": "55a", "title": "Kiro check B pilot (row 55, first): Kiro CLI (pinned kiro-cli 3.7.0, claude-sonnet-5.5, one turn, no tools) on 2 task-decomposition tasks, old text then fixed text sharing one without arm; reading A by luna, DeepSeek V3.2 and grok-4.7 (Ergo fallback, off); inside the row-55 caps", "checkout": "r55-bench", "script": "scripts/bench/job.js", "args": ["{each}","--root","{CO}"], "planArgs": ["{each}","--root","{CO}","--dry-run"], "caps": [{"via":"fixed","value":1450,"unit":"credits"},{"via":"fixed","value":40,"unit":"USD"}], "approved": "owner 12-11 about 03:20 UTC: 'Add Kiro check B after row 54, cap 1,450'", "needs": ["54"], "note": "owner 12-11: as row 54, judges luna, DeepSeek V3.2 and grok on OpenCode (Ergo off), concurrency luna 1, deepseek 1, grok 2.",
       "each": [
         ["pairs","--skills","task-decomposition","--run","k-pilot-main","--config","worktrees/r55-bench/bench/ops/row55/config-pilot-main.json"],

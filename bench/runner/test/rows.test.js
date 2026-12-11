@@ -59,6 +59,28 @@ test('the real registry loads, holds every open owner row, and a cap counts as a
   }
 });
 
+test('row 54c runs both controls for row 54 on its setup and panel, in its own run folder, inside its USD cap (12-11)', () => {
+  const rows = loadRows(REAL_ROWS);
+  const r = rows.find((x) => x.id === '54c');
+  const r54 = rows.find((x) => x.id === '54');
+  assert.ok(r, 'row 54c is missing');
+  assert.deepEqual(r.needs, ['54']);
+  assert.equal(r.checkout, r54.checkout);
+  assert.deepEqual(r.caps, [{ via: 'fixed', value: 290, unit: 'USD' }]);
+  const arg = (e, flag) => e[e.indexOf(flag) + 1];
+  const ladder = 'fixture-d0,fixture-d1,fixture-d2,fixture-d4';
+  assert.deepEqual(r.each.map((e) => [e[0], e[0] === 'judge' ? arg(e, '--scale') : null, arg(e, '--skills')]), [
+    ['pairs', null, 'convention-control'], ['checklists', null, 'convention-control'],
+    ['judge', 'outcome', 'convention-control'], ['judge', 'items', 'convention-control'],
+    ['checklists', null, ladder], ['judge', 'outcome', ladder],
+  ]);
+  for (const e of r.each) {
+    assert.equal(arg(e, '--run'), 'ctl-r54', 'own run folder: row 54 data is not touched');
+    assert.equal(arg(e, '--config'), 'worktrees/r54-bench/bench/ops/row54/config-main.json', 'same Claude Code setup and panel as row 54');
+    if (arg(e, '--skills') === ladder) assert.equal(arg(e, '--ladder'), 'worktrees/r54-bench/scripts/bench/controls/dose-ladder-v1.json', '{each} is not expanded, so the path is from the workspace like --config');
+  }
+});
+
 test('the registry refuses a duplicate id, an unknown dependency, a cap with no value, and a row with no script', () => {
   const dir = mkScratch('rows-reg-');
   const load = (rows) => { const f = path.join(dir, 'r.json'); fs.writeFileSync(f, JSON.stringify({ rows })); return loadRows(f); };
