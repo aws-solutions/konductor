@@ -27,6 +27,7 @@ import {
   RunStartUnsure,
 } from '../execution/core/ports';
 import type { RunSummaryRow } from '../execution/core/run-history';
+import { isStageOutputs } from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
@@ -397,15 +398,22 @@ const STAGE_STATES = ['pending', 'running', 'passed', 'blocked'] as const;
 const RUN_STATES = ['running', 'passed', 'halted'] as const;
 
 // One stage of a run. A status this page does not know is a reply it cannot
-// draw, so it makes the reply a bad one rather than a stage of no state.
+// draw, so it makes the reply a bad one rather than a stage of no state. So
+// does `outputs` that is not a list of paths. An older server sends no
+// `outputs`, and the contract keeps the list empty until a stage passes, so
+// it is kept for a `passed` stage only.
 function runStageStateOf(value: unknown): RunStageState {
   const stage = isObject(value) ? value : undefined;
   const status = STAGE_STATES.find((known) => known === stage?.status);
   if (status === undefined) throw new ApiError(BAD_REPLY, 200);
-  const { reason } = stage ?? {};
+  const { reason, outputs } = stage ?? {};
+  if (outputs !== undefined && !isStageOutputs(outputs)) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
   return {
     status,
     ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
+    ...(status === 'passed' && outputs !== undefined ? { outputs } : {}),
   };
 }
 

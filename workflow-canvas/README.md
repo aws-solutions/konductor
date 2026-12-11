@@ -1245,9 +1245,14 @@ draws the floor of the one that is opened.
   run, and the agent and harness that run it all stay above the tabs, so none
   of them is hidden behind one. **Agent** is the tab a run is watched on:
   tiles for **Doing now**, **Time** and **Harness** over the output that
-  harness streams. **Output** lists the outputs the stage declares, with a
-  note that the run does not report which of them the stage left behind,
-  because this version of the contract has no such field; **YAML** shows the
+  harness streams. **Output** lists the outputs the stage declares. For a
+  stage that passed, it then lists the paths the stage reported, under
+  **Reported when it passed**: the server keeps the stage's own report and
+  does not check those paths on disk. A passed stage with an empty list says
+  the run reported no paths for it, since a run kept before the server
+  reported paths reads as empty too. A stage that has not passed, or a run
+  whose server sends no `outputs`, keeps the note under its declared outputs
+  that the run does not report which of them the stage left behind; **YAML** shows the
   lines of the saved file that the stage takes up (`range`), read-only.
   **Stages** is every stage of the recipe as a row, its kind icon, its name,
   where it is, the latest line of its output and how long it worked, so a

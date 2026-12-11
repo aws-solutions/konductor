@@ -108,6 +108,81 @@ describe('applyRunState', () => {
     expect(run.finishedAt).toBeUndefined();
   });
 
+  it('keeps the paths of a passed stage', () => {
+    const run = applyRunState(
+      startFollowing(ORDER),
+      stateOf({
+        stages: {
+          draft: { status: 'passed', outputs: ['PLAN.md'] },
+          review: { status: 'running' },
+        },
+      }),
+    );
+
+    expect(run.stages[0]?.outputs).toEqual(['PLAN.md']);
+    expect(run.stages[1]).not.toHaveProperty('outputs');
+  });
+
+  it('keeps the paths the events gave when the state reports none', () => {
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'draft',
+        status: 'passed',
+        outputs: ['PLAN.md'],
+      },
+    ]);
+    const state = stateOf({
+      stages: { draft: { status: 'passed' }, review: { status: 'running' } },
+    });
+
+    expect(applyRunState(followed, state).stages[0]?.outputs).toEqual([
+      'PLAN.md',
+    ]);
+  });
+
+  it('gives back the same run when the paths are the same', () => {
+    const state = stateOf({
+      stages: {
+        draft: { status: 'passed', outputs: ['PLAN.md'] },
+        review: { status: 'running' },
+      },
+    });
+    const first = applyRunState(startFollowing(ORDER), state);
+
+    expect(applyRunState(first, state)).toBe(first);
+  });
+
+  it('gives back the same run when a fresh read has the same paths', () => {
+    const read = () =>
+      stateOf({
+        stages: {
+          draft: { status: 'passed', outputs: ['PLAN.md'] },
+          review: { status: 'running' },
+        },
+      });
+    const first = applyRunState(startFollowing(ORDER), read());
+
+    expect(applyRunState(first, read())).toBe(first);
+  });
+
+  it('takes the paths a read gives a stage the events already passed', () => {
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+    ]);
+    const state = stateOf({
+      stages: {
+        draft: { status: 'passed', outputs: ['PLAN.md'] },
+        review: { status: 'running' },
+      },
+    });
+
+    expect(applyRunState(followed, state).stages[0]?.outputs).toEqual([
+      'PLAN.md',
+    ]);
+  });
+
   it('gives back the same run when the state says nothing new', () => {
     const first = applyRunState(startFollowing(ORDER), stateOf());
 

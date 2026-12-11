@@ -13,6 +13,7 @@ import {
   runBody,
   consoleLine,
   passed,
+  passedWithOutputs,
   refuseRunsWith,
   runFinished,
   runPassed,
@@ -544,6 +545,43 @@ test('capture the Run view after a run has passed, in the dark mode', async ({
   );
 
   await saveFullPageScreenshot(canvas.page, 'next-run-passed-dark');
+});
+
+// A run that passed, with the Output tab of `draft` open on the path it
+// reported when it passed.
+async function outputOfPassedStage(canvas: WorkflowCanvasPage): Promise<void> {
+  await answerRunWith(canvas.page, [
+    running(1, 'draft'),
+    passedWithOutputs(2, 'draft', ['README.md']),
+    running(3, 'review'),
+    passedWithOutputs(4, 'review', []),
+    runPassed(5),
+  ]);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Run passed.');
+  await canvas.stageCard('draft').click();
+  await canvas.stageTab('Output').click();
+  await expect(
+    canvas.page.getByRole('list', { name: 'Reported when it passed' }),
+  ).toHaveText('README.md');
+  // The pointer is on the tab it just pressed, which draws a hover state.
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture the Output tab of a passed stage', async ({ canvas }) => {
+  await outputOfPassedStage(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stage-outputs');
+});
+
+test('capture the Output tab of a passed stage in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await outputOfPassedStage(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stage-outputs-dark');
 });
 
 test('capture the Run view with a verified check and a deferred one', async ({
