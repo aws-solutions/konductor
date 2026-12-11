@@ -301,12 +301,13 @@ export class WorkflowApi {
    * once: the project file wins, as a bare name opens it.
    */
   listWorkflows(): { workflows: LocalWorkflow[] } {
+    const project = this.projectStore();
     const names = [
-      ...new Set([...this.store.names(), ...this.userStore.names()]),
+      ...new Set([...(project?.names() ?? []), ...this.userStore.names()]),
     ].sort();
     return {
       workflows: names.map((name) =>
-        this.store.read(name)
+        project?.read(name)
           ? {
               name,
               scope: 'project',
@@ -323,7 +324,9 @@ export class WorkflowApi {
    */
   openWorkflow(name: string): WorkflowDocument {
     if (!isName(name)) throw badName();
-    const store = [this.store, this.userStore].find((one) => one.read(name));
+    const store = [this.projectStore(), this.userStore].find((one) =>
+      one?.read(name),
+    );
     if (!store) {
       throw new ApiError(
         'not_found',
@@ -342,6 +345,12 @@ export class WorkflowApi {
     this.root = name;
     this.rootStore = store;
     return this.loadWorkflow(undefined);
+  }
+
+  // With no project folder a create has nowhere to write, so the list and an
+  // open use the user folder only, as the real server does.
+  private projectStore(): WorkflowStore | undefined {
+    return this.projectRoot === undefined ? undefined : this.store;
   }
 
   private readyLibrary(name: string): { text: string } {

@@ -160,3 +160,32 @@ describe('POST /api/session with no project folder', () => {
     expect(reply.body).not.toHaveProperty('project_root');
   });
 });
+
+describe('your workflows with no project folder', () => {
+  const stub = useStub({ ...FOLDERS, projectRoot: null });
+
+  it('lists and opens the user folder only', async () => {
+    expect((await stub().client.get(LIST)).body).toEqual({
+      workflows: [
+        {
+          name: 'both',
+          scope: 'user',
+          path: '~/.konductor/workflows/both.yml',
+        },
+        {
+          name: 'mine',
+          scope: 'user',
+          path: '~/.konductor/workflows/mine.yml',
+        },
+      ],
+    });
+    expectError(
+      await stub().client.post(OPEN, { name: 'hello' }),
+      404,
+      'not_found',
+    );
+    expect(
+      (await stub().client.post(OPEN, { name: 'both' })).body,
+    ).toMatchObject({ name: 'both', text: oneStage('both', 'From home') });
+  });
+});

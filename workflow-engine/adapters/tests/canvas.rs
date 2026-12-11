@@ -8532,6 +8532,37 @@ fn listworkflows_lists_each_project_and_user_workflow_once_and_the_project_file_
 }
 
 #[test]
+fn listworkflows_without_a_project_lists_only_the_user_folder() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NoProject);
+    fs::create_dir_all(user_workflows(&f)).unwrap();
+    fs::write(user_workflows(&f).join("mine.yml"), text_named("mine")).unwrap();
+    let names: Vec<(String, String)> = listed_workflows(&f)
+        .into_iter()
+        .map(|(name, scope, _)| (name, scope))
+        .collect();
+    assert_eq!(names, [("mine".to_string(), "user".to_string())]);
+}
+
+#[test]
+fn openworkflow_without_a_project_opens_only_from_the_user_folder() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NoProject);
+    fs::write(project_workflows(&f).join("other.yml"), text_named("other")).unwrap();
+    fs::create_dir_all(user_workflows(&f)).unwrap();
+    fs::write(user_workflows(&f).join("mine.yml"), text_named("mine")).unwrap();
+    let refused = call(&f, "POST", OPEN, Some(&open_body("other")));
+    assert_eq!(
+        (refused.status, refused.code().as_str()),
+        (404, "not_found")
+    );
+    assert_eq!(root_of(&f), "hello");
+    let opened = call(&f, "POST", OPEN, Some(&open_body("mine")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    assert_eq!(root_of(&f), "mine");
+}
+
+#[test]
 fn listworkflows_leaves_out_the_built_in_workflows() {
     let _serial = one_at_a_time();
     let f = signed_in_library(Placement::Project, small_library());

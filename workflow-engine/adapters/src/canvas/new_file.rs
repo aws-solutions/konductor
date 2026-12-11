@@ -466,6 +466,88 @@ mod tests {
         }
     }
 
+    /// An open that waits for `saves` already holds `starts`, the order a create takes them in, so the two cannot wait
+    /// on each other.
+    #[test]
+    fn an_open_takes_starts_before_it_waits_for_saves() {
+        let session = Session::new("open-order", false);
+        std::fs::write(session.file("other"), text_of_workflow("other")).unwrap();
+        let shared = session.shared();
+        let held = shared.saves.lock().unwrap();
+        let opener = {
+            let shared = Arc::clone(&shared);
+            std::thread::spawn(move || {
+                super::super::local::open_workflow(&shared, &open_body("other")).is_ok()
+            })
+        };
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut starts_taken = false;
+        while std::time::Instant::now() < until {
+            if shared.starts.try_lock().is_err() {
+                starts_taken = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        drop(held);
+        assert!(opener.join().unwrap(), "the open works once saves is free");
+        assert!(
+            starts_taken,
+            "the open held starts while it waited for saves"
+        );
+    }
+
+    fn open_body(name: &str) -> Json {
+        let mut body = Json::object();
+        body.insert("name", Json::str(name));
+        body
+    }
+
+    /// A save that read the root and then waits for its lock is refused when an open moves the root in that gap, as it
+    /// is after a create.
+    #[test]
+    fn a_save_that_began_before_an_open_is_refused_after_it() {
+        let hash = workflow_core::trust::sha256_hex(HELLO.as_bytes());
+        let mut save = Json::object();
+        save.insert("text", Json::str(&format!("{HELLO}# edited\n")));
+        save.insert("base_hash", Json::Str(hash));
+        let session = Session::new("open-gap-save", false);
+        std::fs::write(session.file("other"), text_of_workflow("other")).unwrap();
+        let shared = session.shared();
+        let open_the_other = || {
+            super::super::local::open_workflow(&shared, &open_body("other"))
+                .expect("the open works");
+        };
+        let refused = save_workflow_with(&shared, &save, &open_the_other)
+            .err()
+            .expect("the save is refused");
+        assert_eq!((refused.status, refused.code), (403, "read_only_workflow"));
+        for name in ["hello", "other"] {
+            let text = std::fs::read_to_string(session.file(name)).unwrap();
+            assert!(!text.contains("# edited"), "{name}: the save wrote nothing");
+        }
+    }
+
+    /// A start that read the root and then waits for its lock is refused when an open moves the root in that gap.
+    #[test]
+    fn a_start_that_began_before_an_open_is_refused_after_it() {
+        let session = Session::new("open-gap-start", false);
+        std::fs::write(session.file("other"), text_of_workflow("other")).unwrap();
+        let shared = session.shared();
+        let mut params = Json::object();
+        params.insert("goal", Json::str("x"));
+        let mut run = Json::object();
+        run.insert("params", params);
+        let open_the_other = || {
+            super::super::local::open_workflow(&shared, &open_body("other"))
+                .expect("the open works");
+        };
+        let refused = start_run_with(&shared, &run, &open_the_other)
+            .err()
+            .expect("the start is refused");
+        assert_eq!((refused.status, refused.code), (403, "read_only_workflow"));
+    }
+
     #[test]
     fn a_create_moves_the_whole_root_and_counts_the_move() {
         let session = Session::new("moves", true);

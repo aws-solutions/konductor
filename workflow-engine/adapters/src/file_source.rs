@@ -18,6 +18,8 @@ use workflow_core::limits::MAX_FILE_BYTES;
 use workflow_core::rules::{is_name, path_problem};
 use workflow_core::WorkflowSource;
 
+use crate::repo_config::MAX_ENTRIES;
+
 /// Why a file that is there is treated as not there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Skip {
@@ -108,7 +110,8 @@ impl FileSource {
     }
 
     /// The names of the `<name>.yml` entries of the folder, in no order. A name here is only a candidate: whether the
-    /// engine may read its file is what [`FileSource::try_workflow_bytes`] says. A folder that cannot be listed has none.
+    /// engine may read its file is what [`FileSource::try_workflow_bytes`] says. A folder that cannot be listed has none,
+    /// and only the first [`MAX_ENTRIES`] entries of a folder are looked at, as the config scan does.
     pub fn workflow_names(&self) -> Vec<String> {
         if self.empty {
             return Vec::new();
@@ -119,6 +122,7 @@ impl FileSource {
             return Vec::new();
         };
         entries
+            .take(MAX_ENTRIES)
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
             .filter_map(|file| file.strip_suffix(".yml").map(str::to_string))
             .filter(|name| is_name(name))

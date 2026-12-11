@@ -1081,7 +1081,8 @@ paths:
         project folder, then in the user folder, as `listWorkflows` lists it.
         A shipped workflow is not found here; a Library copy opens it. The
         root keeps the folder it came from, so a save writes that file and a
-        run needs the trust that file has. Nothing is written.
+        run needs the trust that file has. A session with no project folder
+        looks in the user folder only. Nothing is written.
 
         The refusals come in this order: the body (400), `name` (400
         `bad_name`, which a path or a `library/` id is), a name neither
@@ -1220,7 +1221,9 @@ paths:
         when both folders have one, and the user file when the project file
         is not a plain readable file. A file the server may not read is left
         out. The shipped workflows are not listed here; `listLibrary` lists
-        them. Nothing is written.
+        them. A session with no project folder lists the user folder only.
+        The server looks at no more than the first 512 entries of each
+        folder. Nothing is written.
       tags: [Workflow]
       responses:
         '200':
