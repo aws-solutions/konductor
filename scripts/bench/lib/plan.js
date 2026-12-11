@@ -45,7 +45,7 @@ const path = require('path');
 const { seatsOf, rubricWriterModel, judgeBackend } = require('./config');
 const kiroJudge = require('./kiro-judge');
 const { WORST_PER_CALL } = require('../../../bench/cap/creditledger');
-const { KIRO_LEDGER_FILE } = kiroJudge;
+const { KIRO_LEDGER_FILE, MEASURED_SUBJECT_CREDITS } = kiroJudge;
 const { callCeiling, judgeMaxOutputTokens } = require('./call-ceiling');
 const {
   callCost,
@@ -346,6 +346,8 @@ function planSkill(context, skill) {
     });
   }
   if (PLANNED_STATUSES.has(row.status)) {
+    // The skill's own pending calls, for the rerun block's price per skill (rerunPlan); not part of the JSON plan.
+    Object.defineProperty(row, 'pending', { value: skillPending, enumerable: false });
     for (const kind of Object.keys(context.calls)) {
       context.calls[kind].total += skillCalls[kind].total;
       context.calls[kind].done += skillCalls[kind].done;
@@ -387,6 +389,8 @@ function pricePending(
     for (const [model, count] of Object.entries(pendingByModel[kind])) {
       // A kiro judge seat spends credits under kiro_cap_credits (kiro-judge.js); rerunPlan prices it.
       if (kind.startsWith('judge') && kiroModels.has(model)) continue;
+      // A kiro subject (subject_backend kiro, kiro-subject.js) spends credits too.
+      if (kind === 'subject' && config.subject_backend === 'kiro') continue;
       const price = callCost(config, CALL_LABEL[kind], model, costProfile);
       cost.mean += count * price.mean;
       cost.p90 += count * price.p90;
@@ -629,7 +633,7 @@ function buildPlan({ layout, config, skills, costProfile = defaultProfile() }) {
             : Infinity,
         })
       : null;
-  const rerun = rerunPlan(context);
+  const rerun = rerunPlan(context, rows);
   return {
     ...(rerun ? { rerun } : {}),
     run_id: layout.runId,
@@ -676,20 +680,23 @@ function kiroSeatModels(config) {
  * fresh session, and the credit fit of the kiro seats under reserve and settle (each call reserves 15, the run goes
  * on while spent + expected + one reserve is within kiro_cap_credits; kiro-judge.js MEASURED_JUDGE_CREDITS).
  */
-function rerunPlan(context) {
+function rerunPlan(context, rows) {
   const { config, layout, pendingByModel } = context;
   const kiroModels = kiroSeatModels(config);
-  const on = kiroModels.size || config.skills_root !== null || config.only_tasks !== null || config.subject_bin !== null || config.shared_control_run !== null;
+  const kiroSubject = config.subject_backend === 'kiro';
+  const on = kiroModels.size || kiroSubject || config.skills_root !== null || config.only_tasks !== null || config.subject_bin !== null || config.shared_control_run !== null;
   if (!on) return null;
-  const kiroCalls = [...kiroModels].reduce(
-    (n, model) => n + (pendingByModel.judgeA[model] || 0) + (pendingByModel.judgeB[model] || 0), 0);
-  const spent = kiroModels.size ? kiroJudge.creditsSpent(path.join(layout.outDir, KIRO_LEDGER_FILE)) : 0;
-  const { mean, high } = kiroJudge.MEASURED_JUDGE_CREDITS;
-  const expected = roundToCents(kiroCalls * mean);
-  const worst = roundToCents(kiroCalls * high);
+  const price = kiroPrice(config, kiroModels, pendingByModel);
+  const spent = kiroModels.size || kiroSubject ? kiroJudge.creditsSpent(path.join(layout.outDir, KIRO_LEDGER_FILE)) : 0;
+  const { judgeCalls: kiroCalls, subjectCalls, expected, p90, worst } = price;
   const cap = config.kiro_cap_credits;
-  const need = roundToCents(spent + expected + (kiroCalls ? WORST_PER_CALL : 0));
+  const need = roundToCents(spent + expected + (kiroCalls + subjectCalls ? WORST_PER_CALL : 0));
+  const perSkill = rows
+    .filter((row) => row.pending)
+    .map((row) => ({ skill: row.skill, ...kiroPrice(config, kiroModels, row.pending), usd: roundToCents(pricePending({ ...context, pendingByModel: row.pending, noHistory: new Set() }, Object.keys(CALL_LABEL)).mean) }));
   return {
+    subject: { model: config.models.subject, backend: config.subject_backend },
+    per_skill: perSkill,
     skills_root: layout.skillsRoot,
     only_tasks: config.only_tasks,
     shared_control_run: config.shared_control_run,
@@ -698,10 +705,24 @@ function rerunPlan(context) {
     rubric_writer: rubricWriterModel(config),
     seats: seatsOf(config).map((seat) => ({ seat, model: config.models.judges[seat], backend: judgeBackend(config, seat) })),
     fresh_session: kiroJudge.FRESH_SESSION,
-    kiro: kiroModels.size
-      ? { calls: kiroCalls, cap_credits: cap, spent_credits: spent, expected_credits: expected, worst_credits: worst, need_credits: need, fits: cap !== null && need <= cap }
+    kiro: kiroModels.size || kiroSubject
+      ? { calls: kiroCalls, subject_calls: subjectCalls, cap_credits: cap, spent_credits: spent, expected_credits: expected, p90_credits: p90, worst_credits: worst, need_credits: need, fits: cap !== null && need <= cap }
       : null,
   };
+}
+
+/**
+ * The credits of the pending kiro calls in `pending` (a pendingByModel): the kiro judge seats at
+ * kiro-judge.js MEASURED_JUDGE_CREDITS and, with subject_backend kiro, the subject runs at kiro-subject.js
+ * MEASURED_SUBJECT_CREDITS. Returns { judgeCalls, subjectCalls, expected, p90, worst }.
+ */
+function kiroPrice(config, kiroModels, pending) {
+  const judgeCalls = [...kiroModels].reduce((n, model) => n + (pending.judgeA[model] || 0) + (pending.judgeB[model] || 0), 0);
+  const subjectCalls = config.subject_backend === 'kiro' ? Object.values(pending.subject).reduce((a, b) => a + b, 0) : 0;
+  const j = kiroJudge.MEASURED_JUDGE_CREDITS;
+  const s = MEASURED_SUBJECT_CREDITS;
+  const of = (key) => roundToCents(judgeCalls * j[key] + subjectCalls * s[key]);
+  return { judgeCalls, subjectCalls, expected: of('mean'), p90: of('p90'), worst: of('high') };
 }
 
 /** The text lines of the rerun block. */
@@ -709,17 +730,24 @@ function renderRerun(rerun) {
   const lines = ['', 'Rerun settings (run-sheet row 54)', `  skill text from: ${rerun.skills_root}`];
   if (rerun.only_tasks) lines.push(`  pilot tasks: ${rerun.only_tasks.join(', ')}`);
   if (rerun.shared_control_run) lines.push(`  without arm and checklists from run: ${rerun.shared_control_run} (made there once, not paid again)`);
-  lines.push(rerun.subject_bin
-    ? `  Claude Code: ${rerun.subject_bin} (sha256 ${rerun.subject_bin_sha256.slice(0, 12)}, checked before the pairs job)`
-    : '  Claude Code: claude on PATH (no pin set)');
+  if (rerun.subject.backend === 'kiro')
+    lines.push(`  subject: ${rerun.subject.model} on kiro-cli (pinned, credits, one turn, no tools, own scratch HOME, no resume)`);
+  else
+    lines.push(rerun.subject_bin
+      ? `  Claude Code: ${rerun.subject_bin} (sha256 ${rerun.subject_bin_sha256.slice(0, 12)}, checked before the pairs job)`
+      : '  Claude Code: claude on PATH (no pin set)');
   lines.push(`  checklist writer: ${rerun.rubric_writer}`);
   for (const s of rerun.seats)
     lines.push(`  judge seat ${s.seat}: ${s.model} on ${s.backend === 'kiro' ? 'kiro-cli (pinned, credits)' : 'opencode (Bedrock, USD)'}`);
   lines.push(`fresh session per judge call: ${rerun.fresh_session ? 'yes' : 'NO'} (opencode: a private sandbox per call; kiro-cli: own scratch HOME, new conversation, no resume flag, no stored reply read back)`);
+  lines.push('  prompt size: kiro-cli calls read the prompt on stdin (no argument limit); an opencode judge prompt above one command-line argument (128 KiB) is never sent (judge-job.js marks it ineligible)');
   if (rerun.kiro) {
     const k = rerun.kiro;
     const m = kiroJudge.MEASURED_JUDGE_CREDITS;
-    lines.push(`  kiro seats: ${k.calls} calls, expected ${k.expected_credits} credits, worst ${k.worst_credits} (measured per call ${m.mean}, high ${m.high})`);
+    const s = MEASURED_SUBJECT_CREDITS;
+    lines.push(`  kiro calls: ${k.calls + k.subject_calls} (${k.subject_calls} subject, ${k.calls} judge), expected ${k.expected_credits}, p90 ${k.p90_credits}, worst ${k.worst_credits} credits (measured per call: judge ${m.mean}/${m.p90}/${m.high}${k.subject_calls ? `, subject ${s.mean}/${s.p90}/${s.high}` : ''} mean/p90/high)`);
+    for (const row of rerun.per_skill)
+      lines.push(`  per skill: ${row.skill}: ${row.subjectCalls} subject + ${row.judgeCalls} kiro judge calls, expected ${row.expected}, p90 ${row.p90}, worst ${row.worst} credits; USD mean ${row.usd}`);
     lines.push(`  credit fit (reserve and settle): spent ${k.spent_credits} + expected ${k.expected_credits} + one reserve ${WORST_PER_CALL} = ${k.need_credits} ${k.fits ? '<=' : '>'} cap ${k.cap_credits}: ${k.fits ? 'fits' : 'does not fit'}`);
   }
   return lines;
@@ -818,4 +846,4 @@ function renderPlan(plan) {
   return `${lines.join('\n')}\n`;
 }
 
-module.exports = { buildPlan, renderPlan };
+module.exports = { buildPlan, renderPlan, renderRerun };

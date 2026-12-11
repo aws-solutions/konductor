@@ -20,9 +20,18 @@ const FRESH_SESSION = true;
 /**
  * Measured credits of one Amazon Ergo judge call: the mean and the highest of the clean-study judge pass (run-sheet
  * row 48, 12-09, whole-run prompts). A benchmark answer is shorter, so these price high.
- * shortcut: one measured judge; replace with this benchmark's own figures after the row-54 pilot.
+ * The p90 is the mean times 1.60, the p90-to-mean ratio of 912 Ergo calls of the same study (2.58).
+ * shortcut: one measured judge; replace with this benchmark's own figures after the row-54 pilot (its first 6 calls,
+ * 12-11: mean 0.81, highest 1.07, so these price about twice high).
  */
-const MEASURED_JUDGE_CREDITS = Object.freeze({ mean: 1.61, high: 3.46 });
+const MEASURED_JUDGE_CREDITS = Object.freeze({ mean: 1.61, p90: 2.58, high: 3.46 });
+/**
+ * Measured credits of one one-turn Kiro subject answer (kiro-subject.js, row 55): 62 claude-sonnet-5.5 answers of the
+ * keep-or-prune pilot ledgers (/var/tmp/konductor-kp-pilot, 11-23, quick depth: one turn, no tools, the unit's text
+ * inlined in the keep arm). Kept here beside the judge figures so the plan prices both without loading the runner.
+ * shortcut: those tasks, not this benchmark's; replace with row 55's own figures after its first run.
+ */
+const MEASURED_SUBJECT_CREDITS = Object.freeze({ mean: 0.16, p90: 0.236, high: 0.331 });
 /** The credit ledger of a run's kiro judge seats, beside the USD ledger in bench/out. */
 const KIRO_LEDGER_FILE = 'kiro-ledger.jsonl';
 /** The default call timeout: a judge reply on a whole answer, as the bench judge allows. */
@@ -108,4 +117,4 @@ async function judgeCall({ ledgerFile, capCredits, modelId, prompt, label, timeo
   };
 }
 
-module.exports = { FRESH_SESSION, MEASURED_JUDGE_CREDITS, KIRO_LEDGER_FILE, DEFAULT_TIMEOUT_MS, KiroJudgeStop, checkedKiroBin, judgeCall, creditsSpent };
+module.exports = { FRESH_SESSION, MEASURED_JUDGE_CREDITS, MEASURED_SUBJECT_CREDITS, KIRO_LEDGER_FILE, DEFAULT_TIMEOUT_MS, KiroJudgeStop, checkedKiroBin, judgeCall, creditsSpent };

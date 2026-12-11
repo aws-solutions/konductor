@@ -38,6 +38,7 @@
   "skills_root": null,
   "only_tasks": null,
   "shared_control_run": null,
+  "subject_backend": "claude",
   "subject_bin": null,
   "subject_bin_sha256": null
 }

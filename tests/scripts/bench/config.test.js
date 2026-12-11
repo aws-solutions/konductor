@@ -64,6 +64,7 @@ test('the example holds the expected default settings', () => {
     skills_root: null,
     only_tasks: null,
     shared_control_run: null,
+    subject_backend: 'claude',
     subject_bin: null,
     subject_bin_sha256: null,
   });
@@ -107,6 +108,8 @@ const listSettings = (object, parentPath = '') =>
     if (name === 'kiro_cap_credits') return [[name, 100]];
     if (name === 'only_tasks') return [[name, ['t1']]];
     if (name === 'shared_control_run') return [[name, 'other-run']];
+    // subject_backend kiro needs kiro_cap_credits with it (row55-kiro-subject.test.js sets the pair).
+    if (name === 'subject_backend') return [];
     if (name === 'subject_bin' || name === 'subject_bin_sha256') return [];
     if (!isMap(value))
       return [

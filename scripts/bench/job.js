@@ -47,9 +47,15 @@
  */
 'use strict';
 
+const path = require('path');
+
 const { describeFailure } = require('./bench');
 const { runChecklists } = require('./lib/checklist-job');
-const { runJudging } = require('./lib/judge-job');
+const { UsageError } = require('./lib/cli-args');
+const { runJudging, pinnedKiroCaller, KIRO_LEDGER_FILE } = require('./lib/judge-job');
+const { runKiroSubjectTask } = require('./lib/kiro-subject');
+const { missingPanelJudgments } = require('./lib/panel-check');
+const { buildPlan, renderRerun } = require('./lib/plan');
 const {
   BOOL_FLAGS,
   JOBS,
@@ -117,6 +123,38 @@ function exitCodeFor(summary) {
   throw new Error(
     `job ended with an unknown result: status ${JSON.stringify(summary.status)}, stop ${JSON.stringify(summary.stop && summary.stop.kind)}`,
   );
+}
+
+/**
+ * The exit code once the panel check has run (lib/panel-check.js): a judge job that would exit 0 exits 3 (partial)
+ * when a judged answer lacks a judgment of some seat, with one MISSING JUDGE line each. Any other code is kept.
+ * @param {number} code the job's exit code
+ * @param {string[]} missing missingPanelJudgments(...): `skill/batch/task:seat:arm`
+ * @param {Function} print (line) => void
+ */
+function exitForPanel(code, missing, print) {
+  if (code !== EXIT_DONE || !missing.length) return code;
+  for (const entry of missing)
+    print(`MISSING JUDGE: ${entry} has no judgment from seat ${entry.split(':')[1]} while other seats judged it`);
+  return EXIT_PARTIAL;
+}
+
+const SKILL_WORD = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * The job's skills narrowed by BENCH_ONLY_SKILLS (a comma list; run-sheet row 55 runs only the skills that passed
+ * their bar on row 54): the selected skills that the list names, all of them when it is unset or empty.
+ * @param {string[]} skills the sorted --skills of the job
+ * @param {object} env where BENCH_ONLY_SKILLS is read
+ * @throws {UsageError} for a name in the list that cannot be a skill name
+ */
+function onlySkills(skills, env) {
+  const text = (env.BENCH_ONLY_SKILLS || '').trim();
+  if (!text) return skills;
+  const names = text.split(',').map((name) => name.trim()).filter(Boolean);
+  const bad = names.find((name) => !SKILL_WORD.test(name));
+  if (bad) throw new UsageError(`BENCH_ONLY_SKILLS: ${JSON.stringify(bad)} is not a skill name`);
+  return skills.filter((skill) => names.includes(skill));
 }
 
 /** Counts of the run results by status (ok, not_loaded, failed, skipped). */
@@ -287,9 +325,27 @@ async function main(
     print(
       `${job}: run ${request.layout.runId}, skills ${request.skills.join(', ')}${request.scale ? `, scale ${request.scale}` : ''}${request.provider === 'stub' ? ', stub provider' : ''}${dryRun ? ', dry run' : ''}, pid ${process.pid}`,
     );
+    // BENCH_ONLY_SKILLS (row 55) narrows the skills; a job left with none has nothing to do and exits 0.
+    request.skills = onlySkills(request.skills, env);
+    if (!request.skills.length) {
+      print(`${job}: no skill left after BENCH_ONLY_SKILLS=${env.BENCH_ONLY_SKILLS}; nothing to do`);
+      print(JSON.stringify({ job, run_id: request.layout.runId, skills: [], status: 'skipped', exit_code: EXIT_DONE }));
+      return EXIT_DONE;
+    }
     // A pinned Claude Code (subject_bin, row 54) is checked by sha256 before the pairs job starts; a test's bin still wins.
     const pinnedBin = job === 'pairs' && request.provider !== 'stub' ? pinnedSubjectBin(request.config) : undefined;
     if (pinnedBin) pairsOptions = mergeOptions({ subject: { bin: pinnedBin } }, pairsOptions);
+    // Kiro CLI as the subject (subject_backend kiro, row 55): one turn of the pinned kiro-cli per try, in credits.
+    if (job === 'pairs' && request.provider !== 'stub' && request.config.subject_backend === 'kiro')
+      pairsOptions = mergeOptions({
+        runTask: runKiroSubjectTask,
+        subject: { kiro: { ledgerFile: path.join(request.layout.outDir, KIRO_LEDGER_FILE), capCredits: request.config.kiro_cap_credits, makeCaller: pinnedKiroCaller } },
+      }, pairsOptions);
+    // The free check prints the rerun settings (subject and judge backends, fresh sessions, credit fit, price per skill).
+    if (dryRun && job === 'pairs') {
+      const { rerun } = buildPlan({ layout: request.layout, config: request.config, skills: request.skills });
+      if (rerun) for (const line of renderRerun(rerun)) if (line) print(line);
+    }
     const { summary, last } =
       job === 'checklists'
         ? await checklistsJob(request, { dryRun, print, checklistOptions })
@@ -300,7 +356,11 @@ async function main(
     for (const warning of summary.warnings) print(`warning: ${warning}`);
     if (summary.stop)
       print(`STOP (${summary.stop.kind}): ${summary.stop.message}`);
-    const exitCode = exitCodeFor(summary);
+    // A judged answer must have every seat's judgment (lib/panel-check.js); a gap is never a silent pass.
+    const exitCode =
+      job === 'judge' && !dryRun
+        ? exitForPanel(exitCodeFor(summary), missingPanelJudgments({ layout: request.layout, config: request.config, skills: request.skills, scale: request.scale }), print)
+        : exitCodeFor(summary);
     print(
       JSON.stringify({
         job,
@@ -335,6 +395,8 @@ if (require.main === module) {
 module.exports = {
   main,
   exitCodeFor,
+  exitForPanel,
+  onlySkills,
   STOP_EXIT_CODES,
   USAGE,
   VALUE_FLAGS,

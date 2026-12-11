@@ -49,6 +49,13 @@ const OPEN_MAPS = new Set([
 ]);
 /** The programs a judge seat may run through: OpenCode on Bedrock (USD), or the pinned kiro-cli (credits). */
 const JUDGE_BACKENDS = Object.freeze(['opencode', 'kiro']);
+/** Who answers the tasks: Claude Code on Bedrock (claude-run.js) or the pinned kiro-cli (kiro-subject.js). */
+const SUBJECT_BACKENDS = Object.freeze(['claude', 'kiro']);
+/**
+ * Top-level settings a file may leave out, with the value it then has. Only settings added after a committed run's
+ * settings files were frozen go here (subject_backend, row 55: the row-54 files stay byte-identical and still load).
+ */
+const DEFAULTED = Object.freeze({ subject_backend: 'claude' });
 // The output limit of a judge call, in tokens: opencode.js writes it into the model entry and prices the reservation
 // with it. Below 256 a reply cannot hold a verdict; 128000 is the largest output limit a pinned model has.
 const MIN_OUTPUT_TOKENS = 256;
@@ -113,7 +120,7 @@ function checkStructure(known, value, parentPath, errors) {
       checkStructure(known[key], setting, settingPath, errors);
   }
   for (const key of Object.keys(known))
-    if (!Object.hasOwn(value, key))
+    if (!Object.hasOwn(value, key) && !(parentPath === '' && Object.hasOwn(DEFAULTED, key)))
       errors.push(
         `${parentPath ? `${parentPath}.${key}` : key}: missing; copy it from bench/config.example.json`,
       );
@@ -293,6 +300,13 @@ function validateRerunSettings(config, errors) {
     errors.push('kiro_cap_credits: must be null or a number above 0');
   else if (kiroSeats && cap === null)
     errors.push('kiro_cap_credits: a kiro judge seat needs a credit cap above 0');
+  // subject_backend (row 55): kiro runs the subject on the pinned kiro-cli, in credits under the same cap.
+  if (!SUBJECT_BACKENDS.includes(config.subject_backend))
+    errors.push(`subject_backend: must be "claude" or "kiro", got ${JSON.stringify(config.subject_backend)}`);
+  else if (config.subject_backend === 'kiro') {
+    if (cap === null) errors.push('kiro_cap_credits: a kiro subject needs a credit cap above 0');
+    if (config.subject_bin !== null) errors.push('subject_bin: pins Claude Code; leave it null with subject_backend "kiro"');
+  }
   if (config.skills_root !== null && (typeof config.skills_root !== 'string' || !config.skills_root.trim()))
     errors.push('skills_root: must be null or a non-empty path');
   const only = config.only_tasks;
@@ -364,6 +378,8 @@ function loadConfig({ defaultFile, file, overrides } = {}) {
     missing: file ? null : missingConfigMessage(path.resolve(source)),
   });
   checkStructure(readKnownSettings(), config, '', errors);
+  if (!errors.length && isPlainObject(config))
+    for (const [key, value] of Object.entries(DEFAULTED)) if (!Object.hasOwn(config, key)) config = { ...config, [key]: value };
   if (!errors.length && overrides)
     config = mergeInto(config, overrides, '', errors);
   if (!errors.length) validateSettings(config, errors);
@@ -403,4 +419,5 @@ module.exports = {
   judgeConcurrency,
   judgeBackend,
   JUDGE_BACKENDS,
+  SUBJECT_BACKENDS,
 };
