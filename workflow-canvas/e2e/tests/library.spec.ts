@@ -30,22 +30,26 @@ test('lists and opens a ready library workflow read-only', async ({
   ).toBeFocused();
 });
 
-test('keeps a planned workflow unavailable with its reason', async ({
+test('lists a planned workflow under Upcoming with its reason and no buttons', async ({
   canvas,
 }) => {
   await openLibrary(canvas.page);
 
+  await expect(
+    canvas.page.getByRole('heading', { name: 'Upcoming' }),
+  ).toBeVisible();
   await expect(canvas.page.getByText(PLANNED)).toBeVisible();
   await expect(
-    canvas.page
-      .getByText(
-        'The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop.',
-      )
-      .last(),
+    canvas.page.getByText(
+      'The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop.',
+    ),
   ).toBeVisible();
   await expect(
+    canvas.page.getByRole('button', { name: `Open ${PLANNED}` }),
+  ).toHaveCount(0);
+  await expect(
     canvas.page.getByRole('button', { name: `Start from ${PLANNED}` }),
-  ).toHaveAttribute('aria-disabled', 'true');
+  ).toHaveCount(0);
 });
 
 test('keeps Start from unavailable while a run is active', async ({

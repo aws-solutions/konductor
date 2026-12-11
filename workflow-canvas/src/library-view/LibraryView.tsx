@@ -8,6 +8,7 @@ import Header from '@cloudscape-design/components/header';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -33,6 +34,24 @@ function copyNameOf(entry: LibraryEntry): string {
   return `${bare.slice(0, 59)}-copy`;
 }
 
+function EntryDetails({
+  entry,
+  badge,
+}: {
+  entry: LibraryEntry;
+  badge: ReactNode;
+}) {
+  return (
+    <SpaceBetween size="s">
+      <Box>{entry.summary}</Box>
+      <SpaceBetween direction="horizontal" size="xs" alignItems="center">
+        {badge}
+        {entry.waits && <Box color="text-body-secondary">{entry.waits}</Box>}
+      </SpaceBetween>
+    </SpaceBetween>
+  );
+}
+
 function EntryCard({
   entry,
   onOpen,
@@ -48,15 +67,14 @@ function EntryCard({
   activeRunReason?: string;
   library?: LibraryReasons;
 }) {
-  const planned = entry.status === 'planned';
-  const openDisabledReason = entry.waits ?? library?.open;
-  const startDisabledReason = entry.waits ?? library?.copy ?? activeRunReason;
+  const openDisabledReason = library?.open;
+  const startDisabledReason = library?.copy ?? activeRunReason;
   const actions = (
     <SpaceBetween direction="horizontal" size="xs">
       <Button
         ref={openRef}
         ariaLabel={`Open ${entry.title}`}
-        disabled={planned || openDisabledReason !== undefined}
+        disabled={openDisabledReason !== undefined}
         disabledReason={openDisabledReason}
         onClick={onOpen}
       >
@@ -81,16 +99,31 @@ function EntryCard({
         </Header>
       }
     >
-      <SpaceBetween size="s">
-        <Box>{entry.summary}</Box>
-        <SpaceBetween direction="horizontal" size="xs" alignItems="center">
-          <Badge color={entry.status === 'ready' ? 'green' : 'grey'}>
-            {entry.status === 'ready' ? 'Ready' : 'Planned'}
-          </Badge>
-          {entry.waits && <Box color="text-body-secondary">{entry.waits}</Box>}
-        </SpaceBetween>
-      </SpaceBetween>
+      <EntryDetails entry={entry} badge={<Badge color="green">Ready</Badge>} />
     </Container>
+  );
+}
+
+function UpcomingCard({ entry }: { entry: LibraryEntry }) {
+  return (
+    <Container header={<Header variant="h3">{entry.title}</Header>}>
+      <EntryDetails
+        entry={entry}
+        badge={<Badge color="grey">Upcoming</Badge>}
+      />
+    </Container>
+  );
+}
+
+function UpcomingSection({ entries }: { entries: LibraryEntry[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <SpaceBetween size="m">
+      <Header variant="h2">Upcoming</Header>
+      {entries.map((entry) => (
+        <UpcomingCard key={entry.name} entry={entry} />
+      ))}
+    </SpaceBetween>
   );
 }
 
@@ -137,7 +170,11 @@ type LibraryState =
   | { ports: NextPorts; phase: 'failed'; message: string }
   | { ports: NextPorts; phase: 'unavailable'; message: string };
 
-/** Lists shipped workflows, previews ready entries read-only, and copies one into the workflow folder. */
+/**
+ * Lists shipped workflows, ready ones first and planned ones last under
+ * Upcoming, previews ready entries read-only, and copies one into the
+ * workflow folder.
+ */
 export function LibraryView({
   ports,
   workflow,
@@ -171,6 +208,9 @@ export function LibraryView({
   const [read, setRead] = useState<LibraryState>();
   const list: LibraryState =
     read?.ports === ports ? read : { ports, phase: 'loading' };
+  const entries = list.phase === 'loaded' ? list.entries : [];
+  const ready = entries.filter((entry) => entry.status === 'ready');
+  const upcoming = entries.filter((entry) => entry.status === 'planned');
   const [opened, setOpened] = useState<{
     entry: LibraryEntry;
     document?: WorkflowDocument;
@@ -423,21 +463,21 @@ export function LibraryView({
                 No shipped recipes are available.
               </Box>
             )}
-            {list.phase === 'loaded' &&
-              list.entries.map((entry) => (
-                <EntryCard
-                  key={entry.name}
-                  entry={entry}
-                  activeRunReason={activeRunReason}
-                  {...(library === undefined ? {} : { library })}
-                  onOpen={() => open(entry)}
-                  onStart={() => startFrom(entry)}
-                  openRef={(button) => {
-                    if (button) entryButtons.current.set(entry.name, button);
-                    else entryButtons.current.delete(entry.name);
-                  }}
-                />
-              ))}
+            {ready.map((entry) => (
+              <EntryCard
+                key={entry.name}
+                entry={entry}
+                activeRunReason={activeRunReason}
+                {...(library === undefined ? {} : { library })}
+                onOpen={() => open(entry)}
+                onStart={() => startFrom(entry)}
+                openRef={(button) => {
+                  if (button) entryButtons.current.set(entry.name, button);
+                  else entryButtons.current.delete(entry.name);
+                }}
+              />
+            ))}
+            <UpcomingSection entries={upcoming} />
           </SpaceBetween>
         )}
         {creating && (

@@ -302,7 +302,8 @@ with the components tray greyed, saying to start from the recipe to edit it. **S
 from** asks for a recipe name, copies the entry into the workflows folder,
 where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
-show what they are waiting for and cannot be opened or copied. A ready shipped
+come last, under **Upcoming**, and show what they are waiting for, with no
+button to open or copy them. A ready shipped
 source omits the top-level `name` key. The lookup id supplies its name, and the
 copy gets the name entered in **Start from** without rewriting the YAML. A valid
 empty response says that no shipped recipes are available. The contract
@@ -420,9 +421,10 @@ can read every key of that text. What it holds instead is that a row the stub
 calls ready has a text, and a row it calls planned has none and gives the same
 reason.
 
-The Library lists its entries, ready and planned together, in the order of their
-workflow names. That is the `library/<name>` id rather than the title on the
-card, so the titles a reader sees are not always in alphabetical order.
+The server lists the Library's entries in the order of their workflow names.
+That is the `library/<name>` id rather than the title on the card, so the
+titles a reader sees are not always in alphabetical order. The page keeps that
+order within the ready entries and within the planned ones below them.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
 `POST /api/library/{name}/copy`. The local stub serves every SOP ported so far
