@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
 const { readStudy, summarizeStudy } = require('../../report/quality-runs.js');
-const { pickPairs, panelMark, buildSpotCheck, parseSheet, scoreSpotCheck } = require('../../ops/rating-sheet/spot-check.js');
+const { pickPairs, panelMark, buildSpotCheck, buildBlindSheet, parseSheet, scoreSpotCheck } = require('../../ops/rating-sheet/spot-check.js');
 
 const J = ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7'];
 const CLASS = { t1: 'hard', t2: 'hard', t3: 'design', t4: 'review' };
@@ -88,4 +88,49 @@ test('buildSpotCheck hides the arm in the sheet, keeps A/B in the key, and the f
   assert.equal(r.rated, 2);
   assert.equal(r.panel.agree, 1);
   assert.equal(r.byJudge['amazon-ergo'].agree, 1);
+});
+
+test('buildBlindSheet keeps the key\'s pairs and A/B, shows the point text and full answers, and no judge, mark or score', () => {
+  const { root, s } = study({ t1: 30, t3: -20 });
+  const { key } = buildSpotCheck({ root, summary: s, classOf: (t) => CLASS[t], n: 2, top: 2, seed: 3, excerpt: 40 });
+  // A full answer's protocol line names the arm: the judges' blinding takes it out.
+  const t3k = path.join(root, 'lite', 'b', 't3', 'k', 'r1', 'k', 't3', '1', 'result.json');
+  fs.writeFileSync(t3k, JSON.stringify({ finalText: 'Done. Then `k-developer` reviewed the three files.\n\nReview gate: ran k-developer\n\nanswer of t3' }));
+  const { md, key: blindKey } = buildBlindSheet({ root, summary: s, key, pointText: { p1: 'Does the answer name every changed file?' } });
+  assert.ok(!md.includes('Review gate') && !md.includes('k-developer') && !md.includes('reviewed the three'), 'protocol line and review talk stripped');
+  assert.match(md, /> Done\./);
+  for (const j of J) assert.ok(!md.includes(j), `no judge name ${j}`);
+  assert.ok(!/\| (pass|partial|fail|split) \|/.test(md), 'no per-point marks');
+  assert.ok(!/Score [AB] \(0-100\)/.test(md) && !/\b\d+\.\d+\b/.test(md), 'no scores');
+  assert.ok(!md.includes('vanilla') && !md.includes('Orchestration:'), 'no arm cue');
+  assert.match(md, /Does the answer name every changed file\?/);
+  const full = `answer of t1 ${'y'.repeat(2000)}`;
+  assert.equal(md.split(full).length - 1, 2, 'both answers of the t1 item in full');
+  assert.deepEqual(blindKey.items.map((i) => [i.n, i.task, i.A, i.B]), key.items.map((i) => [i.n, i.task, i.A, i.B]), 'same pairs, order and A/B as the key');
+  assert.deepEqual(blindKey.items[0].points.p1.A, Object.fromEntries(J.map((j) => [j, key.items[0].A === 'k' ? (key.items[0].task === 't1' ? 'pass' : 'fail') : 'pass'])));
+});
+
+test('a filled blind sheet scores overall, per judge and per point, and lists the items that disagree with the panel', () => {
+  const { root, s } = study({ t1: 30, t3: -20 });
+  const { key } = buildSpotCheck({ root, summary: s, classOf: (t) => CLASS[t], n: 2, top: 2, seed: 3 });
+  const { md, key: blindKey } = buildBlindSheet({ root, summary: s, key, pointText: { p1: 'Point one' } });
+  // Item 1: the reviewer picks the panel's better answer and marks p1 pass for both. Item 2: picks the other answer.
+  let filled = md;
+  blindKey.items.forEach((it, i) => {
+    const panelArm = it.task === 't1' ? 'k' : 'vanilla';
+    const pick = (i === 0) === (it.A === panelArm) ? 'A' : 'B';
+    filled = filled.replace(new RegExp(`(## Item ${i + 1}\\b[\\s\\S]*?Better: )\\[ \\] A  \\[ \\] B`), `$1[${pick === 'A' ? 'x' : ' '}] A  [${pick === 'B' ? 'x' : ' '}] B`);
+    filled = filled.replace(new RegExp(`(## Item ${i + 1}\\b[\\s\\S]*?Point p1 .*?A: )\\[ \\] pass(.*?B: )\\[ \\] pass`), '$1[x] pass$2[x] pass');
+  });
+  const ratings = parseSheet(filled);
+  assert.deepEqual(ratings[0].points, { p1: { A: 'pass', B: 'pass' } });
+  const r = scoreSpotCheck(ratings, blindKey);
+  assert.equal(r.panel.agree, 1);
+  assert.deepEqual(r.disagree, [2]);
+  assert.equal(r.byJudge['grok-4.7'].agree, 1);
+  // Each item has one point pass in the konductor answer only when konductor won (t1); vanilla always passes.
+  assert.equal(r.points.panel.n, 4);
+  assert.equal(r.points.panel.agree, 3);
+  assert.equal(r.points.byJudge['amazon-ergo'].agree, 3);
+  assert.deepEqual(r.points.byPoint.p1, { agree: 3, n: 4 });
 });

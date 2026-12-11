@@ -8,10 +8,17 @@
 // it is never opened until the sheet is filled. No model call.
 //   node sheet.js --spot-check STUDY_DIR OUT.md KEY.json     writes the sheet and the key
 //   node score.js --spot-check SHEET.md KEY.json             scores the filled sheet against the panel and each judge
+// The blind form (buildBlindSheet) is for an AI reviewer: the same items and A/B, both answers in full, the point text and no
+// mark, judge or score; its key adds the judges' point marks, so the reviewer's point marks are scored too.
+//   node sheet.js --spot-check-blind STUDY_DIR KEY.json OUT.md OUT_KEY.json
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { MARGIN } = require('../../report/quality-runs.js');
+const { stripProtocolLines, cleanFinalSection, armMarkers } = require('../../judge/markers.js');
+
+const FINAL_HEAD = '## Final assistant text\n';   // the section head cleanFinalSection works on (markers.js)
+const { loadRedactions, redact } = require('../../judge/redact.js');
 
 /** Small seeded random generator (mulberry32): the same seed gives the same sheet. */
 function rng(seed) {
@@ -75,12 +82,15 @@ function runFile(dir, name) {
 const quote = (text) => String(text).trim().split('\n').map((l) => `> ${l}`).join('\n');
 const cut = (text, n) => (text.length > n ? `${text.slice(0, n).trimEnd()} ...` : text);
 
+/** The run's final answer. The konductor orchestrator prints "Orchestration: ..." as its first line; it names the arm, so it is cut. */
+const answerOf = (run) => (JSON.parse(runFile(run.dir, 'result.json') ?? '{}').finalText ?? '(no final answer recorded)')
+  .replace(/^Orchestration:.*\n?/, '').replace(/\s*Orchestration: auto \(default\)\.?/g, '');
+
 /** One item's markdown. `a` and `b` are the runs shown as A and B. */
 function itemMarkdown(i, { cls, request, a, b, excerpt }) {
   const ids = [...new Set([...a.points.keys(), ...b.points.keys()])];
   const mark = (run, id) => (run.points.has(id) ? panelMark(run.points.get(id)) : '-');
-  // The konductor orchestrator prints "Orchestration: ..." as its first line; it names the arm, so it is cut.
-  const text = (run) => cut((JSON.parse(runFile(run.dir, 'result.json') ?? '{}').finalText ?? '(no final answer recorded)').replace(/^Orchestration:.*\n?/, '').replace(/\s*Orchestration: auto \(default\)\.?/g, ''), excerpt);
+  const text = (run) => cut(answerOf(run), excerpt);
   return [
     `## Item ${i}`, '', `Task type: ${cls}`, '', '**Request**', '', quote(request), '',
     '**Answer A** (excerpt)', '', quote(text(a)), '', '**Answer B** (excerpt)', '', quote(text(b)), '',
@@ -117,7 +127,51 @@ function buildSpotCheck({ root, summary, classOf, n = 20, top = 5, seed = 1, exc
   return { md: `${[...head, ...sections].join('\n')}\n`, key: { schemaVersion: 1, margin: MARGIN, head: summary.head, base: summary.base, items } };
 }
 
-/** Ratings of a filled sheet: [{ n, better: 'A'|'B'|'same'|null, scoreA, scoreB }] in item order. */
+const MARKS = ['pass', 'partial', 'fail'];
+const markBoxes = MARKS.map((m) => `[ ] ${m}`).join(' ');
+
+/**
+ * The blind spot-check sheet for an AI reviewer, from the person sheet's `key` (buildSpotCheck): the same items, order and A/B.
+ * Each item shows the request and both answers in full, and the text of every point the judges graded (`pointText`: id ->
+ * question), with no judge name, mark or score. The reviewer ticks the better answer and pass/partial/fail per point for A and
+ * B. Returns { md, key }: `key` is the given key plus, per item, `points` { id: { A: { judge: mark } | null, B } }, so
+ * scoreSpotCheck can also score the points. Throws when a key item is not a pair of `summary`.
+ */
+function buildBlindSheet({ root, summary, key, pointText = {} }) {
+  const rules = loadRedactions();
+  // The full answer names its arm (protocol lines, agent names): it gets the judges' own blinding, and must come out clean.
+  const blind = (run, label, n) => {
+    // The same steps as a judge bundle's final text (bundle.js): strip, redact, then drop the process talk the redaction exposed.
+    const text = cleanFinalSection(`${FINAL_HEAD}${redact(stripProtocolLines(answerOf(run)), rules).text}`).slice(FINAL_HEAD.length);
+    const cue = armMarkers(text, { prose: true });
+    if (cue.length) throw new Error(`item ${n} answer ${label}: arm cue left after blinding (${cue[0]}); the sheet would not be blind`);
+    return text;
+  };
+  const items = [];
+  const sections = key.items.map((it) => {
+    const p = summary.pairList.find((x) => x.step === it.step && x.task === it.task && x.rep === it.rep);
+    if (!p) throw new Error(`item ${it.n} (${it.step} ${it.task} r${it.rep}) is not a pair of the study under ${root}`);
+    const side = (arm) => (arm === p.head.arm ? p.head : p.base);
+    const [a, b] = [side(it.A), side(it.B)];
+    const ids = [...new Set([...a.points.keys(), ...b.points.keys()])];
+    items.push({ ...it, points: Object.fromEntries(ids.map((id) => [id, { A: a.points.get(id) ?? null, B: b.points.get(id) ?? null }])) });
+    return [
+      `## Item ${it.n}`, '', `Task type: ${it.class}`, '', '**Request**', '', quote(runFile(a.dir, 'prompt.txt') ?? '(request not recorded)'), '',
+      '**Points to grade**', '', ...(ids.length ? ids.map((id) => `- ${id}: ${pointText[id] ?? '(point text not found)'}`) : ['No point to grade.']), '',
+      '**Answer A** (in full)', '', quote(blind(a, 'A', it.n)), '', '**Answer B** (in full)', '', quote(blind(b, 'B', it.n)), '',
+      'Better: [ ] A  [ ] B  [ ] about the same', '',
+      ...ids.map((id) => `Point ${id} -- A: ${markBoxes}   B: ${markBoxes}`), '',
+    ].join('\n');
+  });
+  const head = ['# Judge spot-check sheet (blind)', '',
+    `${items.length} matched pairs. For each item read the request, the points and the two answers in full. Tick the better answer (or about the same), then tick pass, partial or fail for each point, for A and for B. Leave a box blank when you cannot tell.`, ''];
+  return { md: `${[...head, ...sections].join('\n')}\n`, key: { ...key, blind: true, items } };
+}
+
+/**
+ * Ratings of a filled sheet: [{ n, better: 'A'|'B'|'same'|null, scoreA, scoreB }] in item order; a blind sheet's item also has
+ * `points` { id: { A, B } } (pass/partial/fail or null).
+ */
 function parseSheet(md) {
   return md.split(/^## Item /m).slice(1).map((part) => {
     const n = Number(part.match(/^(\d+)/)[1]);
@@ -125,7 +179,14 @@ function parseSheet(md) {
     const box = (label) => new RegExp(`\\[[xX]\\] ${label}`).test(betterLine);
     const better = box('A') ? 'A' : box('B') ? 'B' : box('about the same') ? 'same' : null;
     const score = (side) => { const m = part.match(new RegExp(`Score ${side} \\(0-100\\):\\s*(\\d+(?:\\.\\d+)?)`)); return m ? Number(m[1]) : null; };
-    return { n, better, scoreA: score('A'), scoreB: score('B') };
+    const out = { n, better, scoreA: score('A'), scoreB: score('B') };
+    // Answers are quoted ("> "), so a line that starts with "Point " is always a rating line.
+    const pointLines = [...part.matchAll(/^Point (\S+) -- A: (.*)B: (.*)$/gm)];
+    if (pointLines.length) {
+      const ticked = (s) => { const m = MARKS.filter((k) => new RegExp(`\\[[xX]\\] ${k}\\b`).test(s)); return m.length === 1 ? m[0] : null; };
+      out.points = Object.fromEntries(pointLines.map((m) => [m[1], { A: ticked(m[2]), B: ticked(m[3]) }]));
+    }
+    return out;
   });
 }
 
@@ -136,25 +197,42 @@ const dirOf = (gap, margin) => (gap >= margin ? 'head' : gap <= -margin ? 'base'
  * better, same) matches the owner's. `scoreMae` is the mean absolute difference between the owner's 0..100 scores and the panel's.
  */
 function scoreSpotCheck(ratings, key) {
-  const out = { rated: 0, blank: 0, panel: { agree: 0, n: 0 }, byJudge: {}, scoreMae: { n: 0, value: null } };
+  const out = { rated: 0, blank: 0, panel: { agree: 0, n: 0, disagree: [] }, byJudge: {}, scoreMae: { n: 0, value: null }, points: null };
   const diffs = [];
   for (const r of ratings) {
     const it = key.items.find((x) => x.n === r.n);
     if (!it) throw new Error(`item ${r.n} is not in the key`);
     if (r.scoreA !== null) diffs.push(Math.abs(r.scoreA - it.scores.A));
     if (r.scoreB !== null) diffs.push(Math.abs(r.scoreB - it.scores.B));
+    if (r.points && it.points) scorePoints(out.points ??= { panel: { agree: 0, n: 0 }, byJudge: {}, byPoint: {} }, r.points, it.points);
     if (r.better === null) { out.blank++; continue; }
     out.rated++;
     const owner = r.better === 'same' ? 'same' : (r.better === 'A' ? it.A : it.B) === it.head ? 'head' : 'base';
-    const tally = (bucket, gap) => { bucket.n++; if (dirOf(gap, key.margin) === owner) bucket.agree++; };
+    const tally = (bucket, gap) => { bucket.n++; if (dirOf(gap, key.margin) === owner) bucket.agree++; else bucket.disagree.push(r.n); };
     tally(out.panel, it.gap);
     for (const [j, s] of Object.entries(it.judges)) {
-      out.byJudge[j] ??= { agree: 0, n: 0 };
+      out.byJudge[j] ??= { agree: 0, n: 0, disagree: [] };
       tally(out.byJudge[j], (it.A === it.head ? s.A - s.B : s.B - s.A));
     }
   }
   out.scoreMae = { n: diffs.length, value: diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : null };
+  out.disagree = out.panel.disagree;
   return out;
 }
 
-module.exports = { pickPairs, panelMark, buildSpotCheck, parseSheet, scoreSpotCheck, rng };
+/** Adds one item's point marks (`mine` { id: { A, B } }) against the judges' (`theirs` { id: { A: { judge: mark }, B } }) to `acc`. */
+function scorePoints(acc, mine, theirs) {
+  const add = (bucket, hit) => { bucket.n++; if (hit) bucket.agree++; };
+  for (const [id, sides] of Object.entries(mine)) {
+    for (const side of ['A', 'B']) {
+      const marks = theirs[id]?.[side];
+      if (!sides[side] || !marks) continue;   // a blank box, or a point no judge graded on this answer
+      const hit = panelMark(marks) === sides[side];
+      add(acc.panel, hit);
+      add(acc.byPoint[id] ??= { agree: 0, n: 0 }, hit);
+      for (const [j, m] of Object.entries(marks)) add(acc.byJudge[j] ??= { agree: 0, n: 0 }, m === sides[side]);
+    }
+  }
+}
+
+module.exports = { pickPairs, panelMark, buildSpotCheck, buildBlindSheet, parseSheet, scoreSpotCheck, rng };

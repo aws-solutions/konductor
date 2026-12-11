@@ -10,6 +10,7 @@
 // the stored judges split on.
 //   node sheet.js ROOT RUNS_FILE OUT_DIR SHEET_MD [--extra DIR] [--key FILE]
 //   node sheet.js --spot-check STUDY_DIR OUT.md KEY.json    the pair-level spot-check of the judges on a quality-pack study (spot-check.js)
+//   node sheet.js --spot-check-blind STUDY_DIR KEY.json OUT.md OUT_KEY.json   its blind form for an AI reviewer: full answers, point text, no marks
 // ROOT holds the runs (only read). OUT_DIR gets sheet.json and key.json (or --key FILE, kept away from the rater); SHEET_MD the readable sheet.
 
 const fs = require('node:fs');
@@ -284,8 +285,25 @@ function spotCheck([root, mdPath, keyPath]) {
   return 0;
 }
 
+/**
+ * --spot-check-blind STUDY_DIR KEY.json OUT.md OUT_KEY.json: the blind spot-check sheet for an AI reviewer (spot-check.js
+ * buildBlindSheet), same items and A/B as KEY.json (only read); OUT_KEY.json is that key plus the judges' point marks.
+ */
+function spotCheckBlind([root, keyPath, mdPath, outKeyPath]) {
+  const { readStudy, summarizeStudy } = require('../../report/quality-runs.js');
+  const key = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+  const pointText = Object.fromEntries(P.loadPack('quality').criteria.map((c) => [c.id, c.question]));
+  const { md, key: out } = require('./spot-check.js').buildBlindSheet({ root, summary: summarizeStudy(readStudy(root)), key, pointText });
+  for (const f of [mdPath, outKeyPath]) if (fs.existsSync(f)) throw new Error(`${f} exists; nothing written`);
+  fs.writeFileSync(mdPath, md);
+  fs.writeFileSync(outKeyPath, `${JSON.stringify(out, null, 2)}\n`);
+  console.log(`blind spot-check sheet: ${out.items.length} items, ${out.items.reduce((n, it) => n + Object.keys(it.points).length, 0)} points; ${mdPath}, key ${outKeyPath}`);
+  return 0;
+}
+
 function main(argv) {
   if (argv[0] === '--spot-check') return spotCheck(argv.slice(1));
+  if (argv[0] === '--spot-check-blind') return spotCheckBlind(argv.slice(1));
   const [root, runsFile, outDir, mdPath] = argv;
   const i = argv.indexOf('--extra');
   const { pack, items, key, notes, ruleNotes: rn, howTo, howToTitle, cells } = build({ root, runsFile, extraDirs: i < 0 ? [] : [argv[i + 1]] });

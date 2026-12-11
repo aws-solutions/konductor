@@ -6,7 +6,8 @@
 // person rated pass, partial or fail. "cannot tell" and blank ratings are counted apart and never paired.
 //   node score.js SHEET_DIR [KEY]               reads SHEET_DIR/sheet.json and KEY (default SHEET_DIR/key.json), and each item's
 //                                               judgments-quality.json; a prefilled sheet must have every item reviewed first
-//   node score.js --spot-check SHEET.md KEY.json   the owner's filled spot-check sheet (sheet.js --spot-check) against the panel and each judge
+//   node score.js --spot-check SHEET.md KEY.json   the owner's filled spot-check sheet (sheet.js --spot-check) against the panel and each judge;
+//                                               a blind sheet with its key (--spot-check-blind) also scores the point marks
 //   node score.js SHEET_DIR --status            free, no key: items reviewed, ratings changed from the prefill, items left
 //   node score.js SHEET_DIR --prefill FILE      writes sheet.json from another rater's filled sheet (FILE, only read), after
 //                                               keeping the empty one as sheet.empty.json; refused when sheet.json holds ratings
@@ -162,7 +163,15 @@ function spotCheck([sheetFile, keyFile]) {
   const line = (name, v) => console.log(`  ${name}: agrees with you on ${v.agree} of ${v.n}`);
   line('panel', r.panel);
   for (const [j, v] of Object.entries(r.byJudge)) line(j, v);
-  console.log(`  your scores vs the panel's: mean difference ${r.scoreMae.value === null ? 'n/a' : r.scoreMae.value.toFixed(1)} points over ${r.scoreMae.n} scores`);
+  console.log(`  items where you and the panel pick differently: ${r.disagree.join(', ') || 'none'}`);
+  for (const [j, v] of Object.entries(r.byJudge)) console.log(`    ${j}: ${v.disagree.join(', ') || 'none'}`);
+  if (r.scoreMae.n) console.log(`  your scores vs the panel's: mean difference ${r.scoreMae.value.toFixed(1)} points over ${r.scoreMae.n} scores`);
+  if (r.points) {
+    console.log('point marks (pass / partial / fail):');
+    line('panel', r.points.panel);
+    for (const [j, v] of Object.entries(r.points.byJudge)) line(j, v);
+    for (const [id, v] of Object.entries(r.points.byPoint)) line(`point ${id}`, v);
+  }
   return 0;
 }
 
