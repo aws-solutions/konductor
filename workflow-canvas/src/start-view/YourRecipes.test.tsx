@@ -6,6 +6,7 @@ import type { LocalRecipe, WorkflowDocument } from '../api/types';
 import { ROOT_UNCERTAIN_CODE } from '../next-ui/next-http';
 import { HELLO_DOCUMENT } from '../test-support/fixtures';
 import { StartScreen, type YoursPorts } from './StartScreen';
+import { ROOT_MOVING } from './YourRecipes';
 
 const RECIPES: LocalRecipe[] = [
   {
@@ -106,6 +107,18 @@ describe('Open yours', () => {
     expect(yours.onMoving).toHaveBeenLastCalledWith(true);
     await screen.findByRole('alert');
     expect(yours.onMoving).toHaveBeenLastCalledWith(false);
+  });
+
+  it('holds the other recipes, with the reason, while one opens', async () => {
+    subject({ open: vi.fn(() => new Promise<never>(() => undefined)) });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+    const notes = screen.getByRole('button', {
+      name: 'Open notes, this project',
+    });
+    expect(notes.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText(ROOT_MOVING)).toBeTruthy();
   });
 
   it('opens nothing when the person keeps the unsaved changes', async () => {

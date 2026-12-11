@@ -12,6 +12,9 @@ export const SCOPE_LABEL: Readonly<Record<LocalRecipe['scope'], string>> = {
   user: 'all projects',
 };
 
+/** Why the other start choices wait while one of your recipes opens. */
+export const ROOT_MOVING = 'A recipe is opening. Wait for it to finish.';
+
 type Listed =
   | { kind: 'loading' }
   | { kind: 'failed'; message: string }
@@ -65,6 +68,8 @@ export function YourRecipes({
     return () => controller.abort();
   }, [list]);
 
+  const waiting = (name: string) => opening !== undefined && opening !== name;
+
   function openOne(name: string) {
     if (!open || inFlight.current || !beforeOpen(name)) return;
     inFlight.current = true;
@@ -110,8 +115,11 @@ export function YourRecipes({
                 variant="inline-link"
                 ariaLabel={`Open ${recipe.name}, ${SCOPE_LABEL[recipe.scope]}`}
                 loading={opening === recipe.name}
-                disabled={openRefusal !== undefined}
-                disabledReason={openRefusal}
+                disabled={openRefusal !== undefined || waiting(recipe.name)}
+                disabledReason={
+                  openRefusal ??
+                  (waiting(recipe.name) ? ROOT_MOVING : undefined)
+                }
                 onClick={() => openOne(recipe.name)}
               >
                 {recipe.name}

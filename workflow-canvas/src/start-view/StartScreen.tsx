@@ -12,7 +12,7 @@ import { nameErrorOf } from '../library-view/name-rule';
 import { NO_AGENTS, NO_AGENTS_FIX } from '../library-view/NewWorkflowDialog';
 import { RecipeNameDialog } from '../library-view/RecipeNameDialog';
 import { settleRootMove } from '../library-view/root-move';
-import { YourRecipes } from './YourRecipes';
+import { ROOT_MOVING, YourRecipes } from './YourRecipes';
 
 /** The outcome a blank recipe starts with, until its person edits it. */
 export const BLANK_OUTCOME = 'Say what the run must achieve.';
@@ -30,9 +30,6 @@ export interface YoursPorts {
   onMoving: (moving: boolean) => void;
   onOpened: (document: WorkflowDocument) => void;
 }
-
-/** Why the other start choices wait while one of your recipes opens. */
-export const ROOT_MOVING = 'A recipe is opening. Wait for it to finish.';
 
 function Choice({
   title,
