@@ -29,10 +29,10 @@
   },
   "runner_profile": "legacy",
   "subject_concurrency": 6,
-  "judge_concurrency": 3,
+  "judge_concurrency": 2,
   "judge_concurrency_by_seat": {
     "ergo": 2,
-    "grok": 12
+    "grok": 4
   },
   "judge_backend_by_seat": {
     "luna": "opencode",

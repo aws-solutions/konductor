@@ -44,6 +44,7 @@ const { ARMS, LayoutError } = require('./layout');
 const path = require('path');
 const { seatsOf, rubricWriterModel, judgeBackend } = require('./config');
 const kiroJudge = require('./kiro-judge');
+const hostMemory = require('./host-memory');
 const { WORST_PER_CALL } = require('../../../bench/cap/creditledger');
 const { KIRO_LEDGER_FILE, MEASURED_SUBJECT_CREDITS } = kiroJudge;
 const { callCeiling, judgeMaxOutputTokens } = require('./call-ceiling');
@@ -695,6 +696,7 @@ function rerunPlan(context, rows) {
     .filter((row) => row.pending)
     .map((row) => ({ skill: row.skill, ...kiroPrice(config, kiroModels, row.pending), usd: roundToCents(pricePending({ ...context, pendingByModel: row.pending, noHistory: new Set() }, Object.keys(CALL_LABEL)).mean) }));
   return {
+    memory: { judge: hostMemory.peakRssMb('judge', config), pairs: hostMemory.peakRssMb('pairs', config) },
     subject: { model: config.models.subject, backend: config.subject_backend },
     per_skill: perSkill,
     skills_root: layout.skillsRoot,
@@ -741,6 +743,10 @@ function renderRerun(rerun) {
     lines.push(`  judge seat ${s.seat}: ${s.model} on ${s.backend === 'kiro' ? 'kiro-cli (pinned, credits)' : 'opencode (Bedrock, USD)'}`);
   lines.push(`fresh session per judge call: ${rerun.fresh_session ? 'yes' : 'NO'} (opencode: a private sandbox per call; kiro-cli: own scratch HOME, new conversation, no resume flag, no stored reply read back)`);
   lines.push('  prompt size: kiro-cli calls read the prompt on stdin (no argument limit); an opencode judge prompt above one command-line argument (128 KiB) is never sent (judge-job.js marks it ineligible)');
+  const { judge, pairs } = rerun.memory;
+  const seats = judge.parts.map((part) => `${part.what.replace(/^judge /, '')} ${part.calls} x ${part.mb / part.calls}`).join(', ');
+  const answers = pairs.parts[0];
+  lines.push(`  peak memory: judges ${judge.mb} MB (${seats}), answers ${pairs.mb} MB (${answers.calls} x ${answers.mb / answers.calls}); a start needs the job's peak plus ${hostMemory.HEADROOM_MB} MB available`);
   if (rerun.kiro) {
     const k = rerun.kiro;
     const m = kiroJudge.MEASURED_JUDGE_CREDITS;

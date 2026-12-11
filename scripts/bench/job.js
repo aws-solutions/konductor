@@ -55,6 +55,7 @@ const { UsageError } = require('./lib/cli-args');
 const { runJudging, pinnedKiroCaller, KIRO_LEDGER_FILE } = require('./lib/judge-job');
 const { runKiroSubjectTask } = require('./lib/kiro-subject');
 const { missingPanelJudgments } = require('./lib/panel-check');
+const hostMemory = require('./lib/host-memory');
 const { buildPlan, renderRerun } = require('./lib/plan');
 const {
   BOOL_FLAGS,
@@ -137,6 +138,23 @@ function exitForPanel(code, missing, print) {
   for (const entry of missing)
     print(`MISSING JUDGE: ${entry} has no judgment from seat ${entry.split(':')[1]} while other seats judged it`);
   return EXIT_PARTIAL;
+}
+
+/**
+ * Why a start of `job` must wait for memory (lib/host-memory.js), or null: the host's available memory is below the
+ * job's peak (its calls at once times the memory of one call) plus HEADROOM_MB. Unknown memory refuses nothing.
+ * @param {string} job pairs, checklists or judge
+ * @param {object} config the loaded settings
+ * @param {number|null} available the host's available memory in MB
+ */
+function memoryRefusal(job, config, available) {
+  if (available === null) return null;
+  const peak = hostMemory.peakRssMb(job, config);
+  const need = peak.mb + hostMemory.HEADROOM_MB;
+  if (available >= need) return null;
+  const parts = peak.parts.map((part) => `${part.what} ${part.calls} x ${part.mb / part.calls}`).join(', ');
+  const knob = job === 'judge' ? 'judge_concurrency or judge_concurrency_by_seat' : job === 'pairs' ? 'subject_concurrency' : 'nothing (the checklist job has a fixed width)';
+  return `host memory: ${available} MB available, the ${job} job needs ${need} MB (peak ${peak.mb} MB: ${parts}, plus ${hostMemory.HEADROOM_MB} MB headroom); lower ${knob}, or wait for memory to free`;
 }
 
 const SKILL_WORD = /^[a-z0-9][a-z0-9-]*$/;
@@ -303,6 +321,8 @@ async function main(
     pairsOptions = {},
     checklistOptions = {},
     judgeOptions = {},
+    // The host's available memory in MB (lib/host-memory.js); the command line passes the real reader, tests none.
+    availableMb = () => null,
   } = {},
 ) {
   const print = (line, maxChars = 8000) =>
@@ -331,6 +351,15 @@ async function main(
       print(`${job}: no skill left after BENCH_ONLY_SKILLS=${env.BENCH_ONLY_SKILLS}; nothing to do`);
       print(JSON.stringify({ job, run_id: request.layout.runId, skills: [], status: 'skipped', exit_code: EXIT_DONE }));
       return EXIT_DONE;
+    }
+    // The host-memory guard (owner 12-11): no live start when the host cannot hold the job's peak plus the headroom.
+    if (!dryRun && request.provider !== 'stub') {
+      const why = memoryRefusal(job, request.config, availableMb());
+      if (why) {
+        print(`refused: ${why}`);
+        print(JSON.stringify({ job, run_id: request.layout.runId, skills: request.skills, status: 'refused', exit_code: EXIT_REFUSED }));
+        return EXIT_REFUSED;
+      }
     }
     // A pinned Claude Code (subject_bin, row 54) is checked by sha256 before the pairs job starts; a test's bin still wins.
     const pinnedBin = job === 'pairs' && request.provider !== 'stub' ? pinnedSubjectBin(request.config) : undefined;
@@ -384,10 +413,11 @@ async function main(
 }
 
 if (require.main === module) {
-  main(process.argv.slice(2), {
-    out: (text) => process.stdout.write(text),
-    err: (text) => process.stderr.write(text),
-  }).then((code) => {
+  main(
+    process.argv.slice(2),
+    { out: (text) => process.stdout.write(text), err: (text) => process.stderr.write(text) },
+    { availableMb: () => hostMemory.availableMb() },
+  ).then((code) => {
     process.exitCode = code;
   });
 }
@@ -396,6 +426,7 @@ module.exports = {
   main,
   exitCodeFor,
   exitForPanel,
+  memoryRefusal,
   onlySkills,
   STOP_EXIT_CODES,
   USAGE,
