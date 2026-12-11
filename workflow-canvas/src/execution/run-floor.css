@@ -18,7 +18,7 @@
    * output, so neither should end halfway down a window with space below it.
    * The height is the viewport less the chrome above the floor, and never
    * below FLOOR_MIN_HEIGHT: the smallest zoom of the canvas is derived from
-   * CANVAS_HEIGHT, so a pane shorter than that could not fit the tallest
+   * CANVAS_MIN_HEIGHT, so a pane shorter than that could not fit the tallest
    * recipe the contract allows. `run-floor-contrast.test.ts` holds the two
    * to each other.
    */
@@ -53,8 +53,7 @@
 
 /*
  * The canvas is the one child of this column, so it takes the whole of it;
- * its own pane then fills what the floor bar leaves, which the `fill` prop
- * of the canvas asks for.
+ * its own pane then fills what the floor bar leaves.
  */
 .wf-floor-drawing > .wf-canvas {
   flex: 1 1 auto;
