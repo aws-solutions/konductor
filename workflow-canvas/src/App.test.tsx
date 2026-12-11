@@ -18,12 +18,14 @@ import {
   EventWaits,
   HeldEvents,
   eventsAnswer,
+  finished,
   passed,
   runStateOf,
   running,
 } from './test-support/held-events';
 import type { NextPorts } from './next-ui/next-http';
 import { fakeNextPorts } from './test-support/next-ports';
+import { STOP_ASKING, STOP_REQUESTED } from './run-view/run-stop';
 import type { LoadResult } from './workflow/load-workflow';
 
 const settled = (result: LoadResult) => Promise.resolve(result);
@@ -277,6 +279,51 @@ describe('App, the workflow a run is read against', () => {
   });
 });
 
+/** What a server that can stop a run lists, beside `extra`. */
+const STOP_CAPABILITIES = [
+  'createSession',
+  'getWorkflow',
+  'saveWorkflow',
+  'checkWorkflow',
+  'startRun',
+  'getRun',
+  'listAgents',
+  'getRunEvents',
+  'listRuns',
+  'stopRun',
+];
+
+/** Opens the page on a server that can stop a run, and starts one. */
+async function startStoppableRun(
+  next: NextPorts,
+  extra: readonly string[] = [],
+) {
+  const base = loaded(HELLO_DOCUMENT);
+  const capabilities = [...STOP_CAPABILITIES, ...extra];
+  render(
+    <App
+      load={settled(
+        base.ok
+          ? { ...base, workflow: { ...base.workflow, capabilities } }
+          : base,
+      )}
+      nextPortsFor={() => next}
+    />,
+  );
+  await screen.findByTestId('node-stage-draft');
+  fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+  startRunFromHeader();
+  await screen.findByTestId('run-stage-panel');
+}
+
+async function pressStop() {
+  await act(async () => {
+    fireEvent.click(screen.getByTestId('run-stop'));
+  });
+}
+
+const liveStatus = () => screen.getByTestId('run-live-status').textContent;
+
 /**
  * Starts a run the way the page offers it: Run in the page header opens the
  * goal panel, and the Run inside that panel starts the run.
@@ -430,6 +477,77 @@ describe('App', () => {
 
     await screen.findByText('The launch code is not valid.');
     expect(screen.getByTestId('run-live-status').textContent).toBe('');
+  });
+
+  it('announces the answer to an ask to stop in the one live region', async () => {
+    const next = fakeNextPorts();
+    await startStoppableRun(next);
+
+    const regions = () =>
+      document.querySelectorAll('[aria-live], [role="status"], [role="alert"]')
+        .length;
+    const before = regions();
+    await pressStop();
+
+    expect(next.stopRun).toHaveBeenCalledTimes(1);
+    expect(liveStatus()).toBe(STOP_REQUESTED);
+    expect(regions()).toBe(before);
+  });
+
+  it('announces the second ask to stop, not an older sentence', async () => {
+    const next = fakeNextPorts({
+      stopRun: vi
+        .fn<NextPorts['stopRun']>()
+        .mockResolvedValueOnce('requested')
+        .mockReturnValueOnce(new Promise(() => undefined)),
+    });
+    await startStoppableRun(next);
+    await pressStop();
+    expect(liveStatus()).toBe(STOP_REQUESTED);
+
+    await pressStop();
+
+    expect(next.stopRun).toHaveBeenCalledTimes(2);
+    expect(liveStatus()).toBe(STOP_ASKING);
+  });
+
+  it('lets a later Library sentence through once the stopped run has ended', async () => {
+    const events = new HeldEvents();
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      listLibrary: async () => [
+        {
+          name: 'library/k-adversarial-pull-request-review',
+          title: 'Adversarial pull request review',
+          summary: 'Review a pull request.',
+          status: 'ready',
+        },
+      ],
+      getLibrary: async () => HELLO_DOCUMENT,
+    });
+    await startStoppableRun(next, [
+      'listLibrary',
+      'getLibraryWorkflow',
+      'copyLibraryWorkflow',
+    ]);
+    await pressStop();
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'draft'), finished(2, 'passed')])),
+    );
+    await screen.findByTestId('run-open-goal');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Open Adversarial pull request review',
+      }),
+    );
+
+    await vi.waitFor(() =>
+      expect(liveStatus()).toBe(
+        'Adversarial pull request review opened read-only.',
+      ),
+    );
   });
 
   it('announces nothing before a run is started', async () => {

@@ -92,6 +92,14 @@ export class HeldEvents {
     resolve({ ok: status === 200, status, json: () => Promise.resolve(body) });
   }
 
+  /** Answers the newest call, which is not the long poll held before it. */
+  answerNewest(body: unknown): void {
+    const resolve = this.held.pop();
+    this.dropped.pop();
+    if (!resolve) throw new Error('No call is waiting.');
+    resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  }
+
   /** Fails the oldest call, as a server that is gone does. */
   drop(): void {
     const reject = this.dropped.shift();

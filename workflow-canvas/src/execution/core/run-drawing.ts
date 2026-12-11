@@ -96,7 +96,8 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
  * size under a person who is watching.
  *
  * `view` is the source the Run view draws: the file kept for a run this page
- * started, or the file as it is saved now for a run it did not start. With
+ * started, the copy the server kept for a run it did not start, or else the
+ * file as it is saved now. With
  * `ofThisRun` false the file is not the one the run used, so only the stages
  * the run's events named carry a state; the rest take
  * `UNREPORTED_RUN_CARD`, which says the run reported nothing of them rather

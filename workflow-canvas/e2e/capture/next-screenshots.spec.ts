@@ -4,6 +4,7 @@ import { expect, test } from '../support/editing-fixtures';
 import {
   openDeclaringChecks,
   openDeclaringParams,
+  openWith,
   openWithout,
 } from '../support/fixtures';
 import {
@@ -13,6 +14,7 @@ import {
   runBody,
   consoleLine,
   passed,
+  passedWithOutputs,
   refuseRunsWith,
   runFinished,
   runPassed,
@@ -546,6 +548,43 @@ test('capture the Run view after a run has passed, in the dark mode', async ({
   await saveFullPageScreenshot(canvas.page, 'next-run-passed-dark');
 });
 
+// A run that passed, with the Output tab of `draft` open on the path it
+// reported when it passed.
+async function outputOfPassedStage(canvas: WorkflowCanvasPage): Promise<void> {
+  await answerRunWith(canvas.page, [
+    running(1, 'draft'),
+    passedWithOutputs(2, 'draft', ['README.md']),
+    running(3, 'review'),
+    passedWithOutputs(4, 'review', []),
+    runPassed(5),
+  ]);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Run passed.');
+  await canvas.stageCard('draft').click();
+  await canvas.stageTab('Output').click();
+  await expect(
+    canvas.page.getByRole('list', { name: 'Reported when it passed' }),
+  ).toHaveText('README.md');
+  // The pointer is on the tab it just pressed, which draws a hover state.
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture the Output tab of a passed stage', async ({ canvas }) => {
+  await outputOfPassedStage(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stage-outputs');
+});
+
+test('capture the Output tab of a passed stage in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await outputOfPassedStage(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stage-outputs-dark');
+});
+
 test('capture the Run view with a verified check and a deferred one', async ({
   page,
 }) => {
@@ -776,6 +815,33 @@ test('capture the Run view while the first stage runs', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-run-running');
 });
 
+// The same run on a server that lists `stopRun`, where Stop run is on.
+async function captureStoppableRun(page: Page, name: string, dark = false) {
+  await page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunWith(page, [running(1, 'draft')], [runRow('running')], {
+    finished: false,
+  });
+  const canvas = await openWith(page, ['stopRun']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Elapsed 0:06');
+  await expect(canvas.stopRun).toBeEnabled();
+  await canvas.stopRun.blur();
+
+  await saveFullPageScreenshot(page, name);
+}
+
+test('capture Stop run on a server that can stop a run', async ({ page }) => {
+  await captureStoppableRun(page, 'next-run-stoppable');
+});
+
+test('capture Stop run on a server that can stop a run in the dark mode', async ({
+  page,
+}) => {
+  await captureStoppableRun(page, 'next-run-stoppable-dark', true);
+});
+
 test('capture the Run view after a stage stopped the run', async ({
   canvas,
 }) => {
@@ -887,6 +953,55 @@ test('capture a past run whose events stay quiet, in the dark mode', async ({
   await openRunWithQuietEvents(canvas);
 
   await saveFullPageScreenshot(canvas.page, 'next-runs-quiet-events-dark');
+});
+
+// A past run drawn from the file it used, on a server that serves that file
+// and says the saved one has changed since: the run's plan stage is a review
+// stage in the sample.
+async function openRunOfAnOlderFile(page: Page, dark = false) {
+  await page.route('**/api/runs', (route) =>
+    route.fulfill({ json: { runs: [runRow('passed')] } }),
+  );
+  await page.route('**/api/runs/*/events*', (route) =>
+    route.fulfill({
+      json: {
+        events: [passed(1, 'draft'), passed(2, 'plan'), runPassed(3)],
+        next: 3,
+        finished: true,
+      },
+    }),
+  );
+  await page.route('**/api/runs/*/workflow', (route) =>
+    route.fulfill({
+      json: {
+        text: SAMPLE_TEXT.replace('- name: review', '- name: plan'),
+        changed: true,
+      },
+    }),
+  );
+  const canvas = await openWith(page, ['getRunWorkflow']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Runs');
+  await page.getByRole('button', { name: /^Open run / }).click();
+  await expect(page.getByTestId('node-stage-plan')).toContainText('Passed');
+  await expect(page.getByTestId('run-file-note')).toContainText(
+    'The one saved now is different',
+  );
+  await page.mouse.move(0, 0);
+}
+
+test('capture a past run drawn from the file it used', async ({ page }) => {
+  await openRunOfAnOlderFile(page);
+
+  await saveFullPageScreenshot(page, 'next-runs-own-file');
+});
+
+test('capture a past run drawn from the file it used, in the dark mode', async ({
+  page,
+}) => {
+  await openRunOfAnOlderFile(page, true);
+
+  await saveFullPageScreenshot(page, 'next-runs-own-file-dark');
 });
 
 // Editing. Each test puts the stub's workflow back afterwards (the fixture

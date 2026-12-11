@@ -126,6 +126,17 @@ describe('applyRunEvents', () => {
     expect(run.outcome).toEqual({ status: 'halted', exitCode: 1 });
   });
 
+  it('keeps the paths a stage reported when it passed', () => {
+    const run = follow([
+      stageEvent(1, 'draft', 'running'),
+      { ...stageEvent(2, 'draft', 'passed'), outputs: ['PLAN.md'] },
+      stageEvent(3, 'review', 'passed'),
+    ]);
+
+    expect(stage(run, 'draft')?.outputs).toEqual(['PLAN.md']);
+    expect(stage(run, 'review')).not.toHaveProperty('outputs');
+  });
+
   it('times each stage from the at of its events', () => {
     const run = follow([
       { ...stageEvent(1, 'draft', 'running'), at: '2026-10-24T04:12:05Z' },

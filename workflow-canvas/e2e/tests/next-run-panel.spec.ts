@@ -6,6 +6,7 @@ import {
   blocked,
   consoleLine,
   passed,
+  passedWithOutputs,
   runFinished,
   runPassed,
   runRow,
@@ -100,6 +101,35 @@ test('opens the picked stage on its agent, and moves between its tabs', async ({
   await expect(tabPanel(canvas, 'YAML')).toContainText('- name: draft');
   await expect(tabPanel(canvas, 'YAML')).toContainText('Read-only.');
   await expect(tabPanel(canvas, 'YAML').getByRole('textbox')).toHaveCount(0);
+});
+
+test('lists the paths each passed stage reported under Output', async ({
+  canvas,
+}) => {
+  await answerRunWith(canvas.page, [
+    running(1, 'draft'),
+    passedWithOutputs(2, 'draft', ['README.md']),
+    running(3, 'review'),
+    passedWithOutputs(4, 'review', []),
+    runPassed(5),
+  ]);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Run passed.');
+
+  await canvas.stageCard('draft').click();
+  await tab(canvas, 'Output').click();
+  await expect(
+    tabPanel(canvas, 'Output').getByRole('list', {
+      name: 'Reported when it passed',
+    }),
+  ).toHaveText('README.md');
+
+  await canvas.stageCard('review').click();
+  await expect(tabPanel(canvas, 'Output')).toContainText(
+    'The run reported no paths for this stage.',
+  );
+  await expect(tabPanel(canvas, 'Output').getByRole('list')).toHaveCount(0);
 });
 
 test('reaches the tabs of the picked stage from the keyboard', async ({

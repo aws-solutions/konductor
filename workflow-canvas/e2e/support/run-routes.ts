@@ -30,6 +30,13 @@ export const passed = (
   ...(at === undefined ? {} : { at }),
 });
 
+/** The `stage_state` event of a stage that passed and reported those paths. */
+export const passedWithOutputs = (
+  seq: number,
+  stage: string,
+  outputs: readonly string[],
+): RunEventBody => ({ ...passed(seq, stage), outputs });
+
 /** The `stage_state` event of a stage that is at work, at `at` when given. */
 export const running = (
   seq: number,

@@ -9,13 +9,13 @@ import type { ReasonSentence } from '../execution/core/stage-detail';
 import { TrustDialog } from '../execution/TrustDialog';
 import { MessageText } from '../workflow/MessageText';
 import { FollowAlerts } from './FollowAlerts';
-import { CANNOT_STOP_RUN } from './RunGoalMenu';
 import './run-view.css';
 import {
   joinedGoalSentence,
   NOTE_GOAL_CHARS,
   type TrustRefused,
 } from './run-start';
+import { STOP_FAILED, stopNote } from './run-stop';
 import type { RunController } from './use-run-controller';
 
 // A run this page did not ask for: another tab started it, or it was going
@@ -67,6 +67,8 @@ export function RunView({
   harness,
   text,
   workflowOfThisRun = true,
+  harnessOfThisRun = workflowOfThisRun,
+  workflowChanged = false,
   workflowName,
   reasonSentence = () => undefined,
   unsaved = false,
@@ -77,8 +79,8 @@ export function RunView({
   controller: RunController;
   /**
    * The workflow the drawing and the run are read against: the file kept
-   * when this page asked for the run, or the file as it is saved now for a
-   * run it did not start.
+   * when this page asked for the run, the copy the server kept for a run it
+   * did not start, or else the file as it is saved now.
    */
   workflow: WorkflowView;
   /** The harness that runs the stages, shown on each card. */
@@ -87,10 +89,18 @@ export function RunView({
   text: string;
   /**
    * Whether `workflow` and `text` are the file the run being followed
-   * started from. A run this page did not start has none here, and the panel
-   * says its keys are the file as it is now.
+   * started from. Without it the panel says its keys are the file as it is
+   * now.
    */
   workflowOfThisRun?: boolean;
+  /**
+   * Whether `harness` is the one the run used, which it is for a run this
+   * page started. The run's own file can come from the server, its harness
+   * cannot, so the two are told apart.
+   */
+  harnessOfThisRun?: boolean;
+  /** Whether the server says the file saved now is not the run's own. */
+  workflowChanged?: boolean;
   /** The name of the open workflow, for its trust command. */
   workflowName?: string;
   /** The sentence for the reason code of a blocked stage. */
@@ -105,11 +115,12 @@ export function RunView({
   /** The same, in the words the Agent view's output box says it in. */
   stageOutputReason?: string;
 }) {
-  const { follow, history, notice } = controller;
+  const { follow, history, notice, stopState } = controller;
+  const goingNote = stopNote(controller.stopServed, stopState);
   // A run that has just started takes the keyboard to the Agent view's
-  // heading. The Run the person pressed goes with the panel it was in, and
-  // the Stop run that stands in its place is disabled, so without this the
-  // focus fell to the document body and a keyboard user lost their place.
+  // heading. The Run the person pressed goes with the panel it was in, so
+  // without this the focus fell to the document body and a keyboard user
+  // lost their place.
   // The run itself is announced once, by the one live region of the page.
   const startFocus = useRef({ runId: controller.runId, request: 0 });
   if (startFocus.current.runId !== controller.runId) {
@@ -147,10 +158,15 @@ export function RunView({
           <MessageText text={notice.message} />
         </Alert>
       )}
-      {controller.runGoing && (
+      {controller.runGoing && goingNote !== undefined && (
         <p className="wf-run-inputs-note" data-testid="run-going-note">
-          {CANNOT_STOP_RUN}
+          {goingNote}
         </p>
+      )}
+      {controller.runGoing && stopState.kind === 'failed' && (
+        <Alert type="error" header={STOP_FAILED} data-testid="run-stop-error">
+          <MessageText text={stopState.message} />
+        </Alert>
       )}
       {!controller.ofThisRun && (
         <p className="wf-run-inputs-note" data-testid="run-inputs-note">
@@ -179,12 +195,12 @@ export function RunView({
         harness={harness}
         // This view is given the harness of the session it is in, and reads
         // no run's own: for a run it did not start, that harness is the
-        // current setting and not the one the run used, which is the same
-        // thing the file it draws is.
-        harnessOfThisRun={workflowOfThisRun}
+        // current setting and not the one the run used.
+        harnessOfThisRun={harnessOfThisRun}
         runJoined={controller.runJoined}
         text={text}
         workflowOfThisRun={workflowOfThisRun}
+        workflowChanged={workflowChanged}
         run={controller.run}
         runId={controller.runId}
         progress={controller.progress}
