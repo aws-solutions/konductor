@@ -4,6 +4,7 @@
 mod common;
 
 use common::{TempDir, WORKFLOWS};
+use workflow_adapters::repo_config::MAX_ENTRIES;
 use workflow_adapters::{Library, Lookup, Row, Scope, ShippedName, Skip, Skipped};
 use workflow_core::WorkflowSource;
 
@@ -272,7 +273,7 @@ fn listed(lookup: &Lookup) -> Vec<(String, Scope)> {
     lookup
         .list_folders()
         .into_iter()
-        .map(|(name, found)| (name, found.scope))
+        .map(|listed| (listed.name, listed.scope))
         .collect()
 }
 
@@ -293,8 +294,7 @@ fn the_folder_list_names_each_workflow_once_in_name_order_and_the_project_file_w
             ("zeta".to_string(), Scope::Project),
         ]
     );
-    let plan = lookup.list_folders().remove(1).1;
-    assert_eq!(plan.text, "project plan");
+    let plan = lookup.list_folders().remove(1);
     assert_eq!(
         plan.source.workflow_path("plan"),
         project.path().join(WORKFLOWS).join("plan.yml")
@@ -328,6 +328,25 @@ fn the_folder_list_uses_the_user_file_when_the_project_file_cannot_be_read() {
     project.write(&format!("{WORKFLOWS}/big.yml"), &vec![b'a'; 262_145]);
     let lookup = Lookup::new(project.path(), Some(home.path()));
     assert_eq!(listed(&lookup), [("plan".to_string(), Scope::User)]);
+}
+
+#[test]
+fn the_folder_list_looks_at_no_more_than_the_scan_limit_of_entries_in_a_folder() {
+    let project = TempDir::new("project");
+    for n in 0..=MAX_ENTRIES {
+        project.write(&format!("{WORKFLOWS}/w{n:04}.yml"), b"x");
+    }
+    let lookup = Lookup::new(project.path(), None);
+    assert_eq!(listed(&lookup).len(), MAX_ENTRIES);
+}
+
+#[test]
+fn a_lookup_without_a_project_finds_and_lists_only_the_user_folder() {
+    let home = TempDir::new("home");
+    home.write(&format!("{WORKFLOWS}/mine.yml"), b"user");
+    let lookup = Lookup::without_project(Some(home.path()));
+    assert_eq!(listed(&lookup), [("mine".to_string(), Scope::User)]);
+    assert_eq!(lookup.find("mine").found.expect("user").scope, Scope::User);
 }
 
 #[test]

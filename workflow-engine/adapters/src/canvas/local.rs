@@ -40,8 +40,14 @@ pub(super) fn display_path(path: &Path, home: Option<&Path>) -> String {
     }
 }
 
+/// The folders of this session. With no project, a create answers `no_project`, so the working folder is not a project
+/// here either and only the user folder is looked in.
 fn lookup(shared: &Shared) -> Lookup {
-    Lookup::new(&shared.config.project_root, shared.config.home.as_deref())
+    let home = shared.config.home.as_deref();
+    match shared.config.new_files {
+        Ok(_) => Lookup::new(&shared.config.project_root, home),
+        Err(_) => Lookup::without_project(home),
+    }
 }
 
 fn scope_name(scope: Scope) -> &'static str {
@@ -58,11 +64,11 @@ pub fn list_workflows(shared: &Shared) -> Result<Reply, ApiError> {
     let workflows = lookup(shared)
         .list_folders()
         .into_iter()
-        .map(|(name, found)| {
+        .map(|listed| {
             let mut entry = Json::object();
-            entry.insert("name", Json::str(&name));
-            entry.insert("scope", Json::str(scope_name(found.scope)));
-            let path = found.source.workflow_path(&name);
+            entry.insert("name", Json::str(&listed.name));
+            entry.insert("scope", Json::str(scope_name(listed.scope)));
+            let path = listed.source.workflow_path(&listed.name);
             entry.insert("path", Json::Str(display_path(&path, home)));
             entry
         })

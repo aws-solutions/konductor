@@ -210,7 +210,8 @@ written as `~`, and leaves it out when it has none. `GET /api/workflows` lists
 the workflows of `<project>/.konductor/workflows/` and `~/.konductor/workflows/`
 by `name`, `scope` (`project` or `user`) and `path`, each name once: the
 project file wins, as a bare name opens it. The shipped workflows stay in
-`GET /api/library`.
+`GET /api/library`. A session with no project folder lists and opens from the
+user folder only. Each folder is read up to its first 512 entries.
 
 `POST /api/workflow/open` takes a bare `name`, finds it with that same lookup
 and makes it the session root, writing nothing. A save then writes that file.
