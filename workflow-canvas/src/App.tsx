@@ -14,6 +14,7 @@ import {
   createReasonOf,
   libraryReasonsOf,
   liveOutputReasonOf,
+  runStopServed,
   runWorkflowServed,
   STAGE_OUTPUT_UNAVAILABLE,
 } from './api/capabilities';
@@ -45,6 +46,7 @@ import { useNextData, type NextData } from './next-ui/use-next-data';
 import { PARAMS_LOADING, type ParamsState } from './run-view/run-params';
 import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
+import { stopAnnouncement } from './run-view/run-stop';
 import { RunsView } from './runs-view/RunsView';
 import { StartScreen } from './start-view/StartScreen';
 import { viewTabId } from './chrome/ModeSwitch';
@@ -247,6 +249,7 @@ export function App({
   const readRunWorkflow = runWorkflowServed(capabilities)
     ? nextPorts?.readRunWorkflow
     : undefined;
+  const stopRun = runStopServed(capabilities) ? nextPorts?.stopRun : undefined;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -295,6 +298,7 @@ export function App({
             readChecks: nextPorts.readChecks,
             readRunWorkflow,
             validate: nextPorts.validate,
+            stop: stopRun,
             scheduler,
             now: () => Date.now(),
           }
@@ -306,6 +310,7 @@ export function App({
       readRunState,
       readRunWorkflow,
       scheduler,
+      stopRun,
       workflowName,
     ],
   );
@@ -327,6 +332,10 @@ export function App({
     ...(runMemory && nextRunPorts !== NO_RUN_PORTS ? { runMemory } : {}),
   });
   const nextRun = nextRunner.lifecycle;
+  // The answer to an ask to stop is said in the page's one live region.
+  const stopSaid = nextRunner.runGoing
+    ? stopAnnouncement(nextRunner.stopState)
+    : undefined;
   const runSource = nextRunner.runSource;
   // The goal of the run and the control that starts or stops it, in the page
   // header beside the view switch. They read the one controller the page
@@ -341,9 +350,12 @@ export function App({
       canStart={nextRunner.canStart}
       disabledReason={nextRunner.disabledReason}
       running={nextRunner.runGoing}
+      stopServed={nextRunner.stopServed}
+      stopState={nextRunner.stopState}
       onGoal={nextRunner.goalTyped}
       onParam={nextRunner.paramTyped}
       onStart={nextRunner.startRun}
+      onStop={nextRunner.stopRun}
     />
   );
   const saveFromHeader = useCallback(() => {
@@ -628,7 +640,7 @@ export function App({
             <NextRunAnnouncements
               run={nextRun}
               reasonSentence={reasonSentence}
-              announcement={libraryAnnouncement}
+              announcement={stopSaid ?? libraryAnnouncement}
             />
             {trustNoteFor !== undefined &&
               trustNoteFor === workflowName &&

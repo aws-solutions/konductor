@@ -191,6 +191,7 @@ reference.
 - The workflow canvas stops following a run whose events stay quiet once the run itself says it has ended, so a run whose events log the server cannot complete no longer looks like it never ends.
 - The workflow canvas times each stage from the `at` of its events, so a stage that started before the page joined, or one of a past run opened from Runs, shows its own time, and the checks list says Deferred means a check has not passed.
 - The workflow canvas Runs list shows each run's goal, and how long it took and its harness when the server lists them.
+- The workflow canvas Stop run button asks the server to stop the run when its session lists `stopRun`.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`

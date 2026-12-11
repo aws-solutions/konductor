@@ -9,13 +9,13 @@ import type { ReasonSentence } from '../execution/core/stage-detail';
 import { TrustDialog } from '../execution/TrustDialog';
 import { MessageText } from '../workflow/MessageText';
 import { FollowAlerts } from './FollowAlerts';
-import { CANNOT_STOP_RUN } from './RunGoalMenu';
 import './run-view.css';
 import {
   joinedGoalSentence,
   NOTE_GOAL_CHARS,
   type TrustRefused,
 } from './run-start';
+import { STOP_FAILED, stopNote } from './run-stop';
 import type { RunController } from './use-run-controller';
 
 // A run this page did not ask for: another tab started it, or it was going
@@ -115,11 +115,12 @@ export function RunView({
   /** The same, in the words the Agent view's output box says it in. */
   stageOutputReason?: string;
 }) {
-  const { follow, history, notice } = controller;
+  const { follow, history, notice, stopState } = controller;
+  const goingNote = stopNote(controller.stopServed, stopState);
   // A run that has just started takes the keyboard to the Agent view's
-  // heading. The Run the person pressed goes with the panel it was in, and
-  // the Stop run that stands in its place is disabled, so without this the
-  // focus fell to the document body and a keyboard user lost their place.
+  // heading. The Run the person pressed goes with the panel it was in, so
+  // without this the focus fell to the document body and a keyboard user
+  // lost their place.
   // The run itself is announced once, by the one live region of the page.
   const startFocus = useRef({ runId: controller.runId, request: 0 });
   if (startFocus.current.runId !== controller.runId) {
@@ -157,10 +158,15 @@ export function RunView({
           <MessageText text={notice.message} />
         </Alert>
       )}
-      {controller.runGoing && (
+      {controller.runGoing && goingNote !== undefined && (
         <p className="wf-run-inputs-note" data-testid="run-going-note">
-          {CANNOT_STOP_RUN}
+          {goingNote}
         </p>
+      )}
+      {controller.runGoing && stopState.kind === 'failed' && (
+        <Alert type="error" header={STOP_FAILED} data-testid="run-stop-error">
+          <MessageText text={stopState.message} />
+        </Alert>
       )}
       {!controller.ofThisRun && (
         <p className="wf-run-inputs-note" data-testid="run-inputs-note">

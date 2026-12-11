@@ -39,6 +39,7 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
     readRunWorkflow: vi.fn(() =>
       Promise.reject(new Error('This run did not keep a copy.')),
     ),
+    stopRun: vi.fn(() => Promise.resolve('requested' as const)),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),
     ) as unknown as NextPorts['readEvents'],

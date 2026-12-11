@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, test } from '../support/fixtures';
+import { expect, openWith, openWithout, test } from '../support/fixtures';
 import {
   answerRunWith,
   passed,
   runPassed,
   running,
 } from '../support/run-routes';
+import { CANNOT_STOP_RUN, STOP_REQUESTED } from '../../src/run-view/run-stop';
 import { LABEL_GRADIENT } from '../../src/theme/tokens';
 
 test('titles the page with the outcome and the file name beside it', async ({
@@ -100,11 +101,10 @@ test('counts the stages a run has passed on the floor bar', async ({
 });
 
 test('offers Stop run while the run goes on, and says it cannot', async ({
-  canvas,
+  page,
 }) => {
-  await answerRunWith(canvas.page, [running(1, 'draft')], [], {
-    finished: false,
-  });
+  await answerRunWith(page, [running(1, 'draft')], [], { finished: false });
+  const canvas = await openWithout(page, ['stopRun']);
   await canvas.selectTab('Run');
 
   await canvas.startRun();
@@ -112,6 +112,31 @@ test('offers Stop run while the run goes on, and says it cannot', async ({
   await expect(canvas.runOpener).toHaveCount(0);
   await expect(canvas.stopRun).toBeVisible();
   await expect(canvas.stopRun).toBeDisabled();
+  await expect(page.getByTestId('run-going-note')).toHaveText(CANNOT_STOP_RUN);
+});
+
+test('asks the run to stop on a server that lists stopRun', async ({
+  page,
+}) => {
+  await answerRunWith(page, [running(1, 'draft')], [], { finished: false });
+  const asked: unknown[] = [];
+  await page.route('**/api/runs/*/stop', (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ status: 202, json: { run: { status: 'running' } } });
+  });
+  const canvas = await openWith(page, ['stopRun']);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+
+  await expect(canvas.stopRun).toBeEnabled();
+  await canvas.stopRun.click();
+
+  await expect(page.getByTestId('run-going-note')).toHaveText(STOP_REQUESTED);
+  await expect(page.getByTestId('run-live-status')).toHaveText(STOP_REQUESTED);
+  expect(asked).toEqual([{}]);
+
+  await canvas.stopRun.click();
+  await expect.poll(() => asked.length).toBe(2);
 });
 
 test('sends the keyboard to the opened stage when a run starts', async ({
@@ -125,9 +150,9 @@ test('sends the keyboard to the opened stage when a run starts', async ({
 
   await canvas.runButton.press('Enter');
 
-  // Stop run stands where the pressed Run was and is off, so the keyboard
-  // goes to the heading of the stage the run opened instead of the body.
-  await expect(canvas.stopRun).toBeDisabled();
+  // Stop run stands where the pressed Run was, and the keyboard goes to the
+  // heading of the stage the run opened instead of the body.
+  await expect(canvas.stopRun).toBeVisible();
   await expect(
     canvas.stageDetail('draft').getByRole('heading', { level: 2 }),
   ).toBeFocused();

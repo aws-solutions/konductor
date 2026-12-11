@@ -815,6 +815,33 @@ test('capture the Run view while the first stage runs', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-run-running');
 });
 
+// The same run on a server that lists `stopRun`, where Stop run is on.
+async function captureStoppableRun(page: Page, name: string, dark = false) {
+  await page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerRunWith(page, [running(1, 'draft')], [runRow('running')], {
+    finished: false,
+  });
+  const canvas = await openWith(page, ['stopRun']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Elapsed 0:06');
+  await expect(canvas.stopRun).toBeEnabled();
+  await canvas.stopRun.blur();
+
+  await saveFullPageScreenshot(page, name);
+}
+
+test('capture Stop run on a server that can stop a run', async ({ page }) => {
+  await captureStoppableRun(page, 'next-run-stoppable');
+});
+
+test('capture Stop run on a server that can stop a run in the dark mode', async ({
+  page,
+}) => {
+  await captureStoppableRun(page, 'next-run-stoppable-dark', true);
+});
+
 test('capture the Run view after a stage stopped the run', async ({
   canvas,
 }) => {

@@ -32,6 +32,7 @@ function portsOf(over: Partial<NextPorts> = {}): NextPorts {
     readRunState: vi.fn(() => new Promise<never>(() => undefined)),
     readRunHarness: vi.fn(() => Promise.resolve('kiro-cli')),
     readRunWorkflow: vi.fn(() => Promise.reject(new Error('No copy.'))),
+    stopRun: vi.fn(() => Promise.resolve('requested' as const)),
     readEvents: vi.fn(() =>
       Promise.resolve({
         ok: true,

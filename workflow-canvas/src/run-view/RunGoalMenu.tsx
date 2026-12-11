@@ -10,28 +10,22 @@ import type { RunSummaryRow } from '../execution/core/run-history';
 import { ParamFields } from './ParamFields';
 import type { ParamBox } from './run-params';
 import { joinedGoalSentence, startsOnEnter } from './run-start';
+import { CANNOT_STOP_RUN, type RunStopState } from './run-stop';
 
 const GOAL_DESCRIPTION =
   'What the run should achieve. Every stage is given it.';
-
-// This version of the API has no call that stops a run: `POST /api/run`
-// starts one and the events are read until it ends. Stop run says so rather
-// than offering a button that could only pretend, and nothing here closes a
-// run the server is still working on.
-export const CANNOT_STOP_RUN =
-  'This version of the API has no call that stops a run. Closing the page stops the reading, not the run.';
 
 /**
  * Run in the page header, with the goal of the run behind it. Run opens a
  * panel with the Goal box, a box for each param the recipe declares and the
  * button that starts the run; Enter in the Goal box starts it too. While a
- * run goes on, the same place holds Stop run, which says why it cannot.
+ * run goes on, the same place holds Stop run, which asks the server to stop
+ * it, or on a server that cannot stop a run is off and says why.
  *
  * A start that the server refuses leaves the panel open, with the refusal on
  * the page and the typed values still in their boxes; a start the server
  * takes closes it, and the Run view takes the keyboard to the Agent view's
- * heading, since the Stop run that stands in Run's place is disabled and
- * cannot hold it.
+ * heading, the thing a person watches the run by.
  */
 export function RunGoalMenu({
   goal,
@@ -42,9 +36,12 @@ export function RunGoalMenu({
   canStart,
   disabledReason,
   running,
+  stopServed,
+  stopState,
   onGoal,
   onParam,
   onStart,
+  onStop,
 }: {
   goal: string;
   params: readonly ParamBox[];
@@ -58,19 +55,34 @@ export function RunGoalMenu({
   disabledReason: string | undefined;
   /** Whether a run is going, so the header offers Stop run instead. */
   running: boolean;
+  /** Whether the server can be asked to stop a run. */
+  stopServed: boolean;
+  /** Where the ask to stop the run is. */
+  stopState: RunStopState;
   onGoal: (goal: string) => void;
   onParam: (name: string, text: string) => void;
   onStart: () => void;
+  onStop: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const wasRunning = useRef(running);
+  const stopHasFocus = useRef(false);
+  const [runFocus, setRunFocus] = useState(0);
   // A start the server took replaces Run with Stop run, so the panel closes.
-  // The keyboard is not sent to that Stop run: it is disabled, a disabled
-  // button cannot hold focus, and the focus fell to the document body. The
-  // Run view moves the keyboard to the Agent view's heading instead, which
-  // is the thing a person watches the run by.
+  // The keyboard is not sent to that Stop run: on a server that cannot stop
+  // a run it is disabled and cannot hold focus. The Run view moves the
+  // keyboard to the Agent view's heading instead. When the run ends while
+  // Stop run holds the keyboard, Run takes its place and the keyboard with
+  // it, as the focused button leaves the page.
   useEffect(() => {
-    if (running && !wasRunning.current) setOpen(false);
+    if (running && !wasRunning.current) {
+      setOpen(false);
+      setRunFocus(0);
+    }
+    if (!running && wasRunning.current && stopHasFocus.current) {
+      stopHasFocus.current = false;
+      setRunFocus((request) => request + 1);
+    }
     wasRunning.current = running;
   }, [running]);
   // An untouched box of a recipe with no default goal is empty because
@@ -78,7 +90,7 @@ export function RunGoalMenu({
   // not marked wrong. The disabled reason on Run already says a goal is
   // needed.
   const problem = touched ? goalProblem(goal) : undefined;
-  if (running) {
+  if (running && !stopServed) {
     return (
       <Button
         disabled
@@ -95,12 +107,40 @@ export function RunGoalMenu({
       </Button>
     );
   }
+  if (running) {
+    const asking = stopState.kind === 'asking';
+    // `loading` keeps the button focusable and ignores a press, so the
+    // keyboard stays where the person pressed it. The run view says what the
+    // ask is waiting on. The span only hears where the keyboard is, and
+    // `display: contents` keeps it out of the layout.
+    return (
+      <span
+        style={{ display: 'contents' }}
+        onFocus={() => {
+          stopHasFocus.current = true;
+        }}
+        onBlur={() => {
+          stopHasFocus.current = false;
+        }}
+      >
+        <Button
+          loading={asking}
+          data-testid="run-stop"
+          iconName="close"
+          onClick={onStop}
+        >
+          {asking ? 'Stopping' : 'Stop run'}
+        </Button>
+      </span>
+    );
+  }
   return (
     <DropPanel
       label="Run"
       variant="primary"
       open={open}
       onOpen={setOpen}
+      focusRequest={runFocus}
       testId="run-open-goal"
       panelTestId="run-goal-panel"
     >

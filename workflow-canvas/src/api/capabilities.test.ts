@@ -7,6 +7,7 @@ import {
   createReasonOf,
   libraryReasonsOf,
   liveOutputReasonOf,
+  runStopServed,
   runWorkflowServed,
   serves,
 } from './capabilities';
@@ -98,5 +99,18 @@ describe('liveOutputReasonOf', () => {
   it('gives the reason only when getRunEvents is not served', () => {
     expect(liveOutputReasonOf(EVERY_OPERATION)).toBeUndefined();
     expect(liveOutputReasonOf(REAL_SERVER)).toBe(LIVE_OUTPUT_UNAVAILABLE);
+  });
+});
+
+describe('runStopServed', () => {
+  it('asks a run to stop only on a session that lists the call', () => {
+    expect(runStopServed(EVERY_OPERATION)).toBe(true);
+    expect(
+      runStopServed(EVERY_OPERATION.filter((op) => op !== 'stopRun')),
+    ).toBe(false);
+  });
+
+  it('does not ask on a session that lists nothing', () => {
+    expect(runStopServed(undefined)).toBe(false);
   });
 });
