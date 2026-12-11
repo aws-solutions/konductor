@@ -578,13 +578,15 @@ fn a_run_that_halted_on_an_open_question_can_be_started_again_with_its_answers()
         "the header says how a run that halted goes on"
     );
     assert!(
-        header_prose(&text).contains("`answers` is an input the SOP does not have"),
-        "the header names `answers` as an addition to the SOP"
+        header_prose(&text).contains("The SOP takes the same optional `answers`."),
+        "the header says the SOP takes `answers` too"
     );
     assert!(
-        declared
-            .iter()
-            .any(|line| line.contains("given by the caller")),
+        sop_text("k-context-gathering").contains("- **answers** (optional):"),
+        "the SOP lists `answers` among its params"
+    );
+    assert!(
+        declared.iter().any(|line| line.contains("Your answers")),
         "the `answers` description says the caller gives them"
     );
 }

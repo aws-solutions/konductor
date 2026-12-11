@@ -114,8 +114,7 @@ export const VERIFY_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # output and the file the \`evidence-written\` check names, so the check holds for
 # any \`output_file\`. A run that asks for another path gets the same report
 # copied there as well. A path that holds a reference is not defined by the
-# format, so neither the declared output nor the check can be the param. The SOP
-# has no \`output_file\`; this port adds it as a copy target.
+# format, so neither the declared output nor the check can be the param.
 #
 # No stage declares \`outcome\` yet, for the reason the review port gives: giving
 # every stage its own line rewrites every stage prompt, and so every golden
@@ -181,14 +180,14 @@ params:
     description: What is being verified.
     default: Verify that the work builds, passes its tests and lint, and behaves as its success criteria ask.
   source_dir:
-    description: The directory holding the source to verify. Every command of this workflow runs there.
-    required: true
+    description: The folder to verify. A single dot is the project root.
+    default: '.'
   success_criteria:
-    description: The criteria to verify against. With none, the pre-check stage reads them from the plan in the workspace, and halts when the plan has none either.
+    description: What the work must do to pass. Left empty, the run reads the Success Criteria list of the plan in the workspace (work-plan.md from k-plan), and stops if there is none.
   build_system:
     description: 'The build system to use, as one of npm, cargo, go, python, gradle or maven. With none, each stage detects it from the project files.'
   output_file:
-    description: Another path to copy the evidence report to. It is always written to the file the check names as well.
+    description: Also copy the evidence report to this path. It is always saved as verification-evidence.md too.
     default: verification-evidence.md
 stages:
   - name: pre-check

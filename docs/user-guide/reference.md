@@ -458,13 +458,13 @@ All 19, with owning agent and required parameters. Detail and flowcharts:
 | --- | --- | --- |
 | `k-plan` | orchestrators | `objective` |
 | `k-context-gathering` | orchestrators | `target` |
-| `k-verify` | orchestrators | `source_dir` |
+| `k-verify` | orchestrators | none (`source_dir` defaults to the current directory) |
 | `k-delegate` | `konductor` | `task_description`, `target_agent` |
 | `kiro-spec-workflow` | orchestrators | `feature_name`, `feature_scope_path`, `user_stories_path`, `design_artifacts_path` (a bugfix spec: `feature_name`, `bug_report_path`) |
 | `k-design-doc-creation` | `k-architect` | `topic` |
 | `k-existing-design-review` | `k-architect` | `design_dir` |
-| `k-adversarial-pull-request-review` | orchestrators (`k-architect` is the checker) | `diff_input` (always; `pr_url` is context-only) |
-| `k-code-review-workflow` | `k-developer` | `source_dir` |
+| `k-adversarial-pull-request-review` | orchestrators (`k-architect` is the checker) | `diff_input` or `pr_url` |
+| `k-code-review-workflow` | `k-developer` | none (`source_dir` defaults to the current directory) |
 | `k-code-cleanup` | `k-developer` | `source_dir` |
 | `k-pre-cr-critique` | `k-developer` | none — all parameters have defaults |
 | `k-codebase-analysis` | `k-developer` | none — all parameters have defaults |

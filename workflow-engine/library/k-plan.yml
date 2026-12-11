@@ -6,8 +6,7 @@
 # Every step of the SOP reaches a stage, in the SOP's own order: success
 # criteria, the task breakdown, the dependency map, the agent assignments, the
 # timeline with its agentic projection, and the execution plan. No step is left
-# out. One input is added: `output_file`, a copy target the SOP does not have,
-# described below.
+# out. `output_file` is a copy target, described below.
 #
 # Step 1's "MUST NOT proceed to task breakdown without defined success criteria"
 # is a check. The criteria stage writes a one-line status file, which is also its
@@ -82,14 +81,14 @@ params:
     description: What the plan is for.
     default: Break the objective into tasks with success criteria, dependencies, owners and estimates.
   objective:
-    description: The goal or feature to plan.
+    description: 'What you want planned: the feature or goal. Required.'
     required: true
   scope:
     description: The boundaries of the work, such as the directories, services or components it may touch.
   constraints:
     description: The known constraints, such as a deadline, a technology restriction or who is available.
   output_file:
-    description: Another path to copy the plan to. It is always written to the file the check names as well.
+    description: Also copy the plan to this path. It is always saved as work-plan.md too.
     default: work-plan.md
 stages:
   - name: criteria

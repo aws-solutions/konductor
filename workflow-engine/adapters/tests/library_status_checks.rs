@@ -95,9 +95,26 @@ const CASES: &[Case] = &[
     },
     Case {
         recipe: "k-test-coverage-review",
+        check: "answer-given",
+        passes: &[
+            "answer: plan",
+            "answer: skip",
+            "directories: found\nanswer: plan",
+        ],
+        fails: &[
+            "answer: invalid (yes)",
+            "answer: invalid (Plan)",
+            "answer: Plan",
+            "answer: ",
+            "directories: found",
+        ],
+    },
+    Case {
+        recipe: "k-test-coverage-review",
         check: "scope-decided",
         passes: &["scope: confirmed", "scope: declined"],
         fails: &[
+            "scope: invalid",
             "scope: not answered",
             "scope: conflicting",
             "scope: dry run",

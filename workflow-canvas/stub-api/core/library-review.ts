@@ -22,13 +22,32 @@ export const REVIEW_TEXT = `# SPDX-License-Identifier: Apache-2.0
 # prompt says the lens and nothing more about the checks, so the two can never
 # drift apart.
 #
+# The change comes from \`diff_input\` or \`pr_url\`, and the review needs one of
+# them. The format has no key that ties two params together, so both are
+# optional and \`ingest\` checks them. With neither, or when the pull request
+# cannot be fetched, \`ingest\` writes none of its outputs and ends with a line
+# that says why; a missing output blocks the stage, and that halts the run. An
+# empty param renders as nothing, so \`ingest\` reads each value in brackets.
+# When both are given, \`diff_input\` is the change and \`pr_url\` is context only;
+# nothing checks that the two match.
+#
+# With only \`pr_url\`, \`ingest\` fetches the diff once with read-only \`gh\`
+# commands into \`{ingest.diff}\`, so every later stage judges the same bytes
+# even if the pull request moves during the run. It records the head commit it
+# fetched in \`{ingest.changes}\`.
+#
+# \`ingest\` takes only a \`https://github.com/<owner>/<repo>/pull/<number>\` URL
+# and quotes it in every \`gh\` command. That check is an instruction in the
+# prompt, not code.
+#
 # A param of the run is readable in every stage, so every stage that judges the
-# change resolves it from \`{run.diff_input}\` itself, out of the same source
-# \`ingest\` reads. A hunk \`ingest\` would have dropped is reviewed anyway, and the
-# checker holds a finding against the change rather than against an
-# agent-written copy of it. \`ingest\` writes what a reviewer needs around the
-# change instead: its shape in \`{ingest.changes}\` and the context in
-# \`{ingest.context}\`.
+# change resolves it itself, out of the same source \`ingest\` reads:
+# \`{run.diff_input}\`, or \`{ingest.diff}\` when that is empty. A hunk \`ingest\`
+# would have dropped is reviewed anyway. On the \`diff_input\` path the checker
+# holds a finding against the change rather than against an agent-written copy
+# of it; on the \`pr_url\` path the copy is command output, not agent-written
+# text. \`ingest\` also writes what a reviewer needs around the change: its shape
+# in \`{ingest.changes}\` and the context in \`{ingest.context}\`.
 #
 # The passes run one after another. The SOP runs the three review passes at the
 # same time, and its quality gate says they MUST. This build has no key for that:
@@ -90,27 +109,54 @@ params:
     description: What the review is for.
     default: Review the change for information disclosure, data integrity and schema risks.
   diff_input:
-    description: 'The change to review: diff output, file paths, a revision range, or raw diff content.'
-    required: true
+    description: 'The change to review: a diff, file paths, or a revision range such as main...HEAD. Give this or pr_url.'
   pr_url:
-    description: The pull request the change belongs to. Context only; the diff is never fetched from it.
+    description: 'A github.com pull request URL. Give this or diff_input. With no diff_input, the diff is fetched from the pull request with gh, which must be signed in.'
   output_file:
-    description: Another path to copy the report to. It is always written to the file the check names as well.
+    description: Also copy the report to this path. It is always saved as adversarial-review-report.md too.
     default: adversarial-review-report.md
 stages:
   - name: ingest
     agent: k-developer
     prompt: >-
-      Resolve the change named by {run.diff_input}: it is diff output, file paths, a revision range, or raw diff
-      content. Read it without changing a file, running a build or running a test. Leave binary files, lock files,
+      diff_input is [{run.diff_input}] and pr_url is [{run.pr_url}]. Empty brackets mean it was not given. When
+      both are empty, write no file and end with exactly:
+      \`Give diff_input or pr_url. This review needs one of them.\`
+      When pr_url is given, first check that it is exactly \`https://github.com/<owner>/<repo>/pull/<number>\`,
+      with nothing before or after it, where <owner> and <repo> hold only letters, digits, dots, hyphens and
+      underscores, and <number> only digits. Use only a URL that passed this check in a \`gh\` command, always in
+      single quotes, and take <owner>/<repo> from it as the pull request's repository.
+      When diff_input is given, it is the change and pr_url is context only. It is diff output, file paths, a
+      revision range, or raw diff content. Write \`No pull request diff: the change was given in diff_input.\` to
+      {ingest.diff}. If pr_url is also given and fails the check, do not stop: run no \`gh\` command, and write to
+      {ingest.context} \`pr_url <url> is not a github.com pull request URL, so its description was not read.\`
+      When only pr_url is given and it fails the check, run no command, write no file, and end with
+      \`Only github.com pull request URLs can be fetched. Give diff_input for <url>.\`
+      When only pr_url is given and it passed the check, fetch the change from it once. Run
+      \`gh auth status --hostname github.com\`, then
+      \`gh pr view '<pr_url>' --json url,headRefOid,baseRefName\`, then
+      \`gh pr diff '<pr_url>' > {ingest.diff}\`. Run no other \`gh\` command: no review, comment, checkout or merge. If
+      a command fails, delete {ingest.diff} if it was left behind, write no file, and end with the line for the
+      case, with the angle brackets filled in:
+      \`gh is not installed, so the pull request cannot be fetched. Install gh, or give diff_input.\`,
+      \`gh is not signed in for github.com. Run gh auth login, or give diff_input.\`,
+      \`gh could not read <url>: it does not exist, or this account cannot see it. Give diff_input, or sign in with an account that can.\`,
+      \`Only github.com pull request URLs can be fetched. Give diff_input for <url>.\`, or
+      \`The pull request diff is too large for GitHub to send. Give diff_input as a revision range instead.\`
+      Read the change without changing a file, running a build or running a test. Leave binary files, lock files,
       build artifacts and \`.js.map\` files out of what you report. Stop and say so if what is left is empty.
-      Write the changed files, their count and the lines changed to {ingest.changes}. Every stage that judges the
-      change resolves it for itself, so this is the shape of the change for them to work from, never
-      a copy of the change for them to review instead of it.
+      Write the changed files, their count and the lines changed to {ingest.changes}, and for a fetched pull
+      request the head commit \`gh pr view\` reported and its repository, <owner>/<repo> from the checked URL.
+      Every stage that judges the change resolves it for itself, so this is the shape of the change for them to
+      work from, never a copy of the change for them to review instead of it.
       Then gather the context a reviewer needs: the issues and design documents the change or its commit message
       links, at most three of each, and the patterns the changed files already use, such as error mapping,
-      transaction helpers, validation middleware and pagination utilities. When {run.pr_url} names a pull request,
-      read that pull request's own description for what it links. Write what you found to {ingest.context}, and
+      transaction helpers, validation middleware and pagination utilities. When pr_url passed the check, read that
+      pull request's own description with \`gh pr view '<pr_url>'\` for what it links. When <owner>/<repo> from the
+      checked URL is not the repository \`git remote get-url origin\` names, search no patterns and write to
+      {ingest.context}:
+      \`The pull request is in <owner>/<repo>, not this project, so no codebase patterns were searched.\`
+      Write what you found to {ingest.context}, below any line already written there, and
       note there that filtering against this change's earlier reviews is unavailable here because no mapping for it
       exists, which is not the same as there having been none. Do not stop for context you cannot reach; write down
       what was missing.
@@ -119,14 +165,16 @@ stages:
     outputs:
       changes: adversarial-review/changes.md
       context: adversarial-review/context.md
+      diff: adversarial-review/pr.diff
   - name: review-security
     agent: k-developer
     prompt: >-
       Load the skill \`adversarial-code-review-pass-security\` and review the change through its lens. That skill is
       the authority on what this pass looks for, what is out of its scope and how it rates a finding; apply it in
       full and add no rule of your own.
-      Resolve the change from {run.diff_input}, the input {ingest.changes} describes: it is diff output, file
-      paths, a revision range, or raw diff content. Read it without changing a file, running a build or running a
+      Resolve the change from diff_input [{run.diff_input}], the input {ingest.changes} describes: it is diff
+      output, file paths, a revision range, or raw diff content. Where the brackets are empty, the change is the
+      file {ingest.diff}, which ingest fetched from the pull request. Read it without changing a file, running a build or running a
       test, and leave binary files, lock files, build artifacts and \`.js.map\` files out of what you judge. Read
       {ingest.changes} for the shape of the change and {ingest.context} for the context around it. Judge the lines
       of the change and nothing you cannot see there.
@@ -148,8 +196,9 @@ stages:
       Load the skill \`adversarial-code-review-pass-integrity\` and review the change through its lens. That skill
       is the authority on what this pass looks for, what is out of its scope and how it rates a finding; apply it
       in full and add no rule of your own.
-      Resolve the change from {run.diff_input}, the input {ingest.changes} describes: it is diff output, file
-      paths, a revision range, or raw diff content. Read it without changing a file, running a build or running a
+      Resolve the change from diff_input [{run.diff_input}], the input {ingest.changes} describes: it is diff
+      output, file paths, a revision range, or raw diff content. Where the brackets are empty, the change is the
+      file {ingest.diff}, which ingest fetched from the pull request. Read it without changing a file, running a build or running a
       test, and leave binary files, lock files, build artifacts and \`.js.map\` files out of what you judge. Read
       {ingest.changes} for the shape of the change and {ingest.context} for the context around it. Judge the lines
       of the change and nothing you cannot see there.
@@ -171,8 +220,9 @@ stages:
       Load the skill \`adversarial-code-review-pass-schema\` and review the change through its lens. That skill is
       the authority on what this pass looks for, what is out of its scope and how it rates a finding; apply it in
       full and add no rule of your own.
-      Resolve the change from {run.diff_input}, the input {ingest.changes} describes: it is diff output, file
-      paths, a revision range, or raw diff content. Read it without changing a file, running a build or running a
+      Resolve the change from diff_input [{run.diff_input}], the input {ingest.changes} describes: it is diff
+      output, file paths, a revision range, or raw diff content. Where the brackets are empty, the change is the
+      file {ingest.diff}, which ingest fetched from the pull request. Read it without changing a file, running a build or running a
       test, and leave binary files, lock files, build artifacts and \`.js.map\` files out of what you judge. Read
       {ingest.changes} for the shape of the change and {ingest.context} for the context around it. Judge the lines
       of the change and nothing you cannot see there.
@@ -193,8 +243,9 @@ stages:
     prompt: >-
       Review the change through the lens of cross-pattern reuse. This pass has no skill of its own: the three
       before it own the lenses, and this one looks across what they found.
-      Resolve the change from {run.diff_input}, the input {ingest.changes} describes, and read it without changing
-      a file, running a build or running a test. Read {ingest.changes} for the shape of the change,
+      Resolve the change from diff_input [{run.diff_input}], the input {ingest.changes} describes. Where the
+      brackets are empty, the change is the file {ingest.diff}, which ingest fetched from the pull request. Read it
+      without changing a file, running a build or running a test. Read {ingest.changes} for the shape of the change,
       {ingest.context} for the context around it, and the findings in {review-security.findings},
       {review-integrity.findings} and {review-schema.findings}. This pass is the first one that may read them.
       Name any existing utility, pattern or helper that the change reimplements or works around, and any one that
@@ -224,8 +275,9 @@ stages:
       Load the skill \`adversarial-code-review\` and run it in Validator Mode, which is the authority on what you
       keep and what you reject here. You are the checker, and you wrote none of the findings you are about to
       judge.
-      Resolve the change from {run.diff_input}, the input {ingest.changes} describes, and read it without changing
-      a file, running a build or running a test, so every finding is held against the change itself. Read
+      Resolve the change from diff_input [{run.diff_input}], the input {ingest.changes} describes. Where the
+      brackets are empty, the change is the file {ingest.diff}, which ingest fetched from the pull request. Read it
+      without changing a file, running a build or running a test, so every finding is held against the change itself. Read
       {ingest.changes} for the shape of the change, {ingest.context} for the context around it, and the four
       findings files: {review-security.findings}, {review-integrity.findings}, {review-schema.findings} and
       {review-reuse.findings}.

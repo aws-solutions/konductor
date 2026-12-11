@@ -11,6 +11,7 @@ This SOP creates detailed work breakdowns with success criteria, task dependenci
 - **objective** (required): The goal or feature to plan
 - **scope** (optional): Boundaries of the work (e.g., specific directories, services, or components)
 - **constraints** (optional): Known constraints such as deadlines, technology restrictions, or team availability
+- **output_file** (optional, default: `work-plan.md`): File to write the Step 6 execution plan to
 
 **Constraints for parameter acquisition:**
 

@@ -50,7 +50,7 @@ describe('the shipped review workflow', () => {
     expect(checked.view?.name).toBe(NAME);
   });
 
-  it('declares the params of the port, with diff_input required', () => {
+  it('declares the params of the port, with diff_input or pr_url to give', () => {
     const params = checked.view?.params ?? {};
     expect(Object.keys(params)).toEqual([
       'goal',
@@ -58,8 +58,11 @@ describe('the shipped review workflow', () => {
       'pr_url',
       'output_file',
     ]);
-    expect(params['diff_input']?.required).toBe(true);
+    // Neither is required: the ingest stage stops a run that gives neither.
+    expect(params['diff_input']?.required).toBeUndefined();
     expect(params['pr_url']?.required).toBeUndefined();
+    expect(params['diff_input']?.description).toContain('Give this or pr_url.');
+    expect(params['pr_url']?.description).toContain('Give this or diff_input.');
     expect(params['output_file']?.default).toBe('adversarial-review-report.md');
   });
 
@@ -110,6 +113,23 @@ describe('the shipped review workflow', () => {
     ]);
   });
 
+  it('fetches only a pull request URL, with read-only gh', () => {
+    const ingest = checked.view?.stages.find(
+      (stage) => stage.name === 'ingest',
+    )?.prompt;
+    expect(ingest).toContain(
+      'When only pr_url is given and it fails the check, run no command, write no file, and end with',
+    );
+    expect(ingest).toContain(
+      'If pr_url is also given and fails the check, do not stop',
+    );
+    expect(ingest).toContain(
+      'When only pr_url is given and it passed the check, fetch the change from it once.',
+    );
+    expect(ingest).toContain('`gh auth status --hostname github.com`');
+    expect(ingest).not.toContain('headRepository');
+  });
+
   it('passes the findings between stages through declared outputs', () => {
     const byName = new Map(
       (checked.view?.stages ?? []).map((stage) => [stage.name, stage]),
@@ -118,10 +138,11 @@ describe('the shipped review workflow', () => {
     expect(byName.get('ingest')?.outputs).toEqual({
       changes: 'adversarial-review/changes.md',
       context: 'adversarial-review/context.md',
+      diff: 'adversarial-review/pr.diff',
     });
     // A param of the run reaches every stage, so a stage that judges the
-    // change resolves it from the run's own input rather than reviewing a
-    // copy an earlier stage wrote.
+    // change resolves it from the run's own input, or from the diff ingest
+    // fetched when only pr_url was given.
     for (const stage of [
       'review-security',
       'review-integrity',
@@ -130,6 +151,7 @@ describe('the shipped review workflow', () => {
       'validate',
     ]) {
       expect(byName.get(stage)?.prompt).toContain('{run.diff_input}');
+      expect(byName.get(stage)?.prompt).toContain('{ingest.diff}');
       expect(byName.get(stage)?.prompt).toContain('{ingest.changes}');
     }
     for (const pass of ['security', 'integrity', 'schema', 'reuse']) {

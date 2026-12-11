@@ -48,7 +48,7 @@ describe('the shipped verification workflow', () => {
     expect(checked.view?.name).toBe(NAME);
   });
 
-  it('declares the params of the port, with source_dir required', () => {
+  it('declares the params of the port, with source_dir defaulting to the project root', () => {
     const params = checked.view?.params ?? {};
     expect(Object.keys(params)).toEqual([
       'goal',
@@ -57,7 +57,8 @@ describe('the shipped verification workflow', () => {
       'build_system',
       'output_file',
     ]);
-    expect(params['source_dir']?.required).toBe(true);
+    expect(params['source_dir']?.required).toBeUndefined();
+    expect(params['source_dir']?.default).toBe('.');
     expect(params['success_criteria']?.required).toBeUndefined();
     // No param type exists for a closed set of values, so the description
     // names the literals the stage reads.
