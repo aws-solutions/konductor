@@ -2383,7 +2383,9 @@ test('an outage that outlasts 2, 5 and 10 min stops that seat only: every other 
   }));
 
 // ---- the kiro seat pre-check (owner 12-11): a seat whose last 3 calls failed unavailable asks once first ------------
-const kiroSeatConfig = () => helpers.exampleConfig({ judge_concurrency: 1, judge_concurrency_by_seat: { xai: 1 }, judge_backend_by_seat: { xai: 'kiro' }, kiro_cap_credits: 1000 });
+// A kiro seat turns on the rerun checks, so the panel must pass the three-family rule: the anthropic seat (the Claude
+// subject's own family) gets a DeepSeek model; the checklists keep their Claude writer.
+const kiroSeatConfig = () => helpers.exampleConfig({ models: { judges: { anthropic: 'deepseek.v3.2' }, rubric_writer: 'us.anthropic.claude-opus-5-5' }, judge_concurrency: 1, judge_concurrency_by_seat: { xai: 1 }, judge_backend_by_seat: { xai: 'kiro' }, kiro_cap_credits: 1000 });
 function seedOutage(layout, minutesAgo = [20, 10, 5]) {
   fs.mkdirSync(layout.outDir, { recursive: true });
   const rows = minutesAgo.map((m) => JSON.stringify({ type: 'settle', id: `x${m}`, model: 'us.xai.grok-4.7', credits: 15, counted: 0, real: null, error: UNAVAILABLE, at: new Date(NOW_MS - m * 60000).toISOString() }));

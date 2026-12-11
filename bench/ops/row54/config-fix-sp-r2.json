@@ -3,7 +3,7 @@
     "subject": "claude-sonnet-5-5",
     "judges": {
       "luna": "global.openai.gpt-5.6-luna",
-      "ergo": "amazon-ergo",
+      "deepseek": "deepseek.v3.2",
       "grok": "us.xai.grok-4.7"
     },
     "rubric_writer": "global.openai.gpt-5.6-luna"
@@ -20,7 +20,6 @@
   "aws_region": "us-west-2",
   "judge_timeout_ms": 240000,
   "judge_timeout_ms_by_seat": {
-    "ergo": 600000,
     "grok": 720000
   },
   "judge_max_output_tokens": 9000,
@@ -31,14 +30,9 @@
   "subject_concurrency": 6,
   "judge_concurrency": 1,
   "judge_concurrency_by_seat": {
-    "ergo": 2,
-    "grok": 3
+    "grok": 2
   },
-  "judge_backend_by_seat": {
-    "luna": "opencode",
-    "ergo": "kiro",
-    "grok": "opencode"
-  },
+  "judge_backend_by_seat": {},
   "kiro_cap_credits": 1350,
   "skills_root": "../r54-text-sp",
   "only_tasks": null,

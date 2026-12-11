@@ -45,6 +45,7 @@ const path = require('path');
 const { seatsOf, rubricWriterModel, judgeBackend } = require('./config');
 const kiroJudge = require('./kiro-judge');
 const hostMemory = require('./host-memory');
+const { MIN_PANEL_FAMILIES, judgeSeats, panelRefusal } = require('../../../bench/judge/family');
 const { WORST_PER_CALL } = require('../../../bench/cap/creditledger');
 const { KIRO_LEDGER_FILE, MEASURED_SUBJECT_CREDITS } = kiroJudge;
 const { callCeiling, judgeMaxOutputTokens } = require('./call-ceiling');
@@ -635,6 +636,8 @@ function buildPlan({ layout, config, skills, costProfile = defaultProfile() }) {
         })
       : null;
   const rerun = rerunPlan(context, rows);
+  // A rerun (rows 54, 55) must pass the three-family rule before any call; the example's own panel is not checked.
+  if (rerun?.families.refusal) refused.push(`judge panel: ${rerun.families.refusal}`);
   return {
     ...(rerun ? { rerun } : {}),
     run_id: layout.runId,
@@ -695,7 +698,16 @@ function rerunPlan(context, rows) {
   const perSkill = rows
     .filter((row) => row.pending)
     .map((row) => ({ skill: row.skill, ...kiroPrice(config, kiroModels, row.pending), usd: roundToCents(pricePending({ ...context, pendingByModel: row.pending, noHistory: new Set() }, Object.keys(CALL_LABEL)).mean) }));
+  // The three-family rule (SR-24): at least 3 seats of distinct families, none the agent's (bench/judge/family.js).
+  const judgeModels = seatsOf(config).map((seat) => config.models.judges[seat]);
+  const panel = judgeSeats({ subjectModel: config.models.subject, judges: judgeModels });
   return {
+    families: {
+      subject: panel.subject.family,
+      seats: seatsOf(config).map((seat, i) => ({ seat, family: panel.seats[i].family })),
+      seated: panel.seats.filter((s) => s.seated).length,
+      refusal: panelRefusal({ subjectModel: config.models.subject, judges: judgeModels }),
+    },
     memory: { judge: hostMemory.peakRssMb('judge', config), pairs: hostMemory.peakRssMb('pairs', config) },
     subject: { model: config.models.subject, backend: config.subject_backend },
     per_skill: perSkill,
@@ -741,6 +753,8 @@ function renderRerun(rerun) {
   lines.push(`  checklist writer: ${rerun.rubric_writer}`);
   for (const s of rerun.seats)
     lines.push(`  judge seat ${s.seat}: ${s.model} on ${s.backend === 'kiro' ? 'kiro-cli (pinned, credits)' : 'opencode (Bedrock, USD)'}`);
+  const f = rerun.families;
+  lines.push(`  judge families: ${f.seats.map((s) => `${s.seat} ${s.family ?? 'unknown'}`).join(', ')} (${f.seated} of ${MIN_PANEL_FAMILIES} seated, none the agent's ${f.subject ?? 'unknown'}): ${f.refusal ? `REFUSED: ${f.refusal}` : 'ok (SR-24)'}`);
   lines.push(`fresh session per judge call: ${rerun.fresh_session ? 'yes' : 'NO'} (opencode: a private sandbox per call; kiro-cli: own scratch HOME, new conversation, no resume flag, no stored reply read back)`);
   lines.push('  prompt size: kiro-cli calls read the prompt on stdin (no argument limit); an opencode judge prompt above one command-line argument (128 KiB) is never sent (judge-job.js marks it ineligible)');
   const { judge, pairs } = rerun.memory;
