@@ -120,7 +120,8 @@ stages:
       {ingest.context} `pr_url <url> is not a github.com pull request URL, so its description was not read.`
       When only pr_url is given and it fails the check, run no command, write no file, and end with
       `Only github.com pull request URLs can be fetched. Give diff_input for <url>.`
-      Otherwise fetch the change from it once. Run `gh auth status --hostname github.com`, then
+      When only pr_url is given and it passed the check, fetch the change from it once. Run
+      `gh auth status --hostname github.com`, then
       `gh pr view '<pr_url>' --json url,headRefOid,baseRefName`, then
       `gh pr diff '<pr_url>' > {ingest.diff}`. Run no other `gh` command: no review, comment, checkout or merge. If
       a command fails, delete {ingest.diff} if it was left behind, write no file, and end with the line for the
@@ -143,7 +144,7 @@ stages:
       checked URL is not the repository `git remote get-url origin` names, search no patterns and write to
       {ingest.context}:
       `The pull request is in <owner>/<repo>, not this project, so no codebase patterns were searched.`
-      Write what you found to {ingest.context}, and
+      Write what you found to {ingest.context}, below any line already written there, and
       note there that filtering against this change's earlier reviews is unavailable here because no mapping for it
       exists, which is not the same as there having been none. Do not stop for context you cannot reach; write down
       what was missing.

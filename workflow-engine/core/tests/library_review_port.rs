@@ -548,6 +548,7 @@ fn ingest_needs_diff_input_or_pr_url_and_fetches_with_read_only_gh() {
         "Use only a URL that passed this check in a `gh` command, always in single quotes",
         "If pr_url is also given and fails the check, do not stop: run no `gh` command",
         "When only pr_url is given and it fails the check, run no command, write no file, and end with",
+        "When only pr_url is given and it passed the check, fetch the change from it once.",
         "`gh auth status --hostname github.com`",
         "`gh pr view '<pr_url>' --json url,headRefOid,baseRefName`",
         "`gh pr diff '<pr_url>' > {ingest.diff}`",
@@ -858,7 +859,7 @@ fn every_stage_authors_its_own_prompt() {
 /// The params that the golden files are rendered with.
 const GOLDEN_PARAMS: &[(&str, &str)] = &[
     ("diff_input", "origin/main...HEAD"),
-    ("pr_url", "https://example.com/org/repo/pull/7"),
+    ("pr_url", "https://github.com/org/repo/pull/7"),
 ];
 
 /// The prompt of each stage of the port as a run with `diff_input` and the golden `pr_url` renders it.

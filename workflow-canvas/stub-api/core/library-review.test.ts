@@ -123,6 +123,9 @@ describe('the shipped review workflow', () => {
     expect(ingest).toContain(
       'If pr_url is also given and fails the check, do not stop',
     );
+    expect(ingest).toContain(
+      'When only pr_url is given and it passed the check, fetch the change from it once.',
+    );
     expect(ingest).toContain('`gh auth status --hostname github.com`');
     expect(ingest).not.toContain('headRepository');
   });

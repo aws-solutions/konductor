@@ -15,7 +15,7 @@ Structure: one coordinator (the orchestrator running this SOP), three parallel `
   - File paths to read directly
   - A revision range to diff (for example `main...HEAD`)
   - Raw pull request diff content
-- **pr_url** (one of `diff_input` or `pr_url` is required): A github.com pull request URL. When `diff_input` is not given, the Step 0 context spawn fetches the diff with `gh pr diff '<pr_url>'` and records the pull request's head commit. When both are given, `diff_input` is the change and `pr_url` is context only. Either way, the Step 0 context spawn reads the pull request description and the issues or design docs it links; the coordinator does not fetch them itself.
+- **pr_url** (one of `diff_input` or `pr_url` is required): A github.com pull request URL. When `diff_input` is not given, the Step 0 context spawn fetches the diff with `gh pr diff '<pr_url>'` and records the pull request's head commit. When both are given, `diff_input` is the change and `pr_url` is context only. Either way, when `pr_url` passes the check, the Step 0 context spawn reads the pull request description and the issues or design docs it links; the coordinator does not fetch them itself.
 - **output_file** (optional, default: `adversarial-review-report.md`): Path to write the findings report
 
 **Constraints for parameter acquisition:**
@@ -25,7 +25,7 @@ Structure: one coordinator (the orchestrator running this SOP), three parallel `
 - If `diff_input` is file paths, You MUST verify the files exist before proceeding
 - If `pr_url` is provided, the Step 0 context spawn MUST first check that it is a github.com pull request URL (`https://github.com/<owner>/<repo>/pull/<number>`) and use only a checked URL, in single quotes, in any `gh` command. With `diff_input` also given, a URL that fails the check is noted in the context summary and its description is not read
 - If only `pr_url` is provided, the Step 0 context spawn MUST fetch the diff from the checked URL with read-only `gh` commands (`gh auth status --hostname github.com`, `gh pr view`, `gh pr diff`) and MUST NOT run any `gh` command that writes (review, comment, checkout, merge). If the fetch fails, it MUST report why and ask for `diff_input`
-- If `pr_url` is provided, You MUST pass it to the Step 0 context spawn, which reads the pull request's own description for linked issues/docs, and compares the `<owner>/<repo>` in the checked URL with `git remote get-url origin` before searching this codebase for patterns
+- If `pr_url` is provided, You MUST pass it to the Step 0 context spawn, which, for a URL that passes the check, reads the pull request's own description for linked issues/docs, and compares the `<owner>/<repo>` in the checked URL with `git remote get-url origin` before searching this codebase for patterns
 
 ## Roles
 
