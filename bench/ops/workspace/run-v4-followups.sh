@@ -438,7 +438,7 @@ arm_cell() {
     --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN"
     --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$RUN_LIMIT" --out "$U")
   [ "$extra" = - ] || A+=("${extra%%:*}" "${extra#*:}")
-  [ -f "$U/run-config.json" ] && A+=(--resume)
+  [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $ARMS_CAP credits, run limit $RUN_LIMIT)"
   # shellcheck disable=SC2086
@@ -532,7 +532,7 @@ card_cell() {
   A+=(--suite complex --suites-dir "$TASKS_C/suites" --timeout-sec 3600 --tasks "$CARD_TASK" --replicates 1 --replicate-offset $((rep - 1))
     --parallel 1 --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3
     --kiro-bin "$KBIN" --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$limit" --run-credit-limit-mode hard --python "$PY312" --out "$U")
-  [ -f "$U/run-config.json" ] && A+=(--resume)
+  [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
   say "$CARD_TASK $arm r$rep: start (spent $here of $CARD_CAP credits, hard run limit $limit)"
   nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
@@ -632,7 +632,7 @@ hard_run() {
   A+=(--suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
     --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN"
     --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U" "$@")
-  [ -f "$U/run-config.json" ] && A+=(--resume)
+  [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $cap credits, hard run limit $lim)"
   nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?
@@ -741,7 +741,7 @@ l1_cell() {
   A=(--arms "$ARM_V5Q" --arm-agent-model "$arm=$L1_AGENT:$L1_MODEL" --suite complex --suites-dir "$L1_TASKS/suites" --tasks l1-reviewer-probe
     --replicates 1 --parallel 1 --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high
     --agent-engine v3 --kiro-bin "$KBIN" --cache "$CACHE" --budget-credits "$L1_CAP" --run-credit-limit "$L1_CAP" --run-credit-limit-mode hard --out "$U")
-  [ -f "$U/run-config.json" ] && A+=(--resume)
+  [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$L1"
   say "l1probe: start ($L1_AGENT on $L1_MODEL, hard run limit $L1_CAP credits)"
   nice -n 10 node "$BENCH_JS" run "${A[@]}" >> "$U.log" 2>&1 || rc=$?

@@ -104,7 +104,7 @@ e2e_run_cell() {
     --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED" --model "$(node -p "require('$R/bench/packs/konductor/e2e/waves/waves.json').model")"
     --effort "$(node -p "require('$R/bench/packs/konductor/e2e/waves/waves.json').effort")" --agent-engine v3 --kiro-bin "$KBIN"
     --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
-  [ -f "$U/run-config.json" ] && A+=(--resume)
+  [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
   say "$arm r$rep: start (spent $here of $CAP credits, hard limit $lim)"
   nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?

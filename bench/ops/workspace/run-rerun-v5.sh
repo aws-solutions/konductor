@@ -399,7 +399,7 @@ run_cell() {
   A=(--suite pack --tasks "$task" --arms "$(cell_arm "$arm")" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
     --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --python "$PY312"
     --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
-  [ -f "$U/run-config.json" ] && A+=(--resume)
+  [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   [ "$batch" = t9 ] && LOCK=(flock -x "$HEAVY_LOCK")
   mkdir -p "$(dirname "$U")"
   say "$step $batch $task $arm r$rep: start (spent $here of $CAP, hard limit $lim)"

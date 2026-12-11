@@ -81,7 +81,7 @@ run_batch() {
     "$KBIN" whoami >/dev/null 2>&1 || { STOPPED="Kiro login expired before r$rep $b: run '$KBIN login', then this script again"; return; }
     mapfile -t A < <(base_args "$b")
     A+=(--replicates 1 --replicate-offset $((rep - 1)) --budget-credits "$budget" --run-credit-limit "$(q "p.batches['$b'].runLimit")" --out "$U")
-    if [ -f "$U/run-config.json" ]; then A+=(--resume)
+    if [ -f "$U/run-config.json" ]; then A+=(--resume --resume-errors)
     elif [ -e "$U" ]; then mv -- "$U" "$ROOT/incomplete/r$rep-$b.$(date +%s)"; fi
     LOCK=(); [ "$b" = t9 ] && LOCK=(flock -x /var/tmp/konductor-heavy.lock)
     say "r$rep $b: start (pass $pass), batch budget $budget (spent here $here, all $all, r1 $r1)"

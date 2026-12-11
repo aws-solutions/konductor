@@ -139,7 +139,7 @@ refs_run() {
     --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R" --isolate unshare --seed "$SEED"
     --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN" --cache "$CACHE"
     --budget-credits "$left" --run-credit-limit "$lim" --run-credit-limit-mode hard --out "$U")
-  [ -f "$U/run-config.json" ] && A+=(--resume)
+  [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $cap credits, hard run limit $lim)"
   nice -n 10 node "$BENCH_JS" "${A[@]}" >> "$U.log" 2>&1 || rc=$?
