@@ -120,12 +120,56 @@ function switchPorts(
 }
 
 describe('LibraryView', () => {
-  it('lists ready and planned workflows with the planned reason', async () => {
-    subject();
+  it('lists ready entries first in the server order, then Upcoming', async () => {
+    const later = {
+      ...READY,
+      name: 'library/k-verify',
+      title: 'Verification with evidence',
+    };
+    const alsoPlanned = {
+      ...PLANNED,
+      name: 'library/k-code-cleanup',
+      title: 'Code cleanup',
+    };
+    subject({
+      listLibrary: vi.fn(() =>
+        Promise.resolve([PLANNED, later, alsoPlanned, READY]),
+      ),
+    });
+    await screen.findByText(READY.title);
 
-    expect(await screen.findByText(READY.title)).toBeTruthy();
-    expect(screen.getByText(PLANNED.title)).toBeTruthy();
-    expect(screen.getAllByText(PLANNED.waits).length).toBeGreaterThan(0);
+    // The hidden copy dialog adds its own heading after the list.
+    expect(
+      screen
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent)
+        .slice(0, 6),
+    ).toEqual([
+      'Recipe Library',
+      later.title,
+      READY.title,
+      'Upcoming',
+      PLANNED.title,
+      alsoPlanned.title,
+    ]);
+  });
+
+  it('gives an upcoming entry its reason and badge, and no buttons', async () => {
+    subject();
+    await screen.findByText(READY.title);
+
+    expect(screen.getByText(PLANNED.summary)).toBeTruthy();
+    expect(screen.getByText(PLANNED.waits)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: `Open ${PLANNED.title}` }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: `Start from ${PLANNED.title}` }),
+    ).toBeNull();
+    // One for the section heading and one for the badge of the entry.
+    expect(screen.getAllByText('Upcoming')).toHaveLength(2);
+    expect(screen.queryByText('Planned')).toBeNull();
+    expect(screen.getAllByText('Ready')).toHaveLength(1);
     expect(
       (
         screen.getByRole('button', {
@@ -133,23 +177,24 @@ describe('LibraryView', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
+  });
+
+  it('draws no Upcoming section when nothing is planned', async () => {
+    subject({ listLibrary: vi.fn(() => Promise.resolve([READY])) });
+    await screen.findByText(READY.title);
+
+    expect(screen.queryByText('Upcoming')).toBeNull();
+  });
+
+  it('still shows Upcoming when nothing is ready', async () => {
+    subject({ listLibrary: vi.fn(() => Promise.resolve([PLANNED])) });
+
     expect(
-      screen
-        .getByRole('button', { name: `Open ${PLANNED.title}` })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
-    expect(
-      screen
-        .getByRole('button', { name: `Start from ${PLANNED.title}` })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
-    expect(
-      (
-        screen.getByRole('button', {
-          name: `Start from ${PLANNED.title}`,
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(false);
+      await screen.findByRole('heading', { name: 'Upcoming' }),
+    ).toBeTruthy();
+    expect(screen.getByText(PLANNED.title)).toBeTruthy();
+    expect(screen.queryByText('No shipped recipes are available.')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Open / })).toBeNull();
   });
 
   it('keeps Start from focusable but unavailable during an active run', async () => {
