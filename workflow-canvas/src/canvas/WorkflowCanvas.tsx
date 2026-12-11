@@ -50,7 +50,7 @@ import { IntentNode, StageNode } from './nodes';
 import { ReorderContext } from './reorder-context';
 import { markSelectable } from './selection';
 import {
-  CANVAS_HEIGHT,
+  CANVAS_MIN_HEIGHT,
   FIT_OPTIONS,
   MINIMAP_SIZE,
   MIN_ZOOM,
@@ -268,7 +268,7 @@ export function WorkflowCanvas({
   deletion,
   reorder,
   floor,
-  fill = false,
+  fitWhole = false,
 }: {
   graph: CanvasGraph;
   selection?: CanvasSelection;
@@ -281,12 +281,11 @@ export function WorkflowCanvas({
   /** The bar above the drawing. Without it the drawing has none. */
   floor?: FloorProps;
   /**
-   * The drawing fills the height its container gives it, instead of taking
-   * `CANVAS_HEIGHT`. The Run view asks for this: the floor there is as tall
-   * as the window, so a drawing of a fixed height would leave the cards of a
-   * run in a short band with the page empty under them.
+   * The view always fits the whole graph, however small that draws the
+   * cards. The Run view asks for this, so the last stage of a run is in
+   * sight. Without it a tall graph opens readable from its top.
    */
-  fill?: boolean;
+  fitWhole?: boolean;
 }) {
   const selectedId = selection?.selectedId;
   const onSelect = selection?.onSelect;
@@ -708,11 +707,12 @@ export function WorkflowCanvas({
           title={insertion?.disabledReason}
         >
           {floor && <FloorBar {...floor} />}
-          {/* The drawing keeps its full height whether there is a bar above it
-            or not, so the fit and the zoom floor do not depend on the bar. */}
+          {/* The pane is never shorter than the zoom floor is derived for,
+            whatever the bar above it leaves. The Run floor sets its own
+            smallest height. */}
           <div
-            className={`wf-canvas-flow${fill ? ' wf-canvas-flow-fill' : ''}`}
-            {...(fill ? {} : { style: { height: CANVAS_HEIGHT } })}
+            className="wf-canvas-flow"
+            {...(fitWhole ? {} : { style: { minHeight: CANVAS_MIN_HEIGHT } })}
           >
             {selectedOrder && movedName !== undefined && (
               <>
@@ -805,10 +805,10 @@ export function WorkflowCanvas({
               zoomOnScroll={false}
               preventScrolling={false}
               minZoom={MIN_ZOOM}
-              fitView
+              fitView={fitWhole}
               fitViewOptions={FIT_OPTIONS}
             >
-              <FitWhenGrown count={graph.nodes.length} />
+              <FitWhenGrown count={graph.nodes.length} fitWhole={fitWhole} />
               <RefreshHandles
                 ids={graph.nodes.map((node) => node.id).join(' ')}
               />
