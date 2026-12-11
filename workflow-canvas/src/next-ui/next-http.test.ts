@@ -703,6 +703,33 @@ describe('createNextPorts, the past runs', () => {
   });
 
   it.each([
+    ['a time', { finished_at: '2026-10-24T04:12:49Z', harness: 'codex' }],
+    ['null while it runs', { finished_at: null, harness: 'kiro-cli' }],
+  ])('keeps the end and harness of a run whose end is %s', async (_, more) => {
+    const { fetchFn } = serverOf({ body: { runs: [{ ...RUN_ROW, ...more }] } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const [run] = await ports.listRuns(new AbortController().signal);
+
+    expect(run).toEqual({ ...RUN_ROW, ...more });
+  });
+
+  // An older server lists neither field. A null end would mean the run is
+  // running, and would hide the note to open a run for its length.
+  it('leaves the end and harness out of a row that has neither', async () => {
+    const { fetchFn } = serverOf({ body: { runs: [RUN_ROW] } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const [run] = await ports.listRuns(new AbortController().signal);
+
+    expect(run).not.toHaveProperty('finished_at');
+    expect(run).not.toHaveProperty('harness');
+  });
+
+  it.each([
+    ['an end that is not a time or null', { ...RUN_ROW, finished_at: 12 }],
+    ['an empty harness', { ...RUN_ROW, harness: '' }],
+    ['a harness that is not text', { ...RUN_ROW, harness: null }],
     ['a status it does not know', { ...RUN_ROW, status: 'paused' }],
     ['no start time', { ...RUN_ROW, started_at: undefined }],
     ['no goal', { ...RUN_ROW, goal: undefined }],
@@ -996,6 +1023,34 @@ describe('createNextPorts, the state of a run', () => {
     });
   });
 
+  it('keeps the paths of a passed stage, and drops the empty list of the rest', async () => {
+    const { fetchFn } = serverOf({
+      body: {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: ['PLAN.md'] },
+            review: { status: 'running', outputs: [] },
+          },
+        },
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        stages: {
+          draft: { status: 'passed', outputs: ['PLAN.md'] },
+          review: { status: 'running' },
+        },
+      },
+    });
+    expect(reply.ok && reply.state.stages.review).not.toHaveProperty('outputs');
+  });
+
   it.each([
     ['no run', { status: 'running' }],
     [
@@ -1015,6 +1070,30 @@ describe('createNextPorts, the state of a run', () => {
     [
       'an exit code that is neither a number nor null',
       { run: { ...RUNNING.run, exit_code: 'none' } },
+    ],
+    [
+      'stage paths that are not a list',
+      {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: 'PLAN.md' },
+            review: { status: 'pending' },
+          },
+        },
+      },
+    ],
+    [
+      'a stage path that is not text',
+      {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: [7] },
+            review: { status: 'pending' },
+          },
+        },
+      },
     ],
   ])('refuses a reply with %s', async (_what, body) => {
     const { fetchFn } = serverOf({ body });
@@ -1077,6 +1156,102 @@ describe('createNextPorts, the harness of a run', () => {
       ApiError,
     );
   });
+});
+
+describe('createNextPorts, the file a run used', () => {
+  const signal = () => new AbortController().signal;
+
+  it('reads the text and the changed flag of the run', async () => {
+    const { fetchFn, calls } = serverOf({
+      body: { text: 'format: konductor/1\n', changed: true },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const answer = await ports.readRunWorkflow(RUN_ID, signal());
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}/workflow`);
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(answer).toEqual({ text: 'format: konductor/1\n', changed: true });
+  });
+
+  it('rejects with the code of a run that kept no copy', async () => {
+    const { fetchFn } = serverOf({
+      status: 404,
+      body: {
+        error: 'This run did not keep a copy of its workflow.',
+        code: 'workflow_not_kept',
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.readRunWorkflow(RUN_ID, signal())).rejects.toMatchObject(
+      { status: 404, code: 'workflow_not_kept' },
+    );
+  });
+
+  it.each([
+    ['no text', { changed: false }],
+    ['a text that is not a string', { text: 7, changed: false }],
+    ['no changed flag', { text: 'x' }],
+    ['a changed flag that is not a boolean', { text: 'x', changed: 'yes' }],
+  ])('refuses a reply with %s', async (_what, body) => {
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.readRunWorkflow(RUN_ID, signal())).rejects.toThrow(
+      ApiError,
+    );
+  });
+});
+
+describe('createNextPorts, the ask to stop a run', () => {
+  const signal = () => new AbortController().signal;
+
+  it('posts an empty body to the stop of the run and reads 202 as requested', async () => {
+    const { calls, fetchFn } = serverOf({
+      status: 202,
+      body: { run: { run_id: RUN_ID, status: 'running' } },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const answer = await ports.stopRun(RUN_ID, signal());
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}/stop`);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({});
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(answer).toBe('requested');
+  });
+
+  it('reads a 409 not_running as an answer, not a failure', async () => {
+    const { fetchFn } = serverOf({
+      status: 409,
+      body: {
+        error: 'The run is not running, so there is nothing to stop.',
+        code: 'not_running',
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.stopRun(RUN_ID, signal())).resolves.toBe('not_running');
+  });
+
+  it.each([
+    [409, 'conflict', 'Another call holds the workspace.'],
+    [404, 'not_found', 'There is no run with this id.'],
+  ])(
+    'rejects a %i %s with the sentence of the server',
+    async (status, code, error) => {
+      const { fetchFn } = serverOf({ status, body: { error, code } });
+      const ports = createNextPorts(TOKEN, { fetchFn });
+
+      await expect(ports.stopRun(RUN_ID, signal())).rejects.toMatchObject({
+        status,
+        code,
+        message: error,
+      });
+    },
+  );
 });
 
 describe('createNextPorts, the events of a run', () => {

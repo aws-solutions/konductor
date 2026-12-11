@@ -120,7 +120,8 @@ fn reason_codes_are_the_contract_values() {
             "TIMEOUT",
             "OUTPUT_MISSING",
             "OUTPUT_UNCHANGED",
-            "CHECK_FAILED"
+            "CHECK_FAILED",
+            "STOPPED"
         ]
     );
     for reason in Reason::ALL {

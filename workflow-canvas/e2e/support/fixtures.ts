@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test as base, type Page } from '@playwright/test';
 import { STUB_LAUNCH_CODE } from '../../playwright.shared';
-import { serverSession, sessionWithout, sharedSession } from './session';
+import {
+  serverSession,
+  sessionWith,
+  sessionWithout,
+  sharedSession,
+  type SessionReply,
+} from './session';
 import { WorkflowCanvasPage } from './workflow-canvas-page';
 
 export { expect } from '@playwright/test';
@@ -25,6 +31,18 @@ export const test = base.extend<{ canvas: WorkflowCanvasPage }>({
   },
 });
 
+async function openOn(
+  page: Page,
+  session: SessionReply,
+): Promise<WorkflowCanvasPage> {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({ json: session }),
+  );
+  const canvas = new WorkflowCanvasPage(page);
+  await canvas.open(STUB_LAUNCH_CODE);
+  return canvas;
+}
+
 /**
  * Opens the page on a session that does not serve those operations, so the
  * controls for them are greyed with the reason. The route goes on before the
@@ -34,12 +52,19 @@ export async function openWithout(
   page: Page,
   operations: readonly string[],
 ): Promise<WorkflowCanvasPage> {
-  await page.route('**/api/session', (route) =>
-    route.fulfill({ json: sessionWithout(operations) }),
-  );
-  const canvas = new WorkflowCanvasPage(page);
-  await canvas.open(STUB_LAUNCH_CODE);
-  return canvas;
+  return openOn(page, sessionWithout(operations));
+}
+
+/**
+ * Opens the page on a session that also lists those operations, as a server
+ * newer than this copy of the contract does. Like `openWithout`, the route
+ * goes on before the load.
+ */
+export async function openWith(
+  page: Page,
+  operations: readonly string[],
+): Promise<WorkflowCanvasPage> {
+  return openOn(page, sessionWith(operations));
 }
 
 /**

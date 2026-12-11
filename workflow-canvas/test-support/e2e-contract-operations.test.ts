@@ -2,7 +2,7 @@
 // @vitest-environment node
 /**
  * Checks that the operation list the e2e session hands the page is the one
- * api/openapi.yaml documents. A fourteenth operation added to the contract
+ * api/openapi.yaml documents. A fifteenth operation added to the contract
  * would otherwise leave the e2e page seeing it as unserved, and the greyed
  * control that followed would read as a UI bug.
  */

@@ -10,6 +10,7 @@ import type {
   StageReason,
 } from './model.ts';
 import { scriptOf, type TimedEvent } from './run-events.ts';
+import { servedOutputs } from './served-outputs.ts';
 import { formatTimestamp, runIdPrefix } from './timestamp.ts';
 
 /** How long each simulated stage takes. */
@@ -44,6 +45,8 @@ export interface RunPlan {
   unwritten?: { stage: string; output: string };
   /** The checks of the workflow. A run without them reports none. */
   checks?: RunChecks;
+  /** The paths each stage declares, by stage name, in file order. A stage that passes reports all of them. */
+  outputs?: Readonly<Record<string, readonly string[]>>;
 }
 
 interface StartedRun {
@@ -53,7 +56,16 @@ interface StartedRun {
   order: string[];
   plan: RunPlan;
   goal: string;
+  /** The text the run started from. A run of another program keeps none. */
+  text?: string;
+  /**
+   * Where the workflow was found: `project`, `user` or `shipped`. A word that
+   * is none of them stands for a place of a later build.
+   */
+  scope: string;
   script: TimedEvent[];
+  /** When a stop ended the run, which is in the middle of a stage and not at the end of one. */
+  endsAt?: number;
 }
 
 /** The events of a run that have happened by now. */
@@ -109,6 +121,8 @@ export class RunSimulator {
     stageNames: readonly string[],
     goal: string,
     plan: RunPlan = {},
+    text?: string,
+    scope = 'project',
   ): string {
     const startedAt = this.clock.now();
     const runId = this.newRunId(startedAt);
@@ -121,6 +135,8 @@ export class RunSimulator {
       order,
       plan: normal,
       goal,
+      ...(text === undefined ? {} : { text }),
+      scope,
       script: scriptOf({
         runId,
         startedAt,
@@ -128,11 +144,38 @@ export class RunSimulator {
         stageMs: this.stageMs,
         block: normal.block,
         neverEnds: normal.neverEnds,
+        outputs: normal.outputs,
       }),
     };
     this.runs.set(run.runId, run);
     this.latest = run;
     return run.runId;
+  }
+
+  /**
+   * Ends a run that has not finished: the stage it is in is blocked with `STOPPED`, at once, and the stages after it
+   * stay pending. The real server ends a stage a moment after the request, and a stub has no process to end.
+   */
+  stop(runId: string): void {
+    const run = this.runs.get(runId);
+    if (!run || this.isDone(run)) return;
+    const now = this.clock.now();
+    const elapsed = Math.max(0, now - run.startedAt);
+    const current = run.plan.neverEnds ? 0 : Math.floor(elapsed / this.stageMs);
+    run.plan = {
+      ...run.plan,
+      neverEnds: false,
+      block: { at: Math.min(current, run.order.length - 1), reason: 'STOPPED' },
+    };
+    run.endsAt = now;
+    run.script = scriptOf({
+      runId,
+      startedAt: run.startedAt,
+      order: run.order,
+      stageMs: this.stageMs,
+      block: run.plan.block,
+      endsAt: now,
+    });
   }
 
   /** The runs of `workflow` so far, newest first, at most `limit` of them. */
@@ -152,6 +195,16 @@ export class RunSimulator {
           ...cappedGoal(run.goal),
         };
       });
+  }
+
+  /** The text a run started from, when it kept one. */
+  workflowText(runId: string): string | undefined {
+    return this.runs.get(runId)?.text;
+  }
+
+  /** Where the workflow of a run was found. */
+  scopeOf(runId: string): string | undefined {
+    return this.runs.get(runId)?.scope;
   }
 
   get(runId: string): Run | undefined {
@@ -203,18 +256,22 @@ export class RunSimulator {
 
   private stageState(run: StartedRun, index: number, done: boolean): RunStage {
     const { block } = run.plan;
+    const passed = (): RunStage => ({
+      status: 'passed',
+      outputs: servedOutputs(run.plan.outputs?.[run.order[index] ?? ''] ?? []),
+    });
     if (done && block) {
-      if (index < block.at) return { status: 'passed' };
+      if (index < block.at) return passed();
       if (index === block.at)
-        return { status: 'blocked', reason: block.reason };
-      return { status: 'pending' };
+        return { status: 'blocked', reason: block.reason, outputs: [] };
+      return { status: 'pending', outputs: [] };
     }
-    if (done) return { status: 'passed' };
+    if (done) return passed();
     const elapsed = Math.max(0, this.clock.now() - run.startedAt);
     // A run that never ends stays in its first stage.
     const current = run.plan.neverEnds ? 0 : Math.floor(elapsed / this.stageMs);
-    if (index < current) return { status: 'passed' };
-    return { status: index === current ? 'running' : 'pending' };
+    if (index < current) return passed();
+    return { status: index === current ? 'running' : 'pending', outputs: [] };
   }
 
   // A run ends when its last timed stage ends: the blocked one, or the last.
@@ -223,6 +280,7 @@ export class RunSimulator {
   }
 
   private finishTime(run: StartedRun): number {
+    if (run.endsAt !== undefined) return run.endsAt;
     const timed = (run.plan.block?.at ?? run.order.length - 1) + 1;
     return run.startedAt + timed * this.stageMs;
   }

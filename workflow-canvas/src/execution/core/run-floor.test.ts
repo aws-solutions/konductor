@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { FILE_NOT_OF_RUN, runFileNote, shownStage } from './run-floor';
+import {
+  FILE_CHANGED_SINCE_RUN,
+  FILE_NOT_OF_RUN,
+  runFileNote,
+  shownStage,
+} from './run-floor';
 import {
   applyRunEvents,
   startFollowing,
@@ -62,6 +67,16 @@ describe('runFileNote', () => {
 
   it('says nothing before there is a run to draw', () => {
     expect(runFileNote(undefined, false)).toBeUndefined();
+    expect(runFileNote(undefined, true, true)).toBeUndefined();
+  });
+
+  it('says the saved file is not the one the run used when the server says so', () => {
+    expect(runFileNote(run, true, true)).toBe(FILE_CHANGED_SINCE_RUN);
+    expect(runFileNote(run, true, false)).toBeUndefined();
+  });
+
+  it('keeps the note of the saved file whatever changed says', () => {
+    expect(runFileNote(run, false, true)).toContain(FILE_NOT_OF_RUN);
   });
 
   it('says the file is the one saved now, and names the stages it lost', () => {

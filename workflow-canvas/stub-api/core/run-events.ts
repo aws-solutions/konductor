@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { RunEvent, StageReason, StageStateEvent } from './model.ts';
+import { servedOutputs } from './served-outputs.ts';
 import { formatTimestamp } from './timestamp.ts';
 
 /** What the script of a run needs to know about it. */
@@ -10,6 +11,10 @@ export interface ScriptedRun {
   stageMs: number;
   block?: { at: number; reason: StageReason };
   neverEnds?: boolean;
+  /** The paths each stage reports when it passes, by stage name. */
+  outputs?: Readonly<Record<string, readonly string[]>>;
+  /** When the run was ended early, as a stop does: the blocked stage and the end happen then. */
+  endsAt?: number;
 }
 
 /** An event of the script, with the time it happens at. */
@@ -28,7 +33,7 @@ type Draft = { time: number } & (
   | {
       type: 'stage_state';
       stage: string;
-      state: Pick<StageStateEvent, 'status' | 'reason'>;
+      state: Pick<StageStateEvent, 'status' | 'reason' | 'outputs'>;
     }
   | { type: 'console'; stage: string; n: number; text: string }
   | { type: 'run_finished'; halted: boolean }
@@ -47,7 +52,7 @@ export function scriptOf(run: ScriptedRun): TimedEvent[] {
 }
 
 function draftsOf(run: ScriptedRun): Draft[] {
-  const { order, stageMs, block, neverEnds, startedAt } = run;
+  const { order, stageMs, block, neverEnds, startedAt, endsAt } = run;
   const timed = neverEnds ? 1 : (block?.at ?? order.length - 1) + 1;
   const drafts: Draft[] = [];
   for (let index = 0; index < timed; index++) {
@@ -61,6 +66,7 @@ function draftsOf(run: ScriptedRun): Draft[] {
     });
     CONSOLE_LINES.forEach((line, i) => {
       const time = begin + Math.floor(((i + 1) * stageMs) / 3);
+      if (endsAt !== undefined && time > endsAt) return;
       drafts.push({
         time,
         type: 'console',
@@ -71,17 +77,20 @@ function draftsOf(run: ScriptedRun): Draft[] {
     });
     if (neverEnds) return drafts;
     drafts.push({
-      time: begin + stageMs,
+      time: endsAt ?? begin + stageMs,
       type: 'stage_state',
       stage,
       state:
         block?.at === index
           ? { status: 'blocked', reason: block.reason }
-          : { status: 'passed' },
+          : {
+              status: 'passed',
+              outputs: servedOutputs(run.outputs?.[stage] ?? []),
+            },
     });
   }
   drafts.push({
-    time: startedAt + timed * stageMs,
+    time: endsAt ?? startedAt + timed * stageMs,
     type: 'run_finished',
     halted: block !== undefined,
   });

@@ -91,3 +91,19 @@
   margin: 0;
   color: var(--wf-runs-text-muted);
 }
+
+/*
+ * A goal can be 2048 characters, so it takes a line of its own under the row
+ * and shows two lines at most. The whole goal stays in the text for a screen
+ * reader.
+ */
+.wf-runs-goal {
+  display: -webkit-box;
+  flex: 1 1 100%;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

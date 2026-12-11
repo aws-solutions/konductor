@@ -7,6 +7,7 @@ import type {
   WorkflowView,
 } from '../api/types';
 import type { EditPort } from '../designer/core';
+import type { CheckAnswer } from '../designer-view/yaml-draft';
 import type { RunSource } from '../run-view/run-source';
 import type { LoadResult } from '../workflow/load-workflow';
 
@@ -99,6 +100,25 @@ export function savedSourceOf(
       stages: stages.map((name) => stageViewOf(name, 'k-developer')),
     },
     text,
+  };
+}
+
+/**
+ * The answer of `POST /api/validate` for a text whose view is `view`, or for
+ * a text with an error when it is `null`.
+ */
+export function checkAnswerOf(view: WorkflowView | null): CheckAnswer {
+  return {
+    errors: view === null ? 1 : 0,
+    warnings: 0,
+    infos: 0,
+    view: view && {
+      ...view,
+      format: 'konductor/1',
+      version: '0.1.0',
+      stages: view.stages.map((stage) => ({ ...stage })),
+    },
+    diagnostics: [],
   };
 }
 

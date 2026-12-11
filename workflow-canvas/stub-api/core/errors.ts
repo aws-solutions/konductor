@@ -14,6 +14,7 @@ export const ERROR_CODES = [
   'method_not_allowed',
   'conflict',
   'already_running',
+  'not_running',
   'harness_unavailable',
   'trust_required',
   'too_large',
@@ -21,6 +22,7 @@ export const ERROR_CODES = [
   'bad_params',
   'not_available',
   'no_project',
+  'workflow_not_kept',
   'io_error',
 ] as const;
 

@@ -217,7 +217,8 @@ impl Run {
             value => Some(u8::try_from(value.as_u64()?).ok()?),
         };
         let stage_map = root.get("stages")?;
-        let reported = root.get("reported_outputs")?;
+        // A document from before the paths were kept has no such key, and its stages reported none.
+        let reported = root.get("reported_outputs");
         let mut stages = Vec::new();
         for name in root.get("order")?.as_array()? {
             let name = name.as_str()?;
@@ -231,7 +232,7 @@ impl Run {
                 }
                 _ => return None,
             };
-            let reported_outputs = match reported.get(name) {
+            let reported_outputs = match reported.and_then(|reported| reported.get(name)) {
                 None => Vec::new(),
                 Some(paths) => paths
                     .as_array()?

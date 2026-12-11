@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+import { STUB_LAUNCH_CODE } from '../../playwright.shared';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
-import { expect, test } from '../support/fixtures';
+import { expect, openWith, openWithout, test } from '../support/fixtures';
 import {
   answerRunWith,
   consoleLine,
+  olderRunRow,
   passed,
   runPassed,
   runRow,
   running,
   type RunEventBody,
 } from '../support/run-routes';
+import { SAMPLE_TEXT } from '../support/stub-workflow';
 import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
+import type { Page } from '@playwright/test';
 
 const RUN_ID = '20261024-0412-a7b3c';
 
@@ -27,8 +31,11 @@ const openRun = (canvas: WorkflowCanvasPage, runId: string) =>
   canvas.page.getByRole('button', { name: `Open run ${runId}` });
 
 // Runs a run, so the stub lists it, then opens the Runs place.
-async function ranThenRuns(canvas: WorkflowCanvasPage): Promise<void> {
-  await answerRunWith(canvas.page, WHOLE_RUN, [runRow('passed')]);
+async function ranThenRuns(
+  canvas: WorkflowCanvasPage,
+  row: ReturnType<typeof olderRunRow> = runRow('passed'),
+): Promise<void> {
+  await answerRunWith(canvas.page, WHOLE_RUN, [row]);
   await canvas.selectTab('Run');
   await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
@@ -44,7 +51,7 @@ test('opens Runs from the top bar as its own place', async ({ canvas }) => {
   await expect(canvas.page.getByRole('tab', { name: 'Design' })).toHaveCount(0);
 });
 
-test('lists a past run with its state, id and start time', async ({
+test('lists a past run with its state, id, start time, length, harness and goal', async ({
   canvas,
 }) => {
   await ranThenRuns(canvas);
@@ -53,9 +60,42 @@ test('lists a past run with its state, id and start time', async ({
   await expect(row).toContainText('Passed');
   await expect(row).toContainText(RUN_ID);
   await expect(row).toContainText('2026-10-24 04:12:05 UTC');
+  await expect(row.getByTestId('runs-row-duration')).toHaveText('Took 0:44');
+  await expect(row.getByTestId('runs-row-harness')).toHaveText('kiro-cli');
+  await expect(row.getByTestId('runs-row-goal')).toContainText(
+    'Add a greeting to the README',
+  );
+  await expect(canvas.page.getByTestId('runs-duration-note')).toHaveCount(0);
+});
+
+test('says to open a run for its length when the server lists no end', async ({
+  canvas,
+}) => {
+  await ranThenRuns(canvas, olderRunRow('passed'));
+
+  const row = canvas.page.getByTestId('runs-row').first();
+  await expect(row).toContainText('Passed');
+  await expect(row).not.toContainText('Running for');
+  await expect(row.getByTestId('runs-row-duration')).toHaveCount(0);
+  await expect(row.getByTestId('runs-row-harness')).toHaveCount(0);
   await expect(canvas.page.getByTestId('runs-duration-note')).toContainText(
     'Open a run to see how long it took.',
   );
+});
+
+test('gives a running row no figure that would go stale', async ({
+  canvas,
+}) => {
+  await canvas.page.route('**/api/runs', (route) =>
+    route.fulfill({ json: { runs: [runRow('running')] } }),
+  );
+  await canvas.open(STUB_LAUNCH_CODE);
+  await canvas.selectTab('Runs');
+
+  const row = canvas.page.getByTestId('runs-row').first();
+  await expect(row).toContainText('Running');
+  await expect(row).not.toContainText('Running for');
+  await expect(row.getByTestId('runs-row-duration')).toHaveCount(0);
 });
 
 test('opens a past run on its floor, with how long it took', async ({
@@ -177,8 +217,13 @@ test('reads the list of runs again whenever the place is opened', async ({
 // page never started it, so it has no file of that run to draw.
 const OTHER_RUN = '20261024-0400-b9c1d';
 
-async function listOnlyOtherRun(canvas: WorkflowCanvasPage): Promise<void> {
-  await canvas.page.route('**/api/runs', (route) =>
+// Lists only a run the page did not start, which ran draft and plan. With no
+// `more`, the row is an older server's, with no end and no harness.
+async function routeOnlyOtherRun(
+  page: Page,
+  more: { finished_at?: string; harness?: string } = {},
+): Promise<void> {
+  await page.route('**/api/runs', (route) =>
     route.fulfill({
       json: {
         runs: [
@@ -188,13 +233,14 @@ async function listOnlyOtherRun(canvas: WorkflowCanvasPage): Promise<void> {
             status: 'passed',
             goal: 'Add a greeting to the README',
             goal_truncated: false,
+            ...more,
           },
         ],
       },
     }),
   );
   // The run ran a stage the saved file no longer has, and never named review.
-  await canvas.page.route('**/api/runs/*/events*', (route) =>
+  await page.route('**/api/runs/*/events*', (route) =>
     route.fulfill({
       json: {
         events: [passed(1, 'draft'), passed(2, 'plan'), runPassed(3)],
@@ -203,6 +249,13 @@ async function listOnlyOtherRun(canvas: WorkflowCanvasPage): Promise<void> {
       },
     }),
   );
+}
+
+async function listOnlyOtherRun(
+  canvas: WorkflowCanvasPage,
+  more: { finished_at?: string; harness?: string } = {},
+): Promise<void> {
+  await routeOnlyOtherRun(canvas.page, more);
   await canvas.page.reload();
   await canvas.title.waitFor();
   await canvas.selectTab('Runs');
@@ -251,6 +304,30 @@ test('shows the harness a past run used, not the one of this session', async ({
   const agent = canvas.page.getByRole('tabpanel', { name: 'Agent' });
   await expect(agent).toContainText('claude-code');
   await expect(agent).not.toContainText('kiro-cli');
+});
+
+test('takes the harness of a past run from its row, and reads no run for it', async ({
+  canvas,
+}) => {
+  const reads: string[] = [];
+  await canvas.page.route(`**/api/runs/${OTHER_RUN}`, (route) => {
+    reads.push(route.request().url());
+    return route.fulfill({ status: 404, json: { error: 'No such run.' } });
+  });
+  await listOnlyOtherRun(canvas, {
+    finished_at: '2026-10-24T04:00:44Z',
+    harness: 'claude',
+  });
+  await openRun(canvas, OTHER_RUN).click();
+
+  await canvas.stageCard('draft').click();
+
+  const agent = canvas.page.getByRole('tabpanel', { name: 'Agent' });
+  await expect(agent).toContainText('claude');
+  await expect(agent).not.toContainText(
+    'The harness this run used could not be read',
+  );
+  expect(reads).toEqual([]);
 });
 
 test('says the harness is the current setting when the run cannot be read', async ({
@@ -317,4 +394,89 @@ test('says an opened live run is no longer followed, and follows it again', asyn
 
   await expect(alert).toHaveCount(0);
   await expect(canvas.stageCard('review')).toContainText('Passed');
+});
+
+// The file that run used: the sample with review renamed plan, as it was
+// before a later save renamed it back.
+const RUN_FILE = SAMPLE_TEXT.replace('- name: review', '- name: plan');
+
+// Opens the Runs place on a server that serves the file a run used.
+async function runsServingTheRunFile(
+  page: Page,
+  answer: { status?: number; json: unknown },
+): Promise<WorkflowCanvasPage> {
+  await routeOnlyOtherRun(page);
+  await page.route(`**/api/runs/${OTHER_RUN}/workflow`, (route) =>
+    route.fulfill(answer),
+  );
+  const canvas = await openWith(page, ['getRunWorkflow']);
+  await canvas.selectTab('Runs');
+  return canvas;
+}
+
+test('draws a past run from the file it used, and says the saved one differs', async ({
+  page,
+}) => {
+  const canvas = await runsServingTheRunFile(page, {
+    json: { text: RUN_FILE, changed: true },
+  });
+
+  await openRun(canvas, OTHER_RUN).click();
+
+  await expect(canvas.page.getByTestId('run-file-note')).toHaveText(
+    'This is the recipe this run used. The one saved now is different, or could not be compared with it.',
+  );
+  await expect(canvas.stageCard('plan')).toContainText('Passed');
+  await expect(canvas.stageCard('review')).toHaveCount(0);
+});
+
+test('says nothing of the file when the server says it is unchanged', async ({
+  page,
+}) => {
+  const canvas = await runsServingTheRunFile(page, {
+    json: { text: RUN_FILE, changed: false },
+  });
+
+  await openRun(canvas, OTHER_RUN).click();
+
+  await expect(canvas.stageCard('plan')).toContainText('Passed');
+  await expect(canvas.page.getByTestId('run-file-note')).toHaveCount(0);
+});
+
+test('keeps the file saved now and its note for a run that kept no copy', async ({
+  page,
+}) => {
+  const canvas = await runsServingTheRunFile(page, {
+    status: 404,
+    json: {
+      error: 'This run did not keep a copy of its workflow.',
+      code: 'workflow_not_kept',
+    },
+  });
+
+  await openRun(canvas, OTHER_RUN).click();
+
+  const note = canvas.page.getByTestId('run-file-note');
+  await expect(note).toContainText('the recipe as it is saved now');
+  await expect(note).toContainText('stages the file no longer has: plan');
+});
+
+test('asks for no copy on a server that does not list the call', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/workflow') && request.url().includes('/runs/'))
+      asked.push(request.url());
+  });
+  await routeOnlyOtherRun(page);
+  const canvas = await openWithout(page, ['getRunWorkflow']);
+  await canvas.selectTab('Runs');
+
+  await openRun(canvas, OTHER_RUN).click();
+
+  await expect(canvas.page.getByTestId('run-file-note')).toContainText(
+    'the recipe as it is saved now',
+  );
+  expect(asked).toEqual([]);
 });

@@ -159,8 +159,11 @@ function failedReply(status: number, body: unknown): Read {
     : { kind: 'refused', message };
 }
 
+// What one read of the events needs: the ports, the run and the signal.
+type EventsRead = Pick<FollowEventsRequest, 'ports' | 'runId' | 'signal'>;
+
 async function readOnce(
-  { ports, runId, signal }: FollowEventsRequest,
+  { ports, runId, signal }: EventsRead,
   after: number,
   wait: number,
 ): Promise<Read> {
@@ -183,6 +186,25 @@ async function readOnce(
   } catch {
     return { kind: 'retry', message: UNREACHABLE };
   }
+}
+
+/**
+ * Folds the ended state of a run into `run`, after one more read of the
+ * events after `after`, at once. The state is written before the last
+ * events, so a run that has just ended may still have some, and none is
+ * folded in once the state has set the end. A failed read keeps the events
+ * read so far; an aborted one folds nothing more.
+ */
+export async function foldEnd(
+  request: EventsRead,
+  run: FollowedRun,
+  after: number,
+  ended: RunState,
+): Promise<FollowedRun> {
+  const last = await readOnce(request, after, 0);
+  const events =
+    !request.signal.aborted && last.kind === 'answer' ? last.answer.events : [];
+  return applyRunState(applyRunEvents(run, events), ended);
 }
 
 // The state `GET /api/runs/{id}` gives, when it says the run has ended. Any
@@ -285,14 +307,8 @@ export async function followRunEvents(
         const ended = await endedState(request);
         if (signal.aborted) return { kind: 'aborted', run };
         if (ended) {
-          // The state is written before the last events, so a run that just
-          // ended may still have some to read.
-          const last = await readOnce(request, after, 0);
+          run = await foldEnd(request, run, after, ended);
           if (signal.aborted) return { kind: 'aborted', run };
-          if (last.kind === 'answer' && last.answer.events.length > 0) {
-            run = applyRunEvents(run, last.answer.events);
-          }
-          run = applyRunState(run, ended);
           onRun(run);
           return { kind: 'finished', run };
         }

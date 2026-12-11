@@ -17,6 +17,21 @@ export interface StageStateEvent {
   readonly reason?: string;
   /** When the stage moved, as `2026-10-24T04:12:05Z`. */
   readonly at?: string;
+  /**
+   * The paths the stage's result reported, set only when `status` is
+   * `passed`. An older server sends none.
+   */
+  readonly outputs?: readonly string[];
+}
+
+/**
+ * Whether `value` is a `StageOutputs` of the contract: a list of paths,
+ * relative to the project.
+ */
+export function isStageOutputs(value: unknown): value is readonly string[] {
+  return (
+    Array.isArray(value) && value.every((path) => typeof path === 'string')
+  );
 }
 
 /** One line of the standard output of a stage, live only. */
@@ -80,6 +95,11 @@ export interface FollowedStage {
   readonly startedAt?: number;
   /** When the stage passed or stopped the run: the `at` of that event. */
   readonly endedAt?: number;
+  /**
+   * The paths the stage reported when it passed. Absent for a stage that has
+   * not passed, and for a run whose server does not report them.
+   */
+  readonly outputs?: readonly string[];
 }
 
 /** The times the events gave a stage, to carry over when it changes. */
@@ -229,6 +249,7 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
       ...stageTimes(stage),
       ...time,
       ...(event.reason === undefined ? {} : { reason: event.reason }),
+      ...(event.outputs === undefined ? {} : { outputs: event.outputs }),
     }));
   }
   if (isConsole(event)) return addLine(withReported(run, event.stage), event);
