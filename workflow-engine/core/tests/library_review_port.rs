@@ -539,20 +539,30 @@ fn ingest_needs_diff_input_or_pr_url_and_fetches_with_read_only_gh() {
         "diff_input wins when both are given",
     );
 
-    // The fetch checks the URL first and uses only read-only commands, and a failed fetch writes nothing so the run
-    // halts.
+    // Any given pr_url is checked first and only a checked URL reaches gh, quoted. The fetch uses only read-only
+    // commands, and a failed fetch writes nothing so the run halts.
     for command in [
-        "with nothing before or after it, where <host>, <owner> and <repo> hold only letters, digits, dots, hyphens and \
+        "When pr_url is given, first check that it is exactly `https://github.com/<owner>/<repo>/pull/<number>`,",
+        "with nothing before or after it, where <owner> and <repo> hold only letters, digits, dots, hyphens and \
          underscores, and <number> only digits.",
-        "If it is not, run no command, write no file, and end with",
-        "`gh auth status --hostname <host>`",
-        "`gh pr view '<pr_url>' --json url,headRefOid,baseRefName,headRepository`",
+        "Use only a URL that passed this check in a `gh` command, always in single quotes",
+        "If pr_url is also given and fails the check, do not stop: run no `gh` command",
+        "When only pr_url is given and it fails the check, run no command, write no file, and end with",
+        "`gh auth status --hostname github.com`",
+        "`gh pr view '<pr_url>' --json url,headRefOid,baseRefName`",
         "`gh pr diff '<pr_url>' > {ingest.diff}`",
         "Run no other `gh` command: no review, comment, checkout or merge.",
         "write no file, and end with the line for the case",
+        "with `gh pr view '<pr_url>'` for what it links",
+        "When <owner>/<repo> from the checked URL is not the repository `git remote get-url origin` names",
     ] {
         assert!(ingest.contains(command), "ingest must say: {command}");
     }
+    // The head repository is the fork for a fork's pull request, and null once the fork is deleted.
+    assert!(
+        !ingest.contains("headRepository"),
+        "the same-repo test reads the base repository from the checked URL",
+    );
 }
 
 #[test]
@@ -564,9 +574,9 @@ fn a_failed_fetch_ends_with_the_line_that_says_why() {
         .expect("the port has an ingest prompt");
     for line in [
         "`gh is not installed, so the pull request cannot be fetched. Install gh, or give diff_input.`",
-        "`gh is not signed in for <host>. Run gh auth login, or give diff_input.`",
+        "`gh is not signed in for github.com. Run gh auth login, or give diff_input.`",
         "`gh could not read <url>: it does not exist, or this account cannot see it. Give diff_input, or sign in with an account that can.`",
-        "`Only GitHub pull request URLs can be fetched. Give diff_input for <url>.`",
+        "`Only github.com pull request URLs can be fetched. Give diff_input for <url>.`",
         "`The pull request diff is too large for GitHub to send. Give diff_input as a revision range instead.`",
     ] {
         assert!(ingest.contains(line), "ingest must end a failed fetch with: {line}");

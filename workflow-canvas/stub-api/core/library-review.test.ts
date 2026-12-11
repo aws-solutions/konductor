@@ -118,9 +118,13 @@ describe('the shipped review workflow', () => {
       (stage) => stage.name === 'ingest',
     )?.prompt;
     expect(ingest).toContain(
-      'If it is not, run no command, write no file, and end with',
+      'When only pr_url is given and it fails the check, run no command, write no file, and end with',
     );
-    expect(ingest).toContain('`gh auth status --hostname <host>`');
+    expect(ingest).toContain(
+      'If pr_url is also given and fails the check, do not stop',
+    );
+    expect(ingest).toContain('`gh auth status --hostname github.com`');
+    expect(ingest).not.toContain('headRepository');
   });
 
   it('passes the findings between stages through declared outputs', () => {

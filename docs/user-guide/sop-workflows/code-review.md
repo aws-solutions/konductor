@@ -57,11 +57,7 @@ orchestrators route it there.
 ```mermaid
 %%{init:{'theme':'base','themeVariables':{'fontSize':'14px','primaryColor':'#eef2f7','primaryTextColor':'#0f172a','primaryBorderColor':'#40556e','lineColor':'#7a8899','textColor':'#0f172a','edgeLabelBackground':'#ffffff','clusterBkg':'#fafbfc','clusterBorder':'#c9d2dc'}}}%%
 flowchart TD
-    P{"source_dir<br/>provided?"} -->|No| Ask["Ask for it, wait"]
-    Ask --> P
-    P -->|Yes| S1
-
-    S1["1. Discover changed files"]
+    S1["1. Discover changed files<br/>(source_dir defaults to the current directory)"]
     S1 --> Git{"In a git repo?"}
     Git -->|Yes| GD["git diff main...HEAD<br/>(or mainline)<br/>capture full hunks"]
     Git -->|No| Scan["Recursively scan source_dir"]
@@ -315,12 +311,13 @@ that fails or refuses is spawned once more; if it fails again it is recorded as
 | Parameter | Required | Default |
 | --- | --- | --- |
 | `diff_input` | **One of `diff_input` or `pr_url`** | git diff output, file paths, a revision range, or raw PR diff content |
-| `pr_url` | **One of `diff_input` or `pr_url`** | a GitHub pull request URL. Step 0 reads its linked issues and design docs, and fetches its diff when `diff_input` is not given |
+| `pr_url` | **One of `diff_input` or `pr_url`** | a github.com pull request URL. Step 0 reads its linked issues and design docs, and fetches its diff when `diff_input` is not given |
 | `output_file` | No | `adversarial-review-report.md` |
 
-Give `diff_input` or `pr_url`. With only `pr_url`, Step 0 checks that it is a pull request URL,
-then fetches the diff with read-only `gh` commands (`gh auth status --hostname <host>`,
-`gh pr view`, `gh pr diff`), so `gh` must be signed in. With both,
+Give `diff_input` or `pr_url`. Step 0 checks that `pr_url` is a
+`https://github.com/<owner>/<repo>/pull/<number>` URL; for GitHub Enterprise, give `diff_input`.
+With only `pr_url`, Step 0 then fetches the diff with read-only `gh` commands
+(`gh auth status --hostname github.com`, `gh pr view`, `gh pr diff`), so `gh` must be signed in. With both,
 `diff_input` is the change and `pr_url` is context only. The SOP will not ask for `output_file`.
 
 ### Flow
