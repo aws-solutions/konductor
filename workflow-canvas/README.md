@@ -354,7 +354,8 @@ by `stub-api/core/library-coverage-port.test.ts`. Its required `e2e_planning`
 param takes the SOP's two scope flags as one answer. It plans end-to-end and
 security tests only on `plan`. `skip` takes the SOP's declined path: no tests
 are planned, the security findings read NOT EVALUATED, and the report still
-runs. Any other value stops the run at the confirm stage. The run cannot tell
+runs. The answer is read trimmed and in any case, and any other word stops the
+run at its first stage, before the analysis. The run cannot tell
 who gave the answer, so it is the caller's claim about the user's answer.
 `dry_run` set to `true` also stops the run at the confirm stage.
 

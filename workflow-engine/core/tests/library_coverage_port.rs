@@ -52,14 +52,15 @@ const SKILL_OF_STAGE: &[(&str, &str)] = &[
     ("security-tests", "security-test-generation"),
 ];
 
-/// The two halts of the port, Step 1's missing directory and Step 3's stop on a dry run, a conflict or a scope nobody
-/// answered: the stage, its check, and the status file the check reads.
+/// The three halts of the port, Step 1's missing directory, an `e2e_planning` answer that is neither `plan` nor `skip`,
+/// and Step 3's stop on a dry run or an invalid answer: the stage, its check, and the status file the check reads.
 const GATES: &[(&str, &str, &str)] = &[
     (
         "discover",
         "directories-found",
         "coverage/discover-status.txt",
     ),
+    ("discover", "answer-given", "coverage/discover-status.txt"),
     ("confirm", "scope-decided", "coverage/scope-status.txt"),
 ];
 
@@ -504,9 +505,14 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
     let checks = accept_of(&text);
 
     for (stage, id, status) in GATES {
+        let ids: Vec<String> = GATES
+            .iter()
+            .filter(|(gated, _, _)| gated == stage)
+            .map(|(_, id, _)| id.to_string())
+            .collect();
         assert_eq!(
             done_when_of(&text, stage),
-            vec![id.to_string()],
+            ids,
             "the stage {stage} is judged by {id}",
         );
         let check = checks
@@ -535,8 +541,8 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
         "the confirm stage reads the scope off the run",
     );
     for line in [
-        "`scope: confirmed` where {run.e2e_planning} is the literal `plan`",
-        "`scope: declined` where it is the literal `skip`",
+        "`scope: confirmed` where {run.e2e_planning} is `plan`",
+        "`scope: declined` where it is `skip`",
         "`scope: invalid` for any other value",
         "`scope: dry run`",
     ] {
@@ -548,6 +554,45 @@ fn every_gate_the_sop_forbids_proceeding_past_is_a_check() {
     assert!(
         confirm.contains("do not choose one yourself"),
         "the confirm stage must refuse to authorise the run on its own, as the SOP requires",
+    );
+}
+
+#[test]
+fn an_answer_that_is_neither_plan_nor_skip_stops_the_run_before_the_analysis() {
+    let text = port_text();
+    let discover = prompt_of(&text, "discover");
+    for line in [
+        "First read {run.e2e_planning} with the spaces around it removed and in any case",
+        "Where it is neither `plan` nor `skip`, scan nothing",
+        "`answer: invalid (<the value>)`",
+        "`e2e_planning must be plan or skip. Start the run again with one of them.`",
+        "`answer: plan` or `answer: skip`",
+    ] {
+        assert!(
+            discover.contains(line),
+            "the discover stage must pin: {line}"
+        );
+    }
+    let check = accept_of(&text)
+        .into_iter()
+        .find(|check| check.id == "answer-given")
+        .expect("the port declares the check answer-given");
+    assert!(
+        check.run.iter().any(|arg| arg == "^answer: (plan|skip)$"),
+        "answer-given passes on plan and skip only",
+    );
+
+    // The analysis is the next stage, so a typo halts before it runs; confirm reads the answer by the same rule.
+    let order: Vec<String> = stages_of(&text)
+        .into_iter()
+        .map(|stage| stage.name)
+        .collect();
+    assert_eq!(order.first().map(String::as_str), Some("discover"));
+    assert!(
+        prompt_of(&text, "confirm").contains(
+            "Read {run.e2e_planning} as the discover stage did, with the spaces around it removed and in any case."
+        ),
+        "the confirm stage reads the answer the way discover does",
     );
 }
 

@@ -123,7 +123,7 @@ describe('the shipped test coverage review workflow', () => {
     }
   });
 
-  it('reads each of the two gates from a status file with grep', () => {
+  it('reads each of the three gates from a status file with grep', () => {
     expect(checked.view?.intent.accept).toEqual([
       {
         id: 'directories-found',
@@ -132,6 +132,16 @@ describe('the shipped test coverage review workflow', () => {
           '-q',
           '-E',
           '^directories: found$',
+          'coverage/discover-status.txt',
+        ],
+      },
+      {
+        id: 'answer-given',
+        run: [
+          'grep',
+          '-q',
+          '-E',
+          '^answer: (plan|skip)$',
           'coverage/discover-status.txt',
         ],
       },
@@ -147,7 +157,10 @@ describe('the shipped test coverage review workflow', () => {
       },
       { id: 'report-written', file: 'test-coverage-review-report.md' },
     ]);
-    expect(byName.get('discover')?.done_when).toEqual(['directories-found']);
+    expect(byName.get('discover')?.done_when).toEqual([
+      'directories-found',
+      'answer-given',
+    ]);
     expect(byName.get('confirm')?.done_when).toEqual(['scope-decided']);
     expect(byName.get('report')?.done_when).toEqual(['report-written']);
   });
@@ -167,6 +180,20 @@ describe('the shipped test coverage review workflow', () => {
     expect(confirm).toContain('`scope: declined`');
     expect(confirm).toContain('`scope: invalid` for any other value');
     expect(confirm).not.toContain('scope_confirmed');
+  });
+
+  it('stops at discover on an answer that is neither plan nor skip', () => {
+    const discover = byName.get('discover')?.prompt ?? '';
+    expect(discover).toContain(
+      'First read {run.e2e_planning} with the spaces around it removed and in any case',
+    );
+    expect(discover).toContain('`answer: invalid (<the value>)`');
+    expect(discover).toContain(
+      '`e2e_planning must be plan or skip. Start the run again with one of them.`',
+    );
+    expect(byName.get('confirm')?.prompt).toContain(
+      'Read {run.e2e_planning} as the discover stage did, with the spaces around it removed and in any case.',
+    );
   });
 
   it('tells an unevaluated security pass apart from a clean one', () => {
