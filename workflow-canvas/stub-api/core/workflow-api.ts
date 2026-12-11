@@ -275,6 +275,15 @@ export class WorkflowApi {
    * run asks for the trust command.
    */
   private adopt(name: string, text: string): WorkflowDocument {
+    if (this.projectRoot === undefined) {
+      throw new ApiError(
+        'no_project',
+        'This session has no project folder to write in.',
+        {
+          fix: 'Start `flow view` in a project, a folder that has a .konductor folder.',
+        },
+      );
+    }
     if (this.store.read(name)) {
       throw new ApiError(
         'conflict',

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The workflows of the project and user folders: `listWorkflows` lists them, and `openWorkflow` moves the session root
 //! to one. Both find a name with the lookup that `flow view` opens it with, so the page offers and opens the same file.
-//! Neither writes a file.
+//! With no project they leave out the working folder, which `flow view` still looks in. Neither writes a file.
 
 use std::fs;
 use std::path::Path;

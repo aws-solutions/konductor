@@ -189,3 +189,22 @@ describe('your workflows with no project folder', () => {
     ).toMatchObject({ name: 'both', text: oneStage('both', 'From home') });
   });
 });
+
+describe('a create with no project folder', () => {
+  const stub = useStub({ ...FOLDERS, projectRoot: null });
+
+  it('answers 409 no_project and writes nothing, as a list and an open see', async () => {
+    const reply = await stub().client.post('/api/workflows', {
+      name: 'fresh',
+      text: oneStage('fresh'),
+    });
+    expectContract(reply, 'POST', '/api/workflows');
+    expectError(reply, 409, 'no_project');
+    expect(reply.body).toHaveProperty('fix');
+    expectError(
+      await stub().client.post(OPEN, { name: 'fresh' }),
+      404,
+      'not_found',
+    );
+  });
+});
