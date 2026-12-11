@@ -108,7 +108,7 @@ function checkedKiroBin() {
  * @param {string} o.prompt the judge prompt; @param {string} o.label the ledger label
  * @param {number} [o.timeoutMs] the call timeout
  * @param {Function} o.caller async ({model, prompt}) => {text, credits, error?, latencyMs}: the pinned kiro-cli
- *   (judge-job.js pinnedKiroCaller), or a stub in tests
+ *   (kiro-judge-call.js pinnedKiroCaller), or a stub in tests
  * @throws {KiroJudgeStop} when the cap or the pin refuses the call (nothing was called)
  */
 async function judgeCall({ ledgerFile, capCredits, modelId, prompt, label, timeoutMs = DEFAULT_TIMEOUT_MS, caller }) {
