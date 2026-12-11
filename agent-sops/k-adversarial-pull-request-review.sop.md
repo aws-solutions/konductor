@@ -43,13 +43,13 @@ Before reviewing the diff, autonomously gather the context needed to produce cod
 
 **Constraints:**
 
-- If `pr_url` is provided without `diff_input`, the context spawn MUST fetch the diff from it as the Parameters section says, and MUST report a failed fetch with its reason instead of guessing the change
+- If `pr_url` is provided without `diff_input`, the context spawn MUST fetch the diff from it as the Parameters section says, write it to `adversarial-review/pr.diff`, and return that path with the head commit. It MUST report a failed fetch with its reason instead of guessing the change
 - You MUST search for linked issues, design docs, or referenced documentation in the diff or commit message and read them
 - You MUST search the codebase for existing patterns related to the changed files: error-mapping layers, transaction helpers, validation middleware, pagination utilities
 - You MUST limit ramp-up to: the pull request description and linked issues (max 3), directly referenced design docs (max 3), and a targeted codebase search for patterns in the changed files only
 - You MUST spend no more than one context-gathering pass per source — do not recursively follow links
 - You MUST NOT block on missing context — if a linked doc is unavailable, note it and proceed
-- When `pr_url` is given, or the sources above would take you past the Direct Work read budget, You MUST spawn one read-only `k-developer` session with the linked sources and the changed files' paths (or the revision range) to produce the context summary, and relay it unchanged; the brief MUST forbid edits, builds and tests (see the Execution context note)
+- When `pr_url` is given, or the sources above would take you past the Direct Work read budget, You MUST spawn one read-only `k-developer` session with the linked sources and the changed files' paths (or the revision range) to produce the context summary, and relay it unchanged; the brief MUST forbid edits, builds and tests, apart from writing the fetched diff to `adversarial-review/pr.diff` (see the Execution context note)
 - You MUST NOT modify any files or run builds/tests
 
 **Expected Output:** Context summary — linked docs read, related patterns found
@@ -76,7 +76,7 @@ Resolve `diff_input` to reviewable content.
 - For file paths or a revision range within the Direct Work read budget: You MUST read each file directly, or print the range's diff; each file in it counts toward the budget
 - For file paths or a revision range beyond that budget: You MUST verify they exist and count the files with read-only listings (`ls`, `git diff --stat`), then carry the paths or the revision range in every brief instead of their content; the generators and the checker read or diff them (see the Execution context note)
 - For git diff strings: You MUST parse them as-is without running any git commands
-- For a diff fetched from `pr_url`: You MUST parse it as-is, like a git diff string, and record the pull request's head commit with the file count
+- For a diff fetched from `pr_url`: You MUST treat `adversarial-review/pr.diff` as the diff, read it or carry its path under the same budget rule as file paths, and record the pull request's head commit with the file count
 - You MUST exclude binary files, lock files, build artifacts, and `.js.map` files
 - You MUST report the file count and approximate lines changed
 - If the resolved diff is empty, You MUST inform the user and stop
