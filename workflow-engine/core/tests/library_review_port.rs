@@ -554,6 +554,38 @@ fn ingest_needs_diff_input_or_pr_url_and_fetches_with_read_only_gh() {
 }
 
 #[test]
+fn a_failed_fetch_ends_with_the_line_that_says_why() {
+    let ingest = stages_of(&port_text())
+        .into_iter()
+        .find(|stage| stage.name == "ingest")
+        .and_then(|stage| stage.prompt)
+        .expect("the port has an ingest prompt");
+    for line in [
+        "`gh is not installed, so the pull request cannot be fetched. Install gh, or give diff_input.`",
+        "`gh is not signed in for <host>. Run gh auth login, or give diff_input.`",
+        "`gh could not read <url>: it does not exist, or this account cannot see it. Give diff_input, or sign in with an account that can.`",
+        "`Only GitHub pull request URLs can be fetched. Give diff_input for <url>.`",
+        "`The pull request diff is too large for GitHub to send. Give diff_input as a revision range instead.`",
+    ] {
+        assert!(ingest.contains(line), "ingest must end a failed fetch with: {line}");
+    }
+}
+
+#[test]
+fn the_sop_takes_diff_input_or_pr_url() {
+    let sop = sop_text();
+    for param in ["diff_input", "pr_url"] {
+        assert!(
+            sop.contains(&format!(
+                "- **{param}** (one of `diff_input` or `pr_url` is required)"
+            )),
+            "the SOP says {param} is one of the two to give",
+        );
+    }
+    assert!(sop.contains("You MUST have `diff_input` or `pr_url`. If neither is provided, ask for one before proceeding"));
+}
+
+#[test]
 fn the_three_lenses_read_no_other_passs_findings() {
     let text = port_text();
     let stages = stages_of(&text);
