@@ -42,6 +42,7 @@ export function RunFloor({
   harnessOfThisRun,
   text,
   workflowOfThisRun,
+  workflowChanged = false,
   run,
   runId,
   progress,
@@ -59,8 +60,8 @@ export function RunFloor({
 }: {
   /**
    * The workflow to draw this run against: the file kept for a run this page
-   * started, or the file as it is saved now, which `workflowOfThisRun` tells
-   * apart.
+   * started, the copy the server kept of a run's file, or the file as it is
+   * saved now, which `workflowOfThisRun` tells apart.
    */
   workflow: WorkflowView;
   /** The harness that runs the stages. */
@@ -76,12 +77,18 @@ export function RunFloor({
   text: string;
   /**
    * Whether `workflow` and `text` are the file this run was started from,
-   * which holds for a run this page started itself. With `false` the floor
-   * and the panel say the keys are the file as it is saved now, and the bar
-   * drops any count of that file's stages. Every caller says which it is,
-   * for the same reason as `harnessOfThisRun`.
+   * which holds for a run this page started itself and for one drawn from
+   * the server's copy. With `false` the floor and the panel say the keys are
+   * the file as it is saved now, and the bar drops any count of that file's
+   * stages. Every caller says which it is, for the same reason as
+   * `harnessOfThisRun`.
    */
   workflowOfThisRun: boolean;
+  /**
+   * Whether the server says the file saved now is not the run's own, which
+   * the floor then says above the drawing of that run's own file.
+   */
+  workflowChanged?: boolean;
   /** The run as `applyRunEvents` keeps it, or `undefined` before there is one. */
   run: FollowedRun | undefined;
   /**
@@ -193,7 +200,7 @@ export function RunFloor({
       attention,
     ],
   );
-  const fileNote = runFileNote(run, workflowOfThisRun);
+  const fileNote = runFileNote(run, workflowOfThisRun, workflowChanged);
   return (
     <div className="wf-floor">
       <div className="wf-floor-drawing">

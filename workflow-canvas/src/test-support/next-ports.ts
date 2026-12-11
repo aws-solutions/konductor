@@ -36,6 +36,9 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
     readChecks: vi.fn(() => Promise.resolve({})),
     readRunState: vi.fn(() => new Promise<never>(() => undefined)),
     readRunHarness: vi.fn(() => Promise.resolve('kiro-cli')),
+    readRunWorkflow: vi.fn(() =>
+      Promise.reject(new Error('This run did not keep a copy.')),
+    ),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),
     ) as unknown as NextPorts['readEvents'],

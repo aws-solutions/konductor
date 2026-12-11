@@ -69,6 +69,15 @@ export function createReasonOf(capabilities: Capabilities): string | undefined {
 }
 
 /**
+ * Whether the page may read the file a past run used. Unlike `serves`, a
+ * session that lists nothing does not count: such a server predates the
+ * call, and the page draws the saved file without asking.
+ */
+export function runWorkflowServed(capabilities: Capabilities): boolean {
+  return capabilities?.includes('getRunWorkflow') === true;
+}
+
+/**
  * Why the output of a stage cannot be shown, when it cannot. Without the
  * event stream the run is followed by reading the run itself, which reports
  * the state of every stage and no console line.

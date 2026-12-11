@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useRef } from 'react';
+import type { RunCopy } from './run-copy';
 import { runSourceOf, type RunSource, type RunSourceState } from './run-source';
 
 // The run a file was kept for. A run started elsewhere has no file kept for
@@ -22,13 +23,15 @@ interface Kept {
  * when the request goes out; a save that lands while the page waits for the
  * run id must not become that run's file.
  *
- * A run this page did not start has no such copy, and the state says the
- * file is the one saved now rather than the run's own.
+ * A run this page did not start has no such copy. It is drawn from `copy`,
+ * the file the server kept for it, once that has been read, and otherwise
+ * the state says the file is the one saved now rather than the run's own.
  */
 export function useRunSource({
   runId,
   startRequested,
   startedHere,
+  copy,
   saved,
 }: {
   /** The run being followed, or `undefined` when there is none. */
@@ -40,6 +43,8 @@ export function useRunSource({
   readonly startRequested: boolean;
   /** Whether this page started that run, from `runStartedHere`. */
   readonly startedHere: boolean;
+  /** The copy the server kept of the run's file, once it has been read. */
+  readonly copy?: RunCopy | undefined;
   /** The file as it is saved now. */
   readonly saved: RunSource;
 }): RunSourceState {
@@ -66,6 +71,7 @@ export function useRunSource({
     ...(kept.current?.source === undefined
       ? { kept: undefined }
       : { kept: kept.current.source }),
+    copy,
     saved,
   });
 }

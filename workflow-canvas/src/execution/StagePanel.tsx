@@ -22,11 +22,11 @@ export const STAGE_PANEL_FIRST_TAB = 'agent';
 const NOT_IN_FILE =
   'The saved file no longer has this stage, so its keys are not shown.';
 
-// The run was started elsewhere: by another window, or before a reload. This
-// version of the API does not give a run its own workflow, so the keys below
-// are the file as it stands, which need not be the one that run used.
+// The run was started elsewhere: by another window, or before a reload. The
+// server gave no copy of the file it used, so the keys below are the file as
+// it stands, which need not be the one that run used.
 const NOT_OF_THIS_RUN =
-  'These are the keys of the file as it is saved now. This run was started elsewhere, so the API cannot say which file it used.';
+  'These are the keys of the file as it is saved now. This run was started elsewhere, and the page could not get the file it used.';
 
 // The harness of this run could not be read, so the one shown is the setting
 // of the session this page is in. Saying which it is keeps a run that was not

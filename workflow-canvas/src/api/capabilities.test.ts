@@ -7,6 +7,7 @@ import {
   createReasonOf,
   libraryReasonsOf,
   liveOutputReasonOf,
+  runWorkflowServed,
   serves,
 } from './capabilities';
 
@@ -45,6 +46,19 @@ describe('serves', () => {
 
   it('counts a session that lists nothing at all as serving nothing', () => {
     expect(serves([], 'getRun')).toBe(false);
+  });
+});
+
+describe('runWorkflowServed', () => {
+  it('reads the file of a run only on a session that lists the call', () => {
+    expect(runWorkflowServed([...EVERY_OPERATION, 'getRunWorkflow'])).toBe(
+      true,
+    );
+    expect(runWorkflowServed(EVERY_OPERATION)).toBe(false);
+  });
+
+  it('does not read it on a session that lists nothing', () => {
+    expect(runWorkflowServed(undefined)).toBe(false);
   });
 });
 

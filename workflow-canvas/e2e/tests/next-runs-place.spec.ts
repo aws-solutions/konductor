@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { STUB_LAUNCH_CODE } from '../../playwright.shared';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
-import { expect, test } from '../support/fixtures';
+import { expect, openWith, openWithout, test } from '../support/fixtures';
 import {
   answerRunWith,
   consoleLine,
@@ -12,7 +12,9 @@ import {
   running,
   type RunEventBody,
 } from '../support/run-routes';
+import { SAMPLE_TEXT } from '../support/stub-workflow';
 import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
+import type { Page } from '@playwright/test';
 
 const RUN_ID = '20261024-0412-a7b3c';
 
@@ -215,12 +217,13 @@ test('reads the list of runs again whenever the place is opened', async ({
 // page never started it, so it has no file of that run to draw.
 const OTHER_RUN = '20261024-0400-b9c1d';
 
-// With no `more`, the row is an older server's, with no end and no harness.
-async function listOnlyOtherRun(
-  canvas: WorkflowCanvasPage,
+// Lists only a run the page did not start, which ran draft and plan. With no
+// `more`, the row is an older server's, with no end and no harness.
+async function routeOnlyOtherRun(
+  page: Page,
   more: { finished_at?: string; harness?: string } = {},
 ): Promise<void> {
-  await canvas.page.route('**/api/runs', (route) =>
+  await page.route('**/api/runs', (route) =>
     route.fulfill({
       json: {
         runs: [
@@ -237,7 +240,7 @@ async function listOnlyOtherRun(
     }),
   );
   // The run ran a stage the saved file no longer has, and never named review.
-  await canvas.page.route('**/api/runs/*/events*', (route) =>
+  await page.route('**/api/runs/*/events*', (route) =>
     route.fulfill({
       json: {
         events: [passed(1, 'draft'), passed(2, 'plan'), runPassed(3)],
@@ -246,6 +249,13 @@ async function listOnlyOtherRun(
       },
     }),
   );
+}
+
+async function listOnlyOtherRun(
+  canvas: WorkflowCanvasPage,
+  more: { finished_at?: string; harness?: string } = {},
+): Promise<void> {
+  await routeOnlyOtherRun(canvas.page, more);
   await canvas.page.reload();
   await canvas.title.waitFor();
   await canvas.selectTab('Runs');
@@ -384,4 +394,89 @@ test('says an opened live run is no longer followed, and follows it again', asyn
 
   await expect(alert).toHaveCount(0);
   await expect(canvas.stageCard('review')).toContainText('Passed');
+});
+
+// The file that run used: the sample with review renamed plan, as it was
+// before a later save renamed it back.
+const RUN_FILE = SAMPLE_TEXT.replace('- name: review', '- name: plan');
+
+// Opens the Runs place on a server that serves the file a run used.
+async function runsServingTheRunFile(
+  page: Page,
+  answer: { status?: number; json: unknown },
+): Promise<WorkflowCanvasPage> {
+  await routeOnlyOtherRun(page);
+  await page.route(`**/api/runs/${OTHER_RUN}/workflow`, (route) =>
+    route.fulfill(answer),
+  );
+  const canvas = await openWith(page, ['getRunWorkflow']);
+  await canvas.selectTab('Runs');
+  return canvas;
+}
+
+test('draws a past run from the file it used, and says the saved one differs', async ({
+  page,
+}) => {
+  const canvas = await runsServingTheRunFile(page, {
+    json: { text: RUN_FILE, changed: true },
+  });
+
+  await openRun(canvas, OTHER_RUN).click();
+
+  await expect(canvas.page.getByTestId('run-file-note')).toHaveText(
+    'This is the recipe this run used. The one saved now is different, or could not be compared with it.',
+  );
+  await expect(canvas.stageCard('plan')).toContainText('Passed');
+  await expect(canvas.stageCard('review')).toHaveCount(0);
+});
+
+test('says nothing of the file when the server says it is unchanged', async ({
+  page,
+}) => {
+  const canvas = await runsServingTheRunFile(page, {
+    json: { text: RUN_FILE, changed: false },
+  });
+
+  await openRun(canvas, OTHER_RUN).click();
+
+  await expect(canvas.stageCard('plan')).toContainText('Passed');
+  await expect(canvas.page.getByTestId('run-file-note')).toHaveCount(0);
+});
+
+test('keeps the file saved now and its note for a run that kept no copy', async ({
+  page,
+}) => {
+  const canvas = await runsServingTheRunFile(page, {
+    status: 404,
+    json: {
+      error: 'This run did not keep a copy of its workflow.',
+      code: 'workflow_not_kept',
+    },
+  });
+
+  await openRun(canvas, OTHER_RUN).click();
+
+  const note = canvas.page.getByTestId('run-file-note');
+  await expect(note).toContainText('the recipe as it is saved now');
+  await expect(note).toContainText('stages the file no longer has: plan');
+});
+
+test('asks for no copy on a server that does not list the call', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/workflow') && request.url().includes('/runs/'))
+      asked.push(request.url());
+  });
+  await routeOnlyOtherRun(page);
+  const canvas = await openWithout(page, ['getRunWorkflow']);
+  await canvas.selectTab('Runs');
+
+  await openRun(canvas, OTHER_RUN).click();
+
+  await expect(canvas.page.getByTestId('run-file-note')).toContainText(
+    'the recipe as it is saved now',
+  );
+  expect(asked).toEqual([]);
 });

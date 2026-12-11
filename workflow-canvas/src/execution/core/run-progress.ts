@@ -54,9 +54,9 @@ export interface RunProgress {
  *
  * `ofThisRun` says whether the stages counted are the run's own. The follower
  * seeds them from the file the caller draws, which for a run this page did not
- * start is the file as it is saved now: counting those stages would put a
- * stage the run never named into the total of a run whose workflow is not
- * known, so with `false` the progress carries no count at all.
+ * start and has no copy of is the file as it is saved now: counting those
+ * stages would put a stage the run never named into the total of a run whose
+ * workflow is not known, so with `false` the progress carries no count at all.
  */
 export function runProgress(
   run: FollowedRun,

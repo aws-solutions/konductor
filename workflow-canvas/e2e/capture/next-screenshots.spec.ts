@@ -4,6 +4,7 @@ import { expect, test } from '../support/editing-fixtures';
 import {
   openDeclaringChecks,
   openDeclaringParams,
+  openWith,
   openWithout,
 } from '../support/fixtures';
 import {
@@ -925,6 +926,55 @@ test('capture a past run whose events stay quiet, in the dark mode', async ({
   await openRunWithQuietEvents(canvas);
 
   await saveFullPageScreenshot(canvas.page, 'next-runs-quiet-events-dark');
+});
+
+// A past run drawn from the file it used, on a server that serves that file
+// and says the saved one has changed since: the run's plan stage is a review
+// stage in the sample.
+async function openRunOfAnOlderFile(page: Page, dark = false) {
+  await page.route('**/api/runs', (route) =>
+    route.fulfill({ json: { runs: [runRow('passed')] } }),
+  );
+  await page.route('**/api/runs/*/events*', (route) =>
+    route.fulfill({
+      json: {
+        events: [passed(1, 'draft'), passed(2, 'plan'), runPassed(3)],
+        next: 3,
+        finished: true,
+      },
+    }),
+  );
+  await page.route('**/api/runs/*/workflow', (route) =>
+    route.fulfill({
+      json: {
+        text: SAMPLE_TEXT.replace('- name: review', '- name: plan'),
+        changed: true,
+      },
+    }),
+  );
+  const canvas = await openWith(page, ['getRunWorkflow']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Runs');
+  await page.getByRole('button', { name: /^Open run / }).click();
+  await expect(page.getByTestId('node-stage-plan')).toContainText('Passed');
+  await expect(page.getByTestId('run-file-note')).toContainText(
+    'The one saved now is different',
+  );
+  await page.mouse.move(0, 0);
+}
+
+test('capture a past run drawn from the file it used', async ({ page }) => {
+  await openRunOfAnOlderFile(page);
+
+  await saveFullPageScreenshot(page, 'next-runs-own-file');
+});
+
+test('capture a past run drawn from the file it used, in the dark mode', async ({
+  page,
+}) => {
+  await openRunOfAnOlderFile(page, true);
+
+  await saveFullPageScreenshot(page, 'next-runs-own-file-dark');
 });
 
 // Editing. Each test puts the stub's workflow back afterwards (the fixture

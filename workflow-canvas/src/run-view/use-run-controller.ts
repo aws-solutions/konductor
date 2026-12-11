@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useMemo, useState } from 'react';
 import type { WorkflowChecks } from '../api/types';
+import type { ValidatePort } from '../designer-view/yaml-draft';
 import { goalProblem } from '../execution/core/goal';
 import type { RunMemory, Scheduler } from '../execution/core/ports';
 import {
@@ -61,6 +62,8 @@ import {
   type RunSource,
   type RunSourceState,
 } from './run-source';
+import type { ReadRunWorkflow } from './run-copy';
+import { useRunCopy } from './use-run-copy';
 import { useRunSource } from './use-run-source';
 import { runTiming } from './run-timing';
 import { useRunClock } from './use-run-clock';
@@ -91,6 +94,13 @@ export interface RunViewPorts {
   readonly listRuns: ListRuns | undefined;
   /** Reads the state of the run's checks; `undefined` without a session. */
   readonly readChecks: ReadChecks | undefined;
+  /**
+   * Reads the file a run started from; `undefined` without a session, and for
+   * a server that does not serve it.
+   */
+  readonly readRunWorkflow?: ReadRunWorkflow | undefined;
+  /** Checks that file for its drawing; `undefined` without a session. */
+  readonly validate?: ValidatePort | undefined;
   /** Waits between the reads of a run. */
   readonly scheduler: Scheduler;
   /** The time now, in milliseconds. */
@@ -120,9 +130,10 @@ export interface RunController {
   readonly joinedRun: RunSummaryRow | undefined;
   /**
    * The workflow the run being followed uses: the file kept the moment this
-   * page asked for that run, or the file as it is saved now for a run it did
-   * not start. The run is read and drawn against it, stage order included, so
-   * a save while the run goes on cannot relabel it.
+   * page asked for that run, or for a run it did not start the copy the
+   * server kept, else the file as it is saved now. The run is read and drawn
+   * against it, stage order included, so a save while the run goes on cannot
+   * relabel it.
    */
   readonly runSource: RunSourceState;
   readonly canStart: boolean;
@@ -336,10 +347,17 @@ export function useRunController({
     ...(runMemory ? { memory: runMemory } : {}),
   });
   const runId = followedRunId(started);
+  const startedHere = runStartedHere(started);
+  const copy = useRunCopy({
+    read: ports.readRunWorkflow,
+    validate: ports.validate,
+    runId: startedHere ? undefined : runId,
+  });
   const runSource = useRunSource({
     runId,
     startRequested: runStartRequested(started),
-    startedHere: runStartedHere(started),
+    startedHere,
+    copy: copy.kind === 'read' ? copy.copy : undefined,
     saved,
   });
   // The run order of the file the run uses, not of the file as it is saved
@@ -349,12 +367,14 @@ export function useRunController({
     () => runSource.source.view.stages.map((stage) => stage.name),
     [runSource.source],
   );
+  // The follower waits for the run's own file, so it reads the events once,
+  // in that file's order, rather than starting again when the copy lands.
   const follow = useFollowRun({
     readEvents: ports.readEvents,
     readRunState: ports.readRunState,
     scheduler: ports.scheduler,
     now: ports.now,
-    runId,
+    runId: copy.kind === 'reading' ? undefined : runId,
     order: stages,
   });
   const run = follow.run;
@@ -400,13 +420,13 @@ export function useRunController({
   const followedRow = rowOf(history.runs, runId);
   const timing = runTiming(followedRow, seen?.at ?? ports.now());
   // The follower seeds its stages from the file the page draws the run
-  // against. For a run this page did not start that is the file as it is
-  // saved now, so there is no total of this run's stages to count, and the
-  // sentence this view announces says where the run is and no more.
+  // against. Without the run's own file that is the file as it is saved now,
+  // so there is no total of this run's stages to count, and the sentence
+  // this view announces says where the run is and no more.
   const progress = run
     ? runProgress(run, timing, () => clockNow, {
         ended: status === 'finished',
-        ofThisRun: runStartedHere(started),
+        ofThisRun: runSource.ofThisRun,
       })
     : undefined;
   const checks = useRunChecks({
