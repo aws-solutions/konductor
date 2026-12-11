@@ -2349,6 +2349,21 @@ test('an outage error is not retried at once: the judgment waits 2 min and is as
     assert.equal(judgmentOf(layout, 'items', TASKS[0], 'openai').status, 'valid');
   }));
 
+test('Ergo "experiencing high traffic" (ModelThrottleError) is the same outage: a 2 min wait, a new call, then it scores', () =>
+  withRepo(async ({ layout, run }) => {
+    const target = labelOf(TASKS[0], 'openai');
+    const pauses = [];
+    let tries = 0;
+    const highTraffic = 'kiro-cli exit 1, status null: Error: amazon-ergo is experiencing high traffic. Try again, or select another model. (code -32000): {"errorType":"ModelThrottleError","retryErrorType":"THROTTLING"}';
+    const stub = stubJudge(async (args) =>
+      args.label === target && ++tries === 1 ? failedResult(highTraffic) : okResult(labelsReply(args.prompt)),
+    );
+    const summary = await run(stub, { config: oneAtATime(), retry: { sleep: async (ms) => { pauses.push(ms); }, baseMs: 5 } });
+    assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
+    assert.equal(stub.calls.filter((call) => call.label === target).length, 2);
+    assert.deepEqual(pauses, [judgeJob.OUTAGE_BACKOFF_MS[0]]);
+  }));
+
 test('an outage that outlasts 2, 5 and 10 min stops that seat only: every other seat finishes, then the job exits with a list', () =>
   withRepo(async ({ run }) => {
     const pauses = [];

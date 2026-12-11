@@ -149,6 +149,9 @@ test('recentOutage: the seat model\'s last 3 settles all failed unavailable with
     const seed = (rows) => fs.writeFileSync(ledger, `${rows.join('\n')}\n`);
     seed([row(20, down), row(10, down), row(9, null, 'gpt', 0.1), row(5, down)]);
     assert.equal(kiroJudge.recentOutage(ledger, 'amazon-ergo', now), true);
+    const busy = 'Error: amazon-ergo is experiencing high traffic. (code -32000): {"errorType":"ModelThrottleError","retryErrorType":"THROTTLING"}';
+    seed([row(20, down), row(10, busy), row(5, busy)]);
+    assert.equal(kiroJudge.recentOutage(ledger, 'amazon-ergo', now), true, 'high traffic counts as the same outage');
     seed([row(40, down), row(10, down), row(5, down)]);
     assert.equal(kiroJudge.recentOutage(ledger, 'amazon-ergo', now), false, 'one of the 3 is older than 30 min');
     seed([row(20, down), row(10, null, 'amazon-ergo', 0.8), row(5, down)]);
