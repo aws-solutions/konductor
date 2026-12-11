@@ -104,6 +104,8 @@ canvas calls. It covers these operations:
 | `GET /api/runs`                 | `listRuns`            | List the past runs, newest first        |
 | `GET /api/runs/{id}`            | `getRun`              | Get the status of a run                 |
 | `GET /api/runs/{id}/events`     | `getRunEvents`        | Follow the events of a run              |
+| `GET /api/runs/{id}/workflow`   | `getRunWorkflow`      | Get the workflow a run used             |
+| `POST /api/runs/{id}/stop`      | `stopRun`             | Ask a run to stop                       |
 
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
@@ -586,7 +588,7 @@ The fixtures of the stub are put into the real server: an `untrusted` root has n
 process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
 one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
 up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1292 tests, 1243 pass
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1319 tests, 1270 pass
 and 49 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that run on the
 real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
 negative checks (an output that the stage does not declare, and one that is only on the prototype): they pass when
@@ -601,8 +603,8 @@ read the 60 second keep time of console lines, which the Rust tests pin with a c
 than the stub gives (it makes a prompt over the 100 KiB cap that the stub does not have); 25 tests of the workflow
 library (24 that give the stub a library table of its own, which a binary cannot take, and 1 that reads the stub
 clock); and 2 tests of `createWorkflow` (`POST /api/workflows`), one that reads the stub clock and one that starts the
-stub with no agent, which the real server cannot do. The server answers all 13 operations of the contract, and
-`capabilities` lists them all. Without the variable all 1292 run on the stub.
+stub with no agent, which the real server cannot do. The server answers all 14 operations of the contract, and
+`capabilities` lists them all. Without the variable all 1319 run on the stub.
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
 "There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
@@ -1243,9 +1245,14 @@ draws the floor of the one that is opened.
   run, and the agent and harness that run it all stay above the tabs, so none
   of them is hidden behind one. **Agent** is the tab a run is watched on:
   tiles for **Doing now**, **Time** and **Harness** over the output that
-  harness streams. **Output** lists the outputs the stage declares, with a
-  note that the run does not report which of them the stage left behind,
-  because this version of the contract has no such field; **YAML** shows the
+  harness streams. **Output** lists the outputs the stage declares. For a
+  stage that passed, it then lists the paths the stage reported, under
+  **Reported when it passed**: the server keeps the stage's own report and
+  does not check those paths on disk. A passed stage with an empty list says
+  the run reported no paths for it, since a run kept before the server
+  reported paths reads as empty too. A stage that has not passed, or a run
+  whose server sends no `outputs`, keeps the note under its declared outputs
+  that the run does not report which of them the stage left behind; **YAML** shows the
   lines of the saved file that the stage takes up (`range`), read-only.
   **Stages** is every stage of the recipe as a row, its kind icon, its name,
   where it is, the latest line of its output and how long it worked, so a
@@ -1473,9 +1480,11 @@ The code follows the ports-and-adapters split of the graph:
 ## The Runs place
 
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
-lists the past runs of the open recipe, newest first, with the state, the id
-and the start time of each, and an **Open** control per row. Opening one shows
-its floor: the same drawing and Agent view as the Run view, for that run.
+lists the past runs of the open recipe, newest first, with the state, the id,
+the start time and the goal of each, and an **Open** control per row. A row
+also shows how long its run took and its harness when the server lists them.
+Opening one shows its floor: the same drawing and Agent view as the Run view,
+for that run.
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 
@@ -1505,10 +1514,11 @@ to Canvas returns to the canvas view it was left from.
   warning for that failed read is shown in the opened run too. A run whose
   events stop without a `run_finished` says `Ended`, which is all that is
   known of it.
-- **The harness of a past run is the run's own.** `GET /api/runs` carries no
-  harness and the events of a run report none, but `Run.harness` does, so
-  opening a run the page did not start reads `GET /api/runs/{id}` once for
-  that one field (`readRunHarness`). Until that read lands, and if it fails,
+- **The harness of a past run is the run's own.** Opening a run the page did
+  not start takes the `harness` of its row in `GET /api/runs`. An older server
+  lists no harness, and the events of a run report none, but `Run.harness`
+  does, so for such a row the page reads `GET /api/runs/{id}` once for that
+  one field (`readRunHarness`). Until that read lands, and if it fails,
   the Agent tab says the harness it shows is the current setting rather than
   the run's. Only a run this page started itself keeps the session harness,
   which is the one it started on, and reads nothing: a run the page follows
@@ -1517,8 +1527,8 @@ to Canvas returns to the canvas view it was left from.
   other run's.
 - **A past run is drawn against the file as it is saved now.** Nothing in this
   version of the contract carries the workflow a run used: `GET /api/runs`
-  gives a run's id, start, status and goal, and its events give stage names
-  and states. So a run the page did not start itself says, above the drawing,
+  gives a run's id, start, end, harness, status and goal, and its events give
+  stage names and states. So a run the page did not start itself says, above the drawing,
   that the stages are the file as it is saved now; a stage no event of the run
   named is marked as one the run reported nothing of, in its card and in its
   panel, rather than carrying the `Not run` of a stage that was in the run and
@@ -1540,13 +1550,16 @@ to Canvas returns to the canvas view it was left from.
   contract says, so an older run's console says that no live output is
   available. Its stage states stay, because the server keeps a run's
   `stage_state` and `run_finished` events past that minute.
-- **Duration is not in the list.** `RunSummary` in `api/openapi.yaml` carries
-  `started_at` and no end, and reading `GET /api/runs/{id}` once per row would
-  be one request per run, up to 200. So the list says to open a run to see how
-  long it took, and the opened run shows it, timed from the `run_finished`
-  event of that run. A `finished_at` (or a duration) on `RunSummary` would let
-  the list show it; that is a server dependency, and no contract or stub change
-  was made for it here.
+- **The list shows a duration when the server lists the end.** A row with a
+  `finished_at` says `Took m:ss`, from its `started_at` to that end. A running
+  row (`finished_at: null`) shows its `Running` state and no figure, because
+  the list is not read again on a timer and a figure would go stale. A row
+  with no `finished_at` comes from a server older than that field, and reading
+  `GET /api/runs/{id}` once per row would be one request per run, up to 200.
+  So for such a list the page says to open a run to see how long it took, and
+  the opened run shows it, timed from the `run_finished` event of that run.
+  The page reads `finished_at` and `harness` as optional, so it works with a
+  server that lists them and one that does not.
 
 ## Theme
 

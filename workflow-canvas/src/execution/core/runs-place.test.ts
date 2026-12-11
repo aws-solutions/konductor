@@ -5,7 +5,9 @@ import type { RunProgress } from './run-progress';
 import { applyRunEvents, startFollowing } from './run-follow';
 import {
   hasEnded,
+  listLacksEnd,
   openedState,
+  rowDurationLabel,
   rowOf,
   runDurationLabel,
   runReadYet,
@@ -28,6 +30,48 @@ const rows: RunSummaryRow[] = [
     goal_truncated: false,
   },
 ];
+
+describe('rowDurationLabel', () => {
+  const passedRow = rows[0]!;
+
+  it.each([
+    ['2026-10-24T04:12:49Z', 'Took 0:44'],
+    ['2026-10-24T05:14:08Z', 'Took 1:02:03'],
+  ])('says a run that ended at %s %s', (finishedAt, text) => {
+    expect(rowDurationLabel({ ...passedRow, finished_at: finishedAt })).toBe(
+      text,
+    );
+  });
+
+  it.each([
+    ['no end, from an older server', { ...passedRow }],
+    ['a null end', { ...passedRow, finished_at: null }],
+    ['an end not of the contract form', { ...passedRow, finished_at: 'soon' }],
+    [
+      'a start not of the contract form',
+      { ...passedRow, started_at: 'then', finished_at: '2026-10-24T04:12:49Z' },
+    ],
+    [
+      'a running status, whatever its end',
+      { ...passedRow, status: 'running', finished_at: '2026-10-24T04:12:49Z' },
+    ],
+  ] as const)('gives no figure for a row with %s', (_, row) => {
+    expect(rowDurationLabel(row)).toBeUndefined();
+  });
+});
+
+describe('listLacksEnd', () => {
+  it('is true when any row has no finished_at, and false when each has one', () => {
+    expect(listLacksEnd(rows)).toBe(true);
+    expect(
+      listLacksEnd([
+        { ...rows[0]!, finished_at: '2026-10-24T04:12:49Z' },
+        { ...rows[1]!, finished_at: null },
+      ]),
+    ).toBe(false);
+    expect(listLacksEnd([])).toBe(false);
+  });
+});
 
 describe('runDurationLabel', () => {
   it.each([

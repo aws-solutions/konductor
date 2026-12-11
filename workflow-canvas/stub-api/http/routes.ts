@@ -14,6 +14,7 @@ import {
   readRunRequest,
   readSaveRequest,
   readSessionRequest,
+  readStopRequest,
 } from './readers.ts';
 import { readLimit } from './queries.ts';
 import { followRunEvents, readEventsQuery, type Waiter } from './run-events.ts';
@@ -220,6 +221,16 @@ export function buildRoutes(
       },
     },
     {
+      pattern: /^\/api\/runs\/([^/]+)\/workflow$/,
+      operations: {
+        GET: {
+          id: 'getRunWorkflow',
+          secured: true,
+          handle: ({ params }) => ok(api.getRunWorkflow(params[0] ?? '')),
+        },
+      },
+    },
+    {
       pattern: /^\/api\/runs\/([^/]+)\/events$/,
       operations: {
         GET: {
@@ -229,6 +240,19 @@ export function buildRoutes(
             const read = readEventsQuery(query);
             const runId = params[0] ?? '';
             return ok(await followRunEvents(api, runId, read, waiter));
+          },
+        },
+      },
+    },
+    {
+      pattern: /^\/api\/runs\/([^/]+)\/stop$/,
+      operations: {
+        POST: {
+          id: 'stopRun',
+          secured: true,
+          handle: ({ params, body }) => {
+            readStopRequest(body);
+            return { status: 202, body: { run: api.stopRun(params[0] ?? '') } };
           },
         },
       },

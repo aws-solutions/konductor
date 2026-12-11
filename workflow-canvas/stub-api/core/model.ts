@@ -152,6 +152,7 @@ export const STAGE_REASONS = [
   'OUTPUT_MISSING',
   'OUTPUT_UNCHANGED',
   'CHECK_FAILED',
+  'STOPPED',
 ] as const;
 
 export type StageReason = (typeof STAGE_REASONS)[number];
@@ -162,6 +163,8 @@ export interface RunStage {
   status: StageStatus;
   /** Present when the stage is `blocked`. */
   reason?: StageReason;
+  /** The project-relative paths the stage's result reported. Empty unless the stage passed. */
+  outputs: string[];
 }
 
 /** One row of the run history: a run of the root, newest first. */
@@ -191,6 +194,17 @@ export interface Run {
   checks: Record<string, CheckState>;
 }
 
+/** The answer of `getRunWorkflow`: what a run started from, and whether the file moved on. */
+export interface RunWorkflow {
+  /** The exact text the run started from. */
+  text: string;
+  /**
+   * The workflow in the place the run started from no longer has the bytes the
+   * run started from, or is gone, or the place is not one the server knows.
+   */
+  changed: boolean;
+}
+
 interface EventBase {
   seq: number;
   run_id: string;
@@ -205,6 +219,8 @@ export interface StageStateEvent extends EventBase {
   status: Exclude<StageStatus, 'pending'>;
   /** Present when the status is `blocked`. */
   reason?: StageReason;
+  /** Present when the status is `passed`: the paths the stage's result reported. */
+  outputs?: string[];
 }
 
 /**

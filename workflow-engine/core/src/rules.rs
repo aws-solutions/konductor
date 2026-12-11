@@ -158,6 +158,16 @@ impl PathProblem {
 /// `workflow-canvas/api/corpus/path-vectors.json`, which the stub's pattern is held to as well.
 pub const PATH_PATTERN: &str = r"^(?![A-Za-z]:)(?!/)(?:(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)(?:/(?!\.{1,2}(?:/|$))[^\\/\x00-\x1f\x7f-\x9f]+)*$";
 
+/// The most paths the canvas server serves for one stage. A longer list in the run state is cut when it is served, and
+/// the result of the stage is not refused for it. `StageOutputs` in `workflow-canvas/api/openapi.yaml` (`maxItems`)
+/// holds the same number, so the two stay in step.
+pub const MAX_SERVED_OUTPUTS: usize = 256;
+
+/// The most bytes in a path that the canvas server serves for a stage. A longer path in the run state is left out.
+/// `StageOutputs` in `workflow-canvas/api/openapi.yaml` (`maxLength` of its items) holds the same number, so the two
+/// stay in step.
+pub const MAX_SERVED_PATH_BYTES: usize = 1024;
+
 /// The path rules: relative, `/` as the separator, no `..` segment, not absolute.
 pub fn path_problem(path: &str) -> Option<PathProblem> {
     if path.is_empty() {

@@ -575,6 +575,58 @@ mod tests {
     }
 
     #[test]
+    fn the_events_of_a_stop_name_the_reason() {
+        use StageStatus::*;
+        let stopped = Blocked(Reason::Stopped);
+        let finished = EventBody::RunFinished {
+            status: RunStatus::Halted,
+            exit_code: 1,
+        };
+        // A stage that was running gives its end and the end of the run.
+        let open = Progress::from_run(&run(
+            &[("plan", Passed), ("implement", stopped)],
+            RunStatus::Halted,
+            Some(1),
+        ));
+        let from = Progress::replay(&numbered(vec![
+            stage("plan", Running),
+            stage("plan", Passed),
+            stage("implement", Running),
+        ]));
+        assert_eq!(
+            missing(&from, &open),
+            [stage("implement", stopped), finished.clone()]
+        );
+        // A stage that was only next gives its start and its end together.
+        let next = Progress::from_run(&run(
+            &[("plan", Passed), ("implement", stopped)],
+            RunStatus::Halted,
+            Some(1),
+        ));
+        let from = Progress::replay(&numbered(vec![
+            stage("plan", Running),
+            stage("plan", Passed),
+        ]));
+        assert_eq!(
+            missing(&from, &next),
+            [
+                stage("implement", Running),
+                stage("implement", stopped),
+                finished
+            ]
+        );
+        // The stored line of the blocked stage carries the code, and reads back as the same event.
+        let event = Event {
+            seq: 3,
+            at_ms: 1_792_815_125_000,
+            body: stage("implement", stopped),
+        };
+        let line = to_line(&event);
+        assert!(line.contains(r#""reason":"STOPPED""#), "{line}");
+        assert_eq!(from_line(&line), Some(event));
+    }
+
+    #[test]
     fn a_log_that_is_ahead_of_the_state_gives_nothing() {
         use StageStatus::*;
         let log = numbered(vec![

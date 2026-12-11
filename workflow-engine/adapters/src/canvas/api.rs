@@ -13,8 +13,10 @@ use workflow_core::limits::{
     MAX_FILE_BYTES, MAX_GOAL_CHARS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES,
 };
 use workflow_core::ports::{Claim, Clock, LockRecord, PortError, RunLock, RunStore};
-use workflow_core::rules::{code_points, decode_file, is_name};
-use workflow_core::run::{Run, RunStatus};
+use workflow_core::rules::{
+    code_points, decode_file, is_name, path_problem, MAX_SERVED_OUTPUTS, MAX_SERVED_PATH_BYTES,
+};
+use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{check_param, end_abandoned, prepare, sweep_abandoned, SweptGroup};
 use workflow_core::time::{format_timestamp, is_run_id};
 use workflow_core::trust::sha256_hex;
@@ -24,11 +26,12 @@ use workflow_core::{check_text, Checked};
 use crate::clock::SystemClock;
 use crate::file_source::{Skip, WriteError};
 use crate::launcher::SystemLauncher;
-use crate::lookup::Found;
+use crate::lookup::{Found, Lookup, Scope};
 use crate::members::{swept_lines, Audience};
 use crate::process::current_owner;
 use crate::run_lock::FileRunLock;
-use crate::run_store::FileRunStore;
+use crate::run_store::{FileRunStore, RUNS_DIR};
+use crate::stop::{holder, StopMarker, STOP_FILE};
 
 use super::{Active, Root, Shared, StartRefusal, StartRequest};
 
@@ -55,9 +58,11 @@ impl ApiError {
             "forbidden_origin" => (403, "The Origin header does not match this server."),
             "read_only_workflow" => (403, "This workflow is read-only."),
             "not_found" => (404, "There is no such path."),
+            "workflow_not_kept" => (404, "This run did not keep a copy of its workflow."),
             "method_not_allowed" => (405, "This path does not accept that method."),
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
+            "not_running" => (409, "The run is not running, so there is nothing to stop."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
             "no_project" => (
@@ -528,7 +533,57 @@ fn run_json(run: &Run) -> Json {
             out.insert(key, value.clone());
         }
     }
+    out.insert("stages", stages_json(run, state.get("stages")));
     out
+}
+
+/// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported. A stage
+/// that has not passed has none.
+fn stages_json(run: &Run, kept: Option<&Json>) -> Json {
+    let mut stages = Json::object();
+    for stage in &run.stages {
+        let mut entry = kept
+            .and_then(|kept| kept.get(&stage.name))
+            .cloned()
+            .unwrap_or_else(Json::object);
+        let paths = served_outputs(&run.run_id, stage)
+            .iter()
+            .map(|p| Json::str(p))
+            .collect();
+        entry.insert("outputs", Json::Array(paths));
+        stages.insert(&stage.name, entry);
+    }
+    stages
+}
+
+/// The paths a stage is shown with: what its result reported once it passed, and none before. A path that breaks the
+/// path rules is left out, so a state that was edited by hand cannot make the server serve a path that leaves the
+/// project. So is a path of more than `MAX_SERVED_PATH_BYTES` bytes, and every path after the first
+/// `MAX_SERVED_OUTPUTS`. What a result may report is not limited here: the cap is on what is served. When a path is
+/// left out, the server says so on its standard error, once for the stage in each answer, and names the run and the
+/// stage but never the path.
+pub(super) fn served_outputs(run_id: &str, stage: &StageState) -> Vec<String> {
+    if stage.status != StageStatus::Passed {
+        return Vec::new();
+    }
+    let kept: Vec<String> = stage
+        .reported_outputs
+        .iter()
+        .filter(|path| path.len() <= MAX_SERVED_PATH_BYTES && path_problem(path).is_none())
+        .take(MAX_SERVED_OUTPUTS)
+        .cloned()
+        .collect();
+    if kept.len() < stage.reported_outputs.len() {
+        eprintln!("{}", dropped_outputs_line(run_id, &stage.name));
+    }
+    kept
+}
+
+/// The line for a stage whose reported paths were left out. It takes no path, so it cannot hold one.
+fn dropped_outputs_line(run_id: &str, stage: &str) -> String {
+    format!(
+        "konductor: run {run_id}: stage {stage}: reported paths were left out of what is served"
+    )
 }
 
 pub(super) fn read_run(store: &FileRunStore, run_id: &str) -> Result<Option<Run>, PortError> {
@@ -645,6 +700,130 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
     ok(wrap(&run))
+}
+
+/// Where a run says its workflow was found.
+enum RunPlace {
+    /// The state has no place, because the run began before one was kept.
+    NotRecorded,
+    /// One of the three places this build knows.
+    Known(Scope),
+    /// A place word that a later build wrote.
+    Unknown,
+}
+
+fn place_of(scope: Option<&str>) -> RunPlace {
+    match scope {
+        None => RunPlace::NotRecorded,
+        Some("project") => RunPlace::Known(Scope::Project),
+        Some("user") => RunPlace::Known(Scope::User),
+        Some("shipped") => RunPlace::Known(Scope::Shipped),
+        Some(_) => RunPlace::Unknown,
+    }
+}
+
+/// `getRunWorkflow`: the text the run started from, and whether the saved file has changed since. The run is looked up
+/// as `getRun` does, and the copy is read as the state is: a link, a file that is not a regular file, one over the size
+/// limit of a workflow and one that is not UTF-8 are a storage failure, and the text is never written to the log.
+pub fn get_run_workflow(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    let Some(text) = store.read_workflow(run_id).map_err(io_error)? else {
+        return Err(ApiError::new("workflow_not_kept"));
+    };
+    // A copy that does not hash to what the run recorded is not the workflow the run used, so it is not shown as that.
+    let copy_hash = sha256_hex(text.as_bytes());
+    if run
+        .workflow_hash
+        .as_deref()
+        .is_some_and(|recorded| recorded != copy_hash)
+    {
+        return Err(io_error("the kept workflow is not the one the run hashed"));
+    }
+    // The workflow is compared with the file in the place the run started from, found as `flow verify` finds it: the
+    // project folder, the user folder or the built-in table. A state from before the place was kept is looked up as a
+    // bare name, and a place this build does not know cannot be looked at, so the run reads as changed.
+    let changed = match place_of(run.scope.as_deref()) {
+        RunPlace::Unknown => true,
+        RunPlace::NotRecorded => differs_from_found(shared, &run, &copy_hash, None),
+        RunPlace::Known(scope) => differs_from_found(shared, &run, &copy_hash, Some(scope)),
+    };
+    let mut body = Json::object();
+    body.insert("text", Json::str(&text));
+    body.insert("changed", Json::Bool(changed));
+    ok(body)
+}
+
+/// Whether the workflow of `run`, looked up in `only` (or as a bare name when that is `None`), is not the one whose
+/// hash is `copy_hash`. A file that is gone, or that the file rules do not let the server read (a link, one that is not
+/// a regular file, one over the size limit, one that is not UTF-8), is not found and no longer matches. A state with no
+/// recorded hash cannot say the file is the one the run used.
+fn differs_from_found(shared: &Shared, run: &Run, copy_hash: &str, only: Option<Scope>) -> bool {
+    let lookup = Lookup::new(&shared.config.project_root, shared.config.home.as_deref())
+        .with_shipped(shared.config.library);
+    match lookup.find_in(&run.workflow, only).found {
+        Some(found) => {
+            run.workflow_hash.is_none() || sha256_hex(found.text.as_bytes()) != copy_hash
+        }
+        None => true,
+    }
+}
+
+/// `stopRun`: the body, the run, the dead-owner rule, the state, and the holder of the lock, in that order. The request
+/// is one empty file in the run folder, and this call never signals a process of its own: the only signalling it can
+/// reach is the settle of a dead owner's run that every read makes, which it never reaches for a run whose lock is
+/// held.
+pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, ApiError> {
+    only_fields(body, &[])?;
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(mut store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    if run.status != RunStatus::Running {
+        return Err(ApiError::new("not_running"));
+    }
+    // One start at a time, held from the settle to the marker. The peek of the lock takes the claim file for a moment,
+    // and a start in this server that met it would fail with `UnreadableLock`.
+    let _quiet = shared
+        .starts
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    settle_locked(shared, &mut store, run)?;
+    // The owner may have ended the run while this call waited, and a settle may have ended it for a dead owner.
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    if run.status != RunStatus::Running {
+        return Err(ApiError::new("not_running"));
+    }
+    let root = &shared.config.project_root;
+    if !holder(root, run_id).map_err(io_error)?.owner_lives() {
+        return Err(ApiError::new("not_running"));
+    }
+    StopMarker::request(root, run_id).map_err(|cause| {
+        // The cause names the path from the project root, and the client gets the same path.
+        io_error(&cause.0).message(format!(
+            "Could not write the stop request at `{RUNS_DIR}/{run_id}/{STOP_FILE}`."
+        ))
+    })?;
+    Ok(Reply {
+        status: 202,
+        body: wrap(&run),
+    })
 }
 
 /// How many runs `listRuns` gives when `limit` is left out, and the most it gives.
@@ -857,4 +1036,69 @@ pub fn create_session(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     );
     session.insert("limits", limits_json());
     ok(session)
+}
+
+#[cfg(test)]
+mod outputs_tests {
+    use super::*;
+
+    fn stage(status: StageStatus, reported: &[&str]) -> StageState {
+        StageState {
+            name: "write".to_string(),
+            status,
+            reported_outputs: reported.iter().map(|p| p.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn a_path_that_breaks_the_rules_is_not_served() {
+        let served = served_outputs(
+            "20261024-0412-ab12",
+            &stage(StageStatus::Passed, &["../secret", "/etc/passwd", "a.md"]),
+        );
+        assert_eq!(served, vec!["a.md".to_string()]);
+    }
+
+    #[test]
+    fn a_stage_serves_at_most_256_paths_and_keeps_the_first_ones() {
+        let reported: Vec<String> = (0..300).map(|n| format!("f{n}.md")).collect();
+        let refs: Vec<&str> = reported.iter().map(String::as_str).collect();
+        let served = served_outputs("20261024-0412-ab12", &stage(StageStatus::Passed, &refs));
+        assert_eq!(served.len(), MAX_SERVED_OUTPUTS);
+        assert_eq!(served.first().map(String::as_str), Some("f0.md"));
+        assert_eq!(served.last().map(String::as_str), Some("f255.md"));
+    }
+
+    #[test]
+    fn the_length_of_a_path_counts_in_bytes_not_characters() {
+        // 513 two-byte characters are 1026 bytes, and only 513 characters.
+        let wide = "é".repeat(513);
+        let served = served_outputs(
+            "20261024-0412-ab12",
+            &stage(StageStatus::Passed, &[&wide, "a.md"]),
+        );
+        assert_eq!(served, vec!["a.md".to_string()]);
+    }
+
+    #[test]
+    fn a_path_of_more_than_1024_bytes_is_dropped_and_its_neighbours_are_served() {
+        let long = "x".repeat(MAX_SERVED_PATH_BYTES + 1);
+        let at_limit = "y".repeat(MAX_SERVED_PATH_BYTES);
+        let served = served_outputs(
+            "20261024-0412-ab12",
+            &stage(StageStatus::Passed, &["a.md", &long, &at_limit, "b.md"]),
+        );
+        assert_eq!(
+            served,
+            vec!["a.md".to_string(), at_limit, "b.md".to_string()]
+        );
+    }
+
+    #[test]
+    fn the_line_for_a_dropped_path_names_the_run_and_the_stage_and_holds_no_path() {
+        let line = dropped_outputs_line("20261024-0412-ab12", "write");
+        assert!(line.contains("20261024-0412-ab12"), "{line}");
+        assert!(line.contains("write"), "{line}");
+        assert!(!line.contains("secret"), "{line}");
+    }
 }

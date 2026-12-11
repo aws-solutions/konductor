@@ -298,6 +298,95 @@ describe('StagePanel', () => {
     ).toBeTruthy();
   });
 
+  describe('the paths a stage reported', () => {
+    const declaring: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: [
+        { ...HELLO_VIEW.stages[0]!, outputs: { plan: 'PLAN.md' } },
+        ...HELLO_VIEW.stages.slice(1),
+      ],
+    };
+    const NOT_REPORTED =
+      'The run does not report which of these the stage left behind.';
+    const NONE_REPORTED = 'The run reported no paths for this stage.';
+
+    function outputTab(stage: FollowedStage, workflow = declaring) {
+      renderPanel({ stage, workflow, runFinished: true });
+      fireEvent.click(tab('Output'));
+      return panel('Output');
+    }
+
+    it('keeps the note for a passed stage on a server that reports no paths', () => {
+      const shown = outputTab(stageOf({ status: 'passed' }));
+
+      expect(within(shown).getByText('PLAN.md')).toBeTruthy();
+      expect(within(shown).getByText(NOT_REPORTED)).toBeTruthy();
+      expect(within(shown).queryByRole('list')).toBeNull();
+    });
+
+    it('lists each path a passed stage reported, in the order it reported them', () => {
+      const shown = outputTab(
+        stageOf({ status: 'passed', outputs: ['PLAN.md', 'notes/extra.md'] }),
+      );
+
+      const list = within(shown).getByRole('list', {
+        name: 'Reported when it passed',
+      });
+      expect(
+        within(list)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['PLAN.md', 'notes/extra.md']);
+      expect(within(shown).getByText('plan')).toBeTruthy();
+      expect(within(shown).queryByText(NOT_REPORTED)).toBeNull();
+      expect(within(shown).queryByText(NONE_REPORTED)).toBeNull();
+    });
+
+    it('says the run reported no paths for a passed stage with an empty list', () => {
+      const shown = outputTab(stageOf({ status: 'passed', outputs: [] }));
+
+      expect(within(shown).getByText(NONE_REPORTED)).toBeTruthy();
+      expect(within(shown).queryByText(NOT_REPORTED)).toBeNull();
+      expect(within(shown).queryByRole('list')).toBeNull();
+    });
+
+    it('lists no paths for a stage that has not passed', () => {
+      const shown = outputTab(
+        stageOf({ status: 'blocked', reason: 'TIMEOUT', outputs: ['PLAN.md'] }),
+      );
+
+      expect(within(shown).queryByRole('list')).toBeNull();
+      expect(within(shown).getByText(NOT_REPORTED)).toBeTruthy();
+    });
+
+    it('lists the paths of a passed stage that declares no output', () => {
+      const shown = outputTab(
+        stageOf({ status: 'passed', outputs: ['README.md'] }),
+        HELLO_VIEW,
+      );
+
+      expect(
+        within(shown).getByText('This stage declares no output.'),
+      ).toBeTruthy();
+      expect(
+        within(shown).getByRole('list', { name: 'Reported when it passed' })
+          .textContent,
+      ).toBe('README.md');
+    });
+  });
+
+  it('adds no note to a passed stage that declares no output on an older server', () => {
+    renderPanel({ stage: stageOf({ status: 'passed' }), runFinished: true });
+
+    fireEvent.click(tab('Output'));
+
+    expect(
+      within(panel('Output')).queryByText(
+        'The run does not report which of these the stage left behind.',
+      ),
+    ).toBeNull();
+  });
+
   it('says so for a stage that declares no output', () => {
     renderPanel();
 

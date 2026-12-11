@@ -703,6 +703,33 @@ describe('createNextPorts, the past runs', () => {
   });
 
   it.each([
+    ['a time', { finished_at: '2026-10-24T04:12:49Z', harness: 'codex' }],
+    ['null while it runs', { finished_at: null, harness: 'kiro-cli' }],
+  ])('keeps the end and harness of a run whose end is %s', async (_, more) => {
+    const { fetchFn } = serverOf({ body: { runs: [{ ...RUN_ROW, ...more }] } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const [run] = await ports.listRuns(new AbortController().signal);
+
+    expect(run).toEqual({ ...RUN_ROW, ...more });
+  });
+
+  // An older server lists neither field. A null end would mean the run is
+  // running, and would hide the note to open a run for its length.
+  it('leaves the end and harness out of a row that has neither', async () => {
+    const { fetchFn } = serverOf({ body: { runs: [RUN_ROW] } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const [run] = await ports.listRuns(new AbortController().signal);
+
+    expect(run).not.toHaveProperty('finished_at');
+    expect(run).not.toHaveProperty('harness');
+  });
+
+  it.each([
+    ['an end that is not a time or null', { ...RUN_ROW, finished_at: 12 }],
+    ['an empty harness', { ...RUN_ROW, harness: '' }],
+    ['a harness that is not text', { ...RUN_ROW, harness: null }],
     ['a status it does not know', { ...RUN_ROW, status: 'paused' }],
     ['no start time', { ...RUN_ROW, started_at: undefined }],
     ['no goal', { ...RUN_ROW, goal: undefined }],
@@ -996,6 +1023,34 @@ describe('createNextPorts, the state of a run', () => {
     });
   });
 
+  it('keeps the paths of a passed stage, and drops the empty list of the rest', async () => {
+    const { fetchFn } = serverOf({
+      body: {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: ['PLAN.md'] },
+            review: { status: 'running', outputs: [] },
+          },
+        },
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        stages: {
+          draft: { status: 'passed', outputs: ['PLAN.md'] },
+          review: { status: 'running' },
+        },
+      },
+    });
+    expect(reply.ok && reply.state.stages.review).not.toHaveProperty('outputs');
+  });
+
   it.each([
     ['no run', { status: 'running' }],
     [
@@ -1015,6 +1070,30 @@ describe('createNextPorts, the state of a run', () => {
     [
       'an exit code that is neither a number nor null',
       { run: { ...RUNNING.run, exit_code: 'none' } },
+    ],
+    [
+      'stage paths that are not a list',
+      {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: 'PLAN.md' },
+            review: { status: 'pending' },
+          },
+        },
+      },
+    ],
+    [
+      'a stage path that is not text',
+      {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: { status: 'passed', outputs: [7] },
+            review: { status: 'pending' },
+          },
+        },
+      },
     ],
   ])('refuses a reply with %s', async (_what, body) => {
     const { fetchFn } = serverOf({ body });

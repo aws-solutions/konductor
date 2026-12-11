@@ -46,8 +46,8 @@ use workflow_adapters::{
     check_ports, config_folders, find_program, record_root, resolve_harness, scan_repo_config,
     ClaudeHarness, FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found,
     HarnessChoice, InstalledFiles, KiroHarness, Library, Located, Lookup, ProjectDir, Scope,
-    Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, SystemLauncher,
-    FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
+    Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, StopCheck, StopMarker,
+    SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
@@ -66,6 +66,7 @@ use crate::cli::flow_interrupt;
 use crate::cli::output::{self, status, ColorMode};
 use crate::cli::FlowAction;
 
+mod stop;
 mod verify;
 mod view;
 
@@ -252,6 +253,21 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
                 terminal: &mut StdTerminal,
             };
             verify::verify(&context, &run_id, offered.as_deref(), &mut ports, out, err)
+        }
+        FlowAction::Stop { run_id } => {
+            let project_root = match find_project_root(cwd, home.as_deref()) {
+                Ok(root) => root,
+                Err(error) => return report_root_error(error, json, color, out, err),
+            };
+            let context = Context {
+                cwd,
+                project_root: &project_root,
+                home: home.as_deref(),
+                json,
+                color,
+                library: Library::builtin(),
+            };
+            stop::stop(&context, &run_id, out, err)
         }
         FlowAction::Trust { name, yes, revoke } => {
             // The record is keyed by the repository root, so `flow trust` finds the root the way `flow run` does,
@@ -645,7 +661,7 @@ fn run_workflow(
     };
     // The run keeps where its workflow was found and the hash of the file, so `flow verify` can find the same one.
     prepared.scope = Some(scope_name(found.scope).to_string());
-    prepared.workflow_hash = Some(workflow_core::trust::sha256_hex(found.text.as_bytes()));
+    prepared.keep_workflow(&found.text);
     // Kiro CLI starts in the project root and finds an agent there, then in the home folder, and nowhere else. This one
     // catalog checks the agents, builds the trust summary and the ambiguity check, and is the one the harness runs
     // from, so the file the user is shown is the file that runs.
@@ -745,7 +761,7 @@ fn run_workflow(
         .with_interrupt(Arc::clone(&interrupt))
         .with_end_leftovers(args.end_leftovers);
     // The harness holds a mutable borrow of the launcher above, so the checks get one of their own.
-    let mut check_launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
+    let check_launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
     // Without `timeout` the stage limit lasts only while this process does. One line says so before the first session,
     // and before the first check.
     if (matches!(choice, HarnessChoice::KiroCli) || has_run_check) && !launcher.guards_limit() {
@@ -797,6 +813,10 @@ fn run_workflow(
         );
     }
     let mut run = started.run;
+    // The run folder exists now, so the sessions and the checks can look for a stop request in it.
+    let stop = StopMarker::of_run(context.project_root, &run.run_id).check();
+    let mut launcher = launcher.with_stop_check(stop.clone());
+    let mut check_launcher = check_launcher.with_stop_check(stop.clone());
     let mut inner = build_harness(
         &choice,
         script,
@@ -811,6 +831,7 @@ fn run_workflow(
         context.project_root,
         context.color,
         None,
+        stop,
     );
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
@@ -883,12 +904,14 @@ fn build_harness<'a>(
     project_root: &Path,
     color: ColorMode,
     console: Option<ConsoleTaps>,
+    stop: StopCheck,
 ) -> Box<dyn Harness + 'a> {
     match script {
         Some(script) => Box::new(
             FakeHarness::new(script, Rc::clone(clock))
                 .with_console(console)
-                .with_root(project_root),
+                .with_root(project_root)
+                .with_stop_check(stop),
         ),
         None => {
             let cwd = project_root.to_string_lossy();
