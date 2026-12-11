@@ -2382,6 +2382,30 @@ test('an outage that outlasts 2, 5 and 10 min stops that seat only: every other 
     assert.equal(summary.not_tried.length, 9);
   }));
 
+// ---- credentials that run out during a long job (row 54, 12-11: exit 4 at 16:08, 57 min after a 1-hour session) ------
+test('credentials near expiry are exported again before the next call; the job goes on with the fresh ones', () =>
+  withRepo(async ({ run }) => {
+    const soon = { ...FRESH, sessionToken: 'soon-token', expiration: new Date(NOW_MS + 8 * 60000).toISOString() };
+    const later = { ...FRESH, sessionToken: 'later-token', expiration: new Date(NOW_MS + 60 * 60000).toISOString() };
+    let exports = 0;
+    const getCredentials = async () => (++exports === 1 ? soon : later);
+    const seen = new Set();
+    const stub = stubJudge(async (args) => { seen.add(args.credentials.sessionToken); return okResult(labelsReply(args.prompt)); });
+    const summary = await run(stub, { getCredentials });
+    assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
+    assert.equal(exports, 2, 'one renewal, then the fresh keys last');
+    assert.deepEqual([...seen], ['later-token'], 'no call used the keys that were about to end');
+  }));
+
+test('a renewal that brings no fresher credentials keeps the old ones; the 3-minute stop still applies', () =>
+  withRepo(async ({ run }) => {
+    const soon = { ...FRESH, expiration: new Date(NOW_MS + 8 * 60000).toISOString() };
+    let exports = 0;
+    const summary = await run(stubJudge(), { getCredentials: async () => { exports += 1; return soon; } });
+    assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
+    assert.ok(exports >= 2, 'asked again');
+  }));
+
 // ---- the kiro seat pre-check (owner 12-11): a seat whose last 3 calls failed unavailable asks once first ------------
 // A kiro seat turns on the rerun checks, so the panel must pass the three-family rule: the anthropic seat (the Claude
 // subject's own family) gets a DeepSeek model; the checklists keep their Claude writer.

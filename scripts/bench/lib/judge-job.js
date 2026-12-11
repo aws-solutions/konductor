@@ -63,8 +63,9 @@
  *     (systemic): that points at a credential or provider problem, not bad luck. A stopped seat starts no new call;
  *     every other seat finishes, then the job ends `stopped` (systemic), naming each stopped seat and the judgments
  *     it left (summary.not_tried), which a rerun asks.
- *   - fresh credentials are exported once for the configured profile, and no call starts within 3 minutes of their
- *     expiry; a credential error from a call stops the job too. Nothing more is written for that judgment.
+ *   - fresh credentials are exported for the configured profile at the start and again when they end within 10
+ *     minutes (renewCredentials; kept only when the new ones last longer), and no call starts within 3 minutes of
+ *     their expiry; a credential error from a call stops the job too. Nothing more is written for that judgment.
  *   - a result that cannot be stored (a full disk, a read-only folder) and a bug in a call end the job with that error:
  *     the calls in flight finish, no new call starts.
  *
@@ -986,6 +987,7 @@ const readVersionForConfig = (config) =>
  */
 async function judgeTry(ctx, job, state) {
   const { config, summary } = ctx;
+  await renewCredentials(ctx);
   state.attempts += 1;
   let result;
   const seatCall = judgeCallFor({ seat: job.seat, config, layout: ctx.layout, judgeCall: ctx.judgeCall, kiroCaller: ctx.kiroCaller });
@@ -1441,6 +1443,44 @@ function finishJudging({ summary, jobs, estimated, log }) {
   return summary;
 }
 
+/** Keys this close to their expiry are exported again before the next call (row 54, 12-11: 1-hour sessions). */
+const RENEW_BEFORE_MS = 10 * 60 * 1000;
+/** At most one renewal try a minute, so a source that has nothing fresher is not asked before every call. */
+const RENEW_EVERY_MS = 60 * 1000;
+
+/**
+ * Exports the credentials again when the current ones end within RENEW_BEFORE_MS, and keeps the new ones only when
+ * they last longer. A long judge job then runs on as long as the profile's source gives fresh keys (an ada or SSO
+ * refresh); otherwise the 3-minute stop (assertFresh) ends it as before. One renewal runs at a time for all seats.
+ * @param {object} ctx the run context (credentials, exportCredentials, renewal, secretLiterals, now, log).
+ */
+async function renewCredentials(ctx) {
+  if (!ctx.exportCredentials) return;
+  const expiresAt = Date.parse(ctx.credentials?.expiration);
+  if (!Number.isFinite(expiresAt) || expiresAt - ctx.now() >= RENEW_BEFORE_MS) return;
+  if (!ctx.renewal.running) {
+    if (ctx.now() - ctx.renewal.tried < RENEW_EVERY_MS) return;
+    ctx.renewal.tried = ctx.now();
+    ctx.renewal.running = (async () => {
+      try {
+        const fresh = await ctx.exportCredentials();
+        if (Date.parse(fresh?.expiration) > expiresAt) {
+          ctx.secretLiterals.push(...opencode.exportedSecrets(fresh));
+          ctx.rebuildRedactor();
+          ctx.credentials = fresh;
+          ctx.log(`judge: AWS credentials renewed, now ending ${fresh.expiration}`);
+        }
+      } catch (error) {
+        // The old keys stay; the guard stops the job near their expiry if no renewal works.
+        ctx.log(`judge: the AWS credentials could not be renewed: ${ctx.runRedactor(String(error?.message), { maxChars: STOP_MESSAGE_CHARS })}`);
+      } finally {
+        ctx.renewal.running = null;
+      }
+    })();
+  }
+  await ctx.renewal.running;
+}
+
 /**
  * Opens the ledger, credentials, redactor and breaker of a paid judge run and puts them in the run context.
  * @param {object} ctx the run context; filled in place.
@@ -1454,12 +1494,18 @@ async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion
   const credentials = await getCredentials(config);
   awsCredentials.assertFresh(credentials, { now, label: 'the judge job' });
   ctx.credentials = credentials;
+  // The guard reads the current keys: renewCredentials swaps in fresher ones during a long job.
   ctx.credentialGuard = {
-    assertFresh: (label) => awsCredentials.assertFresh(credentials, { now, label }),
+    assertFresh: (label) => awsCredentials.assertFresh(ctx.credentials, { now, label }),
   };
+  ctx.exportCredentials = () => getCredentials(config);
+  ctx.renewal = { tried: -Infinity, running: null };
   // The exported secret key and session token have no secret shape the module redactor knows, so the ledger, the
-  // retry helper and the breaker get a redactor that removes these exact values too.
-  ctx.runRedactor = createRedactor({ literals: opencode.exportedSecrets(credentials) });
+  // retry helper and the breaker get a redactor that removes these exact values too, and those of every renewal.
+  ctx.secretLiterals = [...opencode.exportedSecrets(credentials)];
+  let current = createRedactor({ literals: ctx.secretLiterals });
+  ctx.rebuildRedactor = () => { current = createRedactor({ literals: ctx.secretLiterals }); };
+  ctx.runRedactor = (text, options) => current(text, options);
   ctx.openCodeVersion = null;
   try {
     ctx.openCodeVersion = await readVersion(config);
