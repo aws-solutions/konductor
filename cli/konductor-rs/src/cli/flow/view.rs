@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// view.rs: `konductor flow view <name> [--harness h]`.
+// view.rs: `konductor flow view <name> [--harness h] [--port n]`.
 //
-// It starts the canvas server (`workflow_adapters::canvas`) on the loopback address and prints the launch address on
-// one line. It finds the workflow, and keeps the run lock, the run state and the sessions of a run, in the project root
-// that `flow run` finds, so that the two cannot run in one checkout at once. Where no root can be found it works on the
-// working folder as `flow check` and `flow show` do, needs no `$HOME` and never exits 64 or 77 for the root. A workflow
-// with errors does not stop the server, so that it can be fixed in the Designer. Only a file that is not there is a
-// usage error.
+// It starts the canvas server (`workflow_adapters::canvas`) on the loopback address, on `--port` or else on a port the
+// system picks, and prints the launch address on one line. A port that cannot be bound is found before the trust
+// question is asked. It finds the workflow, and keeps the run lock, the run state and the sessions of a run, in the
+// project root that `flow run` finds, so that the two cannot run in one checkout at once. Where no root can be found it
+// works on the working folder as `flow check` and `flow show` do, needs no `$HOME` and never exits 64 or 77 for the
+// root. A workflow with errors does not stop the server, so that it can be fixed in the Designer. Only a file that is
+// not there is a usage error.
 //
 // A run that the canvas starts goes through the same checks as `flow run`: the trust gate (without the question), the
 // workspace lock, the harness and the runner. The canvas never grants trust. If the workflow needs confirmation and
@@ -25,8 +26,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use workflow_adapters::canvas::{
-    new_secret, CanvasConfig, CanvasError, CanvasServer, RunEntry, StartRefusal, StartRequest,
-    StartedRun, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
+    new_secret, probe_port, CanvasConfig, CanvasError, CanvasServer, RunEntry, StartRefusal,
+    StartRequest, StartedRun, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
 };
 use workflow_adapters::process::current_owner;
 use workflow_adapters::run_events::RunEvents;
@@ -95,6 +96,31 @@ pub(super) struct Args {
     /// `--end-leftovers`: a run started from the canvas also ends a marked process that left the group of an abandoned run
     /// that nothing has settled yet. The settle that lists the runs does not carry it.
     pub end_leftovers: bool,
+    /// `--port`: the port of `127.0.0.1` to listen on. Without it the system picks one. There is no way to name an
+    /// address.
+    pub port: Option<u16>,
+}
+
+/// What `flow view` says when the port that `--port` named cannot be bound. The same words come from the check made
+/// before the trust question and from the bind itself.
+fn port_message(port: u16, why: &std::io::Error) -> String {
+    format!("{why}: the canvas server could not bind 127.0.0.1:{port}. Pick another port.")
+}
+
+/// What `flow view` says when a bind that named no port fails. It keeps its own words, so that a person who gave no
+/// port is not told to pick another one.
+fn bind_message(why: &std::io::Error) -> String {
+    format!("The canvas server could not start: {why}.")
+}
+
+/// The refusal for a `--port` that cannot be bound now, made before anything is asked of the person or recorded. The
+/// bind in `CanvasServer::start` still decides: this only keeps a question from being asked about a server that will
+/// not start.
+fn probe_requested_port(port: Option<u16>) -> Option<String> {
+    match probe_port(port?) {
+        Err(CanvasError::PortBind(port, why)) => Some(port_message(port, &why)),
+        _ => None,
+    }
 }
 
 /// The folder of the built page: `KONDUCTOR_CANVAS_DIR`, else `dist/` next to this program.
@@ -292,6 +318,11 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
         return fail(&message, EXIT_RECORD, &context, out, err);
     };
 
+    // A port that is taken ends the command here, before a trust question that the person would answer for nothing.
+    if let Some(message) = probe_requested_port(args.port) {
+        return fail(&message, EXIT_RECORD, &context, out, err);
+    }
+
     // A workflow that is not in a project is refused a run, as `flow run` refuses it, so asking about trust would
     // record nothing that a run could use.
     match &run_root {
@@ -356,6 +387,7 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
         harness: choice.name().to_string(),
         konductor_version: env!("CARGO_PKG_VERSION").to_string(),
         page_dir,
+        port: args.port,
         launch_code,
         entry: Arc::new(entry),
         clock: Arc::new(SystemClock),
@@ -367,9 +399,11 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
     let server = match CanvasServer::start(config) {
         Ok(server) => server,
         Err(CanvasError::Page(why)) => return fail(&why, EXIT_RECORD, &context, out, err),
+        Err(CanvasError::PortBind(port, why)) => {
+            return fail(&port_message(port, &why), EXIT_RECORD, &context, out, err)
+        }
         Err(CanvasError::Bind(why)) => {
-            let message = format!("The canvas server could not start: {why}.");
-            return fail(&message, EXIT_RECORD, &context, out, err);
+            return fail(&bind_message(&why), EXIT_RECORD, &context, out, err);
         }
     };
     if let Err(error) = stop_on_signal(&stop) {
@@ -844,6 +878,19 @@ fn stop_on_signal(stop: &Arc<AtomicBool>) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_taken_port_and_a_bind_that_named_no_port_have_their_own_words() {
+        let why = std::io::Error::new(std::io::ErrorKind::AddrInUse, "address in use");
+        assert_eq!(
+            port_message(8123, &why),
+            "address in use: the canvas server could not bind 127.0.0.1:8123. Pick another port."
+        );
+        assert_eq!(
+            bind_message(&why),
+            "The canvas server could not start: address in use."
+        );
+    }
+
     const PROJECT: &str = concat!(
         "format: konductor/1\n",
         "name: x\n",
@@ -1123,6 +1170,7 @@ mod tests {
                 fake_script: Some(script.clone()),
                 fake_script_env: None,
                 end_leftovers: false,
+                port: None,
             };
             let code = view_in(args, context, &mut out, &mut err);
             let err = String::from_utf8(err).unwrap();
