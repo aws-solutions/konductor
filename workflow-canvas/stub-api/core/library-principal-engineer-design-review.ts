@@ -117,7 +117,7 @@ params:
     description: The path of the design document to review. The document itself is never edited; corrections go to a working copy.
     required: true
   output_file:
-    description: Also copy the report to this path. Left empty, it goes beside the document as <doc-name>-principal-engineer-review.md.
+    description: Also copy the report to this path. It is always saved as pe-review/principal-engineer-review.md too. Left empty, the copy goes beside the document as <doc-name>-principal-engineer-review.md.
 stages:
   - name: load
     agent: k-architect
