@@ -509,6 +509,34 @@ test('capture the Run view asking for the declared params', async ({
   await saveFullPageScreenshot(canvas.page, 'next-run-params');
 });
 
+// A browser in half a screen, where Run sits too near the left edge for the
+// panel to open leftward from it.
+async function openParamsNarrow(page: Page, dark = false) {
+  await page.setViewportSize({ width: 480, height: 900 });
+  const canvas = await openDeclaringParams(page);
+  if (dark) {
+    await page.keyboard.press('Escape');
+    await canvas.switchTheme();
+    await canvas.openGoal();
+  }
+  await expect(canvas.page.getByLabel('branch')).toHaveValue('main');
+  return canvas;
+}
+
+test('capture the Run params panel in a narrow window', async ({ page }) => {
+  const canvas = await openParamsNarrow(page);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-params-narrow');
+});
+
+test('capture the Run params panel in a narrow window in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openParamsNarrow(page, true);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-params-narrow-dark');
+});
+
 test('capture the Run view after a run has passed', async ({ canvas }) => {
   await answerRunWith(canvas.page, [
     running(1, 'draft'),
