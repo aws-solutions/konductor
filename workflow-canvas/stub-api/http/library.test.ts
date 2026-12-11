@@ -317,8 +317,7 @@ describe('POST /api/library/{name}/copy', () => {
       status: 200,
       body: { name: 'review-copy', read_only: false },
     });
-    // The shipped review workflow declares `diff_input` as required with no
-    // default, so a start without it is refused before trust is read.
+    // The copy is not trusted yet, so its start is refused before any stage runs.
     const run = await stub().client.post('/api/run', {
       name: 'review-copy',
       params: { goal: 'Review this change', diff_input: 'main...HEAD' },

@@ -53,7 +53,7 @@ report has a CRITICAL or IMPORTANT finding open. Detail in
 - For `k-test-coverage-review`: **both** `source_dir` and `test_dir`. It will not proceed if
   either is missing.
 - For `k-adversarial-pull-request-review`: `diff_input` (git diff output, file paths, or raw PR
-  diff) — **always required**. `pr_url` is optional and context-only; it never supplies the diff.
+  diff) or `pr_url`. With only `pr_url`, the SOP fetches the diff with `gh`, which must be signed in.
 - Git history, if you want any of these to diff against `main` / `mainline` rather than scanning the
   whole directory.
 

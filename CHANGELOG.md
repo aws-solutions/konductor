@@ -180,7 +180,7 @@ reference.
 - `library/k-context-gathering` stops when a question it must answer has no answer, and takes `answers` for a run started again.
 - `library/k-plan` stops when the objective has no defined success criteria.
 - `library/k-pre-cr-critique` stops when there is nothing to critique.
-- `library/k-test-coverage-review` takes `scope_declined` and `dry_run`, and stops when neither scope flag is set.
+- `library/k-test-coverage-review` takes `dry_run`.
 - Library recipes ask for less: the adversarial review takes `diff_input` or `pr_url`, the coverage review one `e2e_planning` answer, and `source_dir` defaults to `.`.
 - The Library's planned rows say more fully what each waits for, such as a user-only start or a browser that can write.
 - `library/k-verify` writes its evidence report when the build, tests or lint fail, then stops.
