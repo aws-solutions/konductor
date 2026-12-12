@@ -300,8 +300,8 @@ first, in the words of what is opening.
 The **Library** view lists recipes shipped by the server. Ready entries open
 read-only with the same Design drawing and YAML pane as a recipe file, and
 with the components tray greyed, saying to copy the recipe to change or run
-it. **Copy and edit** asks for a recipe name, copies the entry into the workflows folder,
-where recipes live, and
+it. **Copy and edit** asks for a recipe name, copies the entry into the
+workflows folder, where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
 come last, under **Upcoming**, and show what they are waiting for, with no
 button to open or copy them. A ready shipped
