@@ -183,8 +183,12 @@ test('stub kiro-cli + throwaway key: full prepare-only passes (skips without a c
   const r = run(['0', '--prepare-only'], {
     PLANT_CS: live.cs, PLANT_VENV: live.venv, PLANT_KBIN: kiro,
     PLANT_KEY: path.join(d, 'key', 'private.pem'), PLANT_KEYS: path.join(d, 'keys.json'), PLANT_R: path.join(d, 'r'),
+    PLANT_RID: 'plant-counted-r2', // D-319: a cut in another release folder is signed with that folder's id, not r1
   });
   assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /RID=plant-counted-r2\b/);
+  assert.doesNotMatch(r.stdout, /plant-counted-r1/);
+  assert.match(fs.readFileSync(path.join(d, 'r', 'release', 'manifest.json'), 'utf8'), /plant-counted-r2/);
   assert.match(r.stdout, /release intake: ok/);
   assert.match(r.stdout, /policy test: ok/);
   assert.match(r.stdout, /prepare-only passed/);
