@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Run state on disk: `<project root>/.konductor/runs/<run-id>/state.json`, with `workflow.yml` beside it (the exact text
-//! of the workflow the run started from), git-ignored through
-//! `.konductor/.gitignore`.
+//! of the workflow the run started from) and `params.json` (the value of each param the run started with), git-ignored
+//! through `.konductor/.gitignore`.
 //!
 //! Each state write also appends the stage changes it makes to `events.jsonl` in the same folder (see
 //! [`crate::run_events`]), after the state is in place. The state is the truth: a failed append is reported on standard
 //! error and does not fail the write.
 //!
-//! Nothing is read or written through a link: `.konductor`, `runs`, a run folder, `state.json` and `.gitignore` must
+//! Nothing is read or written through a link: `.konductor`, `runs`, a run folder, each file in it and `.gitignore` must
 //! each be what they say, or the store refuses. A state document is replaced as one step: it is written to a new file
 //! in the same folder and renamed over the old one.
 //!
@@ -15,7 +15,7 @@
 //! [`crate::stop`]). The store only looks at it.
 
 use std::collections::hash_map::RandomState;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{ErrorKind, Read, Write};
@@ -23,8 +23,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use workflow_core::events::Event;
+use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_FILE_BYTES;
 use workflow_core::ports::{Clock, PortError, RunStore};
+use workflow_core::rules::is_param_name;
 use workflow_core::run::Run;
 use workflow_core::time::is_run_id;
 
@@ -39,6 +41,9 @@ pub const RUNS_DIR: &str = ".konductor/runs";
 pub const STATE_FILE: &str = "state.json";
 /// The file in each run folder that holds the exact text of the workflow the run started from.
 pub const WORKFLOW_FILE: &str = "workflow.yml";
+/// The file in each run folder that holds the value of each param the run started with. Values may be secrets, so it
+/// is private to the owner and never logged.
+pub const PARAMS_FILE: &str = "params.json";
 /// The line in `.konductor/.gitignore` that keeps the runs out of git.
 pub const RUNS_IGNORE_PATTERN: &str = "runs/";
 
@@ -160,13 +165,15 @@ impl RunStore for FileRunStore {
 
     fn discard(&mut self, run_id: &str) -> Result<(), PortError> {
         let dir = self.run_dir(run_id)?;
-        // The copy of the workflow that a start wrote before its state failed goes too, but only while there is no
-        // state: a run with a state is never lost here. `remove_dir` removes only an empty folder.
-        let copy = dir.join(WORKFLOW_FILE);
+        // The copy of the workflow and the params that a start wrote before its state failed go too, but only while
+        // there is no state: a run with a state is never lost here. `remove_dir` removes only an empty folder.
         let no_state = fs::symlink_metadata(dir.join(STATE_FILE))
             .is_err_and(|e| e.kind() == ErrorKind::NotFound);
-        if no_state && fs::symlink_metadata(&copy).is_ok_and(|meta| meta.is_file()) {
-            let _ = fs::remove_file(&copy);
+        for name in [WORKFLOW_FILE, PARAMS_FILE] {
+            let file = dir.join(name);
+            if no_state && fs::symlink_metadata(&file).is_ok_and(|meta| meta.is_file()) {
+                let _ = fs::remove_file(&file);
+            }
         }
         fs::remove_dir(&dir).map_err(|e| io_error("could not remove", &dir, e))
     }
@@ -186,6 +193,47 @@ impl RunStore for FileRunStore {
     fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
         let path = self.run_dir(run_id)?.join(WORKFLOW_FILE);
         read_regular(&path, MAX_FILE_BYTES as u64)
+    }
+
+    fn write_params(
+        &mut self,
+        run_id: &str,
+        params: &BTreeMap<String, String>,
+    ) -> Result<(), PortError> {
+        let dir = self.run_dir(run_id)?;
+        let document = Json::Object(
+            params
+                .iter()
+                .map(|(name, value)| (name.clone(), Json::str(value)))
+                .collect(),
+        );
+        write_replacing_with(
+            &dir.join(PARAMS_FILE),
+            document.compact().as_bytes(),
+            Some(PRIVATE_FILE),
+            temp_path,
+        )
+    }
+
+    /// The params are read like the state, and a document that is not an object of param names to strings is an
+    /// error. No message holds a value.
+    fn read_params(&self, run_id: &str) -> Result<Option<BTreeMap<String, String>>, PortError> {
+        let path = self.run_dir(run_id)?.join(PARAMS_FILE);
+        let Some(text) = read_regular(&path, MAX_STATE_BYTES)? else {
+            return Ok(None);
+        };
+        let not_params = || PortError(format!("{} is not a params document", path.display()));
+        let Ok(Json::Object(entries)) = json::parse(&text) else {
+            return Err(not_params());
+        };
+        entries
+            .into_iter()
+            .map(|(name, value)| match value {
+                Json::Str(value) if is_param_name(&name) => Ok((name, value)),
+                _ => Err(not_params()),
+            })
+            .collect::<Result<_, _>>()
+            .map(Some)
     }
 
     fn write_state(&mut self, run_id: &str, text: &str) -> Result<(), PortError> {
@@ -422,7 +470,8 @@ pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> Result<(), PortError
     write_replacing_with(path, bytes, None, temp_path)
 }
 
-/// The mode of a run state file: the owner reads and writes it, and nobody else. A state holds the goal of a run.
+/// The mode of a run state file: the owner reads and writes it, and nobody else. A state holds the goal of a run, and
+/// the params file its params.
 pub(crate) const PRIVATE_FILE: u32 = 0o600;
 /// The mode of a run folder: only the owner enters it.
 #[cfg(unix)]
@@ -656,6 +705,109 @@ mod tests {
             store.read_workflow(&kept).unwrap().as_deref(),
             Some("name: b\n")
         );
+    }
+
+    fn params_of(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn params_are_kept_whole_and_read_back_and_a_run_without_them_reads_none() {
+        let project = Scratch::new("workflow-run-store-params");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        assert_eq!(store.read_params(&run_id).unwrap(), None);
+        let params = params_of(&[
+            ("goal", "  Add a greeting\nto the README  "),
+            ("pr_url", "https://example.com/pull/7"),
+            (
+                "token",
+                &format!("\"quoted\" \\ \u{1f}{}😀", "é".repeat(70_000)),
+            ),
+            ("empty", ""),
+        ]);
+        store.write_params(&run_id, &params).unwrap();
+        assert_eq!(store.read_params(&run_id).unwrap(), Some(params));
+        let state = store.runs_dir().join(&run_id).join(STATE_FILE);
+        store.write_state(&run_id, "{}").unwrap();
+        assert!(!fs::read_to_string(state).unwrap().contains("pr_url"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_params_file_is_private_to_the_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let project = Scratch::new("workflow-run-store-params-mode");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        store
+            .write_params(&run_id, &params_of(&[("goal", "g")]))
+            .unwrap();
+        let path = store.runs_dir().join(&run_id).join(PARAMS_FILE);
+        assert_eq!(
+            fs::metadata(path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+
+    /// A link where the params file goes is neither written through nor read through, and the file it points at stays
+    /// as it was.
+    #[cfg(unix)]
+    #[test]
+    fn the_params_are_never_written_or_read_through_a_link() {
+        let project = Scratch::new("workflow-run-store-params-link");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        let outside = project.join("outside.json");
+        fs::write(&outside, "{\"goal\":\"theirs\"}").unwrap();
+        let path = store.runs_dir().join(&run_id).join(PARAMS_FILE);
+        std::os::unix::fs::symlink(&outside, &path).unwrap();
+        assert!(store
+            .write_params(&run_id, &params_of(&[("goal", "mine")]))
+            .is_err());
+        assert!(store.read_params(&run_id).is_err());
+        assert_eq!(
+            fs::read_to_string(&outside).unwrap(),
+            "{\"goal\":\"theirs\"}"
+        );
+        assert!(fs::symlink_metadata(&path).unwrap().is_symlink());
+    }
+
+    #[test]
+    fn a_params_file_that_is_not_names_to_strings_is_an_error_that_holds_no_value() {
+        let project = Scratch::new("workflow-run-store-params-bad");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        let path = store.runs_dir().join(&run_id).join(PARAMS_FILE);
+        for text in [
+            "{\"goal\":\"SECRET-k9\",\"n\":1}",
+            "{\"Bad Name\":\"SECRET-k9\"}",
+            "[\"SECRET-k9\"]",
+            "{\"goal\":\"SECRET-k9\"",
+        ] {
+            fs::write(&path, text).unwrap();
+            let error = store.read_params(&run_id).unwrap_err();
+            assert!(!error.0.contains("SECRET-k9"), "{text}: {}", error.0);
+        }
+    }
+
+    #[test]
+    fn discard_drops_the_params_of_a_start_that_wrote_no_state_and_keeps_those_of_a_run() {
+        let project = Scratch::new("workflow-run-store-params-discard");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let params = params_of(&[("goal", "g")]);
+        let failed = store.reserve("20261105-1200").unwrap();
+        store.write_params(&failed, &params).unwrap();
+        store.discard(&failed).unwrap();
+        assert!(!store.runs_dir().join(&failed).exists());
+        let kept = store.reserve("20261105-1200").unwrap();
+        store.write_params(&kept, &params).unwrap();
+        store.write_state(&kept, "{}").unwrap();
+        assert!(store.discard(&kept).is_err());
+        assert_eq!(store.read_params(&kept).unwrap(), Some(params));
     }
 
     /// A name that was a regular file when it was looked at and is another file, or a pipe, by the time it is opened is
