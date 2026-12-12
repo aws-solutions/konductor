@@ -1355,24 +1355,24 @@ draws the floor of the one that is opened.
   read-only, with nothing to type into. The `KONDUCTOR_RESULT` line a stage
   ends with is left out (`shownLines`), since the stage's state says what it
   meant. A stage that stopped the run for `RESULT_INVALID` or `RESULT_FAILURE`
-  keeps it, as it is what went wrong. It keeps at most `PANEL_LINE_LIMIT`
-  lines of that stage and says when an earlier one is not among them, so a
-  long stage cannot grow the page without end. It stays on its last line as
-  lines arrive, until the person scrolls up; a **Jump to latest** control then
-  appears, which puts it back and follows again. That control takes itself off
-  the page once the box follows again, whether by the jump, by a new stage
-  beginning, or by the lines no longer overflowing, so a keyboard on it moves
-  to the box of lines first rather than being left on the document body. A
+  keeps the line, as that line is what went wrong. The output keeps at most
+  `PANEL_LINE_LIMIT` lines of that stage and says when an earlier one is not
+  among them, so a long stage cannot grow the page without end. It stays on its
+  last line as lines arrive, until the person scrolls up; a **Jump to latest**
+  control then appears, which puts it back and follows again. That control takes
+  itself off the page once the box follows again, whether by the jump, by a new
+  stage beginning, or by the lines no longer overflowing, so a keyboard on it
+  moves to the box of lines first rather than being left on the document body. A
   stage that has printed nothing has no box yet, so the keyboard goes to the
-  **Harness output** title instead. It jumps
-  with no animation, so it does not move against a reduced motion setting.
-  Another stage, and another run of the same stage, start the box at their own
-  last line and following, so a box scrolled up in one run does not offer to
-  jump over the empty output of the next. There is no console dock along the
-  foot: the lines on the cards and the lines here are the same `console`
-  events of the one run the page follows, so neither fetches anything and one
-  rule says what an empty output means. The box of lines is the same code pane
-  the tabs use, so it keeps that pane's colours, edge and keyboard ring.
+  **Harness output** title instead. It jumps with no animation, so it does not
+  move against a reduced motion setting. Another stage, and another run of the
+  same stage, start the box at their own last line and following, so a box
+  scrolled up in one run does not offer to jump over the empty output of the
+  next. There is no console dock along the foot: the lines on the cards and the
+  lines here are the same `console` events of the one run the page follows, so
+  neither fetches anything and one rule says what an empty output means. The box
+  of lines is the same code pane the tabs use, so it keeps that pane's colours,
+  edge and keyboard ring.
 - **Run** in the page header opens the goal panel, which closes on Escape and
   on a click outside it and puts the keyboard in the Goal box when it opens.
   The **Run** in it calls `POST /api/run` with the goal and the other input

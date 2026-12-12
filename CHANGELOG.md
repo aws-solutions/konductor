@@ -206,7 +206,7 @@ reference.
   after upgrading, even at the same version, writes every file again instead of reporting "already at version", and
   local edits to installed agent and skill files are overwritten. Later runs at the same version skip as before,
   except for a target whose last run failed, which writes again.
-- The canvas run says which files or checks a blocked stage declares, how the run ended, and hides the raw result line unless the stage stopped on it.
+- The canvas run names the files or checks a blocked stage declares, ends with the paths it reported or why it halted, and hides the raw result line unless the stage stopped on it.
 
 ### Security
 
