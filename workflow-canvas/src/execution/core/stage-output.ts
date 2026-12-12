@@ -48,16 +48,24 @@ export function stageOutputReady(stage: FollowedStage): boolean {
   return stage.status === 'passed' || stage.status === 'blocked';
 }
 
+/** The most bytes of UTF-8 in the text of one record. */
+const RECORD_BYTES = 8192;
+const utf8 = new TextEncoder();
+
 /**
- * Joins records of one kind in a row. The server splits a long text over
- * several records of one kind, cut at any byte, so they join with nothing
- * between them.
+ * Joins the parts of one long text. The server splits a text of more than
+ * 8192 bytes over records of one kind, cut at a character boundary, so every
+ * part but the last fills its record to within 3 bytes. Records of one kind
+ * that are not such parts, such as two notes, stay apart.
  */
 export function keptBlocks(records: readonly StageOutputRecord[]): KeptBlock[] {
   const blocks: KeptBlock[] = [];
+  let split = false;
   for (const record of records) {
     const last = blocks.at(-1);
-    if (last?.kind === record.kind) {
+    const joins = split && last?.kind === record.kind;
+    split = utf8.encode(record.text).length > RECORD_BYTES - 4;
+    if (last !== undefined && joins) {
       blocks[blocks.length - 1] = {
         kind: last.kind,
         text: last.text + record.text,
@@ -84,6 +92,9 @@ export async function readKeptOutput(
 ): Promise<KeptOutput> {
   const records: StageOutputRecord[] = [];
   let offset = 0;
+  // shortcut: reads from 0 and holds the whole file, which is written once and
+  // is about 1 MiB at most. Resume from the last next_offset, and cap what is
+  // held, once the file grows while a stage runs.
   for (;;) {
     const part = await read(runId, stage, offset, signal);
     records.push(...part.records);

@@ -55,7 +55,8 @@ function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
  * read-only Goal panel, shown once the reads give up, gives all of it the
  * list holds.
  *
- * It draws what `controller` holds and fetches nothing; the run is followed by
+ * It draws what `controller` holds and fetches nothing itself: the Agent view
+ * reads a stage's kept output through `readStageOutput`. The run is followed by
  * the page, which keeps that controller whether this view is on show or not,
  * so a change of tab does not stop the only follower of a run. A trust
  * refusal opens a dialog with the command that trusts the recipe. It adds no

@@ -69,9 +69,11 @@ describe('the output a stage kept, in the Agent tab', () => {
     const read = readerOf();
     render(panelOf(stageOf(), read));
 
-    const box = within(
-      await screen.findByRole('region', { name: 'Kept output of draft' }),
-    );
+    const region = await screen.findByRole('region', {
+      name: 'Kept output of draft',
+    });
+    expect(region.getAttribute('tabindex')).toBe('0');
+    const box = within(region);
     expect(read).toHaveBeenCalledWith(RUN_ID, 'draft', 0, expect.anything());
     const blocks = screen
       .getAllByTestId('run-kept-block')
@@ -83,6 +85,22 @@ describe('the output a stage kept, in the Agent tab', () => {
       'ls -la',
     ]);
     expect(box.getByText('Wrote DRAFT.md.').tagName).toBe('PRE');
+  });
+
+  it('shows markup in a kept text as text', async () => {
+    const markup = '<img src=x onerror="alert(1)">';
+    render(
+      panelOf(
+        stageOf(),
+        readerOf({ ...KEPT, records: [{ kind: 'final', text: markup }] }),
+      ),
+    );
+
+    const region = await screen.findByRole('region', {
+      name: 'Kept output of draft',
+    });
+    expect(within(region).getByText(markup).tagName).toBe('PRE');
+    expect(region.querySelector('img')).toBeNull();
   });
 
   it('keeps the live lines beside it', async () => {

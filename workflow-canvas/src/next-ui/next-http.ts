@@ -43,16 +43,16 @@ import type { RunParams } from '../run-view/run-params';
 import type { ListRuns } from '../run-view/use-run-history';
 
 /*
- * The calls of the views, apart from the API client of `api/http-api.ts`:
- * the extra fields of the workflow, the agents, the Library, its copies and
- * new workflows, the past runs, the events and the state of a run, the start
- * of a run with its params and the ask to stop it, the state of the run's
- * checks, the harness a run used, the output a stage kept and a check of a
- * text that keeps the lines of each stage. They talk to the relative `/api`, as the client does, so
- * the page and the server share one origin. All but the long poll of the
- * events carry the transport and the error reading of `api/http-api.ts` and
- * `api/parse.ts`, so an error of these calls says what to do about it in the
- * same words; the follower reads the long poll itself.
+ * The calls of the views, apart from the API client of `api/http-api.ts`: the
+ * extra fields of the workflow, the agents, the Library, its copies and new
+ * workflows, the past runs, the events and the state of a run, the start of a
+ * run with its params and the ask to stop it, the state of the run's checks,
+ * the harness a run used, the output a stage kept and a check of a text that
+ * keeps the lines of each stage. They talk to the relative `/api`, as the
+ * client does, so the page and the server share one origin. All but the long
+ * poll of the events carry the transport and the error reading of
+ * `api/http-api.ts` and `api/parse.ts`, so an error of these calls says what to
+ * do about it in the same words; the follower reads the long poll itself.
  */
 
 type Fetch = typeof fetch;

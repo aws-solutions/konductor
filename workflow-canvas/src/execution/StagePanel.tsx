@@ -260,14 +260,14 @@ function YamlTab({
  *
  * **Agent** is the tab a run is watched on: tiles for what the stage is doing
  * now, how long it has been at work and the harness, over the output that
- * harness streams. The run streams those lines once, to the page, so the
- * lines here and the ones on the stage card are the same lines and neither
- * fetches them. Once the stage's session has ended, the tab reads the output
- * the stage kept, which outlives the live lines. **Stages** is every stage of the recipe as a row, so a
- * person reaches any of them without hunting for its card in a long drawing;
- * a row picks that stage, as clicking its card does. The tabs are Cloudscape
- * `Tabs`, as the Design view's side panel uses, so the arrow keys move
- * between them and each panel is reachable with Tab.
+ * harness streams. The run streams those lines once, to the page, so the lines
+ * here and the ones on the stage card are the same lines and neither fetches
+ * them. Once the stage's session has ended, the tab reads the output the stage
+ * kept, which outlives the live lines. **Stages** is every stage of the recipe
+ * as a row, so a person reaches any of them without hunting for its card in a
+ * long drawing; a row picks that stage, as clicking its card does. The tabs are
+ * Cloudscape `Tabs`, as the Design view's side panel uses, so the arrow keys
+ * move between them and each panel is reachable with Tab.
  *
  * Which tab is chosen belongs to the caller, not here, so the tab a person
  * chose stays chosen as the run moves from stage to stage.

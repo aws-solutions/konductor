@@ -60,19 +60,35 @@ describe('stageOutputReady', () => {
 
 describe('keptBlocks', () => {
   it('joins the parts of one long text with nothing between them', () => {
+    // 2730 three-byte characters are 8190 bytes, a cut moved back to a boundary.
+    const full = 'a'.repeat(8192);
+    const moved = '\u20ac'.repeat(2730);
     expect(
       keptBlocks([
-        { kind: 'final', text: 'Wrote DR' },
-        { kind: 'final', text: 'AFT.md.' },
+        { kind: 'final', text: full },
+        { kind: 'final', text: moved },
+        { kind: 'final', text: 'end.' },
         { kind: 'stderr', text: 'warn' },
         { kind: 'note', text: 'one' },
         { kind: 'final', text: 'again' },
       ]),
     ).toEqual([
-      { kind: 'final', text: 'Wrote DRAFT.md.' },
+      { kind: 'final', text: `${full}${moved}end.` },
       { kind: 'stderr', text: 'warn' },
       { kind: 'note', text: 'one' },
       { kind: 'final', text: 'again' },
+    ]);
+  });
+
+  it('keeps two notes in a row apart', () => {
+    expect(
+      keptBlocks([
+        { kind: 'note', text: 'stopped' },
+        { kind: 'note', text: 'failed' },
+      ]),
+    ).toEqual([
+      { kind: 'note', text: 'stopped' },
+      { kind: 'note', text: 'failed' },
     ]);
   });
 });

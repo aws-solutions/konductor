@@ -1370,11 +1370,11 @@ draws the floor of the one that is opened.
   **Final message**, **Error output**, **Note**, and **Left out** where bytes
   were dropped; a kind the page does not know shows as plain text with no
   label. The live lines are gone a minute after the run ends, so this is what
-  a reload, or a past run opened in Runs, shows of what the agent said. It is
-  read again each time a `stage_state` event moves the stage on. A stage that
-  kept nothing (404 `no_output`) says **This stage kept no output.** in a
-  quiet line, with no alert. A server whose session does not list
-  `getStageOutput` is not asked, and the tab shows the live lines only.
+  a reload, or a past run opened in Runs, shows. It is read again each time a
+  `stage_state` event moves the stage on. A stage that kept nothing (404
+  `no_output`) says **This stage kept no output.** in a quiet line, with no
+  alert. A server whose session does not list `getStageOutput` is not asked,
+  and the tab shows the live lines only.
 - **Run** in the page header opens the goal panel, which closes on Escape and
   on a click outside it and puts the keyboard in the Goal box when it opens.
   The **Run** in it calls `POST /api/run` with the goal and the other input
