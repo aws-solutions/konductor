@@ -137,9 +137,9 @@ describe('tapSessions and the workflow the page shows', () => {
     // workflow, so the token of the calls must be the newer one.
     const shown = await source.current();
     expect(tap.tokenOf(older)).toBe('token-older');
-    expect(shown.ok && shown.workflow.document).toBe(newer);
-    expect(shown.ok && tap.tokenOf(shown.workflow.document)).toBe(
-      'token-newer',
-    );
+    expect(shown.ok && shown.workflow?.document).toBe(newer);
+    expect(
+      shown.ok && shown.workflow && tap.tokenOf(shown.workflow.document),
+    ).toBe('token-newer');
   });
 });

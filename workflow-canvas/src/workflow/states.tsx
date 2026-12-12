@@ -25,6 +25,18 @@ export function ErrorState({ message }: { message: string }) {
   );
 }
 
+/** Shown where a recipe is drawn, while the server has no recipe open. */
+export function NothingOpenState() {
+  return (
+    <Box textAlign="center" color="text-status-inactive" padding="l">
+      <b>No recipe is open</b>
+      <Box variant="p" color="inherit">
+        Start one, or open one of yours, from the Canvas place.
+      </Box>
+    </Box>
+  );
+}
+
 /** Shown when there is nothing to draw: no file yet, or a file with errors. */
 export function EmptyState({
   hasFile,

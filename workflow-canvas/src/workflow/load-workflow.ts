@@ -43,10 +43,38 @@ export type LoadResult =
   | {
       ok: true;
       workflow: LoadedWorkflow;
+      nothingOpen?: undefined;
+      remember: () => void;
+      refused?: string;
+    }
+  | {
+      ok: true;
+      workflow?: undefined;
+      nothingOpen: NothingOpen;
       remember: () => void;
       refused?: string;
     }
   | { ok: false; message: string };
+
+/**
+ * A session whose server has no workflow open (`flow view` with no name, contract
+ * 1.20.0). There is no document, so there is nothing to edit, check, save or
+ * run: the page shows the start screen until one is opened, copied or made.
+ * The token stays in the loader, as it does for a workflow.
+ */
+export interface NothingOpen {
+  harness: Harness;
+  capabilities?: readonly string[];
+  projectRoot?: string;
+  /**
+   * Calls `use` with the token of the session, for the calls of the start screen.
+   * It returns whatever `use` returns, so the type does not stop a caller from
+   * returning the token: the one caller, `main.tsx`, builds the ports with it.
+   */
+  withToken: <T>(use: (token: string) => T) => T;
+  /** The workflow that an open, a copy or a create made the root. */
+  retarget: (document: WorkflowDocument) => LoadedWorkflow;
+}
 
 const NO_LAUNCH_CODE =
   'There is no launch code in the address. Start `flow view` again and open the address it prints; it ends in #<launch code>. An address works once.';
@@ -177,12 +205,42 @@ async function loadWith(
       : { projectRoot: session.projectRoot }),
     retarget: loaded,
   });
-  const document = await guard(api.getWorkflow(session.token));
+  let document: WorkflowDocument;
+  try {
+    document = await guard(api.getWorkflow(session.token));
+  } catch (error) {
+    // 409 `no_workflow_open` is not a failure: the server has no workflow to
+    // show, and the start screen is where one is opened, copied or made.
+    if (!isNothingOpen(error)) throw error;
+    return {
+      ok: true,
+      nothingOpen: {
+        harness: session.harness,
+        ...(session.capabilities === undefined
+          ? {}
+          : { capabilities: session.capabilities }),
+        ...(session.projectRoot === undefined
+          ? {}
+          : { projectRoot: session.projectRoot }),
+        withToken: (use) => use(session.token),
+        retarget: loaded,
+      },
+      remember: () => memory.remember(session),
+    };
+  }
   return {
     ok: true,
     workflow: loaded(document),
     remember: () => memory.remember(session),
   };
+}
+
+function isNothingOpen(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    error.code === 'no_workflow_open'
+  );
 }
 
 function isKept(
@@ -328,7 +386,7 @@ export async function loadOnOpen(
 export function openWorkflowName(
   result: LoadResult | undefined,
 ): string | undefined {
-  return result?.ok ? result.workflow.document.view?.name : undefined;
+  return result?.ok ? result.workflow?.document.view?.name : undefined;
 }
 
 /**
@@ -340,6 +398,11 @@ export function withDocument(
   document: WorkflowDocument,
 ): LoadResult | undefined {
   if (!result?.ok) return result;
+  // A session with nothing open has the document that made its root now.
+  if (result.nothingOpen) {
+    const { nothingOpen, ...kept } = result;
+    return { ...kept, workflow: nothingOpen.retarget(document) };
+  }
   const workflow = result.workflow.retarget?.(document) ?? {
     ...result.workflow,
     document,

@@ -13,7 +13,13 @@ import {
 } from '../test-support/fixtures';
 import { freshMemory, memoryStorage } from '../test-support/memory-storage';
 import { SaveConflict, SaveLost, SaveRefused } from '../designer/core';
-import { loadOnOpen, loadWorkflow, withDocument } from './load-workflow';
+import {
+  loadOnOpen,
+  loadWorkflow,
+  openWorkflowName,
+  withDocument,
+} from './load-workflow';
+import type { Session } from '../api/types';
 
 const SAVED = { hash: 'b'.repeat(64), view: HELLO_VIEW, diagnostics: [] };
 
@@ -63,9 +69,9 @@ describe('loadWorkflow', () => {
 
     const result = await loadWorkflow(api, 'code-1', memory);
 
-    expect(result.ok && result.workflow.projectRoot).toBe('~/work/app');
+    expect(result.ok && result.workflow?.projectRoot).toBe('~/work/app');
     expect(
-      result.ok && result.workflow.retarget?.(HELLO_DOCUMENT).projectRoot,
+      result.ok && result.workflow?.retarget?.(HELLO_DOCUMENT).projectRoot,
     ).toBe('~/work/app');
     expect(memory.recall()?.projectRoot).toBe('~/work/app');
   });
@@ -73,7 +79,7 @@ describe('loadWorkflow', () => {
   it('ties the edit calls to the session token', async () => {
     const api = fakeApi();
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
     const { edits } = result.workflow;
 
     await edits.save('text', HELLO_HASH);
@@ -94,7 +100,7 @@ describe('loadWorkflow', () => {
   it('retargets file-bound calls when the session root changes', async () => {
     const api = fakeApi();
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
     const copy = {
       ...HELLO_DOCUMENT,
       name: 'review-copy',
@@ -104,7 +110,8 @@ describe('loadWorkflow', () => {
       },
     };
     const retargeted = withDocument(result, copy);
-    if (!retargeted?.ok) throw new Error('The retarget failed.');
+    if (!retargeted?.ok || !retargeted.workflow)
+      throw new Error('The retarget failed.');
 
     await retargeted.workflow.edits.save('text', HELLO_HASH);
 
@@ -125,7 +132,7 @@ describe('loadWorkflow', () => {
         ),
     });
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     const refused = result.workflow.edits.save('text', HELLO_HASH);
 
@@ -150,7 +157,7 @@ describe('loadWorkflow', () => {
         ),
     });
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     const refused = await result.workflow.edits
       .save('text', HELLO_HASH)
@@ -167,7 +174,7 @@ describe('loadWorkflow', () => {
     const failure = new ApiError('The server did not answer.', status);
     const api = fakeApi({ saveWorkflow: vi.fn().mockRejectedValue(failure) });
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     const lost = result.workflow.edits.save('text', HELLO_HASH);
 
@@ -179,7 +186,7 @@ describe('loadWorkflow', () => {
     const failure = new ApiError('Bad reply.', 200);
     const api = fakeApi({ saveWorkflow: vi.fn().mockRejectedValue(failure) });
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     const lost = result.workflow.edits.save('text', HELLO_HASH);
 
@@ -202,7 +209,7 @@ describe('loadWorkflow', () => {
         saveWorkflow: vi.fn().mockRejectedValue(failure),
       });
       const result = await loadWorkflow(api, undefined, memory);
-      if (!result.ok) throw new Error('The load failed.');
+      if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
       const refused = result.workflow.edits.save('text', HELLO_HASH);
 
@@ -222,7 +229,7 @@ describe('loadWorkflow', () => {
         checkWorkflow: vi.fn().mockRejectedValue(failure),
       });
       const result = await loadWorkflow(api, undefined, memory);
-      if (!result.ok) throw new Error('The load failed.');
+      if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
       const checked = result.workflow.edits.check('text');
 
@@ -238,7 +245,7 @@ describe('loadWorkflow', () => {
     const { memory } = memoryWith(STORED);
     const api = fakeApi();
     const result = await loadWorkflow(api, undefined, memory);
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
     api.getWorkflow = vi.fn().mockRejectedValue(new ApiError('No.', 401));
 
     await expect(result.workflow.edits.reload()).rejects.toThrow(LOST_SESSION);
@@ -249,7 +256,7 @@ describe('loadWorkflow', () => {
     const failure = new ApiError('Down.', 502);
     const api = fakeApi({ checkWorkflow: vi.fn().mockRejectedValue(failure) });
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     await expect(result.workflow.edits.check('text')).rejects.toBe(failure);
   });
@@ -265,7 +272,7 @@ describe('loadWorkflow', () => {
     );
     const api = fakeApi({ saveWorkflow: vi.fn().mockRejectedValue(failure) });
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     const conflict = await result.workflow.edits
       .save('text', HELLO_HASH)
@@ -278,7 +285,7 @@ describe('loadWorkflow', () => {
     const failure = new ApiError('The server answered 502.', 502);
     const api = fakeApi({ saveWorkflow: vi.fn().mockRejectedValue(failure) });
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     const lost = result.workflow.edits.save('text', HELLO_HASH);
 
@@ -291,7 +298,7 @@ describe('loadWorkflow', () => {
     const failure = new ApiError('Not allowed.', 403, 'read_only_workflow');
     const api = fakeApi({ saveWorkflow: vi.fn().mockRejectedValue(failure) });
     const result = await loadWorkflow(api, 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     const refused = result.workflow.edits.save('text', HELLO_HASH);
 
@@ -441,7 +448,7 @@ describe('loadWorkflow with a launch code', () => {
   it('keeps the token and the harness of the session once told to', async () => {
     const { memory } = memoryWith();
     const result = await loadWorkflow(fakeApi(), 'code-1', memory);
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     result.remember();
 
@@ -454,7 +461,7 @@ describe('loadWorkflow with a launch code', () => {
   it('never writes the launch code to the storage', async () => {
     const { memory, sessionStorage } = memoryWith();
     const result = await loadWorkflow(fakeApi(), 'code-1', memory);
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     result.remember();
 
@@ -567,10 +574,10 @@ describe('withDocument', () => {
 
   it('swaps the document and retargets file-bound calls', async () => {
     const result = await loadWorkflow(fakeApi(), 'code-1', freshMemory());
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     const swapped = withDocument(result, document);
-    if (!swapped?.ok) throw new Error('The swap failed.');
+    if (!swapped?.ok || !swapped.workflow) throw new Error('The swap failed.');
 
     expect(swapped.workflow.document).toBe(document);
     expect(swapped.workflow.harness).toBe(result.workflow.harness);
@@ -743,7 +750,7 @@ describe('loadWorkflow with a pasted code over a kept session', () => {
   it('keeps the session and holds nothing once told to', async () => {
     const { memory } = memoryWith(STORED);
     const result = await loadWorkflow(fakeApi(), 'code-1', memory);
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     result.remember();
 
@@ -800,7 +807,7 @@ describe('loadWorkflow with a pending session', () => {
   it('keeps it in place of the kept session once told to', async () => {
     const memory = memoryWithPending(STORED);
     const result = await loadWorkflow(fakeApi(), undefined, memory);
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     result.remember();
 
@@ -862,7 +869,7 @@ describe('loadWorkflow with a pending session', () => {
       undefined,
       memory,
     );
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
 
     result.remember();
 
@@ -969,7 +976,7 @@ describe('loadOnOpen sessions', () => {
       workflow: { harness: 'claude' },
       refused: expect.stringMatching(/^Server error\./),
     });
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
     result.remember();
     expect(memory.recall()).toEqual(STORED);
   });
@@ -1112,7 +1119,7 @@ describe('a 401 on a call after the load', () => {
 
   async function editsOf(api: WorkflowApi, memory = memoryWith(STORED).memory) {
     const result = await loadWorkflow(api, undefined, memory);
-    if (!result.ok) throw new Error('The load failed.');
+    if (!result.ok || !result.workflow) throw new Error('The load failed.');
     return { edits: result.workflow.edits, memory };
   }
 
@@ -1135,5 +1142,149 @@ describe('a 401 on a call after the load', () => {
 
     await expect(edits.check('text')).rejects.toThrow();
     expect(memory.recall()?.token).toBe('newer-token');
+  });
+});
+
+describe('a server with no workflow open', () => {
+  const NOTHING_OPEN = new ApiError(
+    'No workflow is open.',
+    409,
+    'no_workflow_open',
+    undefined,
+    [],
+    undefined,
+    'Open one of your workflows, copy one from the Library, or make a new one.',
+  );
+  // A session with no `root`, as a server with nothing open sends it.
+  const WITHOUT_ROOT: Session = {
+    token: HELLO_SESSION.token,
+    harness: HELLO_SESSION.harness,
+    apiVersion: HELLO_SESSION.apiVersion,
+  };
+
+  function nothingOpenApi(overrides: Partial<WorkflowApi> = {}): WorkflowApi {
+    return fakeApi({
+      createSession: vi.fn().mockResolvedValue(WITHOUT_ROOT),
+      getWorkflow: vi.fn().mockRejectedValue(NOTHING_OPEN),
+      ...overrides,
+    });
+  }
+
+  it('loads as nothing open, with no document and the session to keep, on the first load', async () => {
+    const memory = freshMemory();
+
+    const result = await loadWorkflow(nothingOpenApi(), 'code-1', memory);
+
+    if (!result.ok || !result.nothingOpen) throw new Error('Not nothing open.');
+    expect(result.workflow).toBeUndefined();
+    expect(result.nothingOpen.harness).toBe('kiro-cli');
+    // The session is kept, so a reload does not need the spent code.
+    result.remember();
+    expect(memory.recall()?.token).toBe('token-1');
+  });
+
+  it('loads as nothing open on a resume from the kept session', async () => {
+    const { memory } = memoryWith(STORED);
+
+    const result = await loadWorkflow(nothingOpenApi(), undefined, memory);
+
+    if (!result.ok || !result.nothingOpen) throw new Error('Not nothing open.');
+    expect(result.nothingOpen.harness).toBe('claude');
+  });
+
+  it('carries the capabilities and the project folder of the session', async () => {
+    const api = nothingOpenApi({
+      createSession: vi.fn().mockResolvedValue({
+        ...WITHOUT_ROOT,
+        capabilities: ['listWorkflows'],
+        projectRoot: '~/work/app',
+      }),
+    });
+
+    const result = await loadWorkflow(api, 'code-1', freshMemory());
+
+    if (!result.ok || !result.nothingOpen) throw new Error('Not nothing open.');
+    expect(result.nothingOpen.capabilities).toEqual(['listWorkflows']);
+    expect(result.nothingOpen.projectRoot).toBe('~/work/app');
+  });
+
+  it('gives the token through withToken, and the result has no token field', async () => {
+    const result = await loadWorkflow(
+      nothingOpenApi(),
+      'code-1',
+      freshMemory(),
+    );
+
+    if (!result.ok || !result.nothingOpen) throw new Error('Not nothing open.');
+    expect(result.nothingOpen.withToken((token) => token)).toBe('token-1');
+    expect(JSON.stringify(result.nothingOpen)).not.toContain('token-1');
+  });
+
+  it('becomes the loaded workflow of the document that an open, a copy or a create made the root', async () => {
+    const memory = freshMemory();
+    const api = nothingOpenApi();
+    const result = await loadWorkflow(api, 'code-1', memory);
+
+    const opened = withDocument(result, HELLO_DOCUMENT);
+
+    if (!opened?.ok || !opened.workflow) throw new Error('Not opened.');
+    expect(opened.nothingOpen).toBeUndefined();
+    expect(opened.workflow.document).toBe(HELLO_DOCUMENT);
+    // The calls of the workflow are the calls of the same session, and name the document.
+    await opened.workflow.edits.save('text', HELLO_HASH);
+    expect(api.saveWorkflow).toHaveBeenCalledWith(
+      'token-1',
+      'text',
+      HELLO_HASH,
+      HELLO_DOCUMENT.name,
+    );
+  });
+
+  it('is not a failure for a 409 of another code, or for another status', async () => {
+    for (const error of [
+      new ApiError('Busy.', 409, 'already_running'),
+      new ApiError('No.', 403, 'no_workflow_open'),
+      new ApiError('Gone.', 500),
+    ]) {
+      const api = nothingOpenApi({
+        getWorkflow: vi.fn().mockRejectedValue(error),
+      });
+      const result = await loadWorkflow(api, 'code-1', freshMemory());
+      expect(result.ok, error.message).toBe(false);
+    }
+  });
+
+  it('forgets the session on a 401, as a load with a workflow does', async () => {
+    const { memory } = memoryWith(STORED);
+    const api = nothingOpenApi({
+      getWorkflow: vi.fn().mockRejectedValue(new ApiError('No.', 401)),
+    });
+
+    const result = await loadWorkflow(api, undefined, memory);
+
+    expect(result.ok).toBe(false);
+    expect(memory.recall()).toBeUndefined();
+  });
+
+  it('does not name a workflow, so nothing can send an empty name', async () => {
+    const result = await loadWorkflow(
+      nothingOpenApi(),
+      'code-1',
+      freshMemory(),
+    );
+
+    expect(openWorkflowName(result)).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('"name":""');
+  });
+
+  it('reads the workflow of a reload after it as the server answers it', async () => {
+    const api = fakeApi();
+    const loadedResult = await loadWorkflow(api, 'code-1', freshMemory());
+    if (!loadedResult.ok || !loadedResult.workflow) throw new Error('Failed.');
+    api.getWorkflow = vi.fn().mockRejectedValue(NOTHING_OPEN);
+
+    await expect(loadedResult.workflow.edits.reload()).rejects.toBe(
+      NOTHING_OPEN,
+    );
   });
 });

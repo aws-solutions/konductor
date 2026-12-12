@@ -98,6 +98,9 @@ export const sharedConfig: PlaywrightTestConfig = {
   // A test that waits for something that never comes fails after 30 seconds, and a run that stops making progress ends
   // after 12 minutes with the tests it did not finish named, before the 15 minutes that the job may take.
   timeout: 30_000,
+  // The first load of a worker is cold and slow on a loaded host, so an assertion waits longer than the 5 seconds that
+  // Playwright gives it by default.
+  expect: { timeout: 15_000 },
   globalTimeout: 12 * 60_000,
   use: { baseURL: APP_URL, trace: 'retain-on-failure' },
   webServer: webServersFor(API_TARGET, APP_PORT),

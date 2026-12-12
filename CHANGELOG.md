@@ -23,6 +23,8 @@ reference.
   question is asked. The session leaves out `root`, `getWorkflow`, `saveWorkflow`, `checkWorkflow` and `startRun` answer
   409 `no_workflow_open`, and `listRuns` answers an empty list, until a workflow is opened, copied or made (contract
   version 1.20.0).
+- The workflow canvas page opens on its start screen when the server has no workflow open, with no recipe to keep
+  editing and the recipes of the project listed to open. A reload goes back to it until a recipe is opened.
 - `workflow-canvas/`, a browser UI for designing and running workflows (Vite, React, Cloudscape), with CI.
 - Playwright end-to-end tests and screenshots for `workflow-canvas/`, run in CI.
 - HTTP API contract for the workflow canvas (`workflow-canvas/api/openapi.yaml`), checked by `npm run api:lint`.

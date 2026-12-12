@@ -1,7 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
-import { parseRunList } from './parse';
+import { parseRunList, parseSession } from './parse';
+
+describe('parseSession', () => {
+  const SESSION = { token: 't', harness: 'fake', api_version: 1 };
+
+  it('reads the root of a server that has a workflow open', () => {
+    expect(parseSession({ ...SESSION, root: 'hello' }).root).toBe('hello');
+  });
+
+  it('reads a session with no root, as a server with nothing open sends it', () => {
+    const session = parseSession(SESSION);
+    expect(session).not.toHaveProperty('root');
+    expect(session.token).toBe('t');
+  });
+
+  it.each([
+    ['null', null],
+    ['a number', 7],
+  ])(
+    'fails on a root that is %s, which the contract never sends',
+    (_, root) => {
+      expect(() => parseSession({ ...SESSION, root })).toThrow(ApiError);
+    },
+  );
+});
 
 const RUN = {
   run_id: '20261024-0412-a7b3c',

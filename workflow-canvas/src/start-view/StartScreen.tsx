@@ -68,8 +68,8 @@ export function StartScreen({
   yours,
   moving = false,
 }: {
-  /** The name of the recipe the page opened on. */
-  root: string;
+  /** The name of the recipe the page opened on; left out when the server has none open. */
+  root?: string;
   /** The agent ids `GET /api/agents` listed, in its order. */
   agents: readonly string[];
   createWorkflow: (name: string, text: string) => Promise<WorkflowDocument>;
@@ -179,17 +179,23 @@ export function StartScreen({
         <Choice
           title="Open yours"
           summary={
-            yours
-              ? `Keep working on ${root}, the recipe this page opened on, or open another of yours.`
-              : `Keep working on ${root}, the recipe this page opened on.`
+            root === undefined
+              ? yours
+                ? 'No recipe is open yet. Open one of yours.'
+                : 'No recipe is open yet.'
+              : yours
+                ? `Keep working on ${root}, the recipe this page opened on, or open another of yours.`
+                : `Keep working on ${root}, the recipe this page opened on.`
           }
           action={
             <SpaceBetween size="s">
-              <Button
-                disabled={moving}
-                disabledReason={movingReason}
-                onClick={onKeep}
-              >{`Keep editing ${root}`}</Button>
+              {root !== undefined && (
+                <Button
+                  disabled={moving}
+                  disabledReason={movingReason}
+                  onClick={onKeep}
+                >{`Keep editing ${root}`}</Button>
+              )}
               {yours && (
                 <YourRecipes
                   root={root}

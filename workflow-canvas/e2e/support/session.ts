@@ -12,7 +12,8 @@ function launchCode(): string {
 /** The reply of `POST /api/session`. */
 export interface SessionReply {
   token: string;
-  root: string;
+  /** Left out by a server with no workflow open (contract 1.20.0). */
+  root?: string;
   harness: string;
   api_version: number;
   capabilities?: string[];

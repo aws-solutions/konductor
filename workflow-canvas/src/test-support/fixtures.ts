@@ -9,7 +9,7 @@ import type {
 import type { EditPort } from '../designer/core';
 import type { CheckAnswer } from '../designer-view/yaml-draft';
 import type { RunSource } from '../run-view/run-source';
-import type { LoadResult } from '../workflow/load-workflow';
+import type { LoadedWorkflow, LoadResult } from '../workflow/load-workflow';
 
 /**
  * A stage as the server sends it. The lines are one place-holder line: the
@@ -174,7 +174,7 @@ export const NO_EDITS: EditPort = {
 export function loaded(
   document: WorkflowDocument,
   edits: EditPort = NO_EDITS,
-): LoadResult {
+): Extract<LoadResult, { ok: true; workflow: LoadedWorkflow }> {
   return {
     ok: true,
     workflow: { harness: 'kiro-cli', document, edits },

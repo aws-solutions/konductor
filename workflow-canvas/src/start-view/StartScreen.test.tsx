@@ -166,6 +166,22 @@ describe('StartScreen', () => {
     expect(props.onLibrary).not.toHaveBeenCalled();
   });
 
+  it('says only that no recipe is open when none is and the server lists none to open', () => {
+    render(
+      <StartScreen
+        agents={['k-developer']}
+        createWorkflow={vi.fn(() => Promise.resolve(CREATED))}
+        onCreated={vi.fn()}
+        onRootUncertain={vi.fn()}
+        onLibrary={vi.fn()}
+        onKeep={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('No recipe is open yet.')).toBeTruthy();
+    expect(screen.queryByText(/Open one of yours/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Keep editing/ })).toBeNull();
+  });
+
   it('keeps the recipe the page opened on', () => {
     const props = subject();
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing hello' }));

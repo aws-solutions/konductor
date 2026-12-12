@@ -34,4 +34,21 @@ describe('WorkflowGate', () => {
 
     expect(screen.getByRole('region', { name: 'Recipe graph' })).toBe(before);
   });
+
+  it('says that no recipe is open, and draws nothing, for a server with none open', () => {
+    render(
+      gate({
+        ok: true,
+        nothingOpen: {
+          harness: 'kiro-cli',
+          withToken: (use) => use('token-1'),
+          retarget: (document) => loaded(document).workflow,
+        },
+        remember: () => undefined,
+      }),
+    );
+
+    expect(screen.getByText('No recipe is open')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Recipe graph' })).toBeNull();
+  });
 });

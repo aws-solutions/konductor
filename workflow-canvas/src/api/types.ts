@@ -14,7 +14,8 @@ export type Harness = KnownHarness | (string & {});
 /** What `POST /api/session` returns. */
 export interface Session {
   token: string;
-  root: string;
+  /** The recipe the server opened on; left out when no workflow is open (contract 1.20.0). */
+  root?: string;
   harness: Harness;
   /** The major version of the API. */
   apiVersion: number;
