@@ -30,7 +30,6 @@
     "ops/workspace/test-run-ctx-test.sh": 1,
     "ops/workspace/test-run-judge-panel-test.sh": 8,
     "ops/workspace/test-run-owner-queue.sh": 1,
-    "ops/workspace/test-run-rerun-v5.sh": 13,
     "ops/workspace/test-run-study-t.sh": 2,
     "ops/workspace/test-run-v4-followups.sh": 3,
     "ops/workspace/test-strands-counted-trial.sh": 1,

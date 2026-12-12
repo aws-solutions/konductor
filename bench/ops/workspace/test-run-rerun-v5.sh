@@ -130,7 +130,7 @@ exec 7>&-
 fresh; mkdir -p "$T/td"; : > "$T/td/wait.lock"
 TD_T=$T/td CAP_T=500 run standard --foreground
 grep -q "the test in $T/td ended without its report" "$T/out" && [ "$(cruns)" = 0 ] || fail "a stopped ctx test did not stop it"
-mkdir -p "$T/td/report"; echo done > "$T/td/report/report.md"
+mkdir -p "$T/td/report"; echo 'done' > "$T/td/report/report.md"
 TD_T=$T/td CAP_T=500 run standard --foreground || fail "a finished ctx test blocked it: $(tail -2 "$T/out")"
 ok
 # 7. lite: 3 reps of 4 runs, offsets 0 to 2, a refused scan and a clean check between reps; an unclean rep stops it
@@ -165,26 +165,26 @@ ok
 # 11. ARM_FROM: the arm is konductor-main=<full sha>, frozen with the checkout at the first paid start; another commit on that study refuses;
 #     the default study folder is /var/tmp/konductor-bench-<sha12>, and --plan writes nothing there
 SHA=$(git -C "$R_REAL" rev-parse HEAD); OLDSHA=$(git -C "$R_REAL" rev-parse HEAD~1)
-fresh; ARM_SPEC_T= ARM_FROM_T=$SHA CAP_T=500 run standard --foreground || fail "ARM_FROM run: $(tail -3 "$T/out")"
+fresh; ARM_SPEC_T='' ARM_FROM_T=$SHA CAP_T=500 run standard --foreground || fail "ARM_FROM run: $(tail -3 "$T/out")"
 grep '^run ' "$CALLS" | sed -n 2p | grep -q "arms=konductor-main=$SHA " && [ "$(node -p "require('$T/S/arm/plan.json').konductorSha")" = "$SHA" ] || fail "main arm"
-: > "$CALLS"; ARM_SPEC_T= ARM_FROM_T=$OLDSHA CAP_T=500 run standard --foreground
+: > "$CALLS"; ARM_SPEC_T='' ARM_FROM_T=$OLDSHA CAP_T=500 run standard --foreground
 grep -q "frozen for konductor ${SHA:0:12}, not ${OLDSHA:0:12}" "$T/out" && [ "$(cruns)" = 0 ] || fail "another commit on a frozen study"
-fresh; S_T= ARM_SPEC_T= ARM_FROM_T=$SHA run standard --plan || fail "default folder plan"
+fresh; S_T='' ARM_SPEC_T='' ARM_FROM_T=$SHA run standard --plan || fail "default folder plan"
 grep -q "study folder: /var/tmp/konductor-bench-${SHA:0:12} " "$T/out" && [ ! -e "/var/tmp/konductor-bench-${SHA:0:12}" ] || fail "default study folder"
-ARM_SPEC_T= ARM_FROM_T=no-such-ref run standard --plan; grep -q 'ARM_FROM no-such-ref is not a commit' "$T/out" || fail "bad ARM_FROM"
-ARM_SPEC_T= run standard --plan; grep -q 'no ARM_FROM' "$T/out" || fail "plan without ARM_FROM"
+ARM_SPEC_T='' ARM_FROM_T=no-such-ref run standard --plan; grep -q 'ARM_FROM no-such-ref is not a commit' "$T/out" || fail "bad ARM_FROM"
+ARM_SPEC_T='' run standard --plan; grep -q 'no ARM_FROM' "$T/out" || fail "plan without ARM_FROM"
 ok
 # 11b. ARM_NAME: a named arm off main (the six-PR combined arm) runs as <name>=<full sha> and is frozen under that name; a reserved
 #      or malformed name refuses before any run
-fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME=konductor-6pr CAP_T=500 run standard --foreground || fail "ARM_NAME run: $(tail -3 "$T/out")"
+fresh; ARM_SPEC_T='' ARM_FROM_T=$SHA ARM_NAME=konductor-6pr CAP_T=500 run standard --foreground || fail "ARM_NAME run: $(tail -3 "$T/out")"
 grep '^run ' "$CALLS" | sed -n 2p | grep -q "arms=konductor-6pr=$SHA " && [ "$(node -p "require('$T/S/arm/plan.json').arm")" = "konductor-6pr=$SHA" ] || fail "named arm"
 grep '^run ' "$CALLS" | sed -n 2p | grep -q 'out=[^ ]*/konductor-6pr/r1 ' && ! grep -q 'out=[^ ]*konductor-adaptive-v5q' "$CALLS" || fail "new study run folder is not named by ARM_NAME"
 # a study that already has slot-named folders (a running study) keeps them
-fresh; mkdir -p "$T/S/rerun/standard/b/t/konductor-adaptive-v5q"; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME=konductor-6pr CAP_T=500 run standard --foreground || fail "legacy folder run: $(tail -3 "$T/out")"
+fresh; mkdir -p "$T/S/rerun/standard/b/t/konductor-adaptive-v5q"; ARM_SPEC_T='' ARM_FROM_T=$SHA ARM_NAME=konductor-6pr CAP_T=500 run standard --foreground || fail "legacy folder run: $(tail -3 "$T/out")"
 grep '^run ' "$CALLS" | sed -n 2p | grep -q 'out=[^ ]*/konductor-adaptive-v5q/r1 ' || fail "a running study's folder label changed"
-fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME=vanilla CAP_T=500 run standard --foreground
+fresh; ARM_SPEC_T='' ARM_FROM_T=$SHA ARM_NAME=vanilla CAP_T=500 run standard --foreground
 grep -q 'ARM_NAME vanilla is reserved or not a bench arm name' "$T/out" && [ "$(cruns)" = 0 ] || fail "reserved ARM_NAME ran"
-fresh; ARM_SPEC_T= ARM_FROM_T=$SHA ARM_NAME='Bad Name' run standard --plan
+fresh; ARM_SPEC_T='' ARM_FROM_T=$SHA ARM_NAME='Bad Name' run standard --plan
 grep -q 'ARM_NAME Bad Name is reserved or not a bench arm name' "$T/out" || fail "bad ARM_NAME plan"
 ok
 # 11c. STD_REPS=2: STANDARD runs rep 1 (standard-a), a clean check, then rep 2 (standard-b), as the last STANDARD study had 2 runs a
@@ -196,7 +196,7 @@ grep -q 'standard-b: 4 runs' "$T/out" && grep -q 'judges (after both runs): pane
 fresh; STD_REPS=3 run standard --plan; grep -q 'STD_REPS must be 1 or 2' "$T/out" || fail "STD_REPS=3 not refused"
 ok
 # 12. a test override without its own lock, and an old study folder, refuse
-ARM_SPEC=x OWN_LOCK= bash "$SUT" lite --plan > "$T/out" 2>&1; [ $? = 2 ] || fail "ARM_SPEC without OWN_LOCK was not refused"
+ARM_SPEC=x OWN_LOCK='' bash "$SUT" lite --plan > "$T/out" 2>&1; [ $? = 2 ] || fail "ARM_SPEC without OWN_LOCK was not refused"
 S=$T/S bash "$SUT" lite --plan > "$T/out" 2>&1; [ $? = 2 ] || fail "S without OWN_LOCK was not refused"
 S=/var/tmp/konductor-standard-v2 OWN_LOCK=$T/lock bash "$SUT" lite --plan > "$T/out" 2>&1; grep -q 'must not be an old study folder' "$T/out" || fail "old folder not refused"
 ok
@@ -238,7 +238,7 @@ fresh; BENCH_PANEL_FILE=$T/bad-panel.json PANEL_T=gpt-5.6-luna,amazon-ergo JUDGE
 grep -q 'no Bedrock mapping for judge "amazon-ergo" on the opencode backend' "$T/out" || fail "--plan did not refuse a judge with no mapping on its backend"
 ok
 # 12c. PANEL unset (D-425): the calibrated panel of judge/calibrated-panel.json shows with the pending seat and the steps that stop, in the plan and in the refusals
-fresh; R_T=$T/Rp PANEL_T= JUDGE_CAP_T=20 run full --plan || fail "PANEL unset: exit"
+fresh; R_T=$T/Rp PANEL_T='' JUDGE_CAP_T=20 run full --plan || fail "PANEL unset: exit"
 grep -q 'judges (after both runs): no three-judge panel yet' "$T/out" && grep -q 'gpt-5.6-luna, amazon-ergo' "$T/out" && grep -q 'grok-4.7 on kiro-cli' "$T/out" && grep -q 'judge lite, judge standard' "$T/out" && ! grep -q 'panel , ' "$T/out" || fail "PANEL unset: plan names no panel or reason"
 grep -q '  - the judge steps would stop: no three-judge panel' "$T/out" || fail "PANEL unset: not under the refusals"
 ok
