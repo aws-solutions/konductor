@@ -35,11 +35,12 @@ function launchUrl(launchCode?: string, query?: string): string {
 }
 
 // The views read more than the workflow with the session token: the agents a
-// stage may name and the past runs. A test that answers the session call with
+// stage may name, the past runs, and the newest ended one of them, which the
+// Run view shows. A test that answers the session call with
 // a token of its own sends those calls on with the one the server knows, so
 // none of them answers 401 and drops the session under the test.
 async function sendOtherCallsOn(page: Page, token: string): Promise<void> {
-  await page.route(/\/api\/(agents|runs)(\?|$)/, async (route) =>
+  await page.route(/\/api\/(agents|runs)(\/|\?|$)/, async (route) =>
     route.fulfill({
       response: await route.fetch({
         headers: {
