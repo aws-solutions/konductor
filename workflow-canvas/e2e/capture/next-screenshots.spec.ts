@@ -357,6 +357,33 @@ test('capture a read-only Library workflow in the dark mode', async ({
   await saveFullPageScreenshot(canvas.page, 'next-library-entry-dark');
 });
 
+// A read-only entry in half a screen: the description, then the drawing.
+async function openEntryNarrow(canvas: WorkflowCanvasPage, dark = false) {
+  await canvas.page.setViewportSize({ width: 720, height: 900 });
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Library');
+  await canvas.page
+    .getByRole('button', { name: 'Open Adversarial pull request review' })
+    .click();
+  await expect(canvas.page.getByTestId('node-stage-ingest')).toBeInViewport();
+}
+
+test('capture a read-only Library workflow in a narrow window', async ({
+  canvas,
+}) => {
+  await openEntryNarrow(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-library-entry-narrow');
+});
+
+test('capture a read-only Library workflow in a narrow window in the dark mode', async ({
+  canvas,
+}) => {
+  await openEntryNarrow(canvas, true);
+
+  await saveFullPageScreenshot(canvas.page, 'next-library-entry-narrow-dark');
+});
+
 test('capture the Design view', async ({ canvas }) => {
   await expect(canvas.node('node-stage-draft')).toBeVisible();
 
