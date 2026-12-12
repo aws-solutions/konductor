@@ -2,7 +2,8 @@
 /**
  * `npm run stub`. `STUB_PORT` sets the port. `STUB_WORKFLOW` picks the
  * workflow the session opens: `hello` (the default) runs and passes,
- * `untrusted` refuses a run with `trust_required`, `blocked` ends a run with a
+ * `untrusted` refuses a run with `trust_required`, `pending` and `declined`
+ * with `trust_pending` and `trust_declined`, `blocked` ends a run with a
  * blocked stage and `busy` has a run that another program started.
  * `STUB_LAUNCH_CODE` sets the launch code, for tests only: it can be weaker
  * than the contract asks. `STUB_WITHOUT` takes operations out of the
