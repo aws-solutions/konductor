@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { WorkflowView } from '../api/types';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { RunFloor } from './RunFloor';
 import {
@@ -15,8 +16,11 @@ import type { CheckRow } from './core/run-checks';
 import { runProgress } from './core/run-progress';
 import { watchStages } from './core/stage-clock';
 
-const reasonSentence = (code: string) =>
-  code === 'TIMEOUT' ? 'The stage ran out of time.' : undefined;
+const SENTENCES: Record<string, string> = {
+  TIMEOUT: 'The stage ran out of time.',
+  OUTPUT_MISSING: 'A file is missing.',
+};
+const reasonSentence = (code: string) => SENTENCES[code];
 
 const line = (
   seq: number,
@@ -58,6 +62,7 @@ function floor(
     attention,
     onAttention,
     checksFailure,
+    workflow = HELLO_VIEW,
   }: {
     runId?: string;
     ended?: boolean;
@@ -69,11 +74,12 @@ function floor(
     attention?: Attention;
     onAttention?: () => void;
     checksFailure?: string;
+    workflow?: WorkflowView;
   } = {},
 ) {
   return (
     <RunFloor
-      workflow={HELLO_VIEW}
+      workflow={workflow}
       harness={harness}
       harnessOfThisRun={harnessOfThisRun}
       runJoined={runJoined}
@@ -335,7 +341,7 @@ describe('RunFloor', () => {
     fireEvent.click(stageTab('Stages'));
 
     expect(screen.getByTestId('stages-row-draft').textContent).toContain(
-      'Reading the goal',
+      'Finished.',
     );
     expect(screen.getByTestId('stages-row-review').textContent).toContain(
       'Running',
@@ -480,6 +486,75 @@ describe('RunFloor', () => {
     expect(screen.getByTestId('run-progress').textContent).toContain(
       'Run halted at draft.',
     );
+    expect(
+      within(screen.getByTestId('floor-bar')).getByTestId('run-end-line')
+        .textContent,
+    ).toBe('The stage ran out of time.');
+  });
+
+  it('says in the floor bar how a passed run ended, with the paths reported', () => {
+    const done = runWith([
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'draft',
+        status: 'passed',
+        outputs: ['README.md'],
+      },
+      { seq: 2, type: 'stage_state', stage: 'review', status: 'passed' },
+      {
+        seq: 3,
+        type: 'run_finished',
+        at: '2026-10-24T04:13:05Z',
+        status: 'passed',
+        exit_code: 0,
+      },
+    ]);
+    render(floor(done));
+
+    expect(screen.getByTestId('run-end-line').textContent).toBe(
+      'Paths reported: README.md.',
+    );
+  });
+
+  it('has no end line while the run goes on', () => {
+    renderFloor(RUNNING);
+
+    expect(screen.queryByTestId('run-end-line')).toBeNull();
+  });
+
+  it('names the declared files in the end line only for the run own file', () => {
+    const workflow: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((one) =>
+        one.name === 'draft'
+          ? { ...one, outputs: { greeting: 'GREETING.md' } }
+          : one,
+      ),
+    };
+    const halted = runWith([
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'draft',
+        status: 'blocked',
+        reason: 'OUTPUT_MISSING',
+      },
+      {
+        seq: 2,
+        type: 'run_finished',
+        at: '2026-10-24T04:13:05Z',
+        status: 'halted',
+        exit_code: 1,
+      },
+    ]);
+    const endLine = () => screen.getByTestId('run-end-line').textContent;
+
+    const { rerender } = render(floor(halted, { workflow }));
+    expect(endLine()).toBe('A file is missing. The file is GREETING.md.');
+
+    rerender(floor(halted, { workflow, workflowOfThisRun: false }));
+    expect(endLine()).toBe('A file is missing.');
   });
 
   it('puts the file, what it holds and Fit above the drawing, with nothing to edit', () => {

@@ -18,7 +18,7 @@ export interface StageRow {
   readonly agent: string;
   /** Where the stage is, in the words the rest of the run view uses. */
   readonly word: string;
-  /** The latest line of its output, or where it is when it has printed none. */
+  /** The latest line of its output while it works, or else where it is. */
   readonly latest: string;
   /** How long it has been at work; absent for a stage with no span. */
   readonly elapsed?: string;

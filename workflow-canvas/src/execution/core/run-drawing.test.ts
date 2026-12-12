@@ -113,6 +113,25 @@ describe('stageRunCard', () => {
     expect(card.dropped).toBe(true);
   });
 
+  it('leaves out the result line of a stage that passed, with no gap said', () => {
+    const run = runWith([
+      line(1, 'draft', 1),
+      {
+        seq: 2,
+        type: 'console',
+        stage: 'draft',
+        n: 2,
+        text: 'KONDUCTOR_RESULT {"status": "success"}',
+      },
+      { seq: 3, type: 'stage_state', stage: 'draft', status: 'passed' },
+    ]);
+
+    const card = stageRunCard(stageOf(run, 'draft'), true);
+
+    expect(card.lines).toEqual(['line 1']);
+    expect(card.dropped).toBeUndefined();
+  });
+
   it('says nothing is left out while every line of the stage is shown', () => {
     const run = runWith([line(1, 'draft', 1)]);
 

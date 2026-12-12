@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { WorkflowView } from '../../api/types';
+import { blockedText, type ReasonSentence } from './stage-detail';
+import { stageDeclared } from './stage-panel';
 import {
   stageReported,
   strayStages,
@@ -66,5 +69,48 @@ export function shownStage(
     stages.find((stage) => stage.status === 'blocked') ??
     stages.find((stage) => stageReported(run, stage.name)) ??
     stages[0]
+  );
+}
+
+/** The most reported paths the end-of-run line names before it counts the rest. */
+export const END_PATHS_SHOWN = 5;
+
+function pathsText(paths: readonly string[]): string {
+  const shown = paths.slice(0, END_PATHS_SHOWN).join(', ');
+  const more = paths.length - END_PATHS_SHOWN;
+  return more > 0
+    ? `Paths reported: ${shown} and ${more} more.`
+    : `Paths reported: ${shown}.`;
+}
+
+/**
+ * What the progress strip does not say about how `run` ended: the paths its
+ * stages reported, or why the stage that halted it stopped. The files or
+ * checks a halt names come from `workflow` only when it is the run's own
+ * file. `undefined` while the run goes on, or when there is nothing to add.
+ */
+export function runEndText(
+  run: FollowedRun | undefined,
+  workflow: WorkflowView,
+  ofThisRun: boolean,
+  reasonSentence: ReasonSentence,
+): string | undefined {
+  if (run?.outcome === undefined) return undefined;
+  if (run.outcome.status === 'passed') {
+    const paths = [
+      ...new Set(
+        run.stages
+          .filter((stage) => stage.status === 'passed')
+          .flatMap((stage) => stage.outputs ?? []),
+      ),
+    ];
+    return paths.length === 0 ? undefined : pathsText(paths);
+  }
+  const stopped = run.stages.find((stage) => stage.status === 'blocked');
+  if (stopped === undefined) return undefined;
+  return blockedText(
+    stopped,
+    reasonSentence,
+    ofThisRun ? stageDeclared(workflow, stopped.name) : undefined,
   );
 }

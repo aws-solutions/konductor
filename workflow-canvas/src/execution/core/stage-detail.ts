@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FollowedStage } from './run-follow';
+import { shownLines, type FollowedStage } from './run-follow';
 
 /**
  * The sentence for a reason code of a blocked stage, or `undefined` for a
@@ -31,27 +31,28 @@ export function stageStateWord(
 }
 
 /**
- * What the stage is doing now: the latest line its harness printed, or, for a
- * stage that has printed none, where the stage is in the run. The run streams
- * `console` events and nothing finer, so the latest line is the whole of what
- * the page can say a stage is doing. On a server that reports no output, a
- * stage at work is not said to be about to print.
+ * What the stage is doing now: the latest line its harness printed while the
+ * stage is at work, or else where the stage is in the run. Once a stage has
+ * ended its last line says nothing of what it is doing, so its state does.
+ * On a server that reports no output, a stage at work is not said to be
+ * about to print.
  */
 export function doingNowText(
   stage: FollowedStage,
   runFinished: boolean,
   outputUnreported = false,
 ): string {
-  const latest = stage.console.at(-1);
-  if (latest !== undefined) return latest.text;
   switch (stage.status) {
     case 'pending':
       return runFinished ? 'It did not run.' : 'Waiting its turn.';
     case 'running':
       if (runFinished) return 'It was at work when the run ended.';
-      return outputUnreported
-        ? 'At work.'
-        : 'Started, and has printed nothing yet.';
+      return (
+        shownLines(stage).at(-1)?.text ??
+        (outputUnreported
+          ? 'At work.'
+          : 'Started, and has printed nothing yet.')
+      );
     case 'passed':
       return 'Finished.';
     case 'blocked':
@@ -68,19 +69,64 @@ export function doingNowText(
 export const STATE_NOT_REPORTED =
   'This run reported nothing for this stage, and the page could not get the file it used.';
 
+/** What the file declares for a stage, for naming in why it stopped. */
+export interface StageDeclared {
+  /** The paths of the outputs it declares, in the order of the file. */
+  readonly outputs: readonly string[];
+  /** The check ids its `done_when` names, in the order of the file. */
+  readonly checks: readonly string[];
+}
+
+// The server says which reason, not which file or check, so with more than
+// one candidate the sentence names them all.
+function candidates(kind: string, items: readonly string[]): string {
+  return items.length === 1
+    ? ` The ${kind} is ${items[0]}.`
+    : ` The ${kind} is one of these: ${items.join(', ')}.`;
+}
+
+function declaredText(reason: string, declared: StageDeclared): string {
+  const { outputs, checks } = declared;
+  if (reason === 'OUTPUT_MISSING' || reason === 'OUTPUT_UNCHANGED') {
+    return outputs.length === 0 ? '' : candidates('file', outputs);
+  }
+  if (reason === 'CHECK_FAILED') {
+    return checks.length === 0 ? '' : candidates('check', checks);
+  }
+  return '';
+}
+
 /**
  * Why a blocked stage stopped the run: the sentence for its reason, or the
  * code itself when the sentence is not known, as a later release may add
- * codes. `undefined` for a stage that is not blocked.
+ * codes. With `declared`, an output or check reason also names the files or
+ * checks the stage declares. `undefined` for a stage that is not blocked.
  */
 export function blockedText(
   stage: FollowedStage,
   reasonSentence: ReasonSentence,
+  declared?: StageDeclared,
 ): string | undefined {
   if (stage.status !== 'blocked') return undefined;
   if (stage.reason === undefined) return 'The stage stopped the run.';
   return (
-    reasonSentence(stage.reason) ??
+    reasonText(stage.reason, reasonSentence, declared) ??
     `The stage stopped the run with the reason ${stage.reason}.`
   );
+}
+
+/**
+ * The sentence for `reason`, with the files or checks `declared` names for
+ * it, or `undefined` for a code it has no sentence for.
+ */
+export function reasonText(
+  reason: string,
+  reasonSentence: ReasonSentence,
+  declared?: StageDeclared,
+): string | undefined {
+  const sentence = reasonSentence(reason);
+  if (sentence === undefined) return undefined;
+  return declared === undefined
+    ? sentence
+    : sentence + declaredText(reason, declared);
 }

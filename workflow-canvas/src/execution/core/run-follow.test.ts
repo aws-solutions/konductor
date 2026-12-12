@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyRunEvents,
   CONSOLE_LINES_PER_RUN,
+  isResultLine,
   stageReported,
   startFollowing,
   strayStages,
@@ -346,5 +347,37 @@ describe('applyRunEvents', () => {
     applyRunEvents(before, PASSING);
 
     expect(before).toEqual(copy);
+  });
+});
+
+describe('the result line of a stage', () => {
+  const RESULT = 'KONDUCTOR_RESULT {"status": "success", "outputs": []}';
+  const consoleAt = (seq: number, n: number, text: string): RunEvent => ({
+    seq,
+    type: 'console',
+    stage: 'draft',
+    n,
+    text,
+  });
+
+  it.each([
+    [RESULT, true],
+    ['KONDUCTOR_RESULT {not json', true],
+    ['  KONDUCTOR_RESULT {}', false],
+    ['KONDUCTOR_RESULTS are in', false],
+    ['The stage ends with KONDUCTOR_RESULT {}', false],
+  ])('reads %j as the result line: %s', (text, result) => {
+    expect(isResultLine(text)).toBe(result);
+  });
+
+  it('is kept like any line, with a gap before it marked', () => {
+    const run = follow([
+      stageEvent(1, 'draft', 'running'),
+      consoleAt(2, 1, 'Writing PLAN.md'),
+      consoleAt(3, 3, RESULT),
+    ]);
+
+    expect(stage(run, 'draft')?.console.at(-1)?.text).toBe(RESULT);
+    expect(stage(run, 'draft')?.dropped).toBe(true);
   });
 });

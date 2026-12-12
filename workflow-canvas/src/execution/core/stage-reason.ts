@@ -3,7 +3,8 @@
 // One plain sentence for each reason the contract names, from its list under
 // **How a run goes**.
 const SENTENCES: Readonly<Record<string, string>> = {
-  RESULT_MISSING: 'The final message of the session has no result line.',
+  RESULT_MISSING:
+    'The agent ended without the result line that says how the stage went. The Agent tab shows anything it printed.',
   RESULT_INVALID: 'The result line of the session is not valid.',
   RESULT_FAILURE: 'The agent reported that it could not do the work.',
   SESSION_FAILED:
