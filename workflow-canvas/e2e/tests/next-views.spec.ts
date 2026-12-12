@@ -334,7 +334,7 @@ test('offers another run once the run has passed, with the goal to edit', async 
   await expect(canvas.runButton).toBeEnabled();
 });
 
-test('does not take a run that has passed up again after a reload', async ({
+test('shows a run that has passed, after a reload, as the newest of the list', async ({
   canvas,
 }) => {
   await answerRunWith(canvas.page, RUN_EVENTS);
@@ -348,7 +348,11 @@ test('does not take a run that has passed up again after a reload', async ({
   await canvas.title.waitFor();
   await canvas.selectTab('Run');
 
-  await expect(canvas.page.getByTestId('run-stages-only')).toBeVisible();
+  // The kept id is forgotten, so the run comes back from the list, and Run
+  // is free for the next one.
+  await expect(canvas.page.getByTestId('run-progress')).toContainText(
+    'Run passed.',
+  );
   await canvas.openGoal();
   await expect(canvas.goal).toHaveValue('Add a greeting to the README');
   await expect(canvas.runButton).toBeEnabled();
@@ -373,8 +377,11 @@ test('follows one run after a reload, and reads it only through the events', asy
   await canvas.title.waitFor();
   await canvas.selectTab('Run');
 
-  // The passed run is forgotten. A whole-run read was only for its checks.
-  await expect(canvas.page.getByTestId('run-stages-only')).toBeVisible();
+  // The passed run is forgotten and shown again from the list. A whole-run
+  // read was only for its checks.
+  await expect(canvas.page.getByTestId('run-progress')).toContainText(
+    'Run passed.',
+  );
   const whileRunning = reads.filter((path) =>
     /^\/api\/runs\/[^/]+$/.test(path),
   ).length;

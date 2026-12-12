@@ -54,12 +54,3 @@ const STATE_WORDS: Readonly<Record<RunSummaryRow['status'], string>> = {
 export function runStateWord(status: RunSummaryRow['status']): string {
   return STATE_WORDS[status];
 }
-
-/**
- * A start time as `2026-10-24 04:12:05 UTC`. A value that is not of the
- * contract's form is shown as it is.
- */
-export function startedText(startedAt: string): string {
-  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})Z$/.exec(startedAt);
-  return match ? `${match[1]} ${match[2]} UTC` : startedAt;
-}

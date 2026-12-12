@@ -4,7 +4,6 @@ import {
   historyRows,
   RUN_HISTORY_LIMIT,
   runStateWord,
-  startedText,
   type RunSummaryRow,
 } from './run-history';
 
@@ -65,15 +64,5 @@ describe('runStateWord', () => {
     ['halted', 'Halted'],
   ] as const)('says %s as %s', (status, word) => {
     expect(runStateWord(status)).toBe(word);
-  });
-});
-
-describe('startedText', () => {
-  it('shows a time of the contract as a date and a UTC time', () => {
-    expect(startedText('2026-10-24T04:12:05Z')).toBe('2026-10-24 04:12:05 UTC');
-  });
-
-  it('shows any other value as it is', () => {
-    expect(startedText('yesterday')).toBe('yesterday');
   });
 });

@@ -8,6 +8,7 @@ import {
 } from '../execution/core/run-follow';
 import type { WorkflowView } from '../api/types';
 import type { RunSummaryRow } from '../execution/core/run-history';
+import { localTimeText } from '../execution/local-time';
 import { runProgress } from '../execution/core/run-progress';
 import {
   DURATION_NOT_IN_LIST,
@@ -36,6 +37,7 @@ import {
 import type { FollowStatus } from '../run-client/use-follow-run';
 import type { ValidatePort } from '../designer-view/yaml-draft';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
+import type { ReadChecks } from '../execution/core/run-checks';
 import { RunsView, type LiveRun } from './RunsView';
 
 const PASSED_ID = '20261024-0412-a7b3c';
@@ -123,6 +125,8 @@ function drawn({
   readRunHarness = vi.fn(() => Promise.resolve(RUN_HARNESS)),
   readRunWorkflow,
   validate,
+  recipe,
+  readChecks,
 }: {
   runs?: readonly RunSummaryRow[];
   failure?: string;
@@ -135,6 +139,8 @@ function drawn({
   readRunHarness?: ReadRunHarness | undefined;
   readRunWorkflow?: ReadRunWorkflow;
   validate?: ValidatePort;
+  recipe?: string;
+  readChecks?: ReadChecks;
 } = {}) {
   const view = (shown: readonly RunSummaryRow[]) => (
     <RunsView
@@ -152,6 +158,8 @@ function drawn({
       now={now}
       live={live}
       reasonSentence={reasonSentence}
+      recipe={recipe}
+      readChecks={readChecks}
     />
   );
   const { rerender } = render(view(runs));
@@ -195,14 +203,19 @@ function liveRunOf(over: Partial<LiveRun> = {}): LiveRun {
 }
 
 describe('RunsView, the list', () => {
-  it('lists the runs newest first, with the state, the id and the start time', () => {
+  it('lists the runs newest first, with the state, the local start time and then the id', () => {
     drawn();
     const rows = screen.getAllByTestId('runs-row');
 
     expect(rows).toHaveLength(2);
-    expect(rows[0]?.textContent).toContain(LIVE_ID);
-    expect(rows[0]?.textContent).toContain('Running');
-    expect(rows[0]?.textContent).toContain('2026-10-24 04:30:11 UTC');
+    const first = rows[0]?.textContent ?? '';
+    const time = localTimeText('2026-10-24T04:30:11Z');
+    expect(first).toContain('Running');
+    expect(first).toContain(time);
+    expect(first.indexOf(time)).toBeLessThan(first.indexOf(LIVE_ID));
+    expect(within(rows[0]!).getByText(LIVE_ID).className).toContain(
+      'wf-runs-muted',
+    );
     expect(rows[1]?.textContent).toContain(PASSED_ID);
     expect(rows[1]?.textContent).toContain('Passed');
   });
@@ -318,6 +331,59 @@ describe('RunsView, a run that is opened', () => {
 
     // The run started at 04:12:05 and its run_finished says 04:12:05.
     expect(screen.getByTestId('runs-duration').textContent).toBe('Took 0:00');
+  });
+
+  it('names the recipe in its head, and keeps the id for its Details', async () => {
+    drawn({ recipe: 'hello' });
+
+    openRun(PASSED_ID);
+    await settle();
+
+    const head = screen.getByTestId('runs-opened-recipe');
+    expect(head.textContent).toBe('hello');
+    expect(screen.getByTestId('runs-opened-goal').textContent).toContain(
+      'Add a greeting',
+    );
+    expect(head.closest('.wf-runs-opened-head')?.textContent).not.toContain(
+      PASSED_ID,
+    );
+  });
+
+  it('gathers what the server sends of the run in its Details', async () => {
+    const readChecks = vi.fn(() =>
+      Promise.resolve({ 'readme-exists': 'verified' }),
+    );
+    const { events } = drawn({
+      runs: RUNS_WITH_END,
+      recipe: 'hello',
+      readChecks,
+    });
+
+    openRun(PASSED_ID);
+    await settle();
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+    const details = screen.getByTestId('run-details');
+    // The checks are read only once the Details are opened.
+    expect(readChecks).not.toHaveBeenCalled();
+    fireEvent.click(within(details).getByRole('button', { name: 'Details' }));
+    await settle();
+
+    expect(readChecks).toHaveBeenCalledWith(PASSED_ID, expect.anything());
+    const text = details.textContent ?? '';
+    expect(text).toContain(PASSED_ID);
+    expect(text).toContain(ROW_HARNESS);
+    expect(text).toContain('Exit code0');
+    expect(text).toContain('readme-exists: Verified');
+    expect(text).toContain('GoalAdd a greeting');
+    expect(
+      within(details).getByRole('button', { name: 'Copy run id' }),
+    ).toBeTruthy();
   });
 
   it('leaves out the column of past runs, since the place is the list', async () => {
@@ -1133,6 +1199,29 @@ describe('RunsView and the list it was given', () => {
     });
 
     expect(refreshRuns).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the checks in the Details again when the opened run ends', async () => {
+    const readChecks = vi.fn(() => Promise.resolve({}));
+    const { events } = drawn({ readChecks });
+
+    openRun(LIVE_ID);
+    await settle();
+    const details = screen.getByTestId('run-details');
+    fireEvent.click(within(details).getByRole('button', { name: 'Details' }));
+    await settle();
+    expect(readChecks).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+    await settle();
+
+    expect(readChecks).toHaveBeenCalledTimes(2);
   });
 
   it('reads them no more for a run the list already has finished', async () => {

@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+import { checkStateWord, type CheckStates } from '../execution/core/run-checks';
+import type { FollowedRun } from '../execution/core/run-follow';
+import type { RunSummaryRow } from '../execution/core/run-history';
+import { localTimeText, type TimeZoneChoice } from '../execution/local-time';
+import {
+  formatElapsed,
+  type RunProgress,
+} from '../execution/core/run-progress';
+
+/** One line of the Details of an opened run. */
+export interface RunDetail {
+  readonly label: string;
+  readonly value: string;
+}
+
+/** What the page knows of an opened run, for its Details. */
+export interface RunDetailsInput {
+  /** The harness the run used, or `undefined` when only the setting is known. */
+  readonly harness: string | undefined;
+  /** The run's row of `GET /api/runs`, while the list has it. */
+  readonly row: RunSummaryRow | undefined;
+  /** The run as its events have it. */
+  readonly run: FollowedRun | undefined;
+  readonly progress: RunProgress | undefined;
+  readonly checks: CheckStates;
+  /** Whether the read of those states failed. */
+  readonly checksFailed?: boolean;
+  /** Whether the drawing is the file the run used. */
+  readonly fileOfThisRun: boolean;
+  /** Whether the server says the file saved now differs from that one. */
+  readonly fileChanged: boolean;
+  readonly zone?: TimeZoneChoice;
+}
+
+const NOT_KNOWN = 'Not known';
+const STILL_RUNNING = 'Still running';
+
+function isOver(progress: RunProgress | undefined): boolean {
+  return progress?.outcome !== undefined || progress?.ended === true;
+}
+
+function finishedText(input: RunDetailsInput): string {
+  const finished = input.row?.finished_at;
+  if (typeof finished === 'string') return localTimeText(finished, input.zone);
+  return finished === null && !isOver(input.progress)
+    ? STILL_RUNNING
+    : NOT_KNOWN;
+}
+
+function tookText(progress: RunProgress | undefined): string {
+  if (progress === undefined) return NOT_KNOWN;
+  return isOver(progress) ? formatElapsed(progress.elapsedMs) : STILL_RUNNING;
+}
+
+function exitCodeText(input: RunDetailsInput): string {
+  const outcome = input.run?.outcome;
+  if (outcome !== undefined) return String(outcome.exitCode);
+  return input.progress !== undefined && !isOver(input.progress)
+    ? 'None while it runs'
+    : NOT_KNOWN;
+}
+
+function checksText(checks: CheckStates, failed: boolean): string {
+  const entries = Object.entries(checks);
+  if (entries.length === 0) return failed ? NOT_KNOWN : 'None reported';
+  return entries
+    .map(([id, state]) => `${id}: ${checkStateWord(state)}`)
+    .join(', ');
+}
+
+function fileText(input: RunDetailsInput): string {
+  if (!input.fileOfThisRun) return 'Not read. The page could not get it.';
+  return input.fileChanged
+    ? 'Differs from the file saved now under the same name, or the server could not compare the two.'
+    : 'The same as the file saved now under the same name.';
+}
+
+function goalText(row: RunSummaryRow | undefined): string {
+  if (row === undefined) return NOT_KNOWN;
+  if (row.goal === '') return 'No goal';
+  return row.goal_truncated ? `${row.goal}… (cut short by the list)` : row.goal;
+}
+
+/**
+ * The Details of an opened run, after its id: what the server already sends
+ * of it, gathered in one place. A figure the page has not got says so rather
+ * than standing in a guess.
+ */
+export function runDetails(input: RunDetailsInput): readonly RunDetail[] {
+  return [
+    { label: 'Harness', value: input.harness ?? NOT_KNOWN },
+    {
+      label: 'Started',
+      value: input.row
+        ? localTimeText(input.row.started_at, input.zone)
+        : NOT_KNOWN,
+    },
+    { label: 'Finished', value: finishedText(input) },
+    { label: 'Took', value: tookText(input.progress) },
+    { label: 'Exit code', value: exitCodeText(input) },
+    {
+      label: 'Checks',
+      value: checksText(input.checks, input.checksFailed === true),
+    },
+    { label: 'Recipe file', value: fileText(input) },
+    { label: 'Goal', value: goalText(input.row) },
+  ];
+}

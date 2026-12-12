@@ -362,11 +362,102 @@ describe('useRunController, a follow that gave up', () => {
   });
 });
 
+describe('useRunController, the newest run of the list', () => {
+  const LISTED = {
+    run_id: 'listed-run',
+    started_at: '2026-10-24T04:00:00Z',
+    status: 'passed' as const,
+    goal: 'Earlier',
+    goal_truncated: false,
+  };
+
+  it('follows it while the page has no run of its own, as a joined run', async () => {
+    const { result } = following({
+      listRuns: vi.fn(() => Promise.resolve([LISTED])),
+    });
+    await act(async () => {});
+
+    expect(result.current.runId).toBe('listed-run');
+    expect(result.current.runFromList).toBe(true);
+    expect(result.current.runJoined).toBe(true);
+  });
+
+  it('leaves a run still going to the 409 of a start', async () => {
+    const { result } = following({
+      listRuns: vi.fn(() =>
+        Promise.resolve([
+          { ...LISTED, run_id: 'going', status: 'running' as const },
+        ]),
+      ),
+    });
+    await act(async () => {});
+
+    expect(result.current.runId).toBeUndefined();
+    expect(result.current.runGoing).toBe(false);
+  });
+
+  it('shows no run when the newest of the list is still going', async () => {
+    const { result } = following({
+      listRuns: vi.fn(() =>
+        Promise.resolve([
+          LISTED,
+          {
+            ...LISTED,
+            run_id: 'going',
+            started_at: '2026-10-24T04:10:00Z',
+            status: 'running' as const,
+          },
+        ]),
+      ),
+    });
+    await act(async () => {});
+
+    expect(result.current.runId).toBeUndefined();
+  });
+
+  it('reads the list once more, not on each step of the follow', async () => {
+    const listRuns = vi.fn(() => Promise.resolve([LISTED]));
+    const { events } = following({ listRuns });
+    await act(async () => {});
+
+    await act(async () =>
+      events.answer(eventsAnswer([finished(1, 'passed')], { done: true })),
+    );
+
+    expect(listRuns).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing when it cannot be read', async () => {
+    const { result, events } = following({
+      listRuns: vi.fn(() => Promise.resolve([LISTED])),
+    });
+    await act(async () => {});
+
+    await act(async () => events.answer({ error: 'No such run.' }, 404));
+
+    expect(result.current.follow.status.kind).toBe('failed');
+    expect(result.current.lifecycle.error).toBeUndefined();
+  });
+
+  it('gives way to a run the page starts', async () => {
+    const { result, started } = following({
+      listRuns: vi.fn(() => Promise.resolve([LISTED])),
+    });
+    await act(async () => {});
+
+    await started();
+
+    expect(result.current.runId).toBe(RUN_ID);
+    expect(result.current.runFromList).toBe(false);
+  });
+});
+
 describe('useRunController, the Goal box error', () => {
   it('holds the goal error back until the person types or asks for a run', async () => {
     const { result, started } = following();
 
-    expect(result.current.goal).toBe('');
+    // No default goal, so the box starts with the outcome of the file.
+    expect(result.current.goal).toBe('Add a greeting to the README');
     expect(result.current.goalTouched).toBe(false);
 
     await act(async () => result.current.goalTyped('Plan it'));

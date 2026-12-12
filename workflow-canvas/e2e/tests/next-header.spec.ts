@@ -53,14 +53,18 @@ test('draws the label above the title on the gradient in the dark theme only', a
   }
 });
 
-test('offers Run in the header, which opens the Run view', async ({
+test('offers Run in the header, which opens the Run view with its goal', async ({
   canvas,
 }) => {
   await canvas.page
-    .getByRole('button', { name: 'Run: open the Run view to start a run' })
+    .getByRole('button', {
+      name: 'Run: open the goal of a run in the Run view',
+    })
     .click();
 
   await canvas.expectTabLoaded('Run');
+  await expect(canvas.goal).toBeFocused();
+  await expect(canvas.goal).toHaveValue('Add a greeting to the README');
 });
 
 test('puts Run, with the goal behind it, in the page header', async ({

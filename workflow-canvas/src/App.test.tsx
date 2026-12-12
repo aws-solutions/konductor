@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODE_STORAGE_KEY } from './theme/mode';
-import { App } from './App';
+import { App, placeTitle } from './App';
 import {
   HELLO_DOCUMENT,
   HELLO_TEXT,
@@ -164,23 +164,31 @@ describe('App, the workflow a run is read against', () => {
   const HARNESS_IS_CURRENT = /The harness this run used could not be read/;
   const OTHER_RUN = '20261024-0412-a7b3c';
 
-  // A run the server already had, which this page joins through a 409.
-  function joinedPorts() {
+  // A run the server already had, which this page joins through a 409. The
+  // list names it only once a start is asked for, or the page would show it
+  // as the newest run of the list before Run is pressed.
+  function joinedPorts(runId = OTHER_RUN) {
+    let asked = false;
     return fakeNextPorts({
       listRuns: vi.fn(() =>
-        Promise.resolve([
-          {
-            run_id: OTHER_RUN,
-            started_at: '2026-10-24T04:12:05Z',
-            status: 'running' as const,
-            goal: 'Started elsewhere',
-            goal_truncated: false,
-          },
-        ]),
+        Promise.resolve(
+          asked
+            ? [
+                {
+                  run_id: runId,
+                  started_at: '2026-10-24T04:12:05Z',
+                  status: 'running' as const,
+                  goal: 'Started elsewhere',
+                  goal_truncated: false,
+                },
+              ]
+            : [],
+        ),
       ),
-      startRun: vi.fn(() =>
-        Promise.reject(new RunAlreadyActive('A run is going.', OTHER_RUN)),
-      ),
+      startRun: vi.fn(() => {
+        asked = true;
+        return Promise.reject(new RunAlreadyActive('A run is going.', runId));
+      }),
     });
   }
 
@@ -248,24 +256,7 @@ describe('App, the workflow a run is read against', () => {
   });
 
   it('reads a run it did not start against the file as it is now, and says so', async () => {
-    const next = fakeNextPorts({
-      listRuns: vi.fn(() =>
-        Promise.resolve([
-          {
-            run_id: '20261024-0412-a7b3c',
-            started_at: '2026-10-24T04:12:05Z',
-            status: 'running' as const,
-            goal: 'Started elsewhere',
-            goal_truncated: false,
-          },
-        ]),
-      ),
-      startRun: vi.fn(() =>
-        Promise.reject(
-          new RunAlreadyActive('A run is going.', '20261024-0412-a7b3c'),
-        ),
-      ),
-    });
+    const next = joinedPorts('20261024-0412-a7b3c');
     render(
       <App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={() => next} />,
     );
@@ -332,6 +323,14 @@ function startRunFromHeader() {
   fireEvent.click(screen.getByTestId('run-open-goal'));
   fireEvent.click(screen.getByTestId('run-start'));
 }
+
+describe('placeTitle', () => {
+  it('names the recipe in the title of the Runs place only', () => {
+    expect(placeTitle('runs', 'hello')).toBe('Runs of hello');
+    expect(placeTitle('runs', undefined)).toBe('Runs');
+    expect(placeTitle('library', 'hello')).toBe('Library');
+  });
+});
 
 describe('App', () => {
   it('shows "Workflow canvas" as the title until a workflow loads', () => {
@@ -1015,6 +1014,28 @@ describe('App', () => {
     );
   });
 
+  it('opens the goal of a run from Run in Design, once', async () => {
+    render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
+    await screen.findByTestId('node-stage-draft');
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Run: open the goal of a run in the Run view',
+      }),
+    );
+
+    expect(
+      screen.getByRole('tab', { name: 'Run' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    const panel = screen.getByTestId('run-goal-panel');
+    expect(within(panel).getByRole('textbox', { name: 'Goal' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(screen.queryByTestId('run-goal-panel')).toBeNull();
+  });
+
   it('opens the Runs place, with its own breadcrumb and no view switch', async () => {
     render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
     await screen.findByTestId('node-stage-draft');
@@ -1024,7 +1045,9 @@ describe('App', () => {
     expect(
       screen.getByRole('region', { name: 'Past runs of this recipe' }),
     ).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Runs');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Runs of hello',
+    );
     expect(screen.queryByRole('tab', { name: 'Design' })).toBeNull();
     const trail = screen.getByRole('navigation', { name: 'Breadcrumbs' });
     expect(within(trail).getByText('Runs')).toBeTruthy();

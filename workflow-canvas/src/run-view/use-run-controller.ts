@@ -17,7 +17,7 @@ import {
 } from '../execution/core/run-progress';
 import { attentionFor, type Attention } from '../execution/core/attention';
 import type { FollowedRun } from '../execution/core/run-follow';
-import type { RunSummaryRow } from '../execution/core/run-history';
+import { historyRows, type RunSummaryRow } from '../execution/core/run-history';
 import { rowOf } from '../execution/core/runs-place';
 import type { StageSpans } from '../execution/core/stage-clock';
 import { useStageClock } from '../execution/use-stage-clock';
@@ -174,6 +174,12 @@ export interface RunController {
   /** The id of the run being followed, so a view can key its state on it. */
   readonly runId: string | undefined;
   /**
+   * Whether that run is the newest ended run of the list, shown because this
+   * page has no run of its own. Nobody here asked for it, so it takes no focus and
+   * is not announced.
+   */
+  readonly runFromList: boolean;
+  /**
    * When each stage of the run started and ended; `watchStages` says where
    * each time comes from.
    */
@@ -258,6 +264,13 @@ interface Typed {
   readonly params: ParamTexts;
 }
 
+// A run taken from the list is not announced, not even when it cannot be
+// read: the live alert would interrupt a person who never asked for it, in
+// Design too. Its state and any failure are on the floor for whoever looks.
+function quietLifecycle(lifecycle: RunLifecycle): RunLifecycle {
+  return { active: lifecycle.active, status: '' };
+}
+
 /**
  * Follows a run of one workflow: the state of a start, the events of the run,
  * the past runs and the clock of the elapsed time, with the ways to type a
@@ -289,7 +302,10 @@ export function useRunController({
    * the events are replayed in nor the file the view draws.
    */
   readonly saved: RunSource;
-  /** The `params.goal.default` of the workflow, when it declares one. */
+  /**
+   * The `params.goal.default` of the workflow, when it declares one. Without
+   * it the Goal box starts with the outcome of the saved file.
+   */
   readonly goalDefault?: string;
   /**
    * What the page knows about the params the workflow declares. A page that
@@ -315,7 +331,9 @@ export function useRunController({
   const own = sameGoalSource(typedFor?.source, goalSource)
     ? typedFor
     : undefined;
-  const goal = goalText(own?.goal, goalDefault);
+  // A recipe with no default goal still says what it is for in its outcome,
+  // which is a goal the person can run as it is or change.
+  const goal = goalText(own?.goal, goalDefault ?? saved.view.intent.outcome);
   const declared = declaredParamsOf(paramsState);
   const params = paramBoxes(declared, own?.params ?? NO_TEXTS);
   // The names the server last said the workflow declares, as one value the
@@ -359,7 +377,13 @@ export function useRunController({
     port: { start: ports.start },
     ...(runMemory ? { memory: runMemory } : {}),
   });
-  const runId = followedRunId(started);
+  // A page with no run of its own follows the newest ended run of the list,
+  // so the Run view shows the last run of the recipe rather than an empty
+  // floor.
+  const [newestListed, setNewestListed] = useState<string>();
+  const listedRunId = started.kind === 'idle' ? newestListed : undefined;
+  const runFromList = listedRunId !== undefined;
+  const runId = followedRunId(started) ?? listedRunId;
   const startedHere = runStartedHere(started);
   const copy = useRunCopy({
     read: ports.readRunWorkflow,
@@ -400,8 +424,18 @@ export function useRunController({
   const gone = status === 'session_lost';
   const history = useRunHistory({
     list: ports.listRuns,
-    reread: `${runId ?? ''}:${runFinished ? 'ended' : status}`,
+    // A run taken from the list has ended and is in it already, so following
+    // it is no reason to read the list again.
+    reread: runFromList
+      ? 'listed'
+      : `${runId ?? ''}:${runFinished ? 'ended' : status}`,
   });
+  // Only the newest run, and only once it has ended: one still going belongs
+  // to whoever started it, and a Run pressed here joins it through the
+  // server's 409. An older run shown under it would read as the last one.
+  const top = historyRows(history.runs)[0];
+  const newest = top?.status === 'running' ? undefined : top?.run_id;
+  if (newest !== newestListed) setNewestListed(newest);
   // A run that has ended, or one that cannot be followed any more, must not
   // be taken up again by a reload. What the view shows is left as it is.
   useEffect(() => {
@@ -522,12 +556,15 @@ export function useRunController({
     stopState: stop.state,
     stopRun: stop.ask,
     runId,
+    runFromList,
     stageSpans,
-    runJoined: runWasJoined(started),
+    // A run taken from the list is watched from when it was taken, as a
+    // joined run is.
+    runJoined: runWasJoined(started) || runFromList,
     nowMs: clockNow,
     goalTouched: own?.goal !== undefined || started.kind !== 'idle',
     canFollowAgain: status === 'failed',
-    lifecycle,
+    lifecycle: runFromList ? quietLifecycle(lifecycle) : lifecycle,
     goalTyped: (text) => typeInto((held) => ({ ...held, goal: text })),
     paramTyped: (name, text) =>
       typeInto((held) => ({
