@@ -12,7 +12,7 @@
 //                    and folds copies of shared hidden helpers into .bench-lib.json
 //   fold-helpers <id|all>  the same fold for tasks already in the batch
 // plus the batch's own subcommands (`stage.commands`).
-//   node bench/scenarios/lib/stage.js --config bench/scenarios/tN/scenario.config.js <cmd> <id> [arg]
+//   node bench/authoring/lib/stage.js --config bench/packs/konductor/scenarios/tN/scenario.config.js <cmd> <id> [arg]
 // Needs the batch's authoring dir in $<stage.authEnv> (default T<N>_AUTH): run.sh (run.sh <model> <cwd> <promptfile>
 // <outprefix>; it runs kiro-cli in a scratch home with no steering, rules, MCP or skills), work/<id>/ (the author's
 // output) and catalog.json (names and descriptions, t1/catalog-descriptions.js). Every model call is logged with its

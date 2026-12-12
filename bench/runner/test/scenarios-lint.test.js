@@ -9,8 +9,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
-const { lintTask, lintDir, nameMatchers } = require('../../scenarios/lint.js');
-const { loadTaskFiles } = require('../../scenarios/files.js');
+const { lintTask, lintDir, nameMatchers } = require('../../authoring/lint.js');
+const { loadTaskFiles } = require('../../authoring/files.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
 const CATALOG = { skills: ['threat-modeling', 'verification', 'code-review'], sops: ['k-plan'], agents: ['k-architect'] };
@@ -135,7 +135,7 @@ test('the CLI exits 1 with the findings, 0 when clean, and 2 without --base or a
 });
 
 // The file rules and the baseline (DEBT D-81, D-119, D-136, D-144).
-const { judgeShare } = require('../../scenarios/lint.js');
+const { judgeShare } = require('../../authoring/lint.js');
 
 test('judge-share: the judges carry at most 30% of a v3 task; a task without a tests check or a substance check carries more', () => {
   const rubric = ['r1', 'r2', 'r3'].map((id) => ({ id, criterion: 'c. Fail: x. Partial: y. Pass: z.' }));

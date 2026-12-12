@@ -11,8 +11,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp } = require('./helpers.js');
-const { loadConfig } = require('../../scenarios/lib/config.js');
-const { dryRun } = require('../../scenarios/lib/dry-run.js');
+const { loadConfig } = require('../../authoring/lib/config.js');
+const { dryRun } = require('../../authoring/lib/dry-run.js');
 
 test('worker branches merged and cleaned up score; one agent fixing it all on main does not', { timeout: 300000 }, () => {
   const root = tmp();

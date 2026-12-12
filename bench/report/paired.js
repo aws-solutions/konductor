@@ -2,7 +2,7 @@
 'use strict';
 
 // The pre-registered statistic over the cells of report-2x2 (behind --stats): per harness, konductor minus vanilla on
-// quality, by the two-level bootstrap of scenarios/bootstrap.js. HELD-OUT tasks give the verdict; DEV tasks are shown
+// quality, by the two-level bootstrap of authoring/bootstrap.js. HELD-OUT tasks give the verdict; DEV tasks are shown
 // apart and are never a verdict. Per-phase and per-role tables use the task's own `phase` and `role` (schema v3) with
 // Holm's correction. Pure over the cells' run rows; nothing is read or written here.
 

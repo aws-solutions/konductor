@@ -8,11 +8,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { packSuite, render, SUITE_FILE } = require('../../scenarios/pack-suite.js');
+const { packSuite, render, SUITE_FILE } = require('../../authoring/pack-suite.js');
 const { loadTasks, loadSuite, suiteExtraDirs, SUITE_NAMES } = require('../lib/tasks.js');
 const { planLevel, selectLevel, LEVELS } = require('../../packs/konductor/scenarios/konductor/levels.js');
 
-test('bench/packs/konductor/suites/pack.json is the generated file (run node bench/scenarios/pack-suite.js after adding a task)', () => {
+test('bench/packs/konductor/suites/pack.json is the generated file (run node bench/authoring/pack-suite.js after adding a task)', () => {
   assert.equal(fs.readFileSync(SUITE_FILE, 'utf8'), render(packSuite()));
 });
 
@@ -49,7 +49,7 @@ test('render keeps one task per line in levels, and leaves other arrays expanded
 });
 
 test('scenarios lint on the pack fails on a stale pack.json with the command to run, and passes on a fresh one (D-164)', () => {
-  const { packSuiteProblem } = require('../../scenarios/cli.js');
+  const { packSuiteProblem } = require('../../authoring/cli.js');
   const root = require('./scratch.js').mkScratch('pack-guard-');
   try {
     const packDir = path.join(root, 'scenarios');
@@ -63,7 +63,7 @@ test('scenarios lint on the pack fails on a stale pack.json with the command to 
     assert.equal(packSuiteProblem(packDir, opts), null, 'a fresh pack.json passes');
     const t = JSON.parse(fs.readFileSync(real, 'utf8'));
     fs.writeFileSync(path.join(packDir, 't1', 't1-added.json'), JSON.stringify({ ...t, id: 't1-added' }));
-    assert.match(packSuiteProblem(packDir, opts), /run node bench\/scenarios\/pack-suite\.js and commit bench\/packs\/konductor\/suites\/pack\.json/, 'a task added without regenerating fails');
+    assert.match(packSuiteProblem(packDir, opts), /run node bench\/authoring\/pack-suite\.js and commit bench\/packs\/konductor\/suites\/pack\.json/, 'a task added without regenerating fails');
     assert.equal(packSuiteProblem(path.join(root, 'elsewhere'), opts), null, 'another task dir is not the pack');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

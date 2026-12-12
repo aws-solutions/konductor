@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/scenarios/content-lock.js (DEBT D-150): a change to a task's prompt, checks, rubric, key or fixture must come
+// bench/authoring/content-lock.js (DEBT D-150): a change to a task's prompt, checks, rubric, key or fixture must come
 // with a version bump, and a hand edit needs a recheck of the current version before it can be locked.
 
 const test = require('node:test');
@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp, write } = require('./helpers.js');
-const cl = require('../../scenarios/content-lock.js');
-const { readiness, lockBlockers, CONTENT_FLAG, HAND_EDIT_FLAG, VERSION_FLAG } = require('../../scenarios/ready.js');
+const cl = require('../../authoring/content-lock.js');
+const { readiness, lockBlockers, CONTENT_FLAG, HAND_EDIT_FLAG, VERSION_FLAG } = require('../../authoring/ready.js');
 
 test('every pack task matches bench/packs/konductor/scenarios/content-lock.json (bump the version and run content-lock.js --write after a change)', () => {
   const off = cl.compare().filter((r) => r.problem);
@@ -68,13 +68,13 @@ test('a version bumped past its recheck with no handEdited record still blocks t
 });
 
 test('scenarios lint on the pack names a task left out of content-lock.json, or changed at its version, with the command (D-166)', () => {
-  const { contentLockProblems } = require('../../scenarios/cli.js');
+  const { contentLockProblems } = require('../../authoring/cli.js');
   const p = pack();
   const opts = { packDir: p.dir, lockFile: p.lockFile };
   assert.deepEqual(contentLockProblems(p.dir, opts), [], 'a matching lock passes');
   write(p.file, JSON.stringify({ ...p.t, prompt: 'Fix it now.' }));
   assert.match(contentLockProblems(p.dir, opts)[0], /t1-a v2 changed without a version bump: bump its version .*content-lock\.js --write/);
   write(path.join(p.dir, 't1', 't1-b.json'), JSON.stringify({ ...p.t, id: 't1-b' }));
-  assert.ok(contentLockProblems(p.dir, opts).some((l) => /t1-b is new: run node bench\/scenarios\/content-lock\.js --write/.test(l)));
+  assert.ok(contentLockProblems(p.dir, opts).some((l) => /t1-b is new: run node bench\/authoring\/content-lock\.js --write/.test(l)));
   assert.deepEqual(contentLockProblems(path.join(p.dir, 't1'), opts), [], 'a task dir that is not the pack is not checked');
 });

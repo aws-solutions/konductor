@@ -6,7 +6,7 @@
 //   reference  the fixture plus solutions/<id>/, repeated (default 3 times) to prove the checks are deterministic;
 //   stub       the untouched fixture (an agent that changed nothing), repeated the same way;
 //   lazy, alt  a shallow answer and a second correct answer, when the batch has them (answers/<id>/{lazy,alt} by
-//              default; `bench/scenarios/lib/answers.js` writes mechanical ones), scored once each;
+//              default; `bench/authoring/lib/answers.js` writes mechanical ones), scored once each;
 //   shallow    an independent careless fix by a second author (answers/<id>/shallow, DEBT D-102), gated at 40 like lazy
 //              and recorded apart as pilot.dryRun.shallow;
 //   other      a hand-written correct answer that differs in substance (answers/<id>/other), gated at 80 like alt;
@@ -15,8 +15,8 @@
 // when the batch asks for it, that a hung hidden test fails alone (the canary). The gates are the plan's (4.6):
 // reference >= 95, stub <= 20, lazy and shallow <= 40, alt >= 80, deterministic; a batch config may add or replace gates.
 //
-//   node bench/scenarios/lib/dry-run.js --config bench/scenarios/tN/scenario.config.js [id ...] [--repeat N] [--json] [--record]
-//   node bench/scenarios/lib/dry-run.js --config ... ID --hidden DIR   score ID with hidden/DIR (a versioned key, no task file)
+//   node bench/authoring/lib/dry-run.js --config bench/packs/konductor/scenarios/tN/scenario.config.js [id ...] [--repeat N] [--json] [--record]
+//   node bench/authoring/lib/dry-run.js --config ... ID --hidden DIR   score ID with hidden/DIR (a versioned key, no task file)
 //
 // No ids: every task of the batch. --record writes pilot.dryRun (reference, stub, lazy, alt, per-check checks, date) into each task file
 // that has all four scores. Scratch goes under $TMPDIR and is removed. Exit 1 when a task fails a gate.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// Unit tests of the blindness audit (bench/scenarios/lib/stage.js auditStream) and overlayOf (lib/workspace.js),
+// Unit tests of the blindness audit (bench/authoring/lib/stage.js auditStream) and overlayOf (lib/workspace.js),
 // on a T8 layout.
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -14,7 +14,7 @@ test('auditStream flags unit reads and other batches, not the authoring dir', ()
   try {
     const auth = path.join(root, 't8auth');
     fs.mkdirSync(path.join(auth, 'work'), { recursive: true });
-    const { auditStream } = require('../../scenarios/lib/stage.js');
+    const { auditStream } = require('../../authoring/lib/stage.js');
     const line = (p) => JSON.stringify({ sessionUpdate: 'tool_call', rawInput: { path: p } });
     const stream = path.join(auth, 'work', 'x.author.out');
     fs.writeFileSync(stream, [
@@ -35,7 +35,7 @@ test('auditStream flags unit reads and other batches, not the authoring dir', ()
 test('overlayOf copies only the files an answer added or changed', () => {
   const root = mkScratch('t8-overlay-');
   try {
-    const { overlayOf } = require('../../scenarios/lib/workspace.js');
+    const { overlayOf } = require('../../authoring/lib/workspace.js');
     const fixture = path.join(root, 'fixture');
     const ws = path.join(root, 'ws');
     fs.mkdirSync(path.join(fixture, 'logs'), { recursive: true });

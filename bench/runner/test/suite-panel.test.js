@@ -13,7 +13,7 @@ const { spawnSync } = require('node:child_process');
 const BENCH = path.join(__dirname, '..', '..');
 const HELPER = path.join(BENCH, 'judge', 'suite-panel.js');
 const { panelOfSuite } = require('../../judge/suite-panel.js');
-const { packSuite } = require('../../scenarios/pack-suite.js');
+const { packSuite } = require('../../authoring/pack-suite.js');
 const { resolveJudges } = require('../eval-commands.js');
 const record = require('../../judge/calibrated-panel.json');
 

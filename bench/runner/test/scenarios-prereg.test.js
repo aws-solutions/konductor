@@ -9,9 +9,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write, makeBench } = require('./helpers.js');
-const prereg = require('../../scenarios/prereg.js');
-const { splitOf } = require('../../scenarios/split.js');
-const { PROTOCOL, BOOTSTRAP, MARGIN } = require('../../scenarios/protocol.js');
+const prereg = require('../../authoring/prereg.js');
+const { splitOf } = require('../../core/stats/split.js');
+const { PROTOCOL, BOOTSTRAP, MARGIN } = require('../../core/stats/protocol.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
 const task = (id, o = {}) => ({ id, version: 1, prompt: `Do ${id}.`, ...o });

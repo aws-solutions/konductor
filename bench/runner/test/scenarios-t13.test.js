@@ -11,10 +11,10 @@ const { mkScratch } = require('./scratch.js');
 const path = require('node:path');
 
 const T13 = path.join(__dirname, '..', '..', 'packs', 'konductor', 'scenarios', 't13');
-const { loadConfig } = require('../../scenarios/lib/config.js');
-const { render } = require('../../scenarios/lib/prompt.js');
-const { stageOf } = require('../../scenarios/lib/stage.js');
-const { ADDED_PHASES, ROLES } = require('../../scenarios/coverage.js');
+const { loadConfig } = require('../../authoring/lib/config.js');
+const { render } = require('../../authoring/lib/prompt.js');
+const { stageOf } = require('../../authoring/lib/stage.js');
+const { ADDED_PHASES, ROLES } = require('../../authoring/coverage.js');
 const { converse } = require('../../packs/konductor/scenarios/t6/tools/fake-user.js');
 
 const cfg = loadConfig(path.join(T13, 'scenario.config.js'));

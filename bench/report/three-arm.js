@@ -2,7 +2,7 @@
 'use strict';
 
 // The pre-registered statistic over three arms (plan 7, DEBT D-54): the three pairs of vanilla, konductor and
-// konductor-noskills, each as head minus base on quality, by the two-level bootstrap of scenarios/bootstrap.js.
+// konductor-noskills, each as head minus base on quality, by the two-level bootstrap of authoring/bootstrap.js.
 //   konductor - vanilla             what the whole konductor install does;
 //   konductor - konductor-noskills  what the skills add on top of the rest of the install;
 //   konductor-noskills - vanilla    what the install does without its skills.

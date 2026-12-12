@@ -39,7 +39,7 @@ test('no file under a batch folder is a byte copy of a shared hidden helper; .be
   const libHidden = path.join(BENCH, 'scenarios', 'lib', 'hidden');
   const helpers = new Map(fs.readdirSync(libHidden).map((n) => [fs.readFileSync(path.join(libHidden, n)).toString('base64'), n]));
   const copies = walk(ROOT).filter((r) => !r.startsWith('lib/')).filter((r) => helpers.has(fs.readFileSync(path.join(ROOT, r)).toString('base64')));
-  assert.deepEqual(copies, [], `fold them with: node bench/scenarios/lib/stage.js --config <batch config> fold-helpers all`);
+  assert.deepEqual(copies, [], `fold them with: node bench/authoring/lib/stage.js --config <batch config> fold-helpers all`);
 });
 
 test('every legacy copy still exists and names a DEBT row that is in bench/DEBT.md', () => {

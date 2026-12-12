@@ -4,7 +4,7 @@
 
 // Which runs of a pilot wave the service throttled (DEBT D-138), and how much of the wave's ceiling is left to rerun
 // them once. bench/scripts/pilot-wave.sh calls it after a paid wave:
-//   node bench/scenarios/wave-retry.js OUT_DIR --ceiling N   prints {"tasks":[...],"charged":C,"left":L}
+//   node bench/authoring/wave-retry.js OUT_DIR --ceiling N   prints {"tasks":[...],"charged":C,"left":L}
 
 const path = require('node:path');
 

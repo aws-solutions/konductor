@@ -3,7 +3,7 @@
 
 // D-62: a task's `expertKey` becomes rubric criteria, one per item, so every judge pass (rubric, pairwise, graded),
 // the quote check and the rubric score read it with no code of their own. The items share the weight of the task's
-// `expert-key` placeholder criterion (scenarios/lib/stage.js writes it), else EXPERT_WEIGHT, so the key's place
+// `expert-key` placeholder criterion (authoring/lib/stage.js writes it), else EXPERT_WEIGHT, so the key's place
 // inside the rubric share is the same with one item or nine. The placeholder itself is dropped: the judge could not
 // score it without the items. The weak answers go to the judge prompt (judge/prompts.js) and earn nothing.
 

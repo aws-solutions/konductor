@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { fairMustLoad, RULES } = require('../lib/load-fairness.js');
 const { loadCheckOf } = require('../lib/load-check.js');
-const { loadTaskFiles } = require('../../scenarios/files.js');
+const { loadTaskFiles } = require('../../authoring/files.js');
 
 test('fairMustLoad: k-existing-design-review is met by a k-architect spawn; backend-development stays only on a stack fixture', () => {
   assert.deepEqual(fairMustLoad('t2-dr-rate-limits', ['risk-management', 'k-existing-design-review']), ['risk-management', 'k-architect']);

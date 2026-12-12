@@ -5,8 +5,8 @@
 // that holds tasks as an extra task directory, every task id, and each task's run levels (lite, standard, full) with the
 // three list hashes, from the one selection rule in konductor/levels.js (B-009). `run --suite pack --level ...` picks
 // with that same rule, so the levels here are a generated record, never typed by hand. Free: reads task files only.
-//   node bench/scenarios/pack-suite.js           write bench/packs/konductor/suites/pack.json
-//   node bench/scenarios/pack-suite.js --check   change nothing; exit 1 when the file differs from the task files
+//   node bench/authoring/pack-suite.js           write bench/packs/konductor/suites/pack.json
+//   node bench/authoring/pack-suite.js --check   change nothing; exit 1 when the file differs from the task files
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -60,7 +60,7 @@ function main(argv) {
   const have = fs.existsSync(SUITE_FILE) ? fs.readFileSync(SUITE_FILE, 'utf8') : null;
   if (argv.includes('--check')) {
     if (have === want) { console.log('ok: bench/packs/konductor/suites/pack.json matches the pack'); return 0; }
-    console.log('bench/packs/konductor/suites/pack.json differs from the pack; run `node bench/scenarios/pack-suite.js`');
+    console.log('bench/packs/konductor/suites/pack.json differs from the pack; run `node bench/authoring/pack-suite.js`');
     return 1;
   }
   fs.writeFileSync(SUITE_FILE, want);

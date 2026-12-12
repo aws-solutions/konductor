@@ -9,8 +9,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write, makeBench } = require('./helpers.js');
 const { selectLevel, planLevel, levelRecord, levelHeader, LITE_PHASES } = require('../../packs/konductor/scenarios/konductor/levels.js');
-const { splitOf, hashOf } = require('../../scenarios/split.js');
-const { CORE_PHASES, ADDED_PHASES } = require('../../scenarios/coverage.js');
+const { splitOf, hashOf } = require('../../core/stats/split.js');
+const { CORE_PHASES, ADDED_PHASES } = require('../../authoring/coverage.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
 

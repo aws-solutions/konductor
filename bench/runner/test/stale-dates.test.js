@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/scenarios/dates.js and the lint's stale-date warning: a date in a task prompt that lay ahead when the task was
+// bench/authoring/dates.js and the lint's stale-date warning: a date in a task prompt that lay ahead when the task was
 // written and lies behind now (the pilot's convention control went non-neutral this way on 2026-11-23).
 
 const test = require('node:test');
@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { mkScratch } = require('./scratch.js');
-const { datesIn, staleDates } = require('../../scenarios/dates.js');
-const { lintDir } = require('../../scenarios/lint.js');
+const { datesIn, staleDates } = require('../../authoring/dates.js');
+const { lintDir } = require('../../authoring/lint.js');
 
 const day = (s) => new Date(`${s}T00:00:00Z`);
 

@@ -3,7 +3,7 @@
 
 // The e2e suite (bench/packs/konductor/e2e, suites/e2e.json): it loads, stays out of every pack level, and its key, reference, broken
 // backends, points and wave plan agree with each other. No model call. The answer-key gates themselves are the free
-// dry run: node bench/scenarios/lib/dry-run.js --config bench/packs/konductor/e2e/scenario.config.js (minutes, with a browser).
+// dry run: node bench/authoring/lib/dry-run.js --config bench/packs/konductor/e2e/scenario.config.js (minutes, with a browser).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -4,7 +4,7 @@
 
 // The author prompt renderer. A batch config's `prompt.render(id, lib, step)` builds the prompt of one task from its
 // briefs/<id>.json and prompts/*.md with the helpers below; the batch keeps only its own wording (stacks, kinds).
-//   node bench/scenarios/lib/prompt.js --config bench/scenarios/tN/scenario.config.js <task-id> [step]   (prints the prompt;
+//   node bench/authoring/lib/prompt.js --config bench/packs/konductor/scenarios/tN/scenario.config.js <task-id> [step]   (prints the prompt;
 //   a batch with a multi-step author flow, such as T1's data and key steps, takes the step name)
 
 const fs = require('node:fs');

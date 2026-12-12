@@ -257,7 +257,7 @@ function cmdSpecProbeCheck(opts) {
 function cmdSpecProbeSign(opts) {
   if (!opts.task || opts.task === true) throw new Error('spec-probe-sign needs --task ID');
   const m = signProbe(opts.task, opts.by, rootOf(opts));
-  console.log(`signed ${opts.task} by ${m.signedBy} on ${m.signedAt}, sha256 ${m.signedSha256}; now record it: node bench/scenarios/content-lock.js --write`);
+  console.log(`signed ${opts.task} by ${m.signedBy} on ${m.signedAt}, sha256 ${m.signedSha256}; now record it: node bench/authoring/content-lock.js --write`);
 }
 
 module.exports = { listProbes, probeHash, isSigned, lockEntries, taskOf, checkProbes, signProbe, findWorkspaces, probeRuns, copyTree, cmdSpecProbeCheck, cmdSpecProbeSign };

@@ -4,7 +4,7 @@
 
 // One content per plant variant id (D-183). A plant task's id carries its version (`<probe>.vNN`), so a change to its
 // prompt, environment or fixture must come as a new id. The lock file holds, per id, the hash the scenario pack's
-// content lock computes (bench/scenarios/content-lock.js contentHash: the task file and its fixture dir).
+// content lock computes (bench/authoring/content-lock.js contentHash: the task file and its fixture dir).
 //
 //   node bench/physical/review/content-lock.js --tasks DIR --lock FILE           check; exit 1 and name each id that differs
 //   node bench/physical/review/content-lock.js --tasks DIR --lock FILE --write   record new ids; refuses a same-id change

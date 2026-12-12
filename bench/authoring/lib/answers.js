@@ -13,7 +13,7 @@
 // Fenced JSON blocks (```json, or a tag the batch names) inside Markdown, whole .json files and .csv files are
 // transformed; other text files keep their headings and lose half their paragraphs (lazy) or have their sections
 // reordered (alt).
-//   node bench/scenarios/lib/answers.js --config bench/scenarios/tN/scenario.config.js lazy|alt [id ...]
+//   node bench/authoring/lib/answers.js --config bench/packs/konductor/scenarios/tN/scenario.config.js lazy|alt [id ...]
 // writes answers/<id>/<kind>/ (the batch's answerDir); prints one line per task.
 // shortcut: one scripted shallow reading and one scripted rewrite for every task, not each brief's own; a batch that
 // needs a different shallow answer to test its key writes it by hand into answerDir.

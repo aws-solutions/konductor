@@ -3,7 +3,7 @@
 
 // The T6 scenario tools: the shared hidden-test helper (bench/scenarios/lib/hidden/doc-key.js), the fake scripted user,
 // and that every task's hidden dir names doc-key.js in .bench-lib.json instead of committing a copy. The full dry run is
-// bench/scenarios/lib/dry-run.js with bench/packs/konductor/scenarios/t6/scenario.config.js.
+// bench/authoring/lib/dry-run.js with bench/packs/konductor/scenarios/t6/scenario.config.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

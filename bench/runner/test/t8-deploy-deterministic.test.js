@@ -8,8 +8,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { dryRun } = require('../../scenarios/lib/dry-run.js');
-const { loadConfig } = require('../../scenarios/lib/config.js');
+const { dryRun } = require('../../authoring/lib/dry-run.js');
+const { loadConfig } = require('../../authoring/lib/config.js');
 
 test('t8-dec-deploy-strategy scores the same on three runs of each answer of its fixture', () => {
   const cfg = loadConfig(path.join(__dirname, '../../packs/konductor/scenarios/t8/scenario.config.js'));

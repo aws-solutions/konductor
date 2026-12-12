@@ -74,7 +74,7 @@ your own.
 4. **Prove the tests with the answer-key gates.** This is free and starts no agent:
 
 ```bash
-node bench/scenarios/lib/dry-run.js --config bench/docs/examples/task-packs/word-count/scenario.config.js
+node bench/authoring/lib/dry-run.js --config bench/docs/examples/task-packs/word-count/scenario.config.js
 ```
 
    It scores each answer with the same code a real run uses, and checks four gates:

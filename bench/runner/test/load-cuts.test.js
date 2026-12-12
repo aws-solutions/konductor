@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/scenarios/load-cuts.js and the pilot table: a cut skill load is marked per run and counted under the table.
+// bench/core/stats/load-cuts.js and the pilot table: a cut skill load is marked per run and counted under the table.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { loadState, markLoad, cutSummary, cutLine } = require('../../scenarios/load-cuts.js');
+const { loadState, markLoad, cutSummary, cutLine } = require('../../core/stats/load-cuts.js');
 const { pilotRows, renderTable } = require('../../packs/konductor/scenarios/pilot-table.js');
 const { tmp, write, mkResult } = require('./helpers.js');
 

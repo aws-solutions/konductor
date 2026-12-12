@@ -103,7 +103,7 @@ function verifyRecord(p) {
   if (p.lockHash !== lockHashOf(p)) problems.push('the lock hash does not match its content: PREREG.json was edited');
   const want = splitSection(p.tasks.map((t) => t.id));
   if (canonical(p.split) !== canonical(want)) problems.push('the DEV and HELD-OUT lists do not match the SR-32 hash rule');
-  if (canonical(p.protocol) !== canonical(PROTOCOL)) problems.push('the protocol in the lock differs from the protocol in bench/scenarios/protocol.js');
+  if (canonical(p.protocol) !== canonical(PROTOCOL)) problems.push('the protocol in the lock differs from the protocol in bench/core/stats/protocol.js');
   return problems;
 }
 

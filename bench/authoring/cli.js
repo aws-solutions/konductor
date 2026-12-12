@@ -40,7 +40,7 @@ function packSuiteProblem(dir, { packDir = layout().scenarios, benchDir = layout
   if (path.resolve(dir) !== path.resolve(packDir)) return null;
   const want = packSuiteLib.render(packSuiteLib.packSuite(packDir, benchDir));
   const have = fs.existsSync(suiteFile) ? fs.readFileSync(suiteFile, 'utf8') : null;
-  return have === want ? null : 'bench/packs/konductor/suites/pack.json does not list the pack\'s tasks: run node bench/scenarios/pack-suite.js and commit bench/packs/konductor/suites/pack.json';
+  return have === want ? null : 'bench/packs/konductor/suites/pack.json does not list the pack\'s tasks: run node bench/authoring/pack-suite.js and commit bench/packs/konductor/suites/pack.json';
 }
 
 /**
@@ -50,8 +50,8 @@ function packSuiteProblem(dir, { packDir = layout().scenarios, benchDir = layout
 function contentLockProblems(dir, { packDir = layout().scenarios, lockFile = contentLock.LOCK_FILE } = {}) {
   if (path.resolve(dir) !== path.resolve(packDir)) return [];
   return contentLock.compare(packDir, contentLock.readLock(lockFile)).filter((r) => r.problem).map((r) => (r.problem === 'same-version change'
-    ? `content-lock: ${r.id} v${r.version} changed without a version bump: bump its version (and handEdited.version), then run node bench/scenarios/content-lock.js --write`
-    : `content-lock: ${r.id} is ${r.problem}: run node bench/scenarios/content-lock.js --write and commit bench/packs/konductor/scenarios/content-lock.json`));
+    ? `content-lock: ${r.id} v${r.version} changed without a version bump: bump its version (and handEdited.version), then run node bench/authoring/content-lock.js --write`
+    : `content-lock: ${r.id} is ${r.problem}: run node bench/authoring/content-lock.js --write and commit bench/packs/konductor/scenarios/content-lock.json`));
 }
 
 function cmdLint(opts) {

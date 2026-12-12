@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { emitTask, TODO_CHECK_CMD } = require('../../scenarios/emit.js');
+const { emitTask, TODO_CHECK_CMD } = require('../../authoring/emit.js');
 const { loadSchema, validate } = require('../lib/schema.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');

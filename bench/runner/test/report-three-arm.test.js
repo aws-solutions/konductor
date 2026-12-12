@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildThreeArm, threeArmBlocks, pairsFor, DEFAULT_ARMS } = require('../../report/three-arm.js');
-const { compare } = require('../../scenarios/bootstrap.js');
+const { compare } = require('../../authoring/bootstrap.js');
 const { toMarkdown } = require('../../report/doc.js');
 
 const OPTS = { draws: 400, seed: 7 };

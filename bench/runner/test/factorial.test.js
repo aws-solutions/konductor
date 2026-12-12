@@ -550,7 +550,7 @@ test('report-2x2 --stats adds the pre-registered statistic from HELD-OUT tasks, 
   const paired = JSON.parse(res.stdout).paired;
   assert.equal(paired.margin, 5);
   assert.equal(paired.draws, 10000);
-  const { splitOf } = require('../../scenarios/split.js');
+  const { splitOf } = require('../../core/stats/split.js');
   const held = TASKS.filter((t) => splitOf(t) === 'HELD-OUT').length;
   assert.deepEqual(paired.harnesses.map((h) => [h.id, h.taskCounts.heldOut, h.taskCounts.dev]), [['kiro', held, TASKS.length - held], ['cc', held, TASKS.length - held]]);
   assert.equal(paired.harnesses[0].heldOut.n, held);

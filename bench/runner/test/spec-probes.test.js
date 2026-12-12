@@ -11,8 +11,8 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
 const sp = require('../../report/spec-probes.js');
-const { compareProbes } = require('../../scenarios/content-lock.js');
-const { probeSection } = require('../../scenarios/prereg.js');
+const { compareProbes } = require('../../authoring/content-lock.js');
+const { probeSection } = require('../../authoring/prereg.js');
 
 // A probe that checks a.txt holds "2", and that b.txt (fixture) is unchanged.
 const PROBE = `import fs from 'node:fs'; import path from 'node:path';

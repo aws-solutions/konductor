@@ -9,8 +9,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
-const { splitOf, hashOf } = require('../../scenarios/split.js');
-const { buildCoverage, renderCoverageMd, PHASES, CORE_PHASES, ADDED_PHASES, ROLES, TARGET, PHASE_LABEL } = require('../../scenarios/coverage.js');
+const { splitOf, hashOf } = require('../../core/stats/split.js');
+const { buildCoverage, renderCoverageMd, PHASES, CORE_PHASES, ADDED_PHASES, ROLES, TARGET, PHASE_LABEL } = require('../../authoring/coverage.js');
 const { scanRepo, loadAgentSpecs } = require('../../cap/scan.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');

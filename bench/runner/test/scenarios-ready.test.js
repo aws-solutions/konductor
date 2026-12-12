@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write } = require('./helpers.js');
-const { readiness, dryRunReasons, fixReasons, lockBlockers } = require('../../scenarios/ready.js');
+const { readiness, dryRunReasons, fixReasons, lockBlockers } = require('../../authoring/ready.js');
 const { spotSample } = require('../../packs/konductor/scenarios/spot-review.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
@@ -70,7 +70,7 @@ test('a dropped task is never ready', () => {
 });
 
 test('the ready table counts each batch and the whole pack, and ready plus not ready is every task', () => {
-  const { render } = require('../../scenarios/ready.js');
+  const { render } = require('../../authoring/ready.js');
   const rows = [
     { batch: 't1', id: 't1-a', ready: true, fix: [], reasons: [], lockBlockers: [] },
     { batch: 't1', id: 't1-b', ready: false, fix: ['lazy 50 over 40'], reasons: ['fix: lazy 50 over 40'], lockBlockers: [] },

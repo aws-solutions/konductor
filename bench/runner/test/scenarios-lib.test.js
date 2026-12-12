@@ -11,12 +11,12 @@ const path = require('node:path');
 const { tmp, write } = require('./helpers.js');
 const { evalCheck } = require('../lib/check-matcher.js');
 const { sharedHelpers, addSharedHelpers, helpersHash, MANIFEST } = require('../lib/hidden-lib.js');
-const { codeScore } = require('../../scenarios/lib/score.js');
-const { loadConfig } = require('../../scenarios/lib/config.js');
-const { dryRun, pilotWith, record } = require('../../scenarios/lib/dry-run.js');
-const { shallow, vary, follow, textAnswer, writeAnswer, isCode, shallowOverlay, DEFAULTS } = require('../../scenarios/lib/answers.js');
-const { fill, render } = require('../../scenarios/lib/prompt.js');
-const { stageOf, COMMANDS, foldHelpers, auditStream, reviewed, withExpertRubric } = require('../../scenarios/lib/stage.js');
+const { codeScore } = require('../../authoring/lib/score.js');
+const { loadConfig } = require('../../authoring/lib/config.js');
+const { dryRun, pilotWith, record } = require('../../authoring/lib/dry-run.js');
+const { shallow, vary, follow, textAnswer, writeAnswer, isCode, shallowOverlay, DEFAULTS } = require('../../authoring/lib/answers.js');
+const { fill, render } = require('../../authoring/lib/prompt.js');
+const { stageOf, COMMANDS, foldHelpers, auditStream, reviewed, withExpertRubric } = require('../../authoring/lib/stage.js');
 
 const T = (name, body) => `const { test } = require('node:test');\ntest(${JSON.stringify(name)}, () => { ${body} });\n`;
 

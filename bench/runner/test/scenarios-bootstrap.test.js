@@ -5,8 +5,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { compare, compareRows, bootstrapDraws, verdictWord, pValueOf, usableTasks } = require('../../scenarios/bootstrap.js');
-const { BOOTSTRAP, MARGIN, PROTOCOL } = require('../../scenarios/protocol.js');
+const { compare, compareRows, bootstrapDraws, verdictWord, pValueOf, usableTasks } = require('../../authoring/bootstrap.js');
+const { BOOTSTRAP, MARGIN, PROTOCOL } = require('../../core/stats/protocol.js');
 
 // Tasks with a fixed gap between arms and a little run noise.
 const gap = (n, delta, noise = 2) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, head: [60 + delta + noise, 60 + delta - noise, 60 + delta], base: [60 + noise, 60 - noise, 60] }));

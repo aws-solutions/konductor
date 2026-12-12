@@ -1,0 +1,23 @@
+{
+  "_comment": "Lines that name a stub path (the old place of a script that moved), per file, that stub-refs-lint.test.js tolerates (B-036, D-433). It only shrinks: name the new path and lower or drop the count. The stubs go with step 7, after every study started before 2026-12-09 is reported.",
+  "_reasons": {
+    "authoring/content-lock.js, authoring/pack-suite.js": "a comment the tool writes into pack files (content-lock.json, suites/pack.json); changing the text changes those files and the pack hash",
+    "judge/calibrated-panel.json": "a comment in a pinned judge record; its bytes are hashed into plans",
+    "runner/lib/usage/scenarios.js": "the usage text is pinned byte for byte by usage-golden.test.js; change it with a new pin",
+    "ops/ and scripts/": "scripts run from pinned study checkouts older than the move, where only the old path exists (inCheckout), and the doc table of one frozen bench"
+  },
+  "files": {
+    "authoring/content-lock.js": 1,
+    "authoring/pack-suite.js": 1,
+    "judge/calibrated-panel.json": 1,
+    "ops/README.md": 1,
+    "ops/next-experiment-2026-11-22/rescore-table.js": 2,
+    "ops/workspace/debt-paid/apply-recheck.js": 2,
+    "ops/workspace/debt-paid/prep.js": 4,
+    "ops/workspace/lite-helper.js": 2,
+    "ops/workspace/run-v4-followups.sh": 1,
+    "ops/workspace/sign-spec-probes.sh": 2,
+    "runner/lib/usage/scenarios.js": 1,
+    "scripts/pilot-wave.sh": 1
+  }
+}

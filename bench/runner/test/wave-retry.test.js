@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// bench/scenarios/wave-retry.js: the throttled runs of a pilot wave and the ceiling left to rerun them once (D-138).
+// bench/authoring/wave-retry.js: the throttled runs of a pilot wave and the ceiling left to rerun them once (D-138).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { tmp, write, mkResult } = require('./helpers.js');
-const { throttledRetry } = require('../../scenarios/wave-retry.js');
+const { throttledRetry } = require('../../authoring/wave-retry.js');
 
 const CLI = path.join(__dirname, '..', '..', 'scenarios', 'wave-retry.js');
 const throttle = { type: 'runError', data: { stage: 'prompt', message: "You're sending requests faster than your rate limit allows. ClientThrottleError" } };

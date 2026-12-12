@@ -279,8 +279,8 @@ pass rate, rubric score), in points of 100, paired by task, the noise is the **h
 interval, `t × se`, with no 5-point floor. A gap is `inside` when |gap| < half-width. It also prints the gap
 detectable at 80% power: `(t(0.975, k - 1) + t(0.80, k - 1)) × s / sqrt(k)`.
 
-**The pre-registered study verdict (FULL level).** Code: `bench/scenarios/protocol.js` (`PROTOCOL`, `MARGIN`) and
-`bench/scenarios/bootstrap.js`. A fixed margin of 5 points and a 95% two-level bootstrap interval (tasks, then runs
+**The pre-registered study verdict (FULL level).** Code: `bench/core/stats/protocol.js` (`PROTOCOL`, `MARGIN`) and
+`bench/authoring/bootstrap.js`. A fixed margin of 5 points and a 95% two-level bootstrap interval (tasks, then runs
 within a task; 10,000 draws, seed 20261119). With L and U the interval ends: "beats by the margin" when L > 5,
 "beats" when L > 0, "loses by the margin" when U < -5, "loses" when U < 0, "ties" when L > -5 and U < 5, else
 "unsettled". It takes no A/A input. Its stop rules are on spend (a batch over twice its estimate) and on harness
