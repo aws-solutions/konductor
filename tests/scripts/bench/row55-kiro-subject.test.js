@@ -126,6 +126,7 @@ test('the plan prices a kiro subject in credits, not USD, and prints it with a p
     assert.match(text, /subject: claude-sonnet-5\.5 on kiro-cli \(pinned, credits, one turn, no tools, own scratch HOME, no resume\)/);
     const { mean, p90, high } = kiroSubject.MEASURED_SUBJECT_CREDITS;
     assert.ok(mean > 0 && p90 >= mean && high >= p90);
+    assert.deepEqual({ mean, p90, high }, { mean: 0.76, p90: 1.34, high: 2.03 }, 'row 55 measured: 270 settled answers of worktrees/r55-bench/bench/out/kiro-ledger.jsonl (12-12)');
     assert.match(text, /^ {2}per skill: brew-log: \d+ subject \+ \d+ kiro judge calls, expected [\d.]+, p90 [\d.]+, worst [\d.]+ credits; USD mean [\d.]+$/m);
     assert.match(text, /kiro calls: \d+ \(\d+ subject, \d+ judge\)/);
   }));

@@ -28,12 +28,12 @@ const FRESH_SESSION = true;
  */
 const MEASURED_JUDGE_CREDITS = Object.freeze({ mean: 1.61, p90: 2.58, high: 3.46 });
 /**
- * Measured credits of one one-turn Kiro subject answer (kiro-subject.js, row 55): 62 claude-sonnet-5.5 answers of the
- * keep-or-prune pilot ledgers (/var/tmp/konductor-kp-pilot, 11-23, quick depth: one turn, no tools, the unit's text
- * inlined in the keep arm). Kept here beside the judge figures so the plan prices both without loading the runner.
- * shortcut: those tasks, not this benchmark's; replace with row 55's own figures after its first run.
+ * Measured credits of one one-turn Kiro subject answer (kiro-subject.js): row 55's 270 settled claude-sonnet-5.5 answers
+ * (worktrees/r55-bench/bench/out/kiro-ledger.jsonl, field `real`, 12-12: mean 0.762, p90 1.345, max 2.032). The earlier
+ * 0.16 came from the keep-or-prune pilot's shorter tasks and priced row 55 at about a fifth of its cost. Kept here beside
+ * the judge figures so the plan prices both without loading the runner.
  */
-const MEASURED_SUBJECT_CREDITS = Object.freeze({ mean: 0.16, p90: 0.236, high: 0.331 });
+const MEASURED_SUBJECT_CREDITS = Object.freeze({ mean: 0.76, p90: 1.34, high: 2.03 });
 /** The credit ledger of a run's kiro judge seats, beside the USD ledger in bench/out. */
 const KIRO_LEDGER_FILE = 'kiro-ledger.jsonl';
 /** The default call timeout: a judge reply on a whole answer, as the bench judge allows. */
