@@ -418,7 +418,6 @@ export class WorkflowApi {
   /**
    * Whole records of a stage's output from `offset`. The stage is found in
    * the run's own `order`, so a name such as `..` or `__proto__` is no stage.
-   * The stub's runs leave `output_bytes` out, which the contract allows.
    */
   getStageOutput(
     runId: string,

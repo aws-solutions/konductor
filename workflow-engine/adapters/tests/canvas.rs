@@ -6601,6 +6601,51 @@ fn a_stage_output_behind_a_link_is_a_storage_failure_and_is_not_read() {
 }
 
 #[test]
+fn a_stage_output_record_gives_only_its_kind_and_text() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_output(&f);
+    let file = f
+        .project
+        .path()
+        .join(".konductor/runs")
+        .join(&run_id)
+        .join("stages/0-write.jsonl");
+    fs::write(
+        &file,
+        "{\"kind\":\"final\",\"text\":\"ok\",\"extra\":\"extra-marker\"}\n",
+    )
+    .unwrap();
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert!(!reply.body.contains("extra-marker"), "{}", reply.body);
+    // A text longer than the contract's 8192 bytes is not a record either.
+    let long = format!("{{\"kind\":\"final\",\"text\":\"{}\"}}\n", "y".repeat(8193));
+    fs::write(&file, long).unwrap();
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+}
+
+#[test]
+fn a_stage_output_is_finished_once_the_run_has_ended_whatever_the_stage_says() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = put_run(
+        f.project.path(),
+        [StageStatus::Running, StageStatus::Pending],
+        RunStatus::Halted,
+        false,
+    );
+    FileRunStore::open(f.project.path())
+        .unwrap()
+        .write_stage_output(&run_id, 0, "write", STAGE_RECORDS)
+        .unwrap();
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert!(reply.body.contains("\"finished\":true"), "{}", reply.body);
+}
+
+#[test]
 fn a_stage_output_read_needs_the_token_the_host_the_origin_and_a_get() {
     let _serial = one_at_a_time();
     let f = signed_in();

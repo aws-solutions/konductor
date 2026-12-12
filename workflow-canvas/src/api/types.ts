@@ -227,6 +227,6 @@ export interface StageOutput {
   /** Where the next read begins. */
   nextOffset: number;
   records: StageOutputRecord[];
-  /** The stage has ended, so the file will not grow. */
+  /** The stage has ended, or the run has, so the file will not grow. */
   finished: boolean;
 }

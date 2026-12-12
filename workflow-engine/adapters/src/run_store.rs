@@ -315,6 +315,8 @@ impl FileRunStore {
             return Err(PortError(format!("`{stage}` is not a stage name")));
         }
         let stages = self.run_dir(run_id)?.join(STAGES_DIR);
+        // shortcut: a `stages` swapped for a link between this check and the open is followed. Only the owner of the run
+        // folder can swap it; open by folder handle if that changes.
         match fs::symlink_metadata(&stages) {
             Ok(meta) if meta.is_dir() => Ok(Some(stages.join(stage_file_name(index, stage)))),
             Ok(_) => Err(PortError(format!(
@@ -370,7 +372,8 @@ impl FileRunStore {
         let from = offset.min(size);
         // The byte before `from` says whether `from` is the start of a record.
         let back = u64::from(from > 0);
-        let window = back + limit + MAX_STAGE_LINE_BYTES;
+        // Room for the rest of a record that `from` is inside, then the lines up to `limit` and one more whole line.
+        let window = back * (1 + MAX_STAGE_LINE_BYTES) + limit + MAX_STAGE_LINE_BYTES;
         let mut bytes = Vec::new();
         file.seek(SeekFrom::Start(from - back))
             .and_then(|_| file.take(window).read_to_end(&mut bytes))
@@ -386,6 +389,7 @@ impl FileRunStore {
         let mut at = back as usize;
         if back == 1 && bytes.first() != Some(&b'\n') {
             match newline_from(0) {
+                Some(end) if end as u64 > MAX_STAGE_LINE_BYTES => return Err(too_long()),
                 Some(end) => at = end + 1,
                 None if full => return Err(too_long()),
                 // Inside a last line with no newline yet, so the next read begins here again.
@@ -716,6 +720,8 @@ pub(crate) fn temp_path(path: &Path) -> PathBuf {
 }
 
 /// Opens a file for reading without following a link at its last component.
+// shortcut: only Unix gets `O_NOFOLLOW`; elsewhere a link is followed. Add `FILE_FLAG_OPEN_REPARSE_POINT` if Windows is
+// ever supported.
 pub(crate) fn open_no_follow(path: &Path) -> std::io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
@@ -1211,6 +1217,54 @@ mod tests {
         std::os::unix::fs::symlink(&outside, stages).unwrap();
         assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
         assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+    }
+
+    /// A record whose text is [`MAX_RECORD_BYTES`] control characters, each escaped to six bytes: the longest line a
+    /// record can have.
+    fn longest_record() -> String {
+        format!(
+            "{{\"kind\":\"final\",\"text\":\"{}\"}}\n",
+            "\\u0001".repeat(MAX_RECORD_BYTES)
+        )
+    }
+
+    #[test]
+    fn the_longest_record_is_read_whole_from_its_start_and_from_inside_the_one_before() {
+        let (_project, mut store, run_id, _path) =
+            run_with_stage_path("workflow-run-store-longest");
+        let line = longest_record();
+        store
+            .write_stage_output(&run_id, 0, "plan", &line.repeat(2))
+            .unwrap();
+        let first = read(&store, &run_id, 0, 1);
+        assert_eq!(
+            (first.lines.len(), first.next_offset),
+            (1, line.len() as u64)
+        );
+        let next = read(&store, &run_id, 1, 1);
+        assert_eq!(
+            (next.lines.len(), next.next_offset),
+            (1, 2 * line.len() as u64)
+        );
+    }
+
+    #[test]
+    fn a_line_that_is_not_utf8_is_refused() {
+        let (_project, mut store, run_id, path) = run_with_stage_path("workflow-run-store-utf8");
+        store.write_stage_output(&run_id, 0, "plan", THREE).unwrap();
+        fs::write(&path, b"{\"kind\":\"final\",\"text\":\"\xff\"}\n").unwrap();
+        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
+    }
+
+    #[test]
+    fn a_folder_where_the_stage_file_should_be_has_no_size() {
+        let (_project, mut store, run_id, path) = run_with_stage_path("workflow-run-store-dir");
+        store
+            .write_stage_output(&run_id, 1, "other", THREE)
+            .unwrap();
+        fs::create_dir(&path).unwrap();
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
     }
 
     #[test]

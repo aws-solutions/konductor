@@ -522,7 +522,8 @@ for what the page shows for each.
 
 A stage of a faked run that has passed or is blocked keeps a scripted output,
 one or two records, which `getStageOutput` reads by offset as the real server
-does. The stub leaves `output_bytes` out of its runs.
+does, and its runs give `output_bytes` for each stage that kept one. A stopped
+stage keeps none.
 
 ### Run the page against the stub
 

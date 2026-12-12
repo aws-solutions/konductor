@@ -93,8 +93,8 @@ export function runStopServed(capabilities: Capabilities): boolean {
 
 /**
  * Whether the page may read the output a stage kept. A server that does not
- * list it keeps no such file to read, so the page shows the live lines only,
- * as it did before.
+ * list it cannot serve that file, so the page shows the live lines only, as it
+ * did before.
  */
 export function stageOutputServed(capabilities: Capabilities): boolean {
   return lists(capabilities, 'getStageOutput');

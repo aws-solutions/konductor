@@ -4125,7 +4125,7 @@ components:
           description: |
             The offset to read from next: the start of the record after the
             last one in `records`. It equals `size` when the whole file has
-            been read.
+            been read, and stays before a last line that has no newline yet.
         records:
           type: array
           items:

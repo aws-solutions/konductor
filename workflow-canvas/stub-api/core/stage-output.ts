@@ -6,7 +6,8 @@ const NEWLINE = 0x0a;
 /**
  * The output file the stub keeps for a stage, as JSON Lines, or `undefined`
  * while its session has not ended. A stage that passed has its final
- * message; one that is blocked has a final message and a standard error tail.
+ * message; one that is blocked has a final message and a standard error tail,
+ * unless it was stopped, which keeps nothing, as on the real server.
  */
 export function stageOutputText(
   name: string,
@@ -15,7 +16,7 @@ export function stageOutputText(
   const records: StageOutputRecord[] =
     stage.status === 'passed'
       ? [{ kind: 'final', text: `The ${name} stage is done.` }]
-      : stage.status === 'blocked'
+      : stage.status === 'blocked' && stage.reason !== 'STOPPED'
         ? [
             { kind: 'final', text: `The ${name} stage could not finish.` },
             {

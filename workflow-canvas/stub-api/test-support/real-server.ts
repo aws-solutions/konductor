@@ -368,7 +368,10 @@ export async function startRealServer(
     ];
     const held = options.hold && index === 0 ? { wait_for: pipe } : {};
     const success = { reply: succeededWith(written.map((o) => o.path)) };
-    const session = { ...(stop ?? success), ...held };
+    // A blocked session leaves a standard error tail, as the stub's scripted output does.
+    const blockedSession = stop &&
+      blocked && { ...stop, stderr: `${blocked.reason}: exit status 1` };
+    const session = { ...(blockedSession || success), ...held };
     return [stage, writes.length > 0 ? { ...session, writes } : session];
   });
   const script = join(dir, 'script.json');

@@ -4,6 +4,7 @@
 //! The stage is found by its name in the run's own list of stages, and the file name is made from its place in that
 //! list and the name the run keeps. No text of the request goes into a path, and nothing is read through a link.
 
+use workflow_core::events::MAX_RECORD_BYTES;
 use workflow_core::json::{self, Json};
 use workflow_core::rules::is_name;
 use workflow_core::run::{RunStatus, StageStatus};
@@ -85,6 +86,11 @@ fn record_of(line: &str) -> Option<Json> {
     let parsed = json::parse(line).ok()?;
     let mut record = Json::object();
     record.insert("kind", Json::str(parsed.get("kind")?.as_str()?));
-    record.insert("text", Json::str(parsed.get("text")?.as_str()?));
+    let text = parsed.get("text")?.as_str()?;
+    // The contract caps `text` at one record's worth, so a longer one is not a record.
+    if text.len() > MAX_RECORD_BYTES {
+        return None;
+    }
+    record.insert("text", Json::str(text));
     Some(record)
 }
