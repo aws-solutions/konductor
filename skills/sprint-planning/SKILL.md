@@ -80,6 +80,7 @@ Rules:
 ### Task Creation
 
 - For a task sourced from an external ticket, put the ticket ID and URL in the task description
+- Write each sprint item tracker-ready: title, one-line description, acceptance criteria, what must land first, and a risk line for any change to production config, payments, auth, TLS or saved data
 - To link a task to a code review, put the task URL in the commit message or pull request description
 
 ### Sprint Rollover
