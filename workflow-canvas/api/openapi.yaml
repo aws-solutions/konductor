@@ -408,11 +408,13 @@ info:
     Lines, one record of `kind` and `text` per line, and `output_bytes` of
     the stage is its size. `GET /api/runs/{id}/stages/{stage}/output` reads
     whole records of it from a byte `offset`, and gives `next_offset` to read
-    from next. The answer comes at once and never waits: a `stage_state` or
-    `console` event of the stage tells a client there is more to read. A
-    stage whose session never started, a stage of a run from before the files
-    were kept, and a stage of one of the older runs of the workspace, whose
-    files a later start removed, have none (404 `no_output`). A client that
+    from next. The answer comes at once and never waits: a `stage_state`
+    event of the stage tells a client there is more to read. A later release
+    may write the file while the session runs; then a `console` event of the
+    stage tells it too. A stage whose session never started or gave back
+    nothing, as a stopped one, a stage of a run from before the files were
+    kept, and a stage of one of the older runs of the workspace, whose files a
+    later start removed, have none (404 `no_output`). A client that
     does not find `getStageOutput` in `capabilities` does not call it, and
     shows a stage as it did before.
 
