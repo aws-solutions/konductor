@@ -224,7 +224,7 @@ const LAST_STAGE_REASON = 'A recipe needs at least one stage.';
  * Library cannot be edited where it stands, so the tray says the way on
  * instead of only saying no.
  */
-const START_FROM_RECIPE = 'Start from this recipe to edit it';
+const COPY_TO_CHANGE = 'Copy and edit this recipe to change it';
 
 /** The flow check as the pill on the floor bar words it. */
 const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
@@ -1570,7 +1570,7 @@ export function DesignView({
               disabledReason={
                 insertDisabledReason ?? 'A stage can be added to this recipe.'
               }
-              {...(editable ? {} : { note: START_FROM_RECIPE })}
+              {...(editable ? {} : { note: COPY_TO_CHANGE })}
               onAdd={(agent) => insertAgent(state.draft.stages.length, agent)}
             />
           </SpaceBetween>

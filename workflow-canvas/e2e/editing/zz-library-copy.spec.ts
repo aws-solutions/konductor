@@ -11,7 +11,7 @@ test('copies a library workflow, edits it, and saves the copy', async ({
   await expect(canvas.page.getByTestId('read-only-note')).toBeVisible();
 
   await canvas.page
-    .getByRole('button', { name: 'Start from', exact: true })
+    .getByRole('button', { name: 'Copy and edit', exact: true })
     .click();
   const dialog = canvas.page.getByRole('dialog');
   await dialog.getByLabel('Recipe name').fill('library-e2e-copy');

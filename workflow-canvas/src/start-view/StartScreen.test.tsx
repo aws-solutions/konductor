@@ -166,6 +166,35 @@ describe('StartScreen', () => {
     expect(props.onLibrary).not.toHaveBeenCalled();
   });
 
+  it('opens Blank on its name field, with no error until it is typed in', () => {
+    subject();
+    fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
+    const dialog = screen.getByRole('dialog');
+    const field = dialog.querySelector('input')!;
+
+    expect(document.activeElement).toBe(field);
+    expect(screen.queryByText('Enter a recipe name.')).toBeNull();
+
+    fireEvent.change(field, { target: { value: 'x' } });
+    fireEvent.change(field, { target: { value: '' } });
+    expect(screen.getByText('Enter a recipe name.')).toBeTruthy();
+  });
+
+  it('names the lowercase name to use for one typed with capitals', () => {
+    subject();
+    nameBlank('Test-Run');
+    expect(screen.getByText('Use lowercase: test-run')).toBeTruthy();
+    expect((createButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('hides the error again when Blank is closed and opened anew', () => {
+    subject();
+    nameBlank('Test-Run');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
+    expect(screen.queryByText('Use lowercase: test-run')).toBeNull();
+  });
+
   it('keeps the recipe the page opened on', () => {
     const props = subject();
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing hello' }));

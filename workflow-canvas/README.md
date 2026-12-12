@@ -245,7 +245,8 @@ recipe it showed. The screen offers four ways to start:
   server answers, the other choices and the places wait. With a server that
   cannot list them, the card shows the opened recipe only. With one that lists
   but cannot open them, it shows the `konductor flow view <name>` command for
-  each.
+  each. The Library lists the same recipes under **Yours**, so one can still
+  be opened after the first choice.
 
 The top bar shows the project folder the session names, as **Project:** and the
 path, read-only. A session with no project folder, or a server that names none,
@@ -291,24 +292,34 @@ can be changed and tried again. It goes as soon as any detail changes, because
 it was about the recipe it was given and not the one being typed.
 
 **New recipe** stays focusable but unavailable while a run is active, with the
-same reason as **Start from**. Opening a new recipe over unsaved changes asks
+same reason as **Copy and edit**. Opening a new recipe over unsaved changes asks
 first, in the words of what is opening.
 
 ## The Library
 
 The **Library** view lists recipes shipped by the server. Ready entries open
 read-only with the same Design drawing and YAML pane as a recipe file, and
-with the components tray greyed, saying to start from the recipe to edit it. **Start
-from** asks for a recipe name, copies the entry into the workflows folder,
+with the components tray greyed, saying to copy the recipe to change it. **Copy
+and edit** asks for a recipe name, copies the entry into the workflows folder,
 where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
 come last, under **Upcoming**, and show what they are waiting for, with no
 button to open or copy them. A ready shipped
 source omits the top-level `name` key. The lookup id supplies its name, and the
-copy gets the name entered in **Start from** without rewriting the YAML. A valid
+copy gets the name entered in **Copy and edit** without rewriting the YAML. A valid
 empty response says that no shipped recipes are available. The contract
 allows at most 100 entries, 120 characters per title, and 240 characters per
 summary or planned reason.
+
+With a server that lists your recipes, **Yours** comes first. It is the list
+that **Open yours** shows on the start screen, with the same question before
+unsaved changes are dropped and the same greyed rows while a run is active.
+While one of them opens, the Library's other buttons wait too.
+
+The name field of each name dialog (Blank, **Copy and edit**, **New recipe**)
+takes the keyboard as the dialog opens. A field's error shows only once
+something is typed in it. A name that only its capitals break gets the
+lowercase name to use, such as "Use lowercase: test-run".
 
 If a copy gets no reply, a 408, 429 or 5xx, or an unreadable 200 response,
 the page reads both `GET /api/workflow` and the selected Library source. It
@@ -318,7 +329,7 @@ another tab is harmless because it has those same bytes. An edited or unrelated
 root, or either failed read, blocks editing and running until the page is
 reloaded. A non-retryable 4xx refusal is shown without a reconciliation read.
 
-**Start from** stays focusable but unavailable while a run is active. Its reason
+**Copy and edit** stays focusable but unavailable while a run is active. Its reason
 says that the workspace already has an active run. The server also refuses a
 copy in that state with 409 `already_running` and the active `run_id`; it creates
 no file and does not move the session root.
@@ -443,7 +454,7 @@ that the view puts on its controls:
 | --------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `listLibrary`         | The list is not asked for. In its place: "This version of Konductor does not have the recipe library yet." |
 | `getLibraryWorkflow`  | **Open** is greyed, focusable, with that reason.                                                           |
-| `copyLibraryWorkflow` | **Start from** and **Create copy** are greyed with that reason, and no copy dialog opens.                  |
+| `copyLibraryWorkflow` | **Copy and edit** and **Create copy** are greyed with that reason, and no copy dialog opens.               |
 | `createWorkflow`      | **New recipe** is greyed with "This version of Konductor cannot create a recipe from the page yet."        |
 | `getRunEvents`        | The run is followed by reading `GET /api/runs/{id}`, and the view says no output of a stage is reported.   |
 
@@ -910,8 +921,8 @@ While a card is dragged, a line across the gap between two cards, or under the
 last one, says where the new stage would land.
 
 A tray that cannot add a stage stays on the page, greyed, with that line
-saying why instead. On a read-only recipe it says **Start from this recipe to
-edit it**: the cards are the only sign that a recipe is something to build
+saying why instead. On a read-only recipe it says **Copy and edit this recipe
+to change it**: the cards are the only sign that a recipe is something to build
 from, so taking them away would leave nothing to say so. The words of a
 disabled control keep the muted text colour, which reaches AA on the page and
 on a card, so a greyed card still names its agent. The drawing in the
@@ -1029,7 +1040,7 @@ the box's own undo takes back the keystrokes.
   `prompt` keys, and for a file that uses a `<<` merge key.
 - **Outputs** edits each `stages[].outputs` declaration as a name and path row. Add and remove change only that stage's output mapping. Output names are checked against the contract before the writer runs. The writer changes scalar ranges in place, supports block and flow mappings, and refuses structural edits that could move a comment, anchor, alias, tag or duplicate key.
 - **Checks** opens from the intent card and edits `intent.accept` file and run checks. Run arguments use one line each; a blank line is a row error and holds Save back, since it would otherwise pass an empty argument the check really runs with, and an argument meant to be empty goes in through the YAML tab, which writes the whole file. A stage's **done_when** picker lists the declared check ids. Both writers change only their source ranges and refuse comments or YAML metadata they cannot keep safely. Each write is read back, and one whose values do not parse back as the ones typed is refused with the same kind of reason.
-- **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
+- **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path, with the keyboard on the name and each error shown once its field is typed in; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
 - **Move up** and **Move down** put the picked stage one place earlier or
   later in the run order, and say which step it went to. They are the keyboard
   path to the grip of a card, which drags to the same places. The stages run in the order they are listed, so a move

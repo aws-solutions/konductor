@@ -16,6 +16,8 @@ import {
 } from '../api/capabilities';
 import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
 import { fakeNextPorts } from '../test-support/next-ports';
+import type { LocalRecipe } from '../api/types';
+import { ROOT_MOVING, type YoursPorts } from '../start-view/YourRecipes';
 import { LibraryView } from './LibraryView';
 import { NewWorkflowDialog } from './NewWorkflowDialog';
 
@@ -53,6 +55,8 @@ function subject(
     beforeRootMove?: (what: string) => boolean;
     library?: LibraryReasons;
     createReason?: string;
+    yours?: YoursPorts;
+    moving?: boolean;
   } = {},
 ) {
   const ports = fakeNextPorts({
@@ -164,7 +168,7 @@ describe('LibraryView', () => {
       screen.queryByRole('button', { name: `Open ${PLANNED.title}` }),
     ).toBeNull();
     expect(
-      screen.queryByRole('button', { name: `Start from ${PLANNED.title}` }),
+      screen.queryByRole('button', { name: `Copy and edit ${PLANNED.title}` }),
     ).toBeNull();
     // One for the section heading and one for the badge of the entry.
     expect(screen.getAllByText('Upcoming')).toHaveLength(2);
@@ -197,13 +201,13 @@ describe('LibraryView', () => {
     expect(screen.queryByRole('button', { name: /^Open / })).toBeNull();
   });
 
-  it('keeps Start from focusable but unavailable during an active run', async () => {
+  it('keeps Copy and edit focusable but unavailable during an active run', async () => {
     const reason = 'A run is already active in this workspace.';
     subject({}, { activeRunReason: reason });
     await screen.findByText(READY.title);
 
     const listStart = screen.getByRole('button', {
-      name: `Start from ${READY.title}`,
+      name: `Copy and edit ${READY.title}`,
     });
     expect(listStart.getAttribute('aria-disabled')).toBe('true');
     expect((listStart as HTMLButtonElement).disabled).toBe(false);
@@ -212,7 +216,7 @@ describe('LibraryView', () => {
       screen.getByRole('button', { name: `Open ${READY.title}` }),
     );
     const previewStart = screen.getByRole('button', {
-      name: 'Start from',
+      name: 'Copy and edit',
     });
     expect(previewStart.getAttribute('aria-disabled')).toBe('true');
     expect((previewStart as HTMLButtonElement).disabled).toBe(false);
@@ -236,14 +240,17 @@ describe('LibraryView', () => {
     expect(view.ports.listLibrary).not.toHaveBeenCalled();
   });
 
-  it('greys Open and Start from with the reason of the server', async () => {
+  it('greys Open and Copy and edit with the reason of the server', async () => {
     subject(
       {},
       { library: { open: LIBRARY_UNAVAILABLE, copy: LIBRARY_UNAVAILABLE } },
     );
     await screen.findByText(READY.title);
 
-    for (const name of [`Open ${READY.title}`, `Start from ${READY.title}`]) {
+    for (const name of [
+      `Open ${READY.title}`,
+      `Copy and edit ${READY.title}`,
+    ]) {
       const button = screen.getByRole('button', { name });
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect((button as HTMLButtonElement).disabled).toBe(false);
@@ -268,10 +275,10 @@ describe('LibraryView', () => {
     await screen.findByText(READY.title);
 
     fireEvent.click(
-      screen.getByRole('button', { name: `Start from ${READY.title}` }),
+      screen.getByRole('button', { name: `Copy and edit ${READY.title}` }),
     );
 
-    // Start from fills the name of the copy when it opens the dialog, so an
+    // Copy and edit fills the name of the copy when it opens the dialog, so an
     // empty box is the dialog never having been offered.
     expect(
       (screen.getByLabelText('Recipe name') as HTMLInputElement).value,
@@ -296,7 +303,7 @@ describe('LibraryView', () => {
     const view = subject();
     await screen.findByText(READY.title);
     fireEvent.click(
-      screen.getByRole('button', { name: `Start from ${READY.title}` }),
+      screen.getByRole('button', { name: `Copy and edit ${READY.title}` }),
     );
 
     switchPorts(view, view.ports, { activeRunReason: reason });
@@ -396,7 +403,7 @@ describe('LibraryView', () => {
     const { ports, onRootMoved } = subject();
     await screen.findByText(READY.title);
     fireEvent.click(
-      screen.getByRole('button', { name: `Start from ${READY.title}` }),
+      screen.getByRole('button', { name: `Copy and edit ${READY.title}` }),
     );
     const dialog = screen.getByRole('dialog');
     const input = within(dialog).getByLabelText('Recipe name');
@@ -441,7 +448,7 @@ describe('LibraryView', () => {
     });
     await screen.findByText(READY.title);
     fireEvent.click(
-      screen.getByRole('button', { name: `Start from ${READY.title}` }),
+      screen.getByRole('button', { name: `Copy and edit ${READY.title}` }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
 
@@ -456,7 +463,7 @@ describe('LibraryView', () => {
     const { onRootMoved } = subject({ copyLibrary });
     await screen.findByText(READY.title);
     fireEvent.click(
-      screen.getByRole('button', { name: `Start from ${READY.title}` }),
+      screen.getByRole('button', { name: `Copy and edit ${READY.title}` }),
     );
     const create = screen.getByRole('button', { name: 'Create copy' });
 
@@ -520,7 +527,7 @@ describe('LibraryView', () => {
     });
     await screen.findByText(READY.title);
     fireEvent.click(
-      screen.getByRole('button', { name: `Start from ${READY.title}` }),
+      screen.getByRole('button', { name: `Copy and edit ${READY.title}` }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
 
@@ -536,7 +543,7 @@ describe('LibraryView', () => {
     });
     await screen.findByText(READY.title);
     fireEvent.click(
-      screen.getByRole('button', { name: `Start from ${READY.title}` }),
+      screen.getByRole('button', { name: `Copy and edit ${READY.title}` }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
 
@@ -725,6 +732,22 @@ const onlyYaml = () =>
   within(only()).getByTestId('new-workflow-yaml') as HTMLTextAreaElement;
 
 describe('the New recipe wizard on its own', () => {
+  it('opens on the name field, with no error until a field is typed in', () => {
+    wizardOnly();
+
+    expect(document.activeElement).toBe(onlyField('Recipe name'));
+    expect(within(only()).queryByText('Enter a recipe name.')).toBeNull();
+    expect(
+      within(only()).queryByText('Say what the run must achieve.'),
+    ).toBeNull();
+
+    onlyFill('Outcome', ' ');
+    expect(
+      within(only()).getByText('Say what the run must achieve.'),
+    ).toBeTruthy();
+    expect(within(only()).queryByText('Enter a recipe name.')).toBeNull();
+  });
+
   it('opens on its details step and holds it until the details are right', () => {
     wizardOnly();
 
@@ -740,13 +763,15 @@ describe('the New recipe wizard on its own', () => {
       within(only()).getByRole('button', {
         name: 'Next',
       }) as HTMLButtonElement;
+    // An empty name is refused once a typed one is cleared: an untouched
+    // field shows no error.
     const refused: [name: string, outcome: string, message: string][] = [
-      ['', 'Ship the change', 'Enter a recipe name.'],
       [
         'Bad Name',
         'Ship the change',
         'Use 1 to 64 lowercase letters, numbers, or hyphens, starting with a letter or number.',
       ],
+      ['', 'Ship the change', 'Enter a recipe name.'],
       ['my-workflow', '   ', 'Say what the run must achieve.'],
       ['my-workflow', 'a'.repeat(301), 'Use at most 300 characters.'],
     ];
@@ -857,5 +882,88 @@ describe('the New recipe wizard on its own', () => {
       within(only()).getByRole('radio', { name: /Draft then review/ }),
     );
     expect(onCandidateEdited).toHaveBeenCalledTimes(4);
+  });
+});
+
+const YOURS: LocalRecipe[] = [
+  {
+    name: 'hello',
+    scope: 'project',
+    path: '~/work/app/.konductor/workflows/hello.yml',
+  },
+  { name: 'mine', scope: 'user', path: '~/.konductor/workflows/mine.yml' },
+];
+
+function yoursPorts(over: Partial<YoursPorts> = {}): YoursPorts {
+  return {
+    list: vi.fn(() => Promise.resolve(YOURS)),
+    open: vi.fn(() => Promise.resolve({ ...HELLO_DOCUMENT, name: 'mine' })),
+    beforeOpen: vi.fn(() => true),
+    onMoving: vi.fn(),
+    onOpened: vi.fn(),
+    ...over,
+  };
+}
+
+describe('Yours in the Library', () => {
+  it('draws no Yours section for a server that does not list your recipes', async () => {
+    subject();
+    await screen.findByText(READY.title);
+    expect(screen.queryByRole('heading', { name: 'Yours' })).toBeNull();
+  });
+
+  it('lists your other recipes and opens one as the start screen does', async () => {
+    const yours = yoursPorts();
+    subject({}, { yours });
+
+    expect(await screen.findByRole('heading', { name: 'Yours' })).toBeTruthy();
+    const list = await screen.findByRole('list', { name: 'Your recipes' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.click(
+      within(list).getByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    expect(yours.beforeOpen).toHaveBeenCalledWith('mine');
+    expect(yours.open).toHaveBeenCalledWith('mine');
+    await waitFor(() =>
+      expect(yours.onOpened).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'mine' }),
+      ),
+    );
+  });
+
+  it('greys every Library action while one of yours opens', async () => {
+    subject({}, { yours: yoursPorts(), moving: true });
+    await screen.findByText(READY.title);
+
+    for (const name of [
+      `Open ${READY.title}`,
+      `Copy and edit ${READY.title}`,
+      'New recipe',
+    ]) {
+      const button = screen.getByRole('button', { name });
+      expect(button.getAttribute('aria-disabled'), name).toBe('true');
+    }
+    expect(screen.getAllByText(ROOT_MOVING).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the copy dialog', () => {
+  it('opens on the name field and shows an error only once it is typed in', async () => {
+    subject();
+    await screen.findByText(READY.title);
+    fireEvent.click(
+      screen.getByRole('button', { name: `Copy and edit ${READY.title}` }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: 'Copy and edit this recipe',
+    });
+    const input = within(dialog).getByLabelText('Recipe name');
+
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: 'Adversarial-Copy' } });
+    expect(
+      within(dialog).getByText('Use lowercase: adversarial-copy'),
+    ).toBeTruthy();
   });
 });

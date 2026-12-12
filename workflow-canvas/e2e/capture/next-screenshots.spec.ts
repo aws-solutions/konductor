@@ -168,9 +168,13 @@ async function startFromLibraryOnRun(canvas: WorkflowCanvasPage) {
   });
   await page.getByRole('button', { name: 'Start from Library' }).click();
   await page
-    .getByRole('button', { name: 'Start from Adversarial pull request review' })
+    .getByRole('button', {
+      name: 'Copy and edit Adversarial pull request review',
+    })
     .click();
-  const dialog = page.getByRole('dialog', { name: 'Start from this recipe' });
+  const dialog = page.getByRole('dialog', {
+    name: 'Copy and edit this recipe',
+  });
   await dialog.getByLabel('Recipe name').fill(COPY_NAME);
   await dialog.getByRole('button', { name: 'Create copy' }).click();
   await expect(page.getByText('Trust it before the first run')).toBeVisible();

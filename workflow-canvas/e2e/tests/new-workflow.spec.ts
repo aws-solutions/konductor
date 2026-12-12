@@ -64,6 +64,8 @@ test('holds the details step until the name and the outcome are right', async ({
   const wizard = await openWizard(canvas.page);
   const next = wizard.getByRole('button', { name: 'Next' });
   await expect(next).toBeDisabled();
+  await expect(wizard.getByLabel('Recipe name')).toBeFocused();
+  await expect(wizard.getByText('Enter a recipe name.')).toHaveCount(0);
 
   await wizard.getByLabel('Recipe name').fill('Bad Name');
   await wizard.getByLabel('Outcome').fill('Ship the change safely');

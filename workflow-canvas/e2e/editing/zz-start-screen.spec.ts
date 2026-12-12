@@ -29,8 +29,10 @@ test('starts from a Library recipe on Run, with the command to trust it', async 
 }) => {
   const canvas = new WorkflowCanvasPage(page);
   await page.getByRole('button', { name: 'Start from Library' }).click();
-  await page.getByRole('button', { name: `Start from ${READY}` }).click();
-  const dialog = page.getByRole('dialog', { name: 'Start from this recipe' });
+  await page.getByRole('button', { name: `Copy and edit ${READY}` }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Copy and edit this recipe',
+  });
   await dialog.getByLabel('Recipe name').fill('start-library-e2e');
   await dialog.getByRole('button', { name: 'Create copy' }).click();
 

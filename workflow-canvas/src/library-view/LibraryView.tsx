@@ -28,6 +28,14 @@ import { nameErrorOf } from './name-rule';
 import { NewWorkflowDialog } from './NewWorkflowDialog';
 import { RecipeNameDialog } from './RecipeNameDialog';
 import { messageOf, settleRootMove } from './root-move';
+import {
+  ROOT_MOVING,
+  YourRecipes,
+  type YoursPorts,
+} from '../start-view/YourRecipes';
+
+/** The Library's name for copying a shipped recipe into your folder to edit it. */
+export const COPY_AND_EDIT = 'Copy and edit';
 
 function copyNameOf(entry: LibraryEntry): string {
   const bare = entry.name.slice('library/'.length);
@@ -55,39 +63,37 @@ function EntryDetails({
 function EntryCard({
   entry,
   onOpen,
-  onStart,
+  onCopy,
   openRef,
-  activeRunReason,
-  library,
+  openRefusal,
+  copyRefusal,
 }: {
   entry: LibraryEntry;
   onOpen: () => void;
-  onStart: () => void;
+  onCopy: () => void;
   openRef: (button: ButtonProps.Ref | null) => void;
-  activeRunReason?: string;
-  library?: LibraryReasons;
+  openRefusal?: string;
+  copyRefusal?: string;
 }) {
-  const openDisabledReason = library?.open;
-  const startDisabledReason = library?.copy ?? activeRunReason;
   const actions = (
     <SpaceBetween direction="horizontal" size="xs">
       <Button
         ref={openRef}
         ariaLabel={`Open ${entry.title}`}
-        disabled={openDisabledReason !== undefined}
-        disabledReason={openDisabledReason}
+        disabled={openRefusal !== undefined}
+        disabledReason={openRefusal}
         onClick={onOpen}
       >
         Open
       </Button>
       <Button
-        ariaLabel={`Start from ${entry.title}`}
+        ariaLabel={`${COPY_AND_EDIT} ${entry.title}`}
         variant="primary"
-        disabled={startDisabledReason !== undefined}
-        disabledReason={startDisabledReason}
-        onClick={onStart}
+        disabled={copyRefusal !== undefined}
+        disabledReason={copyRefusal}
+        onClick={onCopy}
       >
-        Start from
+        {COPY_AND_EDIT}
       </Button>
     </SpaceBetween>
   );
@@ -124,6 +130,31 @@ function UpcomingSection({ entries }: { entries: LibraryEntry[] }) {
         <UpcomingCard key={entry.name} entry={entry} />
       ))}
     </SpaceBetween>
+  );
+}
+
+function YoursSection({
+  root,
+  yours,
+  onRootUncertain,
+}: {
+  root: string;
+  yours: YoursPorts;
+  onRootUncertain: (message: string) => void;
+}) {
+  return (
+    <Container
+      header={
+        <Header
+          variant="h2"
+          description="Your recipes in this project and in your own folder."
+        >
+          Yours
+        </Header>
+      }
+    >
+      <YourRecipes root={root} {...yours} onRootUncertain={onRootUncertain} />
+    </Container>
   );
 }
 
@@ -171,9 +202,9 @@ type LibraryState =
   | { ports: NextPorts; phase: 'unavailable'; message: string };
 
 /**
- * Lists shipped workflows, ready ones first and planned ones last under
- * Upcoming, previews ready entries read-only, and copies one into the
- * workflow folder.
+ * Lists your own recipes under Yours when the server lists them, then the
+ * shipped ones, ready first and planned last under Upcoming. Previews ready
+ * entries read-only and copies one into the workflow folder.
  */
 export function LibraryView({
   ports,
@@ -186,6 +217,8 @@ export function LibraryView({
   library,
   createReason,
   beforeRootMove = () => true,
+  yours,
+  moving = false,
   scheduler = timerScheduler,
 }: {
   ports: NextPorts;
@@ -202,8 +235,13 @@ export function LibraryView({
   createReason?: string;
   /** Asked before the root moves, with the words for what is opening. */
   beforeRootMove?: (what: string) => boolean;
+  /** Left out for a server that does not list them: no Yours section. */
+  yours?: YoursPorts;
+  /** Whether an open of one of your recipes is in flight. */
+  moving?: boolean;
   scheduler?: Scheduler;
 }) {
+  const movingReason = moving ? ROOT_MOVING : undefined;
   const agentIds = useMemo(() => agents.map((agent) => agent.id), [agents]);
   const [read, setRead] = useState<LibraryState>();
   const list: LibraryState =
@@ -269,7 +307,7 @@ export function LibraryView({
     return () => controller.abort();
   }, [ports, listReason]);
 
-  const openRefusal = library?.open;
+  const openRefusal = library?.open ?? movingReason;
   const open = useCallback(
     (entry: LibraryEntry) => {
       if (openRefusal !== undefined) return;
@@ -299,8 +337,8 @@ export function LibraryView({
     [onAnnounce, openRefusal, ports],
   );
 
-  const copyRefusal = library?.copy ?? activeRunReason;
-  const startFrom = useCallback(
+  const copyRefusal = library?.copy ?? activeRunReason ?? movingReason;
+  const copyToEdit = useCallback(
     (entry: LibraryEntry) => {
       if (copyRefusal !== undefined) return;
       setCopying(entry);
@@ -346,7 +384,7 @@ export function LibraryView({
     newButton.current?.focus();
   }
 
-  const createRefusal = createReason ?? activeRunReason;
+  const createRefusal = createReason ?? activeRunReason ?? movingReason;
   function createWorkflow(name: string, text: string) {
     if (
       createRefusal !== undefined ||
@@ -400,9 +438,9 @@ export function LibraryView({
                     variant="primary"
                     disabled={copyRefusal !== undefined}
                     disabledReason={copyRefusal}
-                    onClick={() => startFrom(opened.entry)}
+                    onClick={() => copyToEdit(opened.entry)}
                   >
-                    Start from
+                    {COPY_AND_EDIT}
                   </Button>
                 </SpaceBetween>
               }
@@ -444,6 +482,13 @@ export function LibraryView({
             >
               Recipe Library
             </Header>
+            {yours && (
+              <YoursSection
+                root={workflow.document.name}
+                yours={yours}
+                onRootUncertain={onRootUncertain}
+              />
+            )}
             {list.phase === 'unavailable' && (
               <Box
                 color="text-status-inactive"
@@ -467,10 +512,10 @@ export function LibraryView({
               <EntryCard
                 key={entry.name}
                 entry={entry}
-                activeRunReason={activeRunReason}
-                {...(library === undefined ? {} : { library })}
+                {...(openRefusal === undefined ? {} : { openRefusal })}
+                {...(copyRefusal === undefined ? {} : { copyRefusal })}
                 onOpen={() => open(entry)}
-                onStart={() => startFrom(entry)}
+                onCopy={() => copyToEdit(entry)}
                 openRef={(button) => {
                   if (button) entryButtons.current.set(entry.name, button);
                   else entryButtons.current.delete(entry.name);
@@ -493,7 +538,7 @@ export function LibraryView({
         )}
         <RecipeNameDialog
           visible={copying !== undefined}
-          header="Start from this recipe"
+          header={`${COPY_AND_EDIT} this recipe`}
           submitLabel="Create copy"
           name={copyName}
           saving={saving}

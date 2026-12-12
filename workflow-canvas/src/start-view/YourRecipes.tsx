@@ -15,14 +15,29 @@ export const SCOPE_LABEL: Readonly<Record<LocalRecipe['scope'], string>> = {
 /** Why the other start choices wait while one of your recipes opens. */
 export const ROOT_MOVING = 'A recipe is opening. Wait for it to finish.';
 
+/** What "Open yours" needs to list the recipes of the two folders and open one. */
+export interface YoursPorts {
+  list: (signal: AbortSignal) => Promise<LocalRecipe[]>;
+  /** Left out when the server cannot open one; see `YourRecipes`. */
+  open?: (name: string) => Promise<WorkflowDocument>;
+  /** Why no recipe can be opened now, such as a run that is active. */
+  openRefusal?: string;
+  /** Asks before an open of `name` drops unsaved changes; `false` keeps the page as it is. */
+  beforeOpen: (name: string) => boolean;
+  /** Told when an open starts and when it settles, so the page can hold everything else still meanwhile. */
+  onMoving: (moving: boolean) => void;
+  onOpened: (document: WorkflowDocument) => void;
+}
+
 type Listed =
   | { kind: 'loading' }
   | { kind: 'failed'; message: string }
   | { kind: 'ready'; recipes: readonly LocalRecipe[] };
 
 /**
- * The recipes of the project and user folders on the start screen, other
- * than the one the page opened on, each with where it lives. Opening one
+ * The recipes of the project and user folders, other than the one the page
+ * has open, each with where it lives. The start screen and the Library both
+ * show it. Opening one
  * moves the session root to it. Without `open` the server cannot do that,
  * and each one shows the command that opens it in a new session instead.
  */
@@ -35,17 +50,8 @@ export function YourRecipes({
   onMoving,
   onOpened,
   onRootUncertain,
-}: {
+}: YoursPorts & {
   root: string;
-  list: (signal: AbortSignal) => Promise<LocalRecipe[]>;
-  open?: (name: string) => Promise<WorkflowDocument>;
-  /** Why no recipe can be opened now, such as a run that is active. */
-  openRefusal?: string;
-  /** Asks before an open of `name` drops unsaved changes; `false` keeps the page as it is. */
-  beforeOpen: (name: string) => boolean;
-  /** Told when an open starts and when it settles, so the page can hold everything else still meanwhile. */
-  onMoving: (moving: boolean) => void;
-  onOpened: (document: WorkflowDocument) => void;
   onRootUncertain: (message: string) => void;
 }) {
   const [listed, setListed] = useState<Listed>({ kind: 'loading' });

@@ -48,11 +48,11 @@ test('lists a planned workflow under Upcoming with its reason and no buttons', a
     canvas.page.getByRole('button', { name: `Open ${PLANNED}` }),
   ).toHaveCount(0);
   await expect(
-    canvas.page.getByRole('button', { name: `Start from ${PLANNED}` }),
+    canvas.page.getByRole('button', { name: `Copy and edit ${PLANNED}` }),
   ).toHaveCount(0);
 });
 
-test('keeps Start from unavailable while a run is active', async ({
+test('keeps Copy and edit unavailable while a run is active', async ({
   canvas,
 }) => {
   // The run is held at its first stage by a fixed answer. A run on the stub
@@ -67,7 +67,7 @@ test('keeps Start from unavailable while a run is active', async ({
 
   await openLibrary(canvas.page);
   const startFrom = canvas.page.getByRole('button', {
-    name: `Start from ${READY}`,
+    name: `Copy and edit ${READY}`,
   });
   await expect(startFrom).toHaveAttribute('aria-disabled', 'true');
   await startFrom.hover();
@@ -92,7 +92,7 @@ test('shows a copy refusal when a run starts after the dialog opens', async ({
   );
   await openLibrary(canvas.page);
   await canvas.page
-    .getByRole('button', { name: `Start from ${READY}` })
+    .getByRole('button', { name: `Copy and edit ${READY}` })
     .click();
   const dialog = canvas.page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Create copy' }).click();
@@ -106,7 +106,7 @@ test('reports a workflow name clash without closing the dialog', async ({
 }) => {
   await openLibrary(canvas.page);
   await canvas.page
-    .getByRole('button', { name: `Start from ${READY}` })
+    .getByRole('button', { name: `Copy and edit ${READY}` })
     .click();
   const dialog = canvas.page.getByRole('dialog');
   await dialog.getByLabel('Recipe name').fill('hello');
@@ -138,4 +138,39 @@ test('has no accessibility violations in the Library in both themes', async ({
 
   await canvas.switchTheme();
   await expectNoAccessibilityViolations(canvas.page);
+});
+
+test('lists your other recipes under Yours', async ({ canvas }) => {
+  await openLibrary(canvas.page);
+
+  await expect(
+    canvas.page.getByRole('heading', { name: 'Yours' }),
+  ).toBeVisible();
+  const yours = canvas.page.getByRole('list', { name: 'Your recipes' });
+  await expect(
+    yours.getByRole('button', { name: 'Open weekly-notes, all projects' }),
+  ).toBeVisible();
+  await expect(yours.getByText('hello', { exact: true })).toHaveCount(0);
+});
+
+test('opens the copy dialog on its name field, and names a fix for capitals', async ({
+  canvas,
+}) => {
+  await openLibrary(canvas.page);
+  await canvas.page
+    .getByRole('button', { name: `Copy and edit ${READY}` })
+    .click();
+  const dialog = canvas.page.getByRole('dialog', {
+    name: 'Copy and edit this recipe',
+  });
+  const name = dialog.getByLabel('Recipe name');
+  await expect(name).toBeFocused();
+
+  await name.fill('Adversarial-Copy');
+  await expect(
+    dialog.getByText('Use lowercase: adversarial-copy'),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Create copy' }),
+  ).toBeDisabled();
 });

@@ -405,7 +405,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Start from Adversarial pull request review',
+        name: 'Copy and edit Adversarial pull request review',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -755,7 +755,7 @@ describe('App', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Start from Adversarial pull request review',
+        name: 'Copy and edit Adversarial pull request review',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -808,7 +808,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Start from Adversarial pull request review',
+        name: 'Copy and edit Adversarial pull request review',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -844,7 +844,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Library' }));
     const startFrom = await screen.findByRole('button', {
-      name: 'Start from Adversarial pull request review',
+      name: 'Copy and edit Adversarial pull request review',
     });
     expect(startFrom.getAttribute('aria-disabled')).toBe('true');
     expect((startFrom as HTMLButtonElement).disabled).toBe(false);
@@ -917,7 +917,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Start from Adversarial pull request review',
+        name: 'Copy and edit Adversarial pull request review',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -957,7 +957,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Start from Adversarial pull request review',
+        name: 'Copy and edit Adversarial pull request review',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -1209,7 +1209,7 @@ describe('App, the start screen of a freshly opened page', () => {
     fireEvent.click(screen.getByRole('button', { name: choice }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: `Start from ${READY_ENTRY.title}`,
+        name: `Copy and edit ${READY_ENTRY.title}`,
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -1309,7 +1309,7 @@ describe('App, the start screen of a freshly opened page', () => {
     fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: `Start from ${READY_ENTRY.title}`,
+        name: `Copy and edit ${READY_ENTRY.title}`,
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -1329,7 +1329,7 @@ describe('App, the start screen of a freshly opened page', () => {
     await startHeading();
     fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
     await screen.findByRole('button', {
-      name: `Start from ${READY_ENTRY.title}`,
+      name: `Copy and edit ${READY_ENTRY.title}`,
     });
     const places = screen.getByRole('navigation', { name: 'Places' });
     fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
@@ -1340,7 +1340,7 @@ describe('App, the start screen of a freshly opened page', () => {
     fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: `Start from ${READY_ENTRY.title}`,
+        name: `Copy and edit ${READY_ENTRY.title}`,
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -1357,7 +1357,7 @@ describe('App, the start screen of a freshly opened page', () => {
     await startHeading();
     fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
     await screen.findByRole('button', {
-      name: `Start from ${READY_ENTRY.title}`,
+      name: `Copy and edit ${READY_ENTRY.title}`,
     });
     const places = screen.getByRole('navigation', { name: 'Places' });
     fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
@@ -1365,7 +1365,7 @@ describe('App, the start screen of a freshly opened page', () => {
     fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: `Start from ${READY_ENTRY.title}`,
+        name: `Copy and edit ${READY_ENTRY.title}`,
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -1422,7 +1422,7 @@ describe('App, the start screen of a freshly opened page', () => {
     choice.focus();
     fireEvent.click(choice);
     await screen.findByRole('button', {
-      name: `Start from ${READY_ENTRY.title}`,
+      name: `Copy and edit ${READY_ENTRY.title}`,
     });
 
     const places = screen.getByRole('navigation', { name: 'Places' });
@@ -1649,5 +1649,28 @@ describe('App, the start screen of a freshly opened page', () => {
         name,
       ).toBe(true);
     }
+  });
+
+  it('opens one of your recipes from the Library once the start screen is gone', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(async () => renamed('mine')),
+    });
+    openWith({}, next);
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing hello' }));
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
+
+    expect(await screen.findByRole('heading', { name: 'Yours' })).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    await screen.findByRole('heading', { level: 1, name: /mine/ });
+    expect(next.openWorkflow).toHaveBeenCalledWith('mine');
+    expect(
+      screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected'),
+    ).toBe('true');
   });
 });
