@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../support/editing-fixtures';
 import {
   openDeclaringChecks,
+  openDeclaringOutputs,
   openDeclaringParams,
   openWith,
   openWithout,
@@ -922,6 +923,78 @@ test('capture the Run view after a stage stopped the run', async ({
   await expect(canvas.runStatus).toContainText('Run halted at review.');
 
   await saveFullPageScreenshot(canvas.page, 'next-run-halted');
+});
+
+// A run that `draft` halted for a file it declares and did not leave behind.
+async function captureBlockedStage(
+  page: Page,
+  name: string,
+  dark = false,
+): Promise<void> {
+  const canvas = await openDeclaringOutputs(page);
+  if (dark) await canvas.switchTheme();
+  await answerRunWith(
+    page,
+    [blocked(1, 'draft', 'OUTPUT_MISSING'), runFinished(2, 'halted')],
+    [runRow('halted')],
+  );
+  await canvas.startRun();
+  await expect(page.getByTestId('run-end-line')).toContainText(
+    'The file is one of these: GREETING.md, NOTES.md.',
+  );
+
+  await saveFullPageScreenshot(page, name);
+}
+
+test('capture a blocked stage naming the files it declares', async ({
+  page,
+}) => {
+  await captureBlockedStage(page, 'next-run-blocked-outputs');
+});
+
+test('capture a blocked stage naming the files it declares in the dark mode', async ({
+  page,
+}) => {
+  await captureBlockedStage(page, 'next-run-blocked-outputs-dark', true);
+});
+
+// A run that passed, with the line that says how it ended. Each stage ends
+// with its result line, which the page does not show.
+async function capturePassedEnd(
+  canvas: WorkflowCanvasPage,
+  name: string,
+): Promise<void> {
+  const result = (paths: string) =>
+    `KONDUCTOR_RESULT {"status": "success", "outputs": [${paths}]}`;
+  await answerRunWith(canvas.page, [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Writing README.md'),
+    consoleLine(3, 'draft', 2, result('"README.md"')),
+    passedWithOutputs(4, 'draft', ['README.md']),
+    running(5, 'review'),
+    consoleLine(6, 'review', 1, 'Checking the greeting is clear'),
+    consoleLine(7, 'review', 2, result('')),
+    passedWithOutputs(8, 'review', []),
+    runPassed(9),
+  ]);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.page.getByTestId('run-end-line')).toHaveText(
+    'Run passed with 2 stages. Paths reported: README.md.',
+  );
+
+  await saveFullPageScreenshot(canvas.page, name);
+}
+
+test('capture the end-of-run line of a passed run', async ({ canvas }) => {
+  await capturePassedEnd(canvas, 'next-run-end-passed');
+});
+
+test('capture the end-of-run line of a passed run in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await capturePassedEnd(canvas, 'next-run-end-passed-dark');
 });
 
 // The Runs place. The run answers with fixed replies, so the list row, the
