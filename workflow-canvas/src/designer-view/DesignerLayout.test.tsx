@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DesignerLayout, type LayoutStage } from './DesignerLayout';
 import type { FieldFormChange } from './FieldForm';
 
@@ -94,6 +94,33 @@ describe('DesignerLayout', () => {
         .closest('.wf-layout')
         ?.getAttribute('data-no-left'),
     ).toBe('true');
+  });
+
+  it('puts the drawing before the components in a narrow window', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    renderLayout(STAGE);
+    vi.unstubAllGlobals();
+
+    const order = screen
+      .getAllByRole('region')
+      .map((region) => region.getAttribute('aria-label'));
+    expect(order.indexOf('Drawing')).toBeLessThan(order.indexOf('Components'));
+  });
+
+  it('keeps the components first in a wide window', () => {
+    renderLayout(STAGE);
+
+    const order = screen
+      .getAllByRole('region')
+      .map((region) => region.getAttribute('aria-label'));
+    expect(order.indexOf('Components')).toBeLessThan(order.indexOf('Drawing'));
   });
 
   it('shows the YAML tab first, with its panel named by the tab', () => {

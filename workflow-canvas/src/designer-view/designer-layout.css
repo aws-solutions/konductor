@@ -124,20 +124,20 @@
 }
 
 /* A narrow window has room for one column, as the Designer has below 900
-   pixels. The drawing comes first, so it is on the first screen, then the
-   components, then the side panel, whose fold button still works. The
-   keyboard keeps the order of the page, components first, as it is in a
-   wide window. This block is last, so no base rule after it undoes it. */
+   pixels (NARROW_LAYOUT in DesignerLayout.tsx). The columns keep the order
+   of the page, so the visual order is the keyboard order. In this window the
+   page puts the drawing first, so it is on the first screen, then the
+   components, then the side panel, whose fold button still works. This block
+   is last, so no base rule after it undoes it. */
 @media (max-width: 900px) {
   .wf-layout,
-  .wf-layout[data-folded='true'],
-  .wf-layout[data-no-left='true'],
-  .wf-layout[data-no-left='true'][data-folded='true'] {
+  .wf-layout[data-folded='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .wf-layout-drawing {
-    order: -1;
+  .wf-layout[data-no-left='true'],
+  .wf-layout[data-no-left='true'][data-folded='true'] {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .wf-layout-side {

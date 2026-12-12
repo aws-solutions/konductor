@@ -24,6 +24,7 @@ import type {
   DraftParam,
 } from '../designer/core/draft';
 import { YamlPane, type MarkedStage } from './YamlPane';
+import { useMediaQuery } from '../chrome/use-media-query';
 import { inTextField } from './in-text-field';
 import type { AgentOption, FieldValues, StageFieldRule } from './field-rules';
 import './designer-layout.css';
@@ -67,6 +68,9 @@ export interface LayoutStage {
   /** A line to show under a key, after its rule. */
   readonly notes?: Readonly<Record<string, string>>;
 }
+
+/** Where the Designer drops to one column; `designer-layout.css` uses it too. */
+export const NARROW_LAYOUT = '(max-width: 900px)';
 
 const YAML_TAB = 'yaml';
 const PROPERTIES_TAB = 'properties';
@@ -202,6 +206,10 @@ export function DesignerLayout({
 }) {
   const id = useId();
   const [tab, setTab] = useState<string>(YAML_TAB);
+  // One column below 900 pixels, as the stylesheet has it. The drawing then
+  // comes first in the page itself, so the order on screen stays the
+  // keyboard order.
+  const narrow = useMediaQuery(NARROW_LAYOUT);
   const [folded, setFolded] = useState(false);
   const propertiesPanel = useRef<HTMLDivElement>(null);
   const yamlPanel = useRef<HTMLDivElement>(null);
@@ -434,20 +442,22 @@ export function DesignerLayout({
       stageProperties
     );
 
+  const components = children ? (
+    <section className="wf-layout-left" aria-label="Components">
+      {children}
+    </section>
+  ) : null;
   return (
     <div
       className="wf-layout"
       data-folded={folded ? 'true' : undefined}
       data-no-left={children ? undefined : 'true'}
     >
-      {children && (
-        <section className="wf-layout-left" aria-label="Components">
-          {children}
-        </section>
-      )}
+      {!narrow && components}
       <section className="wf-layout-drawing" aria-label="Drawing">
         {drawing}
       </section>
+      {narrow && components}
       <aside className="wf-layout-side" aria-label="Side panel">
         <div className="wf-layout-fold">
           <Button

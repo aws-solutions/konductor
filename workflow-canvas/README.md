@@ -914,8 +914,8 @@ last one, says where the new stage would land.
 A tray that cannot add a stage stays on the page, greyed, with that line
 saying why instead, unless the banner above the drawing already says it, as it
 does over a YAML edit. Below 900 pixels wide the columns stack with the
-drawing first, then the components, then the side panel; the keyboard still
-reaches the components before the drawing, as it does in a wide window. The words of a
+drawing first, then the components, then the side panel, and the keyboard
+takes them in that order too. The words of a
 disabled control keep the muted text colour, which reaches AA on the page and
 on a card, so a greyed card still names its agent. The drawing in the
 middle shows the intent and each stage. Picking the intent card opens its
