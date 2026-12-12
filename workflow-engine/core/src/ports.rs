@@ -47,11 +47,14 @@ pub enum SessionEnd {
     Stopped,
 }
 
-/// What a session gave back: how it ended and its final message.
+/// What a session gave back: how it ended, its final message, the tail of its standard error and the notes the harness
+/// told the terminal about it. The runner keeps all of it, cleaned, in the stage's output file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionOutcome {
     pub end: SessionEnd,
     pub final_message: String,
+    pub errors_tail: String,
+    pub notes: Vec<String>,
 }
 
 /// A process group that a session runs in, with the start time of its leader. The pair identifies the group: a later
@@ -196,7 +199,8 @@ pub enum LaunchEnd {
 }
 
 /// What a launched program gave back: how it ended, the tail of its standard output, optionally the head of it, and the
-/// tail of its standard error. The error tail is for the terminal only, so the caller must not keep it in the run state.
+/// tail of its standard error. The error tail goes to the terminal and, cleaned, to the stage's output file. The caller
+/// must not keep it in the run state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launched {
     pub end: LaunchEnd,
@@ -330,6 +334,25 @@ pub trait RunStore {
     fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
         let _ = run_id;
         Ok(None)
+    }
+    /// Keeps what the session of a stage gave back, as the JSON Lines that [`crate::events::stage_records`] builds.
+    /// `index` is the stage's place in run order from 0. The runner calls it once, when the session ends. A store that
+    /// keeps no output leaves the default.
+    fn write_stage_output(
+        &mut self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+        text: &str,
+    ) -> Result<(), PortError> {
+        let _ = (run_id, index, stage, text);
+        Ok(())
+    }
+    /// Removes the kept stage outputs of every run but the newest `keep` by run id, which is start order. Each run's
+    /// state stays. Only the holder of the workspace lock calls it, so no run it touches is running. It is best effort:
+    /// what cannot be removed now is tried again at the next start.
+    fn prune_stage_outputs(&mut self, keep: usize) {
+        let _ = keep;
     }
     /// Whether a stop was requested for the run. A store that has no way to ask for one gives `false`.
     fn stop_requested(&self, run_id: &str) -> bool {

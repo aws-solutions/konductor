@@ -1064,6 +1064,8 @@ fn a_session_that_passes_its_limit_reads_as_timed_out_whichever_status_timeout_g
             let outcome = workflow_core::ports::SessionOutcome {
                 end: SessionEnd::TimedOut,
                 final_message: launched.output,
+                errors_tail: String::new(),
+                notes: Vec::new(),
             };
             assert_eq!(workflow_core::runner::judge(&outcome), Err(Reason::Timeout));
         }
@@ -1643,8 +1645,8 @@ fn a_session_that_fails_says_why_in_one_line_and_ends_with_its_status() {
 }
 
 #[test]
-fn what_a_failed_session_wrote_to_standard_error_is_shown_under_the_failure_line_and_nowhere_else()
-{
+fn what_a_failed_session_wrote_to_standard_error_is_shown_under_the_failure_line_and_kept_apart_in_the_outcome(
+) {
     let _serial = one_at_a_time();
     let kiro = Kiro::new(&[("k-a", V2_AGENT)]);
     // A message, an escape sequence and a control character, which must not reach the terminal as they are.
@@ -1688,6 +1690,12 @@ fn what_a_failed_session_wrote_to_standard_error_is_shown_under_the_failure_line
         "{:?}",
         notes[0]
     );
+    // The stage file gets the tail as it was written and the note without it, so the tail is kept once.
+    assert_eq!(
+        outcome.errors_tail,
+        "Error: not logged in\n\u{1b}[2Jclear\u{7}bell\n"
+    );
+    assert_eq!(outcome.notes, [first]);
 }
 
 #[test]

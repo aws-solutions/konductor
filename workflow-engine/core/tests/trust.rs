@@ -695,6 +695,8 @@ impl Harness for Counting<'_> {
         SessionOutcome {
             end: SessionEnd::Exited(0),
             final_message: String::new(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
         }
     }
 }
@@ -750,6 +752,8 @@ fn a_session_the_guard_refuses_ends_its_stage_as_session_failed() {
     let refused = SessionOutcome {
         end: SessionEnd::NotStarted,
         final_message: String::new(),
+        errors_tail: String::new(),
+        notes: Vec::new(),
     };
     assert_eq!(judge(&refused), Err(Reason::SessionFailed));
 }

@@ -424,6 +424,13 @@ fn what_a_failed_session_wrote_to_standard_error_is_in_the_note_and_not_in_the_m
     assert_eq!(outcome.final_message, "");
     let shown = lines.borrow().join("\n");
     assert!(shown.contains("\n    Error: not logged in"), "{shown}");
+    assert_eq!(outcome.errors_tail, "Error: not logged in\n");
+    assert_eq!(outcome.notes.len(), 1);
+    assert!(
+        shown.starts_with(&outcome.notes[0]) && !outcome.notes[0].contains("not logged in"),
+        "{:?}",
+        outcome.notes
+    );
 }
 
 #[test]

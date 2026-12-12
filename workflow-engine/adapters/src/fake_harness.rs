@@ -9,6 +9,7 @@
 //!
 //! - `reply` (required) is the session's final message.
 //! - `exit_status` (default 0) is the session's exit status, 0 to 255.
+//! - `stderr` (default empty) is the tail of the session's standard error.
 //! - `duration_ms` (default 0) is how long the session takes. The fake moves the [`SimulatedClock`] forward by it, so
 //!   no one waits. A duration past the session's time limit stands for a session that hangs: the fake stops it at the
 //!   limit, as a real harness would, and reports that it timed out.
@@ -53,6 +54,7 @@ pub const MAX_SCRIPT_BYTES: u64 = 16 * 1024 * 1024;
 pub struct Entry {
     pub reply: String,
     pub exit_status: i32,
+    pub stderr: String,
     pub duration_ms: u64,
     pub wait_for: Option<PathBuf>,
     /// The lines the session prints. `None` is the two lines every stage prints by default.
@@ -76,6 +78,7 @@ impl Entry {
         Entry {
             reply: reply.into(),
             exit_status: 0,
+            stderr: String::new(),
             duration_ms: 0,
             wait_for: None,
             console: None,
@@ -129,6 +132,7 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
     let known = [
         "reply",
         "exit_status",
+        "stderr",
         "duration_ms",
         "wait_for",
         "console",
@@ -149,6 +153,13 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
             .filter(|n| *n <= 255)
             .ok_or("has an `exit_status` that is not a number from 0 to 255")?
             as i32,
+    };
+    let stderr = match value.get("stderr") {
+        None => String::new(),
+        Some(text) => text
+            .as_str()
+            .ok_or("has a `stderr` that is not a string")?
+            .to_string(),
     };
     let duration_ms = match value.get("duration_ms") {
         None => 0,
@@ -184,6 +195,7 @@ fn parse_entry(value: &Json) -> Result<Entry, String> {
     Ok(Entry {
         reply,
         exit_status,
+        stderr,
         duration_ms,
         wait_for,
         console,
@@ -342,12 +354,16 @@ impl Harness for FakeHarness {
             return SessionOutcome {
                 end: SessionEnd::NotStarted,
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
             };
         };
         if self.stop.as_ref().is_some_and(StopCheck::look) {
             return SessionOutcome {
                 end: SessionEnd::Stopped,
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
             };
         }
         if let Some(path) = &entry.wait_for {
@@ -358,12 +374,16 @@ impl Harness for FakeHarness {
                     return SessionOutcome {
                         end: SessionEnd::Stopped,
                         final_message: String::new(),
+                        errors_tail: String::new(),
+                        notes: Vec::new(),
                     };
                 }
                 Waited::Failed => {
                     return SessionOutcome {
                         end: SessionEnd::NotStarted,
                         final_message: String::new(),
+                        errors_tail: String::new(),
+                        notes: Vec::new(),
                     };
                 }
                 Waited::OutOfTime => {
@@ -371,6 +391,8 @@ impl Harness for FakeHarness {
                     return SessionOutcome {
                         end: SessionEnd::TimedOut,
                         final_message: String::new(),
+                        errors_tail: String::new(),
+                        notes: Vec::new(),
                     };
                 }
             }
@@ -381,6 +403,8 @@ impl Harness for FakeHarness {
             return SessionOutcome {
                 end: SessionEnd::TimedOut,
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
             };
         }
         if !entry.writes.is_empty() {
@@ -395,6 +419,8 @@ impl Harness for FakeHarness {
                 return SessionOutcome {
                     end: SessionEnd::NotStarted,
                     final_message: String::new(),
+                    errors_tail: String::new(),
+                    notes: Vec::new(),
                 };
             }
         }
@@ -402,6 +428,8 @@ impl Harness for FakeHarness {
         SessionOutcome {
             end: SessionEnd::Exited(entry.exit_status),
             final_message: entry.reply.clone(),
+            errors_tail: entry.stderr.clone(),
+            notes: Vec::new(),
         }
     }
 }

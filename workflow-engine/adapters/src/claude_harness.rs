@@ -22,7 +22,8 @@
 //! output was truncated. A session that exited with another status stays a failure.
 //!
 //! **Standard error.** When a session fails, the last 4 KiB of its standard error are printed under the failure line,
-//! through `note`, as for Kiro CLI. They are for the terminal and never reach the run state.
+//! through `note`, as for Kiro CLI. The tail and each note are also in the outcome, for the stage's output file, where
+//! the runner cleans them. They never reach the run state.
 //!
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness.
 
@@ -34,7 +35,7 @@ use workflow_core::ports::{
 use workflow_core::trust::plain;
 
 use crate::agent_catalog::FileAgentCatalog;
-use crate::kiro_harness::with_stderr;
+use crate::kiro_harness::tell;
 
 /// How much of a session's standard output this harness keeps: the last 16 MiB. The reply is one JSON document that is
 /// read whole, and `result` comes before `usage`, `modelUsage` and `permission_denials`, which can hold the full content
@@ -355,10 +356,18 @@ impl<'a> ClaudeHarness<'a> {
     }
 
     fn refuse(&mut self, stage: &str, why: &str) -> SessionOutcome {
-        (self.note)(&format!("stage `{stage}` did not start: {why}"));
+        let mut notes = Vec::new();
+        tell(
+            &mut *self.note,
+            &mut notes,
+            format!("stage `{stage}` did not start: {why}"),
+            None,
+        );
         SessionOutcome {
             end: SessionEnd::NotStarted,
             final_message: String::new(),
+            errors_tail: String::new(),
+            notes,
         }
     }
 }
@@ -385,13 +394,19 @@ impl Harness for ClaudeHarness<'_> {
                 &format!("Claude Code cannot see the agent `{}`.", session.agent),
             );
         };
+        let mut notes = Vec::new();
         let rules = match tool_rules(&definition.tools) {
             ToolRules::Rules(rules) => rules,
             ToolRules::None => Vec::new(),
             ToolRules::Unknown(why) => {
-                (self.note)(&format!(
-                    "stage `{stage}`: no tool is pre-approved for the session, because {why}."
-                ));
+                tell(
+                    &mut *self.note,
+                    &mut notes,
+                    format!(
+                        "stage `{stage}`: no tool is pre-approved for the session, because {why}."
+                    ),
+                    None,
+                );
                 Vec::new()
             }
         };
@@ -408,27 +423,30 @@ impl Harness for ClaudeHarness<'_> {
             },
             started,
         );
+        let errors = Some(launched.errors.as_str());
+        let mut say =
+            |line: String, errors: Option<&str>| tell(&mut *self.note, &mut notes, line, errors);
         let (end, final_message) = match launched.end {
             LaunchEnd::Exited(code) => match read_reply(&launched.output) {
                 Reply::Result(result) => {
                     if code != 0 {
-                        (self.note)(&with_stderr(
+                        say(
                             format!(
                                 "stage `{stage}`: the Claude Code session ended with exit status {code}."
                             ),
-                            &launched.errors,
-                        ));
+                            errors,
+                        );
                     }
                     (SessionEnd::Exited(code), result)
                 }
                 Reply::Failed(text) => {
-                    (self.note)(&with_stderr(
+                    say(
                         format!(
                             "stage `{stage}`: the Claude Code session reported an error: {}",
                             plain(&text)
                         ),
-                        &launched.errors,
-                    ));
+                        errors,
+                    );
                     // A reply that says it failed is a failed session even when the status says 0.
                     (
                         SessionEnd::Exited(if code == 0 { 1 } else { code }),
@@ -446,71 +464,78 @@ impl Harness for ClaudeHarness<'_> {
                     } else {
                         None
                     };
-                    if let Some(Reply::Result(result)) = from_head {
-                        return SessionOutcome {
-                            end: SessionEnd::Exited(0),
-                            final_message: result,
-                        };
+                    match from_head {
+                        Some(Reply::Result(result)) => (SessionEnd::Exited(0), result),
+                        Some(Reply::Failed(text)) => {
+                            say(
+                                format!(
+                                    "stage `{stage}`: the Claude Code session reported an error: {}",
+                                    plain(&text)
+                                ),
+                                errors,
+                            );
+                            (SessionEnd::Exited(1), String::new())
+                        }
+                        _ => {
+                            let cut = if truncated {
+                                " The output was truncated: the runner keeps the first 64 KiB and the last 16 MiB of \
+                                 it, and no complete `result` was in the first 64 KiB."
+                            } else {
+                                ""
+                            };
+                            say(
+                                format!(
+                                    "stage `{stage}`: the Claude Code session ended with exit status {code} and \
+                                     printed no JSON reply with a `result`.{cut}"
+                                ),
+                                errors,
+                            );
+                            (SessionEnd::Exited(code), String::new())
+                        }
                     }
-                    if let Some(Reply::Failed(text)) = from_head {
-                        (self.note)(&with_stderr(
-                            format!(
-                                "stage `{stage}`: the Claude Code session reported an error: {}",
-                                plain(&text)
-                            ),
-                            &launched.errors,
-                        ));
-                        return SessionOutcome {
-                            end: SessionEnd::Exited(1),
-                            final_message: String::new(),
-                        };
-                    }
-                    let cut = if truncated {
-                        " The output was truncated: the runner keeps the first 64 KiB and the last 16 MiB of it, and no \
-                         complete `result` was in the first 64 KiB."
-                    } else {
-                        ""
-                    };
-                    (self.note)(&with_stderr(
-                        format!(
-                            "stage `{stage}`: the Claude Code session ended with exit status {code} and printed no \
-                             JSON reply with a `result`.{cut}"
-                        ),
-                        &launched.errors,
-                    ));
-                    (SessionEnd::Exited(code), String::new())
                 }
             },
             LaunchEnd::TimedOut => {
-                (self.note)(&with_stderr(
+                say(
                     format!(
                         "stage `{stage}`: the Claude Code session passed its time limit and was stopped."
                     ),
-                    &launched.errors,
-                ));
+                    errors,
+                );
                 (SessionEnd::TimedOut, String::new())
             }
             LaunchEnd::Interrupted => {
-                (self.note)(&format!(
-                    "stage `{stage}`: the Claude Code session was stopped because the run was interrupted."
-                ));
+                say(
+                    format!(
+                        "stage `{stage}`: the Claude Code session was stopped because the run was interrupted."
+                    ),
+                    None,
+                );
                 (SessionEnd::Interrupted, String::new())
             }
             LaunchEnd::Stopped => {
-                (self.note)(&format!(
-                    "stage `{stage}`: the Claude Code session was stopped because a stop was requested for the run."
-                ));
+                say(
+                    format!(
+                        "stage `{stage}`: the Claude Code session was stopped because a stop was requested for the run."
+                    ),
+                    None,
+                );
                 (SessionEnd::Stopped, String::new())
             }
-            LaunchEnd::NotStarted(why) => {
-                (self.note)(&with_stderr(
+            LaunchEnd::NotStarted(ref why) => {
+                say(
                     format!("stage `{stage}`: the Claude Code session could not start: {why}"),
-                    &launched.errors,
-                ));
+                    errors,
+                );
                 (SessionEnd::NotStarted, String::new())
             }
         };
-        SessionOutcome { end, final_message }
+        SessionOutcome {
+            end,
+            final_message,
+            errors_tail: launched.errors,
+            notes,
+        }
     }
 }
 

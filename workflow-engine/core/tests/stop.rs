@@ -85,6 +85,8 @@ impl Harness for Scripted {
         SessionOutcome {
             end: self.ends.get(n).cloned().unwrap_or(SessionEnd::Exited(0)),
             final_message: self.message.clone(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
         }
     }
 }

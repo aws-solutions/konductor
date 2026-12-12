@@ -8,8 +8,10 @@ use std::collections::BTreeMap;
 
 use common::NoFiles;
 use workflow_core::checks::Project;
+use workflow_core::events::stage_records;
 use workflow_core::limits::{
-    MAX_GOAL_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, STAGE_TIME_LIMIT_MS,
+    KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
+    STAGE_TIME_LIMIT_MS,
 };
 use workflow_core::model::{Check, CheckKind, Intent, Param, Stage, Workflow};
 use workflow_core::ports::{
@@ -70,6 +72,7 @@ struct Reply {
     message: String,
     end: SessionEnd,
     duration_ms: u64,
+    errors: String,
 }
 
 fn reply(message: &str) -> Reply {
@@ -77,6 +80,7 @@ fn reply(message: &str) -> Reply {
         message: message.to_string(),
         end: SessionEnd::Exited(0),
         duration_ms: 1000,
+        errors: String::new(),
     }
 }
 
@@ -98,12 +102,16 @@ impl Harness for FakeHarness<'_> {
             return SessionOutcome {
                 end: SessionEnd::NotStarted,
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
             };
         };
         self.clock.0.set(self.clock.0.get() + reply.duration_ms);
         SessionOutcome {
             end: reply.end,
             final_message: reply.message,
+            errors_tail: reply.errors,
+            notes: Vec::new(),
         }
     }
 }
@@ -120,6 +128,12 @@ struct MemoryStore {
     copies: BTreeMap<String, (String, bool)>,
     /// Set to make every write of a copy fail.
     copy_fails: bool,
+    /// Each stage output kept: run id, stage index, stage name and the records.
+    outputs: Vec<(String, usize, String, String)>,
+    /// Set to make every write of a stage output fail.
+    output_fails: bool,
+    /// The `keep` of each prune, in order.
+    prunes: Vec<usize>,
 }
 
 impl RunStore for MemoryStore {
@@ -159,6 +173,27 @@ impl RunStore for MemoryStore {
     }
     fn list(&self) -> Result<Vec<String>, PortError> {
         Ok(self.states.keys().cloned().collect())
+    }
+    fn write_stage_output(
+        &mut self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+        text: &str,
+    ) -> Result<(), PortError> {
+        if self.output_fails {
+            return Err(PortError(format!("{run_id} cannot keep stage output")));
+        }
+        self.outputs.push((
+            run_id.to_string(),
+            index,
+            stage.to_string(),
+            text.to_string(),
+        ));
+        Ok(())
+    }
+    fn prune_stage_outputs(&mut self, keep: usize) {
+        self.prunes.push(keep);
     }
 }
 
@@ -252,8 +287,16 @@ fn prepared(stage_names: &[&str]) -> Prepared {
 
 /// Starts and executes a run of `stage_names` with `replies`, from a fresh store and lock.
 fn run_through(stage_names: &[&str], replies: &[(&str, Reply)]) -> (Run, MemoryStore, Vec<String>) {
+    run_through_store(MemoryStore::default(), stage_names, replies)
+}
+
+/// [`run_through`] with `store`, which holds no run yet.
+fn run_through_store(
+    mut store: MemoryStore,
+    stage_names: &[&str],
+    replies: &[(&str, Reply)],
+) -> (Run, MemoryStore, Vec<String>) {
     let clock = FakeClock(Cell::new(T0));
-    let mut store = MemoryStore::default();
     let mut lock = MemoryLock::default();
     let prepared = prepared(stage_names);
     let started = start(
@@ -458,6 +501,104 @@ fn a_session_that_does_not_start_is_session_failed() {
     );
 }
 
+// --- kept stage output ---------------------------------------------------------------------------------------------
+
+#[test]
+fn a_passed_and_a_blocked_stage_each_keep_their_final_message_and_stderr_tail() {
+    let passing = Reply {
+        errors: "warning: slow network\n".to_string(),
+        ..reply(SUCCESS)
+    };
+    let failing = Reply {
+        end: SessionEnd::Exited(3),
+        errors: "error: not logged in\n".to_string(),
+        ..reply("I could not log in.")
+    };
+    let (run, store, _) = run_through(
+        &["plan", "build", "ship"],
+        &[("plan", passing.clone()), ("build", failing.clone())],
+    );
+    assert_eq!(
+        statuses(&run),
+        [
+            StageStatus::Passed,
+            StageStatus::Blocked(Reason::SessionFailed),
+            StageStatus::Pending
+        ]
+    );
+    let expected = |reply: &Reply| {
+        stage_records(&SessionOutcome {
+            end: reply.end.clone(),
+            final_message: reply.message.clone(),
+            errors_tail: reply.errors.clone(),
+            notes: Vec::new(),
+        })
+    };
+    assert_eq!(
+        store.outputs,
+        [
+            (
+                run.run_id.clone(),
+                0,
+                "plan".to_string(),
+                expected(&passing)
+            ),
+            (
+                run.run_id.clone(),
+                1,
+                "build".to_string(),
+                expected(&failing)
+            ),
+        ]
+    );
+    for (_, _, _, text) in &store.outputs {
+        assert!(text.contains(r#"{"kind":"final","text":"#), "{text}");
+        assert!(text.contains(r#"{"kind":"stderr","text":"#), "{text}");
+    }
+}
+
+#[test]
+fn a_secret_in_a_final_message_is_kept_as_not_shown() {
+    let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+    let (_, store, _) = run_through(
+        &["only"],
+        &[("only", reply(&format!("The key is {key}.\n{SUCCESS}")))],
+    );
+    let text = &store.outputs[0].3;
+    assert!(text.contains("The key is (not shown)."), "{text}");
+    assert!(!text.contains(&key[..8]), "{text}");
+}
+
+#[test]
+fn a_stage_output_that_cannot_be_kept_leaves_the_verdict_as_it_was() {
+    let failing = MemoryStore {
+        output_fails: true,
+        ..MemoryStore::default()
+    };
+    let (run, store, _) = run_through_store(
+        failing,
+        &["plan", "build"],
+        &[("plan", reply(SUCCESS)), ("build", reply("no line"))],
+    );
+    assert_eq!(
+        statuses(&run),
+        [
+            StageStatus::Passed,
+            StageStatus::Blocked(Reason::ResultMissing)
+        ]
+    );
+    assert_eq!(run.status, RunStatus::Halted);
+    assert!(store.outputs.is_empty());
+}
+
+#[test]
+fn a_start_prunes_the_stage_outputs_of_older_runs_once_it_holds_the_lock() {
+    let mut store = MemoryStore::default();
+    start_into(&prepared(&["a"]), &mut store).expect("start");
+    assert_eq!(store.prunes, [KEPT_STAGE_OUTPUT_RUNS]);
+    assert_eq!(KEPT_STAGE_OUTPUT_RUNS, 20);
+}
+
 // --- limits --------------------------------------------------------------------------------------------------------
 
 #[test]
@@ -495,6 +636,8 @@ fn a_time_out_comes_before_the_exit_status_and_the_exit_status_before_the_result
     let outcome = |end, message: &str| SessionOutcome {
         end,
         final_message: message.to_string(),
+        errors_tail: String::new(),
+        notes: Vec::new(),
     };
     assert_eq!(
         judge(&outcome(SessionEnd::TimedOut, SUCCESS)),
@@ -517,6 +660,8 @@ fn only_the_last_mebibyte_of_a_final_message_is_read() {
         judge(&SessionOutcome {
             end: SessionEnd::Exited(0),
             final_message: message,
+            errors_tail: String::new(),
+            notes: Vec::new(),
         })
     };
     let noise = "x".repeat(MAX_SESSION_OUTPUT_BYTES * 2);
@@ -941,6 +1086,10 @@ fn a_held_lock_refuses_a_second_run_and_no_run_folder_is_left() {
     .unwrap_err();
     assert_eq!(error, StartError::AlreadyRunning(holder.clone()));
     assert!(store.states.is_empty());
+    assert!(
+        store.prunes.is_empty(),
+        "a start without the lock prunes nothing"
+    );
     assert_eq!(lock.holder, Some(holder));
 }
 
@@ -1579,6 +1728,8 @@ impl Harness for RecordingHarness<'_> {
         SessionOutcome {
             end: SessionEnd::Exited(0),
             final_message: SUCCESS.to_string(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
         }
     }
 }
@@ -1686,12 +1837,16 @@ impl Harness for StopsWhenUnrecorded {
             return SessionOutcome {
                 end: SessionEnd::NotStarted,
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
             };
         }
         self.session_ran = true;
         SessionOutcome {
             end: SessionEnd::Exited(0),
             final_message: SUCCESS.to_string(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
         }
     }
 }
