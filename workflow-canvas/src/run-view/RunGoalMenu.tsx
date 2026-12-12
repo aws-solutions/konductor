@@ -105,8 +105,8 @@ export function RunGoalMenu({
   }, [running]);
   // An untouched box of a recipe with no default goal and no outcome is
   // empty because nothing has been typed yet, not because the person emptied
-  // it, so it is not marked wrong. The disabled reason on Run already says a goal is
-  // needed.
+  // it, so it is not marked wrong. The disabled reason on Run already says a
+  // goal is needed.
   const problem = touched ? goalProblem(goal) : undefined;
   if (running && !stopServed) {
     return (

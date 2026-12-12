@@ -341,6 +341,9 @@ describe('RunsView, a run that is opened', () => {
 
     const head = screen.getByTestId('runs-opened-recipe');
     expect(head.textContent).toBe('hello');
+    expect(screen.getByTestId('runs-opened-goal').textContent).toContain(
+      'Add a greeting',
+    );
     expect(head.closest('.wf-runs-opened-head')?.textContent).not.toContain(
       PASSED_ID,
     );
@@ -1196,6 +1199,29 @@ describe('RunsView and the list it was given', () => {
     });
 
     expect(refreshRuns).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the checks in the Details again when the opened run ends', async () => {
+    const readChecks = vi.fn(() => Promise.resolve({}));
+    const { events } = drawn({ readChecks });
+
+    openRun(LIVE_ID);
+    await settle();
+    const details = screen.getByTestId('run-details');
+    fireEvent.click(within(details).getByRole('button', { name: 'Details' }));
+    await settle();
+    expect(readChecks).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      events.answer(
+        eventsAnswer([passed(1, 'draft'), finished(2, 'passed')], {
+          done: true,
+        }),
+      );
+    });
+    await settle();
+
+    expect(readChecks).toHaveBeenCalledTimes(2);
   });
 
   it('reads them no more for a run the list already has finished', async () => {

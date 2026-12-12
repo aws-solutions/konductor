@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODE_STORAGE_KEY } from './theme/mode';
-import { App } from './App';
+import { App, placeTitle } from './App';
 import {
   HELLO_DOCUMENT,
   HELLO_TEXT,
@@ -323,6 +323,14 @@ function startRunFromHeader() {
   fireEvent.click(screen.getByTestId('run-open-goal'));
   fireEvent.click(screen.getByTestId('run-start'));
 }
+
+describe('placeTitle', () => {
+  it('names the recipe in the title of the Runs place only', () => {
+    expect(placeTitle('runs', 'hello')).toBe('Runs of hello');
+    expect(placeTitle('runs', undefined)).toBe('Runs');
+    expect(placeTitle('library', 'hello')).toBe('Library');
+  });
+});
 
 describe('App', () => {
   it('shows "Workflow canvas" as the title until a workflow loads', () => {

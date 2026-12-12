@@ -30,6 +30,8 @@ export const test = base.extend<{ canvas: WorkflowCanvasPage }>({
     const canvas = new WorkflowCanvasPage(page);
     await canvas.open(STUB_LAUNCH_CODE);
     await use(canvas);
+    // A list read still in flight when the test ends must not fail it.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   },
 });
 

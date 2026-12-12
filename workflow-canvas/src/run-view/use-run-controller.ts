@@ -264,14 +264,11 @@ interface Typed {
   readonly params: ParamTexts;
 }
 
-// What the page says of a run taken from the list: only that it could not be
-// read. Its state is on the floor for whoever looks.
+// A run taken from the list is not announced, not even when it cannot be
+// read: the live alert would interrupt a person who never asked for it, in
+// Design too. Its state and any failure are on the floor for whoever looks.
 function quietLifecycle(lifecycle: RunLifecycle): RunLifecycle {
-  return {
-    active: lifecycle.active,
-    status: '',
-    ...(lifecycle.error === undefined ? {} : { error: lifecycle.error }),
-  };
+  return { active: lifecycle.active, status: '' };
 }
 
 /**
@@ -427,13 +424,17 @@ export function useRunController({
   const gone = status === 'session_lost';
   const history = useRunHistory({
     list: ports.listRuns,
-    reread: `${runId ?? ''}:${runFinished ? 'ended' : status}`,
+    // A run taken from the list has ended and is in it already, so following
+    // it is no reason to read the list again.
+    reread: runFromList
+      ? 'listed'
+      : `${runId ?? ''}:${runFinished ? 'ended' : status}`,
   });
-  // Only a run that has ended: one still going belongs to whoever started
-  // it, and a Run pressed here joins it through the server's 409.
-  const newest = historyRows(history.runs).find(
-    (row) => row.status !== 'running',
-  )?.run_id;
+  // Only the newest run, and only once it has ended: one still going belongs
+  // to whoever started it, and a Run pressed here joins it through the
+  // server's 409. An older run shown under it would read as the last one.
+  const top = historyRows(history.runs)[0];
+  const newest = top?.status === 'running' ? undefined : top?.run_id;
   if (newest !== newestListed) setNewestListed(newest);
   // A run that has ended, or one that cannot be followed any more, must not
   // be taken up again by a reload. What the view shows is left as it is.

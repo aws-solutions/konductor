@@ -201,6 +201,11 @@ function OpenedRun({
           </span>
         )}
       </div>
+      {row && (
+        <p className="wf-runs-goal" data-testid="runs-opened-goal">
+          <RunGoalText run={row} />
+        </p>
+      )}
       <RunDetails
         runId={runId}
         known={known}

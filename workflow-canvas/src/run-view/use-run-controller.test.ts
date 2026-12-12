@@ -396,6 +396,49 @@ describe('useRunController, the newest run of the list', () => {
     expect(result.current.runGoing).toBe(false);
   });
 
+  it('shows no run when the newest of the list is still going', async () => {
+    const { result } = following({
+      listRuns: vi.fn(() =>
+        Promise.resolve([
+          LISTED,
+          {
+            ...LISTED,
+            run_id: 'going',
+            started_at: '2026-10-24T04:10:00Z',
+            status: 'running' as const,
+          },
+        ]),
+      ),
+    });
+    await act(async () => {});
+
+    expect(result.current.runId).toBeUndefined();
+  });
+
+  it('reads the list once more, not on each step of the follow', async () => {
+    const listRuns = vi.fn(() => Promise.resolve([LISTED]));
+    const { events } = following({ listRuns });
+    await act(async () => {});
+
+    await act(async () =>
+      events.answer(eventsAnswer([finished(1, 'passed')], { done: true })),
+    );
+
+    expect(listRuns).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing when it cannot be read', async () => {
+    const { result, events } = following({
+      listRuns: vi.fn(() => Promise.resolve([LISTED])),
+    });
+    await act(async () => {});
+
+    await act(async () => events.answer({ error: 'No such run.' }, 404));
+
+    expect(result.current.follow.status.kind).toBe('failed');
+    expect(result.current.lifecycle.error).toBeUndefined();
+  });
+
   it('gives way to a run the page starts', async () => {
     const { result, started } = following({
       listRuns: vi.fn(() => Promise.resolve([LISTED])),
