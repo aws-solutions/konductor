@@ -486,8 +486,7 @@ pub struct Started {
 
 /// Starts a run: makes its folder, takes the workspace lock, ends abandoned runs (and the session groups they left
 /// running, through `launcher`), removes the stage outputs of all but the newest [`KEPT_STAGE_OUTPUT_RUNS`] runs, and
-/// saves the new run with every stage `pending`. The caller runs it with [`execute`]
-/// and then gives the lock back.
+/// saves the new run with every stage `pending`. The caller runs it with [`execute`] and then gives the lock back.
 pub fn start(
     prepared: &Prepared,
     harness: &str,
@@ -590,8 +589,9 @@ fn begin(
 /// It is written `passed` once, after all of that is judged, so a stage that is `passed` in the state never turns
 /// `blocked`.
 ///
-/// When a stage's session ends, what it gave back is kept with [`RunStore::write_stage_output`], whether the stage passed
-/// or blocked. A stage blocked by a stop before its session starts has none.
+/// When a stage's session ends, what it gave back is kept with [`RunStore::write_stage_output`], whether the stage
+/// passed or blocked. A stage blocked by a stop before its session starts, or whose session gave back nothing, has
+/// none.
 ///
 /// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
 /// runner has one. The line is never stored. Returns when the run has `passed` or `halted`. A store error stops the run
@@ -660,9 +660,12 @@ pub fn execute(
                 .map_err(|blocked| (blocked.reason, Some(blocked.detail))),
             Err(blocked) => Err(blocked),
         };
-        // A kept output is for a person to read later. Losing it is not worth a run, so the store's own warning is all
-        // a failed write gives.
-        let _ = store.write_stage_output(&run.run_id, index, &stage.name, &stage_records(&outcome));
+        let records = stage_records(&outcome);
+        if !records.is_empty() {
+            // A kept output is for a person to read later. Losing it is not worth a run, so the store's own warning is
+            // all a failed write gives.
+            let _ = store.write_stage_output(&run.run_id, index, &stage.name, &records);
+        }
         match verdict {
             Ok(result) => {
                 run.stages[index].status = StageStatus::Passed;

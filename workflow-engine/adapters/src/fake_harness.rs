@@ -351,61 +351,31 @@ impl FakeHarness {
 impl Harness for FakeHarness {
     fn run_session(&mut self, session: &Session) -> SessionOutcome {
         let Some(entry) = self.script.stages.get(session.stage) else {
-            return SessionOutcome {
-                end: SessionEnd::NotStarted,
-                final_message: String::new(),
-                errors_tail: String::new(),
-                notes: Vec::new(),
-            };
+            return ended(SessionEnd::NotStarted);
         };
         if self.stop.as_ref().is_some_and(StopCheck::look) {
-            return SessionOutcome {
-                end: SessionEnd::Stopped,
-                final_message: String::new(),
-                errors_tail: String::new(),
-                notes: Vec::new(),
-            };
+            return ended(SessionEnd::Stopped);
         }
         if let Some(path) = &entry.wait_for {
             let stop = self.stop.as_ref().map(|check| (check, self.stop_poll));
             match wait_for(path, session.time_limit_ms, stop) {
                 Waited::Read => {}
                 Waited::Stopped => {
-                    return SessionOutcome {
-                        end: SessionEnd::Stopped,
-                        final_message: String::new(),
-                        errors_tail: String::new(),
-                        notes: Vec::new(),
-                    };
+                    return ended(SessionEnd::Stopped);
                 }
                 Waited::Failed => {
-                    return SessionOutcome {
-                        end: SessionEnd::NotStarted,
-                        final_message: String::new(),
-                        errors_tail: String::new(),
-                        notes: Vec::new(),
-                    };
+                    return ended(SessionEnd::NotStarted);
                 }
                 Waited::OutOfTime => {
                     self.clock.advance(session.time_limit_ms);
-                    return SessionOutcome {
-                        end: SessionEnd::TimedOut,
-                        final_message: String::new(),
-                        errors_tail: String::new(),
-                        notes: Vec::new(),
-                    };
+                    return ended(SessionEnd::TimedOut);
                 }
             }
         }
         self.print(session.stage, entry);
         if entry.duration_ms > session.time_limit_ms {
             self.clock.advance(session.time_limit_ms);
-            return SessionOutcome {
-                end: SessionEnd::TimedOut,
-                final_message: String::new(),
-                errors_tail: String::new(),
-                notes: Vec::new(),
-            };
+            return ended(SessionEnd::TimedOut);
         }
         if !entry.writes.is_empty() {
             let written = self
@@ -416,12 +386,7 @@ impl Harness for FakeHarness {
                 })
                 .and_then(|root| apply_writes(root, &entry.writes));
             if written.is_err() {
-                return SessionOutcome {
-                    end: SessionEnd::NotStarted,
-                    final_message: String::new(),
-                    errors_tail: String::new(),
-                    notes: Vec::new(),
-                };
+                return ended(SessionEnd::NotStarted);
             }
         }
         self.clock.advance(entry.duration_ms);
@@ -431,6 +396,16 @@ impl Harness for FakeHarness {
             errors_tail: entry.stderr.clone(),
             notes: Vec::new(),
         }
+    }
+}
+
+/// An outcome with no message, tail or note.
+fn ended(end: SessionEnd) -> SessionOutcome {
+    SessionOutcome {
+        end,
+        final_message: String::new(),
+        errors_tail: String::new(),
+        notes: Vec::new(),
     }
 }
 

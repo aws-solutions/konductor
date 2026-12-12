@@ -45,8 +45,9 @@ has no canvas server yet.
   not UTF-8, and a name that was swapped for another file between the look and the open, which every read of a
   regular file in the run store checks, `state.json` included; each stage whose session ended writes its final
   message, standard error tail and notes, cleaned, to `stages/<index>-<stage>.jsonl` in the run folder, through no link,
-  and a start removes `stages/` from all but the newest 20 runs); an in-memory hub of console lines (`run_events.rs`), which a harness gives the lines of a session through a
-  console tap, and which redacts, cuts and numbers them with the stored events and keeps them for a bounded time (a
+  and a start removes `stages/` from all but the newest 20 runs); an in-memory hub of console lines (`run_events.rs`),
+  which a harness gives the lines of a session through a console tap, and which redacts, cuts and numbers them with
+  the stored events and keeps them for a bounded time (a
   token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even when it is an id or
   a git hash, and a token with a `/` is hidden only when it also mixes upper case, lower case and a digit, such as
   `/Users/jsmith/Documents/MyProject2/src`, because a real secret has the same shape); the

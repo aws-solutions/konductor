@@ -558,6 +558,16 @@ fn a_passed_and_a_blocked_stage_each_keep_their_final_message_and_stderr_tail() 
 }
 
 #[test]
+fn a_session_that_gives_back_nothing_keeps_no_output() {
+    let (run, store, _) = run_through(&["only"], &[]);
+    assert_eq!(
+        statuses(&run),
+        [StageStatus::Blocked(Reason::SessionFailed)]
+    );
+    assert!(store.outputs.is_empty());
+}
+
+#[test]
 fn a_secret_in_a_final_message_is_kept_as_not_shown() {
     let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
     let (_, store, _) = run_through(

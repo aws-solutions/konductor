@@ -7,9 +7,9 @@
 //! [`crate::run_events`]), after the state is in place. The state is the truth: a failed append is reported on standard
 //! error and does not fail the write.
 //!
-//! Nothing is read or written through a link: `.konductor`, `runs`, a run folder, `state.json`, `.gitignore`, `stages`
-//! and each stage file must each be what they say, or the store refuses. A state document is replaced as one step: it is written to a new file
-//! in the same folder and renamed over the old one.
+//! Nothing is read or written through a link: `.konductor`, `runs`, a run folder, `state.json`, `.gitignore`,
+//! `stages` and each stage file must each be what they say, or the store refuses. A state document is replaced as one
+//! step: it is written to a new file in the same folder and renamed over the old one.
 //!
 //! The one thing in a run folder that a process without the workspace lock writes is the stop marker (see
 //! [`crate::stop`]). The store only looks at it.
@@ -288,13 +288,17 @@ impl FileRunStore {
             return Err(PortError(format!("`{stage}` is not a stage name")));
         }
         let stages = self.run_dir(run_id)?.join(STAGES_DIR);
+        // shortcut: `stages` is checked, then written into by path, so a swap in between is not seen, as for
+        // `state.json`. Closing it needs `openat` on a folder handle.
         make_private_dir(&stages)?;
+        let name = format!("{index}-{stage}.jsonl");
         write_replacing_with(
-            &stages.join(format!("{index}-{stage}.jsonl")),
+            &stages.join(&name),
             text.as_bytes(),
             Some(PRIVATE_FILE),
             temp_path,
         )
+        .map_err(|error| PortError(error.0.replace(&stages.display().to_string(), STAGES_DIR)))
     }
 }
 

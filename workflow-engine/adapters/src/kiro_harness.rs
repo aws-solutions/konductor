@@ -84,8 +84,8 @@ pub struct KiroHarness<'a> {
     /// The folder a session starts in: the project root (D25).
     cwd: String,
     /// Told when a session does not end well: one line with the stage and why, and under it the tail of the session's
-    /// standard error, if it printed any. It is for the terminal. The outcome keeps the same line for the stage's output
-    /// file.
+    /// standard error, if it printed any. It is for the terminal. The outcome keeps the same line for the stage's
+    /// output file.
     note: Box<dyn FnMut(&str) + 'a>,
     /// Where the lines a session prints go as it prints them. `None` keeps them for the final message only.
     console: Option<ConsoleTaps>,
@@ -231,6 +231,16 @@ impl Harness for KiroHarness<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_note_is_kept_whether_or_not_a_stderr_tail_is_shown_under_it() {
+        let mut shown = Vec::new();
+        let mut notes = Vec::new();
+        let mut note = |line: &str| shown.push(line.to_string());
+        tell(&mut note, &mut notes, "stopped".to_string(), None);
+        tell(&mut note, &mut notes, "failed".to_string(), Some("err\n"));
+        assert_eq!(notes, ["stopped", "failed"]);
+    }
 
     #[test]
     fn v2_gets_the_engine_flag_and_no_trust_flag() {

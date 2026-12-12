@@ -1233,9 +1233,10 @@ directory or anything bigger is treated as not there, and a link is never follow
   files that may be the agent, and a Kiro markdown agent (its tools are not read) fail the same way. A session that ends with an
   exit status other than 0, or cannot start, prints one line on stderr with the stage and the status, and under it the
   last 4 KiB of the session's own standard error, cut to printable text, so that a missing login or an unsupported flag
-  shows. That text goes to the terminal only. The run state never holds it, and there is no redaction of secret-looking
-  values. A session that passes the stage limit gets a terminate signal for its whole process group, then a kill after
-  10 seconds, and its stage is `blocked` with `TIMEOUT`.
+  shows. That text goes to the terminal as it was written, with no redaction of secret-looking values. The stage's
+  output file in the run folder keeps it too, cleaned. The run state never holds it. A session that passes the stage
+  limit gets a terminate signal for its whole process group, then a kill after 10 seconds, and its stage is `blocked`
+  with `TIMEOUT`.
 
   The session is started under `timeout -k 10s <limit> <program> <args>`, with `gtimeout` used where that is the name
   (GNU coreutils on macOS, `brew install coreutils`). Both are looked up on `PATH`, in absolute folders only, and so is `kiro-cli` (also for `doctor`), so a file in

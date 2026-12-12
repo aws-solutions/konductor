@@ -5,8 +5,8 @@
 //! gives the events that take what a log already says to what a state says, so the same code writes the events of a
 //! normal state write and completes a log that a crash cut short. A console event, a line that a session printed, is
 //! shown to clients with the others but never stored, and this module holds the rules that clean such a line and the
-//! tap that a session gives its lines to. The same rules clean the records of a stage's output file ([`stage_records`]).
-//! It does no IO.
+//! tap that a session gives its lines to. The same rules clean the records of a stage's output file
+//! ([`stage_records`]). It does no IO.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use crate::json::{self, Json};
-use crate::limits::MAX_KEPT_FINAL_BYTES;
+use crate::limits::{MAX_KEPT_FINAL_BYTES, MAX_SESSION_OUTPUT_BYTES, MAX_SESSION_STDERR_BYTES};
 use crate::ports::SessionOutcome;
 use crate::report::{is_key_char, looks_like_secret, NOT_SHOWN};
 use crate::result::Reason;
@@ -382,6 +382,15 @@ pub fn clean_kept_text(raw: &str) -> String {
         .join("\n")
 }
 
+/// A tail that filled its cap may start inside a token, which would then be judged in part, so its first line goes.
+// shortcut: guesses a cut from the length (keep_tail moves the start up to 3 bytes); a flag from the launcher is exact.
+fn whole_lines(tail: &str, cap: usize) -> &str {
+    if tail.len() > cap || tail.len() + 3 < cap {
+        return tail;
+    }
+    tail.split_once('\n').map_or("", |(_, rest)| rest)
+}
+
 /// The most bytes of the text of one record of a stage's output file.
 pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 
@@ -389,7 +398,8 @@ pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 /// tail of standard error (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`] and
 /// then split into records of at most [`MAX_RECORD_BYTES`], so a split never breaks a token before it is judged. Only
 /// the last [`MAX_KEPT_FINAL_BYTES`] of the cleaned final message are kept, after a `cut` record that says how many
-/// bytes went. An empty text gives no record.
+/// bytes went. A final message or stderr tail that filled the launcher's cap loses its first line ([`whole_lines`]).
+/// An empty text gives no record.
 pub fn stage_records(outcome: &SessionOutcome) -> String {
     let mut lines = String::new();
     let mut push = |kind: &str, text: &str| {
@@ -404,7 +414,10 @@ pub fn stage_records(outcome: &SessionOutcome) -> String {
             rest = &rest[part.len()..];
         }
     };
-    let message = clean_kept_text(&outcome.final_message);
+    let message = clean_kept_text(whole_lines(
+        &outcome.final_message,
+        MAX_SESSION_OUTPUT_BYTES,
+    ));
     let kept = keep_tail(&message, MAX_KEPT_FINAL_BYTES);
     if kept.len() < message.len() {
         let dropped = message.len() - kept.len();
@@ -414,7 +427,10 @@ pub fn stage_records(outcome: &SessionOutcome) -> String {
         );
     }
     push("final", kept);
-    push("stderr", &clean_kept_text(&outcome.errors_tail));
+    push(
+        "stderr",
+        &clean_kept_text(whole_lines(&outcome.errors_tail, MAX_SESSION_STDERR_BYTES)),
+    );
     for note in &outcome.notes {
         push("note", &clean_kept_text(note));
     }
@@ -1202,6 +1218,63 @@ mod tests {
             &[],
         )));
         assert!(exact.iter().all(|(k, _)| k == "final"));
+    }
+
+    #[test]
+    fn a_token_that_the_mebibyte_cut_would_halve_is_judged_whole_first() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let message = format!("{key} {}", "b".repeat(MAX_KEPT_FINAL_BYTES - 16));
+        let text = text_of(
+            &records(&stage_records(&outcome(&message, "", &[]))),
+            "final",
+        );
+        assert!(text.starts_with(&format!("{HIDDEN} b")), "{}", &text[..40]);
+        assert!(!text.contains(&key[25..]));
+    }
+
+    #[test]
+    fn a_secret_in_a_note_is_kept_as_not_shown() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let note = format!("stage `a`: the session reported an error: bad key {key}");
+        let kept = records(&stage_records(&outcome("", "", &[&note])));
+        assert_eq!(
+            text_of(&kept, "note"),
+            format!("stage `a`: the session reported an error: bad key {HIDDEN}")
+        );
+    }
+
+    #[test]
+    fn a_final_message_that_starts_inside_a_secret_keeps_no_part_of_it() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        // The last 1 MiB of a Kiro CLI session's standard output, whose cut fell inside the key.
+        let started_inside = format!(
+            "{} rest\n{}",
+            &key[26..],
+            "x".repeat(MAX_SESSION_OUTPUT_BYTES - 20)
+        );
+        assert_eq!(started_inside.len(), MAX_SESSION_OUTPUT_BYTES);
+        let kept = text_of(
+            &records(&stage_records(&outcome(&started_inside, "", &[]))),
+            "final",
+        );
+        assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
+        assert!(kept.starts_with("xxx"), "{}", &kept[..30]);
+    }
+
+    #[test]
+    fn a_stderr_tail_that_starts_inside_a_secret_keeps_no_part_of_it() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        // A 4 KiB tail of standard error whose cut fell inside the key.
+        let started_inside = format!("{} rest\n{}", &key[26..], "x ".repeat(2038));
+        assert_eq!(
+            started_inside.len(),
+            crate::limits::MAX_SESSION_STDERR_BYTES
+        );
+        let kept = text_of(
+            &records(&stage_records(&outcome("", &started_inside, &[]))),
+            "stderr",
+        );
+        assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
     }
 
     #[test]

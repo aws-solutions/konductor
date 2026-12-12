@@ -337,7 +337,7 @@ pub trait RunStore {
     }
     /// Keeps what the session of a stage gave back, as the JSON Lines that [`crate::events::stage_records`] builds.
     /// `index` is the stage's place in run order from 0. The runner calls it once, when the session ends. A store that
-    /// keeps no output leaves the default.
+    /// keeps no output leaves the default. A store reports its own failure; the runner goes on without the output.
     fn write_stage_output(
         &mut self,
         run_id: &str,
@@ -348,9 +348,9 @@ pub trait RunStore {
         let _ = (run_id, index, stage, text);
         Ok(())
     }
-    /// Removes the kept stage outputs of every run but the newest `keep` by run id, which is start order. Each run's
-    /// state stays. Only the holder of the workspace lock calls it, so no run it touches is running. It is best effort:
-    /// what cannot be removed now is tried again at the next start.
+    /// Removes the kept stage outputs of every run but the newest `keep` by run id, which is start order to the
+    /// minute. Each run's state stays. Only the holder of the workspace lock calls it, so no run it touches is running.
+    /// It is best effort: what cannot be removed now is tried again at the next start.
     fn prune_stage_outputs(&mut self, keep: usize) {
         let _ = keep;
     }

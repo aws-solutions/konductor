@@ -32,6 +32,7 @@ impl Clock for FixedClock {
 struct FlagStore {
     flag: Rc<Cell<bool>>,
     states: BTreeMap<String, String>,
+    kept: Vec<usize>,
 }
 
 impl RunStore for FlagStore {
@@ -53,6 +54,16 @@ impl RunStore for FlagStore {
     }
     fn stop_requested(&self, _: &str) -> bool {
         self.flag.get()
+    }
+    fn write_stage_output(
+        &mut self,
+        _: &str,
+        index: usize,
+        _: &str,
+        _: &str,
+    ) -> Result<(), PortError> {
+        self.kept.push(index);
+        Ok(())
     }
 }
 
@@ -179,6 +190,7 @@ struct Found {
     run: Run,
     ran: Vec<String>,
     reported: Vec<(String, Option<String>)>,
+    kept: Vec<usize>,
 }
 
 /// Runs `workflow`. `raised` is whether a stop is already requested, `raise_after` the session after which it is, and
@@ -196,6 +208,7 @@ fn go(
     let mut store = FlagStore {
         flag: Rc::clone(&flag),
         states: BTreeMap::new(),
+        kept: Vec::new(),
     };
     let owner = Owner {
         pid: 100,
@@ -252,6 +265,7 @@ fn go(
         run,
         ran: harness.ran,
         reported,
+        kept: store.kept,
     }
 }
 
@@ -305,6 +319,19 @@ fn a_stop_between_two_stages_blocks_the_next_one_and_the_stage_before_it_stays_p
     );
     assert_eq!(found.run.status, RunStatus::Halted);
     assert_eq!(found.run.exit_code, Some(1));
+}
+
+#[test]
+fn a_stage_that_a_stop_blocks_before_its_session_keeps_no_output() {
+    let found = go(
+        three_stages(),
+        false,
+        Some(0),
+        vec![],
+        DONE,
+        LaunchEnd::Exited(0),
+    );
+    assert_eq!(found.kept, [0]);
 }
 
 #[test]
