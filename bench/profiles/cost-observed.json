@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "measuredOn": "2026-11-11",
   "unit": "usd",
-  "provenance": "Cost per call measured over 16,667 calls of an earlier version of this benchmark, run from 2026-11-02 to 2026-11-11 on Amazon Bedrock. Subject runs went through Claude Code, judge and checklist writer calls through OpenCode. Failed calls are kept because they cost money. Costs are the ones each CLI reported, except where an entry says cliReportsLow: OpenCode reported about 0.0009 USD per call for GPT-6.1 Terra, so those calls are priced from their token counts at the Bedrock model card rate for the us. profile with a prompt under 272K tokens (USD per 1M tokens: input 1.10, cache write 1.375, cache read 0.055, output 5.50). In that study the reported total ran about 9% below the AWS bill. Judge calls then showed the judge two answers at once; a judge call now shows one, so the judge figures are high. Token prices (inputUsdPerMTok, outputUsdPerMTok, USD per 1M tokens) are fitted to the costs the CLIs reported for the judge and writer calls of four paid runs (trim-1, strict-1, ship-16, ship-35): every call fits to within 0.00001 USD (for GPT-6.1 Terra, whose CLI reports low, the 59 calls with a reported cost, which agree with the model card rates above). inputUsdPerMTok is the highest rate an input token was billed at (the cache-write rate for Claude Opus 5.5 and GPT-6.1 Terra, the plain input rate for Grok 4.7). They price the ceiling of a call with a cap on its reply.",
+  "provenance": "Cost per call measured over 16,667 calls of an earlier version of this benchmark, run from 2026-11-02 to 2026-11-11 on Amazon Bedrock. Subject runs went through Claude Code, judge and checklist writer calls through OpenCode. Failed calls are kept because they cost money. Costs are the ones each CLI reported, except where an entry says cliReportsLow: OpenCode reported about 0.0009 USD per call for GPT-6.1 Terra, so those calls are priced from their token counts at the Bedrock model card rate for the us. profile with a prompt under 272K tokens (USD per 1M tokens: input 1.10, cache write 1.375, cache read 0.055, output 5.50). In that study the reported total ran about 9% below the AWS bill. Judge calls then showed the judge two answers at once; a judge call now shows one, so the judge figures are high. Token prices (inputUsdPerMTok, outputUsdPerMTok, USD per 1M tokens) are fitted to the costs the CLIs reported for the judge and writer calls of four paid runs (trim-1, strict-1, ship-16, ship-35): every call fits to within 0.00001 USD (for GPT-6.1 Terra, whose CLI reports low, the 59 calls with a reported cost, which agree with the model card rates above). inputUsdPerMTok is the highest rate an input token was billed at (the cache-write rate for Claude Opus 5.5 and GPT-6.1 Terra, the plain input rate for Grok 4.7). They price the ceiling of a call with a cap on its reply. The deepseek.v3.2 and global.openai.gpt-5.6-luna entries were added on 2026-12-12 from the settled calls of run-sheet rows 55 and 57 (OpenCode on Bedrock, the cost the CLI reported); they have no token prices, so a call is reserved at its p90.",
   "lookup": "exact (kind, model), then (kind, \"*\"). kind is subject, judge or writer. With no entry, estimate_usd_per_call is used.",
   "entries": [
     {
@@ -13,6 +13,26 @@
       "mean": 0.06693,
       "median": 0.0506,
       "p90": 0.12123,
+      "cliReportsLow": false
+    },
+    {
+      "kind": "judge",
+      "model": "deepseek.v3.2",
+      "calls": 607,
+      "failed": 0,
+      "mean": 0.00258,
+      "median": 0.00253,
+      "p90": 0.00303,
+      "cliReportsLow": false
+    },
+    {
+      "kind": "judge",
+      "model": "global.openai.gpt-5.6-luna",
+      "calls": 606,
+      "failed": 0,
+      "mean": 0.00161,
+      "median": 0.00159,
+      "p90": 0.00196,
       "cliReportsLow": false
     },
     {
@@ -50,6 +70,16 @@
       "cliReportsLow": false,
       "inputUsdPerMTok": 2.2,
       "outputUsdPerMTok": 6.6
+    },
+    {
+      "kind": "writer",
+      "model": "global.openai.gpt-5.6-luna",
+      "calls": 214,
+      "failed": 0,
+      "mean": 0.00136,
+      "median": 0.00138,
+      "p90": 0.00163,
+      "cliReportsLow": false
     },
     {
       "kind": "writer",

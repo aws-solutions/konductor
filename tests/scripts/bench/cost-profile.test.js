@@ -83,9 +83,14 @@ test('the committed profile is bench/profiles/cost-observed.json, it loads, and 
     ]),
     [
       ['subject', 'claude-sonnet-5-5', 0.06693, 0.12123, false],
+      // Rows 55 and 57 (12-11, 12-12): the luna and DeepSeek seats and the luna writer, measured; before these the
+      // plan priced them at estimate_usd_per_call x 1.5 and row 57 stopped at its USD cap with real spend far below.
+      ['judge', 'deepseek.v3.2', 0.00258, 0.00303, false],
+      ['judge', 'global.openai.gpt-5.6-luna', 0.00161, 0.00196, false],
       ['judge', 'us.anthropic.claude-opus-5-5', 0.0478, 0.07183, false],
       ['judge', 'us.openai.gpt-6.1-terra', 0.01336, 0.02052, true],
       ['judge', 'us.xai.grok-4.7', 0.05061, 0.09822, false],
+      ['writer', 'global.openai.gpt-5.6-luna', 0.00136, 0.00163, false],
       ['writer', 'us.anthropic.claude-opus-5-5', 0.02586, 0.03746, false],
     ],
   );
@@ -292,9 +297,13 @@ test('token prices: the committed profile prices the three judges and the writer
     ]),
     [
       ['subject', 'claude-sonnet-5-5', undefined, undefined],
+      // Measured 12-12 from the settled cost only: no token prices, so a call is reserved at its p90.
+      ['judge', 'deepseek.v3.2', undefined, undefined],
+      ['judge', 'global.openai.gpt-5.6-luna', undefined, undefined],
       ['judge', 'us.anthropic.claude-opus-5-5', 5.5, 22],
       ['judge', 'us.openai.gpt-6.1-terra', 1.375, 5.5],
       ['judge', 'us.xai.grok-4.7', 2.2, 6.6],
+      ['writer', 'global.openai.gpt-5.6-luna', undefined, undefined],
       ['writer', 'us.anthropic.claude-opus-5-5', 5.5, 22],
     ],
   );

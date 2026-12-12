@@ -113,9 +113,12 @@ test('rebuildProfile: groups counted calls by kind and model; 20 or more replace
       'writer new-writer',
     ]);
     assert.deepEqual(kept, [
+      'judge deepseek.v3.2',
+      'judge global.openai.gpt-5.6-luna',
       `judge us.anthropic.claude-opus-5-5`,
       `judge ${TERRA}`,
       'judge us.xai.grok-4.7',
+      'writer global.openai.gpt-5.6-luna',
       'writer us.anthropic.claude-opus-5-5',
     ]);
     assert.equal(profile.schemaVersion, 1);
@@ -153,7 +156,7 @@ test('rebuildProfile: groups counted calls by kind and model; 20 or more replace
     // The result is itself a valid profile.
     const out = path.join(dir, 'out.json');
     helpers.write(out, profile);
-    assert.equal(loadProfile(out).entries.length, 6);
+    assert.equal(loadProfile(out).entries.length, 9, 'the 8 committed entries and new-writer');
   });
 });
 
@@ -262,7 +265,7 @@ test('bench.js cost-profile prints the profile, or writes it with --out; it take
     assert.equal(written.code, 0, written.err);
     assert.match(
       written.out,
-      /^wrote .*profile\.json: 5 entries from .*ledger\.jsonl\n$/,
+      /^wrote .*profile\.json: 8 entries from .*ledger\.jsonl\n$/,
     );
     assert.deepEqual(helpers.readJson(outFile), profile);
 
