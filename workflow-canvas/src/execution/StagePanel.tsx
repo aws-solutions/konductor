@@ -5,6 +5,7 @@ import type { WorkflowView } from '../api/types';
 import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
 import { HarnessOutput } from './HarnessOutput';
+import { KeptOutput } from './KeptOutput';
 import { StageDetail } from './StageDetail';
 import { StagesList } from './StagesList';
 import type { CheckRow } from './core/run-checks';
@@ -13,7 +14,9 @@ import { formatElapsed } from './core/run-progress';
 import { stageElapsedMs, type StageSpans } from './core/stage-clock';
 import { stagePanelView, type StagePanelView } from './core/stage-panel';
 import type { StageRow } from './core/stage-rows';
+import type { ReadStageOutput } from './core/stage-output';
 import { doingNowText, type ReasonSentence } from './core/stage-detail';
+import { useKeptOutput } from './use-kept-output';
 import './stage-panel.css';
 
 /** The tab a panel opens on, for the caller that holds which one is chosen. */
@@ -94,7 +97,8 @@ function Tile({
 
 /**
  * The Agent tab: what the stage is doing now, how long it has been at work
- * and the harness that runs it, then the output that harness streams.
+ * and the harness that runs it, then the output that harness streams and,
+ * once its session has ended, the output the stage kept.
  */
 function AgentTab({
   stage,
@@ -105,6 +109,7 @@ function AgentTab({
   runFinished,
   elapsedMs,
   outputReason,
+  readStageOutput,
 }: {
   stage: FollowedStage;
   keys: StagePanelView;
@@ -117,7 +122,9 @@ function AgentTab({
   elapsedMs: number | undefined;
   /** Why no output is reported at all, on a server that reports none. */
   outputReason: string | undefined;
+  readStageOutput: ReadStageOutput | undefined;
 }) {
+  const kept = useKeptOutput(readStageOutput, runId, stage);
   return (
     <div className="wf-stage-agent">
       <div className="wf-stage-tiles">
@@ -148,6 +155,7 @@ function AgentTab({
         runFinished={runFinished}
         reason={outputReason}
       />
+      {kept !== undefined && <KeptOutput output={kept} stage={stage.name} />}
     </div>
   );
 }
@@ -252,13 +260,14 @@ function YamlTab({
  *
  * **Agent** is the tab a run is watched on: tiles for what the stage is doing
  * now, how long it has been at work and the harness, over the output that
- * harness streams. The run streams those lines once, to the page, so the
- * lines here and the ones on the stage card are the same lines and neither
- * fetches anything. **Stages** is every stage of the recipe as a row, so a
- * person reaches any of them without hunting for its card in a long drawing;
- * a row picks that stage, as clicking its card does. The tabs are Cloudscape
- * `Tabs`, as the Design view's side panel uses, so the arrow keys move
- * between them and each panel is reachable with Tab.
+ * harness streams. The run streams those lines once, to the page, so the lines
+ * here and the ones on the stage card are the same lines and neither fetches
+ * them. Once the stage's session has ended, the tab reads the output the stage
+ * kept, which outlives the live lines. **Stages** is every stage of the recipe
+ * as a row, so a person reaches any of them without hunting for its card in a
+ * long drawing; a row picks that stage, as clicking its card does. The tabs are
+ * Cloudscape `Tabs`, as the Design view's side panel uses, so the arrow keys
+ * move between them and each panel is reachable with Tab.
  *
  * Which tab is chosen belongs to the caller, not here, so the tab a person
  * chose stays chosen as the run moves from stage to stage.
@@ -275,6 +284,7 @@ export function StagePanel({
   runId,
   runFinished,
   outputReason,
+  readStageOutput,
   checks,
   reasonSentence,
   spans,
@@ -320,6 +330,11 @@ export function StagePanel({
   runFinished: boolean;
   /** Why no output is reported at all, on a server that reports none. */
   outputReason?: string | undefined;
+  /**
+   * Reads the output a stage kept; `undefined` on a server that does not list
+   * `getStageOutput`, where the Agent tab shows only the live lines.
+   */
+  readStageOutput?: ReadStageOutput | undefined;
   /** The checks this stage waits for, in the order of the file. */
   checks: readonly CheckRow[];
   reasonSentence: ReasonSentence;
@@ -390,6 +405,7 @@ export function StagePanel({
                   runFinished={runFinished}
                   elapsedMs={elapsedMs}
                   outputReason={outputReason}
+                  readStageOutput={readStageOutput}
                 />
               ),
             },

@@ -1361,9 +1361,20 @@ draws the floor of the one that is opened.
   last line and following, so a box scrolled up in one run does not offer to
   jump over the empty output of the next. There is no console dock along the
   foot: the lines on the cards and the lines here are the same `console`
-  events of the one run the page follows, so neither fetches anything and one
+  events of the one run the page follows, so neither fetches its lines and one
   rule says what an empty output means. The box of lines is the same code pane
   the tabs use, so it keeps that pane's colours, edge and keyboard ring.
+- Once a stage has passed or is blocked, **Kept output** under the live lines
+  shows what its session gave back, read with `getStageOutput` from offset 0
+  until the file is read to its size. Each kind of record has a small label:
+  **Final message**, **Error output**, **Note**, and **Left out** where bytes
+  were dropped; a kind the page does not know shows as plain text with no
+  label. The live lines are gone a minute after the run ends, so this is what
+  a reload, or a past run opened in Runs, shows. It is read again each time a
+  `stage_state` event moves the stage on. A stage that kept nothing (404
+  `no_output`) says **This stage kept no output.** in a quiet line, with no
+  alert. A server whose session does not list `getStageOutput` is not asked,
+  and the tab shows the live lines only.
 - **Run** in the page header opens the goal panel, which closes on Escape and
   on a click outside it and puts the keyboard in the Goal box when it opens.
   The **Run** in it calls `POST /api/run` with the goal and the other input

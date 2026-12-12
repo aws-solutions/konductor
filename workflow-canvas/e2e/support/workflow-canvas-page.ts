@@ -212,6 +212,14 @@ export class WorkflowCanvasPage {
     });
   }
 
+  /** The output one stage kept, in its Agent view, once its session has ended. */
+  keptOutput(name: string): Locator {
+    return this.page.getByRole('region', {
+      name: `Kept output of ${name}`,
+      exact: true,
+    });
+  }
+
   /** The pill that says where the picked stage is, in its Agent view. */
   stageState(name: string): Locator {
     return this.stageDetail(name).locator('.wf-stage-state-pill');

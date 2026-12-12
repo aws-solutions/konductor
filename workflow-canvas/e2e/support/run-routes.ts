@@ -232,10 +232,46 @@ export async function answerRunWith(
   await page.route('**/api/runs/*', (route) =>
     route.fulfill({ json: { run: { checks } } }),
   );
+  await answerNoKeptOutput(page);
   // Registered last, so it wins over the list route above for this path.
   await page.route('**/api/runs/*/events*', (route) =>
     route.fulfill({
       json: { events, next: events.at(-1)?.seq ?? 0, finished },
+    }),
+  );
+}
+
+/** One record of a stage's kept output file. */
+export type KeptRecordBody = { kind: string; text: string };
+
+/**
+ * Answers the read of every stage's kept output with these records, whole and
+ * finished. Registered after `answerRunWith`, it wins over its answer.
+ */
+export async function answerKeptOutputWith(
+  page: Page,
+  records: readonly KeptRecordBody[],
+): Promise<void> {
+  const size = records.reduce(
+    (total, record) => total + JSON.stringify(record).length + 1,
+    0,
+  );
+  await page.route('**/api/runs/*/stages/*/output*', (route) =>
+    route.fulfill({
+      json: { size, next_offset: size, records, finished: true },
+    }),
+  );
+}
+
+/**
+ * Answers the read of every stage's kept output with 404 `no_output`, as for
+ * a run the routes made up, whose stages kept no file on the server.
+ */
+export async function answerNoKeptOutput(page: Page): Promise<void> {
+  await page.route('**/api/runs/*/stages/*/output*', (route) =>
+    route.fulfill({
+      status: 404,
+      json: { error: 'This stage kept no output.', code: 'no_output' },
     }),
   );
 }

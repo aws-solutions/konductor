@@ -17,6 +17,7 @@ import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
 import type { ReasonSentence } from './core/stage-detail';
+import type { ReadStageOutput } from './core/stage-output';
 import './run-floor.css';
 
 /** A run whose checks the caller does not pass, as one object for every render. */
@@ -27,7 +28,8 @@ const NO_CHECKS: readonly CheckRow[] = [];
  * the state and the latest output of each stage on its card, and the Agent
  * view of one stage down the side. The floor bar above the drawing reads the
  * file, counts the stages that passed, opens the declared checks and offers
- * Fit. It takes what it shows and fetches nothing.
+ * Fit. It takes what it shows and fetches nothing itself: the Agent view
+ * reads a stage's kept output through `readStageOutput`.
  *
  * The drawing is the Design drawing without its editing; picking a card in it
  * opens that stage's Agent view, which comes next in the Tab order. With no
@@ -53,6 +55,7 @@ export function RunFloor({
   spans = NO_STAGE_SPANS,
   nowMs = 0,
   outputReason,
+  readStageOutput,
   attention,
   onAttention,
   focusRequest = 0,
@@ -126,6 +129,11 @@ export function RunFloor({
    * none. The Agent view says it in place of the output box's notes.
    */
   outputReason?: string | undefined;
+  /**
+   * Reads the output a stage kept, for the Agent view; `undefined` on a
+   * server that does not serve it.
+   */
+  readStageOutput?: ReadStageOutput | undefined;
   /**
    * What the run is waiting for the person to do, when it is waiting. The
    * stage it names takes the ribbon on its card and the first row of the
@@ -274,6 +282,7 @@ export function RunFloor({
             runId={runId}
             runFinished={runFinished}
             outputReason={outputReason}
+            readStageOutput={readStageOutput}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
             runJoined={runJoined}

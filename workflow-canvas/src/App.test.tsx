@@ -316,6 +316,53 @@ async function startStoppableRun(
   await screen.findByTestId('run-stage-panel');
 }
 
+describe('App, the output a stage kept', () => {
+  const KEPT = {
+    size: 30,
+    nextOffset: 30,
+    records: [{ kind: 'final', text: 'Wrote DRAFT.md.' }],
+    finished: true,
+  };
+
+  async function passDraft(extra: readonly string[]) {
+    const events = new HeldEvents();
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      readStageOutput: vi.fn(() => Promise.resolve(KEPT)),
+    });
+    await startStoppableRun(next, extra);
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'draft'), running(2, 'review')])),
+    );
+    fireEvent.click(screen.getByTestId('node-stage-draft'));
+    return next;
+  }
+
+  it('reads it on a server that lists getStageOutput', async () => {
+    const next = await passDraft(['getStageOutput']);
+
+    expect(
+      (await screen.findByTestId('run-kept-output')).textContent,
+    ).toContain('Wrote DRAFT.md.');
+    expect(next.readStageOutput).toHaveBeenCalledWith(
+      expect.any(String),
+      'draft',
+      0,
+      expect.anything(),
+    );
+  });
+
+  it('asks nothing of a server that does not list it', async () => {
+    const next = await passDraft([]);
+
+    expect(screen.getByTestId('run-stage-panel').textContent).toContain(
+      'draft',
+    );
+    expect(next.readStageOutput).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('run-kept-output')).toBeNull();
+  });
+});
+
 async function pressStop() {
   await act(async () => {
     fireEvent.click(screen.getByTestId('run-stop'));

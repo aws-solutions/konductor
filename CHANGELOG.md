@@ -176,6 +176,7 @@ reference.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, secret-looking values hidden.
 - The canvas API reads a stage's kept output by byte offset (`getStageOutput`), and each stage of a run gives `output_bytes`.
+- The canvas Agent tab shows what an ended stage kept, labelled by kind, after a reload and for past runs too.
 
 ### Changed
 
