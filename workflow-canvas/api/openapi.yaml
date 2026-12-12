@@ -3923,11 +3923,10 @@ components:
         gone, other control characters are spaces (a tab in a check's
         output reads `?`), a format character or a line or paragraph
         separator reads `?`, and each value that looks like a secret reads
-        `(not shown)`, as in a console line. That is best
-        effort: it can miss a secret that does not look like one. Only a
-        `blocked` stage has it, and only when the runner had a line: a stage
-        blocked by `RESULT_MISSING` has none. A run from before it was kept
-        has none.
+        `(not shown)`, as in a console line. That is best effort: it can
+        miss a secret that does not look like one. Only a `blocked` stage
+        has it, and only when the runner had a line: a stage blocked by
+        `RESULT_MISSING` has none. A run from before it was kept has none.
       examples: ['DESIGN.md: not there']
     RunStage:
       type: object
