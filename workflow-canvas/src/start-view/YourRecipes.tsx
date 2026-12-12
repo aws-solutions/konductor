@@ -36,7 +36,8 @@ export function YourRecipes({
   onOpened,
   onRootUncertain,
 }: {
-  root: string;
+  /** The recipe the page opened on, which the list leaves out; none when no recipe is open. */
+  root?: string;
   list: (signal: AbortSignal) => Promise<LocalRecipe[]>;
   open?: (name: string) => Promise<WorkflowDocument>;
   /** Why no recipe can be opened now, such as a run that is active. */
@@ -101,7 +102,9 @@ export function YourRecipes({
   if (others.length === 0) {
     return (
       <Box color="text-status-inactive">
-        No other recipes in this project or in your own folder.
+        {root === undefined
+          ? 'No recipes in this project or in your own folder.'
+          : 'No other recipes in this project or in your own folder.'}
       </Box>
     );
   }

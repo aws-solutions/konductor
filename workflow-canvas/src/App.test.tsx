@@ -1651,3 +1651,170 @@ describe('App, the start screen of a freshly opened page', () => {
     }
   });
 });
+
+describe('App, a server with no recipe open', () => {
+  const MINE = {
+    name: 'mine',
+    scope: 'user' as const,
+    path: '~/.konductor/workflows/mine.yml',
+  };
+
+  function renamed(name: string) {
+    return {
+      ...HELLO_DOCUMENT,
+      name,
+      view: HELLO_DOCUMENT.view && { ...HELLO_DOCUMENT.view, name },
+    };
+  }
+
+  const NOTHING_OPEN: LoadResult = {
+    ok: true,
+    nothingOpen: {
+      harness: 'kiro-cli',
+      projectRoot: '~/work/app',
+      withToken: (use) => use('token-1'),
+      retarget: (document) => loaded(document).workflow,
+    },
+    remember: () => undefined,
+  };
+
+  const START = {
+    level: 1,
+    name: 'How do you want to start?',
+  } as const;
+
+  function openNothing(next: NextPorts, onWorkflow = vi.fn()) {
+    render(
+      <App
+        load={settled(NOTHING_OPEN)}
+        nextPortsFor={(workflow) => {
+          onWorkflow(workflow);
+          return next;
+        }}
+        nextPortsForNothingOpen={() => next}
+      />,
+    );
+  }
+
+  it('lands on the start screen, with nothing to keep editing, and lists the recipes of the project', async () => {
+    const next = fakeNextPorts({ listWorkflows: vi.fn(async () => [MINE]) });
+    openNothing(next);
+
+    await screen.findByRole('heading', START);
+    expect(screen.queryByRole('button', { name: /^Keep editing/ })).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('No recipe is open yet. Open one of yours.'),
+    ).toBeTruthy();
+    // The recipe line of the page is not a recipe called nothing.
+    expect(screen.queryByRole('tab', { name: 'Design' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('shows no error for the fields of a recipe while none is open, and shows it once one is', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(async () => renamed('mine')),
+      loadExtras: vi.fn(() => Promise.reject(new ApiError('No.', 409))),
+    });
+    openNothing(next);
+
+    await screen.findByRole('heading', START);
+    expect(next.loadExtras).toHaveBeenCalled();
+    expect(screen.queryByTestId('next-data-error')).toBeNull();
+
+    // A recipe that is open has fields to read, so the same failure is a warning.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+    await screen.findByRole('heading', { level: 1, name: /mine/ });
+    expect(
+      (await screen.findByTestId('next-data-error')).textContent,
+    ).toContain('No.');
+  });
+
+  it('shows the project folder of the session in the top bar', async () => {
+    openNothing(fakeNextPorts());
+
+    await screen.findByRole('heading', START);
+    expect(screen.getByText('~/work/app')).toBeTruthy();
+  });
+
+  it('greys the Library choices, which need a recipe to open beside, and not Start blank', async () => {
+    openNothing(fakeNextPorts());
+
+    await screen.findByRole('heading', START);
+    for (const name of ['Copy from Library', 'Start from Library']) {
+      expect(
+        screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+        name,
+      ).toBe('true');
+    }
+    expect(
+      screen
+        .getByRole('button', { name: 'Start blank' })
+        .getAttribute('aria-disabled'),
+    ).toBeNull();
+  });
+
+  it('opens one of your recipes on Design, with the calls of the session that had nothing open', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(async () => renamed('mine')),
+    });
+    const onWorkflow = vi.fn();
+    openNothing(next, onWorkflow);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    await screen.findByRole('heading', { level: 1, name: /mine/ });
+    expect(next.openWorkflow).toHaveBeenCalledWith('mine');
+    expect(
+      screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.queryByRole('heading', START)).toBeNull();
+    // The workflow was not loaded: it was opened, so its calls are those of the session.
+    expect(onWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('starts a blank recipe, which then opens on Design', async () => {
+    const next = fakeNextPorts({
+      createWorkflow: vi.fn(async () => renamed('my-recipe')),
+    });
+    openNothing(next);
+    await screen.findByRole('heading', START);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
+    fireEvent.change(
+      within(
+        screen.getByRole('dialog', { name: 'Blank recipe' }),
+      ).getByLabelText('Recipe name'),
+      { target: { value: 'my-recipe' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /my-recipe/ }),
+    ).toBeTruthy();
+    expect(next.createWorkflow).toHaveBeenCalledWith(
+      'my-recipe',
+      expect.stringContaining('name: my-recipe'),
+    );
+  });
+
+  it('says in the Library and Runs places that no recipe is open, and goes back to the start screen', async () => {
+    openNothing(fakeNextPorts());
+    await screen.findByRole('heading', START);
+    const places = screen.getByRole('navigation', { name: 'Places' });
+
+    for (const name of ['Library', 'Runs']) {
+      fireEvent.click(within(places).getByRole('button', { name }));
+      expect(await screen.findByText('No recipe is open')).toBeTruthy();
+    }
+    fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
+    expect(await screen.findByRole('heading', START)).toBeTruthy();
+  });
+});

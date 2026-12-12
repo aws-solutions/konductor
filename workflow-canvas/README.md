@@ -501,6 +501,8 @@ never fails a stage.
 
 `STUB_NO_ROOT=1` starts the session with no workflow open, as `konductor flow view` with no name does: the session has no
 `root`, and the calls that need one answer 409 `no_workflow_open` until `POST /api/workflow/open` or a create makes one.
+The page then opens on its start screen, which has no recipe to keep editing and lists the recipes to open. The two
+Library choices wait for a recipe, because the Library opens beside one.
 
 `STUB_WORKFLOW` picks the workflow of the session, to show the other answers of
 `POST /api/run`. `untrusted` refuses a run with `trust_required`. `blocked`

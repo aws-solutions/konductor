@@ -307,7 +307,8 @@ export function parseSession(body: unknown): Session {
   const projectRoot = session.project_root;
   return {
     token: stringOf(session.token),
-    root: stringOf(session.root),
+    // Left out when no workflow is open. A `root` that is there must be a string.
+    ...(session.root === undefined ? {} : { root: stringOf(session.root) }),
     harness: harnessOf(session.harness),
     apiVersion: typeof version === 'number' ? version : fail(),
     ...(capabilities === undefined ? {} : { capabilities }),
