@@ -81,6 +81,99 @@ test('row 54c runs both controls for row 54 on its setup and panel, in its own r
   }
 });
 
+test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned main text after #644-#646, on row 55 setup (12-12, option C)', () => {
+  const rows = loadRows(REAL_ROWS);
+  const ids = ['56a', '56-b1', '56-b2', '56-b3', '56-b4'];
+  const r = Object.fromEntries(ids.map((id) => [id, rows.find((x) => x.id === id)]));
+  ids.forEach((id) => assert.ok(r[id], `row ${id} is missing`));
+  const arg = (e, flag) => e[e.indexOf(flag) + 1];
+  const skillsOf = (x) => [...new Set(x.each.filter((e) => e[0] === 'pairs').flatMap((e) => arg(e, '--skills').split(',')))].filter((s) => s !== 'convention-control');
+  const seen = new Map();
+  for (const id of ids) {
+    const x = r[id];
+    assert.deepEqual(x.pinSkills, { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646] }, `${id}: with-skill text from main after the fixes`);
+    assert.equal(x.checkout, 'r56-bench');
+    for (const e of x.each) {
+      assert.match(arg(e, '--run'), /^k56-r[12]$/, `${id}: one run folder per rep, so every batch is read with the controls of 56a`);
+      assert.equal(arg(e, '--config'), `worktrees/r56-bench/bench/ops/row56/config-${id}.json`, 'one config a row: the same setup, with the caps added up to this row (the ledgers are shared)');
+    }
+    const skills = skillsOf(x);
+    assert.ok(skills.length >= 3 && skills.length <= 23, `${id}: ${skills.length} skills`);
+    for (const s of skills) { assert.ok(!seen.has(s), `${s} is in ${seen.get(s)} and ${id}`); seen.set(s, id); }
+  }
+  assert.equal(seen.size, 79, 'all 79 konductor skills');
+  for (const s of ['task-decomposition', 'sprint-planning', 'frontend-development', 'e2e-test-strategy']) assert.notEqual(seen.get(s), '56a', `${s} was covered by rows 54/55`);
+  assert.ok(r['56a'].each.some((e) => arg(e, '--skills') === 'convention-control') && r['56a'].each.some((e) => arg(e, '--ladder')), '56a runs both controls');
+  assert.deepEqual([r['56a'].needs, r['56-b1'].needs, r['56-b2'].needs, r['56-b3'].needs], [['55'], ['56a'], ['56-b1'], ['56-b2']]);
+  assert.match(r['56-b4'].blocked, /baseline/, '56-b4 waits for the 23 baselines to be written and signed');
+  let credits = 0;
+  let dollars = 0;
+  for (const id of ids) {
+    assert.deepEqual(r[id].caps.map((c) => c.unit), ['credits', 'USD']);
+    assert.equal(r[id].approved, null, `${id}: caps wait for the owner`);
+    credits += r[id].caps[0].value;
+    dollars += r[id].caps[1].value;
+    const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row56', `config-${id}.json`), 'utf8'));
+    assert.deepEqual([cfg.kiro_cap_credits, cfg.total_cap_usd], [credits, dollars], `${id}: the config caps are the row caps added up to this row`);
+    assert.deepEqual([cfg.subject_backend, cfg.models.subject, cfg.skills_root], ['kiro', 'claude-sonnet-5.5', '../r56-skills']);
+    assert.deepEqual(Object.keys(cfg.models.judges).sort(), ['deepseek', 'grok', 'luna']);
+  }
+});
+
+/** A stub git for pinSkills rows: `subjects` is the log of the ref; calls are recorded as [dir, ...args]. */
+function stubGit(subjects, sha = 'abc1234') {
+  const calls = [];
+  const git = (dir, args) => {
+    calls.push([dir, ...args]);
+    if (args[0] === 'log') return { status: 0, stdout: subjects.join('\n') };
+    if (args[0] === 'rev-parse') return { status: 0, stdout: `${sha}\n` };
+    return { status: 0, stdout: '' };
+  };
+  return { git, calls };
+}
+
+test('a pinSkills row waits until every named PR is merged into its ref, read from the skills checkout (12-12: 56a waits for #644-#646)', () => {
+  const pin = { checkout: 'skills', ref: 'origin/main', prs: [644, 645, 646] };
+  const s = setUp([row('56a', { pinSkills: pin })]);
+  const half = stubGit(['fix(skills): a (#644)', 'Merge pull request #645 from x/y', 'chore: other (#6460)']);
+  const st = rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: half.git }).get('56a');
+  assert.deepEqual([st.state, st.why], ['waiting', 'waits for PR #646 merged into origin/main (worktrees/skills); --override-merged starts without it']);
+  assert.deepEqual(half.calls[0].slice(1), ['log', '--format=%s%n%b', 'origin/main']);
+  assert.equal(half.calls[0][0], path.join(s.ws, 'worktrees', 'skills'));
+  const all = stubGit(['a (#644)', 'b (#645)', 'c (#646)']);
+  assert.equal(rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: all.git }).get('56a').state, 'ready');
+  const none = (dir, args) => ({ status: 128, stdout: '', stderr: `fatal: ${args[0]}` });
+  assert.match(rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: none }).get('56a').why, /waits for PR #644, #645, #646 merged/);
+});
+
+test('run-row of a pinSkills row fetches the ref, refuses while a PR is missing, and with all merged moves the skills checkout to the ref and records its sha', () => {
+  const pin = { checkout: 'skills', ref: 'origin/main', prs: [644] };
+  const s = setUp([row('56a', { pinSkills: pin })]);
+  const missing = stubGit(['other (#1)']);
+  assert.equal(cmdRunRow({ _: ['56a'] }, { ...s.deps, git: missing.git }), 1);
+  assert.match(s.lines.join('\n'), /waits for PR #644 merged into origin\/main/);
+  const verbs = missing.calls.map((c) => c.slice(1).join(' '));
+  assert.ok(verbs.indexOf('fetch origin main') >= 0 && verbs.lastIndexOf('log --format=%s%n%b origin/main') > verbs.indexOf('fetch origin main'), 'the ref is fetched before the start reads it');
+  assert.deepEqual(s.calls, []);
+  const merged = stubGit(['fix (#644)'], 'f00dfee');
+  assert.equal(cmdRunRow({ _: ['56a'] }, { ...s.deps, git: merged.git }), 0);
+  assert.ok(merged.calls.some((c) => c.slice(1).join(' ') === 'checkout --detach origin/main'), 'the skills checkout is moved to the ref');
+  assert.deepEqual(record(s.ws, '56a').skills, { checkout: 'skills', ref: 'origin/main', sha: 'f00dfee', override: false });
+  assert.equal(s.calls.length, 1);
+});
+
+test('run-row --override-merged starts a pinSkills row with a PR still missing and records the override; --plan only fetches and never moves the checkout', () => {
+  const pin = { checkout: 'skills', ref: 'origin/main', prs: [644] };
+  const s = setUp([row('56a', { pinSkills: pin })]);
+  const plan = stubGit(['other (#1)']);
+  assert.equal(cmdRunRow({ _: ['56a'], plan: true }, { ...s.deps, git: plan.git }), 0);
+  assert.ok(!plan.calls.some((c) => c[1] === 'checkout'), '--plan does not move the skills checkout');
+  assert.match(s.lines.join('\n'), /a start would refuse: waits for PR #644/);
+  const over = stubGit(['other (#1)'], 'beef123');
+  assert.equal(cmdRunRow({ _: ['56a'], 'override-merged': true }, { ...s.deps, git: over.git }), 0);
+  assert.deepEqual(record(s.ws, '56a').skills, { checkout: 'skills', ref: 'origin/main', sha: 'beef123', override: true });
+});
+
 test('the registry refuses a duplicate id, an unknown dependency, a cap with no value, and a row with no script', () => {
   const dir = mkScratch('rows-reg-');
   const load = (rows) => { const f = path.join(dir, 'r.json'); fs.writeFileSync(f, JSON.stringify({ rows })); return loadRows(f); };

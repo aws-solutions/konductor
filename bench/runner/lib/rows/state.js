@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readJsonOrNull, readTextOrNull } = require('../util.js');
 const { checkoutDir, expand } = require('./registry.js');
+const { pinReason } = require('./pin.js');
 
 const stateDir = (ws) => path.join(ws, 'reports', 'rows');
 
@@ -126,12 +127,14 @@ function waitingFor(row, ctx, done) {
   const open = (row.needs || []).filter((n) => !done.has(n));
   if (open.length) return `waits for row ${open.join(', ')}`;
   const file = (row.needsFile || []).find((f) => !fs.existsSync(expand(f.path, row, ctx.ws)));
-  return file ? `waits for: ${file.why}` : null;
+  if (file) return `waits for: ${file.why}`;
+  return row.pinSkills && !ctx.overrideMerged ? pinReason(row, ctx.ws, ctx.git) : null;
 }
 
 /**
  * Map of row id to {state, why, pid?}. States: running, done, locked (a note or a cap nobody approved), waiting (a row or file it
- * needs), stopped (started before and ended without success; a rerun resumes), ready. ctx: {ws, procs, alive?}.
+ * needs, or a pull request its pinned skill tree waits for), stopped (started before and ended without success; a rerun resumes),
+ * ready. ctx: {ws, procs, alive?, git? (stub for pin.js), overrideMerged? (the owner's --override-merged)}.
  */
 function rowStates(rows, ctx) {
   const out = new Map();

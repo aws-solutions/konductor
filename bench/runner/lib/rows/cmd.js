@@ -11,6 +11,7 @@ const { spawnSync } = require('node:child_process');
 const { loadRegistry, rowsFilePath, checkoutDir } = require('./registry.js');
 const { listProcs, rowStates, writeRecord, procStart } = require('./state.js');
 const { buildCommands } = require('./command.js');
+const { fetchPin, pinTree } = require('./pin.js');
 
 /** The cap column: each cap as "value unit", joined with " + ", or "-" for a row with none. */
 function capText(row) {
@@ -49,13 +50,14 @@ function nextLine(rows, states, order) {
   return `next: bench run-row ${next.id}${busy && next.paid !== false ? ` (row ${busy.id} is running, so it waits)` : ''}`;
 }
 
-function context(deps) {
+function context(deps, opts = {}) {
   const ws = deps.ws !== undefined ? deps.ws : process.env.KONDUCTOR_WS;
   if (!ws) throw new Error('set KONDUCTOR_WS to the workspace folder (the owner scripts/ launchers do)');
   const { rows, order } = loadRegistry(deps.rowsFile || rowsFilePath());
   const needles = [...new Set(rows.filter((r) => r.script).map((r) => path.basename(r.script)))];
   const procs = deps.procs ? deps.procs() : listProcs(needles);
-  return { ws, rows, order, procs, states: rowStates(rows, { ws, procs, lockHolder: deps.lockHolder, procStart: deps.procStart }) };
+  const ctx = { ws, procs, lockHolder: deps.lockHolder, procStart: deps.procStart, git: deps.git, overrideMerged: Boolean(opts['override-merged']) };
+  return { ws, rows, order, procs, states: rowStates(rows, ctx) };
 }
 
 /** Why a start of `row` would refuse now, as a list of plain sentences (empty when it would start). */
@@ -88,8 +90,8 @@ function runAll(cmds, ws, deps) {
   return 0;
 }
 
-function startRow(row, c, cmds, deps) {
-  const rec = { started: new Date().toISOString(), pid: process.pid, pidStart: procStart(process.pid) };
+function startRow(row, c, cmds, deps, extra = {}) {
+  const rec = { started: new Date().toISOString(), pid: process.pid, pidStart: procStart(process.pid), ...extra };
   writeRecord(c.ws, row.id, rec);
   const exit = runAll(cmds, c.ws, deps);
   writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit });
@@ -116,9 +118,13 @@ function cmdRunRow(opts, deps = {}) {
   const err = deps.err || console.error;
   const refuse = (lines) => { lines.forEach((l) => err(`run-row: ${l}`)); err('nothing was started'); return 1; };
   try {
-    const c = context({ ...deps, out });
+    let c = context({ ...deps, out }, opts);
     const row = c.rows.find((r) => r.id === String(opts._[0]));
     if (!row) return refuse([`no row ${opts._[0]}; \`bench rows\` lists them`]);
+    if (row.pinSkills) {
+      fetchPin(row, c.ws, deps.git);
+      c = context({ ...deps, out }, opts);
+    }
     if (opts.parallel !== undefined && !(row.overrides || {}).parallel) return refuse([`row ${row.id} has no --parallel override`]);
     const cmds = row.blocked || !row.script ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
     const why = refusals(row, c, opts);
@@ -129,8 +135,10 @@ function cmdRunRow(opts, deps = {}) {
       return exit;
     }
     if (why.length) return refuse(why);
+    const extra = row.pinSkills ? { skills: pinTree(row, c.ws, opts['override-merged'], deps.git) } : {};
+    if (extra.skills) out(`skills: worktrees/${extra.skills.checkout} at ${extra.skills.sha} (${extra.skills.ref}${extra.skills.override ? ', --override-merged' : ''})`);
     out(`row ${row.id}: ${row.title}`);
-    return startRow(row, c, cmds, { ...deps, out });
+    return startRow(row, c, cmds, { ...deps, out }, extra);
   } catch (e) {
     return refuse([e.message]);
   }
