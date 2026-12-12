@@ -1230,9 +1230,9 @@ recipe declares, with their declared defaults in them, and the **Run** inside
 that panel starts the run. A recipe with no default goal has the outcome of
 its intent in the Goal box until the person types. Run stays off until the
 goal and every required input have values that fit the contract. While a run
-goes on, that place holds
-**Stop run** instead. On a server whose session lists `stopRun`, it calls
-`POST /api/runs/{id}/stop` with `{}` and reads **Stopping** while it asks.
+goes on, that place holds **Stop run** instead. On a server whose session
+lists `stopRun`, it calls `POST /api/runs/{id}/stop` with `{}` and reads
+**Stopping** while it asks.
 Once the server saves the ask, a line in the view says the stop was requested.
 A saved ask can be made again, as the contract allows. A 409 `not_running` says
 there was nothing to stop and reads the run once, as the poll does; any other
@@ -1548,10 +1548,12 @@ id and the goal of each, and an **Open** control per row. A row also shows how
 long its run took and its harness when the server lists them. Opening one
 shows its floor: the same drawing and Agent view as the Run view, for that
 run. Its head names the recipe, with the goal under it as the list has it.
-Its **Details**, shut until opened, give the run id with a copy control, the harness, start, finish, time taken, exit
-code, the state of each check (read from `GET /api/runs/{id}`), whether the
-file saved now under the same name differs from the run's own, and the goal
-as the list has it. What the page has not got reads `Not known`.
+Its **Details**, shut until opened, give the run id with a copy control, the
+harness, start, finish, time taken, exit code, the state of each check (read
+from `GET /api/runs/{id}`), whether the file saved now under the same name
+differs from the run's own, and the goal as the list has it. A value the page
+has not got reads `Not known`; a run file it could not get reads
+`Not read. The page could not get it.`
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 
@@ -1598,10 +1600,11 @@ to Canvas returns to the canvas view it was left from.
   `changed`. The text is checked with `POST /api/validate`, whose `view` is
   what the floor draws, and the run's events are read only once that is done,
   in the order of that file. When `changed` is true the note above the
-  drawing says the file saved now under the same name differs from it, or the
-  server could not compare the two, since the server also says `changed` when
-  it cannot compare them. A session that lists nothing is not asked, because a server from
-  before that list has no such call. A run this page started is drawn from
+  drawing says the file saved now under the same name differs from the run's
+  file, or the server could not compare the two, since the server also says
+  `changed` when it cannot compare them. A session that lists nothing is not
+  asked, because a server from before that list has no such call. A run this
+  page started is drawn from
   the file it kept at that moment, as the Run view draws it, and asks for no
   copy.
 - **Without that file a past run is drawn against the file as it is saved
@@ -1678,8 +1681,9 @@ is a card rather than a control, so it keeps the card radius.
   Run switch, the saved, unsaved or running state, and, on Design, **Save** as
   an outlined pill with **Run** as the filled one. **Run** opens the Run view
   with its goal panel open rather than starting a run: a run takes a goal and
-  whatever params the recipe declares, and that panel is what asks for them. On Run the header counts the
-  stages that passed out of all the run has, and neither Save nor Run is shown
+  whatever params the recipe declares, and that panel is what asks for them.
+  On Run the header counts the stages that passed out of all the run has, and
+  neither Save nor Run is shown
   there. The switch is a tab list drawn as segments: Tab reaches the selected
   one, and the arrow keys, Home and End select another.
 - The panes of the side column are labelled in the code font, small and
