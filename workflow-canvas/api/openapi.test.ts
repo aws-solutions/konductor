@@ -2299,7 +2299,7 @@ describe('workflow canvas API contract', () => {
       expect(valueMatchesSchema(goal, '')).toBe(true);
       expect(valueMatchesSchema(goal, 'x'.repeat(5000))).toBe(true);
       expect(words(goal['description'] as string)).toMatch(
-        /It is not cut.*empty for a run that used an empty default goal, and for a run from before the goal was kept\. The server never writes it to a log\./,
+        /It is not cut.*empty for a run that used an empty default goal, and for a run from before the goal was kept or whose goal could not be read\. The server never writes it to a log\./,
       );
     });
 

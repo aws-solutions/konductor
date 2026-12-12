@@ -4227,8 +4227,8 @@ components:
             or the workflow's default goal when the run took that. It is not
             cut, so it may be longer than the `goal` of the run in
             `GET /api/runs`. It is empty for a run that used an empty default
-            goal, and for a run from before the goal was kept. The server never
-            writes it to a log.
+            goal, and for a run from before the goal was kept or whose goal could
+            not be read. The server never writes it to a log.
         status:
           $ref: '#/components/schemas/RunStatus'
         started_at:

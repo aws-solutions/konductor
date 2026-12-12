@@ -558,7 +558,9 @@ fn a_canvas_run_gives_the_page_its_goal_and_keeps_it_out_of_the_log() {
     assert_eq!(status, 200, "{body}");
     assert!(body.contains("GOAL-7f3kq"), "{body}");
     assert_eq!(view.stop("HUP").code(), Some(0));
-    let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+    let log = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("standard error was read to its end");
     assert!(!log.contains("GOAL-7f3kq"), "{log}");
 }
 

@@ -279,6 +279,14 @@ describe('GET /api/runs/{id}', () => {
     expect((read.body as { run: { goal: string } }).run.goal).toBe(goal);
   });
 
+  it('gives the goal as it was sent, with its spaces and line breaks', async () => {
+    const goal = '  Add a greeting\nto the README  ';
+    const reply = await stub().client.post(RUN, { params: { goal } });
+    const { run_id } = reply.body as { run_id: string };
+    const read = await stub().client.get(`/api/runs/${run_id}`);
+    expect((read.body as { run: { goal: string } }).run.goal).toBe(goal);
+  });
+
   it('stays readable after the run has finished', async () => {
     const runId = await start(stub());
     stub().clock.advance(10 * 60_000);
