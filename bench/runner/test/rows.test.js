@@ -126,8 +126,8 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
 test('row 57 tests Fable\'s fixes: held-out tasks with four arms, the precedence clause through context_files, reading B on stored answers (12-12)', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '57');
   assert.ok(r, 'row 57 is missing');
-  assert.equal(r.approved, null, 'caps wait for the owner');
-  assert.deepEqual(r.caps.map((c) => c.unit), ['credits', 'USD']);
+  assert.match(r.approved, /^owner 12-12 /, 'the caps (520 credits, USD 40) are approved by the owner on 12-12');
+  assert.deepEqual(r.caps.map((c) => [c.value, c.unit]), [[520, 'credits'], [40, 'USD']]);
   const arg = (e, flag) => e[e.indexOf(flag) + 1];
   const cfg = (e) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row57', path.basename(arg(e, '--config'))), 'utf8'));
   const runs = new Set(r.each.map((e) => arg(e, '--run')));
