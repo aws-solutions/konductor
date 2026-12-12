@@ -5,6 +5,11 @@ import type { StageReason } from './model.ts';
 export interface Behavior {
   /** The workflow needs trust and has none. */
   untrusted?: boolean;
+  /**
+   * With `untrusted`: a person at the terminal of `flow view` has a question
+   * open about the workflow (`pending`), or answered no to it (`declined`).
+   */
+  trustQuestion?: 'pending' | 'declined';
   /** A run of the workspace is active, and another program started it. */
   busy?: boolean;
   /** The harness of the run is not installed or not signed in. */
@@ -69,6 +74,14 @@ const WRAP_UP = `  - name: wrap-up
 export const FIXTURES: Readonly<Record<string, Fixture>> = {
   hello: { text: workflow('hello', { prompts: false }), behavior: {} },
   untrusted: { text: workflow('untrusted'), behavior: { untrusted: true } },
+  pending: {
+    text: workflow('pending'),
+    behavior: { untrusted: true, trustQuestion: 'pending' },
+  },
+  declined: {
+    text: workflow('declined'),
+    behavior: { untrusted: true, trustQuestion: 'declined' },
+  },
   blocked: {
     text: workflow('blocked', { extraStages: WRAP_UP }),
     behavior: { blocks: { stage: 1, reason: 'RESULT_MISSING' } },

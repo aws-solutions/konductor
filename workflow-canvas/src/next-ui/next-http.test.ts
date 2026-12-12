@@ -6,7 +6,27 @@ import {
   RunNeedsTrust,
   RunStartUnsure,
 } from '../execution/core/ports';
-import { ROOT_UNCERTAIN_CODE, createNextPorts } from './next-http';
+import {
+  NEXT_REQUEST_TIMEOUT_MS,
+  ROOT_UNCERTAIN_CODE,
+  createNextPorts,
+} from './next-http';
+
+// `flow view` waits up to 12 seconds for a person to answer a trust question
+// while a Run is open (contract 1.19.0). The page has to wait longer, or it gives
+// up on a start that is still being answered and says it does not know whether
+// the run started.
+const FLOW_VIEW_TRUST_QUESTION_MS = 12_000;
+const START_MARGIN_MS = 2_000;
+
+describe('the time the page gives a call', () => {
+  it('is longer than the trust question of flow view plus a margin to read the file and start', () => {
+    expect(NEXT_REQUEST_TIMEOUT_MS).toBeGreaterThanOrEqual(
+      FLOW_VIEW_TRUST_QUESTION_MS + START_MARGIN_MS,
+    );
+    expect(NEXT_REQUEST_TIMEOUT_MS).toBeGreaterThanOrEqual(15_000);
+  });
+});
 
 const TOKEN = 'token-1';
 const RUN_ID = '20261024-0412-a7b3c';

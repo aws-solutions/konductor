@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The ports the runner reaches the world through. The core defines them and the adapters crate implements them.
 
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
+
 use crate::events::ConsoleTap;
 use crate::json::{self, Json};
 use crate::time::{format_timestamp, is_run_id, parse_timestamp};
@@ -473,6 +476,56 @@ pub trait Terminal {
         self.discard_pending_input();
         self.read_answer().is_some_and(|answer| is_yes(&answer))
     }
+
+    /// Like [`Terminal::read_answer`], but gives up after `limit`, or as soon as `stop` is set. The default has no clock
+    /// to wait on, so it is for a terminal that already has its answer. A terminal that can wait overrides it.
+    fn read_answer_within(&mut self, limit: Duration, stop: &AtomicBool) -> Reply {
+        let _ = (limit, stop);
+        match self.read_answer() {
+            Some(line) => Reply::Line(line),
+            None => Reply::End,
+        }
+    }
+
+    /// [`Terminal::confirm`] with a limit on the wait: shows, drops the input, and reads for at most `limit`, in that
+    /// order. The wait starts after the drop has ended.
+    fn confirm_within(
+        &mut self,
+        summary: &str,
+        question: &str,
+        limit: Duration,
+        stop: &AtomicBool,
+    ) -> Reply {
+        self.show(summary, question);
+        self.discard_pending_input();
+        self.read_answer_within(limit, stop)
+    }
+
+    /// Tells the person something, on a line of its own. It asks nothing. The default says nothing.
+    fn say(&mut self, line: &str) {
+        let _ = line;
+    }
+
+    /// How many columns the screen has, when it can be read. A line that is wider wraps onto more rows. The default
+    /// does not know.
+    fn columns(&self) -> Option<usize> {
+        None
+    }
+}
+
+/// What a read of the person's answer gave.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reply {
+    /// One line, without its line end.
+    Line(String),
+    /// The limit passed with no line.
+    TimedOut,
+    /// The stop flag was set while waiting.
+    Cancelled,
+    /// The person typed more than an answer can hold without ending the line. It is not a yes.
+    TooLong,
+    /// The input has ended, or cannot be read: the terminal was closed.
+    End,
 }
 
 /// Whether `answer` is a yes: `y` or `yes` in any case, with the space and the line end (`\n` or `\r\n`) around it
@@ -640,6 +693,27 @@ mod tests {
                 expected,
                 "{answer:?}"
             );
+            assert_eq!(terminal.calls, ["show", "discard", "read"]);
+        }
+    }
+
+    /// The timed question has the order of the plain one: show, drop the input, then read. A terminal with no clock
+    /// reads its one line, or reports the end.
+    #[test]
+    fn confirm_within_shows_then_drops_the_input_then_reads() {
+        let stop = AtomicBool::new(false);
+        for (answer, expected) in [
+            (Some("y"), Reply::Line("y".to_string())),
+            (Some(""), Reply::Line(String::new())),
+            (None, Reply::End),
+        ] {
+            let mut terminal = Recording {
+                calls: Vec::new(),
+                answer,
+            };
+            let reply =
+                terminal.confirm_within("summary", "question? ", Duration::from_secs(1), &stop);
+            assert_eq!(reply, expected);
             assert_eq!(terminal.calls, ["show", "discard", "read"]);
         }
     }

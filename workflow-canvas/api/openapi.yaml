@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.18.0
+  version: 1.19.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -140,6 +140,18 @@ info:
     Version 1.18.0 only adds: the session gains `project_root`, and the
     operations `listWorkflows` and `openWorkflow`. The path `/api/workflows`
     takes `GET` as well as `POST`, so its 405 answer lists both.
+    Version 1.19.0 adds: `POST /api/run` can take up to 12 seconds to answer
+    while a person answers a question in the terminal of `konductor flow view`,
+    and the codes `trust_pending` and `trust_declined`. A client gives that
+    call at least 15 seconds. A client with a shorter timeout can see its call
+    abort, and the page then says it is not known whether the run started. A
+    client that does not know the codes treats them like any other 409. The
+    question shows the text of the workflow, and a yes trusts that text. The
+    goal and the params of a Run are not part of it, so a later Run of the same
+    bytes with other values asks nothing. A question that would take more than
+    200 rows plus the closing three lines, or 16 KiB, is not asked, and the
+    answer is `trust_required`. While a question is open, every other start is
+    answered `trust_pending`.
 
     **Conventions**
 
@@ -216,7 +228,9 @@ info:
     declares as `required` with neither a value in the call nor a `default`,
     then a rendered stage prompt over 102400 bytes. After the params come 409
     `trust_required`, then 409 `already_running`, then 409
-    `harness_unavailable`. A workflow that is not trusted is refused before
+    `harness_unavailable`. `trust_pending` and `trust_declined` come at the
+    same step as `trust_required`, and take its place when `flow view` asks a
+    person. A workflow that is not trusted is refused before
     anything about the runs is looked at, so a refused call neither
     reveals nor touches the state of a run. These orders are normative, so that
     two servers answer one bad call with one status.
@@ -362,7 +376,9 @@ info:
     sentence that holds the exact command between backticks, such as
     `konductor flow trust hello-plan`. That command is the only text between
     backticks in `fix`. This contract has no operation that grants trust, and
-    the canvas never grants it or moves a trust record. A save that changes the
+    no call of this contract grants trust or moves a trust record. A person can
+    confirm in the terminal of `konductor flow view`, which asks when a Run
+    needs it and has a terminal. The page cannot answer that question. A save that changes the
     bytes of the workflow ends its trust: the server writes the file and leaves
     the record as it is, so the file no longer matches it, and the next run
     answers `trust_required`. This holds for every change, a prompt, a param,
@@ -2127,8 +2143,9 @@ paths:
       operationId: startRun
       summary: Start a run
       description: |
-        Starts a run of `name`, which must be the current root, and returns at
-        once with its id. `name` is optional for backward compatibility and
+        Starts a run of `name`, which must be the current root, and returns
+        with its id, at once unless the workflow is not trusted and
+        `flow view` can ask a person, which can take up to 12 seconds. `name` is optional for backward compatibility and
         otherwise defaults to the root. A stale page names the workflow it
         still shows and gets 403 `read_only_workflow` before anything starts.
         The run works from the file as last saved, so a client saves first, and
@@ -2207,7 +2224,9 @@ paths:
           description: |
             The workflow is not trusted, or was changed by a save after it was
             trusted (`trust_required`, with `fix` naming the command to run in
-            a terminal), another run is active in the
+            a terminal), a question about it is open in the terminal of
+            `flow view` (`trust_pending`) or was answered no there
+            (`trust_declined`, with no `fix`), another run is active in the
             workspace (`already_running`, with the `run_id` of that run), or the
             harness is not installed or not signed in (`harness_unavailable`,
             with `fix` saying what to do, or the harness is `fake` and the
@@ -2222,6 +2241,19 @@ paths:
                     error: The workflow is not trusted yet.
                     code: trust_required
                     fix: Run `konductor flow trust hello` in a terminal, then try again.
+                unanswered:
+                  value:
+                    error: The trust question was not answered in time.
+                    code: trust_required
+                    fix: Run `konductor flow trust hello` in a terminal, then try again.
+                pending:
+                  value:
+                    error: A trust question is already open in the terminal of flow view.
+                    code: trust_pending
+                declined:
+                  value:
+                    error: The workflow was not trusted in the terminal of flow view.
+                    code: trust_declined
                 busy:
                   value:
                     error: A run is already active in this workspace.
@@ -4328,6 +4360,8 @@ components:
         - not_running
         - harness_unavailable
         - trust_required
+        - trust_pending
+        - trust_declined
         - too_large
         - invalid_workflow
         - bad_params

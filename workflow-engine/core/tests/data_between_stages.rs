@@ -407,6 +407,31 @@ fn an_escaped_reference_renders_as_text_and_a_real_one_as_its_value() {
 }
 
 #[test]
+fn the_unfilled_prompts_keep_the_goal_and_the_params_as_references_and_fill_the_output_paths() {
+    let text = format!(
+        "{}params:\n  topic:\n    default: the README\nstages:\n  - name: plan\n    agent: k-architect\n    outputs:\n      design: DESIGN.md\n    prompt: 'Read {{run.topic}} for {{run.goal}}, write {{plan.design}}.'\n",
+        &VALID[..VALID.find("stages:").unwrap()]
+    );
+    let workflow = workflow_of(&text);
+    let unfilled = workflow_core::runner::unfilled_prompts(&workflow);
+    assert_eq!(unfilled.len(), 1);
+    assert!(
+        unfilled[0].contains("Read {run.topic} for {run.goal}, write DESIGN.md."),
+        "{}",
+        unfilled[0]
+    );
+    assert!(
+        unfilled[0].starts_with("Goal: {run.goal}\n"),
+        "{}",
+        unfilled[0]
+    );
+    // The same workflow, prepared with a goal and a param, has the values where the unfilled text has the references.
+    let params = BTreeMap::from([("topic".to_string(), "apples".to_string())]);
+    let prepared = prepare(workflow, Some("Say hello"), &params).unwrap();
+    assert!(prepared.prompts[0].contains("Read apples for Say hello, write DESIGN.md."));
+}
+
+#[test]
 fn a_finding_goes_to_the_whole_value_when_the_source_has_fewer_matches_than_the_text() {
     // Decoded, the text has two references. The source spells out only the second as braces, so the first cannot be
     // told from it by its place, and neither finding points at the other one.

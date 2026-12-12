@@ -9,10 +9,14 @@
 use std::io::{IsTerminal, Write};
 #[cfg(unix)]
 use std::os::fd::AsFd;
+use std::sync::atomic::AtomicBool;
 #[cfg(unix)]
-use std::time::{Duration, Instant};
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
-use workflow_core::ports::Terminal;
+use workflow_core::ports::{Reply, Terminal};
 
 /// How long the input is drained after the question is shown. It covers input that is still on its way when the
 /// question appears: a round trip over ssh, a terminal multiplexer, a paced paste.
@@ -60,6 +64,35 @@ impl Terminal for StdTerminal {
     fn read_answer(&mut self) -> Option<String> {
         read_stdin_line()
     }
+
+    fn read_answer_within(&mut self, limit: Duration, stop: &AtomicBool) -> Reply {
+        read_stdin_within(limit, stop)
+    }
+
+    fn say(&mut self, line: &str) {
+        let mut err = std::io::stderr();
+        let _ = writeln!(err, "{line}");
+        let _ = err.flush();
+    }
+
+    fn columns(&self) -> Option<usize> {
+        stderr_columns()
+    }
+}
+
+/// The width of the terminal that the question is written to (`TIOCGWINSZ` on standard error). `None` when it cannot
+/// be read or reads as zero.
+#[cfg(unix)]
+fn stderr_columns() -> Option<usize> {
+    rustix::termios::tcgetwinsize(rustix::stdio::stderr())
+        .ok()
+        .map(|size| usize::from(size.ws_col))
+        .filter(|columns| *columns > 0)
+}
+
+#[cfg(not(unix))]
+fn stderr_columns() -> Option<usize> {
+    None
 }
 
 /// The reasons that a terminal is not asked, as the command says them: "..., and {reason}, so ...".
@@ -114,6 +147,20 @@ fn read_stdin_line() -> Option<String> {
     read_line(rustix::stdio::stdin())
 }
 
+#[cfg(unix)]
+fn read_stdin_within(limit: Duration, stop: &AtomicBool) -> Reply {
+    match wait_for_input(rustix::stdio::stdin(), limit, stop) {
+        Waited::Ready => match read_line_kind(rustix::stdio::stdin()) {
+            Read::Line(line) => Reply::Line(line),
+            Read::TooLong => Reply::TooLong,
+            Read::Closed => Reply::End,
+        },
+        Waited::TimedOut => Reply::TimedOut,
+        Waited::Cancelled => Reply::Cancelled,
+        Waited::Closed => Reply::End,
+    }
+}
+
 /// Without a way to flush the input there is no way to ask, so a terminal is never available and these are never
 /// reached.
 #[cfg(not(unix))]
@@ -129,6 +176,12 @@ fn discard_stdin() -> bool {
 #[cfg(not(unix))]
 fn read_stdin_line() -> Option<String> {
     None
+}
+
+#[cfg(not(unix))]
+fn read_stdin_within(limit: Duration, stop: &AtomicBool) -> Reply {
+    let _ = (limit, stop);
+    Reply::End
 }
 
 /// The flush and the drain, in the order that leaves the least behind: what waits now, what arrives within `window`,
@@ -183,6 +236,53 @@ fn drain_input<Fd: AsFd + Copy>(fd: Fd, window: Duration) -> bool {
     }
 }
 
+/// How often a wait for an answer looks at the stop flag.
+#[cfg(unix)]
+const STOP_CHECK: Duration = Duration::from_millis(200);
+
+/// How a wait for input ended.
+#[cfg(unix)]
+#[derive(Debug, PartialEq, Eq)]
+enum Waited {
+    /// A line is waiting to be read.
+    Ready,
+    TimedOut,
+    Cancelled,
+    /// The input is closed, or cannot be polled.
+    Closed,
+}
+
+/// Waits up to the limit for the descriptor to have input, looking at the stop flag every STOP_CHECK. A terminal in
+/// line mode is readable only when a whole line is waiting, so a read after Ready does not hold the caller past the
+/// limit.
+#[cfg(unix)]
+fn wait_for_input<Fd: AsFd + Copy>(fd: Fd, limit: Duration, stop: &AtomicBool) -> Waited {
+    use rustix::event::{poll, PollFd, PollFlags, Timespec};
+
+    let deadline = Instant::now() + limit;
+    loop {
+        if stop.load(Ordering::SeqCst) {
+            return Waited::Cancelled;
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Waited::TimedOut;
+        }
+        let Ok(timeout) = Timespec::try_from(left.min(STOP_CHECK)) else {
+            return Waited::Closed;
+        };
+        let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+        let polled = poll(&mut fds, Some(&timeout));
+        let events = fds[0].revents();
+        match polled {
+            Ok(0) | Err(rustix::io::Errno::INTR) => {}
+            Err(_) => return Waited::Closed,
+            Ok(_) if events.contains(PollFlags::IN) => return Waited::Ready,
+            Ok(_) => return Waited::Closed,
+        }
+    }
+}
+
 /// What the drain does after one poll.
 #[cfg(unix)]
 #[derive(Debug, PartialEq, Eq)]
@@ -223,6 +323,25 @@ fn step(polled: Result<usize, rustix::io::Errno>, events: rustix::event::PollFla
 /// size of an answer, is never an answer, whatever it trims to.
 #[cfg(unix)]
 fn read_line<Fd: AsFd + Copy>(fd: Fd) -> Option<String> {
+    match read_line_kind(fd) {
+        Read::Line(line) => Some(line),
+        Read::TooLong | Read::Closed => None,
+    }
+}
+
+/// What [`read_line_kind`] found.
+#[cfg(unix)]
+enum Read {
+    Line(String),
+    /// [`MAX_ANSWER`] bytes with no line end. The rest of the line was dropped.
+    TooLong,
+    /// The input ended, or cannot be read, before a line end.
+    Closed,
+}
+
+/// [`read_line`], with the answer that is too long told apart from the input that ended.
+#[cfg(unix)]
+fn read_line_kind<Fd: AsFd + Copy>(fd: Fd) -> Read {
     let mut line: Vec<u8> = Vec::new();
     let mut buffer = [0u8; MAX_ANSWER];
     loop {
@@ -236,7 +355,7 @@ fn read_line<Fd: AsFd + Copy>(fd: Fd) -> Option<String> {
                 }
             }
             Err(rustix::io::Errno::INTR) => {}
-            Err(_) => return None,
+            Err(_) => return Read::Closed,
         }
     }
     if !line.contains(&b'\n') {
@@ -245,14 +364,15 @@ fn read_line<Fd: AsFd + Copy>(fd: Fd) -> Option<String> {
         // line is still read and dropped, so the shell does not get it.
         if line.len() >= MAX_ANSWER {
             drop_to_the_line_end(fd, &mut buffer);
+            return Read::TooLong;
         }
-        return None;
+        return Read::Closed;
     }
     let end = line
         .iter()
         .position(|byte| *byte == b'\n')
         .unwrap_or(line.len());
-    Some(String::from_utf8_lossy(&line[..end]).into_owned())
+    Read::Line(String::from_utf8_lossy(&line[..end]).into_owned())
 }
 
 /// Reads and drops bytes up to and including the next line end, or to the end of the input. What is left of a line
@@ -291,7 +411,9 @@ mod tests {
         use std::io::Write;
         use std::time::Duration;
 
-        use super::super::{drain_input, flush_input, read_line, step, Step, MAX_ANSWER};
+        use super::super::{
+            drain_input, flush_input, read_line, read_line_kind, step, Read, Step, MAX_ANSWER,
+        };
         use rustix::event::PollFlags;
         use rustix::io::Errno;
         use workflow_core::ports::is_yes;
@@ -410,6 +532,18 @@ mod tests {
             let answer = read_line(&reader);
             assert_eq!(answer, None);
             assert!(!answer.is_some_and(|line| is_yes(&line)));
+        }
+
+        #[test]
+        fn a_long_answer_is_told_apart_from_the_end_of_the_input() {
+            let (reader, mut writer) = std::io::pipe().expect("pipe");
+            writer.write_all(&[b'y'; 300]).expect("write");
+            writer.write_all(b"\n").expect("write");
+            assert!(matches!(read_line_kind(&reader), Read::TooLong));
+            let (reader, mut writer) = std::io::pipe().expect("pipe");
+            writer.write_all(b"y").expect("write");
+            drop(writer);
+            assert!(matches!(read_line_kind(&reader), Read::Closed));
         }
 
         #[test]

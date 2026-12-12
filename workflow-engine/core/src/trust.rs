@@ -465,6 +465,21 @@ fn plain_whole(text: &str) -> String {
     plain_up_to(text, usize::MAX)
 }
 
+/// `text` for a terminal, with nothing cut and nothing lost: a line feed stays, and every other control character, and
+/// every character that [`plain`] would replace, is written as an escape such as `\u{1b}`. A prompt that is shown to
+/// be read must not be able to move the cursor, recolour the screen or hide part of itself.
+pub fn escape_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c != '\n' && is_unsafe_to_print(c) {
+            out.push_str(&format!("\\u{{{:x}}}", u32::from(c)));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn plain_up_to(text: &str, limit: usize) -> String {
     let mut out: String = text
         .chars()

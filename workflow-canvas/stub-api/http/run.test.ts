@@ -326,6 +326,24 @@ describe('POST /api/run for a workflow that is not trusted', () => {
   });
 });
 
+describe('POST /api/run while a person answers in the terminal of flow view', () => {
+  const pending = useStub({ root: 'pending' });
+  const declined = useStub({ root: 'declined' });
+
+  it('answers trust_pending and trust_declined, with no fix, as the contract shows them', async () => {
+    const open = await pending().client.post(RUN, GOAL);
+    expectContract(open, 'POST', RUN);
+    expect(open.status).toBe(409);
+    expect(open.body).toEqual(responseExample('POST', RUN, 409, 'pending'));
+    const no = await declined().client.post(RUN, GOAL);
+    expectContract(no, 'POST', RUN);
+    expect(no.status).toBe(409);
+    expect(no.body).toEqual(responseExample('POST', RUN, 409, 'declined'));
+    expect(open.body).not.toHaveProperty('fix');
+    expect(no.body).not.toHaveProperty('fix');
+  });
+});
+
 describe('POST /api/run when another program holds the workspace', () => {
   const stub = useStub({ root: 'busy' });
 

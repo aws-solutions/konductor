@@ -163,7 +163,9 @@ export class WorkflowApi {
     const view = check.view;
     resolveParams(params, view);
     const stageNames = view.stages.map((stage) => stage.name);
-    if (this.trusted.get(target) !== file.hash) throw untrusted(target);
+    if (this.trusted.get(target) !== file.hash) {
+      throw trustRefusal(target, this.behavior.trustQuestion);
+    }
     this.findOtherRun();
     const active = this.runs.activeRunId();
     if (active) {
@@ -617,6 +619,28 @@ function untrusted(name: string): ApiError {
   return new ApiError('trust_required', 'The workflow is not trusted yet.', {
     fix: `Run \`konductor flow trust ${name}\` in a terminal, then try again.`,
   });
+}
+
+// A person at the terminal of `flow view` can have a question open about the
+// workflow, or have answered no. Neither has a `fix`: the person has the
+// answer in front of them.
+function trustRefusal(
+  name: string,
+  question: 'pending' | 'declined' | undefined,
+): ApiError {
+  if (question === 'pending') {
+    return new ApiError(
+      'trust_pending',
+      'A trust question is already open in the terminal of flow view.',
+    );
+  }
+  if (question === 'declined') {
+    return new ApiError(
+      'trust_declined',
+      'The workflow was not trusted in the terminal of flow view.',
+    );
+  }
+  return untrusted(name);
 }
 
 function invalidWorkflow(check: CheckResult): ApiError {

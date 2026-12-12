@@ -1379,10 +1379,21 @@ directory or anything bigger is treated as not there, and a link is never follow
   in the runner, the workspace lock, and the harness, with its lock and state in `.konductor/runs/` of the project root,
   which is found as `flow run` finds it, and with its sessions started there. So a view started in a folder below the
   root and a `flow run` at the root contend for one lock. `.konductor/runs/` is made, with `.konductor/.gitignore`, when
-  the first run starts. A workflow that is not in a project is refused a run. The canvas cannot grant trust.
+  the first run starts. A workflow that is not in a project is refused a run. No call of the canvas grants trust.
   `trust_required` names the command to run in a terminal. If the workflow needs your confirmation and there is a
   terminal, `flow view` shows the summary of `flow trust` and asks the same question before the server starts. If you
   cancel, or there is no terminal, the server still starts, and a run is refused until you run `flow trust <name>`. A
+  Run from the page of a workflow that is still not trusted asks at the same terminal while the page waits (`y` trusts
+  it and starts the run; the page waits up to 12 seconds). That question shows every stage's prompt in full with its
+  `{run.<param>}` references unfilled, the params with their defaults and each stage's outcome, as well as the summary,
+  and every line the page wrote starts with `| `. A `y` trusts that text, as `flow trust` does, and does not cover the
+  goal or the params of the Run, which are listed apart: a later Run of the same file with another goal asks nothing.
+  Nothing is asked if the question would take more than 200 rows plus the closing three lines, or 16 KiB (a line
+  counts as the rows it wraps to at the width of the terminal, 80 if unknown, and three or more blank lines, or identical ones, show as one marker;
+  the page then gets `trust_required`). No question is asked while a run or a verify holds the lock, for 10 seconds
+  after a question that nobody answered, or after three declines, unanswered questions and questions too long to show
+  in one `flow view`. Any other start during a question gets `trust_pending` and starts nothing, and a `n` gives
+  `trust_declined`, which the same file keeps until it changes. A
   save that changes the bytes of the workflow, even a comment, leaves the record as it is, so the file no longer matches
   it and the next run needs `flow trust` again. A save ignores the mode of the file: it writes a new file in the same
   folder and renames it over the old one, so a read-only file is replaced and keeps its mode, and the page shows it as
