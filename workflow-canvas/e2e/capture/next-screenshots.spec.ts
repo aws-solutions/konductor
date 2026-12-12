@@ -1065,6 +1065,69 @@ test('capture a past run drawn from the file it used, in the dark mode', async (
   await saveFullPageScreenshot(page, 'next-runs-own-file-dark');
 });
 
+// Run in Design opens the Run view with the goal of the next run asked for.
+async function openGoalFromDesign(canvas: WorkflowCanvasPage, dark = false) {
+  if (dark) await canvas.switchTheme();
+  await canvas.page
+    .getByRole('button', {
+      name: 'Run: open the goal of a run in the Run view',
+    })
+    .click();
+  await expect(canvas.goal).toBeFocused();
+}
+
+test('capture Run in Design opening the goal of a run', async ({ canvas }) => {
+  await openGoalFromDesign(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-goal-from-design');
+});
+
+test('capture Run in Design opening the goal of a run, in the dark mode', async ({
+  canvas,
+}) => {
+  await openGoalFromDesign(canvas, true);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-goal-from-design-dark');
+});
+
+// A page with no run of its own, on a server that lists one passed run of
+// the recipe and serves the file it used: the Run view shows that run.
+async function openNewestPastRun(page: Page, dark = false) {
+  await page.route('**/api/runs', (route) =>
+    route.fulfill({ json: { runs: [runRow('passed')] } }),
+  );
+  await page.route('**/api/runs/*', (route) =>
+    route.fulfill({ json: { run: { checks: {} } } }),
+  );
+  await page.route('**/api/runs/*/events*', (route) =>
+    route.fulfill({ json: { events: PASSED_RUN, next: 5, finished: true } }),
+  );
+  await page.route('**/api/runs/*/workflow', (route) =>
+    route.fulfill({ json: { text: SAMPLE_TEXT, changed: false } }),
+  );
+  const canvas = await openWith(page, ['getRunWorkflow']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await expect(canvas.page.getByTestId('run-progress')).toContainText(
+    'Run passed.',
+  );
+  await page.mouse.move(0, 0);
+}
+
+test('capture the Run view showing the newest past run', async ({ page }) => {
+  await openNewestPastRun(page);
+
+  await saveFullPageScreenshot(page, 'next-run-newest-past');
+});
+
+test('capture the Run view showing the newest past run, in the dark mode', async ({
+  page,
+}) => {
+  await openNewestPastRun(page, true);
+
+  await saveFullPageScreenshot(page, 'next-run-newest-past-dark');
+});
+
 // Editing. Each test puts the stub's workflow back afterwards (the fixture
 // does), so the captures above and below it see the sample.
 test('capture the Design view with unsaved edits', async ({ designer }) => {
