@@ -335,7 +335,7 @@ describe('RunFloor', () => {
     fireEvent.click(stageTab('Stages'));
 
     expect(screen.getByTestId('stages-row-draft').textContent).toContain(
-      'Reading the goal',
+      'Finished.',
     );
     expect(screen.getByTestId('stages-row-review').textContent).toContain(
       'Running',
@@ -480,6 +480,41 @@ describe('RunFloor', () => {
     expect(screen.getByTestId('run-progress').textContent).toContain(
       'Run halted at draft.',
     );
+    expect(
+      within(screen.getByTestId('floor-bar')).getByTestId('run-end-line')
+        .textContent,
+    ).toBe('Run halted at draft. The stage ran out of time.');
+  });
+
+  it('says in the floor bar how a passed run ended, with the paths reported', () => {
+    const done = runWith([
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'draft',
+        status: 'passed',
+        outputs: ['README.md'],
+      },
+      { seq: 2, type: 'stage_state', stage: 'review', status: 'passed' },
+      {
+        seq: 3,
+        type: 'run_finished',
+        at: '2026-10-24T04:13:05Z',
+        status: 'passed',
+        exit_code: 0,
+      },
+    ]);
+    render(floor(done));
+
+    expect(screen.getByTestId('run-end-line').textContent).toBe(
+      'Run passed with 2 stages. Paths reported: README.md.',
+    );
+  });
+
+  it('has no end line while the run goes on', () => {
+    renderFloor(RUNNING);
+
+    expect(screen.queryByTestId('run-end-line')).toBeNull();
   });
 
   it('puts the file, what it holds and Fit above the drawing, with nothing to edit', () => {

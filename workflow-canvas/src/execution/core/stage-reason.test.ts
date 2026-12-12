@@ -23,6 +23,12 @@ describe('reasonSentence', () => {
     );
   });
 
+  it('says a stage blocked for RESULT_MISSING ended without the result line', () => {
+    expect(reasonSentence('RESULT_MISSING')).toBe(
+      'The agent ended without the result line that says how the stage went, so see the Agent tab for what it printed.',
+    );
+  });
+
   it.each(['OUT_OF_CREDIT', '', 'toString', '__proto__'])(
     'has no sentence for a code it does not know, such as %j',
     (code) => {

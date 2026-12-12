@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { LineRange, WorkflowView } from '../../api/types';
+import type { StageDeclared } from './stage-detail';
 
 /** One output a stage declares: the name it is read by, and its path. */
 export interface DeclaredOutput {
@@ -47,5 +48,21 @@ export function stagePanelView(
       path,
     })),
     ...(found.range === undefined ? {} : { range: found.range }),
+  };
+}
+
+/**
+ * The output paths and `done_when` ids that `view` declares for `stage`, or
+ * `undefined` for a stage it does not have.
+ */
+export function stageDeclared(
+  view: WorkflowView,
+  stage: string,
+): StageDeclared | undefined {
+  const found = view.stages.find((candidate) => candidate.name === stage);
+  if (!found) return undefined;
+  return {
+    outputs: Object.values(found.outputs ?? {}),
+    checks: found.done_when ?? [],
   };
 }

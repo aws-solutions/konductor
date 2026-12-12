@@ -8,6 +8,7 @@ import {
   stageStateWord,
   STATE_NOT_REPORTED,
   type ReasonSentence,
+  type StageDeclared,
 } from './core/stage-detail';
 import './stage-detail.css';
 
@@ -26,6 +27,7 @@ export function StageDetail({
   checks = NO_CHECKS,
   focusRequest = 0,
   reasonSentence,
+  declared,
 }: {
   /** The stage as `applyRunEvents` keeps it. */
   stage: FollowedStage;
@@ -48,10 +50,12 @@ export function StageDetail({
   focusRequest?: number;
   /** Gives the sentence for a reason code, as the run view says it. */
   reasonSentence: ReasonSentence;
+  /** What the run's own file declares for the stage, named in why it stopped. */
+  declared?: StageDeclared | undefined;
 }) {
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const blocked = blockedText(stage, reasonSentence);
+  const blocked = blockedText(stage, reasonSentence, declared);
   useEffect(() => {
     if (focusRequest) heading.current?.focus({ preventScroll: true });
   }, [focusRequest]);

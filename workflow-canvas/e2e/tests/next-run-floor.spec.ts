@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { expect, test } from '../support/fixtures';
+import { expect, openDeclaringOutputs, test } from '../support/fixtures';
 import {
   answerRunWith,
   blocked,
   consoleLine,
   passed,
+  passedWithOutputs,
   runFinished,
   runPassed,
   runRow,
@@ -237,6 +238,56 @@ test('shows the stage that stopped the run as blocked, with its reason', async (
   await expect(canvas.stageDetail('draft')).toContainText(
     'A file that the stage must leave behind does not exist.',
   );
+});
+
+test('names the declared files of the stage that halted the run, and says so at the end', async ({
+  page,
+}) => {
+  const canvas = await openDeclaringOutputs(page);
+  await answerRunWith(page, [
+    blocked(1, 'draft', 'OUTPUT_MISSING'),
+    runFinished(2, 'halted'),
+  ]);
+
+  await canvas.startRun();
+
+  const why =
+    'A file that the stage must leave behind does not exist. The file is one of these: GREETING.md, NOTES.md.';
+  await expect(canvas.stageDetail('draft')).toContainText(why);
+  await expect(page.getByTestId('run-end-line')).toHaveText(
+    `Run halted at draft. ${why}`,
+  );
+});
+
+test('says how a passed run ended, and never shows the result line', async ({
+  canvas,
+}) => {
+  const result =
+    'KONDUCTOR_RESULT {"status": "success", "outputs": ["README.md"]}';
+  await answerRunWith(canvas.page, [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Writing README.md'),
+    consoleLine(3, 'draft', 2, result),
+    passedWithOutputs(4, 'draft', ['README.md']),
+    running(5, 'review'),
+    consoleLine(6, 'review', 1, result),
+    passedWithOutputs(7, 'review', []),
+    runPassed(8),
+  ]);
+  await canvas.selectTab('Run');
+
+  await canvas.startRun();
+
+  await expect(canvas.page.getByTestId('run-end-line')).toHaveText(
+    'Run passed with 2 stages. Paths reported: README.md.',
+  );
+  await canvas.stageCard('draft').click();
+  await expect(canvas.stageCardLines('draft')).toHaveText('Writing README.md');
+  await expect(canvas.stageTile('Doing now')).toContainText('Finished.');
+  await expect(canvas.stageOutput('draft')).toContainText('Writing README.md');
+  await canvas.stageTab('Stages').click();
+  await expect(canvas.stageRow('draft')).toContainText('Finished.');
+  await expect(canvas.page.getByText(/KONDUCTOR_RESULT/)).toHaveCount(0);
 });
 
 test('draws the run again after a reload, from the events alone', async ({

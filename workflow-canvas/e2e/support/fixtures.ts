@@ -134,24 +134,53 @@ export const DECLARED_CHECKS = [
 export async function openDeclaringChecks(
   page: Page,
 ): Promise<WorkflowCanvasPage> {
+  return openRunWithFirstStage(
+    page,
+    { done_when: ['readme-exists'] },
+    (view) => ({
+      ...view,
+      intent: { ...view.intent, accept: DECLARED_CHECKS },
+    }),
+  );
+}
+
+/** The outputs a test has the stage `draft` declare. */
+export const DECLARED_OUTPUTS = { greeting: 'GREETING.md', notes: 'NOTES.md' };
+
+/** Opens the page on the Run view with `draft` declaring those outputs. */
+export async function openDeclaringOutputs(
+  page: Page,
+): Promise<WorkflowCanvasPage> {
+  return openRunWithFirstStage(page, { outputs: DECLARED_OUTPUTS });
+}
+
+interface ServedView {
+  intent: Record<string, unknown>;
+  stages: Record<string, unknown>[];
+}
+
+// Opens the Run view with `keys` added to the first stage of the served
+// view, and the rest of the view changed by `change`.
+async function openRunWithFirstStage(
+  page: Page,
+  keys: Record<string, unknown>,
+  change: (view: ServedView) => ServedView = (view) => view,
+): Promise<WorkflowCanvasPage> {
   await page.route('**/api/session', (route) =>
     route.fulfill({ json: sharedSession() }),
   );
   await page.route('**/api/workflow', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
     const reply = await route.fetch();
-    const body = (await reply.json()) as {
-      view: { intent: Record<string, unknown>; stages: unknown[] };
-    };
-    const [first, ...rest] = body.view.stages as Record<string, unknown>[];
+    const body = (await reply.json()) as { view: ServedView };
+    const [first, ...rest] = body.view.stages;
     await route.fulfill({
       json: {
         ...body,
-        view: {
+        view: change({
           ...body.view,
-          intent: { ...body.view.intent, accept: DECLARED_CHECKS },
-          stages: [{ ...first, done_when: ['readme-exists'] }, ...rest],
-        },
+          stages: [{ ...first, ...keys }, ...rest],
+        }),
       },
     });
   });

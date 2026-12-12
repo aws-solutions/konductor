@@ -59,6 +59,79 @@ describe('blockedText', () => {
   );
 });
 
+describe('blockedText with what the stage declares', () => {
+  const said = (code: string) => `Said ${code}.`;
+  const declared = (
+    outputs: readonly string[],
+    checks: readonly string[] = [],
+  ) => ({ outputs, checks });
+
+  it.each(['OUTPUT_MISSING', 'OUTPUT_UNCHANGED'])(
+    'lists every declared output for %s as one of these',
+    (reason) => {
+      expect(
+        blockedText(
+          stage({ reason }),
+          said,
+          declared(['PLAN.md', 'NOTES.md'], ['tests-pass']),
+        ),
+      ).toBe(`Said ${reason}. The file is one of these: PLAN.md, NOTES.md.`);
+    },
+  );
+
+  it('names the one declared output', () => {
+    expect(
+      blockedText(
+        stage({ reason: 'OUTPUT_MISSING' }),
+        said,
+        declared(['GREETING.md']),
+      ),
+    ).toBe('Said OUTPUT_MISSING. The file is GREETING.md.');
+  });
+
+  it('names the done_when checks for CHECK_FAILED, and marks none as the one', () => {
+    expect(
+      blockedText(
+        stage({ reason: 'CHECK_FAILED' }),
+        said,
+        declared(['PLAN.md'], ['readme-exists', 'tests-pass']),
+      ),
+    ).toBe(
+      'Said CHECK_FAILED. The check is one of these: readme-exists, tests-pass.',
+    );
+    expect(
+      blockedText(
+        stage({ reason: 'CHECK_FAILED' }),
+        said,
+        declared([], ['tests-pass']),
+      ),
+    ).toBe('Said CHECK_FAILED. The check is tests-pass.');
+  });
+
+  it.each([
+    ['OUTPUT_MISSING', declared([], ['tests-pass'])],
+    ['CHECK_FAILED', declared(['PLAN.md'])],
+    ['RESULT_FAILURE', declared(['PLAN.md'], ['tests-pass'])],
+  ])(
+    'adds nothing for %s when the stage declares nothing it names',
+    (reason, what) => {
+      expect(blockedText(stage({ reason }), said, what)).toBe(
+        `Said ${reason}.`,
+      );
+    },
+  );
+
+  it('adds nothing to a code it has no sentence for', () => {
+    expect(
+      blockedText(
+        stage({ reason: 'LATER_CODE' }),
+        reasonSentence,
+        declared(['PLAN.md']),
+      ),
+    ).toBe('The stage stopped the run with the reason LATER_CODE.');
+  });
+});
+
 describe('doingNowText', () => {
   const running = stage({ status: 'running' });
 
@@ -71,4 +144,25 @@ describe('doingNowText', () => {
   it('says only that it is at work, where no output is reported', () => {
     expect(doingNowText(running, false, true)).toBe('At work.');
   });
+
+  const printed = [{ n: 1, text: 'Writing PLAN.md' }];
+
+  it('is the latest line of a stage at work', () => {
+    expect(doingNowText({ ...running, console: printed }, false)).toBe(
+      'Writing PLAN.md',
+    );
+  });
+
+  it.each([
+    ['passed', false, 'Finished.'],
+    ['blocked', false, 'It stopped the run.'],
+    ['running', true, 'It was at work when the run ended.'],
+  ] as const)(
+    'is the state, not the last line, of a %s stage (run finished: %s)',
+    (status, finished, text) => {
+      expect(doingNowText(stage({ status, console: printed }), finished)).toBe(
+        text,
+      );
+    },
+  );
 });

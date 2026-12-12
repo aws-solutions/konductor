@@ -82,9 +82,9 @@ describe('stageRows of a run', () => {
     expect(rows.map((row) => row.state)).toEqual(['passed', 'running']);
   });
 
-  it('shows the latest line of each stage', () => {
+  it('shows the latest line of a stage at work, and the state of one that ended', () => {
     expect(rows.map((row) => row.latest)).toEqual([
-      'Reading the goal',
+      'Finished.',
       'Reading PLAN.md',
     ]);
   });

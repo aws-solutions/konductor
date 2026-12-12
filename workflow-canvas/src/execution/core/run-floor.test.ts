@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import type { WorkflowView } from '../../api/types';
 import {
   FILE_CHANGED_SINCE_RUN,
   FILE_NOT_OF_RUN,
+  runEndText,
   runFileNote,
   shownStage,
 } from './run-floor';
@@ -91,5 +93,98 @@ describe('runFileNote', () => {
     ]);
 
     expect(runFileNote(ofThisFile, false)).toBe(FILE_NOT_OF_RUN);
+  });
+});
+
+describe('runEndText', () => {
+  const VIEW: WorkflowView = {
+    name: 'hello',
+    intent: { outcome: 'Add a greeting' },
+    stages: [
+      {
+        name: 'a',
+        kind: 'agent',
+        agent: 'k-developer',
+        outputs: { greeting: 'GREETING.md', notes: 'NOTES.md' },
+        done_when: ['readme-exists'],
+        range: { line: 1, end_line: 2 },
+      },
+      {
+        name: 'b',
+        kind: 'agent',
+        agent: 'k-developer',
+        range: { line: 3, end_line: 4 },
+      },
+    ],
+  };
+  const said = (code: string) => `Said ${code}.`;
+  const ended = (
+    status: 'passed' | 'halted',
+    ...stages: FollowedStage[]
+  ): FollowedRun => ({ ...runOf(...stages), outcome: { status, exitCode: 0 } });
+  const reported = (name: string, outputs: readonly string[]) => ({
+    ...stage(name, 'passed'),
+    outputs,
+  });
+
+  it('says nothing until the run has ended', () => {
+    expect(runEndText(undefined, VIEW, true, said)).toBeUndefined();
+    expect(
+      runEndText(runOf(stage('a', 'running')), VIEW, true, said),
+    ).toBeUndefined();
+  });
+
+  it('counts the stages that passed and names the paths they reported, once each', () => {
+    const run = ended(
+      'passed',
+      reported('a', ['GREETING.md', 'NOTES.md']),
+      reported('b', ['NOTES.md']),
+    );
+
+    expect(runEndText(run, VIEW, true, said)).toBe(
+      'Run passed with 2 stages. Paths reported: GREETING.md, NOTES.md.',
+    );
+  });
+
+  it('names no paths when none were reported, and counts one stage as one', () => {
+    expect(
+      runEndText(ended('passed', stage('a', 'passed')), VIEW, true, said),
+    ).toBe('Run passed with 1 stage.');
+  });
+
+  it('names the first paths and counts the rest', () => {
+    const paths = ['1.md', '2.md', '3.md', '4.md', '5.md', '6.md', '7.md'];
+
+    expect(
+      runEndText(ended('passed', reported('a', paths)), VIEW, true, said),
+    ).toBe(
+      'Run passed with 1 stage. Paths reported: 1.md, 2.md, 3.md, 4.md, 5.md and 2 more.',
+    );
+  });
+
+  it('gives no count for a run drawn against a file that is not its own', () => {
+    expect(
+      runEndText(ended('passed', stage('a', 'passed')), VIEW, false, said),
+    ).toBe('Run passed.');
+  });
+
+  it('names the stage that halted the run and why, with its declared files', () => {
+    const run = ended('halted', {
+      ...stage('a', 'blocked'),
+      reason: 'OUTPUT_MISSING',
+    });
+
+    expect(runEndText(run, VIEW, true, said)).toBe(
+      'Run halted at a. Said OUTPUT_MISSING. The file is one of these: GREETING.md, NOTES.md.',
+    );
+    expect(runEndText(run, VIEW, false, said)).toBe(
+      'Run halted at a. Said OUTPUT_MISSING.',
+    );
+  });
+
+  it('says only that the run halted when no stage stopped it', () => {
+    expect(
+      runEndText(ended('halted', stage('a', 'passed')), VIEW, true, said),
+    ).toBe('Run halted.');
   });
 });

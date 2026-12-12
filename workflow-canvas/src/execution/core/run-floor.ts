@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { WorkflowView } from '../../api/types';
+import { blockedText, type ReasonSentence } from './stage-detail';
+import { stageDeclared } from './stage-panel';
 import {
   stageReported,
   strayStages,
@@ -67,4 +70,46 @@ export function shownStage(
     stages.find((stage) => stageReported(run, stage.name)) ??
     stages[0]
   );
+}
+
+/** The most reported paths the end-of-run line names before it counts the rest. */
+export const END_PATHS_SHOWN = 5;
+
+function pathsText(paths: readonly string[]): string {
+  if (paths.length === 0) return '';
+  const shown = paths.slice(0, END_PATHS_SHOWN).join(', ');
+  const more = paths.length - END_PATHS_SHOWN;
+  return more > 0
+    ? ` Paths reported: ${shown} and ${more} more.`
+    : ` Paths reported: ${shown}.`;
+}
+
+/**
+ * The line that says how `run` ended: how many stages passed and the paths
+ * they reported, or the stage that halted it and why. The count, and the
+ * files or checks a halt names from the file, are left out when `workflow`
+ * is not the run's own file. `undefined` until a `run_finished` event is read.
+ */
+export function runEndText(
+  run: FollowedRun | undefined,
+  workflow: WorkflowView,
+  ofThisRun: boolean,
+  reasonSentence: ReasonSentence,
+): string | undefined {
+  if (run?.outcome === undefined) return undefined;
+  if (run.outcome.status === 'passed') {
+    const passed = run.stages.filter((stage) => stage.status === 'passed');
+    const count = passed.length === 1 ? '1 stage' : `${passed.length} stages`;
+    const head = ofThisRun ? `Run passed with ${count}.` : 'Run passed.';
+    const paths = [...new Set(passed.flatMap((stage) => stage.outputs ?? []))];
+    return head + pathsText(paths);
+  }
+  const stopped = run.stages.find((stage) => stage.status === 'blocked');
+  if (stopped === undefined) return 'Run halted.';
+  const why = blockedText(
+    stopped,
+    reasonSentence,
+    ofThisRun ? stageDeclared(workflow, stopped.name) : undefined,
+  );
+  return `Run halted at ${stopped.name}. ${why}`;
 }
