@@ -56,5 +56,12 @@ jobs:
         with:
           node-version-file: package.json
 
+      - name: Install the pinned shellcheck
+        # The shellcheck lint (bench/runner/test/shellcheck-lint.test.js) counts warnings of shellcheck 0.11.0 and skips on any
+        # other version, so the runner's own shellcheck is replaced by the pinned one from PyPI.
+        run: |
+          python3 -m pip install --user shellcheck-py==0.11.0.1
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Run the bench tests
         run: bash bench/scripts/test.sh --tap
