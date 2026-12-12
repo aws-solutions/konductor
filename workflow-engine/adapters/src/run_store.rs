@@ -795,6 +795,21 @@ mod tests {
     }
 
     #[test]
+    fn a_params_file_over_the_size_cap_is_an_error_that_holds_no_value() {
+        let project = Scratch::new("workflow-run-store-params-big");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        let path = store.runs_dir().join(&run_id).join(PARAMS_FILE);
+        let text = format!(
+            "{{\"goal\":\"SECRET-k9{}\"}}",
+            "x".repeat(MAX_STATE_BYTES as usize)
+        );
+        fs::write(&path, text).unwrap();
+        let error = store.read_params(&run_id).unwrap_err();
+        assert!(!error.0.contains("SECRET-k9"), "{}", error.0);
+    }
+
+    #[test]
     fn discard_drops_the_params_of_a_start_that_wrote_no_state_and_keeps_those_of_a_run() {
         let project = Scratch::new("workflow-run-store-params-discard");
         let mut store = FileRunStore::open(&project).unwrap();

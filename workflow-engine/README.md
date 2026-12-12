@@ -41,7 +41,8 @@ has no canvas server yet.
   write also appends the stage changes and the end of the run to `events.jsonl` in the run folder, after the state, and
   the next state write of the run completes a log that a crash cut short; the log is for display, so no decision reads
   it; a start also writes the exact bytes it hashed for `workflow_hash` to `workflow.yml` in the run folder, and every
-  param value to `params.json` (mode 0600, never logged), before the first state, and a read of it refuses a link, a non-file, a file over the size limit of a workflow and text that is
+  param value to `params.json` (mode 0600, never logged), both before the first state; a read of `workflow.yml` refuses
+  a link, a non-file, a file over the size limit of a workflow and text that is
   not UTF-8, and a name that was swapped for another file between the look and the open, which every read of a
   regular file in the run store checks, `state.json` included); an in-memory hub of console lines (`run_events.rs`), which a harness gives the lines of a session through a
   console tap, and which redacts, cuts and numbers them with the stored events and keeps them for a bounded time (a

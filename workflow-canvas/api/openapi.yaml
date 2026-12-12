@@ -4271,7 +4271,9 @@ components:
             value the caller gave and the default of each param left out. A
             value is whole, as it was given, so while the workflow is
             unchanged this object can be sent again as the `params` of
-            `POST /api/run`. Only `GET /api/runs/{id}` gives it: the list and
+            `POST /api/run`, unless its goal is empty, which a run from a
+            workflow's empty default goal has. Its `goal` is the run's `goal`.
+            Only `GET /api/runs/{id}` gives it: the list and
             the answer of `stopRun` do not. It is absent for a run from before
             params were kept, and for one whose kept params could not be read.
             A value may be a secret: the server keeps it in a file only the
