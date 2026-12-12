@@ -1233,7 +1233,7 @@ test('capture the Design view with a stage that reads its prompt from a file', a
   await canvas.page.reload();
   await designer.openProperties();
   await designer.stage('review').click();
-  await expect(designer.promptFile).toHaveValue('review.md');
+  await expect(designer.promptFile).toHaveText('review.md');
 
   await saveFullPageScreenshot(designer.page, 'next-design-prompt-file');
 });

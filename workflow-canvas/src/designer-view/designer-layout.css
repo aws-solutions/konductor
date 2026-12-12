@@ -35,6 +35,14 @@
   grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) auto;
 }
 
+.wf-layout[data-no-left='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+}
+
+.wf-layout[data-no-left='true'][data-folded='true'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .wf-layout-left,
 .wf-layout-drawing,
 .wf-layout-side {
@@ -83,6 +91,14 @@
   color: var(--wf-layout-text-muted);
 }
 
+/* A read-only key in Properties, such as a prompt file path or a long
+   outcome: kept on its lines and broken anywhere, so it never widens the
+   panel. */
+.wf-plain-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .wf-panel-section-label {
   color: var(--wf-layout-text-muted) !important;
   font: 600 10px/1.3 var(--wf-font-code) !important;
@@ -108,14 +124,20 @@
 }
 
 /* A narrow window has room for one column, as the Designer has below 900
-   pixels. The columns keep the order of the page, so the visual order is the
-   keyboard order: the components, the drawing, then the side panel, whose
-   fold button still works. This block is last, so no base rule after it
-   undoes it. */
+   pixels. The drawing comes first, so it is on the first screen, then the
+   components, then the side panel, whose fold button still works. The
+   keyboard keeps the order of the page, components first, as it is in a
+   wide window. This block is last, so no base rule after it undoes it. */
 @media (max-width: 900px) {
   .wf-layout,
-  .wf-layout[data-folded='true'] {
+  .wf-layout[data-folded='true'],
+  .wf-layout[data-no-left='true'],
+  .wf-layout[data-no-left='true'][data-folded='true'] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wf-layout-drawing {
+    order: -1;
   }
 
   .wf-layout-side {

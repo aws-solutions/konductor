@@ -344,6 +344,22 @@ describe('LibraryView', () => {
     ).toBeTruthy();
   });
 
+  it('shows the Library description of an entry above its drawing', async () => {
+    subject();
+    await screen.findByText(READY.title);
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open ${READY.title}` }),
+    );
+    await screen.findByTestId('read-only-note');
+
+    const summary = screen.getByText(READY.summary);
+    const drawing = screen.getByRole('region', { name: 'Drawing' });
+    expect(
+      summary.compareDocumentPosition(drawing) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('opens a ready entry read-only with its drawing and YAML', async () => {
     const { onAnnounce } = subject();
     await screen.findByText(READY.title);
@@ -357,7 +373,11 @@ describe('LibraryView', () => {
     expect(screen.getByTestId('yaml-text').hasAttribute('readonly')).toBe(true);
     expect(screen.queryByTestId('library-live')).toBeNull();
     expect(onAnnounce).toHaveBeenCalledWith(`${READY.title} opened read-only.`);
-    for (const name of ['Save', /^Add agent-/, 'Undo', 'Redo']) {
+    for (const name of ['Save', /^Add agent-/]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.queryByTestId('components-tray')).toBeNull();
+    for (const name of ['Undo', 'Redo']) {
       expect(
         (screen.getByRole('button', { name }) as HTMLButtonElement).disabled ||
           screen.getByRole('button', { name }).getAttribute('aria-disabled') ===

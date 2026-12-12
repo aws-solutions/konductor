@@ -4,7 +4,12 @@ import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
 import Input from '@cloudscape-design/components/input';
 import SpaceBetween from '@cloudscape-design/components/space-between';
-import { OUTCOME_LONGEST, outcomeError } from '../designer/core/outcome-text';
+import {
+  BLANK_OUTCOME,
+  OUTCOME_LONGEST,
+  outcomeError,
+  shownOutcome,
+} from '../designer/core/outcome-text';
 
 /** The intent that the Properties tab edits. */
 export interface LayoutIntent {
@@ -47,7 +52,8 @@ export function IntentPanel({
           }
         >
           <Input
-            value={intent.outcome}
+            value={shownOutcome(intent.outcome)}
+            placeholder={BLANK_OUTCOME}
             invalid={error !== undefined}
             readOnly={blocked}
             spellcheck

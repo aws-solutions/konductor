@@ -60,8 +60,10 @@ export interface LayoutStage {
   readonly linkDisabledReason?: string;
   /** The `agent` of the stage when it was loaded, before any edit. */
   readonly originalAgent?: string;
-  /** The keys that cannot be changed yet; they are shown as they are. */
+  /** The keys the page shows but does not edit; they are plain text. */
   readonly readOnlyKeys?: readonly string[];
+  /** Whether every other key is read-only for now, such as over a raw edit. */
+  readonly locked?: boolean;
   /** A line to show under a key, after its rule. */
   readonly notes?: Readonly<Record<string, string>>;
 }
@@ -78,8 +80,8 @@ const EDITABLE =
   'input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled]), button:not([disabled])';
 
 /**
- * The Designer in three columns: the components on the left (`children`),
- * the drawing in the middle, and a side column on the right with a YAML tab
+ * The Designer in three columns: the components on the left (`children`;
+ * with none, the column is left out), the drawing in the middle, and a side column on the right with a YAML tab
  * and a Properties tab. Each column is a landmark, so a screen reader can
  * jump to one without tabbing through the others. The side column folds with
  * a button. Cloudscape `Tabs` carries the tabs, with every panel kept mounted
@@ -291,6 +293,7 @@ export function DesignerLayout({
         originalAgent={stage.originalAgent}
         values={stage.values}
         {...(stage.readOnlyKeys ? { readOnlyKeys: stage.readOnlyKeys } : {})}
+        {...(stage.locked ? { locked: true } : {})}
         {...(stage.notes ? { notes: stage.notes } : {})}
         onChange={onStageChange}
       />
@@ -432,10 +435,16 @@ export function DesignerLayout({
     );
 
   return (
-    <div className="wf-layout" data-folded={folded ? 'true' : undefined}>
-      <section className="wf-layout-left" aria-label="Components">
-        {children}
-      </section>
+    <div
+      className="wf-layout"
+      data-folded={folded ? 'true' : undefined}
+      data-no-left={children ? undefined : 'true'}
+    >
+      {children && (
+        <section className="wf-layout-left" aria-label="Components">
+          {children}
+        </section>
+      )}
       <section className="wf-layout-drawing" aria-label="Drawing">
         {drawing}
       </section>

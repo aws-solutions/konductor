@@ -2,6 +2,7 @@
 import Box from '@cloudscape-design/components/box';
 import FormField from '@cloudscape-design/components/form-field';
 import Input from '@cloudscape-design/components/input';
+import KeyValuePairs from '@cloudscape-design/components/key-value-pairs';
 import Select from '@cloudscape-design/components/select';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import Textarea from '@cloudscape-design/components/textarea';
@@ -26,8 +27,6 @@ export interface FieldFormChange {
 
 const AGENT_KEY = 'agent';
 const NAME_KEY = 'name';
-
-const READ_ONLY_HINT = 'Shown as it is in the file; edited in a later step.';
 
 function Control({
   rule,
@@ -106,6 +105,31 @@ function Control({
   );
 }
 
+// A key the page does not edit, as text. A dash stands for a key the stage
+// does not set, as Cloudscape shows an empty value.
+function PlainValue({
+  name,
+  text,
+  note,
+}: {
+  name: string;
+  text: string | undefined;
+  note?: string;
+}) {
+  return (
+    <SpaceBetween size="xxs">
+      <div className="wf-plain-value" data-testid={`read-only-${name}`}>
+        {text === undefined || text === '' ? '-' : text}
+      </div>
+      {note !== undefined && (
+        <Box color="text-body-secondary" fontSize="body-s">
+          {note}
+        </Box>
+      )}
+    </SpaceBetween>
+  );
+}
+
 /**
  * The form of one stage, built from its `stage_fields`. It is controlled:
  * it shows `values` and keeps no copy, so a parent that switches stages
@@ -113,7 +137,8 @@ function Control({
  * the keys, each error is shown under its key, and `onChange` gets the
  * edited values, made from the current `values`. It never writes YAML: a key
  * the rules do not name is passed on as it came. A key in `readOnlyKeys` is
- * shown with its value and cannot be changed, and says so under itself.
+ * shown as plain text, so it does not look like a box to type in. With
+ * `locked`, every other key keeps its control but cannot be changed.
  * `originalAgent` stays on offer for as long as the form shows that stage,
  * even when `GET /api/agents` does not list it.
  *
@@ -128,6 +153,7 @@ export function FieldForm({
   originalAgent,
   values,
   readOnlyKeys = [],
+  locked = false,
   notes = {},
   onChange,
 }: {
@@ -140,8 +166,10 @@ export function FieldForm({
   originalAgent?: string;
   /** The keys of the stage now, which the parent owns. */
   values: FieldValues;
-  /** The keys that cannot be changed yet; they are shown as they are. */
+  /** The keys the page shows but does not edit; they are plain text. */
   readOnlyKeys?: readonly string[];
+  /** Whether every other key is read-only for now. */
+  locked?: boolean;
   /** A line to show under a key, after its rule. */
   notes?: Readonly<Record<string, string>>;
   onChange: (change: FieldFormChange) => void;
@@ -162,22 +190,21 @@ export function FieldForm({
   };
   const renderField = (rule: StageFieldRule) => {
     const error = textOf(errors, rule.key);
-    const readOnly = readOnlyKeys.includes(rule.key);
-    const held = rule.key === NAME_KEY && !readOnly;
-    const hint = readOnly ? READ_ONLY_HINT : fieldHint(rule);
+    const held = rule.key === NAME_KEY && !locked;
+    const hint = fieldHint(rule, { picked: rule.key === AGENT_KEY });
     const note = notes[rule.key];
     return (
       <FormField
         key={rule.key}
         label={rule.key}
         constraintText={note === undefined ? hint : `${hint} ${note}`}
-        errorText={readOnly ? undefined : error}
+        errorText={locked ? undefined : error}
       >
         <Control
           rule={rule}
           value={textOf(shown, rule.key)}
-          invalid={!readOnly && error !== undefined}
-          readOnly={readOnly}
+          invalid={!locked && error !== undefined}
+          readOnly={locked}
           agents={agents}
           originalAgent={originalAgent}
           onText={(text) =>
@@ -209,7 +236,20 @@ export function FieldForm({
             Other fields
           </Box>
         )}
-        {readOnlyRules.map(renderField)}
+        {readOnlyRules.length > 0 && (
+          <KeyValuePairs
+            items={readOnlyRules.map((rule) => ({
+              label: rule.key,
+              value: (
+                <PlainValue
+                  name={rule.key}
+                  text={textOf(shown, rule.key)}
+                  note={notes[rule.key]}
+                />
+              ),
+            }))}
+          />
+        )}
       </SpaceBetween>
     </form>
   );

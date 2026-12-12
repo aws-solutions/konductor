@@ -121,6 +121,14 @@ describe('FieldForm', () => {
     expect(errorOf('name')).toBeUndefined();
   });
 
+  it('gives the agent list no length to keep to', () => {
+    renderForm();
+
+    expect(field('agent').findConstraint()?.getElement().textContent).toBe(
+      'Required.',
+    );
+  });
+
   it('checks a change at once, and shows the error under its key', () => {
     const changes = renderForm();
     type('name', 'Draft One');
@@ -358,21 +366,21 @@ describe('FieldForm', () => {
   });
 });
 
-describe('FieldForm, a key that cannot be changed yet', () => {
+describe('FieldForm, a key the page does not edit', () => {
   const start: FieldValues = {
     name: 'draft',
     agent: 'k-developer',
     prompt: 'Write the greeting.',
   };
 
-  function renderWithReadOnly() {
+  function renderWithReadOnly(values: FieldValues = start) {
     const changes: FieldFormChange[] = [];
     render(
       <FieldForm
         stageName="draft"
         rules={RULES}
         agents={AGENTS}
-        values={start}
+        values={values}
         readOnlyKeys={['prompt', 'prompt_file']}
         onChange={(change) => changes.push(change)}
       />,
@@ -380,19 +388,28 @@ describe('FieldForm, a key that cannot be changed yet', () => {
     return changes;
   }
 
-  it('shows its value and does not take a change', () => {
+  it('shows its value as plain text, with no box to type in', () => {
     renderWithReadOnly();
 
-    expect(textbox('prompt').value).toBe('Write the greeting.');
-    expect(textbox('prompt').readOnly).toBe(true);
+    expect(screen.queryByRole('textbox', { name: 'prompt' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'prompt_file' })).toBeNull();
+    const pairs = wrapper().findKeyValuePairs()!;
+    const shown = pairs
+      .findItems()
+      .map((item) => [
+        item.findLabel()?.getElement().textContent,
+        item.findValue()?.getElement().textContent,
+      ]);
+    expect(shown).toEqual([
+      ['prompt', 'Write the greeting.'],
+      ['prompt_file', '-'],
+    ]);
   });
 
-  it('says that it is edited in a later step', () => {
+  it('says nothing about a later step', () => {
     renderWithReadOnly();
 
-    expect(field('prompt').findConstraint()?.getElement().textContent).toBe(
-      'Shown as it is in the file; edited in a later step.',
-    );
+    expect(screen.queryByText(/later step/)).toBeNull();
   });
 
   it('keeps the keys that can be changed as they are', () => {
@@ -404,19 +421,33 @@ describe('FieldForm, a key that cannot be changed yet', () => {
     expect(changes).toHaveLength(1);
   });
 
-  it('shows no error under a key it does not take changes for', () => {
-    const changes: FieldFormChange[] = [];
+  it('shows no error for a key it does not take changes for', () => {
+    renderWithReadOnly({ name: 'draft', agent: 'k-developer', prompt: '' });
+
+    expect(
+      wrapper()
+        .findAllFormFields()
+        .map((one) => one.findError()),
+    ).toEqual([null, null]);
+  });
+});
+
+describe('FieldForm, locked', () => {
+  it('keeps each key in its control, read-only, with no error', () => {
     render(
       <FieldForm
         stageName="draft"
         rules={RULES}
         agents={AGENTS}
-        values={{ name: 'draft', agent: 'k-developer', prompt: '' }}
-        readOnlyKeys={['prompt']}
-        onChange={(change) => changes.push(change)}
+        values={{ name: '', agent: 'k-developer', prompt: 'Write it.' }}
+        locked
+        onChange={() => {}}
       />,
     );
 
-    expect(errorOf('prompt')).toBeUndefined();
+    expect(textbox('name').readOnly).toBe(true);
+    expect(textbox('prompt').readOnly).toBe(true);
+    expect(textbox('prompt_file').readOnly).toBe(true);
+    expect(errorOf('name')).toBeUndefined();
   });
 });

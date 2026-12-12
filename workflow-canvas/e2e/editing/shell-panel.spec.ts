@@ -15,8 +15,9 @@ test('shows editable stage fields, read-only server fields and editable YAML', a
   await expect(properties.getByText('Other fields')).toBeVisible();
   await expect(
     properties.getByRole('textbox', { name: 'outcome' }),
-  ).toHaveAttribute('readonly');
-  await expect(designer.promptFile).toHaveAttribute('readonly');
+  ).toHaveCount(0);
+  await expect(properties.getByTestId('read-only-outcome')).toBeVisible();
+  await expect(designer.promptFile).toBeVisible();
   await expect(designer.remove).toBeVisible();
   await expectNoAccessibilityViolations(designer.page);
   await designer.page.getByRole('button', { name: /^Theme:/ }).click();

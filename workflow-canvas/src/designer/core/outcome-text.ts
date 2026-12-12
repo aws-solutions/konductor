@@ -13,9 +13,20 @@ import {
 /** The longest `intent.outcome` the contract takes, in code points. */
 export const OUTCOME_LONGEST = 300;
 
+/**
+ * The outcome a blank recipe starts with. The file needs one, but it is an
+ * ask to the person, so the page shows it as a placeholder, not a value.
+ */
+export const BLANK_OUTCOME = 'Say what the run must achieve.';
+
+/** The outcome as the page shows it: empty while it is still `BLANK_OUTCOME`. */
+export function shownOutcome(outcome: string): string {
+  return outcome === BLANK_OUTCOME ? '' : outcome;
+}
+
 /** Why `outcome` cannot be the outcome of a recipe, or `undefined`. */
 export function outcomeError(outcome: string): string | undefined {
-  if (outcome.trim() === '') return 'Say what the run must achieve.';
+  if (outcome.trim() === '') return BLANK_OUTCOME;
   if (/[\r\n]/.test(outcome)) return 'Write the outcome on one line.';
   return [...outcome].length > OUTCOME_LONGEST
     ? `Use at most ${OUTCOME_LONGEST} characters.`

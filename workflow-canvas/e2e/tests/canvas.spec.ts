@@ -345,6 +345,29 @@ test('keeps the side panel below the drawing in a one-column window', async ({
     .toBeGreaterThanOrEqual(0);
 });
 
+test('puts the drawing above the components in a 720 pixel window', async ({
+  canvas,
+  page,
+}) => {
+  await page.setViewportSize({ width: 720, height: 900 });
+  await canvas.expectWorkflowDrawn();
+  const drawing = page.getByRole('region', { name: 'Drawing' });
+  const components = page.getByRole('region', { name: 'Components' });
+
+  await expect
+    .poll(async () => {
+      const drawingBox = await drawing.boundingBox();
+      const componentsBox = await components.boundingBox();
+      return (
+        (componentsBox?.y ?? 0) -
+        (drawingBox?.y ?? 0) -
+        (drawingBox?.height ?? 0)
+      );
+    })
+    .toBeGreaterThanOrEqual(0);
+  await expect(canvas.node('node-stage-draft')).toBeInViewport();
+});
+
 test('brings a stage added at the end of a tall workflow into sight', async ({
   page,
 }) => {

@@ -219,13 +219,6 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
 /** Why a stage cannot be deleted: a recipe runs nothing without one. */
 const LAST_STAGE_REASON = 'A recipe needs at least one stage.';
 
-/**
- * What the greyed tray of a read-only recipe says. A recipe opened from the
- * Library cannot be edited where it stands, so the tray says the way on
- * instead of only saying no.
- */
-const START_FROM_RECIPE = 'Start from this recipe to edit it';
-
 /** The flow check as the pill on the floor bar words it. */
 const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
   unchecked: 'Not checked yet',
@@ -266,7 +259,9 @@ function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
 /**
  * The Design view: the drawing in the middle, the components on the left,
  * and a side column with the text of the workflow and the keys of the stage
- * that is picked. Each leaf stage of the drawing ends in a stop mark.
+ * that is picked. Each leaf stage of the drawing ends in a stop mark. A
+ * read-only recipe has no components column, no Add and no Save: nothing
+ * there could act on it.
  *
  * The stages are edited through the editor that the page already holds, and
  * a save writes its text. The text under YAML can also be typed over, which
@@ -891,10 +886,10 @@ export function DesignView({
     // agents does not have it; `values` holds the one chosen since.
     originalAgent:
       typeof viewStage?.agent === 'string' ? viewStage.agent : picked.agent,
+    readOnlyKeys,
     // While the text has been typed over, no key of a stage can be changed:
     // the stage shown is the one the file had, not the one the text holds.
-    readOnlyKeys:
-      frozen === undefined ? readOnlyKeys : rules.map((rule) => rule.key),
+    locked: frozen !== undefined,
   };
   // A file the writer cannot edit in place at all is refused before any
   // change is made; a draft it cannot write is refused as it stands. Both
@@ -1543,37 +1538,40 @@ export function DesignView({
           deleteDisabled={deleteBlocker !== undefined}
           deleteDisabledReason={deleteBlocker ?? LAST_STAGE_REASON}
         >
-          <SpaceBetween size="s">
-            {!controlsInPageHeader && (
-              <SaveControls
-                state={state}
-                onSave={() => {
-                  if (refusal !== undefined || written === undefined) return;
-                  setSent(written);
-                  editor.save();
-                }}
+          {editable ? (
+            <SpaceBetween size="s">
+              {!controlsInPageHeader && (
+                <SaveControls
+                  state={state}
+                  onSave={() => {
+                    if (refusal !== undefined || written === undefined) return;
+                    setSent(written);
+                    editor.save();
+                  }}
+                />
+              )}
+              <Button
+                iconName="add-plus"
+                disabled={insertDisabledReason !== undefined}
+                disabledReason={insertDisabledReason}
+                onClick={() =>
+                  insertAgent(state.draft.stages.length, DEFAULT_AGENT)
+                }
+              >
+                Add {nextStageName(state.draft)}
+              </Button>
+              <ComponentsTray
+                agents={agents}
+                disabled={insertDisabledReason !== undefined}
+                disabledReason={
+                  insertDisabledReason ?? 'A stage can be added to this recipe.'
+                }
+                // The banner over the drawing already gives this reason.
+                quiet={frozen !== undefined && insertDisabledReason === frozen}
+                onAdd={(agent) => insertAgent(state.draft.stages.length, agent)}
               />
-            )}
-            <Button
-              iconName="add-plus"
-              disabled={insertDisabledReason !== undefined}
-              disabledReason={insertDisabledReason}
-              onClick={() =>
-                insertAgent(state.draft.stages.length, DEFAULT_AGENT)
-              }
-            >
-              Add {nextStageName(state.draft)}
-            </Button>
-            <ComponentsTray
-              agents={agents}
-              disabled={insertDisabledReason !== undefined}
-              disabledReason={
-                insertDisabledReason ?? 'A stage can be added to this recipe.'
-              }
-              {...(editable ? {} : { note: START_FROM_RECIPE })}
-              onAdd={(agent) => insertAgent(state.draft.stages.length, agent)}
-            />
-          </SpaceBetween>
+            </SpaceBetween>
+          ) : undefined}
         </DesignerLayout>
       </SpaceBetween>
       {linkRequest &&

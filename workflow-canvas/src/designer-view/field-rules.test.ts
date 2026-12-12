@@ -192,6 +192,12 @@ describe('fieldHint', () => {
       fieldHint({ key: 'x', type: 'text', required: false, min_length: 2 }),
     ).toBe('Optional. At least 2 characters.');
   });
+
+  it('leaves the lengths off a key that is picked from a list', () => {
+    expect(fieldHint({ ...promptRule, min_length: 2 }, { picked: true })).toBe(
+      'Optional. Not with prompt_file.',
+    );
+  });
 });
 
 describe('agentOptions', () => {

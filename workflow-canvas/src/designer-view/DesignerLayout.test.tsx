@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { DesignerLayout, type LayoutStage } from './DesignerLayout';
 import type { FieldFormChange } from './FieldForm';
@@ -27,7 +28,10 @@ const STAGE: LayoutStage = {
 
 const AGENTS = [{ id: 'k-developer', summary: 'Code' }];
 
-function renderLayout(stage: LayoutStage | undefined) {
+function renderLayout(
+  stage: LayoutStage | undefined,
+  components: ReactNode = <p>The components</p>,
+) {
   const changes: FieldFormChange[] = [];
   render(
     <DesignerLayout
@@ -41,7 +45,7 @@ function renderLayout(stage: LayoutStage | undefined) {
       agents={AGENTS}
       onStageChange={(change) => changes.push(change)}
     >
-      <p>The components</p>
+      {components}
     </DesignerLayout>,
   );
   return changes;
@@ -78,6 +82,18 @@ describe('DesignerLayout', () => {
     expect(within(side).getByRole('button', { name: /side panel/ })).toBe(
       foldButton(),
     );
+  });
+
+  it('leaves out the components column when it is given none', () => {
+    renderLayout(STAGE, null);
+
+    expect(screen.queryByRole('region', { name: 'Components' })).toBeNull();
+    expect(
+      screen
+        .getByRole('region', { name: 'Drawing' })
+        .closest('.wf-layout')
+        ?.getAttribute('data-no-left'),
+    ).toBe('true');
   });
 
   it('shows the YAML tab first, with its panel named by the tab', () => {
@@ -118,8 +134,16 @@ describe('DesignerLayout', () => {
 
     expect(within(shownPanel()).getByText('Stage fields')).toBeTruthy();
     expect(within(shownPanel()).getByText('Other fields')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'outcome' })).toBeNull();
+    expect(within(shownPanel()).getByText('A document')).toBeTruthy();
+  });
+
+  it('keeps the keys of a locked stage in their boxes, read-only', () => {
+    renderLayout({ ...STAGE, locked: true });
+    fireEvent.click(tab('Properties'));
+
     expect(
-      screen.getByRole('textbox', { name: 'outcome' }).hasAttribute('readonly'),
+      screen.getByRole('textbox', { name: 'name' }).hasAttribute('readonly'),
     ).toBe(true);
   });
 
