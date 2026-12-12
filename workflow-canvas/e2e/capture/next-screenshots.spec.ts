@@ -8,6 +8,8 @@ import {
   openWithout,
 } from '../support/fixtures';
 import {
+  answerKeptOutputWith,
+  answerNoKeptOutput,
   answerRunStates,
   answerRunWith,
   blocked,
@@ -646,6 +648,51 @@ test('capture the Output tab of a passed stage in the dark mode', async ({
   await saveFullPageScreenshot(canvas.page, 'next-run-stage-outputs-dark');
 });
 
+// A run that passed, with the Agent tab of `draft` open on what its session
+// kept: its final message, the tail of its error output and a harness note.
+async function keptOutputOfPassedStage(
+  canvas: WorkflowCanvasPage,
+): Promise<void> {
+  await answerRunWith(canvas.page, [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Reading the goal'),
+    passed(3, 'draft'),
+    running(4, 'review'),
+    passed(5, 'review'),
+    runPassed(6),
+  ]);
+  await answerKeptOutputWith(canvas.page, [
+    {
+      kind: 'final',
+      text: 'Added a greeting to README.md and wrote PLAN.md with the two steps.',
+    },
+    { kind: 'stderr', text: 'warning: README.md has no trailing newline' },
+    { kind: 'note', text: 'The session ended after 1 turn.' },
+  ]);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Run passed.');
+  await canvas.stageCard('draft').click();
+  await expect(canvas.keptOutput('draft')).toContainText('Note');
+  // The pointer is on the card it just pressed, which draws a hover state.
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture the kept output of a passed stage', async ({ canvas }) => {
+  await keptOutputOfPassedStage(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stage-kept-output');
+});
+
+test('capture the kept output of a passed stage in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await keptOutputOfPassedStage(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-stage-kept-output-dark');
+});
+
 test('capture the Run view with a verified check and a deferred one', async ({
   page,
 }) => {
@@ -989,6 +1036,7 @@ async function openRunWithQuietEvents(canvas: WorkflowCanvasPage) {
       ),
     }),
   );
+  await answerNoKeptOutput(canvas.page);
   // Registered last, so it wins over the run route above for this path.
   await canvas.page.route('**/api/runs/*/events*', (route) =>
     route.fulfill({ json: { events: [], next: 0, finished: false } }),
@@ -1032,6 +1080,7 @@ async function openRunOfAnOlderFile(page: Page, dark = false) {
       },
     }),
   );
+  await answerNoKeptOutput(page);
   await page.route('**/api/runs/*/workflow', (route) =>
     route.fulfill({
       json: {
