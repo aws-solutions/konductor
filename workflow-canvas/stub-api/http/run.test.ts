@@ -232,6 +232,7 @@ describe('GET /api/runs/{id}', () => {
         run_id: runId,
         workflow: 'hello',
         harness: 'kiro-cli',
+        goal: 'Add a greeting to the README',
         status: 'running',
         started_at: '2026-10-24T04:12:05Z',
         finished_at: null,
@@ -266,6 +267,16 @@ describe('GET /api/runs/{id}', () => {
         exit_code: 0,
       },
     });
+  });
+
+  it('gives the goal the run started with', async () => {
+    const goal = 'é'.repeat(2047) + '😀';
+    const reply = await stub().client.post(RUN, { params: { goal } });
+    expectContract(reply, 'POST', RUN);
+    const { run_id } = reply.body as { run_id: string };
+    const read = await stub().client.get(`/api/runs/${run_id}`);
+    expectContract(read, 'GET', RUNS);
+    expect((read.body as { run: { goal: string } }).run.goal).toBe(goal);
   });
 
   it('stays readable after the run has finished', async () => {
@@ -375,6 +386,7 @@ describe('a run that ends with a blocked stage', () => {
         run_id: runId,
         workflow: 'blocked',
         harness: 'kiro-cli',
+        goal: 'Add a greeting to the README',
         status: 'halted',
         started_at: '2026-10-24T04:12:05Z',
         finished_at: '2026-10-24T04:12:11Z',
