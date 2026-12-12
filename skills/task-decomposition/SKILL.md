@@ -1,6 +1,6 @@
 ---
 name: task-decomposition
-description: Splits user stories and system design into independent features that one engineer each can build with minimal overlap. Use when a project or feature must be split into parallel work for several engineers, including requests to break it down into implementation tasks for a team, and use after system design / HLD is complete and before Kiro spec generation begins.
+description: Splits user stories and system design into independent features that one engineer each can build with minimal overlap. Use when breaking a project or feature into tasks or parallel work for a team, after the system design / HLD and before Kiro spec generation.
 version: 1.0.0
 tags: [skill, feature-splitting, task-decomposition, planning, agile]
 ---
@@ -51,7 +51,7 @@ Each split feature should:
 - **User Stories**: [US-1, US-3, US-7]
 - **Key Components**: [API endpoints, data models, services involved]
 - **Dependencies**: [External dependencies or shared interfaces]
-- **Engineer**: [Assigned or TBD]
+- **Engineer**: [Assigned from the people the user named; TBD only when none is named]
 - **Tasks** (when the user asks for tasks, a schedule or estimates): [ordered tasks, each with an estimate and a one-line done condition; use the user's estimates, and mark a task with none `needs estimate`]
 
 ## Feature 2: [Feature Name]
