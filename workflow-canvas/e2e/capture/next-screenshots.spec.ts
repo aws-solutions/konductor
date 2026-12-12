@@ -141,6 +141,56 @@ test('capture your recipes and the project folder on the start screen in the dar
   await saveFullPageScreenshot(page, 'next-start-yours-dark');
 });
 
+// The same recipes under Yours in the Library, once the start screen is gone.
+async function openLibraryYours(page: Page): Promise<WorkflowCanvasPage> {
+  const canvas = await openStartScreen(page, sessionWithProject());
+  await page.getByRole('button', { name: 'Keep editing hello' }).click();
+  await canvas.selectTab('Library');
+  await expect(page.getByRole('list', { name: 'Your recipes' })).toBeVisible();
+  return canvas;
+}
+
+test('capture your recipes in the Library', async ({ page }) => {
+  await openLibraryYours(page);
+
+  await saveFullPageScreenshot(page, 'next-library-yours');
+});
+
+test('capture your recipes in the Library in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openLibraryYours(page);
+  await canvas.switchTheme();
+
+  await saveFullPageScreenshot(page, 'next-library-yours-dark');
+});
+
+// A name typed with capitals, which the Blank dialog answers with the
+// lowercase name to use.
+async function nameBlankWithCapitals(page: Page) {
+  await page.getByRole('button', { name: 'Start blank' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Blank recipe' });
+  await dialog.getByLabel('Recipe name').fill('Test-Run');
+  await expect(dialog.getByText('Use lowercase: test-run')).toBeVisible();
+}
+
+test('capture the Blank dialog naming the lowercase name', async ({ page }) => {
+  await openStartScreen(page);
+  await nameBlankWithCapitals(page);
+
+  await saveFullPageScreenshot(page, 'next-start-blank-capitals');
+});
+
+test('capture the Blank dialog naming the lowercase name in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openStartScreen(page);
+  await canvas.switchTheme();
+  await nameBlankWithCapitals(page);
+
+  await saveFullPageScreenshot(page, 'next-start-blank-capitals-dark');
+});
+
 // A real copy would move the root of the one stub session that every other
 // capture reads, so the copy is answered with the Library entry under its new
 // name.
