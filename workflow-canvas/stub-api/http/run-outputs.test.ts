@@ -82,9 +82,21 @@ describe('the outputs of the stages of a run', () => {
     await stub().release();
     stub().clock.advance(3 * DEFAULT_STAGE_MS);
     expect(await stagesOf(stub(), runId)).toEqual({
-      draft: { status: 'passed', outputs: ['DRAFT.md'] },
-      review: { status: 'passed', outputs: ['docs/NOTES.md', 'SUMMARY.md'] },
-      'wrap-up': { status: 'passed', outputs: [] },
+      draft: {
+        status: 'passed',
+        outputs: ['DRAFT.md'],
+        output_bytes: expect.any(Number),
+      },
+      review: {
+        status: 'passed',
+        outputs: ['docs/NOTES.md', 'SUMMARY.md'],
+        output_bytes: expect.any(Number),
+      },
+      'wrap-up': {
+        status: 'passed',
+        outputs: [],
+        output_bytes: expect.any(Number),
+      },
     });
   });
 
@@ -126,8 +138,17 @@ describe('the outputs of a run that halts at its second stage', () => {
     await stub().release();
     stub().clock.advance(3 * DEFAULT_STAGE_MS);
     expect(await stagesOf(stub(), runId)).toEqual({
-      draft: { status: 'passed', outputs: ['DRAFT.md'] },
-      review: { status: 'blocked', reason: 'RESULT_FAILURE', outputs: [] },
+      draft: {
+        status: 'passed',
+        outputs: ['DRAFT.md'],
+        output_bytes: expect.any(Number),
+      },
+      review: {
+        status: 'blocked',
+        reason: 'RESULT_FAILURE',
+        outputs: [],
+        output_bytes: expect.any(Number),
+      },
       'wrap-up': { status: 'pending', outputs: [] },
     });
   });

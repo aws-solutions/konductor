@@ -89,25 +89,26 @@ to keep. **Blank** there, or Library > New recipe > Blank, makes a blank one.
 `api/openapi.yaml` is the OpenAPI 3.1 description of the HTTP API that the
 canvas calls. It covers these operations:
 
-| Method and path                 | `operationId`         | What it does                            |
-| ------------------------------- | --------------------- | --------------------------------------- |
-| `POST /api/session`             | `createSession`       | Exchange the launch code for a token    |
-| `GET /api/workflow`             | `getWorkflow`         | Load a workflow                         |
-| `PUT /api/workflow`             | `saveWorkflow`        | Save a workflow                         |
-| `POST /api/workflow/open`       | `openWorkflow`        | Open a project or user workflow         |
-| `GET /api/workflows`            | `listWorkflows`       | List the project and user workflows     |
-| `POST /api/workflows`           | `createWorkflow`      | Create a workflow and open it           |
-| `GET /api/library`              | `listLibrary`         | List shipped workflows                  |
-| `GET /api/library/{name}`       | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
-| `POST /api/library/{name}/copy` | `copyLibraryWorkflow` | Copy a shipped workflow                 |
-| `GET /api/agents`               | `listAgents`          | List the agents a stage may name        |
-| `POST /api/validate`            | `checkWorkflow`       | Check workflow text and report problems |
-| `POST /api/run`                 | `startRun`            | Start a run                             |
-| `GET /api/runs`                 | `listRuns`            | List the past runs, newest first        |
-| `GET /api/runs/{id}`            | `getRun`              | Get the status of a run                 |
-| `GET /api/runs/{id}/events`     | `getRunEvents`        | Follow the events of a run              |
-| `GET /api/runs/{id}/workflow`   | `getRunWorkflow`      | Get the workflow a run used             |
-| `POST /api/runs/{id}/stop`      | `stopRun`             | Ask a run to stop                       |
+| Method and path                            | `operationId`         | What it does                            |
+| ------------------------------------------ | --------------------- | --------------------------------------- |
+| `POST /api/session`                        | `createSession`       | Exchange the launch code for a token    |
+| `GET /api/workflow`                        | `getWorkflow`         | Load a workflow                         |
+| `PUT /api/workflow`                        | `saveWorkflow`        | Save a workflow                         |
+| `POST /api/workflow/open`                  | `openWorkflow`        | Open a project or user workflow         |
+| `GET /api/workflows`                       | `listWorkflows`       | List the project and user workflows     |
+| `POST /api/workflows`                      | `createWorkflow`      | Create a workflow and open it           |
+| `GET /api/library`                         | `listLibrary`         | List shipped workflows                  |
+| `GET /api/library/{name}`                  | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
+| `POST /api/library/{name}/copy`            | `copyLibraryWorkflow` | Copy a shipped workflow                 |
+| `GET /api/agents`                          | `listAgents`          | List the agents a stage may name        |
+| `POST /api/validate`                       | `checkWorkflow`       | Check workflow text and report problems |
+| `POST /api/run`                            | `startRun`            | Start a run                             |
+| `GET /api/runs`                            | `listRuns`            | List the past runs, newest first        |
+| `GET /api/runs/{id}`                       | `getRun`              | Get the status of a run                 |
+| `GET /api/runs/{id}/events`                | `getRunEvents`        | Follow the events of a run              |
+| `GET /api/runs/{id}/workflow`              | `getRunWorkflow`      | Get the workflow a run used             |
+| `POST /api/runs/{id}/stop`                 | `stopRun`             | Ask a run to stop                       |
+| `GET /api/runs/{id}/stages/{stage}/output` | `getStageOutput`      | Read what a stage's session gave back   |
 
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
@@ -518,6 +519,11 @@ names it left out when it starts. A value that is not a list of `operationId`s
 stops the command with a one-line error. See
 [Run the page against the Rust server](#run-the-page-against-the-rust-server)
 for what the page shows for each.
+
+A stage of a faked run that has passed or is blocked keeps a scripted output,
+one or two records, which `getStageOutput` reads by offset as the real server
+does, and its runs give `output_bytes` for each stage that kept one. A stopped
+stage keeps none.
 
 ### Run the page against the stub
 

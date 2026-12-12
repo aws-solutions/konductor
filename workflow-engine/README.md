@@ -91,7 +91,10 @@ has no canvas server yet.
   copy is 404 `workflow_not_kept`, and a copy that does not hash to `workflow_hash` is 500 `io_error`. The workflow is
   found by `Lookup::find_in` with the `project_root` and `home` of `CanvasConfig` and its built-in table, as `flow verify`
   finds it, so a run of a user or built-in workflow is not compared with a project file of the same name. A state with
-  no `scope` is looked up as a bare name, and an unknown `scope` reads as changed. `getRunEvents` (`canvas/events.rs`) merges the stored
+  no `scope` is looked up as a bare name, and an unknown `scope` reads as changed. `getStageOutput`
+  (`canvas/stage_output.rs`) finds the stage by name in the run's own stages, makes the file name from its place and
+  the name the run keeps, and reads whole records from a byte offset through no link; a stage with no file is 404
+  `no_output`. `getRunEvents` (`canvas/events.rs`) merges the stored
   events of `events.jsonl` with the console lines of the hub, answers up to the hub's snapshot so no stored event is
   skipped, and holds a poll in its connection's thread for up to 25 seconds, with at most 2 waiting polls for a run and 4
   in all (`CanvasConfig` fields), checking every few seconds that the owner of its run lives. To use another transport, replace `canvas/http.rs` and

@@ -11,6 +11,7 @@ export const ERROR_CODES = [
   'forbidden_origin',
   'read_only_workflow',
   'not_found',
+  'no_output',
   'method_not_allowed',
   'conflict',
   'already_running',

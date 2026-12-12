@@ -26,11 +26,13 @@ import type {
   RunSummary,
   RunWorkflow,
   SaveResult,
+  StageOutput,
   WorkflowDocument,
   WorkflowView,
 } from './model.ts';
 import type { RunChecks, RunPlan, RunSimulator } from './runs.ts';
 import type { Behavior } from './sample.ts';
+import { readStageOutput, stageOutputText } from './stage-output.ts';
 import { WorkflowStore } from './store.ts';
 import { checkWorkflowText } from './validator.ts';
 
@@ -411,6 +413,36 @@ export class WorkflowApi {
       );
     }
     return { text, changed: this.changedSince(runId, run.workflow, text) };
+  }
+
+  /**
+   * Whole records of a stage's output from `offset`. The stage is found in
+   * the run's own `order`, so a name such as `..` or `__proto__` is no stage.
+   */
+  getStageOutput(
+    runId: string,
+    stage: string,
+    offset: number,
+    limit: number,
+  ): StageOutput {
+    this.findOtherRun();
+    const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
+    if (!run) throw new ApiError('not_found', 'There is no run with this id.');
+    const state = run.order.includes(stage) ? run.stages[stage] : undefined;
+    if (!state) {
+      throw new ApiError(
+        'not_found',
+        'There is no stage with this name in the run.',
+      );
+    }
+    const text = stageOutputText(stage, state);
+    if (text === undefined) {
+      throw new ApiError('no_output', 'This stage kept no output.');
+    }
+    const finished =
+      run.status !== 'running' ||
+      (state.status !== 'pending' && state.status !== 'running');
+    return readStageOutput(text, offset, limit, finished);
   }
 
   /**

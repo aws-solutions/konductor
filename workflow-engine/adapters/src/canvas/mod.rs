@@ -23,6 +23,7 @@ mod local;
 mod new_file;
 mod pages;
 mod server;
+mod stage_output;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::PathBuf;

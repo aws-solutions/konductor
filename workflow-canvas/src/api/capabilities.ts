@@ -92,6 +92,15 @@ export function runStopServed(capabilities: Capabilities): boolean {
 }
 
 /**
+ * Whether the page may read the output a stage kept. A server that does not
+ * list it cannot serve that file, so the page shows the live lines only, as it
+ * did before.
+ */
+export function stageOutputServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'getStageOutput');
+}
+
+/**
  * Why the output of a stage cannot be shown, when it cannot. Without the
  * event stream the run is followed by reading the run itself, which reports
  * the state of every stage and no console line.

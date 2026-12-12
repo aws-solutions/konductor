@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
-import { parseRunList } from './parse';
+import { parseRunList, parseStageOutput } from './parse';
 
 const RUN = {
   run_id: '20261024-0412-a7b3c',
@@ -79,5 +79,42 @@ describe('parseRunList', () => {
     ['a body that is a list', []],
   ])('fails on %s', (_, body) => {
     expect(() => parseRunList(body)).toThrow(ApiError);
+  });
+});
+
+describe('parseStageOutput', () => {
+  const OUTPUT = {
+    size: 109,
+    next_offset: 60,
+    records: [{ kind: 'final', text: 'Wrote DRAFT.md.', future_field: 1 }],
+    finished: false,
+    future_field: true,
+  };
+
+  it('reads the size, the next offset, each record and whether the stage ended', () => {
+    expect(parseStageOutput(OUTPUT)).toEqual({
+      size: 109,
+      nextOffset: 60,
+      records: [{ kind: 'final', text: 'Wrote DRAFT.md.' }],
+      finished: false,
+    });
+  });
+
+  it('keeps a kind it does not know, for the page to show as plain text', () => {
+    const later = { ...OUTPUT, records: [{ kind: 'tool', text: 'ls' }] };
+    expect(parseStageOutput(later).records).toEqual([
+      { kind: 'tool', text: 'ls' },
+    ]);
+  });
+
+  it.each([
+    ['a missing size', { size: undefined }],
+    ['a size that is not a whole number', { size: 1.5 }],
+    ['a negative next offset', { next_offset: -1 }],
+    ['a record with no text', { records: [{ kind: 'final' }] }],
+    ['records that are not a list', { records: {} }],
+    ['a finished that is not a boolean', { finished: 'yes' }],
+  ])('refuses %s', (_name, change) => {
+    expect(() => parseStageOutput({ ...OUTPUT, ...change })).toThrow(ApiError);
   });
 });

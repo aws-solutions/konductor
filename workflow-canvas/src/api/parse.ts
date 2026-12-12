@@ -15,6 +15,7 @@ import type {
   StageField,
   StageFields,
   StageKind,
+  StageOutput,
   StageView,
   WorkflowDocument,
   WorkflowView,
@@ -289,6 +290,20 @@ function parseRunSummary(value: unknown): RunSummary {
 /** Reads a `RunList`, newest first as the server sends it; unknown fields are ignored. */
 export function parseRunList(body: unknown): RunSummary[] {
   return arrayOf(objectOf(body).runs).map(parseRunSummary);
+}
+
+/** Reads a `StageOutput`; unknown fields are ignored, and so is a record's `kind` the page does not know. */
+export function parseStageOutput(body: unknown): StageOutput {
+  const output = objectOf(body);
+  return {
+    size: optionalInteger(output.size, 0) ?? fail(),
+    nextOffset: optionalInteger(output.next_offset, 0) ?? fail(),
+    records: arrayOf(output.records).map((value) => {
+      const record = objectOf(value);
+      return { kind: stringOf(record.kind), text: stringOf(record.text) };
+    }),
+    finished: booleanOf(output.finished),
+  };
 }
 
 /** Reads a `RunStarted`: the id of the run that was accepted. */

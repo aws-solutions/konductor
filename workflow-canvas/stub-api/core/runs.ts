@@ -11,6 +11,7 @@ import type {
 } from './model.ts';
 import { scriptOf, type TimedEvent } from './run-events.ts';
 import { servedOutputs } from './served-outputs.ts';
+import { stageOutputText } from './stage-output.ts';
 import { formatTimestamp, runIdPrefix } from './timestamp.ts';
 
 /** How long each simulated stage takes. */
@@ -237,7 +238,12 @@ export class RunSimulator {
     const done = this.isDone(run);
     const stages: Run['stages'] = {};
     run.order.forEach((name, index) => {
-      stages[name] = this.stageState(run, index, done);
+      const stage = this.stageState(run, index, done);
+      const kept = stageOutputText(name, stage);
+      stages[name] =
+        kept === undefined
+          ? stage
+          : { ...stage, output_bytes: new TextEncoder().encode(kept).length };
     });
     const halted = done && run.plan.block !== undefined;
     return {

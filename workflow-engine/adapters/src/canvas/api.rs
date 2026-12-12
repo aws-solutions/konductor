@@ -59,6 +59,7 @@ impl ApiError {
             "read_only_workflow" => (403, "This workflow is read-only."),
             "not_found" => (404, "There is no such path."),
             "workflow_not_kept" => (404, "This run did not keep a copy of its workflow."),
+            "no_output" => (404, "This stage kept no output."),
             "method_not_allowed" => (405, "This path does not accept that method."),
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
@@ -513,8 +514,8 @@ pub(super) fn start_run_with(
 }
 
 /// The contract's `Run`: the fields of the state document that it names, and no others, so the owner's process id and
-/// a session's process group stay on disk.
-fn run_json(run: &Run) -> Json {
+/// a session's process group stay on disk. `store` gives the size of each stage's output file.
+fn run_json(store: &FileRunStore, run: &Run) -> Json {
     let state = run.to_json();
     let mut out = Json::object();
     for key in [
@@ -533,15 +534,15 @@ fn run_json(run: &Run) -> Json {
             out.insert(key, value.clone());
         }
     }
-    out.insert("stages", stages_json(run, state.get("stages")));
+    out.insert("stages", stages_json(store, run, state.get("stages")));
     out
 }
 
-/// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported. A stage
-/// that has not passed has none.
-fn stages_json(run: &Run, kept: Option<&Json>) -> Json {
+/// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported, and
+/// `output_bytes`, the size of its output file when it kept one. A stage that has not passed has no paths.
+fn stages_json(store: &FileRunStore, run: &Run, kept: Option<&Json>) -> Json {
     let mut stages = Json::object();
-    for stage in &run.stages {
+    for (index, stage) in run.stages.iter().enumerate() {
         let mut entry = kept
             .and_then(|kept| kept.get(&stage.name))
             .cloned()
@@ -551,6 +552,9 @@ fn stages_json(run: &Run, kept: Option<&Json>) -> Json {
             .map(|p| Json::str(p))
             .collect();
         entry.insert("outputs", Json::Array(paths));
+        if let Some(bytes) = store.stage_output_size(&run.run_id, index, &stage.name) {
+            entry.insert("output_bytes", Json::Number(bytes));
+        }
         stages.insert(&stage.name, entry);
     }
     stages
@@ -699,7 +703,7 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .map_err(io_error)?
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
-    ok(wrap(&run))
+    ok(wrap(&store, &run))
 }
 
 /// Where a run says its workflow was found.
@@ -822,7 +826,7 @@ pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, Api
     })?;
     Ok(Reply {
         status: 202,
-        body: wrap(&run),
+        body: wrap(&store, &run),
     })
 }
 
@@ -952,9 +956,9 @@ pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> 
     ok(body)
 }
 
-fn wrap(run: &Run) -> Json {
+fn wrap(store: &FileRunStore, run: &Run) -> Json {
     let mut body = Json::object();
-    body.insert("run", run_json(run));
+    body.insert("run", run_json(store, run));
     body
 }
 

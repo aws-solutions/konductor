@@ -18,11 +18,11 @@ use std::collections::hash_map::RandomState;
 use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use workflow_core::events::Event;
+use workflow_core::events::{Event, MAX_RECORD_BYTES};
 use workflow_core::limits::MAX_FILE_BYTES;
 use workflow_core::ports::{Clock, PortError, RunStore};
 use workflow_core::rules::is_name;
@@ -294,15 +294,154 @@ impl FileRunStore {
             PortError(error.0.replace(&stages.display().to_string(), STAGES_DIR))
         };
         make_private_dir(&stages).map_err(short)?;
-        let name = format!("{index}-{stage}.jsonl");
         write_replacing_with(
-            &stages.join(&name),
+            &stages.join(stage_file_name(index, stage)),
             text.as_bytes(),
             Some(PRIVATE_FILE),
             temp_path,
         )
         .map_err(short)
     }
+
+    /// The path of the output file of stage `stage` at `index`, or `None` when the run has no `stages` folder. A
+    /// `stage` that is not a name and a `stages` that is not a plain folder are refused.
+    fn stage_path(
+        &self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+    ) -> Result<Option<PathBuf>, PortError> {
+        if !is_name(stage) {
+            return Err(PortError(format!("`{stage}` is not a stage name")));
+        }
+        let stages = self.run_dir(run_id)?.join(STAGES_DIR);
+        // shortcut: a `stages` swapped for a link between this check and the open is followed. Only the owner of the run
+        // folder can swap it; open by folder handle if that changes.
+        match fs::symlink_metadata(&stages) {
+            Ok(meta) if meta.is_dir() => Ok(Some(stages.join(stage_file_name(index, stage)))),
+            Ok(_) => Err(PortError(format!(
+                "{} is not a folder (a link is not followed)",
+                stages.display()
+            ))),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(io_error("could not read", &stages, e)),
+        }
+    }
+
+    /// The size in bytes of the output file of stage `stage` at `index`, or `None` when it has none that can be read:
+    /// no file, or a link or other kind of file where it should be.
+    pub fn stage_output_size(&self, run_id: &str, index: usize, stage: &str) -> Option<u64> {
+        let path = self.stage_path(run_id, index, stage).ok()??;
+        fs::symlink_metadata(path)
+            .ok()
+            .filter(fs::Metadata::is_file)
+            .map(|meta| meta.len())
+    }
+
+    /// Reads whole records of the output file of stage `stage` at `index`, from `offset` on, whose lines add up to at
+    /// most `limit` bytes. The first record is read even when its line alone is longer, so every read moves on. An
+    /// `offset` inside a record moves to the start of the next one, and one past the end reads as the end. A last line
+    /// with no newline yet is left for a later read. `None` when the stage kept no file. A link at the file or at
+    /// `stages`, another kind of file, a line that is not UTF-8 and a line longer than any record are errors.
+    pub fn read_stage_output(
+        &self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+        offset: u64,
+        limit: u64,
+    ) -> Result<Option<StageOutputRead>, PortError> {
+        let Some(path) = self.stage_path(run_id, index, stage)? else {
+            return Ok(None);
+        };
+        let mut file = match open_no_follow(&path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(io_error("could not open", &path, e)),
+        };
+        let meta = file
+            .metadata()
+            .map_err(|e| io_error("could not read", &path, e))?;
+        if !meta.is_file() {
+            return Err(PortError(format!(
+                "{} is not a regular file",
+                path.display()
+            )));
+        }
+        let size = meta.len();
+        let from = offset.min(size);
+        // The byte before `from` says whether `from` is the start of a record.
+        let back = u64::from(from > 0);
+        // Room for the rest of a record that `from` is inside, then the lines up to `limit` and one more whole line.
+        let window = back * (1 + MAX_STAGE_LINE_BYTES) + limit + MAX_STAGE_LINE_BYTES;
+        let mut bytes = Vec::new();
+        file.seek(SeekFrom::Start(from - back))
+            .and_then(|_| file.take(window).read_to_end(&mut bytes))
+            .map_err(|e| io_error("could not read", &path, e))?;
+        let full = bytes.len() as u64 == window;
+        let too_long = || {
+            PortError(format!(
+                "{} has a line longer than a record",
+                path.display()
+            ))
+        };
+        let newline_from = |at: usize| bytes[at..].iter().position(|&b| b == b'\n');
+        let mut at = back as usize;
+        if back == 1 && bytes.first() != Some(&b'\n') {
+            match newline_from(0) {
+                Some(end) if end as u64 > MAX_STAGE_LINE_BYTES => return Err(too_long()),
+                Some(end) => at = end + 1,
+                None if full => return Err(too_long()),
+                // Inside a last line with no newline yet, so the next read begins here again.
+                None => {
+                    return Ok(Some(StageOutputRead {
+                        size,
+                        lines: Vec::new(),
+                        next_offset: from,
+                    }))
+                }
+            }
+        }
+        let start = at;
+        let mut lines = Vec::new();
+        while let Some(length) = newline_from(at) {
+            if !lines.is_empty() && (at - start + length + 1) as u64 > limit {
+                break;
+            }
+            let line = std::str::from_utf8(&bytes[at..at + length])
+                .map_err(|_| PortError(format!("{} is not UTF-8", path.display())))?;
+            lines.push(line.to_string());
+            at += length + 1;
+        }
+        if lines.is_empty() && full {
+            return Err(too_long());
+        }
+        Ok(Some(StageOutputRead {
+            size,
+            lines,
+            next_offset: from - back + at as u64,
+        }))
+    }
+}
+
+/// What one [`FileRunStore::read_stage_output`] gave.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageOutputRead {
+    /// The size of the file in bytes.
+    pub size: u64,
+    /// The lines of the records read, each without its newline.
+    pub lines: Vec<String>,
+    /// Where the next read begins: the start of the record after the last one read.
+    pub next_offset: u64,
+}
+
+/// The longest line a stage record can have: a text of [`MAX_RECORD_BYTES`] that JSON escapes to six bytes each, as a
+/// control character is, and the rest of the record.
+const MAX_STAGE_LINE_BYTES: u64 = 6 * MAX_RECORD_BYTES as u64 + 64;
+
+/// The name of the output file of the stage `stage` at `index` in run order, in `stages`.
+fn stage_file_name(index: usize, stage: &str) -> String {
+    format!("{index}-{stage}.jsonl")
 }
 
 /// The line that tells a failed append. It names the run and the log file, and no folder.
@@ -581,6 +720,8 @@ pub(crate) fn temp_path(path: &Path) -> PathBuf {
 }
 
 /// Opens a file for reading without following a link at its last component.
+// shortcut: only Unix gets `O_NOFOLLOW`; elsewhere a link is followed. Add `FILE_FLAG_OPEN_REPARSE_POINT` if Windows is
+// ever supported.
 pub(crate) fn open_no_follow(path: &Path) -> std::io::Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
@@ -953,6 +1094,177 @@ mod tests {
         );
         assert!(!store.runs_dir().join(&older).join(STAGES_DIR).exists());
         assert!(fs::symlink_metadata(store.runs_dir().join(&old).join(STAGES_DIR)).is_ok());
+    }
+
+    /// Three records of 10, 11 and 10 bytes, newlines included.
+    const THREE: &str = "{\"a\":\"1\"}\n{\"b\":\"22\"}\n{\"c\":\"3\"}\n";
+
+    fn read(store: &FileRunStore, run_id: &str, offset: u64, limit: u64) -> StageOutputRead {
+        store
+            .read_stage_output(run_id, 0, "plan", offset, limit)
+            .unwrap()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_stage_output_is_read_in_whole_records_from_an_offset() {
+        let (_project, mut store, run_id, _path) = run_with_stage_path("workflow-run-store-read");
+        store.write_stage_output(&run_id, 0, "plan", THREE).unwrap();
+        let all = read(&store, &run_id, 0, 1000);
+        assert_eq!(
+            all.lines,
+            ["{\"a\":\"1\"}", "{\"b\":\"22\"}", "{\"c\":\"3\"}"]
+        );
+        assert_eq!((all.size, all.next_offset), (31, 31));
+        // A limit takes the records that fit, and always the first one.
+        let two = read(&store, &run_id, 0, 21);
+        assert_eq!((two.lines.len(), two.next_offset), (2, 21));
+        let one = read(&store, &run_id, 0, 1);
+        assert_eq!((one.lines.len(), one.next_offset), (1, 10));
+        // An offset inside a record moves to the next record start.
+        for inside in [1, 5, 9] {
+            let next = read(&store, &run_id, inside, 1000);
+            assert_eq!(next.lines, ["{\"b\":\"22\"}", "{\"c\":\"3\"}"], "{inside}");
+        }
+        assert_eq!(read(&store, &run_id, 10, 1000).lines.len(), 2);
+        let last = read(&store, &run_id, 25, 1000);
+        assert_eq!((last.lines.len(), last.next_offset), (0, 31));
+        // An offset past the end reads as the end.
+        let past = read(&store, &run_id, 500, 1000);
+        assert_eq!((past.lines.len(), past.next_offset), (0, 31));
+    }
+
+    #[test]
+    fn a_last_line_with_no_newline_is_left_for_a_later_read() {
+        let (_project, mut store, run_id, _path) =
+            run_with_stage_path("workflow-run-store-partial");
+        store
+            .write_stage_output(&run_id, 0, "plan", "{\"a\":\"1\"}\n{\"b\":")
+            .unwrap();
+        let first = read(&store, &run_id, 0, 1000);
+        assert_eq!((first.lines.len(), first.next_offset), (1, 10));
+        let rest = read(&store, &run_id, 10, 1000);
+        assert_eq!((rest.lines.len(), rest.next_offset), (0, 10));
+        let inside = read(&store, &run_id, 12, 1000);
+        assert_eq!((inside.lines.len(), inside.next_offset), (0, 12));
+    }
+
+    #[test]
+    fn a_line_longer_than_any_record_is_refused() {
+        let (_project, mut store, run_id, _path) = run_with_stage_path("workflow-run-store-long");
+        let long = "x".repeat(MAX_STAGE_LINE_BYTES as usize + 10) + "\n";
+        store.write_stage_output(&run_id, 0, "plan", &long).unwrap();
+        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 1).is_err());
+        assert!(store.read_stage_output(&run_id, 0, "plan", 1, 1).is_err());
+    }
+
+    #[test]
+    fn a_stage_with_no_file_has_no_output_and_no_size() {
+        let (_project, mut store, run_id, _path) = run_with_stage_path("workflow-run-store-none");
+        assert_eq!(
+            store.read_stage_output(&run_id, 0, "plan", 0, 10).unwrap(),
+            None
+        );
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+        store
+            .write_stage_output(&run_id, 1, "other", THREE)
+            .unwrap();
+        assert_eq!(
+            store.read_stage_output(&run_id, 0, "plan", 0, 10).unwrap(),
+            None
+        );
+        assert_eq!(store.stage_output_size(&run_id, 1, "other"), Some(31));
+    }
+
+    #[test]
+    fn a_stage_name_that_is_not_a_name_reads_no_file() {
+        let (_project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-read-name");
+        store.write_stage_output(&run_id, 0, "plan", THREE).unwrap();
+        let stages = path.parent().unwrap();
+        // Files at the names that `..`, `a%2Fb` and `../plan` would make if they were used.
+        for name in ["0-...jsonl", "0-a%2Fb.jsonl"] {
+            fs::write(stages.join(name), THREE).unwrap();
+        }
+        for stage in ["..", "a%2Fb", "../plan", ""] {
+            assert!(
+                store.read_stage_output(&run_id, 0, stage, 0, 10).is_err(),
+                "{stage}"
+            );
+            assert_eq!(store.stage_output_size(&run_id, 0, stage), None, "{stage}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stage_output_read_follows_no_link() {
+        let (project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-read-link");
+        let target = project.join("elsewhere.txt");
+        fs::write(&target, THREE).unwrap();
+        store
+            .write_stage_output(&run_id, 1, "other", THREE)
+            .unwrap();
+        std::os::unix::fs::symlink(&target, &path).unwrap();
+        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+        // A `stages` that is a link is not looked into.
+        let stages = path.parent().unwrap();
+        fs::remove_dir_all(stages).unwrap();
+        let outside = project.join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("0-plan.jsonl"), THREE).unwrap();
+        std::os::unix::fs::symlink(&outside, stages).unwrap();
+        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+    }
+
+    /// A record whose text is [`MAX_RECORD_BYTES`] control characters, each escaped to six bytes: the longest line a
+    /// record can have.
+    fn longest_record() -> String {
+        format!(
+            "{{\"kind\":\"final\",\"text\":\"{}\"}}\n",
+            "\\u0001".repeat(MAX_RECORD_BYTES)
+        )
+    }
+
+    #[test]
+    fn the_longest_record_is_read_whole_from_its_start_and_from_inside_the_one_before() {
+        let (_project, mut store, run_id, _path) =
+            run_with_stage_path("workflow-run-store-longest");
+        let line = longest_record();
+        store
+            .write_stage_output(&run_id, 0, "plan", &line.repeat(2))
+            .unwrap();
+        let first = read(&store, &run_id, 0, 1);
+        assert_eq!(
+            (first.lines.len(), first.next_offset),
+            (1, line.len() as u64)
+        );
+        let next = read(&store, &run_id, 1, 1);
+        assert_eq!(
+            (next.lines.len(), next.next_offset),
+            (1, 2 * line.len() as u64)
+        );
+    }
+
+    #[test]
+    fn a_line_that_is_not_utf8_is_refused() {
+        let (_project, mut store, run_id, path) = run_with_stage_path("workflow-run-store-utf8");
+        store.write_stage_output(&run_id, 0, "plan", THREE).unwrap();
+        fs::write(&path, b"{\"kind\":\"final\",\"text\":\"\xff\"}\n").unwrap();
+        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
+    }
+
+    #[test]
+    fn a_folder_where_the_stage_file_should_be_has_no_size() {
+        let (_project, mut store, run_id, path) = run_with_stage_path("workflow-run-store-dir");
+        store
+            .write_stage_output(&run_id, 1, "other", THREE)
+            .unwrap();
+        fs::create_dir(&path).unwrap();
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
     }
 
     #[test]

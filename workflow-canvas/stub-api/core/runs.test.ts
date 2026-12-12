@@ -148,12 +148,17 @@ describe('a simulated run that is blocked', () => {
     const runId = runs.start('hello', STAGES, GOAL, { block });
     clock.advance(60 * STAGE_MS);
     const stages = runs.get(runId)?.stages ?? {};
-    expect(Object.keys(stages.plan ?? {})).toEqual(['status', 'outputs']);
+    expect(Object.keys(stages.plan ?? {})).toEqual([
+      'status',
+      'outputs',
+      'output_bytes',
+    ]);
     expect(Object.keys(stages.review ?? {})).toEqual(['status', 'outputs']);
     expect(stages.build).toEqual({
       status: 'blocked',
       reason: 'RESULT_MISSING',
       outputs: [],
+      output_bytes: expect.any(Number),
     });
   });
 
@@ -166,6 +171,7 @@ describe('a simulated run that is blocked', () => {
       status: 'blocked',
       reason,
       outputs: [],
+      ...(reason === 'STOPPED' ? {} : { output_bytes: expect.any(Number) }),
     });
   });
 
@@ -238,7 +244,12 @@ describe('a declared output that a run leaves unwritten', () => {
     expect(run?.status).toBe('halted');
     expect(run?.exit_code).toBe(1);
     expect(run?.stages).toEqual({
-      draft: { status: 'blocked', reason: 'OUTPUT_MISSING', outputs: [] },
+      draft: {
+        status: 'blocked',
+        reason: 'OUTPUT_MISSING',
+        outputs: [],
+        output_bytes: expect.any(Number),
+      },
       review: { status: 'pending', outputs: [] },
     });
   });
@@ -271,6 +282,7 @@ describe('a declared output that a run leaves unwritten', () => {
       status: 'blocked',
       reason: 'RESULT_MISSING',
       outputs: [],
+      output_bytes: expect.any(Number),
     });
   });
 });

@@ -172,6 +172,23 @@ export interface RunStage {
   reason?: StageReason;
   /** The project-relative paths the stage's result reported. Empty unless the stage passed. */
   outputs: string[];
+  /** The size of the stage's output file, when it kept one. */
+  output_bytes?: number;
+}
+
+/** One line of a stage's output file. */
+export interface StageOutputRecord {
+  kind: string;
+  text: string;
+}
+
+/** The answer of `getStageOutput`: whole records of a stage's output file from an offset. */
+export interface StageOutput {
+  size: number;
+  next_offset: number;
+  records: StageOutputRecord[];
+  /** The stage has ended, or the run has. */
+  finished: boolean;
 }
 
 /** One row of the run history: a run of the root, newest first. */

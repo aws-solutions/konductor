@@ -212,3 +212,21 @@ export interface RunSummary {
   /** True when the server cut `goal`. */
   goal_truncated: boolean;
 }
+
+/** One line of a stage's output file. */
+export interface StageOutputRecord {
+  /** `final`, `stderr`, `note` or `cut`, or a kind of a later server, which is shown as plain text. */
+  kind: string;
+  text: string;
+}
+
+/** What `GET /api/runs/{id}/stages/{stage}/output` returns: whole records from an offset. */
+export interface StageOutput {
+  /** The size of the file in bytes. */
+  size: number;
+  /** Where the next read begins. */
+  nextOffset: number;
+  records: StageOutputRecord[];
+  /** The stage has ended, or the run has, so the file will not grow. */
+  finished: boolean;
+}

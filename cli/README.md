@@ -1405,13 +1405,16 @@ directory or anything bigger is treated as not there, and a link is never follow
   another place does not stand in for it. A state from before the place was kept is looked up as a bare name, and a
   place this build does not know reads `true`. A
   run with no copy is 404 `workflow_not_kept`, and a copy that is a link, not a file, over 262144 bytes, not UTF-8 or
-  not the bytes the run hashed is 500 `io_error`. The text is never written to the log. The call that reads a
-  run whose log is behind its state completes the log when the workspace lock is free. Ctrl+C (or the terminate signal) ends the
-  sessions of a live run with their process group and then the server, with exit `0`. A second signal ends the program
-  at once and leaves the session to end by its own time limit, and the run stays `running` until the next `flow view` or
-  `flow run` looks at it. If the server is killed instead, the next `flow run` or `flow view` run ends what is left, by
-  the rules of `flow run`. The code in this example was used and is no longer valid. In a project that has `hello-plan`,
-  and with a script for the `fake` harness:
+  not the bytes the run hashed is 500 `io_error`. The text is never written to the log. `GET
+  /api/runs/{id}/stages/{stage}/output` reads whole records of a stage's file in `stages/` from a byte offset, at most
+  256 KiB a call, and a stage with no file is 404 `no_output`. The stage name in the path is only compared with the
+  run's own stages, so it never becomes part of a path, and a link at the file or at `stages/` is 500 `io_error`.
+  The call that reads a run whose log is behind its state completes the log when the workspace lock is free. Ctrl+C (or
+  the terminate signal) ends the sessions of a live run with their process group and then the server, with exit `0`. A
+  second signal ends the program at once and leaves the session to end by its own time limit, and the run stays
+  `running` until the next `flow view` or `flow run` looks at it. If the server is killed instead, the next `flow run`
+  or `flow view` run ends what is left, by the rules of `flow run`. The code in this example was used and is no longer
+  valid. In a project that has `hello-plan`, and with a script for the `fake` harness:
 
   ```text
   $ konductor flow view hello-plan --harness fake --fake-script script.json

@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.18.0
+  version: 1.21.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -140,6 +140,10 @@ info:
     Version 1.18.0 only adds: the session gains `project_root`, and the
     operations `listWorkflows` and `openWorkflow`. The path `/api/workflows`
     takes `GET` as well as `POST`, so its 405 answer lists both.
+    Version 1.21.0 only adds: the operation `getStageOutput` and the error
+    code `no_output`, and a stage of a run gains `output_bytes`. A client that
+    does not call `getStageOutput` is not affected, and one that sees
+    `no_output` treats it like any other 404.
 
     **Conventions**
 
@@ -396,6 +400,23 @@ info:
     `workflow_hash`, is 500 `io_error`, so the text is always the text the
     run hashed. The call takes the bearer token and the checks of the other
     reads.
+
+    **A stage's output.** When a stage's session ends, passed or blocked, the
+    run keeps what it gave back in one file: its final message, the tail of
+    its standard error and the notes of the harness, with any value that
+    looks like a secret removed, as for a console line. The file is JSON
+    Lines, one record of `kind` and `text` per line, and `output_bytes` of
+    the stage is its size. `GET /api/runs/{id}/stages/{stage}/output` reads
+    whole records of it from a byte `offset`, and gives `next_offset` to read
+    from next. The answer comes at once and never waits: a `stage_state`
+    event of the stage tells a client there is more to read. A later release
+    may write the file while the session runs; then a `console` event of the
+    stage tells it too. A stage whose session never started or gave back
+    nothing, as a stopped one, a stage of a run from before the files were
+    kept, and a stage of one of the older runs of the workspace, whose files a
+    later start removed, have none (404 `no_output`). A client that
+    does not find `getStageOutput` in `capabilities` does not call it, and
+    shows a stage as it did before.
 
     **Run events.** `GET /api/runs/{id}/events` returns what happened in a
     run as an ordered list of events, each with a `seq` that goes up by one
@@ -721,6 +742,7 @@ paths:
                   - listAgents
                   - getRunEvents
                   - getRunWorkflow
+                  - getStageOutput
                   - stopRun
                   - listRuns
                   - listLibrary
@@ -2812,6 +2834,133 @@ paths:
           $ref: '#/components/responses/TooLarge'
         '500':
           $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/stages/{stage}/output:
+    get:
+      operationId: getStageOutput
+      summary: Read what a stage's session gave back
+      description: |
+        Returns whole records of the output file of one stage, from `offset`
+        on. See **A stage's output**. The answer comes at once.
+
+        The checks come in this order: the query (400 `bad_request`), the run
+        (404 `not_found`, for a malformed id as well), the stage (404
+        `not_found` for a name that is not one of the run's stages, as the
+        path sends it with nothing decoded), and then the file (404
+        `no_output` when the stage kept none, 500 `io_error` when the file or
+        its folder is a link, is not a regular file, or holds a line that is
+        not a record). The server finds the stage in the run's own list and
+        makes the file name from it, so no text of the request is part of a
+        path.
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` that `POST /api/run` returned.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+        - name: stage
+          in: path
+          required: true
+          description: The name of a stage of the run, as in its `order`.
+          schema:
+            type: string
+          example: write
+        - name: offset
+          in: query
+          required: false
+          description: |
+            The byte of the file to read from. It defaults to 0. An offset
+            inside a record moves to the start of the next one, and one past
+            the end reads as the end. Given more than once, it is 400
+            `bad_request`.
+          schema:
+            type: integer
+            minimum: 0
+          example: 0
+        - name: limit
+          in: query
+          required: false
+          description: |
+            The most bytes of the file to read, from 1 to 262144 (256 KiB),
+            which is also the default. An answer holds whole records whose
+            lines add up to no more than this, and always the first record
+            after `offset`, even one whose line alone is longer, so every read
+            moves on. Given more than once, it is 400 `bad_request`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 262144
+          example: 262144
+      responses:
+        '200':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: Whole records of the file, and where to read from next.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageOutput'
+              examples:
+                passed:
+                  summary: The whole output of a stage that passed
+                  value:
+                    size: 109
+                    next_offset: 109
+                    records:
+                      - kind: final
+                        text: Wrote DRAFT.md with the greeting.
+                      - kind: stderr
+                        text: 'warning: no tests ran'
+                    finished: true
+                more:
+                  summary: A read that stopped at its limit
+                  value:
+                    size: 109
+                    next_offset: 60
+                    records:
+                      - kind: final
+                        text: Wrote DRAFT.md with the greeting.
+                    finished: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: >-
+            There is no run with this id, the run has no stage of this name,
+            or the stage kept no output.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                not_found:
+                  summary: There is no run with this id
+                  value:
+                    error: There is no run with this id.
+                    code: not_found
+                no_stage:
+                  summary: The run has no stage of this name
+                  value:
+                    error: There is no stage with this name in the run.
+                    code: not_found
+                no_output:
+                  summary: The stage kept no output
+                  value:
+                    error: This stage kept no output.
+                    code: no_output
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedGet'
+        '500':
+          $ref: '#/components/responses/StorageFailure'
 components:
   securitySchemes:
     bearerAuth:
@@ -3915,6 +4064,13 @@ components:
           $ref: '#/components/schemas/StageReason'
         outputs:
           $ref: '#/components/schemas/StageOutputs'
+        output_bytes:
+          type: integer
+          minimum: 0
+          description: |
+            The size in bytes of the file that keeps what the stage's session
+            gave back, which `getStageOutput` reads. It is left out when the
+            stage kept none, as for a stage whose session has not ended.
       allOf:
         - if:
             properties:
@@ -3956,6 +4112,51 @@ components:
         than 1024 bytes (bytes, not characters), is cut when it is served:
         the first 256 paths are kept and the longer path is left out.
       examples: [[DESIGN.md]]
+    StageOutput:
+      type: object
+      required: [size, next_offset, records, finished]
+      description: A part of the output file of a stage, as `getStageOutput` reads it.
+      properties:
+        size:
+          type: integer
+          minimum: 0
+          description: The size of the file in bytes now.
+        next_offset:
+          type: integer
+          minimum: 0
+          description: |
+            The offset to read from next: the start of the record after the
+            last one in `records`. It equals `size` when the whole file has
+            been read, and stays before a last line that has no newline yet.
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageOutputRecord'
+        finished:
+          type: boolean
+          description: |
+            The stage has ended, or the run has, so the file will not grow.
+    StageOutputRecord:
+      type: object
+      required: [kind, text]
+      description: |
+        One line of a stage's output file. A text of more than 8192 bytes is
+        split over several records of one kind.
+      properties:
+        kind:
+          type: string
+          description: |
+            `final` for the final message, `stderr` for the tail of standard
+            error, `note` for a note of the harness, and `cut` where bytes
+            were dropped. A later release may add kinds, so a client shows a
+            kind it does not know as plain text.
+          examples: [final]
+        text:
+          type: string
+          maxLength: 8192
+          description: |
+            The text, with any value that looks like a secret removed. It has
+            no color codes.
     Timestamp:
       type: string
       format: date-time
@@ -4322,6 +4523,7 @@ components:
         - forbidden_origin
         - read_only_workflow
         - not_found
+        - no_output
         - method_not_allowed
         - conflict
         - already_running
