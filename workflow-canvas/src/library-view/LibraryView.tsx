@@ -37,6 +37,9 @@ import {
 /** The Library's name for copying a shipped recipe into your folder to edit it. */
 export const COPY_AND_EDIT = 'Copy and edit';
 
+/** Its name when the copy opens on Run, after Start from Library. */
+export const COPY_AND_RUN = 'Copy and run';
+
 function copyNameOf(entry: LibraryEntry): string {
   const bare = entry.name.slice('library/'.length);
   return `${bare.slice(0, 59)}-copy`;
@@ -67,6 +70,7 @@ function EntryCard({
   openRef,
   openRefusal,
   copyRefusal,
+  copyAction,
 }: {
   entry: LibraryEntry;
   onOpen: () => void;
@@ -74,6 +78,7 @@ function EntryCard({
   openRef: (button: ButtonProps.Ref | null) => void;
   openRefusal?: string;
   copyRefusal?: string;
+  copyAction: string;
 }) {
   const actions = (
     <SpaceBetween direction="horizontal" size="xs">
@@ -87,13 +92,13 @@ function EntryCard({
         Open
       </Button>
       <Button
-        ariaLabel={`${COPY_AND_EDIT} ${entry.title}`}
+        ariaLabel={`${copyAction} ${entry.title}`}
         variant="primary"
         disabled={copyRefusal !== undefined}
         disabledReason={copyRefusal}
         onClick={onCopy}
       >
-        {COPY_AND_EDIT}
+        {copyAction}
       </Button>
     </SpaceBetween>
   );
@@ -147,7 +152,7 @@ function YoursSection({
       header={
         <Header
           variant="h2"
-          description="Your recipes in this project and in your own folder."
+          description="Your other recipes, in this project and in your own folder."
         >
           Yours
         </Header>
@@ -219,6 +224,7 @@ export function LibraryView({
   beforeRootMove = () => true,
   yours,
   moving = false,
+  copyAction = COPY_AND_EDIT,
   scheduler = timerScheduler,
 }: {
   ports: NextPorts;
@@ -239,6 +245,8 @@ export function LibraryView({
   yours?: YoursPorts;
   /** Whether an open of one of your recipes is in flight. */
   moving?: boolean;
+  /** The words of the copy button, which follow where the copy lands. */
+  copyAction?: string;
   scheduler?: Scheduler;
 }) {
   const movingReason = moving ? ROOT_MOVING : undefined;
@@ -440,7 +448,7 @@ export function LibraryView({
                     disabledReason={copyRefusal}
                     onClick={() => copyToEdit(opened.entry)}
                   >
-                    {COPY_AND_EDIT}
+                    {copyAction}
                   </Button>
                 </SpaceBetween>
               }
@@ -515,6 +523,7 @@ export function LibraryView({
                 {...(openRefusal === undefined ? {} : { openRefusal })}
                 {...(copyRefusal === undefined ? {} : { copyRefusal })}
                 onOpen={() => open(entry)}
+                copyAction={copyAction}
                 onCopy={() => copyToEdit(entry)}
                 openRef={(button) => {
                   if (button) entryButtons.current.set(entry.name, button);
@@ -538,7 +547,7 @@ export function LibraryView({
         )}
         <RecipeNameDialog
           visible={copying !== undefined}
-          header={`${COPY_AND_EDIT} this recipe`}
+          header={`${copyAction} this recipe`}
           submitLabel="Create copy"
           name={copyName}
           saving={saving}

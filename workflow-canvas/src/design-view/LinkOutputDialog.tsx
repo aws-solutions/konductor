@@ -92,6 +92,7 @@ export function LinkOutputDialog({
             <Input
               ref={nameField}
               value={values.outputName}
+              placeholder="greeting"
               invalid={!!shownNameError}
               autoComplete={false}
               onChange={({ detail }) => {
@@ -103,6 +104,7 @@ export function LinkOutputDialog({
           <FormField label="Output path" errorText={shownPathError}>
             <Input
               value={values.outputPath}
+              placeholder="GREETING.md"
               invalid={!!shownPathError}
               autoComplete={false}
               onChange={({ detail }) => {

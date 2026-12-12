@@ -292,7 +292,7 @@ can be changed and tried again. It goes as soon as any detail changes, because
 it was about the recipe it was given and not the one being typed.
 
 **New recipe** stays focusable but unavailable while a run is active, with the
-same reason as **Copy and edit**. Opening a new recipe over unsaved changes asks
+same reason as the copy button. Opening a new recipe over unsaved changes asks
 first, in the words of what is opening.
 
 ## The Library
@@ -306,17 +306,19 @@ opens the copy in Design so it can be edited, saved and run. Planned entries
 come last, under **Upcoming**, and show what they are waiting for, with no
 button to open or copy them. A ready shipped
 source omits the top-level `name` key. The lookup id supplies its name, and the
-copy gets the name entered in **Copy and edit** without rewriting the YAML. A valid
+copy gets the name entered in the copy dialog without rewriting the YAML. A valid
 empty response says that no shipped recipes are available. The contract
 allows at most 100 entries, 120 characters per title, and 240 characters per
 summary or planned reason.
+
+After **Start from Library** the button reads **Copy and run**, and the copy opens on Run.
 
 With a server that lists your recipes, **Yours** comes first. It is the list
 that **Open yours** shows on the start screen, with the same question before
 unsaved changes are dropped and the same greyed rows while a run is active.
 While one of them opens, the Library's other buttons wait too.
 
-The name field of each name dialog (Blank, **Copy and edit**, **New recipe**)
+The name field of each name dialog (Blank, the copy dialog, **New recipe**)
 takes the keyboard as the dialog opens. A field's error shows only once
 something is typed in it. A name that only its capitals break gets the
 lowercase name to use, such as "Use lowercase: test-run".
@@ -329,7 +331,7 @@ another tab is harmless because it has those same bytes. An edited or unrelated
 root, or either failed read, blocks editing and running until the page is
 reloaded. A non-retryable 4xx refusal is shown without a reconciliation read.
 
-**Copy and edit** stays focusable but unavailable while a run is active. Its reason
+The copy button stays focusable but unavailable while a run is active. Its reason
 says that the workspace already has an active run. The server also refuses a
 copy in that state with 409 `already_running` and the active `run_id`; it creates
 no file and does not move the session root.
@@ -454,7 +456,7 @@ that the view puts on its controls:
 | --------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `listLibrary`         | The list is not asked for. In its place: "This version of Konductor does not have the recipe library yet." |
 | `getLibraryWorkflow`  | **Open** is greyed, focusable, with that reason.                                                           |
-| `copyLibraryWorkflow` | **Copy and edit** and **Create copy** are greyed with that reason, and no copy dialog opens.               |
+| `copyLibraryWorkflow` | The copy button and **Create copy** are greyed with that reason, and no copy dialog opens.                 |
 | `createWorkflow`      | **New recipe** is greyed with "This version of Konductor cannot create a recipe from the page yet."        |
 | `getRunEvents`        | The run is followed by reading `GET /api/runs/{id}`, and the view says no output of a stage is reported.   |
 

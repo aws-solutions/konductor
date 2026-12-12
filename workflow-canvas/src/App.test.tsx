@@ -843,11 +843,11 @@ describe('App', () => {
     await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(1));
 
     fireEvent.click(screen.getByRole('button', { name: 'Library' }));
-    const startFrom = await screen.findByRole('button', {
+    const copyAndEdit = await screen.findByRole('button', {
       name: 'Copy and edit Adversarial pull request review',
     });
-    expect(startFrom.getAttribute('aria-disabled')).toBe('true');
-    expect((startFrom as HTMLButtonElement).disabled).toBe(false);
+    expect(copyAndEdit.getAttribute('aria-disabled')).toBe('true');
+    expect((copyAndEdit as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('drops the old run, history, and check source after copying', async () => {
@@ -1209,7 +1209,7 @@ describe('App, the start screen of a freshly opened page', () => {
     fireEvent.click(screen.getByRole('button', { name: choice }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: `Copy and edit ${READY_ENTRY.title}`,
+        name: `${choice === 'Start from Library' ? 'Copy and run' : 'Copy and edit'} ${READY_ENTRY.title}`,
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
@@ -1329,7 +1329,7 @@ describe('App, the start screen of a freshly opened page', () => {
     await startHeading();
     fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
     await screen.findByRole('button', {
-      name: `Copy and edit ${READY_ENTRY.title}`,
+      name: `Copy and run ${READY_ENTRY.title}`,
     });
     const places = screen.getByRole('navigation', { name: 'Places' });
     fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
@@ -1357,7 +1357,7 @@ describe('App, the start screen of a freshly opened page', () => {
     await startHeading();
     fireEvent.click(screen.getByRole('button', { name: 'Start from Library' }));
     await screen.findByRole('button', {
-      name: `Copy and edit ${READY_ENTRY.title}`,
+      name: `Copy and run ${READY_ENTRY.title}`,
     });
     const places = screen.getByRole('navigation', { name: 'Places' });
     fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
@@ -1672,5 +1672,42 @@ describe('App, the start screen of a freshly opened page', () => {
     expect(
       screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected'),
     ).toBe('true');
+  });
+
+  it('holds the Library actions still while one of yours opens from the Library', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    openWith({}, next);
+    await startHeading();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing hello' }));
+    const places = screen.getByRole('navigation', { name: 'Places' });
+    fireEvent.click(within(places).getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    expect(
+      screen
+        .getByRole('button', { name: 'New recipe' })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('greys your recipes in the Library while a run is active', async () => {
+    const next = fakeNextPorts({ listWorkflows: vi.fn(async () => [MINE]) });
+    render(
+      <App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={() => next} />,
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: 'Run' }));
+    startRunFromHeader();
+    await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+
+    const mine = await screen.findByRole('button', {
+      name: 'Open mine, all projects',
+    });
+    expect(mine.getAttribute('aria-disabled')).toBe('true');
   });
 });

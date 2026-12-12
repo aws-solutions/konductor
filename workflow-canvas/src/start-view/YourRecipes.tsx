@@ -37,9 +37,9 @@ type Listed =
 /**
  * The recipes of the project and user folders, other than the one the page
  * has open, each with where it lives. The start screen and the Library both
- * show it. Opening one
- * moves the session root to it. Without `open` the server cannot do that,
- * and each one shows the command that opens it in a new session instead.
+ * show it. Opening one moves the session root to it. Without `open` the
+ * server cannot do that, and each one shows the command that opens it in a
+ * new session instead.
  */
 export function YourRecipes({
   root,

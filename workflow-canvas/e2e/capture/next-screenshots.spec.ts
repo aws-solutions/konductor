@@ -219,11 +219,11 @@ async function startFromLibraryOnRun(canvas: WorkflowCanvasPage) {
   await page.getByRole('button', { name: 'Start from Library' }).click();
   await page
     .getByRole('button', {
-      name: 'Copy and edit Adversarial pull request review',
+      name: 'Copy and run Adversarial pull request review',
     })
     .click();
   const dialog = page.getByRole('dialog', {
-    name: 'Copy and edit this recipe',
+    name: 'Copy and run this recipe',
   });
   await dialog.getByLabel('Recipe name').fill(COPY_NAME);
   await dialog.getByRole('button', { name: 'Create copy' }).click();

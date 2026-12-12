@@ -62,3 +62,24 @@ describe('LinkOutputDialog', () => {
     expect(view.onError).toHaveBeenLastCalledWith(OUTPUT_NAME_ERROR);
   });
 });
+
+describe('LinkOutputDialog with outputs', () => {
+  it('opens on the output choice', () => {
+    render(
+      <LinkOutputDialog
+        sourceName="draft"
+        targetName="review"
+        outputs={[{ id: 'notes', name: 'notes', path: 'NOTES.md' }]}
+        values={{ outputName: '', outputPath: '' }}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+        onError={vi.fn()}
+      />,
+    );
+
+    expect(document.activeElement?.getAttribute('aria-haspopup')).toBe(
+      'listbox',
+    );
+  });
+});

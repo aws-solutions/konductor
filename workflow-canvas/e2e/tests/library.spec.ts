@@ -66,11 +66,11 @@ test('keeps Copy and edit unavailable while a run is active', async ({
   await expect(canvas.runStatus).toContainText('Running draft.');
 
   await openLibrary(canvas.page);
-  const startFrom = canvas.page.getByRole('button', {
+  const copyAndEdit = canvas.page.getByRole('button', {
     name: `Copy and edit ${READY}`,
   });
-  await expect(startFrom).toHaveAttribute('aria-disabled', 'true');
-  await startFrom.hover();
+  await expect(copyAndEdit).toHaveAttribute('aria-disabled', 'true');
+  await copyAndEdit.hover();
   await expect(canvas.page.getByRole('tooltip')).toContainText(
     'A run is already active in this workspace.',
   );

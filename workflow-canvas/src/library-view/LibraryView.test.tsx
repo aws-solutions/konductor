@@ -967,3 +967,24 @@ describe('the copy dialog', () => {
     ).toBeTruthy();
   });
 });
+
+describe('Yours in the Library, when an open goes wrong', () => {
+  it('blocks through the parent when an open of yours is uncertain', async () => {
+    const uncertain = new ApiError(
+      'Reload the page before editing or running anything.',
+      200,
+      ROOT_UNCERTAIN_CODE,
+    );
+    const { onRootUncertain } = subject(
+      {},
+      { yours: yoursPorts({ open: vi.fn(() => Promise.reject(uncertain)) }) },
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    await waitFor(() =>
+      expect(onRootUncertain).toHaveBeenCalledWith(uncertain.message),
+    );
+  });
+});

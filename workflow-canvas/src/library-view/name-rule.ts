@@ -17,7 +17,5 @@ export function nameErrorOf(name: string, empty: string): string | undefined {
   if (name === '') return empty;
   if (NAME_PATTERN.test(name)) return undefined;
   const lower = name.toLowerCase();
-  return lower !== name && NAME_PATTERN.test(lower)
-    ? `Use lowercase: ${lower}`
-    : NAME_RULE;
+  return NAME_PATTERN.test(lower) ? `Use lowercase: ${lower}` : NAME_RULE;
 }

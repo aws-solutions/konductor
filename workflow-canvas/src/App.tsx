@@ -37,7 +37,11 @@ import {
 } from './execution/core';
 import { timerScheduler } from './execution/timer-scheduler';
 import type { SwapRisk } from './launch/swap-guard';
-import { LibraryView } from './library-view/LibraryView';
+import {
+  COPY_AND_EDIT,
+  COPY_AND_RUN,
+  LibraryView,
+} from './library-view/LibraryView';
 import { TrustNote } from './library-view/TrustNote';
 import type { WorkflowDocument } from './api/types';
 import type { NextPorts } from './next-ui/next-http';
@@ -469,6 +473,7 @@ export function App({
           beforeRootMove={confirmRootMove}
           {...(yours === undefined ? {} : { yours })}
           moving={rootMoving}
+          copyAction={landing === 'execution' ? COPY_AND_RUN : COPY_AND_EDIT}
           onAnnounce={setLibraryAnnouncement}
           onRootUncertain={(message) => {
             setRootBlocked(message);
