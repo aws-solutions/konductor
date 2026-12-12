@@ -231,24 +231,26 @@ export function FieldForm({
           Stage fields
         </Box>
         {editableRules.map(renderField)}
+        {/* A fragment would be one slot of the SpaceBetween in React 19, so
+            the label would lose its gap. */}
         {readOnlyRules.length > 0 && (
-          <Box className="wf-panel-section-label" variant="awsui-key-label">
-            Other fields
-          </Box>
-        )}
-        {readOnlyRules.length > 0 && (
-          <KeyValuePairs
-            items={readOnlyRules.map((rule) => ({
-              label: rule.key,
-              value: (
-                <PlainValue
-                  name={rule.key}
-                  text={textOf(shown, rule.key)}
-                  note={notes[rule.key]}
-                />
-              ),
-            }))}
-          />
+          <SpaceBetween size="m">
+            <Box className="wf-panel-section-label" variant="awsui-key-label">
+              Other fields
+            </Box>
+            <KeyValuePairs
+              items={readOnlyRules.map((rule) => ({
+                label: rule.key,
+                value: (
+                  <PlainValue
+                    name={rule.key}
+                    text={textOf(shown, rule.key)}
+                    note={notes[rule.key]}
+                  />
+                ),
+              }))}
+            />
+          </SpaceBetween>
         )}
       </SpaceBetween>
     </form>

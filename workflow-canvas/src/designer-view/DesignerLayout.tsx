@@ -85,10 +85,10 @@ const EDITABLE =
 
 /**
  * The Designer in three columns: the components on the left (`children`;
- * with none, the column is left out), the drawing in the middle, and a side column on the right with a YAML tab
- * and a Properties tab. Each column is a landmark, so a screen reader can
- * jump to one without tabbing through the others. The side column folds with
- * a button. Cloudscape `Tabs` carries the tabs, with every panel kept mounted
+ * with none, the column is left out), the drawing in the middle, and a side
+ * column on the right with a YAML tab and a Properties tab. Each column is a
+ * landmark, so a screen reader can jump to one without tabbing through the
+ * others. The side column folds with a button. Cloudscape `Tabs` carries the tabs, with every panel kept mounted
  * so neither loses its scroll or its form state on a switch. It takes data
  * and callbacks only; it fetches and saves nothing.
  *

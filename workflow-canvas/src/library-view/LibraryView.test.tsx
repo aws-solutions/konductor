@@ -373,17 +373,10 @@ describe('LibraryView', () => {
     expect(screen.getByTestId('yaml-text').hasAttribute('readonly')).toBe(true);
     expect(screen.queryByTestId('library-live')).toBeNull();
     expect(onAnnounce).toHaveBeenCalledWith(`${READY.title} opened read-only.`);
-    for (const name of ['Save', /^Add agent-/]) {
+    for (const name of ['Save', /^Add agent-/, 'Undo', 'Redo']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.queryByTestId('components-tray')).toBeNull();
-    for (const name of ['Undo', 'Redo']) {
-      expect(
-        (screen.getByRole('button', { name }) as HTMLButtonElement).disabled ||
-          screen.getByRole('button', { name }).getAttribute('aria-disabled') ===
-            'true',
-      ).toBe(true);
-    }
     const back = screen.getByRole('button', { name: 'Back to Library' });
     expect(document.activeElement).toBe(back);
     fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
@@ -400,11 +393,9 @@ describe('LibraryView', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
-    expect(
-      within(properties)
-        .getByRole('button', { name: 'Delete stage' })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
+    for (const name of ['Delete stage', 'Move up', 'Move down']) {
+      expect(within(properties).queryByRole('button', { name })).toBeNull();
+    }
 
     fireEvent.click(back);
     expect(document.activeElement).toBe(

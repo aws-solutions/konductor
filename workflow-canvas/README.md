@@ -233,8 +233,8 @@ recipe it showed. The screen offers four ways to start:
   outcome line to edit later. It opens in Design. It is greyed, with the reason,
   when the server cannot create a recipe, when a run is active, or when the
   server lists no agent (then with the fix too). Until the outcome line is
-  edited, the title shows the recipe name and the outcome field shows the line
-  as a placeholder.
+  edited, the title shows the recipe name, the intent card says **No outcome
+  yet**, and the outcome field shows the line as a placeholder.
 - **Copy from Library** opens the Library. The copy made there opens in Design.
 - **Start from Library** opens the Library too, but the copy opens in Run, with
   a note giving the `konductor flow trust` command for it. The note can be
@@ -300,7 +300,8 @@ first, in the words of what is opening.
 
 The **Library** view lists recipes shipped by the server. Ready entries open
 read-only with their Library description, the same Design drawing and YAML
-pane as a recipe file, and no components tray, Add stage or Save. **Start
+pane as a recipe file, and no components tray, Add stage, Save, Undo, Redo,
+Delete stage, Move up or Move down. **Start
 from** asks for a recipe name, copies the entry into the workflows folder,
 where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
@@ -1169,10 +1170,11 @@ breaks.
 - **A read-only recipe** (the server says `read_only`) can be looked at, and
   a stage can be selected. Its name and agent cannot be changed. Prompt fields
   and YAML stay readable and copyable but cannot be changed. The components
-  tray and **Add stage** are not shown, and neither is **Save** beside the
-  drawing; **Save** in the page header, **Delete stage**, **Undo**, **Redo**,
-  and their shortcuts are off. A note says why, and each disabled button stays
-  focusable and gives the same reason in a tooltip.
+  tray, **Add stage**, **Undo**, **Redo**, **Delete stage**, **Move up** and
+  **Move down** are not shown, and neither is **Save** beside the drawing;
+  **Save** in the page header and the undo shortcuts are off. A note says why,
+  and each disabled button stays focusable and gives the same reason in a
+  tooltip.
 - **A save whose answer is lost** (no answer, a server error, or a 200 that the
   page cannot read) may still have written the file. The page reads the file
   again: if it holds the text that was sent, the save counts as done. If it

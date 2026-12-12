@@ -406,6 +406,25 @@ describe('FieldForm, a key the page does not edit', () => {
     ]);
   });
 
+  it('shows the note of a plain-text key under its value', () => {
+    render(
+      <FieldForm
+        stageName="draft"
+        rules={RULES}
+        agents={AGENTS}
+        values={start}
+        readOnlyKeys={['prompt', 'prompt_file']}
+        notes={{ prompt_file: 'Edit the file by hand.' }}
+        onChange={() => {}}
+      />,
+    );
+
+    const pairs = wrapper().findKeyValuePairs()!.findItems();
+    expect(pairs[1]?.findValue()?.getElement().textContent).toBe(
+      '-Edit the file by hand.',
+    );
+  });
+
   it('says nothing about a later step', () => {
     renderWithReadOnly();
 
@@ -449,5 +468,6 @@ describe('FieldForm, locked', () => {
     expect(textbox('prompt').readOnly).toBe(true);
     expect(textbox('prompt_file').readOnly).toBe(true);
     expect(errorOf('name')).toBeUndefined();
+    expect(textbox('name').getAttribute('aria-invalid')).not.toBe('true');
   });
 });

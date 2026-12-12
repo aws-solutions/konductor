@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { buildGraph, stageNodeId } from './build-graph';
+import { NO_OUTCOME, buildGraph, stageNodeId } from './build-graph';
 import { NODE_GAP, NODE_HEIGHT, NODE_WIDTH } from './layout';
 import type { WorkflowSpec } from './model';
 
@@ -168,6 +168,15 @@ describe('buildGraph', () => {
       );
     },
   );
+
+  it('names an intent with no outcome for a screen reader', () => {
+    const { nodes } = buildGraph(
+      { ...HELLO, intent: { outcome: ' ' } },
+      'kiro-cli',
+    );
+
+    expect(nodes[0]?.ariaLabel).toBe(`Intent: ${NO_OUTCOME}`);
+  });
 
   it('names each node for a screen reader', () => {
     const { nodes } = buildGraph(HELLO, 'kiro-cli');

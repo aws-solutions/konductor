@@ -30,7 +30,13 @@ import {
   SAVED_HASH,
   type FakeEdits,
 } from '../test-support/fake-edits';
-import { HELLO_DOCUMENT, HELLO_TEXT } from '../test-support/fixtures';
+import {
+  HELLO_DOCUMENT,
+  HELLO_TEXT,
+  HELLO_VIEW,
+} from '../test-support/fixtures';
+import { BLANK_OUTCOME } from '../designer/core/outcome-text';
+import { NO_OUTCOME } from '../graph';
 import { DesignView, type StageFieldsByKind } from './DesignView';
 import { FINDINGS_PER_PAGE, FINDINGS_SHOWN_MOST } from './findings';
 
@@ -603,19 +609,6 @@ describe('DesignView, a read-only workflow', () => {
         .hasAttribute('disabled'),
     ).toBe(true);
 
-    const controls = ['Delete stage', 'Move down'];
-    for (const label of controls) expect(isOff(button(label))).toBe(true);
-
-    for (const control of controls.map(button)) {
-      await act(async () => control.focus());
-      const cloudscape = wrapper()
-        .findAllButtons()
-        .find((one) => one.getElement() === control);
-      expect(
-        cloudscape?.findDisabledReason()?.getElement().textContent,
-      ).toContain(READ_ONLY_REASON);
-    }
-
     await openYaml();
     const yaml = screen.getByTestId('yaml-text') as HTMLTextAreaElement;
     expect(yaml.readOnly).toBe(true);
@@ -632,7 +625,18 @@ describe('DesignView, a read-only workflow', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
-  it('keeps history controls off when a reload makes the workflow read-only', async () => {
+  it('offers no stage actions in Properties, since none could act', async () => {
+    drawn({ document: { ...HELLO_DOCUMENT, readOnly: true } });
+    await settle();
+    await openProperties();
+
+    const panel = within(panelOf('Properties'));
+    expect(panel.queryByRole('button', { name: 'Delete stage' })).toBeNull();
+    expect(panel.queryByRole('button', { name: 'Move up' })).toBeNull();
+    expect(panel.queryByRole('button', { name: 'Move down' })).toBeNull();
+  });
+
+  it('drops the history controls when a reload makes the workflow read-only', async () => {
     const { edits, editorOf } = drawn();
     await settle();
     await openProperties();
@@ -645,28 +649,13 @@ describe('DesignView, a read-only workflow', () => {
     });
     await settle();
 
-    for (const label of ['Undo', 'Redo']) {
-      const control = button(label);
-      expect(isOff(control)).toBe(true);
-      await act(async () => control.focus());
-      const cloudscape = wrapper()
-        .findAllButtons()
-        .find((one) => one.getElement() === control);
-      expect(
-        cloudscape?.findDisabledReason()?.getElement().textContent,
-      ).toContain(READ_ONLY_REASON);
+    for (const name of ['Undo', 'Redo']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
     }
 
     await openYaml();
     const yaml = screen.getByTestId('yaml-text') as HTMLTextAreaElement;
     expect(yaml.value).toBe(HELLO_TEXT);
-
-    for (const label of ['Undo', 'Redo']) {
-      await act(async () => {
-        fireEvent.click(button(label));
-      });
-      expect(yaml.value).toBe(HELLO_TEXT);
-    }
 
     for (const modifiers of [
       { ctrlKey: true },
@@ -2728,6 +2717,23 @@ describe('DesignView, the intent', () => {
     });
   };
 
+  it('says a blank recipe has no outcome yet on its card', async () => {
+    drawn({
+      document: {
+        ...HELLO_DOCUMENT,
+        text: HELLO_TEXT.replace(
+          'outcome: Add a greeting to the README',
+          `outcome: ${BLANK_OUTCOME}`,
+        ),
+        view: { ...HELLO_VIEW, intent: { outcome: BLANK_OUTCOME } },
+      },
+    });
+    await settle();
+
+    expect(intentCard().textContent).toContain(NO_OUTCOME);
+    expect(intentCard().textContent).not.toContain(BLANK_OUTCOME);
+  });
+
   it('opens the keys of the intent when its card is picked', async () => {
     drawn();
     await settle();
@@ -3197,6 +3203,21 @@ describe('DesignView, the prompt of a stage', () => {
     expect(plainValue('prompt_file')).toBe('review.md');
   });
 
+  it('says why a prompt it cannot edit has no box', async () => {
+    drawn({
+      document: withText(
+        TEXT_WITH_PROMPT.replace('prompt: Write', 'prompt: !!str Write'),
+      ),
+    });
+    await settle();
+    await openProperties();
+
+    expect(
+      within(panelOf('Properties')).queryByRole('textbox', { name: 'prompt' }),
+    ).toBeNull();
+    expect(plainValue('prompt')).toContain('has an anchor or a tag');
+  });
+
   it('steps back over a typed prompt with Undo', async () => {
     drawn({ document: WITH_PROMPT });
     await settle();
@@ -3259,6 +3280,9 @@ describe('DesignView, saving while the text is typed over', () => {
     expect(
       addButton().findDisabledReason()?.getElement().textContent,
     ).toContain('at most');
+    // No banner says it, so the tray does.
+    expect(screen.queryByTestId('stage-keys-frozen')).toBeNull();
+    expect(screen.getByTestId('tray-hint').textContent).toContain('at most');
   });
 
   // One save held open, walked through: the box refuses typing while it runs,

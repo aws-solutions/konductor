@@ -131,7 +131,7 @@ test('keeps every workflow control read-only when the server says so', async ({
   await expect(properties.getByLabel('agent', { exact: true })).toBeDisabled();
   await expect(
     properties.getByRole('button', { name: 'Delete stage' }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
 });
 
 test('shows the text of the workflow under YAML', async ({ canvas }) => {

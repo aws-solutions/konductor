@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from '../support/editing-fixtures';
 import {
   openDeclaringChecks,
@@ -1263,6 +1263,66 @@ test('capture the Design view with a stage that reads its prompt from a file', a
   await expect(designer.promptFile).toHaveText('review.md');
 
   await saveFullPageScreenshot(designer.page, 'next-design-prompt-file');
+});
+
+// A blank recipe still holds its starter ask, which the page does not show
+// as the outcome.
+async function openBlank(
+  canvas: WorkflowCanvasPage,
+  request: APIRequestContext,
+) {
+  await overwriteWorkflow(
+    request,
+    SAMPLE_TEXT.replace(
+      '  outcome: Add a greeting to the README\n',
+      '  outcome: Say what the run must achieve.\n',
+    ),
+  );
+  await canvas.page.reload();
+  await canvas.node('node-intent').click();
+  await expect(
+    canvas.page.getByRole('textbox', { name: 'outcome' }),
+  ).toHaveValue('');
+}
+
+test('capture a blank recipe in Design', async ({ canvas, request }) => {
+  await openBlank(canvas, request);
+
+  await saveFullPageScreenshot(canvas.page, 'next-design-blank');
+});
+
+test('capture a blank recipe in Design in the dark mode', async ({
+  canvas,
+  request,
+}) => {
+  await canvas.switchTheme();
+  await openBlank(canvas, request);
+
+  await saveFullPageScreenshot(canvas.page, 'next-design-blank-dark');
+});
+
+// One edit typed over the YAML: the one banner says to save it.
+async function typeOverYaml(designer: DesignerPage) {
+  await designer.openYaml();
+  const box = designer.page.getByTestId('yaml-text');
+  await box.fill(`${await box.inputValue()}# a note\n`);
+  await expect(designer.page.getByTestId('stage-keys-frozen')).toBeVisible();
+}
+
+test('capture the Design view over a YAML edit', async ({ designer }) => {
+  await typeOverYaml(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-yaml-edit');
+});
+
+test('capture the Design view over a YAML edit in the dark mode', async ({
+  canvas,
+  designer,
+}) => {
+  await canvas.switchTheme();
+  await typeOverYaml(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-yaml-edit-dark');
 });
 
 async function openIntentKeys(designer: DesignerPage) {

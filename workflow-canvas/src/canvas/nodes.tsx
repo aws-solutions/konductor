@@ -7,6 +7,7 @@ import {
   DATA_OUT,
   NODE_HEIGHT,
   NODE_WIDTH,
+  NO_OUTCOME,
   SEQUENCE_IN,
   SEQUENCE_OUT,
   stageCardHeight,
@@ -185,6 +186,7 @@ function IntentCounts({ params, checks }: { params: number; checks: number }) {
 /** The start of the workflow: the outcome it is for, with a run order out. */
 export function IntentNode({ data }: NodeProps<FlowNode<IntentGraphNode>>) {
   const movable = useContext(ReorderContext);
+  const blank = data.outcome.trim() === '';
   return (
     <div className="wf-node wf-node-intent" data-testid="node-intent">
       <NodeShape
@@ -193,8 +195,12 @@ export function IntentNode({ data }: NodeProps<FlowNode<IntentGraphNode>>) {
         radius={NODE_RADIUS.intent}
       />
       <div className="wf-node-title">INTENT</div>
-      <div className="wf-node-intent-outcome" title={data.outcome}>
-        {data.outcome}
+      <div
+        className="wf-node-intent-outcome"
+        data-blank={blank ? 'true' : undefined}
+        title={blank ? NO_OUTCOME : data.outcome}
+      >
+        {blank ? NO_OUTCOME : data.outcome}
       </div>
       {data.readOnly ? (
         <IntentCounts params={data.paramCount} checks={data.checkCount} />
