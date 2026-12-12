@@ -84,7 +84,7 @@
 //!
 //! **No inherited files.** Rust opens every file with close-on-exec, so a session does not inherit the run lock or any
 //! other file this process holds. The session gets no standard input. Its standard error is read on its own thread, and
-//! the last [`MAX_SESSION_STDERR_BYTES`] of it go back to the caller for the terminal.
+//! the last [`MAX_SESSION_STDERR_BYTES`] of it go back to the caller, for the terminal and the stage's output file.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};

@@ -89,6 +89,8 @@ impl Harness for LiveHarness {
             return SessionOutcome {
                 end: SessionEnd::Exited(0),
                 final_message: SUCCESS.to_string(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
             };
         }
         let args = vec!["-c".to_string(), "exec sleep 60".to_string()];
@@ -114,6 +116,8 @@ impl Harness for LiveHarness {
         SessionOutcome {
             end,
             final_message: launched.output,
+            errors_tail: String::new(),
+            notes: Vec::new(),
         }
     }
 }

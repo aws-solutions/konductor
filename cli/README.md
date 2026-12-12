@@ -1233,9 +1233,10 @@ directory or anything bigger is treated as not there, and a link is never follow
   files that may be the agent, and a Kiro markdown agent (its tools are not read) fail the same way. A session that ends with an
   exit status other than 0, or cannot start, prints one line on stderr with the stage and the status, and under it the
   last 4 KiB of the session's own standard error, cut to printable text, so that a missing login or an unsupported flag
-  shows. That text goes to the terminal only. The run state never holds it, and there is no redaction of secret-looking
-  values. A session that passes the stage limit gets a terminate signal for its whole process group, then a kill after
-  10 seconds, and its stage is `blocked` with `TIMEOUT`.
+  shows. That text goes to the terminal with no redaction of secret-looking values. The stage's output file in the
+  run folder keeps it too, cleaned. The run state never holds it. A session that passes the stage limit gets a
+  terminate signal for its whole process group, then a kill after 10 seconds, and its stage is `blocked` with
+  `TIMEOUT`.
 
   The session is started under `timeout -k 10s <limit> <program> <args>`, with `gtimeout` used where that is the name
   (GNU coreutils on macOS, `brew install coreutils`). Both are looked up on `PATH`, in absolute folders only, and so is `kiro-cli` (also for `doctor`), so a file in
@@ -1269,12 +1270,13 @@ directory or anything bigger is treated as not there, and a link is never follow
   top-level `result` string is used. If no complete `result` is in that head, the reply reads as above, and the stderr
   line says the output was truncated. A session that exited with another status stays a failure whatever the head holds.
   To go back, set `keep_head_bytes` to 0 in `claude_harness.rs` and drop the head scan. A reply with `"is_error": true`
-  is `SESSION_FAILED` whatever the exit status, with its text on stderr. A failed session also shows the last 4 KiB of
-  its standard error under the failure line, as on `kiro-cli`. Claude Code looks for `.claude/agents` in the project
-  root, in each folder above it up to the git top folder (the nearest wins), and then in your home folder, and the
-  catalog that checks the stages looks in the same places and in the same order. If a stage's agent is in none of them,
-  `flow run` exits `64` before the first stage, in the same way as on `kiro-cli`, and a Kiro agent file of the same name
-  does not count. The catalog finds the agent by its `name`, as Claude Code does (see Trust below).
+  is `SESSION_FAILED` whatever the exit status, with its text on stderr, secret-looking values hidden. A failed session
+  also shows the last 4 KiB of its standard error under the failure line, as on `kiro-cli`. Claude Code looks for
+  `.claude/agents` in the project root, in each folder above it up to the git top folder (the nearest wins), and then in
+  your home folder, and the catalog that checks the stages looks in the same places and in the same order. If a stage's
+  agent is in none of them, `flow run` exits `64` before the first stage, in the same way as on `kiro-cli`, and a Kiro
+  agent file of the same name does not count. The catalog finds the agent by its `name`, as Claude Code does (see Trust
+  below).
 
   The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. It holds
   the `goal` of the run, so `flow run --json`, which prints the state, shows it too, and on Unix the run folder is made
@@ -1284,14 +1286,19 @@ directory or anything bigger is treated as not there, and a link is never follow
   writes cut short. A failed append prints one `warning:` line on standard error for the run, naming the file and not its
   folder, and does not fail the run. The run folder also holds `workflow.yml` (mode 0600), the exact bytes of the
   workflow that the run's `workflow_hash` is the hash of, written just before the first state, for a run
-  started by `flow run` or by `flow view` alike. A run from before has none. While a session runs the state also holds `session_group`, its process group and
-  the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
-  sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
-  keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
-  `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the
-  run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process ends,
-  however it ends, so a run that such a process left `running` reads as `halted` on the next start. A session has its
-  own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP reaches the owner and not the session. On
+  started by `flow run` or by `flow view` alike. A run from before has none. When a stage's session ends, passed or
+  blocked, `stages/<index>-<stage>.jsonl` in the run folder (mode 0600, in a 0700 folder) keeps its final message (the
+  last 1 MiB), its standard error tail and the harness notes, as JSON Lines with secret-looking values shown as
+  `(not shown)`. A session that gave back nothing writes no file. This is best effort: a secret that does not look like
+  one is kept. A failed write prints one `warning:` line and does not change the stage's result. Each start removes
+  `stages/` from all but the newest 20 runs, and keeps their `state.json`. While a session runs the state also holds
+  `session_group`, its process group and the start time of that group's leader, and the next state write after the
+  session ends removes it. `flow run` makes sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and
+  adds it if it is missing, keeping every other line. Only one run is active in a workspace: the run holds an OS file
+  lock on `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second)
+  and the run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process
+  ends, however it ends, so a run that such a process left `running` reads as `halted` on the next start. A session has
+  its own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP reaches the owner and not the session. On
   `kiro-cli` and on `claude`, the owner handles SIGINT, SIGQUIT (Ctrl-\), SIGTERM and SIGHUP while the run is active: it
   prints one line that it is stopping the session, sends the terminate signal to the session's whole group, waits 10
   seconds, kills what is left, marks the stage `blocked` with `SESSION_FAILED`, writes the run as `halted` and exits

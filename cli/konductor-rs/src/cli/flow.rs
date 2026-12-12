@@ -6029,6 +6029,8 @@ mod tests {
             SessionOutcome {
                 end: SessionEnd::Exited(0),
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
             }
         }
     }

@@ -12,9 +12,10 @@
 //! the same list the trust summary shows, read from the same file, so nothing is approved that the user was not shown.
 //!
 //! **Standard error.** When a session fails, the last 4 KiB of its standard error are printed under the failure line,
-//! through `note`, so the user can tell a login problem from a bad flag. They are cut to printable text and are never
-//! part of the outcome, so they do not reach the run state. There is no redaction of secret-looking values: a program
-//! that prints a secret to its standard error shows it on this terminal, as it would if it had been run there.
+//! through `note`, so the user can tell a login problem from a bad flag. They are cut to printable text, with no
+//! redaction of secret-looking values: a program that prints a secret to its standard error shows it on this terminal,
+//! as it would if it had been run there. The tail and each note are also in the outcome, for the stage's output file,
+//! where the runner cleans them. They never reach the run state.
 //!
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness, so a session starts only
 //! while the repo tool configuration is unchanged.
@@ -60,6 +61,21 @@ pub(crate) fn with_stderr(line: String, errors: &str) -> String {
     text
 }
 
+/// Tells `note` the line, with the tail of standard error under it when `errors` is given, and keeps the line alone in
+/// `notes`. The stage's output file holds the tail in a record of its own.
+pub(crate) fn tell(
+    note: &mut dyn FnMut(&str),
+    notes: &mut Vec<String>,
+    line: String,
+    errors: Option<&str>,
+) {
+    match errors {
+        Some(errors) => note(&with_stderr(line.clone(), errors)),
+        None => note(&line),
+    }
+    notes.push(line);
+}
+
 /// Runs each stage in a headless Kiro CLI session.
 pub struct KiroHarness<'a> {
     launcher: &'a mut dyn ProcessLauncher,
@@ -68,7 +84,8 @@ pub struct KiroHarness<'a> {
     /// The folder a session starts in: the project root (D25).
     cwd: String,
     /// Told when a session does not end well: one line with the stage and why, and under it the tail of the session's
-    /// standard error, if it printed any. It is for the terminal and is not part of the run state.
+    /// standard error, if it printed any. It is for the terminal. The outcome keeps the same line for the stage's
+    /// output file.
     note: Box<dyn FnMut(&str) + 'a>,
     /// Where the lines a session prints go as it prints them. `None` keeps them for the final message only.
     console: Option<ConsoleTaps>,
@@ -101,10 +118,18 @@ impl<'a> KiroHarness<'a> {
     }
 
     fn refuse(&mut self, stage: &str, why: &str) -> SessionOutcome {
-        (self.note)(&format!("stage `{stage}` did not start: {why}"));
+        let mut notes = Vec::new();
+        tell(
+            &mut *self.note,
+            &mut notes,
+            format!("stage `{stage}` did not start: {why}"),
+            None,
+        );
         SessionOutcome {
             end: SessionEnd::NotStarted,
             final_message: String::new(),
+            errors_tail: String::new(),
+            notes,
         }
     }
 }
@@ -146,47 +171,59 @@ impl Harness for KiroHarness<'_> {
             None => self.launcher.launch(&launch, started),
         };
         let stage = session.stage;
+        let errors = Some(launched.errors.as_str());
+        let mut notes = Vec::new();
+        let mut say =
+            |line: String, errors: Option<&str>| tell(&mut *self.note, &mut notes, line, errors);
         let end = match launched.end {
             LaunchEnd::Exited(0) => SessionEnd::Exited(0),
             LaunchEnd::Exited(code) => {
-                (self.note)(&with_stderr(
+                say(
                     format!("stage `{stage}`: the Kiro CLI session ended with exit status {code}."),
-                    &launched.errors,
-                ));
+                    errors,
+                );
                 SessionEnd::Exited(code)
             }
             LaunchEnd::TimedOut => {
-                (self.note)(&with_stderr(
+                say(
                     format!(
                         "stage `{stage}`: the Kiro CLI session passed its time limit and was stopped."
                     ),
-                    &launched.errors,
-                ));
+                    errors,
+                );
                 SessionEnd::TimedOut
             }
             LaunchEnd::Interrupted => {
-                (self.note)(&format!(
-                    "stage `{stage}`: the Kiro CLI session was stopped because the run was interrupted."
-                ));
+                say(
+                    format!(
+                        "stage `{stage}`: the Kiro CLI session was stopped because the run was interrupted."
+                    ),
+                    None,
+                );
                 SessionEnd::Interrupted
             }
             LaunchEnd::Stopped => {
-                (self.note)(&format!(
-                    "stage `{stage}`: the Kiro CLI session was stopped because a stop was requested for the run."
-                ));
+                say(
+                    format!(
+                        "stage `{stage}`: the Kiro CLI session was stopped because a stop was requested for the run."
+                    ),
+                    None,
+                );
                 SessionEnd::Stopped
             }
-            LaunchEnd::NotStarted(why) => {
-                (self.note)(&with_stderr(
+            LaunchEnd::NotStarted(ref why) => {
+                say(
                     format!("stage `{stage}`: the Kiro CLI session could not start: {why}"),
-                    &launched.errors,
-                ));
+                    errors,
+                );
                 SessionEnd::NotStarted
             }
         };
         SessionOutcome {
             end,
             final_message: launched.output,
+            errors_tail: launched.errors,
+            notes,
         }
     }
 }
@@ -194,6 +231,16 @@ impl Harness for KiroHarness<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_note_is_kept_whether_or_not_a_stderr_tail_is_shown_under_it() {
+        let mut shown = Vec::new();
+        let mut notes = Vec::new();
+        let mut note = |line: &str| shown.push(line.to_string());
+        tell(&mut note, &mut notes, "stopped".to_string(), None);
+        tell(&mut note, &mut notes, "failed".to_string(), Some("err\n"));
+        assert_eq!(notes, ["stopped", "failed"]);
+    }
 
     #[test]
     fn v2_gets_the_engine_flag_and_no_trust_flag() {

@@ -127,7 +127,12 @@ fn lock_is_free(project: &Path) -> bool {
 
 /// The names in `.konductor/runs/` of `project`, sorted.
 fn runs_names(project: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(project.join(".konductor/runs"))
+    file_names(&project.join(".konductor/runs"))
+}
+
+/// The names in `dir`, sorted.
+fn file_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
@@ -166,14 +171,19 @@ fn hello_plan_passes_through_the_real_run_store() {
         fs::read_to_string(project.path().join(".konductor/.gitignore")).unwrap(),
         "runs/\n"
     );
-    // The folder holds the state and its events, and no temporary file is left behind.
-    let mut names: Vec<String> =
-        fs::read_dir(project.path().join(".konductor/runs").join(&run.run_id))
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-    names.sort();
-    assert_eq!(names, ["events.jsonl", "state.json"]);
+    // The folder holds the state, its events and one output file for each stage, and no temporary file is left
+    // behind.
+    let dir = project.path().join(".konductor/runs").join(&run.run_id);
+    assert_eq!(file_names(&dir), ["events.jsonl", "stages", "state.json"]);
+    assert_eq!(
+        file_names(&dir.join("stages")),
+        ["0-plan.jsonl", "1-implement.jsonl"]
+    );
+    let implement = fs::read_to_string(dir.join("stages/1-implement.jsonl")).unwrap();
+    assert!(
+        implement.starts_with(r#"{"kind":"final","text":"Done.\nKONDUCTOR_RESULT"#),
+        "{implement}"
+    );
 }
 
 #[test]
@@ -195,6 +205,17 @@ fn a_missing_result_line_blocks_the_stage_and_the_next_stays_pending() {
             StageStatus::Blocked(Reason::ResultMissing),
             StageStatus::Pending
         ]
+    );
+    // The blocked stage keeps what it said, and the stage that never ran has no file.
+    let stages = project
+        .path()
+        .join(".konductor/runs")
+        .join(&run.run_id)
+        .join("stages");
+    assert_eq!(file_names(&stages), ["0-plan.jsonl"]);
+    assert_eq!(
+        fs::read_to_string(stages.join("0-plan.jsonl")).unwrap(),
+        "{\"kind\":\"final\",\"text\":\"I wrote PLAN.md.\"}\n"
     );
 }
 

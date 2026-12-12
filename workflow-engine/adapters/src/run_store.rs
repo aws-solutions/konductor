@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Run state on disk: `<project root>/.konductor/runs/<run-id>/state.json`, with `workflow.yml` beside it (the exact text
-//! of the workflow the run started from), git-ignored through
-//! `.konductor/.gitignore`.
+//! of the workflow the run started from) and `stages/<index>-<stage>.jsonl` for what each stage's session gave back,
+//! git-ignored through `.konductor/.gitignore`.
 //!
 //! Each state write also appends the stage changes it makes to `events.jsonl` in the same folder (see
 //! [`crate::run_events`]), after the state is in place. The state is the truth: a failed append is reported on standard
 //! error and does not fail the write.
 //!
-//! Nothing is read or written through a link: `.konductor`, `runs`, a run folder, `state.json` and `.gitignore` must
-//! each be what they say, or the store refuses. A state document is replaced as one step: it is written to a new file
-//! in the same folder and renamed over the old one.
+//! Nothing is read or written through a link: `.konductor`, `runs`, a run folder, `state.json`, `.gitignore`,
+//! `stages` and each stage file must each be what they say, or the store refuses. A state document is replaced as one
+//! step: it is written to a new file in the same folder and renamed over the old one.
 //!
 //! The one thing in a run folder that a process without the workspace lock writes is the stop marker (see
 //! [`crate::stop`]). The store only looks at it.
@@ -25,6 +25,7 @@ use std::sync::Arc;
 use workflow_core::events::Event;
 use workflow_core::limits::MAX_FILE_BYTES;
 use workflow_core::ports::{Clock, PortError, RunStore};
+use workflow_core::rules::is_name;
 use workflow_core::run::Run;
 use workflow_core::time::is_run_id;
 
@@ -39,6 +40,8 @@ pub const RUNS_DIR: &str = ".konductor/runs";
 pub const STATE_FILE: &str = "state.json";
 /// The file in each run folder that holds the exact text of the workflow the run started from.
 pub const WORKFLOW_FILE: &str = "workflow.yml";
+/// The folder in each run folder that holds one output file for each stage whose session ended.
+pub const STAGES_DIR: &str = "stages";
 /// The line in `.konductor/.gitignore` that keeps the runs out of git.
 pub const RUNS_IGNORE_PATTERN: &str = "runs/";
 
@@ -236,6 +239,70 @@ impl RunStore for FileRunStore {
         self.run_dir(run_id)
             .is_ok_and(|dir| StopMarker::in_run_dir(&dir).is_requested())
     }
+
+    /// A failed write is one line on standard error, which names the run and the stage.
+    fn write_stage_output(
+        &mut self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+        text: &str,
+    ) -> Result<(), PortError> {
+        let written = self.write_stage_file(run_id, index, stage, text);
+        if let Err(error) = &written {
+            let _ = writeln!(
+                std::io::stderr(),
+                "warning: The output of stage `{stage}` of run {run_id} was not kept: {}",
+                error.0
+            );
+        }
+        written
+    }
+
+    /// A `stages` that is not a plain folder is left alone, and `remove_dir_all` removes a link inside it, never what
+    /// the link points to.
+    fn prune_stage_outputs(&mut self, keep: usize) {
+        let Ok(ids) = self.list() else {
+            return;
+        };
+        let old = ids.len().saturating_sub(keep);
+        for run_id in &ids[..old] {
+            let stages = self.runs.join(run_id).join(STAGES_DIR);
+            if fs::symlink_metadata(&stages).is_ok_and(|meta| meta.is_dir()) {
+                let _ = fs::remove_dir_all(&stages);
+            }
+        }
+    }
+}
+
+impl FileRunStore {
+    /// Writes `<run>/stages/<index>-<stage>.jsonl` as one step, private to the owner, through no link.
+    fn write_stage_file(
+        &self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+        text: &str,
+    ) -> Result<(), PortError> {
+        if !is_name(stage) {
+            return Err(PortError(format!("`{stage}` is not a stage name")));
+        }
+        let stages = self.run_dir(run_id)?.join(STAGES_DIR);
+        // shortcut: `stages` is checked, then written into by path, so a swap in between is not seen, as for
+        // `state.json`. Closing it needs `openat` on a folder handle.
+        let short = |error: PortError| {
+            PortError(error.0.replace(&stages.display().to_string(), STAGES_DIR))
+        };
+        make_private_dir(&stages).map_err(short)?;
+        let name = format!("{index}-{stage}.jsonl");
+        write_replacing_with(
+            &stages.join(&name),
+            text.as_bytes(),
+            Some(PRIVATE_FILE),
+            temp_path,
+        )
+        .map_err(short)
+    }
 }
 
 /// The line that tells a failed append. It names the run and the log file, and no folder.
@@ -286,7 +353,17 @@ pub fn ensure_runs_ignored(project_root: &Path) -> Result<(), PortError> {
 
 /// Makes a folder, or accepts one that is there and is a real folder, not a link.
 fn make_dir(dir: &Path) -> Result<(), PortError> {
-    match fs::create_dir(dir) {
+    accept_dir(dir, fs::create_dir(dir))
+}
+
+/// [`make_dir`] for a folder that only its owner can enter.
+fn make_private_dir(dir: &Path) -> Result<(), PortError> {
+    accept_dir(dir, create_private_dir(dir))
+}
+
+/// The folder that `made` tried to make, when it made it or a real folder was there already.
+fn accept_dir(dir: &Path, made: std::io::Result<()>) -> Result<(), PortError> {
+    match made {
         Ok(()) => return Ok(()),
         Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
         Err(e) => return Err(io_error("could not make", dir, e)),
@@ -422,13 +499,14 @@ pub(crate) fn write_replacing(path: &Path, bytes: &[u8]) -> Result<(), PortError
     write_replacing_with(path, bytes, None, temp_path)
 }
 
-/// The mode of a run state file: the owner reads and writes it, and nobody else. A state holds the goal of a run.
+/// The mode of a run state file and of a stage output file: the owner reads and writes it, and nobody else. A state
+/// holds the goal of a run, and a stage file what its agent said.
 pub(crate) const PRIVATE_FILE: u32 = 0o600;
-/// The mode of a run folder: only the owner enters it.
+/// The mode of a run folder and of its `stages`: only the owner enters it.
 #[cfg(unix)]
 const PRIVATE_DIR: u32 = 0o700;
 
-/// Makes a run folder that only its owner can enter. The mode applies on Unix only.
+/// Makes a run folder, or its `stages`, that only its owner can enter. The mode applies on Unix only.
 fn create_private_dir(dir: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
@@ -706,6 +784,175 @@ mod tests {
             read_after_look(&path, 100, looked_at).unwrap().as_deref(),
             Some("new")
         );
+    }
+
+    /// A store with one run, and the path of the output file of its stage 0, `plan`.
+    fn run_with_stage_path(name: &str) -> (Scratch, FileRunStore, String, PathBuf) {
+        let project = Scratch::new(name);
+        let mut store = FileRunStore::open(&project).unwrap();
+        let run_id = store.reserve("20261105-1200").unwrap();
+        let path = store
+            .runs_dir()
+            .join(&run_id)
+            .join(STAGES_DIR)
+            .join("0-plan.jsonl");
+        (project, store, run_id, path)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stage_output_is_private_to_the_owner_and_replaced_whole() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode_of = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        let (_project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-stage-mode");
+        store
+            .write_stage_output(&run_id, 0, "plan", "one\n")
+            .unwrap();
+        store
+            .write_stage_output(&run_id, 0, "plan", "two\n")
+            .unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "two\n");
+        assert_eq!(mode_of(path.parent().unwrap()), 0o700);
+        assert_eq!(mode_of(&path), 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_a_stage_file_is_not_written_through() {
+        let (project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-stage-file-link");
+        let target = project.join("elsewhere.txt");
+        fs::write(&target, "theirs").unwrap();
+        create_private_dir(path.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&target, &path).unwrap();
+        assert!(store
+            .write_stage_output(&run_id, 0, "plan", "mine")
+            .is_err());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "theirs");
+        assert!(fs::symlink_metadata(&path)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_at_the_stages_folder_is_refused() {
+        let (project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-stages-link");
+        let target = project.join("elsewhere");
+        fs::create_dir(&target).unwrap();
+        std::os::unix::fs::symlink(&target, path.parent().unwrap()).unwrap();
+        assert!(store
+            .write_stage_output(&run_id, 0, "plan", "mine")
+            .is_err());
+        assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_stage_write_names_the_file_under_stages_and_not_its_full_path() {
+        let (_project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-stage-warning");
+        create_private_dir(path.parent().unwrap()).unwrap();
+        fs::create_dir(&path).unwrap();
+        let error = store
+            .write_stage_output(&run_id, 0, "plan", "mine")
+            .unwrap_err();
+        let stages = path.parent().unwrap().display().to_string();
+        assert!(error.0.contains("stages/0-plan.jsonl"), "{}", error.0);
+        assert!(!error.0.contains(&stages), "{}", error.0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_stages_folder_is_named_stages_and_not_by_its_full_path() {
+        let (project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-stages-warning");
+        let target = project.join("elsewhere");
+        fs::create_dir(&target).unwrap();
+        std::os::unix::fs::symlink(&target, path.parent().unwrap()).unwrap();
+        let error = store
+            .write_stage_output(&run_id, 0, "plan", "mine")
+            .unwrap_err();
+        let run = path
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .display()
+            .to_string();
+        assert!(error.0.starts_with("stages "), "{}", error.0);
+        assert!(!error.0.contains(&run), "{}", error.0);
+    }
+
+    #[test]
+    fn a_stage_name_that_is_not_a_name_is_refused() {
+        let (_project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-stage-name");
+        for stage in ["../plan", "a/b", ""] {
+            assert!(
+                store.write_stage_output(&run_id, 0, stage, "x").is_err(),
+                "{stage}"
+            );
+        }
+        assert!(!path.parent().unwrap().exists());
+    }
+
+    #[test]
+    fn a_prune_removes_the_stage_outputs_of_the_oldest_runs_and_keeps_their_state() {
+        let project = Scratch::new("workflow-run-store-prune");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let ids: Vec<String> = (0..21)
+            .map(|n| {
+                let run_id = store.reserve(&format!("20261105-12{n:02}")).unwrap();
+                store.write_state(&run_id, "{}").unwrap();
+                store
+                    .write_stage_output(&run_id, 0, "plan", "kept\n")
+                    .unwrap();
+                run_id
+            })
+            .collect();
+        store.prune_stage_outputs(20);
+        let dir = |run_id: &str| store.runs_dir().join(run_id);
+        assert!(!dir(&ids[0]).join(STAGES_DIR).exists());
+        assert!(dir(&ids[0]).join(STATE_FILE).is_file());
+        for run_id in &ids[1..] {
+            assert!(
+                dir(run_id).join(STAGES_DIR).join("0-plan.jsonl").is_file(),
+                "{run_id}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_prune_follows_no_link() {
+        let project = Scratch::new("workflow-run-store-prune-link");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let outside = project.join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("theirs.txt"), "theirs").unwrap();
+        let old = store.reserve("20261105-1200").unwrap();
+        std::os::unix::fs::symlink(&outside, store.runs_dir().join(&old).join(STAGES_DIR)).unwrap();
+        let older = store.reserve("20261105-1100").unwrap();
+        store
+            .write_stage_output(&older, 0, "plan", "kept\n")
+            .unwrap();
+        std::os::unix::fs::symlink(
+            &outside,
+            store.runs_dir().join(&older).join(STAGES_DIR).join("link"),
+        )
+        .unwrap();
+        store.reserve("20261105-1300").unwrap();
+        store.prune_stage_outputs(1);
+        assert_eq!(
+            fs::read_to_string(outside.join("theirs.txt")).unwrap(),
+            "theirs"
+        );
+        assert!(!store.runs_dir().join(&older).join(STAGES_DIR).exists());
+        assert!(fs::symlink_metadata(store.runs_dir().join(&old).join(STAGES_DIR)).is_ok());
     }
 
     #[test]

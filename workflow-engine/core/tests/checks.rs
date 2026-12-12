@@ -36,6 +36,8 @@ impl Harness for Succeeds {
         SessionOutcome {
             end: SessionEnd::Exited(0),
             final_message: DONE.to_string(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
         }
     }
 }
