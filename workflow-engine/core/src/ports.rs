@@ -344,8 +344,8 @@ pub trait RunStore {
         let _ = (run_id, params);
         Ok(())
     }
-    /// The values that [`RunStore::write_params`] kept, or `None` when the run has none, as a run from before they
-    /// were kept does not.
+    /// The values that [`RunStore::write_params`] kept, or `None` when the run has none, such as a run from before they
+    /// were kept.
     fn read_params(&self, run_id: &str) -> Result<Option<BTreeMap<String, String>>, PortError> {
         let _ = run_id;
         Ok(None)
