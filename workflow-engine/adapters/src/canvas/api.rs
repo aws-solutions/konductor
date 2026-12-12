@@ -1053,6 +1053,7 @@ mod outputs_tests {
             name: "write".to_string(),
             status,
             reported_outputs: reported.iter().map(|p| p.to_string()).collect(),
+            detail: None,
         }
     }
 

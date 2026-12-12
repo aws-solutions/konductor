@@ -257,6 +257,21 @@ pub fn console_text(raw: &str) -> Option<String> {
     (!text.trim().is_empty()).then(|| text.to_string())
 }
 
+/// The most bytes of the detail a blocked stage keeps, as UTF-8.
+pub const MAX_DETAIL_BYTES: usize = 4096;
+
+/// The detail a blocked stage keeps: each line cleaned as a console line is, the lines still apart, and at most
+/// [`MAX_DETAIL_BYTES`] bytes. `None` when nothing is left.
+pub fn stage_detail(raw: &str) -> Option<String> {
+    let lines: Vec<String> = raw
+        .lines()
+        .map(|line| redact_line(line).trim_end().to_string())
+        .collect();
+    let text = lines.join("\n");
+    let text = cut_line(text.trim(), MAX_DETAIL_BYTES).trim_end();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
 /// Removes the escape sequences that start with `ESC [` (colour, cursor) or `ESC ]` (title, link), and a lone `ESC`.
 fn strip_escapes(raw: &str) -> String {
     let mut clean = String::with_capacity(raw.len());
@@ -449,6 +464,7 @@ mod tests {
                     name: name.to_string(),
                     status: *status,
                     reported_outputs: Vec::new(),
+                    detail: None,
                 })
                 .collect(),
             checks: BTreeMap::new(),
@@ -770,6 +786,28 @@ mod tests {
 
     const HIDDEN: &str = "(not shown)";
     const AWS_KEY: &str = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+
+    #[test]
+    fn a_stage_detail_keeps_its_lines_hides_secrets_and_drops_colour() {
+        let raw = format!("check t: exit 1\r\n  \u{1b}[31mkey={AWS_KEY}\u{1b}[0m  \n  done\n\n");
+        assert_eq!(
+            stage_detail(&raw).as_deref(),
+            Some("check t: exit 1\n  key=(not shown)\n  done")
+        );
+        assert_eq!(stage_detail(" \n\u{1b}[0m\n"), None);
+    }
+
+    #[test]
+    fn a_stage_detail_is_cut_to_its_cap_on_a_character_boundary() {
+        let raw = format!("a{}", "é".repeat(3000));
+        let kept = stage_detail(&raw).expect("a detail");
+        assert_eq!(kept, format!("a{}", "é".repeat(2047)));
+        assert!(kept.len() <= MAX_DETAIL_BYTES);
+        assert_eq!(
+            stage_detail(&"b".repeat(5000)).map(|d| d.len()),
+            Some(MAX_DETAIL_BYTES)
+        );
+    }
 
     #[test]
     fn a_token_with_a_known_prefix_is_not_shown() {

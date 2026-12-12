@@ -140,8 +140,17 @@ struct Look {
     finished: bool,
     /// The run is not `running`, so a poll has nothing to wait for.
     ended: bool,
-    /// What each passed stage reported, by stage name, for the `passed` events of this look.
+    /// What the state adds to the stage events of this look.
+    state: FromState,
+}
+
+/// What a stage event is served with that the log does not keep: the state does.
+#[derive(Default)]
+struct FromState {
+    /// What each passed stage reported, by stage name, for the `passed` events.
     outputs: BTreeMap<String, Vec<String>>,
+    /// What blocked each blocked stage, by stage name, for the `blocked` events.
+    details: BTreeMap<String, String>,
 }
 
 impl Look {
@@ -152,7 +161,7 @@ impl Look {
             Json::Array(
                 self.events
                     .iter()
-                    .map(|e| event_json(run_id, e, &self.outputs))
+                    .map(|e| event_json(run_id, e, &self.state))
                     .collect(),
             ),
         );
@@ -162,37 +171,56 @@ impl Look {
     }
 }
 
-/// What each passed stage of `run` reported, by stage name.
-fn passed_outputs(run: &Run) -> BTreeMap<String, Vec<String>> {
-    run.stages
-        .iter()
-        .filter(|stage| stage.status == StageStatus::Passed)
-        .map(|stage| (stage.name.clone(), served_outputs(&run.run_id, stage)))
-        .collect()
+/// What each passed stage of `run` reported and what blocked each blocked one, by stage name.
+fn from_state(run: &Run) -> FromState {
+    FromState {
+        outputs: run
+            .stages
+            .iter()
+            .filter(|stage| stage.status == StageStatus::Passed)
+            .map(|stage| (stage.name.clone(), served_outputs(&run.run_id, stage)))
+            .collect(),
+        details: run
+            .stages
+            .iter()
+            .filter(|stage| matches!(stage.status, StageStatus::Blocked(_)))
+            .filter_map(|stage| Some((stage.name.clone(), stage.detail.clone()?)))
+            .collect(),
+    }
 }
 
 /// The served form of an event: the stored line with the run id. A `passed` stage event also carries the paths the
-/// stage reported, which the log does not keep: the state does.
-fn event_json(run_id: &str, event: &Event, outputs: &BTreeMap<String, Vec<String>>) -> Json {
+/// stage reported, and a `blocked` one what blocked it when the stage kept that.
+fn event_json(run_id: &str, event: &Event, state: &FromState) -> Json {
     let mut json = json::parse(&to_line(event)).unwrap_or_else(|_| Json::object());
     json.insert("run_id", Json::str(run_id));
-    if let EventBody::StageState {
-        stage,
-        status: StageStatus::Passed,
-    } = &event.body
-    {
-        let paths = outputs.get(stage).map_or_else(Vec::new, |paths| {
-            paths.iter().map(|p| Json::str(p)).collect()
-        });
-        json.insert("outputs", Json::Array(paths));
+    match &event.body {
+        EventBody::StageState {
+            stage,
+            status: StageStatus::Passed,
+        } => {
+            let paths = state.outputs.get(stage).map_or_else(Vec::new, |paths| {
+                paths.iter().map(|p| Json::str(p)).collect()
+            });
+            json.insert("outputs", Json::Array(paths));
+        }
+        EventBody::StageState {
+            stage,
+            status: StageStatus::Blocked(_),
+        } => {
+            if let Some(detail) = state.details.get(stage) {
+                json.insert("detail", Json::str(detail));
+            }
+        }
+        _ => {}
     }
     json
 }
 
 /// One look at the run: the hub first, the file second, and only the events that the hub's snapshot covers. The paths
-/// of the `passed` events come from the state, which is read once, after the file: the runner writes the state before
-/// the event, so that state holds the paths of every `passed` event the look serves. The same read tells whether the
-/// run has ended.
+/// of the `passed` events and the detail of the `blocked` ones come from the state, which is read once, after the
+/// file: the runner writes the state before the event, so that state holds them for every stage event the look serves.
+/// The same read tells whether the run has ended.
 fn look(hub: &RunEvents, store: &FileRunStore, run_id: &str, after: u64) -> Result<Look, ApiError> {
     // A reader that has everything the hub gave out gets no copy of the ring.
     let snapshot = hub.snapshot_after(run_id, after);
@@ -220,7 +248,7 @@ fn look(hub: &RunEvents, store: &FileRunStore, run_id: &str, after: u64) -> Resu
             next: after,
             finished: finished_at.is_some(),
             ended,
-            outputs: BTreeMap::new(),
+            state: FromState::default(),
         });
     }
     // A hub that has given out nothing for the run knows nothing of it, as after a restart: the file is all there is.
@@ -242,11 +270,11 @@ fn look(hub: &RunEvents, store: &FileRunStore, run_id: &str, after: u64) -> Resu
     if let Some(pending) = pending {
         merged.retain(|e| e.seq < pending);
     }
-    let outputs = passed_outputs(&run);
+    let state = from_state(&run);
     let mut events = Vec::new();
     let mut size = 0;
     for event in merged.into_iter().filter(|e| e.seq > after) {
-        size += event_json(run_id, &event, &outputs).compact().len();
+        size += event_json(run_id, &event, &state).compact().len();
         if size > MAX_ANSWER_BYTES && !events.is_empty() {
             break;
         }
@@ -258,7 +286,7 @@ fn look(hub: &RunEvents, store: &FileRunStore, run_id: &str, after: u64) -> Resu
         events,
         next,
         ended,
-        outputs,
+        state,
     })
 }
 
@@ -376,7 +404,7 @@ pub fn get_run_events(
             next: after,
             finished: false,
             ended: false,
-            outputs: BTreeMap::new(),
+            state: FromState::default(),
         }
         .answer(run_id));
     }
@@ -462,6 +490,7 @@ mod tests {
                 name: "write".to_string(),
                 status,
                 reported_outputs: values(reported),
+                detail: None,
             }],
             checks: BTreeMap::new(),
             owner: workflow_core::ports::Owner {
@@ -503,7 +532,7 @@ mod tests {
                 )
             })
             .expect("the log holds the passed event");
-        let served = event_json(&id, event, &seen.outputs);
+        let served = event_json(&id, event, &seen.state);
         assert_eq!(
             served.compact().matches("\"outputs\":[\"a.md\"]").count(),
             1,
@@ -539,7 +568,7 @@ mod tests {
                 )
             })
             .expect("the log holds the passed event");
-        let served = event_json(&id, event, &seen.outputs);
+        let served = event_json(&id, event, &seen.state);
         let Some(Json::Array(paths)) = served.get("outputs") else {
             panic!("no outputs in {}", served.compact());
         };

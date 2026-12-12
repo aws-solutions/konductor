@@ -172,6 +172,7 @@ reference.
 - `npm run dev:real <konductor>` in `workflow-canvas/` starts the real server on a temporary project and the dev page against it.
 - The canvas intent card opens its outcome for editing, and renaming a stage moves the `{stage.output}` references to it.
 - A freshly opened canvas page asks how to start: Blank (name only), Copy from Library, Start from Library, or keep the opened recipe.
+- A blocked stage keeps what blocked it as `detail` in the run state, secret-looking values hidden, and the canvas API serves it.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 

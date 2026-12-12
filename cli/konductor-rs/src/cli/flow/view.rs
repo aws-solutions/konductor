@@ -799,7 +799,7 @@ fn run_in_background(
         store,
         &mut project,
         &mut |stage, detail| {
-            // The page shows the reason code only. What blocked the stage goes to the log of the server.
+            // The stage keeps what blocked it, cleaned, for the page. The server's log gets the line as well.
             if let Some(detail) = detail {
                 let prefix = output::error_prefix(color, "konductor flow:");
                 let line = blocked_detail_line(&stage.name, detail);

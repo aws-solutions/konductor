@@ -8,7 +8,7 @@
 //! [`MAX_CHECK_RUN_MS`], so a run never spends more than that on checks.
 //!
 //! What goes to the state is the check's word, `verified` or `deferred`. What a failed check printed goes to a person
-//! as part of the detail line, never to the state.
+//! as part of the detail line, which the blocked stage keeps cleaned and cut.
 
 use crate::limits::{ECHO_LINES, ECHO_WIDTH, MAX_CHECK_RUN_MS};
 use crate::model::{Check, CheckKind, Stage, Workflow};

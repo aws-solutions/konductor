@@ -478,6 +478,41 @@ fn a_failed_check_names_its_id_and_the_end_of_its_output_in_the_detail() {
 }
 
 #[test]
+fn a_failed_check_is_kept_on_its_stage_with_secrets_hidden_and_a_passed_stage_keeps_none() {
+    let secret = "ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3z";
+    let outcome = run_workflow(
+        workflow(
+            vec![
+                run_check_kind("lint", &["make", "lint"]),
+                run_check_kind("tests-pass", &["make", "test"]),
+            ],
+            vec![stage("plan", &["lint"]), stage("build", &["tests-pass"])],
+        ),
+        World {
+            steps: vec![
+                exits(0),
+                Step {
+                    end: LaunchEnd::Exited(2),
+                    output: format!("token={secret}\nFAILED: widget\n"),
+                    errors: String::new(),
+                    takes_ms: 5,
+                },
+            ],
+            ..World::default()
+        },
+    );
+    let kept = "check tests-pass: exit 2\n  token=(not shown)\n  FAILED: widget";
+    assert_eq!(outcome.run.stages[0].detail, None);
+    assert_eq!(outcome.run.stages[1].detail.as_deref(), Some(kept));
+    let text = &outcome.store.states[&outcome.run.run_id];
+    assert!(!text.contains(secret), "{text}");
+    let read = Run::from_text(text).expect("a state");
+    assert_eq!(read.stages[1].detail.as_deref(), Some(kept));
+    // `report` still gets the line as the check printed it.
+    assert!(outcome.reported[1].1.as_deref().unwrap().contains(secret));
+}
+
+#[test]
 fn the_last_line_of_standard_output_does_not_run_into_the_first_of_standard_error() {
     let outcome = run_workflow(
         workflow(
