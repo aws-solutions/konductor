@@ -57,6 +57,7 @@ RID=${QH_RID:-$(basename "$R")}
 CLAUDE=${QH_CLAUDE:-$HOME/.toolbox/tools/claude-code/$(sed -n 's/^ARG CLAUDE_VERSION=//p' "$HERE/Dockerfile")/claude}
 OPENCODE=${QH_OPENCODE:-$HOME/.local/share/mise/installs/node/24.21.0/lib/node_modules/opencode-ai/bin/opencode.exe}
 CC_AUTH=${QH_CC_AUTH:-enterprise}; ROLE=${QH_BEDROCK_ROLE:-}; AWS=${QH_AWS:-aws}; BUILD_CTX=""; KEYS_DIR=""
+# shellcheck source=../bedrock-gateway.sh
 . "$HERE/../bedrock-gateway.sh"  # BEDROCK_POLICY, gateway_feed_cmd, gateway_start, gateway_stop
 CTX_NAME=""
 cleanup() {
@@ -212,7 +213,7 @@ run_args() {
   RUN_ARGS=(run -d --name "$NAME" --hostname quiet-host "${CBASE[@]}"
     -v "$CHECKOUT:/work/konductor" -v "$CS:/work/plant-counted-set:ro" -v "$NORMAL:/work/normal:ro"
     -v "$R:$R_IN" -v "$(dirname "$KIRO"):/opt/kiro-cli:ro"
-    -e PLANT_CHECKOUT=/work/konductor -e PLANT_CS=/work/plant-counted-set -e PLANT_NORMAL=/work/normal -e PLANT_R=$R_IN
+    -e PLANT_CHECKOUT=/work/konductor -e PLANT_CS=/work/plant-counted-set -e PLANT_NORMAL=/work/normal -e "PLANT_R=$R_IN"
     -e "PLANT_RID=$RID"
     -e "PLANT_KBIN=/opt/kiro-cli/$(basename "$KIRO")" -e PLANT_VENV=/opt/venv/bin/python -e TMPDIR=/tmp
     -e PATH=/opt/kiro-cli:/usr/local/bin:/usr/bin:/bin

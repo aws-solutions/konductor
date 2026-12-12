@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# shellcheck shell=bash
 # build_arm and under_home, the konductor arm builder two ops scripts share (run-ctx-test.sh, run-v4-followups.sh).
 # Sourced after lib.sh, never run. bash only. The caller sets KSHA (the konductor base commit) and CACHE before it calls build_arm.
 
@@ -74,6 +75,7 @@ build_cc_arm() {
   fi
   BUILT_ARM="cc-$name=dir:$tree"
   BUILT_HASH=$(printf '%s %s %s' "$base" "$oref" "$skills" | sha256sum | cut -d' ' -f1)
+  export BUILT_HASH
   under_home "$tree" && stop "the arm $name is under HOME"
   return 0
 }

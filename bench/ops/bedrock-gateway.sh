@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# shellcheck shell=bash
 # bedrock-gateway.sh: how a paid Claude Code or opencode run reaches Bedrock without the agent holding an AWS key. Shared by
 # quiet-host.sh (the plant waves) and run-ctx-test.sh (a Claude Code plan). Sourced, never run. bash only.
 #
@@ -31,7 +32,7 @@ gateway_feed_cmd() {
 # request. GW_SERVE (an array) replaces `node cli.js` to start the gateway elsewhere (inside the quiet-host container, with GW_PRICES
 # and GW_SPEND_FILE named as that side sees them). Returns 1, with everything started stopped again, when it cannot.
 gateway_start() {
-  local dir=$1 cap=$2 i
+  local dir=$1 cap=$2
   local -a serve=(node "$GW_LIB/cli.js")
   [ "${#GW_SERVE[@]}" -eq 0 ] || serve=("${GW_SERVE[@]}")
   mkfifo -m 600 "$dir/keys"
@@ -42,7 +43,7 @@ gateway_start() {
   node "$GW_LIB/cli.js" feed -- "${GW_FEED[@]}" > "$dir/keys" 2> /dev/null &
   GW_FEED_PID=$!
   # Two lines: {port, token} when it listens, {"keys":"ok"} when the feed's first keys are accepted. A feed that ends first failed.
-  for i in $(seq 1 1200); do   # up to 120 s: the helper may refresh a sign-in
+  for _ in $(seq 1 1200); do   # up to 120 s: the helper may refresh a sign-in
     [ "$(wc -l < "$dir/info")" -ge 2 ] && break
     kill -0 "$GW_FEED_PID" 2> /dev/null || break
     sleep 0.1
@@ -52,6 +53,8 @@ gateway_start() {
   GW_TOKEN=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8").split("\n")[0]).token' "$dir/info")
 }
 
+# GW_URL and GW_TOKEN are read by the sourcing script. They are not exported on purpose: no child process may inherit the token.
+# shellcheck disable=SC2034
 # gateway_stop: ends the feed and the gateway by pid. The gateway also ends by itself when the feed does.
 gateway_stop() {
   local p

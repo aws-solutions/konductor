@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# shellcheck shell=dash
 # The message helpers the ops scripts had copied (BACKLOG B-005). Sourced, never run. POSIX sh, as some scripts run
 # under sh. A script one folder down sources it as `. "$(dirname "$0")/../lib.sh"`, before it calls any helper and
 # before any `cd`. A script that needs another form (a log file, stderr, its own prefix) defines its own after the
@@ -77,10 +78,14 @@ cells_left() { while read -r t a r; do [ -e "$1/$t/$a/r$r.done" ] || echo "$t $a
 # PAID_CALL_PAT: the command lines (pgrep -f) of a paid call in flight: a bench run, a kiro-cli call, the Claude Code kit, an opencode run.
 # A script's own name is not in it: the restart chain's scripts (queue, studies R and T, P1 to P4, CC, OC, CA, the ctx test) wait for
 # hours holding no paid call, and a name match made D-334's recheck refuse on the waiting run-cc-plant.sh (2026-12-02 05:20).
-PAID_CALL_PAT='bench/runner/bench[.]js run|kiro-cli chat --no-interactive|claude-standard[.]sh|opencode run'
+export PAID_CALL_PAT='bench/runner/bench[.]js run|kiro-cli chat --no-interactive|claude-standard[.]sh|opencode run'
 
 # The kiro-cli build paid engines default to (D-312): the 3.7.0 file outside toolbox, whose PATH copy moves on update.
+# The two lines below stay plain assignments: cap/creditledger.js and workspace/kp-pilot-lib.sh read them as text (^KIRO_PIN_BIN=), and the
+# scripts that source this file read the variables, which shellcheck cannot see from here.
+# shellcheck disable=SC2034
 KIRO_PIN_BIN=/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli
+# shellcheck disable=SC2034
 KIRO_PIN_SHA=0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874
 # kiro_pinned BIN SHA: stops unless BIN is an executable file whose sha256 is SHA. Call it before every paid call.
 # It also stops while study R (workspace/run-refs-split.sh) has recorded a refused reference read: the file REFS_REFUSED_FILE holds the message.
