@@ -1361,7 +1361,7 @@ draws the floor of the one that is opened.
   last line and following, so a box scrolled up in one run does not offer to
   jump over the empty output of the next. There is no console dock along the
   foot: the lines on the cards and the lines here are the same `console`
-  events of the one run the page follows, so neither fetches anything and one
+  events of the one run the page follows, so neither fetches its lines and one
   rule says what an empty output means. The box of lines is the same code pane
   the tabs use, so it keeps that pane's colours, edge and keyboard ring.
 - Once a stage has passed or is blocked, **Kept output** under the live lines
