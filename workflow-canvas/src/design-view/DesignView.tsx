@@ -220,11 +220,11 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
 const LAST_STAGE_REASON = 'A recipe needs at least one stage.';
 
 /**
- * What the greyed tray of a read-only recipe says. A recipe opened from the
- * Library cannot be edited where it stands, so the tray says the way on
- * instead of only saying no.
+ * What the greyed tray of a read-only recipe says by default. A recipe opened
+ * from the Library cannot be edited where it stands, so the tray says the way
+ * on instead of only saying no.
  */
-const COPY_TO_CHANGE = 'Copy and edit this recipe to change it';
+export const COPY_TO_CHANGE = 'Copy and edit this recipe to change it';
 
 /** The flow check as the pill on the floor bar words it. */
 const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
@@ -291,6 +291,7 @@ export function DesignView({
   submittedText,
   controlsInPageHeader = false,
   onOutcome,
+  readOnlyNote = COPY_TO_CHANGE,
 }: {
   editor: Editor;
   /**
@@ -319,6 +320,8 @@ export function DesignView({
   controlsInPageHeader?: boolean;
   /** Told the outcome the intent card shows, so the page title can show it. */
   onOutcome?: (outcome: string) => void;
+  /** What the greyed tray says on a read-only recipe. */
+  readOnlyNote?: string;
 }) {
   const { state } = editor;
   const headingId = useId();
@@ -1570,7 +1573,7 @@ export function DesignView({
               disabledReason={
                 insertDisabledReason ?? 'A stage can be added to this recipe.'
               }
-              {...(editable ? {} : { note: COPY_TO_CHANGE })}
+              {...(editable ? {} : { note: readOnlyNote })}
               onAdd={(agent) => insertAgent(state.draft.stages.length, agent)}
             />
           </SpaceBetween>

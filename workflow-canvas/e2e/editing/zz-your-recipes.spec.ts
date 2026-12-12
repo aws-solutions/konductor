@@ -24,12 +24,20 @@ test('opens one of your recipes from the Library after the start screen', async 
 }) => {
   const canvas = new WorkflowCanvasPage(page);
   await canvas.openStartScreen();
-  await page.getByRole('button', { name: /^Keep editing / }).click();
+  // The stub and the real server both list `hello` (this project) and
+  // `weekly-notes` (all projects), so open the one the page is not on.
+  const keep = page.getByRole('button', { name: /^Keep editing / });
+  const root = (await keep.textContent())?.replace('Keep editing ', '');
+  const other =
+    root === 'hello'
+      ? { name: 'weekly-notes', scope: 'all projects' }
+      : { name: 'hello', scope: 'this project' };
+  await keep.click();
   await page.getByRole('button', { name: 'Library' }).click();
   await page
-    .getByRole('button', { name: 'Open blocked, this project' })
+    .getByRole('button', { name: `Open ${other.name}, ${other.scope}` })
     .click();
 
-  await expect(canvas.title.locator('.wf-title-file')).toHaveText('blocked');
+  await expect(canvas.title.locator('.wf-title-file')).toHaveText(other.name);
   await expect(page.getByRole('tab', { name: 'Design' })).toBeFocused();
 });

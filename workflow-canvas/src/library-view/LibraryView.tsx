@@ -18,7 +18,7 @@ import {
 } from 'react';
 import type { LibraryReasons } from '../api/capabilities';
 import type { LibraryEntry, WorkflowDocument } from '../api/types';
-import { DesignView } from '../design-view/DesignView';
+import { COPY_TO_CHANGE, DesignView } from '../design-view/DesignView';
 import type { Scheduler } from '../execution/core';
 import { timerScheduler } from '../execution/timer-scheduler';
 import type { NextPorts } from '../next-ui/next-http';
@@ -39,6 +39,13 @@ export const COPY_AND_EDIT = 'Copy and edit';
 
 /** Its name when the copy opens on Run, after Start from Library. */
 export const COPY_AND_RUN = 'Copy and run';
+
+/** The read-only tray note, in the words of the copy button beside it. */
+function copyNoteOf(copyAction: string): string {
+  return copyAction === COPY_AND_RUN
+    ? `${COPY_AND_RUN} this recipe to run it`
+    : COPY_TO_CHANGE;
+}
 
 function copyNameOf(entry: LibraryEntry): string {
   const bare = entry.name.slice('library/'.length);
@@ -169,12 +176,14 @@ function LibraryPreview({
   ports,
   agents,
   scheduler,
+  copyAction,
 }: {
   document: WorkflowDocument;
   workflow: LoadedWorkflow;
   ports: NextPorts;
   agents: readonly { readonly id: string; readonly summary: string }[];
   scheduler: Scheduler;
+  copyAction: string;
 }) {
   const loaded = useMemo(
     () => ({ ...workflow, document }),
@@ -196,6 +205,7 @@ function LibraryPreview({
       scheduler={scheduler}
       stageFields={{ agent: document.stageFields.agent }}
       agents={agents}
+      readOnlyNote={copyNoteOf(copyAction)}
     />
   );
 }
@@ -466,6 +476,7 @@ export function LibraryView({
                 ports={ports}
                 agents={agents}
                 scheduler={scheduler}
+                copyAction={copyAction}
               />
             )}
           </SpaceBetween>

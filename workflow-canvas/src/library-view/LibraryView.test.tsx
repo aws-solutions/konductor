@@ -18,7 +18,7 @@ import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
 import { fakeNextPorts } from '../test-support/next-ports';
 import type { LocalRecipe } from '../api/types';
 import { ROOT_MOVING, type YoursPorts } from '../start-view/YourRecipes';
-import { LibraryView } from './LibraryView';
+import { COPY_AND_RUN, LibraryView } from './LibraryView';
 import { NewWorkflowDialog } from './NewWorkflowDialog';
 
 const READY = {
@@ -57,6 +57,7 @@ function subject(
     createReason?: string;
     yours?: YoursPorts;
     moving?: boolean;
+    copyAction?: string;
   } = {},
 ) {
   const ports = fakeNextPorts({
@@ -986,5 +987,20 @@ describe('Yours in the Library, when an open goes wrong', () => {
     await waitFor(() =>
       expect(onRootUncertain).toHaveBeenCalledWith(uncertain.message),
     );
+  });
+});
+
+describe('the read-only tray after Start from Library', () => {
+  it('names the copy button as it reads there', async () => {
+    subject({}, { copyAction: COPY_AND_RUN });
+    await screen.findByText(READY.title);
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open ${READY.title}` }),
+    );
+
+    expect((await screen.findByTestId('tray-hint')).textContent).toBe(
+      'Copy and run this recipe to run it',
+    );
+    expect(screen.getByRole('button', { name: 'Copy and run' })).toBeTruthy();
   });
 });
