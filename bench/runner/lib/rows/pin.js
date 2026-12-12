@@ -4,7 +4,8 @@
 // A row's pinned skill tree (row field pinSkills {checkout, ref, prs}). The row's "with skill" text is read from the worktree
 // <workspace>/worktrees/<checkout>, which a start moves to `ref` (for example origin/main), and the row waits until every pull
 // request in `prs` is merged into that ref. A merge is found by its commit message: "(#N)" (a squash merge) or "Merge pull
-// request #N" (a merge commit). The owner can start without a missing merge with --override-merged; the record says so.
+// request #N" (a merge commit). `subjects` (optional) names a fix whose PR is not open yet by its commit subject. The owner
+// can start without a missing merge with --override-merged; the record says so.
 
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -25,12 +26,27 @@ function unmergedPrs(row, ws, git = runGit) {
   return prs.filter((n) => !new RegExp(`\\(#${n}\\)|pull request #${n}\\b`).test(log.stdout));
 }
 
-/** Why a pinSkills row waits, or null when every PR is merged into its ref. */
+/**
+ * The commit subjects of `row.pinSkills.subjects` that no commit subject of the ref starts with: a fix whose PR is not
+ * open yet is named by its commit subject, which a squash merge keeps (followed by " (#N)").
+ */
+function missingSubjects(row, ws, git = runGit) {
+  const wanted = row.pinSkills.subjects || [];
+  if (!wanted.length) return [];
+  const log = git(pinDir(row, ws), ['log', '--format=%s', row.pinSkills.ref]);
+  if (log.status !== 0) return [...wanted];
+  const subjects = log.stdout.split('\n');
+  return wanted.filter((w) => !subjects.some((s) => s.startsWith(w)));
+}
+
+/** Why a pinSkills row waits (a missing PR first, then a missing commit subject), or null when all are merged. */
 function pinReason(row, ws, git = runGit) {
-  const missing = unmergedPrs(row, ws, git);
-  if (!missing.length) return null;
   const { checkout, ref } = row.pinSkills;
-  return `waits for PR ${missing.map((n) => `#${n}`).join(', ')} merged into ${ref} (worktrees/${checkout}); --override-merged starts without it`;
+  const tail = `merged into ${ref} (worktrees/${checkout}); --override-merged starts without it`;
+  const missing = unmergedPrs(row, ws, git);
+  if (missing.length) return `waits for PR ${missing.map((n) => `#${n}`).join(', ')} ${tail}`;
+  const subjects = missingSubjects(row, ws, git);
+  return subjects.length ? `waits for ${subjects.map((s) => `"${s}"`).join(', ')} ${tail}` : null;
 }
 
 /** Fetches the ref's branch from its remote (origin/main: git fetch origin main); throws when git fails. */

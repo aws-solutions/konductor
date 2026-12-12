@@ -91,7 +91,9 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   const seen = new Map();
   for (const id of ids) {
     const x = r[id];
-    assert.deepEqual(x.pinSkills, { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646] }, `${id}: with-skill text from main after the fixes`);
+    // The precedence clause (mate/pr-skill-precedence 28676b2aa, k-core-rules.md) changes every skill's behaviour, so the
+    // C rows also wait for it; its PR is not open yet, so it is named by its commit subject.
+    assert.deepEqual(x.pinSkills, { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646], subjects: ["fix(core-rules): a loaded skill applies inside the user's named deliverable and numbers"] }, `${id}: with-skill text from main after the fixes`);
     assert.equal(x.checkout, 'r56-bench');
     for (const e of x.each) {
       assert.match(arg(e, '--run'), /^k56-r[12]$/, `${id}: one run folder per rep, so every batch is read with the controls of 56a`);
@@ -117,6 +119,7 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
     assert.deepEqual([cfg.kiro_cap_credits, cfg.total_cap_usd], [credits, dollars], `${id}: the config caps are the row caps added up to this row`);
     assert.deepEqual([cfg.subject_backend, cfg.models.subject, cfg.skills_root], ['kiro', 'claude-sonnet-5.5', '../r56-skills']);
     assert.deepEqual(Object.keys(cfg.models.judges).sort(), ['deepseek', 'grok', 'luna']);
+    assert.deepEqual(cfg.context_files, ['k-core-rules.md'], `${id}: the core rules (with the clause, once merged) reach both arms`);
   }
 });
 
@@ -173,6 +176,16 @@ test('a pinSkills row waits until every named PR is merged into its ref, read fr
   assert.equal(rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: all.git }).get('56a').state, 'ready');
   const none = (dir, args) => ({ status: 128, stdout: '', stderr: `fatal: ${args[0]}` });
   assert.match(rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: none }).get('56a').why, /waits for PR #644, #645, #646 merged/);
+});
+
+test('a pinSkills row also waits for a named commit subject, for a fix whose PR is not open yet (12-12: the precedence clause)', () => {
+  const subject = "fix(core-rules): a loaded skill applies inside the user's named deliverable and numbers";
+  const pin = { checkout: 'skills', ref: 'origin/main', prs: [644], subjects: [subject] };
+  const s = setUp([row('56a', { pinSkills: pin })]);
+  const state = (log) => rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: stubGit(log).git }).get('56a');
+  assert.deepEqual([state(['a (#644)']).state, state(['a (#644)']).why], ['waiting', `waits for "${subject}" merged into origin/main (worktrees/skills); --override-merged starts without it`]);
+  assert.equal(state(['a (#644)', `${subject} (#650)`]).state, 'ready', 'a squash merge keeps the subject and adds (#N)');
+  assert.match(state([`${subject} (#650)`]).why, /waits for PR #644 merged/, 'a missing PR is named before a missing subject');
 });
 
 test('run-row of a pinSkills row fetches the ref, refuses while a PR is missing, and with all merged moves the skills checkout to the ref and records its sha', () => {

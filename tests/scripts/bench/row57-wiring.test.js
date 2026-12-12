@@ -86,8 +86,17 @@ test('context_files adds the named files of the skills checkout to both arms\' a
       }
       const added = (arm) => prompt(withContext, arm).length - prompt(plain, arm).length;
       assert.equal(added('with'), added('without'), 'both arms gain the same text');
-      fs.writeFileSync(path.join(dir, 'context', 'k-core-rules.md'), `Always use ${SKILL} for logs.\n`);
-      assert.throws(() => buildArms(SKILL, { ...opts, contextFiles: layout.contextFiles }), /names brew-log/);
+      // A context line that names the skill is cut from the without arm, as the agent prompt's lines are (12-12:
+      // k-core-rules.md names code-review, constraints, humanize-writing and persistent-memory).
+      fs.writeFileSync(path.join(dir, 'context', 'k-core-rules.md'), `# Core rules\n\nAlways use ${SKILL} for logs.\nKeep answers short.\n`);
+      const named = buildArms(SKILL, { ...opts, contextFiles: layout.contextFiles });
+      try {
+        assert.ok(prompt(named, 'with').includes(`Always use ${SKILL} for logs.`));
+        assert.ok(!prompt(named, 'without').includes(`Always use ${SKILL} for logs.`), 'the line that names the skill is cut from the without arm');
+        assert.ok(prompt(named, 'without').includes('Keep answers short.'), 'the other context lines stay');
+      } finally {
+        removeArms(named);
+      }
       assert.throws(() => buildArms(SKILL, { ...opts, contextFiles: [path.join(dir, 'context', 'gone.md')] }), /ENOENT|no such file/);
     } finally {
       removeArms(plain);

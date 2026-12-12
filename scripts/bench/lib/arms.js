@@ -525,20 +525,18 @@ function assertOnlyTargetDiffers(withDir, withoutDir, target) {
 }
 
 /**
- * The text both arms' agent prompts gain from `contextFiles` (absolute paths; config context_files, row 57): each
- * file's text after a blank line, in order; '' when there are none. A file that names `targetSkill` would tell the
- * `without` arm about the skill, so it is refused. A missing file throws the read error.
+ * The text the arms' agent prompts gain from `contextFiles` (absolute paths; config context_files, row 57), as
+ * { with, without }: each file's text after a blank line, in order; '' when there are none. The `without` arm gets the
+ * text with every reference to `targetSkill` removed, as its agent prompt does (stripSkillReferencesReport), so it
+ * never sees the skill's name. A missing file throws the read error.
  */
 function contextBlock(contextFiles, targetSkill) {
-  if (!contextFiles) return '';
-  return contextFiles
-    .map((file) => {
-      const text = fs.readFileSync(file, 'utf8').trimEnd();
-      if (text.includes(targetSkill))
-        throw new Error(`context file ${file} names ${targetSkill}, so the without arm would see the skill; leave it out of context_files`);
-      return `\n\n${text}`;
-    })
-    .join('');
+  if (!contextFiles) return { with: '', without: '' };
+  const texts = contextFiles.map((file) => fs.readFileSync(file, 'utf8').trimEnd());
+  return {
+    with: texts.map((text) => `\n\n${text}`).join(''),
+    without: texts.map((text) => `\n\n${stripSkillReferencesReport(text, targetSkill).text.trimEnd()}`).join(''),
+  };
 }
 
 /**
@@ -611,7 +609,7 @@ function buildArms(
   const strippedPrompt = stripSkillReferencesReport(spec.prompt, targetSkill);
   const withoutDescription = strippedDescription.text;
   const context = contextBlock(contextFiles, targetSkill);
-  const withoutPrompt = strippedPrompt.text + context + ANSWER_STYLE_RULE;
+  const withoutPrompt = strippedPrompt.text + context.without + ANSWER_STYLE_RULE;
   const lostSkills = lostSkillReferences(
     [
       ...strippedPrompt.dropped,
@@ -633,7 +631,7 @@ function buildArms(
         description: spec.description,
         prompt:
           spec.prompt +
-          context +
+          context.with +
           ANSWER_STYLE_RULE +
           (explicitInstruction ? loadInstruction(targetSkill) : ''),
       },
