@@ -1046,7 +1046,7 @@ async function openRunOfAnOlderFile(page: Page, dark = false) {
   await page.getByRole('button', { name: /^Open run / }).click();
   await expect(page.getByTestId('node-stage-plan')).toContainText('Passed');
   await expect(page.getByTestId('run-file-note')).toContainText(
-    'The one saved now is different',
+    'The file saved now under the same name differs',
   );
   await page.mouse.move(0, 0);
 }
