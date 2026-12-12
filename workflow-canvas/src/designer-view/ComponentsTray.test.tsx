@@ -50,16 +50,12 @@ describe('the components tray', () => {
     }
   });
 
-  it('stays on the page, greyed, with the way on when it cannot add', () => {
-    tray({
-      disabled: true,
-      disabledReason: 'The recipe is read-only.',
-      note: 'Start from this recipe to edit it',
-    });
+  it('stays on the page, greyed, and says why when it cannot add', () => {
+    tray({ disabled: true, disabledReason: 'A recipe has at most 40 stages.' });
 
     expect(screen.getByTestId('components-tray').dataset.dead).toBe('true');
     expect(screen.getByTestId('tray-hint').textContent).toBe(
-      'Start from this recipe to edit it',
+      'A recipe has at most 40 stages.',
     );
     expect(
       screen
@@ -68,11 +64,21 @@ describe('the components tray', () => {
     ).toBe('false');
   });
 
-  it('falls back to the reason when it is given no note', () => {
-    tray({ disabled: true, disabledReason: 'A recipe has at most 40 stages.' });
+  it('leaves the reason to the banner when quiet, but keeps it on the cards', () => {
+    tray({ disabled: true, disabledReason: 'Save first.', quiet: true });
 
-    expect(screen.getByTestId('tray-hint').textContent).toBe(
-      'A recipe has at most 40 stages.',
-    );
+    expect(screen.queryByTestId('tray-hint')).toBeNull();
+    const card = screen.getByRole('button', { name: /k-developer/ });
+    expect(card.getAttribute('title')).toBe('Save first.');
+    const described = card.getAttribute('aria-describedby') ?? '';
+    for (const id of described.split(' ').filter(Boolean)) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
+
+  it('keeps the drag hint when quiet while it can add', () => {
+    tray({ quiet: true });
+
+    expect(screen.getByTestId('tray-hint').textContent).toBe(DRAG_HINT);
   });
 });

@@ -11,6 +11,7 @@ import { runFileNote, shownStage } from './core/run-floor';
 import { stageReported, type FollowedRun } from './core/run-follow';
 import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
+import { shownOutcome } from '../designer/core/outcome-text';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
 import type { Attention } from './core/attention';
 import type { StageSpans } from './core/stage-clock';
@@ -168,12 +169,22 @@ export function RunFloor({
   // spec built each time would leave the drawing without its edges.
   const spec = useMemo(
     () =>
-      runDrawingSpec(workflow, run, {
-        runFinished,
-        ofThisRun: workflowOfThisRun,
-        outputUnreported: outputReason !== undefined,
-        attention,
-      }),
+      runDrawingSpec(
+        {
+          ...workflow,
+          intent: {
+            ...workflow.intent,
+            outcome: shownOutcome(workflow.intent.outcome),
+          },
+        },
+        run,
+        {
+          runFinished,
+          ofThisRun: workflowOfThisRun,
+          outputUnreported: outputReason !== undefined,
+          attention,
+        },
+      ),
     [workflow, run, runFinished, workflowOfThisRun, outputReason, attention],
   );
   // The rows of the Stages list. They are the stages of the recipe, with

@@ -121,7 +121,7 @@ test('keeps every workflow control read-only when the server says so', async ({
   );
   await expect(page.getByTestId('yaml-text')).not.toBeEditable();
   await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: /^Add / })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /^Add / })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Properties' }).click();
   const properties = page.getByRole('tabpanel', { name: 'Properties' });
@@ -131,7 +131,7 @@ test('keeps every workflow control read-only when the server says so', async ({
   await expect(properties.getByLabel('agent', { exact: true })).toBeDisabled();
   await expect(
     properties.getByRole('button', { name: 'Delete stage' }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
 });
 
 test('shows the text of the workflow under YAML', async ({ canvas }) => {
@@ -151,7 +151,7 @@ test('shows the keys of the picked stage under Properties', async ({
     'draft',
   );
   await expect(properties.getByLabel('prompt', { exact: true })).toBeVisible();
-  await expect(properties.getByLabel('prompt_file')).toBeVisible();
+  await expect(properties.getByTestId('read-only-prompt_file')).toBeVisible();
 });
 
 test('opens the stage that is clicked in the drawing', async ({ canvas }) => {

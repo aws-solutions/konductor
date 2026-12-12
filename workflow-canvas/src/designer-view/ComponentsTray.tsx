@@ -17,23 +17,21 @@ import './components-tray.css';
  * drawing or press Enter on it to add it at the end. Each card carries a grip
  * and the hint, so the drag is something a person can see rather than guess.
  *
- * A tray that cannot add a stage stays where it is, greyed, with `note`
- * saying why. A read-only recipe is the case that matters: the cards are the
- * only sign that a recipe is something to build from, so taking them off the
- * page would leave nothing to say so.
+ * A tray that cannot add a stage stays where it is, greyed, and says why,
+ * unless `quiet` says a banner on the page already does.
  */
 export function ComponentsTray({
   agents,
   disabled,
   disabledReason,
-  note,
+  quiet = false,
   onAdd,
 }: {
   agents: readonly AgentOption[];
   disabled: boolean;
   disabledReason: string;
-  /** What the greyed tray says. It defaults to `disabledReason`. */
-  note?: string;
+  /** Leaves `disabledReason` off the greyed tray; the cards keep it. */
+  quiet?: boolean;
   onAdd: (agent: string) => void;
 }) {
   const [filter, setFilter] = useState('');
@@ -46,6 +44,7 @@ export function ComponentsTray({
           `${id} ${summary}`.toLocaleLowerCase().includes(query),
         );
   }, [agents, filter]);
+  const hint = disabled ? (quiet ? undefined : disabledReason) : DRAG_HINT;
   const drag = (event: DragEvent<HTMLButtonElement>, id: string) => {
     if (disabled) {
       event.preventDefault();
@@ -71,9 +70,11 @@ export function ComponentsTray({
         data-dead={disabled ? 'true' : undefined}
         data-testid="components-tray"
       >
-        <p className="wf-tray-hint" id={hintId} data-testid="tray-hint">
-          {disabled ? (note ?? disabledReason) : DRAG_HINT}
-        </p>
+        {hint !== undefined && (
+          <p className="wf-tray-hint" id={hintId} data-testid="tray-hint">
+            {hint}
+          </p>
+        )}
         <SpaceBetween size="xs">
           {shown.map(({ id, summary }) => (
             <Button
@@ -86,8 +87,8 @@ export function ComponentsTray({
                 draggable: !disabled,
                 onDragStart: (event) => drag(event, id),
                 className: `wf-component-row wf-agent-color-${agentColor(id)}`,
-                'aria-describedby': hintId,
-                title: disabled ? (note ?? disabledReason) : DRAG_HINT,
+                ...(hint === undefined ? {} : { 'aria-describedby': hintId }),
+                title: disabled ? disabledReason : DRAG_HINT,
               }}
             >
               <span

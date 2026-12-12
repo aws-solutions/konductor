@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import {
+  BLANK_OUTCOME,
   OUTCOME_LONGEST,
   outcomeError,
   outcomeLayoutBlocker,
+  shownOutcome,
   withOutcome,
 } from './outcome-text';
 
@@ -90,5 +92,17 @@ describe('outcomeError', () => {
       'Write the outcome on one line.',
     );
     expect(outcomeError('Say hi\r')).toBe('Write the outcome on one line.');
+  });
+});
+
+describe('shownOutcome', () => {
+  it('shows the blank starter ask as no outcome yet', () => {
+    expect(shownOutcome(BLANK_OUTCOME)).toBe('');
+  });
+
+  it('shows every other outcome as it is', () => {
+    expect(shownOutcome('Say what the run must achieve')).toBe(
+      'Say what the run must achieve',
+    );
   });
 });

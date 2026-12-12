@@ -17,6 +17,9 @@ import {
   type WorkflowSpec,
 } from './model';
 
+/** What the intent card says while the recipe states no outcome. */
+export const NO_OUTCOME = 'No outcome yet';
+
 /** The id of the node that draws the intent. */
 export const INTENT_ID = 'intent';
 
@@ -31,7 +34,7 @@ export function stageNodeId(key: string): string {
 function intentNode(spec: WorkflowSpec): Unplaced<IntentGraphNode> {
   return {
     id: INTENT_ID,
-    ariaLabel: `Intent: ${spec.intent.outcome}`,
+    ariaLabel: `Intent: ${spec.intent.outcome.trim() || NO_OUTCOME}`,
     type: 'intent',
     width: NODE_WIDTH.intent,
     height: NODE_HEIGHT.intent,

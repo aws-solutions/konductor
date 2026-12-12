@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from '../support/editing-fixtures';
 import {
   openDeclaringChecks,
@@ -355,6 +355,33 @@ test('capture a read-only Library workflow in the dark mode', async ({
   await expect(canvas.page.getByTestId('read-only-note')).toBeVisible();
 
   await saveFullPageScreenshot(canvas.page, 'next-library-entry-dark');
+});
+
+// A read-only entry in half a screen: the description, then the drawing.
+async function openEntryNarrow(canvas: WorkflowCanvasPage, dark = false) {
+  await canvas.page.setViewportSize({ width: 720, height: 900 });
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Library');
+  await canvas.page
+    .getByRole('button', { name: 'Open Adversarial pull request review' })
+    .click();
+  await expect(canvas.page.getByTestId('node-stage-ingest')).toBeInViewport();
+}
+
+test('capture a read-only Library workflow in a narrow window', async ({
+  canvas,
+}) => {
+  await openEntryNarrow(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-library-entry-narrow');
+});
+
+test('capture a read-only Library workflow in a narrow window in the dark mode', async ({
+  canvas,
+}) => {
+  await openEntryNarrow(canvas, true);
+
+  await saveFullPageScreenshot(canvas.page, 'next-library-entry-narrow-dark');
 });
 
 test('capture the Design view', async ({ canvas }) => {
@@ -1233,9 +1260,69 @@ test('capture the Design view with a stage that reads its prompt from a file', a
   await canvas.page.reload();
   await designer.openProperties();
   await designer.stage('review').click();
-  await expect(designer.promptFile).toHaveValue('review.md');
+  await expect(designer.promptFile).toHaveText('review.md');
 
   await saveFullPageScreenshot(designer.page, 'next-design-prompt-file');
+});
+
+// A blank recipe still holds its starter ask, which the page does not show
+// as the outcome.
+async function openBlank(
+  canvas: WorkflowCanvasPage,
+  request: APIRequestContext,
+) {
+  await overwriteWorkflow(
+    request,
+    SAMPLE_TEXT.replace(
+      '  outcome: Add a greeting to the README\n',
+      '  outcome: Say what the run must achieve.\n',
+    ),
+  );
+  await canvas.page.reload();
+  await canvas.node('node-intent').click();
+  await expect(
+    canvas.page.getByRole('textbox', { name: 'outcome' }),
+  ).toHaveValue('');
+}
+
+test('capture a blank recipe in Design', async ({ canvas, request }) => {
+  await openBlank(canvas, request);
+
+  await saveFullPageScreenshot(canvas.page, 'next-design-blank');
+});
+
+test('capture a blank recipe in Design in the dark mode', async ({
+  canvas,
+  request,
+}) => {
+  await canvas.switchTheme();
+  await openBlank(canvas, request);
+
+  await saveFullPageScreenshot(canvas.page, 'next-design-blank-dark');
+});
+
+// One edit typed over the YAML: the one banner says to save it.
+async function typeOverYaml(designer: DesignerPage) {
+  await designer.openYaml();
+  const box = designer.page.getByTestId('yaml-text');
+  await box.fill(`${await box.inputValue()}# a note\n`);
+  await expect(designer.page.getByTestId('stage-keys-frozen')).toBeVisible();
+}
+
+test('capture the Design view over a YAML edit', async ({ designer }) => {
+  await typeOverYaml(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-yaml-edit');
+});
+
+test('capture the Design view over a YAML edit in the dark mode', async ({
+  canvas,
+  designer,
+}) => {
+  await canvas.switchTheme();
+  await typeOverYaml(designer);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-yaml-edit-dark');
 });
 
 async function openIntentKeys(designer: DesignerPage) {

@@ -89,6 +89,7 @@ import type { Editor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import type { Scheduler } from '../execution/core/ports';
 import { buildGraph, INTENT_ID, stageNodeId } from '../graph';
+import { shownOutcome } from '../designer/core/outcome-text';
 import '../execution/announcements.css';
 import './design-view.css';
 import {
@@ -219,13 +220,6 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
 /** Why a stage cannot be deleted: a recipe runs nothing without one. */
 const LAST_STAGE_REASON = 'A recipe needs at least one stage.';
 
-/**
- * What the greyed tray of a read-only recipe says. A recipe opened from the
- * Library cannot be edited where it stands, so the tray says the way on
- * instead of only saying no.
- */
-const START_FROM_RECIPE = 'Start from this recipe to edit it';
-
 /** The flow check as the pill on the floor bar words it. */
 const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
   unchecked: 'Not checked yet',
@@ -266,7 +260,9 @@ function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
 /**
  * The Design view: the drawing in the middle, the components on the left,
  * and a side column with the text of the workflow and the keys of the stage
- * that is picked. Each leaf stage of the drawing ends in a stop mark.
+ * that is picked. Each leaf stage of the drawing ends in a stop mark. A
+ * read-only recipe has no components column, no Undo or Redo and no stage
+ * actions: nothing there could act on it.
  *
  * The stages are edited through the editor that the page already holds, and
  * a save writes its text. The text under YAML can also be typed over, which
@@ -440,7 +436,10 @@ export function DesignView({
   const spec = useMemo(
     () => ({
       name: state.saved.view.name,
-      intent: { ...state.saved.view.intent, outcome: drawnOutcome },
+      intent: {
+        ...state.saved.view.intent,
+        outcome: shownOutcome(drawnOutcome),
+      },
       paramCount: state.draft.params.length,
       checkCount: (state.draft.checks ?? []).length,
       stages: state.draft.stages.map((stage) => {
@@ -866,9 +865,13 @@ export function DesignView({
     (picked?.outputs ?? []).length > 0 && promptFiles.length > 0
       ? `A rename does not change the prompt files of ${promptFiles.join(', ')}; edit them by hand.`
       : undefined;
+  const notes = {
+    ...(renameNote === undefined ? {} : { name: renameNote }),
+    ...(prompt?.kind === 'blocked' ? { prompt: prompt.reason } : {}),
+  };
   const stage: LayoutStage | undefined = picked && {
     name: picked.name,
-    ...(renameNote === undefined ? {} : { notes: { name: renameNote } }),
+    ...(Object.keys(notes).length === 0 ? {} : { notes }),
     outputs: picked.outputs ?? [],
     outputsDisabled: outputSourceBlocker !== undefined,
     outputsDisabledReason: outputSourceBlocker,
@@ -891,10 +894,10 @@ export function DesignView({
     // agents does not have it; `values` holds the one chosen since.
     originalAgent:
       typeof viewStage?.agent === 'string' ? viewStage.agent : picked.agent,
+    readOnlyKeys,
     // While the text has been typed over, no key of a stage can be changed:
     // the stage shown is the one the file had, not the one the text holds.
-    readOnlyKeys:
-      frozen === undefined ? readOnlyKeys : rules.map((rule) => rule.key),
+    locked: frozen !== undefined,
   };
   // A file the writer cannot edit in place at all is refused before any
   // change is made; a draft it cannot write is refused as it stands. Both
@@ -1366,18 +1369,18 @@ export function DesignView({
                   text: checkWords,
                   tone: checkTone(draft.status),
                 },
-                undo: {
-                  disabled:
-                    !editable || !history.canUndo || blocked !== undefined,
-                  ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
-                  onClick: onUndo,
-                },
-                redo: {
-                  disabled:
-                    !editable || !history.canRedo || blocked !== undefined,
-                  ...(editable ? {} : { disabledReason: READ_ONLY_REASON }),
-                  onClick: onRedo,
-                },
+                ...(editable
+                  ? {
+                      undo: {
+                        disabled: !history.canUndo || blocked !== undefined,
+                        onClick: onUndo,
+                      },
+                      redo: {
+                        disabled: !history.canRedo || blocked !== undefined,
+                        onClick: onRedo,
+                      },
+                    }
+                  : {}),
               }}
               reorder={{
                 ...(moveDisabledReason === undefined
@@ -1521,7 +1524,7 @@ export function DesignView({
               editor.setPrompt(picked.id, typed);
             }
           }}
-          {...(picked
+          {...(picked && editable
             ? {
                 onStageMove: (direction: 'up' | 'down') =>
                   moveTo(
@@ -1537,43 +1540,52 @@ export function DesignView({
                   : { moveDisabledReason }),
               }
             : {})}
-          onStageDelete={() => {
-            if (picked) deleteStage(picked.id, 'panel');
-          }}
+          // A read-only recipe can be looked at, so the panel offers no
+          // stage action it would only refuse.
+          {...(editable
+            ? {
+                onStageDelete: () => {
+                  if (picked) deleteStage(picked.id, 'panel');
+                },
+              }
+            : {})}
           deleteDisabled={deleteBlocker !== undefined}
           deleteDisabledReason={deleteBlocker ?? LAST_STAGE_REASON}
         >
-          <SpaceBetween size="s">
-            {!controlsInPageHeader && (
-              <SaveControls
-                state={state}
-                onSave={() => {
-                  if (refusal !== undefined || written === undefined) return;
-                  setSent(written);
-                  editor.save();
-                }}
+          {editable ? (
+            <SpaceBetween size="s">
+              {!controlsInPageHeader && (
+                <SaveControls
+                  state={state}
+                  onSave={() => {
+                    if (refusal !== undefined || written === undefined) return;
+                    setSent(written);
+                    editor.save();
+                  }}
+                />
+              )}
+              <Button
+                iconName="add-plus"
+                disabled={insertDisabledReason !== undefined}
+                disabledReason={insertDisabledReason}
+                onClick={() =>
+                  insertAgent(state.draft.stages.length, DEFAULT_AGENT)
+                }
+              >
+                Add {nextStageName(state.draft)}
+              </Button>
+              <ComponentsTray
+                agents={agents}
+                disabled={insertDisabledReason !== undefined}
+                disabledReason={
+                  insertDisabledReason ?? 'A stage can be added to this recipe.'
+                }
+                // The banner over the drawing already says why.
+                quiet={frozen !== undefined}
+                onAdd={(agent) => insertAgent(state.draft.stages.length, agent)}
               />
-            )}
-            <Button
-              iconName="add-plus"
-              disabled={insertDisabledReason !== undefined}
-              disabledReason={insertDisabledReason}
-              onClick={() =>
-                insertAgent(state.draft.stages.length, DEFAULT_AGENT)
-              }
-            >
-              Add {nextStageName(state.draft)}
-            </Button>
-            <ComponentsTray
-              agents={agents}
-              disabled={insertDisabledReason !== undefined}
-              disabledReason={
-                insertDisabledReason ?? 'A stage can be added to this recipe.'
-              }
-              {...(editable ? {} : { note: START_FROM_RECIPE })}
-              onAdd={(agent) => insertAgent(state.draft.stages.length, agent)}
-            />
-          </SpaceBetween>
+            </SpaceBetween>
+          ) : undefined}
         </DesignerLayout>
       </SpaceBetween>
       {linkRequest &&

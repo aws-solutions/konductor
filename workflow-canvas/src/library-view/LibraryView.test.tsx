@@ -344,6 +344,22 @@ describe('LibraryView', () => {
     ).toBeTruthy();
   });
 
+  it('shows the Library description of an entry above its drawing', async () => {
+    subject();
+    await screen.findByText(READY.title);
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open ${READY.title}` }),
+    );
+    await screen.findByTestId('read-only-note');
+
+    const summary = screen.getByText(READY.summary);
+    const drawing = screen.getByRole('region', { name: 'Drawing' });
+    expect(
+      summary.compareDocumentPosition(drawing) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('opens a ready entry read-only with its drawing and YAML', async () => {
     const { onAnnounce } = subject();
     await screen.findByText(READY.title);
@@ -358,12 +374,9 @@ describe('LibraryView', () => {
     expect(screen.queryByTestId('library-live')).toBeNull();
     expect(onAnnounce).toHaveBeenCalledWith(`${READY.title} opened read-only.`);
     for (const name of ['Save', /^Add agent-/, 'Undo', 'Redo']) {
-      expect(
-        (screen.getByRole('button', { name }) as HTMLButtonElement).disabled ||
-          screen.getByRole('button', { name }).getAttribute('aria-disabled') ===
-            'true',
-      ).toBe(true);
+      expect(screen.queryByRole('button', { name })).toBeNull();
     }
+    expect(screen.queryByTestId('components-tray')).toBeNull();
     const back = screen.getByRole('button', { name: 'Back to Library' });
     expect(document.activeElement).toBe(back);
     fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
@@ -380,11 +393,9 @@ describe('LibraryView', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
-    expect(
-      within(properties)
-        .getByRole('button', { name: 'Delete stage' })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
+    for (const name of ['Delete stage', 'Move up', 'Move down']) {
+      expect(within(properties).queryByRole('button', { name })).toBeNull();
+    }
 
     fireEvent.click(back);
     expect(document.activeElement).toBe(

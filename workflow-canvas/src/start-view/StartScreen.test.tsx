@@ -3,11 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/api';
 import type { WorkflowDocument } from '../api/types';
+import { BLANK_OUTCOME } from '../designer/core/outcome-text';
 import { starterOf, starterText } from '../designer/core/starters';
 import { NO_AGENTS, NO_AGENTS_FIX } from '../library-view/NewWorkflowDialog';
 import { ROOT_UNCERTAIN_CODE } from '../next-ui/next-http';
 import { HELLO_DOCUMENT } from '../test-support/fixtures';
-import { BLANK_OUTCOME, StartScreen } from './StartScreen';
+import { StartScreen } from './StartScreen';
 
 const CREATED: WorkflowDocument = { ...HELLO_DOCUMENT, name: 'my-recipe' };
 

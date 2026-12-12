@@ -391,6 +391,7 @@ export function LibraryView({
           <SpaceBetween size="m">
             <Header
               variant="h2"
+              description={opened.entry.summary}
               actions={
                 <SpaceBetween direction="horizontal" size="xs">
                   <Button ref={backButton} onClick={backToList}>

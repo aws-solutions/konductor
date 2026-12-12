@@ -232,7 +232,9 @@ recipe it showed. The screen offers four ways to start:
 - **Blank** asks only for a name and creates the **Blank** starter, with an
   outcome line to edit later. It opens in Design. It is greyed, with the reason,
   when the server cannot create a recipe, when a run is active, or when the
-  server lists no agent (then with the fix too).
+  server lists no agent (then with the fix too). Until the outcome line is
+  edited, the title shows the file name, the intent card says **No outcome
+  yet**, and the outcome field shows the line as a placeholder.
 - **Copy from Library** opens the Library. The copy made there opens in Design.
 - **Start from Library** opens the Library too, but the copy opens in Run, with
   a note giving the `konductor flow trust` command for it. The note can be
@@ -297,8 +299,9 @@ first, in the words of what is opening.
 ## The Library
 
 The **Library** view lists recipes shipped by the server. Ready entries open
-read-only with the same Design drawing and YAML pane as a recipe file, and
-with the components tray greyed, saying to start from the recipe to edit it. **Start
+read-only with their Library description, the same Design drawing and YAML
+pane as a recipe file, and no components tray, Add stage, Save, Undo, Redo,
+Delete stage, Move up or Move down. **Start
 from** asks for a recipe name, copies the entry into the workflows folder,
 where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
@@ -877,8 +880,9 @@ The rest wraps the core, so the rules can be tested without a browser:
 
 A bar across the top of the floor carries the controls of the drawing: the
 file and what the recipe holds (`recipe · 2 stages · 0 output links`) on the
-left, then **Undo**, **Redo**, the flow-check pill and **Fit**. It sits above
-the drawing rather than over it, so no card is hidden behind it. The pill is
+left, then **Undo** and **Redo** (on a recipe that can be edited), the
+flow-check pill and **Fit**. It sits above the drawing rather than over it, so
+no card is hidden behind it. The pill is
 no live region of its own: the view announces each check that settles
 (`Flow valid`, `Flow needs fixes`, or why the check failed) through its one
 live region, and says nothing while a keystroke puts the check back to
@@ -900,19 +904,21 @@ draft to step, and so is the pill: the flow check reads the text being edited
 in Design, which neither view holds.
 
 The view has three columns. The left column keeps Add stage above a
-Components tray; Undo and Redo sit on the floor bar, with the rest of the
-controls of the drawing. The tray lists the agents from the server and can be
-filtered. One line above the cards says what to do with one, **Drag onto the
-drawing, or press Enter**, and every card carries a grip and the same line as
+Components tray, and a read-only recipe has no left column. Undo and Redo sit
+on the floor bar, with the rest of the controls of the drawing. The tray lists
+the agents from the server and can be filtered. One line above the cards says
+what to do with one, **Drag onto the drawing, or press Enter**, and every card
+carries a grip and the same line as
 its tooltip and its description. Press Enter on an agent to add it at the end,
 or drag it onto the drawing to insert a stage between cards or at the end.
 While a card is dragged, a line across the gap between two cards, or under the
 last one, says where the new stage would land.
 
 A tray that cannot add a stage stays on the page, greyed, with that line
-saying why instead. On a read-only recipe it says **Start from this recipe to
-edit it**: the cards are the only sign that a recipe is something to build
-from, so taking them away would leave nothing to say so. The words of a
+saying why instead, unless the banner above the drawing already says it, as it
+does over a YAML edit. Below 900 pixels wide the columns stack with the
+drawing first, then the components, then the side panel, and the keyboard
+takes them in that order too. The words of a
 disabled control keep the muted text colour, which reaches AA on the page and
 on a card, so a greyed card still names its agent. The drawing in the
 middle shows the intent and each stage. Picking the intent card opens its
@@ -923,9 +929,9 @@ The side column has two panes: **YAML**, the text of
 the recipe to type over, and **Properties**. The page header holds Save and
 the saved or unsaved state; the flow check is on the floor bar. Properties groups the
 editable stage fields (`name`, `agent` and `prompt`) above the other
-server-listed fields, which stay read-only. `outcome` is included there when
+server-listed fields, which show as plain text. `outcome` is included there when
 the stage declares it. **Delete stage** stays at the bottom. A stage may also
-have a `prompt_file`, which the page shows as a read-only path and a save
+have a `prompt_file`, which the page shows as a plain-text path and a save
 keeps. **Move up** and **Move down** sit above it.
 
 Choosing a stage card in the drawing shows the Properties tab, so **Delete
@@ -981,7 +987,8 @@ has no tooltip to read. A delete says `Deleted stage <name>. Undo brings it
 back.` in the one live region, and **Undo** does bring it back.
 
 The **YAML** pane edits the whole file. Typing over it freezes Add and every
-stage field until that raw edit is saved or typed back. **Save** writes the
+stage field until that raw edit is saved or typed back, and one banner says
+**You edited the YAML. Save to see it on the canvas.** **Save** writes the
 text exactly as shown. Typing and history steps pause while a save is running.
 
 **Undo** and **Redo** move the whole recipe. Each step of the history holds the
@@ -1014,19 +1021,19 @@ the box's own undo takes back the keystrokes.
   page offers the agents Konductor ships (`designer/core/agents.ts`). A file
   that names an agent not on the list keeps it, shown first, and keeps it on
   offer when another agent is chosen (`designer-view/field-rules.ts`). There
-  is no field to type any other id yet.
-- **outcome** is shown read-only when present. It says what the stage should produce and is edited in a later step.
+  is no field to type any other id yet. Its hint gives no length, since the
+  agent is picked, not typed.
+- **outcome** is shown as plain text when present. It says what the stage should produce; change it in the YAML pane.
 - **prompt** is a text area with the count of its characters against 32768, the
   limit that the contract and the specification table give (`MAX_PROMPT_CHARS`,
   which a test compares with both). The text is shown as typed, never as HTML.
   Empty text removes the `prompt` key. A line above the text area says that
   saving a prompt ends trust, so the next Run asks again; the page grants no
-  trust. A stage with a `prompt_file` shows the path read-only, and the text
-  area is off with the reason "This stage reads its prompt from a file." A stage
-  with both keys shows the finding of the check and keeps the text area off, and
-  the page picks neither. The text area is also off, with the reason, for a
-  prompt that is an alias or has an anchor or a tag, for a stage with two
-  `prompt` keys, and for a file that uses a `<<` merge key.
+  trust. A prompt the page cannot edit is shown as plain text, with no text
+  area: a stage with a `prompt_file`, whose path is plain text too, a stage
+  with both keys, which also shows the finding of the check (the page picks
+  neither), a prompt that is an alias or has an anchor or a tag, a stage with
+  two `prompt` keys, and a file that uses a `<<` merge key.
 - **Outputs** edits each `stages[].outputs` declaration as a name and path row. Add and remove change only that stage's output mapping. Output names are checked against the contract before the writer runs. The writer changes scalar ranges in place, supports block and flow mappings, and refuses structural edits that could move a comment, anchor, alias, tag or duplicate key.
 - **Checks** opens from the intent card and edits `intent.accept` file and run checks. Run arguments use one line each; a blank line is a row error and holds Save back, since it would otherwise pass an empty argument the check really runs with, and an argument meant to be empty goes in through the YAML tab, which writes the whole file. A stage's **done_when** picker lists the declared check ids. Both writers change only their source ranges and refuse comments or YAML metadata they cannot keep safely. Each write is read back, and one whose values do not parse back as the ones typed is refused with the same kind of reason.
 - **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
@@ -1164,10 +1171,12 @@ breaks.
   file again.
 - **A read-only recipe** (the server says `read_only`) can be looked at, and
   a stage can be selected. Its name and agent cannot be changed. Prompt fields
-  and YAML stay readable and copyable but cannot be changed. **Add stage**,
-  **Delete stage**, **Save**, **Undo**, **Redo**, and their shortcuts are off.
-  A note says why, and each disabled button stays focusable and gives the same
-  reason in a tooltip.
+  and YAML stay readable and copyable but cannot be changed. The components
+  tray, **Add stage**, **Undo**, **Redo**, **Delete stage**, **Move up** and
+  **Move down** are not shown, and neither is **Save** beside the drawing;
+  **Save** in the page header and the undo shortcuts are off. A note says why,
+  and each disabled button stays focusable and gives the same reason in a
+  tooltip.
 - **A save whose answer is lost** (no answer, a server error, or a 200 that the
   page cannot read) may still have written the file. The page reads the file
   again: if it holds the text that was sent, the save counts as done. If it
@@ -1661,7 +1670,8 @@ is a card rather than a control, so it keeps the card radius.
 - The page header has the uppercase label `Recipes > <recipe>` above the title
   (the page has no separate index, so no crumb is a link), then what the recipe
   is for as the title, with the name of its file beside it in the code font. A
-  recipe whose intent says nothing falls back to the file name alone, and the
+  recipe whose intent says nothing, or still holds the Blank starter's
+  outcome line, falls back to the file name alone, and the
   title is "Workflow canvas" until one has loaded. In dark mode that label is
   drawn on the page's one gradient, lavender to sky blue, with near-black
   words on it; light mode keeps it plain. Beside the title are the Design and
