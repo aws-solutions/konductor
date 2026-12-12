@@ -5,13 +5,14 @@ import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
 import Grid from '@cloudscape-design/components/grid';
 import Header from '@cloudscape-design/components/header';
-import Input from '@cloudscape-design/components/input';
+import Input, { type InputProps } from '@cloudscape-design/components/input';
 import KeyValuePairs from '@cloudscape-design/components/key-value-pairs';
 import Modal from '@cloudscape-design/components/modal';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import Steps from '@cloudscape-design/components/steps';
 import Tiles from '@cloudscape-design/components/tiles';
 import { useMemo, useState } from 'react';
+import { useOpenFocus } from '../chrome/use-open-focus';
 import { CodeText } from '../code-pane/CodeText';
 import { outcomeError as outcomeErrorOf } from '../designer/core/outcome-text';
 // Straight from the module, not the editing core's barrel: only the wizard
@@ -35,7 +36,8 @@ export const NO_AGENTS_FIX =
 /**
  * The New recipe wizard: the details of the file in step 1, then the file it
  * will write in step 2. The text of step 2 is the text the create sends,
- * so what a person approves is what is written.
+ * so what a person approves is what is written. The name field takes the
+ * keyboard on open, and each field's error shows once it is typed in.
  *
  * The caller makes the request and owns what comes back, as it does for a
  * Library copy: `saving` holds the wizard while the call is in flight and
@@ -70,6 +72,9 @@ export function NewWorkflowDialog({
   const [name, setName] = useState('');
   const [outcome, setOutcome] = useState('');
   const [starterId, setStarterId] = useState(STARTERS[0]!.id);
+  const [nameTouched, setNameTouched] = useState(false);
+  const [outcomeTouched, setOutcomeTouched] = useState(false);
+  const nameField = useOpenFocus<InputProps.Ref>(true);
   const nameError = nameErrorOf(name, 'Enter a recipe name.');
   const outcomeError = outcomeErrorOf(outcome);
   const detailsDone = nameError === undefined && outcomeError === undefined;
@@ -185,13 +190,15 @@ export function NewWorkflowDialog({
             <FormField
               label="Recipe name"
               description="The file name, without .yml."
-              errorText={nameError}
+              errorText={nameTouched ? nameError : undefined}
             >
               <Input
+                ref={nameField}
                 value={name}
                 disabled={saving}
                 onChange={({ detail }) => {
                   onCandidateEdited();
+                  setNameTouched(true);
                   setName(detail.value);
                 }}
               />
@@ -199,13 +206,14 @@ export function NewWorkflowDialog({
             <FormField
               label="Outcome"
               description="One line saying what must be true when the run is done."
-              errorText={outcomeError}
+              errorText={outcomeTouched ? outcomeError : undefined}
             >
               <Input
                 value={outcome}
                 disabled={saving}
                 onChange={({ detail }) => {
                   onCandidateEdited();
+                  setOutcomeTouched(true);
                   setOutcome(detail.value);
                 }}
               />

@@ -135,3 +135,19 @@ test.describe('your recipes on the start screen', () => {
     await expect(page.locator('.wf-project')).toHaveCount(0);
   });
 });
+
+test('opens Blank on its name field, with no error until it is typed in', async ({
+  page,
+}) => {
+  await openFresh(page);
+  await page.getByRole('button', { name: 'Start blank' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Blank recipe' });
+  const name = dialog.getByLabel('Recipe name');
+
+  await expect(name).toBeFocused();
+  await expect(page.getByText('Enter a recipe name.')).toHaveCount(0);
+  await name.fill('Test-Run');
+  await expect(dialog.getByText('Use lowercase: test-run')).toBeVisible();
+  await name.fill('');
+  await expect(dialog.getByText('Enter a recipe name.')).toBeVisible();
+});

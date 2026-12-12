@@ -54,12 +54,12 @@ describe('the components tray', () => {
     tray({
       disabled: true,
       disabledReason: 'The recipe is read-only.',
-      note: 'Start from this recipe to edit it',
+      note: 'Copy and edit this recipe to change it',
     });
 
     expect(screen.getByTestId('components-tray').dataset.dead).toBe('true');
     expect(screen.getByTestId('tray-hint').textContent).toBe(
-      'Start from this recipe to edit it',
+      'Copy and edit this recipe to change it',
     );
     expect(
       screen
