@@ -24,6 +24,7 @@ export const CONTRACT_OPERATIONS = [
   'listAgents',
   'getRunEvents',
   'getRunWorkflow',
+  'getStageOutput',
   'stopRun',
   'listRuns',
   'listLibrary',

@@ -15,6 +15,7 @@ export const STATUS_BY_CODE: Record<ErrorCode, number> = {
   forbidden_origin: 403,
   read_only_workflow: 403,
   not_found: 404,
+  no_output: 404,
   method_not_allowed: 405,
   conflict: 409,
   already_running: 409,

@@ -75,6 +75,7 @@ const STABLE_OPERATION_IDS = [
   'listAgents',
   'getRunEvents',
   'getRunWorkflow',
+  'getStageOutput',
   'stopRun',
   'listRuns',
   'listLibrary',
@@ -104,6 +105,7 @@ const OPERATIONS = [
   'GET /api/runs/{id}/events getRunEvents',
   'GET /api/runs/{id}/workflow getRunWorkflow',
   'POST /api/runs/{id}/stop stopRun',
+  'GET /api/runs/{id}/stages/{stage}/output getStageOutput',
 ];
 
 // Each error status and the codes that may come with it.
@@ -111,7 +113,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
   '400': ['bad_request', 'bad_name', 'bad_hash'],
   '401': ['unauthorized', 'invalid_code'],
   '403': ['forbidden_host', 'forbidden_origin', 'read_only_workflow'],
-  '404': ['not_found', 'workflow_not_kept'],
+  '404': ['not_found', 'workflow_not_kept', 'no_output'],
   '405': ['method_not_allowed'],
   '409': [
     'conflict',
@@ -1281,6 +1283,41 @@ describe('workflow canvas API contract', () => {
       expect(valueMatchesSchema(property, '')).toBe(false);
     });
 
+    it('says that version 1.21.0 only adds the stage output read', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.21\.0 only adds: the operation `getStageOutput` and the error code `no_output`, and a stage of a run gains `output_bytes`/,
+      );
+    });
+
+    it('makes output_bytes of a stage optional and a stage output whole records', () => {
+      const stage = spec.components.schemas['RunStage']!;
+      expect(stage['required']).not.toContain('output_bytes');
+      expect(
+        valueMatchesSchema(stage, {
+          status: 'passed',
+          outputs: [],
+          output_bytes: 60,
+        }),
+      ).toBe(true);
+      const output = spec.components.schemas['StageOutput']!;
+      const read = {
+        size: 60,
+        next_offset: 60,
+        records: [{ kind: 'final', text: 'Done.' }],
+        finished: true,
+      };
+      expect(valueMatchesSchema(output, read)).toBe(true);
+      expect(
+        valueMatchesSchema(output, { ...read, records: [{ kind: 'final' }] }),
+      ).toBe(false);
+      expect(
+        valueMatchesSchema(output, {
+          ...read,
+          records: [{ kind: 'later', text: 'x' }],
+        }),
+      ).toBe(true);
+    });
+
     it('lists a workflow of your folders by name, scope and path, never a shipped one', () => {
       const entry = spec.components.schemas['LocalWorkflow']!;
       const row = {
@@ -1804,7 +1841,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.18.0');
+      expect(info.version).toBe('1.21.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

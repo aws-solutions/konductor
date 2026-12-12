@@ -17,7 +17,7 @@ import {
   readSessionRequest,
   readStopRequest,
 } from './readers.ts';
-import { readLimit } from './queries.ts';
+import { readLimit, readOutputQuery } from './queries.ts';
 import { followRunEvents, readEventsQuery, type Waiter } from './run-events.ts';
 import type { SessionGate } from './session.ts';
 
@@ -271,6 +271,26 @@ export function buildRoutes(
           handle: ({ params, body }) => {
             readStopRequest(body);
             return { status: 202, body: { run: api.stopRun(params[0] ?? '') } };
+          },
+        },
+      },
+    },
+    {
+      pattern: /^\/api\/runs\/([^/]+)\/stages\/([^/]+)\/output$/,
+      operations: {
+        GET: {
+          id: 'getStageOutput',
+          secured: true,
+          handle: ({ params, query }) => {
+            const { offset, limit } = readOutputQuery(query);
+            return ok(
+              api.getStageOutput(
+                params[0] ?? '',
+                params[1] ?? '',
+                offset,
+                limit,
+              ),
+            );
           },
         },
       },

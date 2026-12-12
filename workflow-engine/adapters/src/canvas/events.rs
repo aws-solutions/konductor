@@ -118,7 +118,7 @@ impl Drop for CheckFlag<'_> {
 
 /// A whole number from 0 to `most`, given at most once, in digits only: no sign, no leading zero, at most 16 digits. A
 /// parameter that is left out is 0.
-fn whole(values: &[String], name: &str, most: u64) -> Result<u64, ApiError> {
+pub(super) fn whole(values: &[String], name: &str, most: u64) -> Result<u64, ApiError> {
     let bad = || ApiError::new("bad_request").message(format!("`{name}` is not valid."));
     let [value] = values else {
         return if values.is_empty() { Ok(0) } else { Err(bad()) };

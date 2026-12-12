@@ -1613,7 +1613,7 @@ fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
 }
 
 /// What the server answers on each operation of the contract that it serves, with the method and path.
-const SERVED: [(&str, &str, &str); 17] = [
+const SERVED: [(&str, &str, &str); 18] = [
     ("createSession", "POST", "/api/session"),
     ("getWorkflow", "GET", "/api/workflow"),
     ("saveWorkflow", "PUT", "/api/workflow"),
@@ -1632,6 +1632,11 @@ const SERVED: [(&str, &str, &str); 17] = [
         "/api/runs/20261024-0412-a7b3c/workflow",
     ),
     ("stopRun", "POST", "/api/runs/20261024-0412-a7b3c/stop"),
+    (
+        "getStageOutput",
+        "GET",
+        "/api/runs/20261024-0412-a7b3c/stages/write/output",
+    ),
     ("listAgents", "GET", "/api/agents"),
     ("listRuns", "GET", "/api/runs"),
     ("listLibrary", "GET", "/api/library"),
@@ -6344,6 +6349,365 @@ fn a_store_with_the_hub_numbers_a_halt_above_the_lines_and_one_without_does_not(
         .map(|e| e.seq)
         .collect();
     assert_eq!(numbers, [1, 2]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A stage's output
+
+/// Three records of 30, 31 and 33 bytes, newlines included.
+const STAGE_RECORDS: &str = "{\"kind\":\"final\",\"text\":\"one\"}\n{\"kind\":\"stderr\",\"text\":\"two\"}\n{\"kind\":\"later-kind\",\"text\":\"3\"}\n";
+
+fn output_path(run_id: &str, stage: &str, query: &str) -> String {
+    format!("/api/runs/{run_id}/stages/{stage}/output{query}")
+}
+
+/// A halted run whose `write` passed and kept [`STAGE_RECORDS`], and whose `review` is pending.
+fn run_with_output(f: &Fixture) -> String {
+    let run_id = put_run(
+        f.project.path(),
+        [StageStatus::Passed, StageStatus::Pending],
+        RunStatus::Halted,
+        false,
+    );
+    FileRunStore::open(f.project.path())
+        .unwrap()
+        .write_stage_output(&run_id, 0, "write", STAGE_RECORDS)
+        .unwrap();
+    run_id
+}
+
+/// The kinds of the records of an answer, and its `next_offset`.
+fn kinds_and_next(reply: &Reply) -> (Vec<String>, u64) {
+    let body = reply.json();
+    let kinds = body
+        .get("records")
+        .and_then(Json::as_array)
+        .expect("records")
+        .iter()
+        .map(|r| r.get("kind").and_then(Json::as_str).unwrap().to_string())
+        .collect();
+    (
+        kinds,
+        body.get("next_offset").and_then(Json::as_u64).unwrap(),
+    )
+}
+
+#[test]
+fn a_stage_output_is_read_whole_with_its_size_and_whether_the_stage_ended() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_output(&f);
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let body = reply.json();
+    assert_eq!(body.get("size").and_then(Json::as_u64), Some(94));
+    assert_eq!(body.get("finished"), Some(&Json::Bool(true)));
+    let records = body.get("records").and_then(Json::as_array).unwrap();
+    assert_eq!(
+        records[1],
+        json::parse("{\"kind\":\"stderr\",\"text\":\"two\"}").unwrap()
+    );
+    assert_eq!(
+        kinds_and_next(&reply),
+        (
+            vec!["final".into(), "stderr".into(), "later-kind".into()],
+            94
+        )
+    );
+    // The run reports the same size, and nothing for the stage that kept no file.
+    let run = call(&f, "GET", &format!("/api/runs/{run_id}"), None).json();
+    let stages = run.get("run").and_then(|r| r.get("stages")).unwrap();
+    let bytes = |stage: &str| {
+        stages
+            .get(stage)
+            .and_then(|s| s.get("output_bytes"))
+            .cloned()
+    };
+    assert_eq!(bytes("write"), Some(Json::Number(94)));
+    assert_eq!(bytes("review"), None);
+}
+
+#[test]
+fn a_stage_output_is_read_from_an_offset_up_to_a_limit_in_whole_records() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_output(&f);
+    let read = |query: &str| {
+        let reply = call(&f, "GET", &output_path(&run_id, "write", query), None);
+        assert_eq!(reply.status, 200, "{query}: {}", reply.body);
+        kinds_and_next(&reply)
+    };
+    assert_eq!(
+        read("?limit=61"),
+        (vec!["final".into(), "stderr".into()], 61)
+    );
+    assert_eq!(read("?limit=60"), (vec!["final".into()], 30));
+    // The first record is read even when it alone is over the limit, so every read moves on.
+    assert_eq!(read("?limit=1"), (vec!["final".into()], 30));
+    assert_eq!(read("?offset=30&limit=1"), (vec!["stderr".into()], 61));
+    // An offset inside a record moves to the start of the next one.
+    assert_eq!(read("?offset=1&limit=1"), (vec!["stderr".into()], 61));
+    assert_eq!(read("?offset=60"), (vec!["later-kind".into()], 94));
+    assert_eq!(read("?offset=93"), (vec![], 94));
+    assert_eq!(read("?offset=5000"), (vec![], 94));
+    for bad in [
+        "?offset=-1",
+        "?offset=01",
+        "?offset=1&offset=1",
+        "?limit=0",
+        "?limit=262145",
+        "?limit=x",
+    ] {
+        let reply = call(&f, "GET", &output_path(&run_id, "write", bad), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (400, "bad_request"),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn a_stage_that_kept_no_file_is_no_output_and_an_unknown_stage_or_run_is_not_found() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_output(&f);
+    let answer = |path: &str| {
+        let reply = call(&f, "GET", path, None);
+        (reply.status, reply.code())
+    };
+    assert_eq!(
+        answer(&output_path(&run_id, "review", "")),
+        (404, "no_output".into())
+    );
+    for path in [
+        output_path(&run_id, "deploy", ""),
+        output_path(&run_id, "Write", ""),
+        output_path("20261024-0412-zzzzz", "write", ""),
+        output_path("not-a-run", "write", ""),
+        format!("/api/runs/{run_id}/stages/write/x/output"),
+        format!("/api/runs/{run_id}/stages//output"),
+    ] {
+        assert_eq!(answer(&path), (404, "not_found".into()), "{path}");
+    }
+    // A run from before the stage files were kept has no `stages` folder at all.
+    let old = put_run(
+        f.project.path(),
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    assert_eq!(
+        answer(&output_path(&old, "write", "")),
+        (404, "no_output".into())
+    );
+}
+
+#[test]
+fn a_stage_name_with_dots_or_an_encoded_slash_is_not_found_and_reads_no_file() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_output(&f);
+    let run_dir = f.project.path().join(".konductor/runs").join(&run_id);
+    let decoy = "{\"kind\":\"final\",\"text\":\"decoy-marker\"}\n";
+    // Files where a path made from the request text would land.
+    fs::write(run_dir.join("stages/0-...jsonl"), decoy).unwrap();
+    fs::write(run_dir.join("stages/0-..%2Fstate.jsonl"), decoy).unwrap();
+    fs::write(run_dir.join("0-write.jsonl"), decoy).unwrap();
+    // A state edited by hand to hold such names is no help: a name that breaks the name rules is never made a file name.
+    let edited = put_run(
+        f.project.path(),
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    let edited_dir = f.project.path().join(".konductor/runs").join(&edited);
+    let mut other =
+        Run::from_text(&fs::read_to_string(edited_dir.join("state.json")).unwrap()).unwrap();
+    other.stages[0].name = "..%2Fstate".to_string();
+    other.stages[1].name = "..".to_string();
+    fs::write(edited_dir.join("state.json"), other.to_text()).unwrap();
+    fs::create_dir(edited_dir.join("stages")).unwrap();
+    fs::write(edited_dir.join("stages/0-..%2Fstate.jsonl"), decoy).unwrap();
+    fs::write(edited_dir.join("stages/1-...jsonl"), decoy).unwrap();
+    for (run, stage) in [
+        (&run_id, ".."),
+        (&run_id, "%2E%2E"),
+        (&run_id, "..%2Fstate"),
+        (&run_id, "write%2F..%2F..%2F0-write"),
+        (&run_id, "%2Fwrite"),
+        (&edited, ".."),
+        (&edited, "..%2Fstate"),
+    ] {
+        let reply = call(&f, "GET", &output_path(run, stage, ""), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (404, "not_found"),
+            "{stage}"
+        );
+        assert!(
+            !reply.body.contains("decoy-marker"),
+            "{stage}: {}",
+            reply.body
+        );
+    }
+    let run = call(&f, "GET", &format!("/api/runs/{edited}"), None);
+    assert!(!run.body.contains("output_bytes"), "{}", run.body);
+}
+
+#[test]
+fn a_stage_output_behind_a_link_is_a_storage_failure_and_is_not_read() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_output(&f);
+    let file = f
+        .project
+        .path()
+        .join(".konductor/runs")
+        .join(&run_id)
+        .join("stages/0-write.jsonl");
+    let outside = f.project.path().join("outside.jsonl");
+    fs::write(
+        &outside,
+        "{\"kind\":\"final\",\"text\":\"outside-marker\"}\n",
+    )
+    .unwrap();
+    fs::remove_file(&file).unwrap();
+    std::os::unix::fs::symlink(&outside, &file).unwrap();
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+    assert!(!reply.body.contains("outside-marker"), "{}", reply.body);
+    let run = call(&f, "GET", &format!("/api/runs/{run_id}"), None);
+    assert!(!run.body.contains("output_bytes"), "{}", run.body);
+    // A line that is not a record of a kind and a text is not passed on either.
+    fs::remove_file(&file).unwrap();
+    for bad in [
+        "{\"kind\":1,\"text\":\"x\"}",
+        "{\"kind\":\"final\"}",
+        "not json",
+    ] {
+        fs::write(
+            &file,
+            format!("{{\"kind\":\"final\",\"text\":\"ok\"}}\n{bad}\n"),
+        )
+        .unwrap();
+        let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (500, "io_error"),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn a_stage_output_read_needs_the_token_the_host_the_origin_and_a_get() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_output(&f);
+    let path = output_path(&run_id, "write", "");
+    let code = |reply: Reply| (reply.status, reply.code());
+    let changed = |header: &'static str, value: Option<&'static str>| {
+        call_with(&f, "GET", &path, None, &move |name, v| {
+            if name == header {
+                value.map(str::to_string)
+            } else {
+                Some(v)
+            }
+        })
+    };
+    assert_eq!(
+        code(changed("Host", Some("evil.example"))),
+        (403, "forbidden_host".to_string())
+    );
+    // A GET sends no Origin of its own, so a foreign one and a cross-site fetch are written out here.
+    let token = f.token.clone().unwrap();
+    for foreign in ["Origin: http://evil.example", "Sec-Fetch-Site: cross-site"] {
+        let request = format!(
+            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n{foreign}\r\nAuthorization: Bearer {token}\r\n\r\n",
+            f.port
+        );
+        let reply = raw(f.port, request.as_bytes());
+        assert_eq!(
+            code(reply),
+            (403, "forbidden_origin".to_string()),
+            "{foreign}"
+        );
+    }
+    assert_eq!(
+        code(changed("Authorization", None)),
+        (401, "unauthorized".to_string())
+    );
+    let post = call(&f, "POST", &path, Some("{}"));
+    assert_eq!(post.status, 405);
+    assert_eq!(post.header("allow"), Some("GET"));
+}
+
+#[test]
+fn a_stage_output_read_says_the_stage_has_not_ended_while_it_runs() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-stage-output-hold");
+    let fifo = dir.path().join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let f = signed_in_with(Some(fifo.clone()));
+    trust(&f);
+    let started = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &run_id, "running");
+    // A file of a stage that is still running, as a later engine that writes while the session runs leaves one.
+    FileRunStore::open(f.project.path())
+        .unwrap()
+        .write_stage_output(&run_id, 0, "write", STAGE_RECORDS)
+        .unwrap();
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(reply.json().get("finished"), Some(&Json::Bool(false)));
+    release_pipe(&fifo);
+    wait_for_status(&f, &run_id, "passed");
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!(reply.json().get("finished"), Some(&Json::Bool(true)));
+}
+
+#[test]
+fn a_run_keeps_the_output_of_each_stage_and_the_read_gives_it_back() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    let started = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let run = wait_for_status(&f, &run_id, "passed");
+    for stage in ["write", "review"] {
+        let kept = run
+            .get("stages")
+            .and_then(|s| s.get(stage))
+            .and_then(|s| s.get("output_bytes"))
+            .and_then(Json::as_u64)
+            .expect("output_bytes");
+        let reply = call(&f, "GET", &output_path(&run_id, stage, ""), None);
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        let body = reply.json();
+        assert_eq!(body.get("size").and_then(Json::as_u64), Some(kept));
+        assert_eq!(
+            kinds_and_next(&reply).0.first().map(String::as_str),
+            Some("final")
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
