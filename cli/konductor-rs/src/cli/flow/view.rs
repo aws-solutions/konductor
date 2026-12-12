@@ -9,9 +9,11 @@
 // with errors does not stop the server, so that it can be fixed in the Designer. Only a file that is not there is a
 // usage error.
 //
-// A run that the canvas starts goes through the same checks as `flow run`: the trust gate (without the question), the
-// workspace lock, the harness and the runner. The canvas never grants trust. If the workflow needs confirmation and
-// there is a terminal, the question is asked here, before the server starts, with the summary `flow trust` shows.
+// A run that the canvas starts goes through the same checks as `flow run`: the trust gate, the workspace lock, the
+// harness and the runner. No call of the canvas grants trust. If the workflow needs confirmation and there is a
+// terminal, the question is asked here, before the server starts, with the summary `flow trust` shows. A Run from the
+// page for a workflow that is still not trusted puts the question to the same terminal (`trust_ask.rs`), with the
+// prompts as well, and a person who answers there is the only way the page gets trust.
 //
 // Exit codes: 0 when the server was stopped, 64 for a usage error (a bad name, a shipped workflow, a harness that cannot
 // be chosen, a name that matches no file), 74 when the page folder is missing or the port cannot be bound.
@@ -25,8 +27,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use workflow_adapters::canvas::{
-    new_secret, CanvasConfig, CanvasError, CanvasServer, RunEntry, StartRefusal, StartRequest,
-    StartedRun, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
+    new_secret, CanvasConfig, CanvasError, CanvasServer, QuestionSlot, RunEntry, StartRefusal,
+    StartRequest, StartedRun, TrustAnswer, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK,
+    WAIT_TICK,
 };
 use workflow_adapters::process::current_owner;
 use workflow_adapters::run_events::RunEvents;
@@ -45,6 +48,7 @@ use workflow_core::runner::{execute, start, GuardedHarness, StartError};
 use workflow_core::trust::{decide, ConfigFile, Verdict};
 use workflow_core::{parse_reference, Reference, ReferenceError};
 
+use super::trust_ask::{self, TerminalAsker, TrustAsker};
 use super::{
     blocked_detail_line, build_harness, config_unchanged, confirmed, find, halt_message, repo_key,
     run_assessment, summary_text, usage_error, Assessment, Context, Programs, Subject, TrustPorts,
@@ -340,6 +344,11 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
         script,
         color,
         run_root: run_root.clone(),
+        asker: Box::new(TerminalAsker::new(
+            Box::new(StdTerminal),
+            Box::new(FileTrustStore::new(home)),
+            Arc::clone(&stop),
+        )),
     };
     let config = CanvasConfig {
         root: name.clone(),
@@ -486,6 +495,8 @@ struct ViewEntry {
     /// The project root, where the run lock, the run store and the sessions are, as for `flow run`. Or the fix to
     /// show when the run would be refused as a run of `flow run` is: the workflow is not in a project.
     run_root: Result<PathBuf, String>,
+    /// The person at the terminal, for a Run from the page of a workflow that is not trusted.
+    asker: Box<dyn TrustAsker>,
 }
 
 /// The context that a workflow is looked up with: the project root when there is one, as in `flow run`, else the
@@ -565,13 +576,77 @@ impl ViewEntry {
 }
 
 impl RunEntry for ViewEntry {
+    /// The question for a Run that `start` refused for trust. It is put only where `start` would be satisfied by a yes:
+    /// the workflow needs confirmation and nothing else is wrong with it, a record can be keyed and kept, and no run or
+    /// verify holds the workspace lock. Anything else is `Unavailable` or `Locked`, and the page gets the answer that it
+    /// got before there was a question.
+    fn ask_to_trust(&self, request: &StartRequest) -> TrustAnswer {
+        let Ok(root) = &self.run_root else {
+            return TrustAnswer::Unavailable;
+        };
+        let context = self.context(root);
+        let assessment = assess_for(&context, &self.choice, request.checked, request.found);
+        let Some(hash) = assessment.hash.as_deref() else {
+            return TrustAnswer::Unavailable;
+        };
+        if !assessment.needed || !assessment.ambiguous_agents.is_empty() {
+            return TrustAnswer::Unavailable;
+        }
+        let Ok(key) = repo_key(&context) else {
+            return TrustAnswer::Unavailable;
+        };
+        let recorded = FileTrustStore::new(context.home).recorded(&key, request.name);
+        if !matches!(
+            decide(hash, recorded.as_deref(), None),
+            Verdict::Unconfirmed
+        ) {
+            return TrustAnswer::Unavailable;
+        }
+        // Before anything is shown: a run that holds the lock writes to this terminal, and a `y` for a Run that is then
+        // refused would trust a workflow for nothing. The answer is the one of an untrusted file, so the order of the
+        // checks reveals nothing.
+        match FileRunLock::peek(root) {
+            Ok(Peek::Free) => {}
+            Ok(Peek::Held(_)) => return TrustAnswer::Locked,
+            Err(_) => return TrustAnswer::Unavailable,
+        }
+        let subject = Subject {
+            name: request.name,
+            checked: request.checked,
+            found: request.found,
+            assessment: &assessment,
+        };
+        let Some(summary) = summary_text(&subject) else {
+            return TrustAnswer::Unavailable;
+        };
+        let offer = trust_ask::offer(
+            request.name,
+            &key,
+            hash,
+            recorded.as_deref(),
+            &summary,
+            request.prepared,
+        );
+        self.asker.ask(&offer)
+    }
+
+    fn begin_question(&self) -> Option<QuestionSlot> {
+        self.asker.begin()
+    }
+
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal> {
+        // While a person reads a question, no run starts: it would write to the terminal that they are reading, and a
+        // stage of it shares that terminal. The start that asked is tried again after the question has ended.
+        if self.asker.is_open() {
+            return Err(StartRefusal::TrustPending);
+        }
         let root = match &self.run_root {
             Ok(root) => root,
             Err(fix) => return Err(StartRefusal::TrustImpossible(fix.clone())),
         };
         let context = self.context(root);
-        // Trust is read again from the files as they are now. The canvas has no way to grant it.
+        // Trust is read again from the files as they are now. Only a person at the terminal grants it
+        // (`ask_to_trust`), never a call of the page.
         let assessment = assess_for(&context, &self.choice, request.checked, request.found);
         let Some(hash) = assessment.hash.clone() else {
             return Err(StartRefusal::TrustRequired);
@@ -1246,5 +1321,292 @@ mod tests {
                 "{label}"
             );
         }
+    }
+}
+
+/// The question that `flow view` puts for a Run from the page: when it is asked, and what is handed to the person.
+#[cfg(test)]
+mod ask_tests {
+    use super::*;
+    use std::sync::Mutex;
+    use workflow_core::ports::{Claim, LockRecord, Owner};
+
+    const X: &str = concat!(
+        "format: konductor/1\n",
+        "name: x\n",
+        "version: 0.1.0\n",
+        "intent:\n",
+        "  outcome: Project\n",
+        "stages:\n",
+        "  - name: write\n",
+        "    agent: k-developer\n",
+        "    prompt: PAGE-WRITTEN-PROMPT\n"
+    );
+
+    /// What the person was asked about.
+    #[derive(Default)]
+    struct Heard {
+        offers: Mutex<Vec<(String, String, Option<String>)>>,
+    }
+
+    struct Person {
+        heard: Arc<Heard>,
+        answer: TrustAnswer,
+    }
+
+    impl TrustAsker for Person {
+        fn ask(&self, offer: &trust_ask::TrustOffer) -> TrustAnswer {
+            self.heard.offers.lock().unwrap().push((
+                offer.name.clone(),
+                offer.hash.clone(),
+                offer.shown.clone(),
+            ));
+            self.answer
+        }
+    }
+
+    struct Bench {
+        top: PathBuf,
+        repo: PathBuf,
+        home: PathBuf,
+        heard: Arc<Heard>,
+    }
+
+    impl Bench {
+        fn new(label: &str) -> Bench {
+            let top = std::env::temp_dir().join(format!(
+                "konductor-view-ask-{label}-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            let repo = top.join("repo");
+            let home = top.join("home");
+            std::fs::create_dir_all(repo.join(".git")).unwrap();
+            std::fs::create_dir_all(repo.join(".konductor/workflows")).unwrap();
+            std::fs::create_dir_all(home.join(".konductor")).unwrap();
+            std::fs::write(repo.join(".konductor/workflows/x.yml"), X).unwrap();
+            Bench {
+                top,
+                repo,
+                home,
+                heard: Arc::default(),
+            }
+        }
+
+        fn entry(&self, run_root: Result<PathBuf, String>, answer: TrustAnswer) -> ViewEntry {
+            ViewEntry {
+                interrupt: Arc::new(AtomicBool::new(false)),
+                cwd: self.repo.clone(),
+                home: Some(self.home.clone()),
+                choice: HarnessChoice::Fake {
+                    script: PathBuf::from("script.json"),
+                },
+                end_leftovers: false,
+                script: None,
+                color: ColorMode::disabled(),
+                run_root,
+                asker: Box::new(Person {
+                    heard: Arc::clone(&self.heard),
+                    answer,
+                }),
+            }
+        }
+
+        /// What the server hands the entry for `x`, from the one read of the file.
+        fn ask(&self, entry: &ViewEntry) -> TrustAnswer {
+            let source = FileSource::under(&self.repo);
+            let text =
+                std::fs::read_to_string(self.repo.join(".konductor/workflows/x.yml")).unwrap();
+            let found = workflow_adapters::Found {
+                scope: Scope::Project,
+                text,
+                source,
+            };
+            let checked = workflow_core::check_text("x", &found.text, &found.source);
+            assert!(checked.is_valid());
+            let prepared = workflow_core::runner::prepare(
+                checked.workflow.clone().unwrap(),
+                Some("Say hello"),
+                &std::collections::BTreeMap::new(),
+            )
+            .unwrap();
+            let events = RunEvents::new(Arc::new(SystemClock));
+            let request = StartRequest {
+                name: "x",
+                checked: &checked,
+                found: &found,
+                prepared: &prepared,
+                events: &events,
+            };
+            entry.ask_to_trust(&request)
+        }
+
+        fn hash(&self, entry: &ViewEntry) -> String {
+            let found = workflow_adapters::Found {
+                scope: Scope::Project,
+                text: X.to_string(),
+                source: FileSource::under(&self.repo),
+            };
+            let checked = workflow_core::check_text("x", X, &found.source);
+            let context = entry.context(&self.repo);
+            assess_for(&context, &entry.choice, &checked, &found)
+                .hash
+                .unwrap()
+        }
+    }
+
+    impl Drop for Bench {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.top);
+        }
+    }
+
+    /// An asker with a question open: the person is reading.
+    struct Reading;
+
+    impl TrustAsker for Reading {
+        fn ask(&self, _: &trust_ask::TrustOffer) -> TrustAnswer {
+            TrustAnswer::Unavailable
+        }
+        fn is_open(&self) -> bool {
+            true
+        }
+        fn begin(&self) -> Option<QuestionSlot> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_start_while_a_question_is_open_is_refused_as_pending_and_starts_nothing() {
+        let bench = Bench::new("pending");
+        let mut entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        entry.asker = Box::new(Reading);
+        let found = workflow_adapters::Found {
+            scope: Scope::Project,
+            text: X.to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let checked = workflow_core::check_text("x", X, &found.source);
+        let prepared = workflow_core::runner::prepare(
+            checked.workflow.clone().unwrap(),
+            Some("Say hello"),
+            &std::collections::BTreeMap::new(),
+        )
+        .unwrap();
+        let events = RunEvents::new(Arc::new(SystemClock));
+        let request = StartRequest {
+            name: "x",
+            checked: &checked,
+            found: &found,
+            prepared: &prepared,
+            events: &events,
+        };
+        assert!(matches!(
+            entry.start(&request),
+            Err(StartRefusal::TrustPending)
+        ));
+        // The place for another question is taken too, so the server answers `trust_pending` to that start as well.
+        assert!(entry.begin_question().is_none());
+        assert!(!bench.repo.join(".konductor/runs").exists());
+    }
+
+    #[test]
+    fn an_untrusted_workflow_is_put_to_the_person_with_its_prompts_and_the_answer_is_theirs() {
+        let bench = Bench::new("asks");
+        for answer in [TrustAnswer::Yes, TrustAnswer::No, TrustAnswer::TimedOut] {
+            let entry = bench.entry(Ok(bench.repo.clone()), answer);
+            assert_eq!(bench.ask(&entry), answer);
+        }
+        let offers = bench.heard.offers.lock().unwrap();
+        assert_eq!(offers.len(), 3);
+        let (name, hash, shown) = &offers[0];
+        assert_eq!(name, "x");
+        assert_eq!(hash.len(), 64);
+        let shown = shown.as_deref().unwrap();
+        assert!(shown.starts_with("First use of 'x'."), "{shown}");
+        assert!(shown.contains("PAGE-WRITTEN-PROMPT"), "{shown}");
+    }
+
+    #[test]
+    fn a_changed_workflow_says_which_hash_it_was_trusted_at() {
+        let bench = Bench::new("changed");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        let key = repo_key(&entry.context(&bench.repo)).unwrap();
+        FileTrustStore::new(Some(&bench.home))
+            .record(&key, "x", &"ab12cd34".repeat(8))
+            .unwrap();
+        assert_eq!(bench.ask(&entry), TrustAnswer::No);
+        let offers = bench.heard.offers.lock().unwrap();
+        let shown = offers[0].2.as_deref().unwrap();
+        assert!(
+            shown.starts_with("'x' was trusted at ab12cd34, now changed."),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn no_question_while_a_run_holds_the_lock() {
+        let bench = Bench::new("locked");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::Yes);
+        // A run holds the workspace lock, as a run of this or another process does.
+        let _store = FileRunStore::open(&bench.repo).unwrap();
+        let mut lock = FileRunLock::new(&bench.repo);
+        let record = LockRecord {
+            owner: Owner {
+                pid: std::process::id(),
+                started: "2026-01-01T00:00:00Z".to_string(),
+            },
+            run_id: "20260101T000000Z-aaaaaaaa".to_string(),
+        };
+        assert!(matches!(lock.try_claim(&record), Ok(Claim::Acquired)));
+        assert_eq!(bench.ask(&entry), TrustAnswer::Locked);
+        assert!(bench.heard.offers.lock().unwrap().is_empty());
+        // With the lock given back the same call asks.
+        lock.release();
+        assert_eq!(bench.ask(&entry), TrustAnswer::Yes);
+        assert_eq!(bench.heard.offers.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn no_question_when_nothing_can_key_a_record() {
+        let bench = Bench::new("nokey");
+        // No project root: the run is refused with the sentence of the root, and nothing is asked.
+        let entry = bench.entry(
+            Err("Start flow view in a project.".to_string()),
+            TrustAnswer::Yes,
+        );
+        assert_eq!(bench.ask(&entry), TrustAnswer::Unavailable);
+        // A repository whose root cannot be written as text cannot key a record.
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            let odd = bench
+                .top
+                .join(std::ffi::OsStr::from_bytes(b"odd-\xff-repo"));
+            std::fs::create_dir_all(odd.join(".git")).unwrap();
+            std::fs::create_dir_all(odd.join(".konductor/workflows")).unwrap();
+            std::fs::write(odd.join(".konductor/workflows/x.yml"), X).unwrap();
+            let mut entry = bench.entry(Ok(odd.clone()), TrustAnswer::Yes);
+            entry.cwd = odd;
+            assert_eq!(bench.ask(&entry), TrustAnswer::Unavailable);
+        }
+        assert!(bench.heard.offers.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_workflow_that_is_trusted_by_a_record_made_elsewhere_is_not_asked_about() {
+        let bench = Bench::new("elsewhere");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        assert_eq!(bench.ask(&entry), TrustAnswer::No);
+        // `flow trust x` in another terminal.
+        let key = repo_key(&entry.context(&bench.repo)).unwrap();
+        FileTrustStore::new(Some(&bench.home))
+            .record(&key, "x", &bench.hash(&entry))
+            .unwrap();
+        assert_eq!(bench.ask(&entry), TrustAnswer::Unavailable);
+        assert_eq!(bench.heard.offers.lock().unwrap().len(), 1);
     }
 }

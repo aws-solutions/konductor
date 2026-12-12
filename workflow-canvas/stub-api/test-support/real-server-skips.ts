@@ -36,6 +36,10 @@ const STEERS_LIBRARY =
 
 const SKIPS: Skip[] = [
   {
+    test: /POST \/api\/run while a person answers in the terminal of flow view > /,
+    why: 'the question is put to a person at the terminal of the real server, which a test of this suite is not, so the real server answers trust_required here',
+  },
+  {
     test: /paths and methods > answers an unknown path with 404/,
     why: 'the real server serves the page at /, as the contract allows, and the test asserts / in the same case as the unknown paths',
   },

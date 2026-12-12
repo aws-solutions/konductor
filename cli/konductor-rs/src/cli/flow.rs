@@ -67,6 +67,7 @@ use crate::cli::output::{self, status, ColorMode};
 use crate::cli::FlowAction;
 
 mod stop;
+mod trust_ask;
 mod verify;
 mod view;
 
@@ -2076,6 +2077,13 @@ fn confirmed_with(
     hash: &str,
     then: &str,
 ) -> bool {
+    let (shown, question) = trust_question(name, summary, hash, then);
+    ports.terminal.confirm(&shown, &question)
+}
+
+/// What the terminal shows for a trust question: the summary closed by the line that names it, and the question. The
+/// question of `flow view` has the same words, so a person who knows one knows the other.
+fn trust_question(name: &str, summary: &str, hash: &str, then: &str) -> (String, String) {
     let name = workflow_core::trust::plain(name);
     let prefix: String = hash.chars().take(HASH_PREFIX_LENGTH).collect();
     let lines = summary.lines().count();
@@ -2086,7 +2094,7 @@ fn confirmed_with(
         if lines == 1 { "line" } else { "lines" }
     );
     let question = format!("Trust '{name}' ({prefix}){then}? [y/N] ");
-    ports.terminal.confirm(&shown, &question)
+    (shown, question)
 }
 
 /// `flow trust <name> [--yes]`.
@@ -3447,6 +3455,26 @@ mod tests {
             )]
         );
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// The page-run block (the lead line and the full prompts) is only for a question the page caused. `flow run` and
+    /// `flow trust` show the plain summary, then the one line that names the workflow.
+    #[test]
+    fn flow_run_and_flow_trust_keep_the_plain_summary() {
+        let scratch = Scratch::new("trust-plain");
+        scratch.write("plan.yml", VALID);
+        let mut run = Scripted::new(true, &[false]);
+        let _ = run_trusted(&scratch, &mut run, None);
+        let mut trust = Scripted::new(true, &[false]);
+        let _ = trust_cmd(&scratch, &mut trust, Some("plan"), false, None, false);
+        for (way, terminal) in [("run", &run), ("trust", &trust)] {
+            assert_eq!(terminal.shown.len(), 1, "{way}");
+            let shown = &terminal.shown[0];
+            assert!(shown.starts_with("Workflow: plan\n"), "{way}: {shown}");
+            for absent in ["First use of", "was trusted at", "Prompt", "Outcome:"] {
+                assert!(!shown.contains(absent), "{way}: {absent:?} in\n{shown}");
+            }
+        }
     }
 
     const PASSING: &str = r#"{"stages": {"plan": {"reply": "KONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}"}}}"#;

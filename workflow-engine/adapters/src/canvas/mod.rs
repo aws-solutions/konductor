@@ -78,6 +78,9 @@ pub struct StartedRun {
 #[derive(Debug)]
 pub enum StartRefusal {
     TrustRequired,
+    /// A trust question is open at the terminal, so no other run starts until it is answered: a run would write to the
+    /// terminal that the person is reading.
+    TrustPending,
     /// The workflow cannot be trusted where it is, and no command helps. The text says what to do instead, for the
     /// `fix` of the answer.
     TrustImpossible(String),
@@ -97,6 +100,51 @@ pub enum StartRefusal {
 /// an active run, the harness. A run that starts holds the workspace lock until its thread ends.
 pub trait RunEntry: Send + Sync {
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal>;
+
+    /// Asks a person at the terminal of the server whether to trust the workflow in `request`, after `start` refused
+    /// with [`StartRefusal::TrustRequired`]. It runs while no start lock is held and can take up to a question's time
+    /// limit. A [`TrustAnswer::Yes`] means the trust record is written, and the server calls `start` once more with
+    /// the same request. The default asks nothing.
+    fn ask_to_trust(&self, request: &StartRequest) -> TrustAnswer {
+        let _ = request;
+        TrustAnswer::Unavailable
+    }
+
+    /// Takes the one place for a question, for a start that `start` refused with [`StartRefusal::TrustRequired`]. The
+    /// server calls it while it still holds the lock for starts, so any other start, which needs that lock, finds the
+    /// place taken and is refused with [`StartRefusal::TrustPending`] from then on, also during the checks that come
+    /// before the question is shown. `None` means another question has the place. The place is let go when the value
+    /// is dropped, however the question ends. The default has no such place.
+    fn begin_question(&self) -> Option<QuestionSlot> {
+        Some(Box::new(()))
+    }
+}
+
+/// The place for a question at the terminal, held from the refusal for trust to the end of the question.
+pub type QuestionSlot = Box<dyn Send>;
+
+/// What asking at the terminal came to. Only `Yes` and `No` are an answer of a person; each other value is a reason
+/// that no one answered, and the call that asked is refused as if nothing had been asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustAnswer {
+    /// The person trusted the workflow, and the record is written.
+    Yes,
+    /// The person declined, now or earlier in this session.
+    No,
+    /// The time limit ran out with no answer.
+    TimedOut,
+    /// The server is stopping or the terminal was interrupted.
+    Cancelled,
+    /// What the question has to show is longer than a terminal question may be.
+    TooLong,
+    /// A question went unanswered a moment ago, so none is asked yet.
+    Cooldown,
+    /// Another call has a question open.
+    Busy,
+    /// A run or a verify holds the workspace lock, so nothing is asked.
+    Locked,
+    /// There is no terminal to ask, or no way to record the answer.
+    Unavailable,
 }
 
 /// What a server needs.

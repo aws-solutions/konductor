@@ -215,17 +215,7 @@ pub fn prepare(
             None => {}
         }
     }
-    // A reference to an output renders as the path the stage declares for it, never as the file's content.
-    let outputs: BTreeMap<(String, String), String> = workflow
-        .stages
-        .iter()
-        .flat_map(|stage| {
-            stage
-                .outputs
-                .iter()
-                .map(|(name, path)| ((stage.name.clone(), name.clone()), path.clone()))
-        })
-        .collect();
+    let outputs = declared_outputs(&workflow);
     let rendering = Values {
         params: &values,
         outputs: &outputs,
@@ -260,6 +250,49 @@ pub fn prepare(
         scope: None,
         kept: None,
     })
+}
+
+/// A reference to an output renders as the path the stage declares for it, never as the file's content.
+fn declared_outputs(workflow: &Workflow) -> BTreeMap<(String, String), String> {
+    workflow
+        .stages
+        .iter()
+        .flat_map(|stage| {
+            stage
+                .outputs
+                .iter()
+                .map(|(name, path)| ((stage.name.clone(), name.clone()), path.clone()))
+        })
+        .collect()
+}
+
+/// The prompt of each stage as [`prepare`] renders it, with the goal and every param left as the reference that names
+/// it: `{run.goal}` stays `{run.goal}` and `{run.topic}` stays `{run.topic}`. This is the text that a person can
+/// approve for the workflow itself, because no goal and no param value of a run is in it. A reference to an output is
+/// filled as in [`prepare`], since its path is declared in the file.
+pub fn unfilled_prompts(workflow: &Workflow) -> Vec<String> {
+    let mut values: BTreeMap<String, String> = workflow
+        .params
+        .keys()
+        .map(|name| (name.clone(), format!("{{run.{name}}}")))
+        .collect();
+    values.insert("goal".to_string(), "{run.goal}".to_string());
+    let outputs = declared_outputs(workflow);
+    let rendering = Values {
+        params: &values,
+        outputs: &outputs,
+    };
+    (0..workflow.stages.len())
+        .map(|index| {
+            rendered_runner_prompt(
+                "{run.goal}",
+                &workflow.intent.outcome,
+                &workflow.stages,
+                index,
+                &rendering,
+            )
+        })
+        .collect()
 }
 
 /// Why a run did not start.

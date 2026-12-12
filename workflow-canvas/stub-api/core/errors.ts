@@ -17,6 +17,8 @@ export const ERROR_CODES = [
   'not_running',
   'harness_unavailable',
   'trust_required',
+  'trust_pending',
+  'trust_declined',
   'too_large',
   'invalid_workflow',
   'bad_params',

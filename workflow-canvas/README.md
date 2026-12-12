@@ -147,6 +147,13 @@ Only one run is active per workspace, whichever process started it.
 `POST /api/run` answers `trust_required` for a workflow that is not trusted,
 with the command that the user runs in a terminal. The contract has no call
 that grants trust, and a save that changes the workflow's bytes ends its trust.
+`konductor flow view` can ask a person at its terminal when a Run needs trust, so
+`POST /api/run` can take up to 12 seconds to answer, and `trust_pending` and
+`trust_declined` are the codes for a question that is open and one that was
+answered no. The question shows the text of the workflow, and a yes trusts that
+text: the goal and params of each Run are not part of it, so a later Run of the
+same bytes with another goal asks nothing. A question over 200 rows plus the
+closing three lines, or 16 KiB, is not asked.
 
 The contract is the one source of truth for the API. Every server of the API
 follows it, so a change to the API starts as a change to this file. Responses
@@ -1482,7 +1489,8 @@ draws the floor of the one that is opened.
   the dialog shows the sentence alone, as plain text. With a command to hand
   over it also says that a recipe is a workflow file, so the command's own word
   is explained where the two meet. The page never grants
-  trust: the person runs the command in a terminal. A save that changes the
+  trust: the person runs the command in a terminal, or answers the question
+  that `konductor flow view` asks there when a Run needs it. A save that changes the
   file ends its trust, so the next Run asks again. **Close** leaves the
   waiting-for-you pattern on the page and the rest of the view as it was; the
   notice opens the dialog again. A Run again that meets another

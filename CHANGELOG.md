@@ -187,6 +187,21 @@ reference.
   that is not in the foreground of its terminal, and a command whose input and output are different terminals cannot
   be asked, and the command exits 77 as it does without a terminal, naming which of these it was. `--yes` and
   `--trust <hash>` are unchanged.
+- A Run from the canvas page of a workflow that is not trusted puts the trust question to the terminal of `flow view`,
+  where it used to answer `trust_required` at once. The terminal shows the summary and also every stage's prompt in full
+  with its `{run.<param>}` references unfilled, the params with their defaults and each stage's outcome, with control
+  and bidi characters written as `\u{..}` escapes, and every line the page wrote starts with `| `. A `y` trusts that
+  text, as `flow trust` does. The goal and params of each Run are filled in later and are listed apart under a heading
+  that says a `y` does not cover them, so a later Run of the same file with another goal asks nothing. The terminal
+  then asks `Trust 'plan' (8bb804da) and run it? [y/N]`. A question that would take more than 200 rows (long lines
+  count as the rows they wrap to, and three or more blank lines, or identical ones, show as one marker) plus the closing three lines, or 16 KiB,
+  is not asked; the page gets `trust_required` and the terminal says to run `konductor flow trust`. You have
+  12 seconds to answer. A `y` records the trust and the Run starts, so the page waits up to 12 seconds on that call. A
+  `n` is `trust_declined` and the same file is not asked about again in that `flow view`. No answer, Ctrl+C, a closed
+  terminal, a terminal that cannot be asked, and a run or verify that holds the workspace lock all leave today's
+  `trust_required`. After an unanswered question nothing is asked for 10 seconds, and after three refusals or
+  unanswered questions nothing more is asked in that `flow view`. Any other start while a question is open gets
+  `trust_pending` and starts nothing. The canvas API contract is version 1.19.0 and adds the codes `trust_pending` and `trust_declined`.
 - `library/k-adversarial-pull-request-review` writes its `Passes run:` line in the SOP's exact shape.
 - `library/k-code-review-workflow` reviews each file's contents when it has to scan a folder instead of a diff.
 - `library/k-codebase-analysis` takes `focus_areas` and reports only the sections it names.

@@ -119,6 +119,8 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'not_running',
     'harness_unavailable',
     'trust_required',
+    'trust_pending',
+    'trust_declined',
     'no_project',
   ],
   '413': ['too_large'],
@@ -1265,6 +1267,51 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.19.0 lets a run start wait up to 12 seconds for a person and adds two 409 codes', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.19\.0 adds: `POST \/api\/run` can take up to 12 seconds to answer while a person answers a question in the terminal of `konductor flow view`, and the codes `trust_pending` and `trust_declined`\. A client gives that call at least 15 seconds\. A client with a shorter timeout can see its call abort, and the page then says it is not known whether the run started\. A client that does not know the codes treats them like any other 409/,
+      );
+      expect(description).toMatch(
+        /A client that does not know the codes treats them like any other 409\. The question shows the text of the workflow, and a yes trusts that text\. The goal and the params of a Run are not part of it, so a later Run of the same bytes with other values asks nothing\. A question that would take more than 200 rows plus the closing three lines, or 16 KiB, is not asked, and the answer is `trust_required`\. While a question is open, every other start is answered `trust_pending`\./,
+      );
+      const run = spec.paths['/api/run']?.['post'] as unknown as {
+        description: string;
+      };
+      expect(words(run.description)).toMatch(
+        /returns with its id, at once unless the workflow is not trusted and `flow view` can ask a person, which can take up to 12 seconds/,
+      );
+    });
+
+    it('puts trust_pending and trust_declined at the step of trust_required, with no fix for either', () => {
+      expect(words(spec.info.description)).toMatch(
+        /`trust_pending` and `trust_declined` come at the same step as `trust_required`, and take its place when `flow view` asks a person/,
+      );
+      const body = jsonBodyOf(spec, 'POST /api/run', '409');
+      expect(namedExample(body, 'pending')).toEqual({
+        error: 'A trust question is already open in the terminal of flow view.',
+        code: 'trust_pending',
+      });
+      expect(namedExample(body, 'declined')).toEqual({
+        error: 'The workflow was not trusted in the terminal of flow view.',
+        code: 'trust_declined',
+      });
+      const unanswered = namedExample(body, 'unanswered');
+      expect(unanswered['code']).toBe('trust_required');
+      expect(unanswered['error']).toBe(
+        'The trust question was not answered in time.',
+      );
+      expect(unanswered['fix']).toBe(
+        'Run `konductor flow trust hello` in a terminal, then try again.',
+      );
+      const codes = (
+        spec.components.schemas['ErrorCode'] as unknown as { enum: string[] }
+      ).enum;
+      expect(codes).toEqual(
+        expect.arrayContaining(['trust_pending', 'trust_declined']),
+      );
+    });
+
     it('says that version 1.18.0 only adds the project root and the two calls of your workflows', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.18\.0 only adds: the session gains `project_root`, and the operations `listWorkflows` and `openWorkflow`/,
@@ -1804,7 +1851,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.18.0');
+      expect(info.version).toBe('1.19.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2552,7 +2599,10 @@ describe('workflow canvas API contract', () => {
 
     it('ends the trust of a workflow with any save that changes its bytes', () => {
       const description = words(spec.info.description);
-      expect(description).toMatch(/never grants it or moves a trust record/);
+      expect(description).toMatch(
+        /no call of this contract grants trust or moves a trust record\. A person can confirm in the terminal of `konductor flow view`, which asks when a Run needs it and has a terminal\. The page cannot answer that question/,
+      );
+      expect(description).not.toMatch(/never grants it/);
       expect(description).toMatch(
         /A save that changes the bytes of the workflow ends its trust/,
       );
