@@ -17,7 +17,7 @@ use super::api::{
     document, invalid, io_error, only_fields, text_of, too_large_text, ApiError, Reply,
     VERIFYING_MESSAGE,
 };
-use super::{Root, Shared};
+use super::{OpenRoot, Root, Shared};
 
 /// `createWorkflow`: the checks of a save on the text, then the shared write.
 pub fn create_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
@@ -104,10 +104,12 @@ pub(super) fn adopt_with(
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *root = Root {
-            name: name.to_string(),
-            source: new_files.clone(),
-            // A new file is always a project file, so it needs trust whatever folder the old root came from.
-            scope: Scope::Project,
+            open: Some(OpenRoot {
+                name: name.to_string(),
+                source: new_files.clone(),
+                // A new file is always a project file, so it needs trust whatever folder the old root came from.
+                scope: Scope::Project,
+            }),
             generation: root.generation + 1,
         };
     }
@@ -199,13 +201,15 @@ mod tests {
             let base = if user_root { &home } else { &project };
             std::fs::write(base.join(".konductor/workflows/hello.yml"), HELLO).unwrap();
             let server = CanvasServer::start(CanvasConfig {
-                root: "hello".to_string(),
-                source: FileSource::under(base),
-                scope: if user_root {
-                    Scope::User
-                } else {
-                    Scope::Project
-                },
+                root: Some(OpenRoot {
+                    name: "hello".to_string(),
+                    source: FileSource::under(base),
+                    scope: if user_root {
+                        Scope::User
+                    } else {
+                        Scope::Project
+                    },
+                }),
                 new_files: Ok(FileSource::under(&project)),
                 library: Box::leak(Box::new(crate::shipped::Library::none())),
                 project_root: project.clone(),
@@ -302,7 +306,7 @@ mod tests {
         let error = reply.err().expect("refused");
         assert_eq!((error.status, error.code), (409, "conflict"));
         assert_eq!(std::fs::read_to_string(&taken_file).unwrap(), "theirs");
-        assert_eq!(shared.root().name, "hello", "the root did not move");
+        assert_eq!(shared.root().name(), Some("hello"), "the root did not move");
 
         // A link that appears there is not followed, and its target is not written.
         #[cfg(unix)]
@@ -316,7 +320,7 @@ mod tests {
             });
             assert_eq!(reply.err().expect("refused").code, "conflict");
             assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside");
-            assert_eq!(shared.root().name, "hello");
+            assert_eq!(shared.root().name(), Some("hello"));
         }
     }
 
@@ -582,16 +586,18 @@ mod tests {
         let session = Session::new("moves", true);
         let shared = session.shared();
         let before = shared.root();
+        let open = before.open.as_ref().expect("a workflow is open");
         assert_eq!(
-            (before.name.as_str(), before.scope, before.generation),
+            (open.name.as_str(), open.scope, before.generation),
             ("hello", Scope::User, 0)
         );
         create_workflow(&shared, &create_body("hello", &text_of_workflow("hello")))
             .expect("created");
         let after = shared.root();
+        let open = after.open.as_ref().expect("a workflow is open");
         // Same name as before, and the root is another file: the project's, which needs trust.
         assert_eq!(
-            (after.name.as_str(), after.scope, after.generation),
+            (open.name.as_str(), open.scope, after.generation),
             ("hello", Scope::Project, 1)
         );
         create_workflow(&shared, &create_body("next", &text_of_workflow("next"))).expect("created");
@@ -615,7 +621,7 @@ mod tests {
             only_in(&session.project.join(".konductor/workflows")),
             before
         );
-        assert_eq!(shared.root().name, "hello");
+        assert_eq!(shared.root().name(), Some("hello"));
         assert_eq!(shared.root().generation, generation);
     }
 }

@@ -100,13 +100,20 @@ pub trait RunEntry: Send + Sync {
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal>;
 }
 
-/// What a server needs.
-pub struct CanvasConfig {
-    /// The workflow the session opens. Only the root can be loaded, saved, checked and run, and a create moves it.
-    pub root: String,
-    /// The folder of workflows that holds it, and the scope that folder stands for.
+/// A workflow that a session has open: its name, the folder of workflows that holds it, and the scope that folder
+/// stands for.
+#[derive(Debug, Clone)]
+pub struct OpenRoot {
+    pub name: String,
     pub source: FileSource,
     pub scope: Scope,
+}
+
+/// What a server needs.
+pub struct CanvasConfig {
+    /// The workflow the session opens, or `None` for a session with nothing open, which a create, a copy or an open
+    /// fills. Only the root can be loaded, saved, checked and run, and a create moves it.
+    pub root: Option<OpenRoot>,
     /// Where a new file goes: the project's workflow folder, whatever folder the root came from, or the sentence that
     /// tells the user how to get one when the session has no project.
     pub new_files: Result<FileSource, String>,
@@ -159,15 +166,34 @@ pub(crate) struct Active {
     pub handle: JoinHandle<()>,
 }
 
-/// The workflow the session is on. A create moves all of it at once.
+/// The workflow the session is on, if any. A create moves all of it at once.
 #[derive(Debug, Clone)]
 pub(crate) struct Root {
-    pub name: String,
-    pub source: FileSource,
-    pub scope: Scope,
-    /// Counts the moves. A call that began on an earlier root compares it, because two roots can have the same name,
-    /// source and scope, and a file source has no equality.
+    /// `None` until a create, a copy or an open gives the session a workflow.
+    pub open: Option<OpenRoot>,
+    /// Counts the moves, from nothing to a workflow too. A call that began on an earlier root compares it, because two
+    /// roots can have the same name, source and scope, and a file source has no equality.
     pub generation: u64,
+}
+
+impl Root {
+    /// The open workflow, or the 409 that says there is none. Every call that needs a root asks here, at the place of
+    /// the contract's "`name` is the root" check.
+    pub(crate) fn require(&self) -> Result<&OpenRoot, api::ApiError> {
+        self.open.as_ref().ok_or_else(|| {
+            api::ApiError::new("no_workflow_open").with(
+                "fix",
+                workflow_core::json::Json::str(
+                    "Open one of your workflows, copy one from the Library, or make a new one.",
+                ),
+            )
+        })
+    }
+
+    /// The name of the open workflow.
+    pub(crate) fn name(&self) -> Option<&str> {
+        self.open.as_ref().map(|open| open.name.as_str())
+    }
 }
 
 pub struct Shared {
@@ -275,9 +301,7 @@ impl CanvasServer {
         let gate = guards::SessionGate::new(config.launch_code.clone(), config.clock.now_ms());
         let events = RunEvents::new(config.clock.clone());
         let root = Root {
-            name: config.root.clone(),
-            source: config.source.clone(),
-            scope: config.scope,
+            open: config.root.clone(),
             generation: 0,
         };
         let shared = Arc::new(Shared {
@@ -452,9 +476,11 @@ mod tests {
         std::fs::write(dir.join("project/.konductor/workflows/hello.yml"), WORKFLOW).unwrap();
         let entry = Arc::new(Counting(AtomicUsize::new(0)));
         let server = CanvasServer::start(CanvasConfig {
-            root: "hello".to_string(),
-            source: FileSource::under(&dir.join("project")),
-            scope: Scope::Project,
+            root: Some(OpenRoot {
+                name: "hello".to_string(),
+                source: FileSource::under(&dir.join("project")),
+                scope: Scope::Project,
+            }),
             new_files: Ok(FileSource::under(&dir.join("project"))),
             library: Box::leak(Box::new(Library::none())),
             project_root: dir.join("project"),

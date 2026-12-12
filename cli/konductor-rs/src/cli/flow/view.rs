@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// view.rs: `konductor flow view <name> [--harness h] [--port n]`.
+// view.rs: `konductor flow view [<name>] [--harness h] [--port n]`.
 //
 // It starts the canvas server (`workflow_adapters::canvas`) on the loopback address, on `--port` or else on a port the
 // system picks, and prints the launch address on one line. A port that cannot be bound is found before the trust
@@ -26,8 +26,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use workflow_adapters::canvas::{
-    new_secret, probe_port, CanvasConfig, CanvasError, CanvasServer, RunEntry, StartRefusal,
-    StartRequest, StartedRun, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
+    new_secret, probe_port, CanvasConfig, CanvasError, CanvasServer, OpenRoot, RunEntry,
+    StartRefusal, StartRequest, StartedRun, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK,
+    WAIT_TICK,
 };
 use workflow_adapters::process::current_owner;
 use workflow_adapters::run_events::RunEvents;
@@ -89,7 +90,8 @@ fn shipped_is_not_a_root(library: &Library, stem: &str) -> String {
 
 /// The inputs of `flow view` besides the folders.
 pub(super) struct Args {
-    pub name: String,
+    /// The workflow to open. Without one the page starts with nothing open.
+    pub name: Option<String>,
     pub harness: Option<String>,
     pub fake_script: Option<PathBuf>,
     pub fake_script_env: Option<OsString>,
@@ -240,16 +242,55 @@ pub(super) fn view(
     view_in(args, context, out, err)
 }
 
+/// The workflow that `flow view <name>` opens: found as `flow run` finds it, checked, and not a built-in one.
+struct NamedRoot {
+    name: String,
+    found: workflow_adapters::Found,
+    checked: workflow_core::Checked,
+}
+
+/// Looks up the named workflow. The exit code is the one to return when it cannot be the root.
+fn named_root(
+    given: &str,
+    lookup: &Context<'_>,
+    context: &Context<'_>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<NamedRoot, u8> {
+    let (name, found, _skipped) = find(lookup, given, out, err)?;
+    // A bare name that only the binary has is a shipped workflow too, and has no file the canvas could save.
+    if found.scope == Scope::Shipped {
+        let message = shipped_is_not_a_root(context.library, &name);
+        return Err(usage_error(&message, context, out, err));
+    }
+    let checked = workflow_core::check_text(&name, &found.text, &found.source);
+    if !checked.is_valid() && !context.json {
+        let _ = writeln!(
+            err,
+            "note: The workflow has {} error(s). The page cannot draw it, and a run is refused. Fix the file by \
+             hand, then reload the page.",
+            checked.errors()
+        );
+    }
+    Ok(NamedRoot {
+        name,
+        found,
+        checked,
+    })
+}
+
 /// `flow view` over a given table of built-in workflows, so a test can give it a ready entry.
 fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let (cwd, home, json, color) = (context.cwd, context.home, context.json, context.color);
     // A bad name is refused before anything else. A `library/<name>` is looked up by the shared `find`, which says
     // whether the name is unknown, planned or built in, and a built-in one is refused below.
-    match parse_reference(&args.name) {
-        Ok(Reference::Local(_) | Reference::Shipped(_)) => {}
-        Err(ReferenceError::InvalidName) => {
-            let message = format!("A workflow name {}.", workflow_core::rules::NAME_RULE);
-            return usage_error(&message, &context, out, err);
+    if let Some(given) = &args.name {
+        match parse_reference(given) {
+            Ok(Reference::Local(_) | Reference::Shipped(_)) => {}
+            Err(ReferenceError::InvalidName) => {
+                let message = format!("A workflow name {}.", workflow_core::rules::NAME_RULE);
+                return usage_error(&message, &context, out, err);
+            }
         }
     }
     let choice = match resolve_harness(
@@ -288,24 +329,15 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
     // and the lookup stays in the working folder, as for `flow check`.
     let run_root = run_root(cwd, home);
     let lookup = lookup_context(&context, &run_root);
-    let (name, found, _skipped) = match find(&lookup, &args.name, out, err) {
-        Ok(found) => found,
-        Err(code) => return code,
+    // With no name nothing is looked up: the page starts with nothing open, and the trust question waits for a workflow
+    // that the person opens. A later open from the page goes through the same run-time trust gate as a named one.
+    let named = match &args.name {
+        Some(given) => match named_root(given, &lookup, &context, out, err) {
+            Ok(named) => Some(named),
+            Err(code) => return code,
+        },
+        None => None,
     };
-    // A bare name that only the binary has is a shipped workflow too, and has no file the canvas could save.
-    if found.scope == Scope::Shipped {
-        let message = shipped_is_not_a_root(context.library, &name);
-        return usage_error(&message, &context, out, err);
-    }
-    let checked = workflow_core::check_text(&name, &found.text, &found.source);
-    if !checked.is_valid() && !json {
-        let _ = writeln!(
-            err,
-            "note: The workflow has {} error(s). The page cannot draw it, and a run is refused. Fix the file by \
-             hand, then reload the page.",
-            checked.errors()
-        );
-    }
 
     if let Some(message) = writable_by_others() {
         return fail(&message, EXIT_RECORD, &context, out, err);
@@ -334,13 +366,21 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
         }
         Err(_) => {}
         Ok(root) => {
-            // The question reads the files that the run will read, so it is made from the project root, as the
-            // question of `flow trust` is.
-            let trust_context = Context {
-                project_root: root,
-                ..context
-            };
-            ask_to_trust(&trust_context, &choice, &name, &checked, &found);
+            if let Some(named) = &named {
+                // The question reads the files that the run will read, so it is made from the project root, as the
+                // question of `flow trust` is.
+                let trust_context = Context {
+                    project_root: root,
+                    ..context
+                };
+                ask_to_trust(
+                    &trust_context,
+                    &choice,
+                    &named.name,
+                    &named.checked,
+                    &named.found,
+                );
+            }
         }
     }
 
@@ -373,9 +413,11 @@ fn view_in(args: Args, context: Context<'_>, out: &mut dyn Write, err: &mut dyn 
         run_root: run_root.clone(),
     };
     let config = CanvasConfig {
-        root: name.clone(),
-        source: found.source.clone(),
-        scope: found.scope,
+        root: named.as_ref().map(|named| OpenRoot {
+            name: named.name.clone(),
+            source: named.found.source.clone(),
+            scope: named.found.scope,
+        }),
         // A new file is always a project file, whatever folder the opened one came from. Without a project the page is
         // told how to get one when it tries.
         new_files: new_files(cwd, home, &run_root),
@@ -1165,7 +1207,7 @@ mod tests {
                 library: &table,
             };
             let args = Args {
-                name: name.clone(),
+                name: Some(name.clone()),
                 harness: Some("fake".to_string()),
                 fake_script: Some(script.clone()),
                 fake_script_env: None,

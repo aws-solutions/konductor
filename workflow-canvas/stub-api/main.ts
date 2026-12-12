@@ -4,6 +4,7 @@
  * workflow the session opens: `hello` (the default) runs and passes,
  * `untrusted` refuses a run with `trust_required`, `blocked` ends a run with a
  * blocked stage and `busy` has a run that another program started.
+ * `STUB_NO_ROOT=1` starts with no workflow open.
  * `STUB_LAUNCH_CODE` sets the launch code, for tests only: it can be weaker
  * than the contract asks. `STUB_WITHOUT` takes operations out of the
  * session's `capabilities`, as a comma separated list, so the page can be
@@ -24,7 +25,11 @@ import { startStub } from './http/server.ts';
 const withDevServer = process.argv.includes('--with-dev-server');
 const launchCode = process.env.STUB_LAUNCH_CODE || undefined;
 const port = exitOnConfigError(() => stubPort());
-const root = exitOnConfigError(() => stubWorkflow());
+// `STUB_NO_ROOT=1` starts with no workflow open, as `flow view` with no name does.
+const root =
+  process.env.STUB_NO_ROOT === '1'
+    ? null
+    : exitOnConfigError(() => stubWorkflow());
 const without = exitOnConfigError(() => withoutCapabilities());
 const stub = await startStub({
   port,

@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.18.0
+  version: 1.20.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -140,6 +140,10 @@ info:
     Version 1.18.0 only adds: the session gains `project_root`, and the
     operations `listWorkflows` and `openWorkflow`. The path `/api/workflows`
     takes `GET` as well as `POST`, so its 405 answer lists both.
+    Version 1.20.0 adds the error code `no_workflow_open` (409), and `root` of
+    the session may be left out. `root` was always there before, so a client
+    that read it as always present treats a session without it as having no
+    workflow open. A server that always has a root answers as before.
 
     **Conventions**
 
@@ -198,7 +202,8 @@ info:
     fails: `Host`, the path (404 `not_found`), the method (405
     `method_not_allowed`), `Origin` (and `Sec-Fetch-Site`), the bearer token (all but
     `POST /api/session`), `Content-Type`, body size, the body's shape (JSON,
-    fields, types), `name` format, `name` is the root, `base_hash` format, the
+    fields, types), `name` format, `name` is the root (with no workflow open:
+    409 `no_workflow_open`, whatever the name), `base_hash` format, the
     workflow text (413 over the limit, then 422 for errors), and last the state
     of the file or of the run (404, 409). For `createWorkflow` and a Library
     copy that state begins with a session that has no project folder (409
@@ -220,6 +225,12 @@ info:
     anything about the runs is looked at, so a refused call neither
     reveals nor touches the state of a run. These orders are normative, so that
     two servers answer one bad call with one status.
+    With no workflow open, the check `name` is the root is 409
+    `no_workflow_open` for `getWorkflow`, `saveWorkflow`, `checkWorkflow` and
+    `startRun`. It comes after the `name` format (for `startRun` also after the
+    body and the shape of its `params`), and before 403 and 404 about the
+    name, before the `base_hash` format (400 `bad_hash`), and before the
+    413 and 422 checks of the text in `saveWorkflow` and `checkWorkflow`.
 
     **Session.** The server is started with a one-time launch code, which
     whoever started it gives to the client. The server prints a launch address
@@ -253,6 +264,11 @@ info:
     `name` is 403 `read_only_workflow`, performs no write or run, and tells the
     person to reload. A page that still shows the earlier root sends its shown
     name and receives that refusal after another page copies a Library entry.
+    With no workflow open there is no root: `GET /api/workflow`, PUT
+    `/api/workflow`, `POST /api/validate` and `POST /api/run` are 409
+    `no_workflow_open`, whatever the `name` is, and `GET /api/runs` is an empty
+    list. A `name` that is not a valid name is still 400 `bad_name` first.
+    Opening, copying or creating a workflow makes it the root.
     A missing `name` means the current root for backward compatibility. The
     root may not have a file yet: a file is created by the first save with a
     `base_hash` of `null`. A Library copy is refused with 409
@@ -916,6 +932,8 @@ paths:
               example:
                 error: There is no workflow with this name.
                 code: not_found
+        '409':
+          $ref: '#/components/responses/NoWorkflowOpen'
         '405':
           $ref: '#/components/responses/MethodNotAllowedGetPut'
         '500':
@@ -1039,7 +1057,8 @@ paths:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
           description: |
-            The file changed since `base_hash`, or `base_hash` is `null` and
+            No workflow is open (`no_workflow_open`, with `fix`), whatever `name` says. Otherwise the file changed
+            since `base_hash`, or `base_hash` is `null` and
             the file exists, or `base_hash` is a hash and the file does not
             exist. `current_hash` is the hash of the file now, and is left out
             when there is no file.
@@ -2116,6 +2135,8 @@ paths:
               examples:
                 readOnly:
                   $ref: '#/components/examples/ReadOnlyError'
+        '409':
+          $ref: '#/components/responses/NoWorkflowOpen'
         '405':
           $ref: '#/components/responses/MethodNotAllowedPost'
         '413':
@@ -2205,7 +2226,8 @@ paths:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
           description: |
-            The workflow is not trusted, or was changed by a save after it was
+            No workflow is open (`no_workflow_open`, with `fix`), which is checked before the rest. Otherwise the
+            workflow is not trusted, or was changed by a save after it was
             trusted (`trust_required`, with `fix` naming the command to run in
             a terminal), another run is active in the
             workspace (`already_running`, with the `run_id` of that run), or the
@@ -2273,6 +2295,7 @@ paths:
       operationId: listRuns
       summary: List the past runs of the workflow
       description: |
+        With no workflow open there is no root, so the list is empty: `{"runs": []}`, not a refusal.
         Returns the runs of the root workflow, newest first, so a client can
         show the history of its runs. A row has the run's id, the time it
         started and the time it finished (`null` while it runs), its harness,
@@ -2987,6 +3010,20 @@ components:
           example:
             error: The workflow file cannot be used.
             code: not_found
+    NoWorkflowOpen:
+      headers:
+        X-Konductor-Api:
+          $ref: '#/components/headers/XKonductorApi'
+      description: |
+        No workflow is open, so there is no root to address. `fix` says how to open one.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: No workflow is open. Open or create one first.
+            code: no_workflow_open
+            fix: Open one of your workflows, copy one from the Library, or make a new one.
   examples:
     MethodNotAllowedError:
       summary: The path does not accept the method
@@ -3664,7 +3701,6 @@ components:
       type: object
       required:
         - token
-        - root
         - harness
         - api_version
         - konductor_version
@@ -3676,6 +3712,10 @@ components:
           minLength: 1
           description: Send this as the bearer token on every other call.
         root:
+          description: |
+            The workflow that is open, which the load, save, check and run calls address. It is left out when no
+            workflow is open, as for `flow view` with no name, and a client then shows a start screen with no
+            document. It is not `null`.
           $ref: '#/components/schemas/Name'
         harness:
           $ref: '#/components/schemas/Harness'
@@ -4333,6 +4373,7 @@ components:
         - bad_params
         - not_available
         - no_project
+        - no_workflow_open
         - workflow_not_kept
         - io_error
     Error:
@@ -4367,6 +4408,6 @@ components:
         fix:
           type: string
           description: |
-            With `harness_unavailable`, `trust_required` and `no_project`. What
+            With `harness_unavailable`, `trust_required`, `no_project` and `no_workflow_open`. What
             to do about it, so the sentence depends on the cause. For
             `trust_required` it holds the exact command between backticks.

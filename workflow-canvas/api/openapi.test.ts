@@ -120,6 +120,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'harness_unavailable',
     'trust_required',
     'no_project',
+    'no_workflow_open',
   ],
   '413': ['too_large'],
   '422': ['invalid_workflow', 'bad_params', 'not_available'],
@@ -1271,6 +1272,56 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.20.0 adds no_workflow_open and lets the session leave out root', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.20\.0 adds the error code `no_workflow_open` \(409\), and `root` of the session may be left out/,
+      );
+    });
+
+    it('makes the root of a session optional, and a root that is there a name', () => {
+      const session = spec.components.schemas['SessionResponse']!;
+      expect(session['required']).not.toContain('root');
+      const property = (session['properties'] as Record<string, Schema>)[
+        'root'
+      ]!;
+      expect(valueMatchesSchema(property, 'hello')).toBe(true);
+      expect(valueMatchesSchema(property, null)).toBe(false);
+    });
+
+    it('names no_workflow_open in the 409 of all four calls that need a root, and lists it as an error code', () => {
+      const calls = [
+        'GET /api/workflow',
+        'PUT /api/workflow',
+        'POST /api/validate',
+        'POST /api/run',
+      ];
+      for (const call of calls) {
+        const [method, path] = call.split(' ') as [string, string];
+        const answer =
+          spec.paths[path]?.[method.toLowerCase()]?.responses?.['409'];
+        // The answer is the description of the 409, or a shared answer with an example that has the code and a `fix`.
+        expect(JSON.stringify(answer), call).toContain('no_workflow_open');
+      }
+      for (const call of ['GET /api/workflow', 'POST /api/validate']) {
+        const [method, path] = call.split(' ') as [string, string];
+        const answer =
+          spec.paths[path]?.[method.toLowerCase()]?.responses?.['409'];
+        expect(JSON.stringify(answer), call).toContain('"fix"');
+      }
+      const errorCode = spec.components.schemas['ErrorCode']!;
+      expect(errorCode['enum']).toContain('no_workflow_open');
+    });
+
+    it('puts the 409 of a session with no workflow in the order of checks, before the hash and the text', () => {
+      const text = words(spec.info.description);
+      expect(text).toMatch(
+        /`name` is the root \(with no workflow open: 409 `no_workflow_open`, whatever the name\), `base_hash` format, the workflow text/,
+      );
+      expect(text).toMatch(
+        /before 403 and 404 about the name, before the `base_hash` format \(400 `bad_hash`\), and before the 413 and 422 checks of the text/,
+      );
+    });
+
     it('makes the project root of a session an optional display string', () => {
       const session = spec.components.schemas['SessionResponse']!;
       expect(session['required']).not.toContain('project_root');
@@ -1804,7 +1855,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.18.0');
+      expect(info.version).toBe('1.20.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

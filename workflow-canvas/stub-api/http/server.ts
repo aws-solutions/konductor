@@ -39,8 +39,11 @@ export interface StubOptions {
   userFiles?: Readonly<Record<string, string>>;
   /** The project folder the session names; `null` for a session with none. */
   projectRoot?: string | null;
-  /** The workflow of the session. It is `hello`, which runs and passes. */
-  root?: string;
+  /**
+   * The workflow of the session. It is `hello`, which runs and passes. `null`
+   * starts with no workflow open.
+   */
+  root?: string | null;
   /** How a run is answered. The default is that of the fixture of the root. */
   behavior?: Behavior;
   /** Replaces the sample shipped library in tests. */
@@ -75,10 +78,13 @@ export async function startStub(
 ): Promise<RunningStub> {
   const clock = options.clock ?? systemClock;
   const launchCode = options.launchCode ?? newSecret();
-  const root = options.root ?? SAMPLE_ROOT;
+  const root =
+    options.root === null ? undefined : (options.root ?? SAMPLE_ROOT);
   const api = new WorkflowApi({
     root,
-    behavior: options.behavior ?? FIXTURES[root]?.behavior,
+    behavior:
+      options.behavior ??
+      (root === undefined ? undefined : FIXTURES[root]?.behavior),
     library: options.library,
     agents: options.agents,
     store: new WorkflowStore(options.files ?? SAMPLE_FILES),
