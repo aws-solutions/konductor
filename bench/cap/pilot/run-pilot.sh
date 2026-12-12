@@ -65,7 +65,7 @@ main() {
   tree=${KP_UNIT_TREE:-$repo}
   benchjs=${KP_BENCH_JS:-$repo/bench/runner/bench.js}
   local -a cmd=(node "$benchjs" cap unit-stage --kind "$kind" --unit "$unit"
-    --provider kiro --run "$run" --depth quick --model "$model" --judges qwen3-coder-next,gpt-5.6-luna,grok-4.7
+    --provider kiro --run "$run" --depth quick --model "$model" --judges "qwen3-coder-next,gpt-5.6-luna,grok-4.7"
     --ledger "${ledger:-$work/run-ledger.jsonl}" --work "$work/scratch" --out "$work/runs" --kiro-bin "$bin" --kiro-sha "$sha" --repo-root "$tree")
   [ -n "$baselines" ] && cmd+=(--baselines "$baselines")
   [ -n "$only" ] && cmd+=(--controls-only)

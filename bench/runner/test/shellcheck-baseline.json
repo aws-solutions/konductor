@@ -2,9 +2,7 @@
   "_comment": "Shellcheck warnings (severity warning and above) that shellcheck-lint.test.js tolerates, per bench shell script (B-017). It only shrinks: fix a warning and lower or drop the count. The counts are those of the shellcheck version named here.",
   "shellcheck": "0.11.0",
   "files": {
-    "cap/pilot/run-pilot.sh": 1,
     "ops/workspace/arm-signed-release-test-v2.sh": 1,
-    "ops/workspace/debt-batch/lib.sh": 8,
     "ops/workspace/debt-paid/run.sh": 1,
     "ops/workspace/debt-paid/test-run.sh": 1,
     "ops/workspace/kp-pilot-lib.sh": 3,
@@ -33,7 +31,6 @@
     "ops/workspace/test-run-v4-followups.sh": 3,
     "ops/workspace/test-strands-counted-trial.sh": 1,
     "physical/ci/arm-pose-cloud/fetch-wheels.sh": 1,
-    "scripts/state-dir.sh": 2,
     "skill-evals/skills/k-aspect-review/fixtures/k-aspect-review/scripts/cleanup.sh": 2
   }
 }

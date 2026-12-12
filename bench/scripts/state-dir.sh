@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# shellcheck shell=bash
 # Sourced by the unattended bench scripts. Resolves the state directory (pid, state and log files) and refuses one
 # another user could have planted or can write to.
 #
@@ -63,7 +64,14 @@ bench_state_dir() {
 
 # bench_strict: exit on the first failing command (set -e, also inside functions), and say where before the exit.
 # Command substitutions do not inherit errexit, so a failing command inside $( ) prints nothing and the script goes on.
+# _bench_on_err RC LINE COMMAND: the ERR trap's report. An `if`, not `[ ] && printf`: under set -E a failing last command of the
+# function would fire the trap again.
+_bench_on_err() {
+  if [ "$BASH_SUBSHELL" = 0 ]; then
+    printf '%s: line %s: exit %s: %s (stopped by set -e)\n' "${0##*/}" "$2" "$1" "$3" >&2
+  fi
+}
 bench_strict() {
   set -eE -o pipefail
-  trap '_bench_err=$?; [ "$BASH_SUBSHELL" = 0 ] && printf "%s: line %s: exit %s: %s (stopped by set -e)\n" "${0##*/}" "$LINENO" "$_bench_err" "$BASH_COMMAND" >&2' ERR
+  trap '_bench_on_err "$?" "$LINENO" "$BASH_COMMAND"' ERR
 }

@@ -49,6 +49,8 @@ HOST_CHECK=${HOST_CHECK:-1}; GIT_CHECK=${GIT_CHECK:-1}
 POLL_S=${POLL_S:-300}; QWAIT_MAX=${QWAIT_MAX:-0}
 WAIT_MAX=${WAIT_MAX:-7200}; WAIT_STEP=${WAIT_STEP:-60}
 export BATCHES=${BATCHES:-}
+# PANEL is read by the batch scripts that source this file (run-debt-p1.sh and others). It is not exported: a child must not inherit a panel.
+# shellcheck disable=SC2034
 PANEL=gpt-5.6-luna,deepseek-3.2,qwen3-coder-next
 MODE=paid
 
@@ -65,14 +67,14 @@ queue_state() {
 }
 r_state() {
   if held "$RR/wait.lock"; then echo running; return; fi
-  [ -s "$RR/report/refs-report.json" ] && { echo done; return; }
+  [ -s "$RR/report/refs-report.json" ] && { echo 'done'; return; }
   [ -d "$RR/runs" ] && { echo stopped; return; }
   echo notstarted
 }
 # Study T ends with its report, or with its gate's refusal when study R showed no read (both are a normal end).
 t_state() {
   if held "$RT/wait.lock"; then echo running; return; fi
-  { [ -s "$RT/report/tail-report.md" ] || [ -s "$RT/GATE_REFUSED" ]; } && { echo done; return; }
+  { [ -s "$RT/report/tail-report.md" ] || [ -s "$RT/GATE_REFUSED" ]; } && { echo 'done'; return; }
   [ -d "$RT/runs" ] && { echo stopped; return; }
   echo notstarted
 }
@@ -82,7 +84,7 @@ prev_state() {
   p=$(bj prev "$BATCH")
   [ "$p" = - ] && { echo none; return; }
   if held "$DBROOT/$p/wait.lock"; then echo running; return; fi
-  [ -e "$DBROOT/$p/done" ] && { echo done; return; }
+  [ -e "$DBROOT/$p/done" ] && { echo 'done'; return; }
   [ -e "$DBROOT/$p/started-at" ] && { echo stopped; return; }
   echo notstarted
 }
@@ -97,7 +99,7 @@ db_wait_ready() {
     [ "$r" != stopped ] || stop "study R ended without a report ($RR); finish or fix it first. Nothing started"
     [ "$t" != stopped ] || stop "study T ended without a report or a gate refusal ($RT); finish or fix it first. Nothing started"
     [ "$p" != stopped ] || stop "batch $(bj prev "$BATCH") stopped before it was done ($DBROOT/$(bj prev "$BATCH")); finish it first. Nothing started"
-    if [ "$q" = finished ] && [ "$r" = done ] && [ "$t" = done ] && [ "$tr" = idle ] && { [ "$p" = done ] || [ "$p" = none ]; }; then
+    if [ "$q" = finished ] && [ "$r" = 'done' ] && [ "$t" = 'done' ] && [ "$tr" = idle ] && { [ "$p" = 'done' ] || [ "$p" = none ]; }; then
       say "the owner queue, study R, study T and the batch before are over: starting"; return 0
     fi
     [ "$n" = 0 ] || [ $((n % 12)) = 0 ] && say "waiting (owner queue: $q; study R: $r; study T: $t; batch before: $p; T re-test: $tr); checking every ${POLL_S}s"
@@ -332,7 +334,7 @@ db_main() {
   case "$#:${1:-}" in
     0:) ;;
     1:--plan) MODE=plan ;;
-    1:--foreground) MODE=fg ;;
+    1:--foreground) MODE='fg' ;;
     *) echo "usage: bash $0 ${DB_CMD:+$DB_CMD }[--plan | --foreground]  (the cap is fixed in batches.json; there is no cap flag)"; exit 64 ;;
   esac
   case "$MODE" in
