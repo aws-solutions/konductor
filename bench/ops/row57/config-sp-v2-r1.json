@@ -34,7 +34,7 @@
   },
   "judge_backend_by_seat": {},
   "kiro_cap_credits": 520,
-  "skills_root": "../r57-sp-v2",
+  "skills_root": "../r57-sp-v2b",
   "only_tasks": null,
   "shared_control_run": "k57-main-r1",
   "subject_bin": null,

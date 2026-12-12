@@ -91,9 +91,9 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   const seen = new Map();
   for (const id of ids) {
     const x = r[id];
-    // The precedence clause (mate/pr-skill-precedence 28676b2aa, k-core-rules.md) changes every skill's behaviour, so the
-    // C rows also wait for it; its PR is not open yet, so it is named by its commit subject.
-    assert.deepEqual(x.pinSkills, { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646], subjects: ["fix(core-rules): a loaded skill applies inside the user's named deliverable and numbers"] }, `${id}: with-skill text from main after the fixes`);
+    // The precedence clause (mate/pr-skill-precedence 72157f520, k-core-rules.md) changes every skill's behaviour, so the
+    // C rows also wait for it; its PR is not open yet and its commit subjects changed, so it is named by its own text.
+    assert.deepEqual(x.pinSkills, { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646], contains: [{ file: 'context/k-core-rules.md', text: 'A loaded skill gives method and checks, not the deliverable.' }] }, `${id}: with-skill text from main after the fixes`);
     assert.equal(x.checkout, 'r56-bench');
     for (const e of x.each) {
       assert.match(arg(e, '--run'), /^k56-r[12]$/, `${id}: one run folder per rep, so every batch is read with the controls of 56a`);
@@ -149,7 +149,9 @@ test('row 57 tests Fable\'s fixes: held-out tasks with four arms, the precedence
     assert.deepEqual(Object.keys(c.models.judges).sort(), ['deepseek', 'grok', 'luna']);
   }
   const roots = Object.fromEntries(['k57-main-r1', 'k57-sp-v1-r1', 'k57-td-v2-r1', 'k57-pc-r1', 'k57-pcc-r1'].map((run) => [run, cfg(r.each.find((e) => arg(e, '--run') === run)).skills_root]));
-  assert.deepEqual(roots, { 'k57-main-r1': '../r54-text-main', 'k57-sp-v1-r1': '../r57-sp-v1', 'k57-td-v2-r1': '../r57-td-v2', 'k57-pc-r1': '../r54-text-main', 'k57-pcc-r1': '../r57-prec' });
+  // 12-12: fixed v2 and the clause moved to Fable's fit-to-cap commits (ede8f4b95, 1f2af6e96, 72157f520), in new worktrees.
+  assert.deepEqual(roots, { 'k57-main-r1': '../r54-text-main', 'k57-sp-v1-r1': '../r57-sp-v1', 'k57-td-v2-r1': '../r57-td-v2b', 'k57-pc-r1': '../r54-text-main', 'k57-pcc-r1': '../r57-prec2' });
+  assert.equal(cfg(r.each.find((e) => arg(e, '--run') === 'k57-sp-v2-r2')).skills_root, '../r57-sp-v2b');
 });
 
 /** A stub git for pinSkills rows: `subjects` is the log of the ref; calls are recorded as [dir, ...args]. */
@@ -178,14 +180,20 @@ test('a pinSkills row waits until every named PR is merged into its ref, read fr
   assert.match(rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: none }).get('56a').why, /waits for PR #644, #645, #646 merged/);
 });
 
-test('a pinSkills row also waits for a named commit subject, for a fix whose PR is not open yet (12-12: the precedence clause)', () => {
-  const subject = "fix(core-rules): a loaded skill applies inside the user's named deliverable and numbers";
-  const pin = { checkout: 'skills', ref: 'origin/main', prs: [644], subjects: [subject] };
+test('a pinSkills row also waits until a file of the ref holds a named text, for a fix whose PR is not open yet (12-12: the precedence clause)', () => {
+  const text = 'A loaded skill gives method and checks, not the deliverable.';
+  const pin = { checkout: 'skills', ref: 'origin/main', prs: [644], contains: [{ file: 'context/k-core-rules.md', text }] };
   const s = setUp([row('56a', { pinSkills: pin })]);
-  const state = (log) => rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: stubGit(log).git }).get('56a');
-  assert.deepEqual([state(['a (#644)']).state, state(['a (#644)']).why], ['waiting', `waits for "${subject}" merged into origin/main (worktrees/skills); --override-merged starts without it`]);
-  assert.equal(state(['a (#644)', `${subject} (#650)`]).state, 'ready', 'a squash merge keeps the subject and adds (#N)');
-  assert.match(state([`${subject} (#650)`]).why, /waits for PR #644 merged/, 'a missing PR is named before a missing subject');
+  const state = (body) => {
+    const { git, calls } = stubGit(['a (#644)']);
+    const g = (dir, args) => (args[0] === 'show' ? (body === null ? { status: 128, stdout: '' } : { status: 0, stdout: body }) : git(dir, args));
+    const st = rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: g }).get('56a');
+    return { ...st, calls };
+  };
+  const waiting = state('# Core rules\n');
+  assert.deepEqual([waiting.state, waiting.why], ['waiting', `waits for "${text}" in context/k-core-rules.md merged into origin/main (worktrees/skills); --override-merged starts without it`]);
+  assert.equal(state(`# Core rules\n\n## Loaded skills\n\n${text} More.\n`).state, 'ready', 'any merge that lands the text counts, whatever its commit subject');
+  assert.equal(state(null).state, 'waiting', 'a file the ref does not have waits');
 });
 
 test('run-row of a pinSkills row fetches the ref, refuses while a PR is missing, and with all merged moves the skills checkout to the ref and records its sha', () => {

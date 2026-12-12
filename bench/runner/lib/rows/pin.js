@@ -4,8 +4,8 @@
 // A row's pinned skill tree (row field pinSkills {checkout, ref, prs}). The row's "with skill" text is read from the worktree
 // <workspace>/worktrees/<checkout>, which a start moves to `ref` (for example origin/main), and the row waits until every pull
 // request in `prs` is merged into that ref. A merge is found by its commit message: "(#N)" (a squash merge) or "Merge pull
-// request #N" (a merge commit). `subjects` (optional) names a fix whose PR is not open yet by its commit subject. The owner
-// can start without a missing merge with --override-merged; the record says so.
+// request #N" (a merge commit). `contains` (optional, [{file, text}]) names a fix whose PR is not open yet by a sentence
+// the merged file must hold. The owner can start without a missing merge with --override-merged; the record says so.
 
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -27,26 +27,24 @@ function unmergedPrs(row, ws, git = runGit) {
 }
 
 /**
- * The commit subjects of `row.pinSkills.subjects` that no commit subject of the ref starts with: a fix whose PR is not
- * open yet is named by its commit subject, which a squash merge keeps (followed by " (#N)").
+ * The entries of `row.pinSkills.contains` ({file, text}) whose file at the ref does not hold the text. A fix whose PR is
+ * not open yet is named by a sentence of its own text, which holds whatever the merge's commit subject becomes.
  */
-function missingSubjects(row, ws, git = runGit) {
-  const wanted = row.pinSkills.subjects || [];
-  if (!wanted.length) return [];
-  const log = git(pinDir(row, ws), ['log', '--format=%s', row.pinSkills.ref]);
-  if (log.status !== 0) return [...wanted];
-  const subjects = log.stdout.split('\n');
-  return wanted.filter((w) => !subjects.some((s) => s.startsWith(w)));
+function missingTexts(row, ws, git = runGit) {
+  return (row.pinSkills.contains || []).filter(({ file, text }) => {
+    const shown = git(pinDir(row, ws), ['show', `${row.pinSkills.ref}:${file}`]);
+    return shown.status !== 0 || !shown.stdout.includes(text);
+  });
 }
 
-/** Why a pinSkills row waits (a missing PR first, then a missing commit subject), or null when all are merged. */
+/** Why a pinSkills row waits (a missing PR first, then a missing text), or null when all are merged. */
 function pinReason(row, ws, git = runGit) {
   const { checkout, ref } = row.pinSkills;
   const tail = `merged into ${ref} (worktrees/${checkout}); --override-merged starts without it`;
   const missing = unmergedPrs(row, ws, git);
   if (missing.length) return `waits for PR ${missing.map((n) => `#${n}`).join(', ')} ${tail}`;
-  const subjects = missingSubjects(row, ws, git);
-  return subjects.length ? `waits for ${subjects.map((s) => `"${s}"`).join(', ')} ${tail}` : null;
+  const texts = missingTexts(row, ws, git);
+  return texts.length ? `waits for ${texts.map((t) => `"${t.text}" in ${t.file}`).join(', ')} ${tail}` : null;
 }
 
 /** Fetches the ref's branch from its remote (origin/main: git fetch origin main); throws when git fails. */
