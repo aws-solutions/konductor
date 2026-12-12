@@ -17,7 +17,8 @@ const HOST_PATH = /\.kiro\/crew\/workspace-|\/local\/home\/(?:"?\$\{?USER\}?"?|\
 const CODE = /\.(?:js|sh|py|json)$|^[^.]+$/;
 
 test('no committed bench script, module or test names a host workspace path', () => {
-  const files = execFileSync('git', ['-C', ROOT, 'ls-files', 'bench'], { encoding: 'utf8' }).split('\n')
+  // The file list passed the 1 MiB default buffer of execFileSync (the pack's tasks make bench/ about 1.05 MB of names): ENOBUFS in CI.
+  const files = execFileSync('git', ['-C', ROOT, 'ls-files', 'bench'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n')
     .filter((f) => f && CODE.test(path.basename(f)) && !f.startsWith('bench/docs/') && f !== 'bench/DEBT.md' && f !== 'bench/runner/test/host-paths.test.js');
   const found = files.filter((f) => {
     try { return HOST_PATH.test(fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { return false; }
