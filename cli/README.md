@@ -1191,8 +1191,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   passes when it exits 0. Each check may run for 10 minutes, and all the checks of a run share one hour. A passed
   check is `verified` in the run state, and one that did not pass, or that no stage names, stays `deferred`. A check
   that does not pass blocks the stage with `CHECK_FAILED` (or `TIMEOUT`, or `SESSION_FAILED` when you interrupt it),
-  the run halts, and the check and the last 20 lines of its output are on standard error. The blocked stage keeps
-  them as its `detail` in the state, at most 4096 bytes, with secret-looking values shown as `(not shown)`. A
+  the run halts, and the check and the last 20 lines of its output are on standard error, with secret-looking values
+  shown as `(not shown)`. The blocked stage keeps the same text as its `detail` in the state, at most 4096 bytes. A
   workflow with a `run` check asks for your confirmation in every scope, and the summary shows the whole command.
   Where there is no `timeout` or `gtimeout` program, the limit of a check lasts only while this command runs, and a
   warning says so. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is

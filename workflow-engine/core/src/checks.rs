@@ -109,19 +109,21 @@ pub fn ids_to_run(stage: &Stage) -> Vec<&str> {
     ids
 }
 
-/// The last [`ECHO_LINES`] lines of `text`, each cut to [`ECHO_WIDTH`] characters and made safe to print. A program of
-/// the repo wrote them, so a control character in one must not reach the terminal.
+/// The last [`ECHO_LINES`] lines of `text`, each cleaned as a console line is, cut to [`ECHO_WIDTH`] characters and made
+/// safe to print. A program of the repo wrote them, so a control character in one must not reach the terminal.
 pub fn echo(text: &str) -> Vec<String> {
     let lines: Vec<&str> = text.lines().collect();
     let start = lines.len().saturating_sub(ECHO_LINES);
     lines[start..]
         .iter()
         .map(|line| {
+            // Cleaned before the cut, so a cut cannot leave part of a secret too short to judge.
+            let line = crate::events::redact_line(line);
             let cut: String = if line.chars().count() > ECHO_WIDTH {
                 let head: String = line.chars().take(ECHO_WIDTH - 3).collect();
                 format!("{head}...")
             } else {
-                (*line).to_string()
+                line
             };
             plain_long(&cut)
         })

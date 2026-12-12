@@ -542,6 +542,50 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_counts_the_detail_of_a_blocked_event_against_its_cap() {
+        use std::sync::Arc;
+        use workflow_core::events::MAX_DETAIL_BYTES;
+        use workflow_core::ports::RunStore;
+        use workflow_core::Reason;
+
+        let dir = crate::test_scratch::Scratch::new("canvas-look-detail-cap");
+        let mut store = FileRunStore::open(&dir).unwrap();
+        let id = store.reserve("20261024-0412").unwrap();
+        let filler = |seq| Event {
+            seq,
+            at_ms: 1_700_000_000_000,
+            body: EventBody::StageState {
+                stage: format!("{seq:04}{}", "f".repeat(996)),
+                status: StageStatus::Running,
+            },
+        };
+        let served = event_json(&id, &filler(9999), &FromState::default())
+            .compact()
+            .len();
+        // The log and the run's own events fit the cap without the detail, and not with it.
+        let count = (MAX_ANSWER_BYTES - 2500) / served;
+        let lines: String = (1..=count as u64)
+            .map(|seq| to_line(&filler(seq)) + "\n")
+            .collect();
+        std::fs::write(store.runs_dir().join(&id).join(EVENTS_FILE), lines).unwrap();
+        let mut run = one_stage_run(&id, StageStatus::Blocked(Reason::CheckFailed), &[]);
+        run.status = RunStatus::Halted;
+        run.finished_at = Some(1_700_000_001_000);
+        run.exit_code = Some(1);
+        run.stages[0].detail = Some("d".repeat(MAX_DETAIL_BYTES));
+        store.write_state(&id, &run.to_text()).unwrap();
+        let hub = RunEvents::new(Arc::new(crate::clock::SystemClock));
+        let seen = look(&hub, &store, &id, 0).unwrap();
+        let size: usize = seen
+            .events
+            .iter()
+            .map(|e| event_json(&id, e, &seen.state).compact().len())
+            .sum();
+        assert!(size <= MAX_ANSWER_BYTES, "{size}");
+        assert!(!seen.finished, "the blocked event and the end follow");
+    }
+
+    #[test]
     fn a_passed_event_carries_at_most_256_paths() {
         use std::sync::Arc;
         use workflow_core::ports::RunStore;

@@ -508,8 +508,33 @@ fn a_failed_check_is_kept_on_its_stage_with_secrets_hidden_and_a_passed_stage_ke
     assert!(!text.contains(secret), "{text}");
     let read = Run::from_text(text).expect("a state");
     assert_eq!(read.stages[1].detail.as_deref(), Some(kept));
-    // `report` still gets the line as the check printed it.
-    assert!(outcome.reported[1].1.as_deref().unwrap().contains(secret));
+    assert!(!outcome.reported[1].1.as_deref().unwrap().contains(secret));
+}
+
+#[test]
+fn a_secret_that_crosses_the_echo_cut_and_colour_codes_never_reach_the_detail() {
+    let key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+    let outcome = run_workflow(
+        workflow(
+            vec![run_check_kind("tests-pass", &["make", "test"])],
+            vec![stage("build", &["tests-pass"])],
+        ),
+        World {
+            steps: vec![Step {
+                end: LaunchEnd::Exited(1),
+                output: format!("{} {key}\n\u{1b}[31mFAILED\u{1b}[0m\n", "x".repeat(175)),
+                errors: String::new(),
+                takes_ms: 5,
+            }],
+            ..World::default()
+        },
+    );
+    let detail = outcome.run.stages[0].detail.as_deref().expect("a detail");
+    assert!(!detail.contains("wJalrXUtnFEMI"), "{detail}");
+    assert!(
+        detail.contains("FAILED") && !detail.contains("[31m"),
+        "{detail}"
+    );
 }
 
 #[test]

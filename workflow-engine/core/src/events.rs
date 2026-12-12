@@ -261,11 +261,24 @@ pub fn console_text(raw: &str) -> Option<String> {
 pub const MAX_DETAIL_BYTES: usize = 4096;
 
 /// The detail a blocked stage keeps: each line cleaned as a console line is, the lines still apart, and at most
-/// [`MAX_DETAIL_BYTES`] bytes. `None` when nothing is left.
+/// [`MAX_DETAIL_BYTES`] bytes. A format character or a line or paragraph separator reads `?`, so the text shows as it
+/// is stored. `None` when nothing is left.
 pub fn stage_detail(raw: &str) -> Option<String> {
     let lines: Vec<String> = raw
         .lines()
-        .map(|line| redact_line(line).trim_end().to_string())
+        .map(|line| {
+            let clean: String = redact_line(line)
+                .chars()
+                .map(|c| {
+                    if is_format(c) || matches!(c, '\u{2028}' | '\u{2029}') {
+                        '?'
+                    } else {
+                        c
+                    }
+                })
+                .collect();
+            clean.trim_end().to_string()
+        })
         .collect();
     let text = lines.join("\n");
     let text = cut_line(text.trim(), MAX_DETAIL_BYTES).trim_end();
@@ -795,6 +808,15 @@ mod tests {
             Some("check t: exit 1\n  key=(not shown)\n  done")
         );
         assert_eq!(stage_detail(" \n\u{1b}[0m\n"), None);
+    }
+
+    #[test]
+    fn a_stage_detail_shows_format_characters_and_separators_as_question_marks() {
+        let raw = "a.md:\u{202e}gnp.exe\u{200b} not\u{2028}there\u{2029}";
+        assert_eq!(
+            stage_detail(raw).as_deref(),
+            Some("a.md:?gnp.exe? not?there?")
+        );
     }
 
     #[test]
