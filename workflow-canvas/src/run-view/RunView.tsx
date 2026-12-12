@@ -120,14 +120,15 @@ export function RunView({
   // A run that has just started takes the keyboard to the Agent view's
   // heading. The Run the person pressed goes with the panel it was in, so
   // without this the focus fell to the document body and a keyboard user
-  // lost their place.
+  // lost their place. A run taken from the list was not asked for, so it
+  // leaves the keyboard where it is.
   // The run itself is announced once, by the one live region of the page.
   const startFocus = useRef({ runId: controller.runId, request: 0 });
   if (startFocus.current.runId !== controller.runId) {
     startFocus.current = {
       runId: controller.runId,
       request:
-        controller.runId === undefined
+        controller.runId === undefined || controller.runFromList
           ? startFocus.current.request
           : startFocus.current.request + 1,
     };

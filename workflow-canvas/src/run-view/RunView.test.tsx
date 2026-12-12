@@ -69,9 +69,12 @@ function Drawn({
   liveOutputReason,
   stageOutputReason,
   onRunState,
+  outcome,
 }: {
   stages: readonly string[];
   goalDefault?: string;
+  /** The outcome of the saved file, when not the fixture's. */
+  outcome?: string;
   declaredParams?: readonly ParamDeclaration[];
   /** The state of the params; by default they are read and are those above. */
   paramsState?: ParamsState;
@@ -84,8 +87,15 @@ function Drawn({
   stageOutputReason?: string;
   onRunState?: (state: RunLifecycle) => void;
 }) {
+  const saved = savedSourceOf(stages);
   const controller = useRunController({
-    saved: savedSourceOf(stages),
+    saved:
+      outcome === undefined
+        ? saved
+        : {
+            ...saved,
+            view: { ...saved.view, intent: { ...saved.view.intent, outcome } },
+          },
     ...(goalDefault === undefined ? {} : { goalDefault }),
     params: paramsState ?? { kind: 'ready', declared: declaredParams ?? [] },
     ...(declaredChecks === undefined ? {} : { declaredChecks }),
@@ -169,6 +179,7 @@ function drawn({
   workflowName,
   goalDefault = GOAL_DEFAULT,
   noGoalDefault = false,
+  outcome,
   declaredParams,
   paramsState,
   declaredChecks,
@@ -193,6 +204,8 @@ function drawn({
   goalDefault?: string;
   /** The workflow declares no default goal. */
   noGoalDefault?: boolean;
+  /** The outcome of the saved file, when not the fixture's. */
+  outcome?: string;
   /** The params the workflow declares beside the goal. */
   declaredParams?: readonly ParamDeclaration[];
   /** The state of the params; by default they are read and are those above. */
@@ -259,6 +272,7 @@ function drawn({
     <Drawn
       stages={STAGES}
       {...(noGoalDefault ? {} : { goalDefault })}
+      {...(outcome === undefined ? {} : { outcome })}
       {...(declaredParams === undefined ? {} : { declaredParams })}
       {...(paramsState === undefined ? {} : { paramsState })}
       {...(declaredChecks === undefined ? {} : { declaredChecks })}
@@ -577,6 +591,32 @@ describe('RunView when a run starts', () => {
     const heading = screen.getByRole('heading', { level: 2, name: 'draft' });
     expect(document.activeElement).toBe(heading);
     expect(heading.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('shows the newest run of the list when it has none of its own, and leaves the keyboard alone', async () => {
+    const states: RunLifecycle[] = [];
+    const { events } = drawn({
+      runs: [
+        historyRow({ run_id: 'older', started_at: '2026-10-23T09:00:00Z' }),
+        historyRow({ status: 'passed' }),
+      ],
+      onRunState: (state) => states.push(state),
+    });
+    await settle();
+
+    expect(events.calls.at(-1)?.runId).toBe(RUN_ID);
+    await answer(
+      events,
+      eventsAnswer([running(1, 'draft'), finished(2, 'passed')], {
+        done: true,
+      }),
+    );
+
+    expect(screen.getByTestId('run-progress').textContent).toContain(
+      'Run passed.',
+    );
+    expect(document.activeElement).toBe(document.body);
+    expect(states.every((state) => state.status === '')).toBe(true);
   });
 
   it('leaves the keyboard where the person put it when the run moves on', async () => {
@@ -1193,9 +1233,9 @@ describe('RunView after a reload', () => {
     expect(isOff(runButton())).toBe(false);
   });
 
-  it('keeps Run off for a workflow with no default goal until one is typed', async () => {
+  it('keeps Run off for a workflow with no default goal or outcome until one is typed', async () => {
     const memory = memoryOf(RUN_ID);
-    const { events } = drawn({ memory, noGoalDefault: true });
+    const { events } = drawn({ memory, noGoalDefault: true, outcome: '' });
     await settle();
 
     await answer(events, eventsAnswer([finished(1, 'passed')], { done: true }));
@@ -1484,8 +1524,15 @@ describe('RunView when the server is gone', () => {
 });
 
 describe('RunView, the Goal box of a workflow with no default goal', () => {
-  it('shows no error before the person has typed', () => {
-    drawn({ noGoalDefault: true });
+  it('starts with the outcome of the saved file', () => {
+    drawn({ noGoalDefault: true, outcome: 'Write a greeting and check it' });
+
+    expect(goalBox().value).toBe('Write a greeting and check it');
+    expect(isOff(runButton())).toBe(false);
+  });
+
+  it('shows no error before the person has typed, with no outcome either', () => {
+    drawn({ noGoalDefault: true, outcome: '' });
 
     expect(goalBox().value).toBe('');
     expect(goalError()).toBeUndefined();
@@ -1494,7 +1541,7 @@ describe('RunView, the Goal box of a workflow with no default goal', () => {
   });
 
   it('shows the error once the person has typed and emptied the box', async () => {
-    drawn({ noGoalDefault: true });
+    drawn({ noGoalDefault: true, outcome: '' });
 
     await type('Plan it');
     expect(goalError()).toBeUndefined();
@@ -1828,7 +1875,11 @@ describe('RunView, the params the workflow declares', () => {
   });
 
   it('puts the goal first when both the goal and the fields stop a run', () => {
-    drawn({ noGoalDefault: true, paramsState: { kind: 'loading' } });
+    drawn({
+      noGoalDefault: true,
+      outcome: '',
+      paramsState: { kind: 'loading' },
+    });
 
     expect(runButton().textContent).toContain('Enter a goal to run.');
   });

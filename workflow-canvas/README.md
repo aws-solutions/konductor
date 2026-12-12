@@ -1227,7 +1227,8 @@ has got, opens the declared checks and offers **Fit**.
 What a run is started with is in the page header, not in the view: **Run**
 there opens a panel with the **Goal** box and a box for every other param the
 recipe declares, with their declared defaults in them, and the **Run** inside
-that panel starts the run. Run stays off until the goal and every required
+that panel starts the run. A recipe with no default goal has the outcome of
+its intent in the Goal box until the person types. Run stays off until the goal and every required
 input have values that fit the contract. While a run goes on, that place holds
 **Stop run** instead. On a server whose session lists `stopRun`, it calls
 `POST /api/runs/{id}/stop` with `{}` and reads **Stopping** while it asks.
@@ -1242,7 +1243,10 @@ list `stopRun`, Stop run is off, which the control and a line in the view both
 say. Closing the page stops the reading, not the run.
 
 The past runs are not here: the **Runs** place is the list of them, and it
-draws the floor of the one that is opened.
+draws the floor of the one that is opened. A page with no run of its own, one
+it started or took up again after a reload, shows the newest run of that list
+that has ended here. That run takes no focus and is not announced, since nobody asked for
+it, and a run the page starts takes its place.
 
 - The drawing is the Design drawing of the file the run uses, built by
   `runDrawingSpec` and drawn by `RunDrawing` through the same
@@ -1537,11 +1541,16 @@ The code follows the ports-and-adapters split of the graph:
 ## The Runs place
 
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
-lists the past runs of the open recipe, newest first, with the state, the id,
-the start time and the goal of each, and an **Open** control per row. A row
-also shows how long its run took and its harness when the server lists them.
-Opening one shows its floor: the same drawing and Agent view as the Run view,
-for that run.
+is headed **Runs of <recipe>** and lists the past runs of the open recipe,
+newest first, with the state, the start time in the reader's time zone, the
+id and the goal of each, and an **Open** control per row. A row also shows how
+long its run took and its harness when the server lists them. Opening one
+shows its floor: the same drawing and Agent view as the Run view, for that
+run. Its head names the recipe, and its **Details**, shut until opened, give
+the run id with a copy control, the harness, start, finish, time taken, exit
+code, the state of each check (read from `GET /api/runs/{id}`), whether the
+file saved now under the same name differs from the run's own, and the goal
+as the list has it. What the page has not got reads `Not known`.
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 
@@ -1588,9 +1597,9 @@ to Canvas returns to the canvas view it was left from.
   `changed`. The text is checked with `POST /api/validate`, whose `view` is
   what the floor draws, and the run's events are read only once that is done,
   in the order of that file. When `changed` is true the note above the
-  drawing says the recipe saved now is different, or could not be compared
-  with it, since the server also says `changed` when it cannot compare the
-  two. A session that lists nothing is not asked, because a server from
+  drawing says the file saved now under the same name differs from it, or the
+  server could not compare the two, since the server also says `changed` when
+  it cannot compare them. A session that lists nothing is not asked, because a server from
   before that list has no such call. A run this page started is drawn from
   the file it kept at that moment, as the Run view draws it, and asks for no
   copy.
@@ -1667,8 +1676,8 @@ is a card rather than a control, so it keeps the card radius.
   words on it; light mode keeps it plain. Beside the title are the Design and
   Run switch, the saved, unsaved or running state, and, on Design, **Save** as
   an outlined pill with **Run** as the filled one. **Run** opens the Run view
-  rather than starting a run: a run takes a goal and whatever params the recipe
-  declares, and that view is what asks for them. On Run the header counts the
+  with its goal panel open rather than starting a run: a run takes a goal and
+  whatever params the recipe declares, and that panel is what asks for them. On Run the header counts the
   stages that passed out of all the run has, and neither Save nor Run is shown
   there. The switch is a tab list drawn as segments: Tab reaches the selected
   one, and the arrow keys, Home and End select another.

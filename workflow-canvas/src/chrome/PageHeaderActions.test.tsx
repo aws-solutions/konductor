@@ -19,6 +19,7 @@ function drawHeader(
   const opened = openDocument(HELLO_DOCUMENT);
   if (!opened) throw new Error('The fixture must be editable.');
   const onView = vi.fn();
+  const onRun = vi.fn();
   render(
     <PageHeaderActions
       views={VIEWS}
@@ -26,11 +27,12 @@ function drawHeader(
       state={{ ...opened, save: { phase: 'idle' } }}
       running={false}
       onView={onView}
+      onRun={onRun}
       onSave={vi.fn()}
       {...over}
     />,
   );
-  return { onView };
+  return { onView, onRun };
 }
 
 function renderHeader(save: SaveState, running = false) {
@@ -57,12 +59,13 @@ describe('PageHeaderActions workflow state', () => {
 });
 
 describe('PageHeaderActions, the Run control', () => {
-  it('opens the Run view rather than starting a run from the header', () => {
-    const { onView } = drawHeader();
+  it('asks for the goal of a run rather than starting one from the header', () => {
+    const { onView, onRun } = drawHeader();
 
     fireEvent.click(screen.getByRole('button', { name: /^Run/ }));
 
-    expect(onView).toHaveBeenCalledWith('execution');
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(onView).not.toHaveBeenCalled();
   });
 
   it('is not offered while the Run view is the one shown, which has its own', () => {

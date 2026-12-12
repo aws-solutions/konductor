@@ -3,9 +3,9 @@ import { useId } from 'react';
 import {
   historyRows,
   runStateWord,
-  startedText,
   type RunSummaryRow,
 } from './core/run-history';
+import { localTimeText } from './local-time';
 import { RunGoalText } from './RunGoalText';
 import './run-history.css';
 
@@ -27,7 +27,7 @@ function Row({ run }: { run: RunSummaryRow }) {
         </span>
         <code className="wf-history-id">{run.run_id}</code>
         <time className="wf-history-muted" dateTime={run.started_at}>
-          {startedText(run.started_at)}
+          {localTimeText(run.started_at)}
         </time>
       </div>
       <Goal run={run} />

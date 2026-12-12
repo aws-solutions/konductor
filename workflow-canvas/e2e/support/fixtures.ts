@@ -8,6 +8,7 @@ import {
   sharedSession,
   type SessionReply,
 } from './session';
+import { listOnlyOwnRuns } from './own-runs';
 import { WorkflowCanvasPage } from './workflow-canvas-page';
 
 export { expect } from '@playwright/test';
@@ -22,6 +23,7 @@ export { expect } from '@playwright/test';
  */
 export const test = base.extend<{ canvas: WorkflowCanvasPage }>({
   canvas: async ({ page }, use) => {
+    await listOnlyOwnRuns(page);
     await page.route('**/api/session', (route) =>
       route.fulfill({ json: sharedSession() }),
     );

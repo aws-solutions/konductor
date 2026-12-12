@@ -21,7 +21,7 @@ export const FILE_NOT_OF_RUN =
  * compare the two, so the sentence claims no more than that.
  */
 export const FILE_CHANGED_SINCE_RUN =
-  'This is the recipe this run used. The one saved now is different, or could not be compared with it.';
+  'This is the recipe this run used. The file saved now under the same name differs from it, or the server could not compare the two.';
 
 // The stages the run's events named that the drawing does not have. A save
 // that took a stage out of the file leaves the run that ran it with nowhere

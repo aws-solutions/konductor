@@ -75,6 +75,17 @@ function isPlace(view: ViewId): view is keyof typeof OTHER_PLACES {
   return Object.hasOwn(OTHER_PLACES, view);
 }
 
+/**
+ * The title of a place. The list of runs holds the runs of the open recipe
+ * only, so its title names that recipe.
+ */
+export function placeTitle(
+  place: keyof typeof OTHER_PLACES,
+  recipe: string | undefined,
+): string {
+  return place === 'runs' && recipe ? `Runs of ${recipe}` : OTHER_PLACES[place];
+}
+
 /** The canvas views before either can draw. */
 const LOADING_CANVAS_VIEWS: readonly { id: CanvasView; label: string }[] = [
   { id: 'designer', label: 'Design' },
@@ -341,6 +352,10 @@ export function App({
     ? stopAnnouncement(nextRunner.stopState)
     : undefined;
   const runSource = nextRunner.runSource;
+  // Run in Design opens the Run view with the goal panel open, so the person
+  // presses Run once to be asked for the goal.
+  const [goalOnShow, setGoalOnShow] = useState(false);
+  const goalShown = useCallback(() => setGoalOnShow(false), []);
   // The goal of the run and the control that starts or stops it, in the page
   // header beside the view switch. They read the one controller the page
   // keeps, so the goal typed here is the goal the run is started with.
@@ -360,6 +375,8 @@ export function App({
       onParam={nextRunner.paramTyped}
       onStart={nextRunner.startRun}
       onStop={nextRunner.stopRun}
+      openOnShow={goalOnShow}
+      onShown={goalShown}
     />
   );
   const saveFromHeader = useCallback(() => {
@@ -485,6 +502,8 @@ export function App({
             : { outputReason: STAGE_OUTPUT_UNAVAILABLE })}
           readRunHarness={nextPorts.readRunHarness}
           readRunWorkflow={readRunWorkflow}
+          readChecks={nextPorts.readChecks}
+          {...(workflowName === undefined ? {} : { recipe: workflowName })}
           validate={nextPorts.validate}
           scheduler={scheduler}
           now={() => Date.now()}
@@ -637,13 +656,19 @@ export function App({
                         setCanvasView(nextView);
                         setView(nextView);
                       }}
+                      onRun={() => {
+                        setLibraryAnnouncement('');
+                        setGoalOnShow(true);
+                        setCanvasView('execution');
+                        setView('execution');
+                      }}
                       onSave={saveFromHeader}
                     />
                   ) : undefined
                 }
               >
                 {isPlace(view) ? (
-                  OTHER_PLACES[view]
+                  placeTitle(view, workflowName)
                 ) : startView ? (
                   'How do you want to start?'
                 ) : (
