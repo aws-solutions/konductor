@@ -21,7 +21,6 @@
     "ops/workspace/run-pack-rejudge.sh": 4,
     "ops/workspace/run-refs-split.sh": 1,
     "ops/workspace/run-rerun-v5.sh": 3,
-    "ops/workspace/run-restart-all.sh": 11,
     "ops/workspace/run-skill-keep-prune.sh": 1,
     "ops/workspace/run-skill-review.sh": 1,
     "ops/workspace/run-study-t.sh": 2,

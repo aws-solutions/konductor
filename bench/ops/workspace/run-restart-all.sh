@@ -135,11 +135,11 @@ ctx worktrees/ctx-test run-ctx-test.sh ctx'
 # job_state NAME KIND: running (it holds its lock: running or waiting), done, or todo.
 job_state() {
   case "$2" in
-    queue) held "$QUEUE_LOCK" && { echo running; return; }; [ "$(queue_state)" = finished ] && { echo done; return; } ;;
-    R) held "$RR/wait.lock" && { echo running; return; }; [ "$(r_state)" = done ] && { echo done; return; } ;;
-    T) held "$RT/wait.lock" && { echo running; return; }; [ "$(t_state)" = done ] && { echo done; return; } ;;
-    batch) held "$DBROOT/$1/wait.lock" && { echo running; return; }; [ -e "$DBROOT/$1/done" ] && { echo done; return; } ;;
-    ctx) held "$CT/wait.lock" && { echo running; return; }; [ -s "$CT/report/report.md" ] && { echo done; return; } ;;
+    queue) held "$QUEUE_LOCK" && { echo running; return; }; [ "$(queue_state)" = finished ] && { echo 'done'; return; } ;;
+    R) held "$RR/wait.lock" && { echo running; return; }; [ "$(r_state)" = 'done' ] && { echo 'done'; return; } ;;
+    T) held "$RT/wait.lock" && { echo running; return; }; [ "$(t_state)" = 'done' ] && { echo 'done'; return; } ;;
+    batch) held "$DBROOT/$1/wait.lock" && { echo running; return; }; [ -e "$DBROOT/$1/done" ] && { echo 'done'; return; } ;;
+    ctx) held "$CT/wait.lock" && { echo running; return; }; [ -s "$CT/report/report.md" ] && { echo 'done'; return; } ;;
   esac
   echo todo
 }
@@ -213,7 +213,8 @@ ra_plant_pids() {
 }
 # ra_plant_lines: what the switch would do, one line a job (and a refusal line where a check fails); exit 1 when any check fails.
 ra_plant_lines() {
-  local j pids n last left all= bad=0 other
+  local j pids n last left all='' bad=0 other p f
+  local -a skip
   for j in $PLANT_JOBS; do
     held "$DBROOT/$j/wait.lock" || continue
     pids=$(ra_plant_pids "$j"); n=$(grep -c . <<< "$pids")
@@ -221,11 +222,13 @@ ra_plant_lines() {
     all="$all $pids"
     last=$(grep -v '^[[:space:]]*$' "$DBROOT/$j/run.log" 2> /dev/null | tail -n 1)
     [[ "$last" == *"waiting ("* ]] || { echo "  $j: pid $pids: the last log line is not the waiting line ($last): it has begun a step; nothing is stopped"; bad=1; continue; }
-    left=$(cd "$DBROOT/$j" && ls -A | grep -vxF -e run.log -e wait.lock | paste -sd' ' -)
+    left=$(cd "$DBROOT/$j" && for f in .[!.]* ..?* *; do [ -e "$f" ] || [ -L "$f" ] || continue; case "$f" in run.log | wait.lock) ;; *) echo "$f" ;; esac; done | paste -sd' ' -)
     [ -z "$left" ] || { echo "  $j: pid $pids: its folder holds $left: it has begun or spent; nothing is stopped"; bad=1; continue; }
     echo "  $j: pid $pids waits (nothing begun, nothing spent): would be stopped, then started again after the move"
   done
-  other=$(pgrep -f "$WS/worktrees/plant-runs/" | grep -vxF -e "$$" -e "$PPID" | grep -vxF $(for p in $all; do printf -- '-e %s ' "$p"; done) -e 0 | head -n 1)
+  skip=(-e 0)
+  for p in $all; do skip+=(-e "$p"); done
+  other=$(pgrep -f "$WS/worktrees/plant-runs/" | grep -vxF -e "$$" -e "$PPID" | grep -vxF "${skip[@]}" | head -n 1)
   [ -z "$other" ] || { echo "  another process runs from worktrees/plant-runs (pid $other: $(ps -o args= -p "$other" | cut -c1-80)): nothing is stopped"; bad=1; }
   return "$bad"
 }
@@ -358,7 +361,7 @@ ra_p4_void_due() {
 ra_p4_void() {
   local p=$DBROOT/P4 stamp f
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
-  for f in done steps/strands.done steps/read.done; do
+  for f in 'done' steps/strands.done steps/read.done; do
     [ ! -e "$p/$f" ] || mv -- "$p/$f" "$p/$f.void-$stamp" || stop "could not move $p/$f aside; nothing started"
   done
   echo "0 $P4_VOID VOID: errored on a stale bench-strands key (UnrecognizedClientException), 0 plant calls; its USD 0.0073 stays counted as reserved (D-368)" >> "$p/strands-usd"
