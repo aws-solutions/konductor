@@ -820,6 +820,12 @@ mod tests {
     }
 
     #[test]
+    fn a_stage_detail_hides_a_secret_with_a_format_character_inside() {
+        let raw = "key wJalrXUtnFEMI/K7MDE\u{200b}NG/bPxRfiCYEXAMPLEKEY";
+        assert_eq!(stage_detail(raw).as_deref(), Some("key (not shown)"));
+    }
+
+    #[test]
     fn a_stage_detail_is_cut_to_its_cap_on_a_character_boundary() {
         let raw = format!("a{}", "é".repeat(3000));
         let kept = stage_detail(&raw).expect("a detail");

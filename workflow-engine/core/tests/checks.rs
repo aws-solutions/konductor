@@ -933,3 +933,27 @@ fn the_group_of_a_check_is_swept_by_the_next_start_after_a_killed_owner() {
     assert_eq!(started.swept.len(), 1);
     assert_eq!(started.swept[0].run_id, abandoned.run_id);
 }
+
+#[test]
+fn the_first_line_of_an_output_cut_at_its_front_never_reaches_the_detail() {
+    let fragment = "/bPxRfiCYEXAMPLEKEY";
+    let long = "x".repeat(workflow_core::limits::MAX_CHECK_OUTPUT_BYTES - fragment.len() - 9);
+    let output = format!("{fragment}\n{long}\nFAILED\n");
+    let outcome = run_workflow(
+        workflow(
+            vec![run_check_kind("tests-pass", &["make", "test"])],
+            vec![stage("build", &["tests-pass"])],
+        ),
+        World {
+            steps: vec![Step {
+                end: LaunchEnd::Exited(1),
+                output,
+                errors: String::new(),
+                takes_ms: 5,
+            }],
+            ..World::default()
+        },
+    );
+    let detail = outcome.run.stages[0].detail.as_deref().expect("a detail");
+    assert!(!detail.contains(fragment), "{detail}");
+}

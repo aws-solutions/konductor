@@ -189,6 +189,12 @@ pub fn run_check(
             // The launcher merges the two streams in the order they were written, so `errors` is empty. A launcher that
             // keeps them apart gives standard output first, and its last line must not run into the first of the other.
             let mut both = launched.output.clone();
+            // A full output was cut at its front, so its first line may start inside a secret too short to judge.
+            if both.len() + 3 >= crate::limits::MAX_CHECK_OUTPUT_BYTES {
+                both = both
+                    .split_once('\n')
+                    .map_or_else(String::new, |(_, rest)| rest.to_string());
+            }
             if !both.is_empty() && !both.ends_with('\n') {
                 both.push('\n');
             }

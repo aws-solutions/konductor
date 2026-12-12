@@ -3920,9 +3920,10 @@ components:
         `CHECK_FAILED` the check, how it ended and the last lines it printed,
         each on a line of its own. At most 4096 bytes (bytes, not
         characters), cut so that no character is split. Colour codes are
-        gone, other control characters are spaces, a format character or a
-        line or paragraph separator reads `?`, and each value that looks like
-        a secret reads `(not shown)`, as in a console line. That is best
+        gone, other control characters are spaces (a tab in a check's
+        output reads `?`), a format character or a line or paragraph
+        separator reads `?`, and each value that looks like a secret reads
+        `(not shown)`, as in a console line. That is best
         effort: it can miss a secret that does not look like one. Only a
         `blocked` stage has it, and only when the runner had a line: a stage
         blocked by `RESULT_MISSING` has none. A run from before it was kept
