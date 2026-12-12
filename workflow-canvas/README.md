@@ -233,7 +233,7 @@ recipe it showed. The screen offers four ways to start:
   outcome line to edit later. It opens in Design. It is greyed, with the reason,
   when the server cannot create a recipe, when a run is active, or when the
   server lists no agent (then with the fix too). Until the outcome line is
-  edited, the title shows the recipe name, the intent card says **No outcome
+  edited, the title shows the file name, the intent card says **No outcome
   yet**, and the outcome field shows the line as a placeholder.
 - **Copy from Library** opens the Library. The copy made there opens in Design.
 - **Start from Library** opens the Library too, but the copy opens in Run, with
@@ -906,8 +906,9 @@ in Design, which neither view holds.
 The view has three columns. The left column keeps Add stage above a
 Components tray, and a read-only recipe has no left column. Undo and Redo sit
 on the floor bar, with the rest of the controls of the drawing. The tray lists
-the agents from the server and can be filtered. One line above the cards says what to do with one, **Drag onto the
-drawing, or press Enter**, and every card carries a grip and the same line as
+the agents from the server and can be filtered. One line above the cards says
+what to do with one, **Drag onto the drawing, or press Enter**, and every card
+carries a grip and the same line as
 its tooltip and its description. Press Enter on an agent to add it at the end,
 or drag it onto the drawing to insert a stage between cards or at the end.
 While a card is dragged, a line across the gap between two cards, or under the

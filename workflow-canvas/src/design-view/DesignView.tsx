@@ -261,8 +261,8 @@ function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
  * The Design view: the drawing in the middle, the components on the left,
  * and a side column with the text of the workflow and the keys of the stage
  * that is picked. Each leaf stage of the drawing ends in a stop mark. A
- * read-only recipe has no components column, no Add and no Save: nothing
- * there could act on it.
+ * read-only recipe has no components column, no Undo or Redo and no stage
+ * actions: nothing there could act on it.
  *
  * The stages are edited through the editor that the page already holds, and
  * a save writes its text. The text under YAML can also be typed over, which
