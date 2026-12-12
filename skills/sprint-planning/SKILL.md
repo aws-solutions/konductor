@@ -30,14 +30,16 @@ When users need to:
 
 If the user mentions Asana, links an Asana project, or the session has Asana MCP tools, open `references/asana.md` now and run its MCP check before step 1.
 
-1. Confirm sprint parameters with user:
+Draft first, ask after. Write the full plan in your first answer, using what the user gave you and these defaults, then list the questions that would change it. Do not stop at questions.
+
+1. Sprint parameters, unless the user states others:
    - Sprint capacity: **10 points** per person (default)
    - Sprint duration: **2 weeks** (default)
    - 1 point = **1 work day** (default)
-2. Ask how many people are in the sprint, and compute total capacity as `capacity_per_person × team_size` (for example, 10 pts × 3 people = 30 pts)
-3. Present sprint/capacity summary for confirmation
+2. Take the team size from the request or the files. Compute total capacity as `capacity_per_person × team_size` (for example, 10 pts × 3 people = 30 pts). If the team size is unknown, state the assumption you used.
+3. Show the sprint/capacity summary with the plan, and ask the user to correct any assumption.
 
-If the user cannot be asked (they said not to ask, or you are writing a plan for later), take the team, time off, project and sections from the files they gave you, state each value as an assumption, and keep going. Count time off against capacity: a person with 3 days off has 7 points. Not asking questions does not remove approval: a plan written for later still needs an explicit go-ahead before its first write, and it should say so in a step of its own.
+Take the team, time off, project and sections from the files the user gave you, and state each value as an assumption. Count time off against capacity: a person with 3 days off has 7 points. Nothing is written to the tracker until the user gives an explicit go-ahead; a plan written for later should say so in a step of its own.
 
 ### Task Hierarchy
 
@@ -64,7 +66,9 @@ Rules:
 
 - Split any item above 5 points that goes into the sprint into leaf tasks of 5 or fewer, even when you have to propose the split boundaries yourself. Say the split is a proposal. A deadline is not a reason to keep an 8-point item whole; splitting is what lets two people share it.
 - Items you defer stay whole in the backlog. Do not create placeholder subtasks for work that is not in this sprint.
-- Only leaf-level work (Tasks and Subtasks) carries story points; the parent carries none
+- Use the user's estimate as given. If the user sized a parent item, keep that number on the parent and do not replace it with child numbers you made up. Offer a split only as an option, or when the item is over 5 points
+- Do not guess a size for a task the user did not size. Mark it `needs estimate`, leave it out of the capacity tally, and say the tally is partial
+- Otherwise, when you size leaf work yourself, put the points on the leaf tasks and none on a parent that is only a container
 - Store points in the tracker's estimate field, not the description, where one exists
 - Only if the team asks for AI-adjusted estimates, apply the `legacy-to-agentic-estimate` skill and use its mid-band for capacity tracking
 
@@ -80,7 +84,7 @@ Rules:
 ### Task Creation
 
 - For a task sourced from an external ticket, put the ticket ID and URL in the task description
-- Write each sprint item tracker-ready: title, one-line description, acceptance criteria, what must land first, and a risk line for any change to production config, payments, auth, TLS or saved data
+- Write each sprint item tracker-ready: title, one-line description, acceptance criteria, what must land first, and a risk line when the change is hard to undo or touches live systems or saved data
 - To link a task to a code review, put the task URL in the commit message or pull request description
 
 ### Sprint Rollover

@@ -43,7 +43,7 @@ Rules:
 
 - Create parent tasks first, then nest children by creating a task with a parent GID or by nesting the task under a parent (subtask)
 - Use **sections** to group tasks by epic, sprint, or workflow stage. Sections are flat and a task sits in one section per project, so when the sections are sprints (`Sprint 14`), make each epic a parent task in the sprint section with its stories as subtasks. Do not record the epic only in a text custom field. Keep it to two levels: when you split an oversized story, make the pieces subtasks of the epic and keep the ticket ID in their names (`PAY-130a`, `PAY-130b`).
-- Only leaf tasks carry story points; a parent task created for an epic or a split item carries none
+- Keep an estimate the user gave on the parent it was given for. Points you size yourself go on leaf tasks, and a parent that is only a container carries none
 - Asana has no explicit task "type" field — hierarchy is controlled via sections and parent/subtask relationships, not a type attribute. The `SKILL.md` rule to always set a type does not apply.
 
 ## Story Points
