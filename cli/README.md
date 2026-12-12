@@ -1288,17 +1288,17 @@ directory or anything bigger is treated as not there, and a link is never follow
   workflow that the run's `workflow_hash` is the hash of, written just before the first state, for a run
   started by `flow run` or by `flow view` alike. A run from before has none. When a stage's session ends, passed or
   blocked, `stages/<index>-<stage>.jsonl` in the run folder (mode 0600, in a 0700 folder) keeps its final message (the
-  last 1 MiB), its standard error tail and the harness notes, as JSON Lines with secret-shaped values shown as
-  `(not shown)`. This is best effort: a secret that does not look like one is kept. A failed write prints one
-  `warning:` line and does not change the stage's result. Each start removes `stages/` from all but the newest 20 runs,
-  and keeps their `state.json`. While a session runs the state also holds `session_group`, its process group and
-  the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
-  sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
-  keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
-  `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the
-  run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process ends,
-  however it ends, so a run that such a process left `running` reads as `halted` on the next start. A session has its
-  own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP reaches the owner and not the session. On
+  last 1 MiB), its standard error tail and the harness notes, as JSON Lines with secret-looking values shown as
+  `(not shown)`. A session that gave back nothing writes no file. This is best effort: a secret that does not look like
+  one is kept. A failed write prints one `warning:` line and does not change the stage's result. Each start removes
+  `stages/` from all but the newest 20 runs, and keeps their `state.json`. While a session runs the state also holds
+  `session_group`, its process group and the start time of that group's leader, and the next state write after the
+  session ends removes it. `flow run` makes sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and
+  adds it if it is missing, keeping every other line. Only one run is active in a workspace: the run holds an OS file
+  lock on `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second)
+  and the run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process
+  ends, however it ends, so a run that such a process left `running` reads as `halted` on the next start. A session has
+  its own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP reaches the owner and not the session. On
   `kiro-cli` and on `claude`, the owner handles SIGINT, SIGQUIT (Ctrl-\), SIGTERM and SIGHUP while the run is active: it
   prints one line that it is stopping the session, sends the terminate signal to the session's whole group, waits 10
   seconds, kills what is left, marks the stage `blocked` with `SESSION_FAILED`, writes the run as `halted` and exits
