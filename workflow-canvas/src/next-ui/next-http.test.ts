@@ -1204,6 +1204,47 @@ describe('createNextPorts, the file a run used', () => {
   });
 });
 
+describe('createNextPorts, the output a stage kept', () => {
+  const signal = () => new AbortController().signal;
+
+  it('reads the stage of the run from the offset and parses the answer', async () => {
+    const { fetchFn, calls } = serverOf({
+      body: {
+        size: 40,
+        next_offset: 40,
+        records: [{ kind: 'final', text: 'Done.' }],
+        finished: true,
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const answer = await ports.readStageOutput(RUN_ID, 'a b/c', 12, signal());
+
+    expect(calls[0]?.path).toBe(
+      `/api/runs/${RUN_ID}/stages/a%20b%2Fc/output?offset=12`,
+    );
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(answer).toEqual({
+      size: 40,
+      nextOffset: 40,
+      records: [{ kind: 'final', text: 'Done.' }],
+      finished: true,
+    });
+  });
+
+  it('rejects with the code of a stage that kept no output', async () => {
+    const { fetchFn } = serverOf({
+      status: 404,
+      body: { error: 'This stage kept no output.', code: 'no_output' },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(
+      ports.readStageOutput(RUN_ID, 'draft', 0, signal()),
+    ).rejects.toMatchObject({ status: 404, code: 'no_output' });
+  });
+});
+
 describe('createNextPorts, the ask to stop a run', () => {
   const signal = () => new AbortController().signal;
 
