@@ -488,6 +488,36 @@ test('capture a drawn data link', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-design-links-draw');
 });
 
+// The dialog as it opens: no error yet, examples in the empty fields.
+async function openLinkDialog(canvas: WorkflowCanvasPage) {
+  await canvas.page.getByTestId('node-stage-review').click();
+  await canvas.page.getByTestId('node-stage-draft').click();
+  await canvas.page.getByRole('button', { name: 'Link output to...' }).click();
+  await canvas.page.getByRole('menuitem', { name: 'review' }).click();
+  const dialog = canvas.page.getByTestId('link-output-dialog');
+  await expect(
+    dialog.getByRole('textbox', { name: 'Output name' }),
+  ).toBeFocused();
+}
+
+test('capture the data-link dialog as it opens', async ({ canvas }) => {
+  await openLinkDialog(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-design-link-dialog-open');
+});
+
+test('capture the data-link dialog as it opens in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await openLinkDialog(canvas);
+
+  await saveFullPageScreenshot(
+    canvas.page,
+    'next-design-link-dialog-open-dark',
+  );
+});
+
 test('capture the data-link creation dialog', async ({ canvas }) => {
   await canvas.page.getByTestId('node-stage-review').click();
   await canvas.page.getByTestId('node-stage-draft').click();

@@ -1833,8 +1833,8 @@ colour off from CI, which runs on x86-64. The committed file is the one CI
 draws, so on an arm64 host take it from the `screenshots` artifact of a CI run
 instead of committing your own.
 
-The three New recipe captures have a dialog open too, so the same rule holds
-for them.
+Every other capture with a dialog open, such as the three New recipe ones,
+follows the same rule.
 
 The comparison is byte-exact, so CI fails if a committed screenshot differs by
 even one byte. After a toolchain bump (Playwright, Chromium, fonts or Node), run
