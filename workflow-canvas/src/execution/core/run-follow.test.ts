@@ -370,40 +370,14 @@ describe('the result line of a stage', () => {
     expect(isResultLine(text)).toBe(result);
   });
 
-  it('is not held as a console line, and takes no place under the cap', () => {
-    const run = follow([
-      stageEvent(1, 'draft', 'running'),
-      consoleAt(2, 1, 'Writing PLAN.md'),
-      consoleAt(3, 2, RESULT),
-      stageEvent(4, 'draft', 'passed'),
-    ]);
-
-    expect(stage(run, 'draft')?.console).toEqual([
-      { n: 1, text: 'Writing PLAN.md' },
-    ]);
-    expect(run.consoleOrder).toEqual(['draft']);
-  });
-
-  it('leaves no gap for the line after it', () => {
-    const run = follow([
-      stageEvent(1, 'draft', 'running'),
-      consoleAt(2, 1, RESULT),
-      consoleAt(3, 2, 'Done in 3 s'),
-    ]);
-
-    expect(stage(run, 'draft')?.console).toEqual([
-      { n: 2, text: 'Done in 3 s' },
-    ]);
-    expect(stage(run, 'draft')?.dropped).toBe(false);
-  });
-
-  it('still marks a gap before it', () => {
+  it('is kept like any line, with a gap before it marked', () => {
     const run = follow([
       stageEvent(1, 'draft', 'running'),
       consoleAt(2, 1, 'Writing PLAN.md'),
       consoleAt(3, 3, RESULT),
     ]);
 
+    expect(stage(run, 'draft')?.console.at(-1)?.text).toBe(RESULT);
     expect(stage(run, 'draft')?.dropped).toBe(true);
   });
 });

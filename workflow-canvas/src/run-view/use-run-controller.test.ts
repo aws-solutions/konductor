@@ -6,6 +6,7 @@ import {
   EventWaits,
   HeldEvents,
   HeldRunStates,
+  blocked,
   eventsAnswer,
   passed,
   running,
@@ -26,7 +27,10 @@ const NOW = Date.parse('2026-10-24T04:12:00Z');
  * The controller as the page holds it, with the reads of a run held so the
  * test answers them.
  */
-function following(over: Partial<RunViewPorts> = {}) {
+function following(
+  over: Partial<RunViewPorts> = {},
+  saved: RunSource = savedSourceOf(STAGES),
+) {
   const events = new HeldEvents();
   const ports: RunViewPorts = {
     start: vi.fn(() => Promise.resolve(RUN_ID)),
@@ -39,7 +43,7 @@ function following(over: Partial<RunViewPorts> = {}) {
   };
   const { result } = renderHook(() =>
     useRunController({
-      saved: savedSourceOf(STAGES),
+      saved,
       params: { kind: 'ready', declared: [] },
       ports,
     }),
@@ -158,6 +162,54 @@ describe('useRunController, the sentence the page announces', () => {
 
     expect(result.current.lifecycle.status).toBe('Run passed.');
     expect(result.current.lifecycle.status).not.toContain('of 2');
+  });
+});
+
+describe('useRunController, why a halted run stopped', () => {
+  const source = savedSourceOf(STAGES);
+  const declaring: RunSource = {
+    ...source,
+    view: {
+      ...source.view,
+      stages: source.view.stages.map((stage) =>
+        stage.name === 'draft'
+          ? { ...stage, outputs: { greeting: 'GREETING.md' } }
+          : stage,
+      ),
+    },
+  };
+  const halted = eventsAnswer([
+    blocked(1, 'draft', 'OUTPUT_MISSING'),
+    finished(2, 'halted'),
+  ]);
+
+  it('gives the announcement what the run file declares for the stage', async () => {
+    const { events, result, started } = following({}, declaring);
+    await started();
+
+    await act(async () => events.answer(halted));
+
+    expect(result.current.lifecycle).toMatchObject({
+      reason: 'OUTPUT_MISSING',
+      declared: { outputs: ['GREETING.md'], checks: [] },
+    });
+  });
+
+  it('gives none for a run drawn against the file saved now', async () => {
+    const { events, result, started } = following(
+      {
+        start: vi.fn(() =>
+          Promise.reject(new RunAlreadyActive('A run is going.', RUN_ID)),
+        ),
+      },
+      declaring,
+    );
+    await started();
+
+    await act(async () => events.answer(halted));
+
+    expect(result.current.lifecycle.reason).toBe('OUTPUT_MISSING');
+    expect(result.current.lifecycle.declared).toBeUndefined();
   });
 });
 

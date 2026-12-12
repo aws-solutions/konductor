@@ -76,19 +76,18 @@ export function shownStage(
 export const END_PATHS_SHOWN = 5;
 
 function pathsText(paths: readonly string[]): string {
-  if (paths.length === 0) return '';
   const shown = paths.slice(0, END_PATHS_SHOWN).join(', ');
   const more = paths.length - END_PATHS_SHOWN;
   return more > 0
-    ? ` Paths reported: ${shown} and ${more} more.`
-    : ` Paths reported: ${shown}.`;
+    ? `Paths reported: ${shown} and ${more} more.`
+    : `Paths reported: ${shown}.`;
 }
 
 /**
- * The line that says how `run` ended: how many stages passed and the paths
- * they reported, or the stage that halted it and why. The count, and the
- * files or checks a halt names from the file, are left out when `workflow`
- * is not the run's own file. `undefined` until a `run_finished` event is read.
+ * What the progress strip does not say about how `run` ended: the paths its
+ * stages reported, or why the stage that halted it stopped. The files or
+ * checks a halt names come from `workflow` only when it is the run's own
+ * file. `undefined` while the run goes on, or when there is nothing to add.
  */
 export function runEndText(
   run: FollowedRun | undefined,
@@ -98,18 +97,20 @@ export function runEndText(
 ): string | undefined {
   if (run?.outcome === undefined) return undefined;
   if (run.outcome.status === 'passed') {
-    const passed = run.stages.filter((stage) => stage.status === 'passed');
-    const count = passed.length === 1 ? '1 stage' : `${passed.length} stages`;
-    const head = ofThisRun ? `Run passed with ${count}.` : 'Run passed.';
-    const paths = [...new Set(passed.flatMap((stage) => stage.outputs ?? []))];
-    return head + pathsText(paths);
+    const paths = [
+      ...new Set(
+        run.stages
+          .filter((stage) => stage.status === 'passed')
+          .flatMap((stage) => stage.outputs ?? []),
+      ),
+    ];
+    return paths.length === 0 ? undefined : pathsText(paths);
   }
   const stopped = run.stages.find((stage) => stage.status === 'blocked');
-  if (stopped === undefined) return 'Run halted.';
-  const why = blockedText(
+  if (stopped === undefined) return undefined;
+  return blockedText(
     stopped,
     reasonSentence,
     ofThisRun ? stageDeclared(workflow, stopped.name) : undefined,
   );
-  return `Run halted at ${stopped.name}. ${why}`;
 }

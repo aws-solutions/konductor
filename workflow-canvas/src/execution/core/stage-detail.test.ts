@@ -147,6 +147,17 @@ describe('doingNowText', () => {
 
   const printed = [{ n: 1, text: 'Writing PLAN.md' }];
 
+  it('skips the result line of a stage at work', () => {
+    const ending = [
+      ...printed,
+      { n: 2, text: 'KONDUCTOR_RESULT {"status": "success"}' },
+    ];
+
+    expect(doingNowText({ ...running, console: ending }, false)).toBe(
+      'Writing PLAN.md',
+    );
+  });
+
   it('is the latest line of a stage at work', () => {
     expect(doingNowText({ ...running, console: printed }, false)).toBe(
       'Writing PLAN.md',

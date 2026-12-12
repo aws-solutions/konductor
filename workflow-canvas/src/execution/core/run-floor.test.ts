@@ -134,7 +134,7 @@ describe('runEndText', () => {
     ).toBeUndefined();
   });
 
-  it('counts the stages that passed and names the paths they reported, once each', () => {
+  it('names the paths the passed stages reported, once each', () => {
     const run = ended(
       'passed',
       reported('a', ['GREETING.md', 'NOTES.md']),
@@ -142,14 +142,14 @@ describe('runEndText', () => {
     );
 
     expect(runEndText(run, VIEW, true, said)).toBe(
-      'Run passed with 2 stages. Paths reported: GREETING.md, NOTES.md.',
+      'Paths reported: GREETING.md, NOTES.md.',
     );
   });
 
-  it('names no paths when none were reported, and counts one stage as one', () => {
+  it('adds no line when no paths were reported', () => {
     expect(
       runEndText(ended('passed', stage('a', 'passed')), VIEW, true, said),
-    ).toBe('Run passed with 1 stage.');
+    ).toBeUndefined();
   });
 
   it('names the first paths and counts the rest', () => {
@@ -157,34 +157,24 @@ describe('runEndText', () => {
 
     expect(
       runEndText(ended('passed', reported('a', paths)), VIEW, true, said),
-    ).toBe(
-      'Run passed with 1 stage. Paths reported: 1.md, 2.md, 3.md, 4.md, 5.md and 2 more.',
-    );
+    ).toBe('Paths reported: 1.md, 2.md, 3.md, 4.md, 5.md and 2 more.');
   });
 
-  it('gives no count for a run drawn against a file that is not its own', () => {
-    expect(
-      runEndText(ended('passed', stage('a', 'passed')), VIEW, false, said),
-    ).toBe('Run passed.');
-  });
-
-  it('names the stage that halted the run and why, with its declared files', () => {
+  it('says why the stage that halted the run stopped, naming files only from its own file', () => {
     const run = ended('halted', {
       ...stage('a', 'blocked'),
       reason: 'OUTPUT_MISSING',
     });
 
     expect(runEndText(run, VIEW, true, said)).toBe(
-      'Run halted at a. Said OUTPUT_MISSING. The file is one of these: GREETING.md, NOTES.md.',
+      'Said OUTPUT_MISSING. The file is one of these: GREETING.md, NOTES.md.',
     );
-    expect(runEndText(run, VIEW, false, said)).toBe(
-      'Run halted at a. Said OUTPUT_MISSING.',
-    );
+    expect(runEndText(run, VIEW, false, said)).toBe('Said OUTPUT_MISSING.');
   });
 
-  it('says only that the run halted when no stage stopped it', () => {
+  it('adds no line when no stage stopped the run', () => {
     expect(
       runEndText(ended('halted', stage('a', 'passed')), VIEW, true, said),
-    ).toBe('Run halted.');
+    ).toBeUndefined();
   });
 });

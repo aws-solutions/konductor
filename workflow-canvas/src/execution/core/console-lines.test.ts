@@ -79,3 +79,33 @@ describe('panelLines', () => {
     expect(panelLines(stageOf(3), 0)).toEqual({ lines: [], dropped: true });
   });
 });
+
+describe('the result line in the output box', () => {
+  const RESULT = 'KONDUCTOR_RESULT {"status": "success"}';
+  const ended = (status: 'passed' | 'blocked', reason?: string) => ({
+    name: 'draft',
+    status,
+    console: [
+      { n: 1, text: 'Writing PLAN.md' },
+      { n: 2, text: RESULT },
+    ],
+    dropped: false,
+    ...(reason === undefined ? {} : { reason }),
+  });
+
+  it('is left out once the stage passed, with no gap said', () => {
+    expect(panelLines(ended('passed'))).toEqual({
+      lines: [{ n: 1, text: 'Writing PLAN.md' }],
+      dropped: false,
+    });
+  });
+
+  it.each(['RESULT_INVALID', 'RESULT_FAILURE'])(
+    'is shown on a stage blocked for %s',
+    (reason) => {
+      expect(panelLines(ended('blocked', reason)).lines.at(-1)?.text).toBe(
+        RESULT,
+      );
+    },
+  );
+});

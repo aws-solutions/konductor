@@ -4,7 +4,7 @@
 // **How a run goes**.
 const SENTENCES: Readonly<Record<string, string>> = {
   RESULT_MISSING:
-    'The agent ended without the result line that says how the stage went, so see the Agent tab for what it printed.',
+    'The agent ended without the result line that says how the stage went. The Agent tab shows anything it printed.',
   RESULT_INVALID: 'The result line of the session is not valid.',
   RESULT_FAILURE: 'The agent reported that it could not do the work.',
   SESSION_FAILED:

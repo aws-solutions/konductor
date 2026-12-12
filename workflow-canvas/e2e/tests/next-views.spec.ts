@@ -313,8 +313,11 @@ test('shows and announces why a stage halted the run', async ({ canvas }) => {
   await canvas.startRun();
 
   const sentence =
-    'The agent ended without the result line that says how the stage went, so see the Agent tab for what it printed.';
-  await expect(canvas.page.getByText(sentence, { exact: true })).toBeVisible();
+    'The agent ended without the result line that says how the stage went. The Agent tab shows anything it printed.';
+  await expect(
+    canvas.stageDetail('draft').getByText(sentence, { exact: true }),
+  ).toBeVisible();
+  await expect(canvas.page.getByTestId('run-end-line')).toHaveText(sentence);
   await expect(canvas.runLiveStatus).toContainText(sentence);
 });
 

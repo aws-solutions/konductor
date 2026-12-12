@@ -777,7 +777,9 @@ describe('RunView while a run goes on', () => {
       ),
     );
 
-    expect(screen.getByText('The stage left no result behind.')).toBeTruthy();
+    expect(
+      screen.getAllByText('The stage left no result behind.'),
+    ).toHaveLength(2);
   });
 
   it('reads the past runs again once the run has ended', async () => {
@@ -1036,7 +1038,7 @@ describe('RunView, Stop run on a server that can stop a run', () => {
     expect(screen.getByTestId('run-progress').textContent).toContain(
       'Run halted at draft.',
     );
-    expect(screen.getByText('The run was asked to stop.')).toBeTruthy();
+    expect(screen.getAllByText('The run was asked to stop.')).toHaveLength(2);
     expect(goingNote()).toBeUndefined();
     expect(isOff(runButton())).toBe(false);
   });

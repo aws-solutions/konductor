@@ -1295,11 +1295,11 @@ draws the floor of the one that is opened.
   like one this page started. Its outcome, its elapsed time and the stage it
   has at work or stopped at are its own, so those stay, and the sentence the
   page announces drops the count with them.
-- Once the run has ended, a line under the strip says how (`runEndText`):
-  `Run passed with N stages.` with the paths the stages reported (the first
-  `END_PATHS_SHOWN`, then a count of the rest), or `Run halted at <stage>.`
-  with that stage's reason sentence. The line sits in `RunFloor`, so a past
-  run opened in the Runs place shows it too.
+- Once the run has ended, a line under the strip adds what the strip does not
+  say (`runEndText`): the paths the stages reported for a run that passed (the
+  first `END_PATHS_SHOWN`, then a count of the rest), or the reason sentence
+  of the stage that halted it. The line sits in `RunFloor`, so a past run
+  opened in the Runs place shows it too.
 - The **Agent view** down the side belongs to the picked stage. Its name, a
   pill with its state, the checks its `done_when` waits for, why it stopped the
   run, and the agent and harness that run it all stay above the tabs, so none
@@ -1316,14 +1316,13 @@ draws the floor of the one that is opened.
   stage stopped the run names what the run's own file declares: the output
   paths for `OUTPUT_MISSING` and `OUTPUT_UNCHANGED`, the `done_when` ids for
   `CHECK_FAILED`, as "one of these" when there are several, since the server
-  gives the reason and not the file or check. A file that is not the run's own
-  adds no names; **YAML** shows the
-  lines of the saved file that the stage takes up (`range`), read-only.
-  **Stages** is every stage of the recipe as a row, its kind icon, its name,
-  where it is, the latest line of its output while it works and how long it
-  worked, so a person reaches any stage without hunting for its card in a long
-  drawing. A
-  row picks that stage, exactly as clicking its card does. During a run each
+  gives the reason and not the file or check. A run drawn against a file that
+  is not its own names none. **YAML** shows the lines of the saved file that
+  the stage takes up (`range`), read-only. **Stages** is every stage of the
+  recipe as a row, its kind icon, its name, where it is, the latest line of
+  its output while it works and how long it worked, so a person reaches any
+  stage without hunting for its card in a long drawing. A row picks that
+  stage, exactly as clicking its card does. During a run each
   row is a button, so the keyboard reaches them in the order they are shown;
   before a run the rows are plain items to read, except the one waiting for
   you, which opens what it waits for. Picking a row leaves the keyboard on
@@ -1343,8 +1342,9 @@ draws the floor of the one that is opened.
 - **Doing now** is the latest line the stage's harness printed while the
   stage is at work, because the run streams `console` events and nothing
   finer; for a stage that has ended, or printed none, it says where the stage
-  is instead. The Stages tab rows read the same. **Time** is how long the stage has
-  been at work, from the `at` of its `stage_state` events (`watchStages`).
+  is instead. The Stages tab rows read the same. **Time** is how long the
+  stage has been at work, from the `at` of its `stage_state` events
+  (`watchStages`).
   A run read only through `GET /api/runs/{id}` has no stage times, so there
   `useStageClock` keeps what the page watched: a stage the page never saw
   start shows **Not watched** rather than a `0:00` it cannot claim, and a
@@ -1353,8 +1353,9 @@ draws the floor of the one that is opened.
   note when it is the current setting and not the run's own.
 - Under those tiles is the output the harness streams: live lines only,
   read-only, with nothing to type into. The `KONDUCTOR_RESULT` line a stage
-  ends with is not kept as one of them (`isResultLine`): the stage's state
-  says what it meant. It keeps at most `PANEL_LINE_LIMIT`
+  ends with is left out (`shownLines`), since the stage's state says what it
+  meant. A stage that stopped the run for `RESULT_INVALID` or `RESULT_FAILURE`
+  keeps it, as it is what went wrong. It keeps at most `PANEL_LINE_LIMIT`
   lines of that stage and says when an earlier one is not among them, so a
   long stage cannot grow the page without end. It stays on its last line as
   lines arrive, until the person scrolls up; a **Jump to latest** control then
@@ -1422,7 +1423,8 @@ draws the floor of the one that is opened.
   that `App` keeps outside the views, so it is announced while the Design view
   is open too; the line itself is not a live region, or the change would be
   heard twice. For a halted run it ends with the sentence of the blocked
-  stage's reason, or the code when the page does not know it.
+  stage's reason, with the files or checks it names when the file is the
+  run's own, or the code when the page does not know it.
 - **Checks N/M** on the floor bar counts the checks the run has verified out
   of all the recipe declares in `intent.accept`, and opens the list of them.
   Before a run reports a state, a check is **Deferred**. The page reads

@@ -254,9 +254,8 @@ test('names the declared files of the stage that halted the run, and says so at 
   const why =
     'A file that the stage must leave behind does not exist. The file is one of these: GREETING.md, NOTES.md.';
   await expect(canvas.stageDetail('draft')).toContainText(why);
-  await expect(page.getByTestId('run-end-line')).toHaveText(
-    `Run halted at draft. ${why}`,
-  );
+  await expect(page.getByTestId('run-end-line')).toHaveText(why);
+  await expect(canvas.runLiveStatus).toContainText(why);
 });
 
 test('says how a passed run ended, and never shows the result line', async ({
@@ -279,7 +278,7 @@ test('says how a passed run ended, and never shows the result line', async ({
   await canvas.startRun();
 
   await expect(canvas.page.getByTestId('run-end-line')).toHaveText(
-    'Run passed with 2 stages. Paths reported: README.md.',
+    'Paths reported: README.md.',
   );
   await canvas.stageCard('draft').click();
   await expect(canvas.stageCardLines('draft')).toHaveText('Writing README.md');

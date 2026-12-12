@@ -73,10 +73,25 @@ export const CONSOLE_LINES_PER_RUN = 1000;
 
 /**
  * Whether a console line is the result line a stage ends with, by the prefix
- * the engine looks for. The page shows what the line means, not the line.
+ * the engine looks for.
  */
 export function isResultLine(text: string): boolean {
   return text.startsWith('KONDUCTOR_RESULT ');
+}
+
+// The reasons a person needs the result line itself to see what went wrong.
+const RESULT_REASONS: readonly string[] = ['RESULT_INVALID', 'RESULT_FAILURE'];
+
+/**
+ * The console lines of `stage` the page shows. The result line is left out,
+ * as the stage's state says what it meant, unless the stage blocked on it.
+ */
+export function shownLines(stage: FollowedStage): readonly ConsoleLine[] {
+  const blockedOnResult =
+    stage.status === 'blocked' && RESULT_REASONS.includes(stage.reason ?? '');
+  return blockedOnResult
+    ? stage.console
+    : stage.console.filter((line) => !isResultLine(line.text));
 }
 
 /** One console line of a stage. */
@@ -96,11 +111,6 @@ export interface FollowedStage {
    * run-wide cap dropped it, or a line arrived after a gap in `n`.
    */
   readonly dropped: boolean;
-  /**
-   * The `n` of the last result line read for the stage. That line is not
-   * held, so this keeps the line after it from reading as a gap.
-   */
-  readonly resultLine?: number;
   /**
    * When the stage started, in milliseconds since the epoch: the `at` of its
    * `running` event.
@@ -210,16 +220,12 @@ function withStage(
   };
 }
 
-function afterGap(stage: FollowedStage, n: number): boolean {
-  const last = Math.max(stage.console.at(-1)?.n ?? 0, stage.resultLine ?? 0);
-  return n !== last + 1;
-}
-
 function withLine(stage: FollowedStage, line: ConsoleLine): FollowedStage {
+  const expected = (stage.console.at(-1)?.n ?? 0) + 1;
   return {
     ...stage,
     console: [...stage.console, line],
-    dropped: stage.dropped || afterGap(stage, line.n),
+    dropped: stage.dropped || line.n !== expected,
   };
 }
 
@@ -229,13 +235,6 @@ function withoutOldestLine(stage: FollowedStage): FollowedStage {
 
 function addLine(run: FollowedRun, event: ConsoleEvent): FollowedRun {
   if (!run.stages.some((stage) => stage.name === event.stage)) return run;
-  if (isResultLine(event.text)) {
-    return withStage(run, event.stage, (stage) => ({
-      ...stage,
-      dropped: stage.dropped || afterGap(stage, event.n),
-      resultLine: event.n,
-    }));
-  }
   const added = withStage(
     { ...run, consoleOrder: [...run.consoleOrder, event.stage] },
     event.stage,
@@ -270,9 +269,6 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
       status: event.status,
       console: stage.console,
       dropped: stage.dropped,
-      ...(stage.resultLine === undefined
-        ? {}
-        : { resultLine: stage.resultLine }),
       ...stageTimes(stage),
       ...time,
       ...(event.reason === undefined ? {} : { reason: event.reason }),

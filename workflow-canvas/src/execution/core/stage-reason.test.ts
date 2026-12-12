@@ -13,8 +13,8 @@ describe('reasonSentence', () => {
     'OUTPUT_UNCHANGED',
     'CHECK_FAILED',
     'STOPPED',
-  ])('says what %s means in one sentence', (code) => {
-    expect(reasonSentence(code)).toMatch(/^[A-Z][^.]*\.$/);
+  ])('says what %s means in one or two sentences', (code) => {
+    expect(reasonSentence(code)).toMatch(/^[A-Z][^.]*\.( [A-Z][^.]*\.)?$/);
   });
 
   it('says a stage blocked for STOPPED was stopped by a stop request', () => {
@@ -25,7 +25,7 @@ describe('reasonSentence', () => {
 
   it('says a stage blocked for RESULT_MISSING ended without the result line', () => {
     expect(reasonSentence('RESULT_MISSING')).toBe(
-      'The agent ended without the result line that says how the stage went, so see the Agent tab for what it printed.',
+      'The agent ended without the result line that says how the stage went. The Agent tab shows anything it printed.',
     );
   });
 

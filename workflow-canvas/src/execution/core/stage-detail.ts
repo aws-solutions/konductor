@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FollowedStage } from './run-follow';
+import { shownLines, type FollowedStage } from './run-follow';
 
 /**
  * The sentence for a reason code of a blocked stage, or `undefined` for a
@@ -48,7 +48,7 @@ export function doingNowText(
     case 'running':
       if (runFinished) return 'It was at work when the run ended.';
       return (
-        stage.console.at(-1)?.text ??
+        shownLines(stage).at(-1)?.text ??
         (outputUnreported
           ? 'At work.'
           : 'Started, and has printed nothing yet.')
@@ -109,11 +109,24 @@ export function blockedText(
 ): string | undefined {
   if (stage.status !== 'blocked') return undefined;
   if (stage.reason === undefined) return 'The stage stopped the run.';
-  const sentence = reasonSentence(stage.reason);
-  if (sentence === undefined) {
-    return `The stage stopped the run with the reason ${stage.reason}.`;
-  }
+  return (
+    reasonText(stage.reason, reasonSentence, declared) ??
+    `The stage stopped the run with the reason ${stage.reason}.`
+  );
+}
+
+/**
+ * The sentence for `reason`, with the files or checks `declared` names for
+ * it, or `undefined` for a code it has no sentence for.
+ */
+export function reasonText(
+  reason: string,
+  reasonSentence: ReasonSentence,
+  declared?: StageDeclared,
+): string | undefined {
+  const sentence = reasonSentence(reason);
+  if (sentence === undefined) return undefined;
   return declared === undefined
     ? sentence
-    : sentence + declaredText(stage.reason, declared);
+    : sentence + declaredText(reason, declared);
 }

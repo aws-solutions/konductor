@@ -980,7 +980,7 @@ async function capturePassedEnd(
   await canvas.selectTab('Run');
   await canvas.startRun();
   await expect(canvas.page.getByTestId('run-end-line')).toHaveText(
-    'Run passed with 2 stages. Paths reported: README.md.',
+    'Paths reported: README.md.',
   );
 
   await saveFullPageScreenshot(canvas.page, name);
