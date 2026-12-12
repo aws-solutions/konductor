@@ -990,8 +990,8 @@ describe('Yours in the Library, when an open goes wrong', () => {
   });
 });
 
-describe('the read-only tray after Start from Library', () => {
-  it('names the copy button as it reads there', async () => {
+describe('the read-only tray of a Library entry', () => {
+  it('says Copy and run after Start from Library', async () => {
     subject({}, { copyAction: COPY_AND_RUN });
     await screen.findByText(READY.title);
     fireEvent.click(
@@ -1002,5 +1002,17 @@ describe('the read-only tray after Start from Library', () => {
       'Copy and run this recipe to run it',
     );
     expect(screen.getByRole('button', { name: 'Copy and run' })).toBeTruthy();
+  });
+
+  it('says Copy and edit on the way to Design', async () => {
+    subject();
+    await screen.findByText(READY.title);
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open ${READY.title}` }),
+    );
+
+    expect((await screen.findByTestId('tray-hint')).textContent).toBe(
+      'Copy and edit this recipe to change it',
+    );
   });
 });

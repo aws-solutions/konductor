@@ -5,6 +5,14 @@ import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 // Opening a recipe moves the root of the server's one session, so this runs
 // with the saving specs, last, as the other start screen choices do.
 
+// The stub and the real server both list `hello` (this project) and
+// `weekly-notes` (all projects), so the Library test opens the one the page
+// is not on.
+const HELLO = { name: 'hello', scope: 'this project' };
+const OTHER_THAN: Readonly<Record<string, typeof HELLO>> = {
+  hello: { name: 'weekly-notes', scope: 'all projects' },
+};
+
 test('opens a recipe of the user folder on Design', async ({ page }) => {
   const canvas = new WorkflowCanvasPage(page);
   await canvas.openStartScreen();
@@ -24,14 +32,9 @@ test('opens one of your recipes from the Library after the start screen', async 
 }) => {
   const canvas = new WorkflowCanvasPage(page);
   await canvas.openStartScreen();
-  // The stub and the real server both list `hello` (this project) and
-  // `weekly-notes` (all projects), so open the one the page is not on.
   const keep = page.getByRole('button', { name: /^Keep editing / });
   const root = (await keep.textContent())?.replace('Keep editing ', '');
-  const other =
-    root === 'hello'
-      ? { name: 'weekly-notes', scope: 'all projects' }
-      : { name: 'hello', scope: 'this project' };
+  const other = OTHER_THAN[root ?? ''] ?? HELLO;
   await keep.click();
   await page.getByRole('button', { name: 'Library' }).click();
   await page
