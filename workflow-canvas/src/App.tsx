@@ -66,6 +66,7 @@ import {
   withDocument,
   type LoadedWorkflow,
   type LoadResult,
+  type NothingOpen,
 } from './workflow/load-workflow';
 import { WorkflowGate } from './workflow/WorkflowGate';
 
@@ -93,6 +94,10 @@ const LOADING_VIEWS: readonly { id: ViewId; label: string }[] = [
 ];
 
 const ACTIVE_RUN_REASON = 'A run is already active in this workspace.';
+
+// The Library opens beside a recipe that is open, so it waits for the first.
+const NOTHING_OPEN_LIBRARY =
+  'The Library opens once a recipe is open. Start blank, or open one of yours.';
 
 // The file of a page with nothing loaded yet. The Run view is not drawn then,
 // so nothing reads it; it is one object so the run source stays still.
@@ -124,9 +129,12 @@ function paramsState(next: NextData): ParamsState {
   return { kind: 'ready', declared: next.extras.params ?? [] };
 }
 
-/** Failures from the independent workflow-fields and agent-list reads. */
-function dataFailures(next: NextData): readonly string[] {
-  return [next.failure, next.agentsFailure].filter(
+/**
+ * Failures from the independent workflow-fields and agent-list reads. With no
+ * recipe open the fields have nothing to read, so their failure is not shown.
+ */
+function dataFailures(next: NextData, recipeOpen: boolean): readonly string[] {
+  return [recipeOpen ? next.failure : undefined, next.agentsFailure].filter(
     (reason): reason is string => reason !== undefined,
   );
 }
@@ -159,6 +167,7 @@ export function App({
   runMemory,
   swapRisk,
   nextPortsFor,
+  nextPortsForNothingOpen,
 }: {
   load: Promise<LoadResult>;
   /** Whether the canvas place opens on the start screen. */
@@ -176,27 +185,40 @@ export function App({
    * calls and they address the session it was loaded with.
    */
   nextPortsFor: (workflow: LoadedWorkflow) => NextPorts;
+  /**
+   * The same for a server with no recipe open, which has no workflow to build
+   * them for. `main.tsx` always passes it. Left out, such a load has no calls,
+   * so the start screen is not drawn and the places say that no recipe is open.
+   */
+  nextPortsForNothingOpen?: (nothingOpen: NothingOpen) => NextPorts;
 }) {
   // Read here, not in a view, so switching views does not load again.
   const result = useSettled(load);
   const source = result?.ok ? result.workflow : undefined;
+  // A server with no recipe open, until a recipe is opened, copied or made.
+  const nothing = result?.ok ? result.nothingOpen : undefined;
+  // What a recipe that is opened later takes the place of: the load that was
+  // made, whether or not it had a recipe.
+  const base = source ?? nothing;
   const [copied, setCopied] = useState<{
-    source: LoadedWorkflow;
+    source: LoadedWorkflow | NothingOpen;
     document: LoadedWorkflow['document'];
   }>();
   const displayed = useMemo(
     () =>
-      source && copied?.source === source
+      base && copied?.source === base
         ? withDocument(result, copied.document)
         : result,
-    [copied, result, source],
+    [copied, result, base],
   );
   // The calls of the views belong to the workflow that loaded, so each load
   // gets its own; the hooks of those views tell workflows apart by them.
-  const nextPorts = useMemo(
-    () => (result?.ok ? nextPortsFor(result.workflow) : undefined),
-    [result, nextPortsFor],
-  );
+  const nextPorts = useMemo(() => {
+    if (!result?.ok) return undefined;
+    return result.workflow
+      ? nextPortsFor(result.workflow)
+      : nextPortsForNothingOpen?.(result.nothingOpen);
+  }, [result, nextPortsFor, nextPortsForNothingOpen]);
   const [mode, toggleMode] = useThemeMode();
   // The load the page draws, held by its identity as well as its content: the
   // editor is opened with it, and the views that keep anything of their own
@@ -238,7 +260,8 @@ export function App({
   // behind it refuses too, so the usual way to the server's own 404 sentence
   // is shut. The ports themselves still carry every call, so a new caller
   // has to read this list as the views do.
-  const capabilities = opened?.capabilities;
+  const session = opened ?? nothing;
+  const capabilities = session?.capabilities;
   const libraryReasons = libraryReasonsOf(capabilities);
   const createReason = createReasonOf(capabilities);
   const liveOutputReason = liveOutputReasonOf(capabilities);
@@ -375,7 +398,7 @@ export function App({
     editor.save();
   }, [editor]);
   const workflowViews: PageView<CanvasView>[] =
-    editor && nextPorts && loaded && checks && source
+    editor && nextPorts && loaded && checks && base
       ? [
           {
             id: 'designer',
@@ -425,7 +448,7 @@ export function App({
           content: <WorkflowGate result={result}>{() => null}</WorkflowGate>,
         }));
   const openMovedRoot = (
-    moved: { source: LoadedWorkflow; document: WorkflowDocument },
+    moved: { source: LoadedWorkflow | NothingOpen; document: WorkflowDocument },
     target: CanvasView,
   ) => {
     setCopied(moved);
@@ -440,9 +463,11 @@ export function App({
   const confirmRootMove = (what: string) =>
     !unsaved ||
     window.confirm(`Opening ${what} drops unsaved changes. Continue?`);
-  // Your recipes, as the start screen and the Library both list them.
+  // Your recipes, as the start screen and the Library both list them. With no
+  // recipe open, `base` is the load that has none, and the start screen lists
+  // them from it.
   const yours: YoursPorts | undefined =
-    nextPorts && source && serves(capabilities, 'listWorkflows')
+    nextPorts && base && serves(capabilities, 'listWorkflows')
       ? {
           list: nextPorts.listWorkflows,
           ...(serves(capabilities, 'openWorkflow')
@@ -453,7 +478,7 @@ export function App({
           onMoving: setRootMoving,
           onOpened: (document: WorkflowDocument) => {
             setLibraryAnnouncement(`${document.name} opened.`);
-            openMovedRoot({ source, document }, 'designer');
+            openMovedRoot({ source: base, document }, 'designer');
           },
         }
       : undefined;
@@ -461,7 +486,7 @@ export function App({
     id: 'library',
     label: 'Library',
     content:
-      nextPorts && loaded && source ? (
+      nextPorts && loaded && base ? (
         <LibraryView
           ports={nextPorts}
           workflow={loaded}
@@ -482,7 +507,7 @@ export function App({
           }}
           onRootMoved={(movedDocument, via) =>
             openMovedRoot(
-              { source, document: movedDocument },
+              { source: base, document: movedDocument },
               via === 'copy' ? landing : 'designer',
             )
           }
@@ -495,7 +520,7 @@ export function App({
     id: 'runs',
     label: 'Runs',
     content:
-      nextPorts && editor && loaded && source ? (
+      nextPorts && editor && loaded && base ? (
         <RunsView
           runs={nextRunner.history.runs}
           failure={nextRunner.history.failure}
@@ -545,28 +570,36 @@ export function App({
         ),
       }))
     : [...workflowViews, libraryView, runsView];
+  // With no recipe open the page has nothing else to show, so it starts here.
+  // The run controls are not drawn then, even when the start screen is not
+  // (`nextPortsForNothingOpen` left out): there is nothing to run, and the
+  // run controller holds `NO_RUN_PORTS`, which sends nothing.
+  const noRecipeOpen = nothing !== undefined && !opened;
+  const startShown = starting || noRecipeOpen;
   const startView =
-    starting &&
+    startShown &&
     !isPlace(view) &&
     !rootBlocked &&
     nextPorts &&
-    loaded &&
-    source ? (
+    base &&
+    (opened === undefined || loaded) ? (
       <StartScreen
-        root={loaded.document.name}
+        {...(loaded ? { root: loaded.document.name } : {})}
         agents={next.agents.map((agent) => agent.id)}
         createWorkflow={nextPorts.createWorkflow}
         createRefusal={
           createReason ?? (nextRun.active ? ACTIVE_RUN_REASON : undefined)
         }
         libraryRefusal={
-          libraryReasons?.list ??
-          libraryReasons?.copy ??
-          (nextRun.active ? ACTIVE_RUN_REASON : undefined)
+          loaded
+            ? (libraryReasons?.list ??
+              libraryReasons?.copy ??
+              (nextRun.active ? ACTIVE_RUN_REASON : undefined))
+            : NOTHING_OPEN_LIBRARY
         }
         onCreated={(document) => {
           setLibraryAnnouncement(`${document.name} created and opened.`);
-          openMovedRoot({ source, document }, 'designer');
+          openMovedRoot({ source: base, document }, 'designer');
         }}
         onRootUncertain={(message) => {
           setRootBlocked(message);
@@ -596,9 +629,9 @@ export function App({
       <TopBar
         mode={mode}
         placesLocked={rootMoving}
-        {...(opened?.projectRoot === undefined
+        {...(session?.projectRoot === undefined
           ? {}
-          : { project: opened.projectRoot })}
+          : { project: session.projectRoot })}
         place={isPlace(view) ? view : 'canvas'}
         onPlace={(place) => {
           setLibraryAnnouncement('');
@@ -637,7 +670,7 @@ export function App({
                       active={view}
                       state={rootBlocked ? undefined : editor?.state}
                       running={nextRun.active}
-                      {...(rootBlocked ? {} : { runControls })}
+                      {...(rootBlocked || noRecipeOpen ? {} : { runControls })}
                       focusRequest={
                         rootBlocked ? 2 : copied ? 1 : startScreen ? 3 : 0
                       }
@@ -669,7 +702,7 @@ export function App({
             }
           >
             {notice}
-            {dataFailures(next).map((reason) => (
+            {dataFailures(next, opened !== undefined).map((reason) => (
               <Alert key={reason} type="warning" data-testid="next-data-error">
                 {reason}
               </Alert>
