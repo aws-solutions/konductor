@@ -15,10 +15,10 @@ Before starting, verify Asana tools are available:
 Run these before the Session Start steps in `SKILL.md`:
 
 1. Use the **workspace GID** obtained during Asana MCP Detection above
-2. Ask the user which project to plan the sprint in. Then use the Asana search capability (search projects/tasks in the workspace) with the project name and resource type `project` to find matching projects. Alternatively, browse portfolios and their items to let the user select.
+2. Take the project from the request; if it names none, ask which project to plan the sprint in. Then use the Asana search capability (search projects/tasks in the workspace) with the project name and resource type `project` to find matching projects. Alternatively, browse portfolios and their items to let the user select.
 3. List the project's sections (columns) for the target project
 
-Then confirm the sprint parameters and team size as `SKILL.md` describes, and present a project/section/capacity summary for confirmation.
+Then confirm the sprint parameters and team size as `SKILL.md` describes, and show the project/section/capacity summary with the plan, asking the user to correct any assumption. The writes still wait for the user's go-ahead.
 
 If there is no connection yet or the user said not to ask, read the workspace, project, sections, members and custom fields from any export the user supplied, and use those GIDs. Never make up a GID; where one is unknown, name the lookup that will resolve it at execution time.
 

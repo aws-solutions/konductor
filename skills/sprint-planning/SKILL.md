@@ -9,7 +9,7 @@ tags: [skill, sprint-planning, scrum, agile, capacity, asana]
 
 ## Overview
 
-Interactive sprint planning. Organizes work into hierarchies, estimates with story points, tracks sprint capacity, and creates tasks using available project management tools.
+Draft-first sprint planning. Organizes work into hierarchies, estimates with story points, tracks sprint capacity, and creates tasks using available project management tools.
 
 Open `references/asana.md` (relative to this file) when the team uses Asana, before Session Start. It covers the Asana MCP check, the Asana tool calls, how the hierarchy and story points map onto Asana, and the Asana rollover procedure. Where it differs from a rule below, follow the reference. It needs an Asana MCP server; see `docs/guides/asana-integration.md`.
 
@@ -30,7 +30,7 @@ When users need to:
 
 If the user mentions Asana, links an Asana project, or the session has Asana MCP tools, open `references/asana.md` now and run its MCP check before step 1.
 
-Draft first, ask after. Write the full plan in your first answer, using what the user gave you and these defaults, then list the questions that would change it. Do not stop at questions.
+Draft first, ask after. Write the full plan in your first answer, using what the user gave you and these defaults, then list the questions that would change it. Do not stop at questions. This is about the plan only: tracker writes and the rollover confirmation below still wait for the user's go-ahead.
 
 1. Sprint parameters, unless the user states others:
    - Sprint capacity: **10 points** per person (default)
@@ -66,7 +66,7 @@ Rules:
 
 - Split any item above 5 points that goes into the sprint into leaf tasks of 5 or fewer, even when you have to propose the split boundaries yourself. Say the split is a proposal. A deadline is not a reason to keep an 8-point item whole; splitting is what lets two people share it.
 - Items you defer stay whole in the backlog. Do not create placeholder subtasks for work that is not in this sprint.
-- Use the user's estimate as given. If the user sized a parent item, keep that number on the parent and do not replace it with child numbers you made up. Offer a split only as an option, or when the item is over 5 points
+- Use the user's estimate as given. If the user sized a parent item, keep that number on the parent and do not replace it with child numbers you made up. Offer a split only as an option, or when the item is over 5 points; split children must add up to the parent's estimate
 - Do not guess a size for a task the user did not size. Mark it `needs estimate`, leave it out of the capacity tally, and say the tally is partial
 - Otherwise, when you size leaf work yourself, put the points on the leaf tasks and none on a parent that is only a container
 - Store points in the tracker's estimate field, not the description, where one exists
