@@ -27,6 +27,7 @@
 //!
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness.
 
+use workflow_core::events::clean_kept_text;
 use workflow_core::json::{self, Json};
 use workflow_core::ports::{
     AgentCatalog, AgentTools, Harness, Launch, LaunchEnd, ProcessGroup, ProcessLauncher, Runner,
@@ -443,7 +444,7 @@ impl Harness for ClaudeHarness<'_> {
                     say(
                         format!(
                             "stage `{stage}`: the Claude Code session reported an error: {}",
-                            plain(&text)
+                            plain(&clean_kept_text(&text))
                         ),
                         errors,
                     );
@@ -470,7 +471,7 @@ impl Harness for ClaudeHarness<'_> {
                             say(
                                 format!(
                                     "stage `{stage}`: the Claude Code session reported an error: {}",
-                                    plain(&text)
+                                    plain(&clean_kept_text(&text))
                                 ),
                                 errors,
                             );

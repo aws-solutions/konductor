@@ -383,7 +383,8 @@ pub fn clean_kept_text(raw: &str) -> String {
 }
 
 /// A tail that filled its cap may start inside a token, which would then be judged in part, so its first line goes.
-// shortcut: guesses a cut from the length (keep_tail moves the start up to 3 bytes); a flag from the launcher is exact.
+// shortcut: guesses a cut from the length (keep_tail moves the start up to 3 bytes), so a whole text of `cap - 3`
+// to `cap` bytes, such as a Claude result, loses its first line too. A flag from the launcher is exact.
 fn whole_lines(tail: &str, cap: usize) -> &str {
     if tail.len() > cap || tail.len() + 3 < cap {
         return tail;
@@ -398,8 +399,8 @@ pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 /// tail of standard error (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`] and
 /// then split into records of at most [`MAX_RECORD_BYTES`], so a split never breaks a token before it is judged. Only
 /// the last [`MAX_KEPT_FINAL_BYTES`] of the cleaned final message are kept, after a `cut` record that says how many
-/// bytes went. A final message or stderr tail that filled the launcher's cap loses its first line ([`whole_lines`]).
-/// An empty text gives no record.
+/// bytes went. A final message within 3 bytes of [`MAX_SESSION_OUTPUT_BYTES`], or a stderr tail within 3 bytes of
+/// [`MAX_SESSION_STDERR_BYTES`], loses its first line ([`whole_lines`]). An empty text gives no record.
 pub fn stage_records(outcome: &SessionOutcome) -> String {
     let mut lines = String::new();
     let mut push = |kind: &str, text: &str| {
@@ -1275,6 +1276,40 @@ mod tests {
             "stderr",
         );
         assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
+    }
+
+    #[test]
+    fn a_tail_whose_cut_skipped_part_of_a_character_still_loses_its_first_line() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        // keep_tail moved the start 3 bytes on, past the rest of a character that the cut split.
+        let started_inside = format!(
+            "{} rest\n{}",
+            &key[26..],
+            "x".repeat(MAX_SESSION_STDERR_BYTES - 23)
+        );
+        assert_eq!(started_inside.len(), MAX_SESSION_STDERR_BYTES - 3);
+        let kept = text_of(
+            &records(&stage_records(&outcome("", &started_inside, &[]))),
+            "stderr",
+        );
+        assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
+    }
+
+    #[test]
+    fn a_cut_tail_with_no_line_end_keeps_none_of_it() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let one_line = format!(
+            "{} {}",
+            &key[26..],
+            "x".repeat(MAX_SESSION_STDERR_BYTES - 15)
+        );
+        assert_eq!(one_line.len(), MAX_SESSION_STDERR_BYTES);
+        let kept = stage_records(&outcome("", &one_line, &[]));
+        assert!(
+            !kept.contains(&key[26..]),
+            "{}",
+            &kept[..kept.len().min(60)]
+        );
     }
 
     #[test]

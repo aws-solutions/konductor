@@ -1233,10 +1233,10 @@ directory or anything bigger is treated as not there, and a link is never follow
   files that may be the agent, and a Kiro markdown agent (its tools are not read) fail the same way. A session that ends with an
   exit status other than 0, or cannot start, prints one line on stderr with the stage and the status, and under it the
   last 4 KiB of the session's own standard error, cut to printable text, so that a missing login or an unsupported flag
-  shows. That text goes to the terminal as it was written, with no redaction of secret-looking values. The stage's
-  output file in the run folder keeps it too, cleaned. The run state never holds it. A session that passes the stage
-  limit gets a terminate signal for its whole process group, then a kill after 10 seconds, and its stage is `blocked`
-  with `TIMEOUT`.
+  shows. That text goes to the terminal with no redaction of secret-looking values. The stage's output file in the
+  run folder keeps it too, cleaned. The run state never holds it. A session that passes the stage limit gets a
+  terminate signal for its whole process group, then a kill after 10 seconds, and its stage is `blocked` with
+  `TIMEOUT`.
 
   The session is started under `timeout -k 10s <limit> <program> <args>`, with `gtimeout` used where that is the name
   (GNU coreutils on macOS, `brew install coreutils`). Both are looked up on `PATH`, in absolute folders only, and so is `kiro-cli` (also for `doctor`), so a file in
@@ -1270,12 +1270,13 @@ directory or anything bigger is treated as not there, and a link is never follow
   top-level `result` string is used. If no complete `result` is in that head, the reply reads as above, and the stderr
   line says the output was truncated. A session that exited with another status stays a failure whatever the head holds.
   To go back, set `keep_head_bytes` to 0 in `claude_harness.rs` and drop the head scan. A reply with `"is_error": true`
-  is `SESSION_FAILED` whatever the exit status, with its text on stderr. A failed session also shows the last 4 KiB of
-  its standard error under the failure line, as on `kiro-cli`. Claude Code looks for `.claude/agents` in the project
-  root, in each folder above it up to the git top folder (the nearest wins), and then in your home folder, and the
-  catalog that checks the stages looks in the same places and in the same order. If a stage's agent is in none of them,
-  `flow run` exits `64` before the first stage, in the same way as on `kiro-cli`, and a Kiro agent file of the same name
-  does not count. The catalog finds the agent by its `name`, as Claude Code does (see Trust below).
+  is `SESSION_FAILED` whatever the exit status, with its text on stderr, secret-looking values hidden. A failed session
+  also shows the last 4 KiB of its standard error under the failure line, as on `kiro-cli`. Claude Code looks for
+  `.claude/agents` in the project root, in each folder above it up to the git top folder (the nearest wins), and then in
+  your home folder, and the catalog that checks the stages looks in the same places and in the same order. If a stage's
+  agent is in none of them, `flow run` exits `64` before the first stage, in the same way as on `kiro-cli`, and a Kiro
+  agent file of the same name does not count. The catalog finds the agent by its `name`, as Claude Code does (see Trust
+  below).
 
   The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. It holds
   the `goal` of the run, so `flow run --json`, which prints the state, shows it too, and on Unix the run folder is made

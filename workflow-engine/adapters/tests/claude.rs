@@ -348,6 +348,22 @@ fn an_error_reply_fails_the_session_even_with_exit_status_zero_and_says_why() {
 }
 
 #[test]
+fn a_key_that_the_shown_error_cuts_keeps_no_part_of_it_in_the_stage_file() {
+    let _serial = one_at_a_time();
+    let claude = Claude::new(&[("k-a", "tools: Read")]);
+    let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+    // The note shows the first 120 characters of the error, so the key is cut after 19.
+    let error = format!("{} {key}", "e".repeat(100));
+    let program = claude.program(&format!(
+        "echo '{{\"is_error\":true,\"result\":\"{error}\"}}'"
+    ));
+    let (outcome, _) = run_one(&claude, &program, 5_000, &session("plan", "k-a", "p"));
+    let kept = workflow_core::events::stage_records(&outcome);
+    assert!(kept.contains("eeee"), "{kept}");
+    assert!(!kept.contains(&key[..19]), "{kept}");
+}
+
+#[test]
 fn an_agent_that_cannot_be_seen_does_not_start_a_session() {
     let _serial = one_at_a_time();
     let claude = Claude::new(&[]);

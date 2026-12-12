@@ -290,7 +290,10 @@ impl FileRunStore {
         let stages = self.run_dir(run_id)?.join(STAGES_DIR);
         // shortcut: `stages` is checked, then written into by path, so a swap in between is not seen, as for
         // `state.json`. Closing it needs `openat` on a folder handle.
-        make_private_dir(&stages)?;
+        let short = |error: PortError| {
+            PortError(error.0.replace(&stages.display().to_string(), STAGES_DIR))
+        };
+        make_private_dir(&stages).map_err(short)?;
         let name = format!("{index}-{stage}.jsonl");
         write_replacing_with(
             &stages.join(&name),
@@ -298,7 +301,7 @@ impl FileRunStore {
             Some(PRIVATE_FILE),
             temp_path,
         )
-        .map_err(|error| PortError(error.0.replace(&stages.display().to_string(), STAGES_DIR)))
+        .map_err(short)
     }
 }
 
@@ -845,6 +848,43 @@ mod tests {
             .write_stage_output(&run_id, 0, "plan", "mine")
             .is_err());
         assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_stage_write_names_the_file_under_stages_and_not_its_full_path() {
+        let (_project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-stage-warning");
+        create_private_dir(path.parent().unwrap()).unwrap();
+        fs::create_dir(&path).unwrap();
+        let error = store
+            .write_stage_output(&run_id, 0, "plan", "mine")
+            .unwrap_err();
+        let stages = path.parent().unwrap().display().to_string();
+        assert!(error.0.contains("stages/0-plan.jsonl"), "{}", error.0);
+        assert!(!error.0.contains(&stages), "{}", error.0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_stages_folder_is_named_stages_and_not_by_its_full_path() {
+        let (project, mut store, run_id, path) =
+            run_with_stage_path("workflow-run-store-stages-warning");
+        let target = project.join("elsewhere");
+        fs::create_dir(&target).unwrap();
+        std::os::unix::fs::symlink(&target, path.parent().unwrap()).unwrap();
+        let error = store
+            .write_stage_output(&run_id, 0, "plan", "mine")
+            .unwrap_err();
+        let run = path
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .display()
+            .to_string();
+        assert!(error.0.starts_with("stages "), "{}", error.0);
+        assert!(!error.0.contains(&run), "{}", error.0);
     }
 
     #[test]
