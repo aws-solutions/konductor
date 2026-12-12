@@ -299,8 +299,8 @@ first, in the words of what is opening.
 
 The **Library** view lists recipes shipped by the server. Ready entries open
 read-only with the same Design drawing and YAML pane as a recipe file, and
-with the components tray greyed, saying to copy the recipe to change it. **Copy
-and edit** asks for a recipe name, copies the entry into the workflows folder,
+with the components tray greyed, saying to copy the recipe to change or run
+it. **Copy and edit** asks for a recipe name, copies the entry into the workflows folder,
 where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
 come last, under **Upcoming**, and show what they are waiting for, with no
@@ -311,7 +311,8 @@ empty response says that no shipped recipes are available. The contract
 allows at most 100 entries, 120 characters per title, and 240 characters per
 summary or planned reason.
 
-After **Start from Library** the button reads **Copy and run**, and the copy opens on Run.
+After **Start from Library** the copy button reads **Copy and run**, and the
+copy opens on Run.
 
 With a server that lists your recipes, **Yours** comes first. It is the list
 that **Open yours** shows on the start screen, with the same question before
@@ -924,7 +925,8 @@ last one, says where the new stage would land.
 
 A tray that cannot add a stage stays on the page, greyed, with that line
 saying why instead. On a read-only recipe it says **Copy and edit this recipe
-to change it**: the cards are the only sign that a recipe is something to build
+to change it**, or **Copy and run this recipe to run it** after **Start from
+Library**: the cards are the only sign that a recipe is something to build
 from, so taking them away would leave nothing to say so. The words of a
 disabled control keep the muted text colour, which reaches AA on the page and
 on a card, so a greyed card still names its agent. The drawing in the
@@ -1827,14 +1829,12 @@ byte-identical on different machines and in CI. CI regenerates them, uploads
 that set as the `screenshots` artifact, and fails when it differs from the
 committed files.
 
-`next-run-trust-required.png` is the one exception. With the dialog open, an
-arm64 host draws the dimmed page in the tiles next to the dialog one level of
-colour off from CI, which runs on x86-64. The committed file is the one CI
-draws, so on an arm64 host take it from the `screenshots` artifact of a CI run
-instead of committing your own.
-
-Every other capture with a dialog open, such as the three New recipe ones,
-follows the same rule.
+Captures with a dialog open, such as `next-run-trust-required.png` and the
+three New recipe ones, are the exception. With a dialog open, an arm64 host
+draws the dimmed page in the tiles next to the dialog one level of colour off
+from CI, which runs on x86-64. The committed file is the one CI draws, so on
+an arm64 host take it from the `screenshots` artifact of a CI run instead of
+committing your own.
 
 The comparison is byte-exact, so CI fails if a committed screenshot differs by
 even one byte. After a toolchain bump (Playwright, Chromium, fonts or Node), run
