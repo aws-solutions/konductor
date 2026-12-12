@@ -679,6 +679,13 @@ pub enum FlowAction {
         /// them and leaves them running.
         #[arg(long = "end-leftovers")]
         end_leftovers: bool,
+        /// Listen on this port of 127.0.0.1 instead of one the system picks,
+        /// for use over `ssh -L`. With `ssh -L`, use the same port number as
+        /// the local and the remote port: a different local port gets 403 from
+        /// the Host check. The address is always 127.0.0.1. A port that cannot
+        /// be bound exits 74 and names the port.
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+        port: Option<u16>,
     },
     /// Run every check of the workflow that a run used, once, and say whether
     /// they all pass: `passed`, `failed` or `unverified` (the workflow has no
@@ -1431,6 +1438,32 @@ mod tests {
         // A name is required, and a goal is not a `view` input.
         assert!(parse(&[]).is_err());
         assert!(parse(&["a", "--goal", "x"]).is_err());
+    }
+
+    /// `--port` takes a whole number from 1 to 65535. There is no flag for an address.
+    #[test]
+    fn flow_view_port_takes_one_to_65535_and_no_address_flag_exists() {
+        let parse = |args: &[&str]| {
+            let mut argv = vec!["konductor", Commands::FLOW, "view", "a"];
+            argv.extend_from_slice(args);
+            Cli::try_parse_from(argv).map(|cli| match cli.command {
+                Some(Commands::Flow {
+                    action: FlowAction::View { port, .. },
+                }) => port,
+                other => panic!("expected Flow view, got {other:?}"),
+            })
+        };
+        assert_eq!(parse(&[]).unwrap(), None);
+        assert_eq!(parse(&["--port", "8080"]).unwrap(), Some(8080));
+        assert_eq!(parse(&["--port", "1"]).unwrap(), Some(1));
+        assert_eq!(parse(&["--port", "65535"]).unwrap(), Some(65535));
+        for bad in ["0", "65536", "-1", "x", "80.5"] {
+            assert!(parse(&["--port", bad]).is_err(), "--port {bad}");
+        }
+        assert!(parse(&["--port", "8080", "--port", "9090"]).is_err());
+        for flag in ["--host", "--bind", "--address", "--listen"] {
+            assert!(parse(&[flag, "0.0.0.0"]).is_err(), "{flag}");
+        }
     }
 
     #[test]

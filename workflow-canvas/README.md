@@ -583,6 +583,7 @@ KONDUCTOR_CANVAS_DIR=/path/to/workflow-canvas/dist konductor flow view hello --h
 WC_API_TARGET=http://127.0.0.1:<port> npm run dev
 ```
 
+On a remote host, give `flow view` a port with `--port <n>` and tunnel it: see "On a remote host" in `cli/README.md`.
 Open `http://127.0.0.1:5173/#<code>` with the code that `flow view` printed. The code works once, for 60 seconds. A
 workflow that you save with changes needs `konductor flow trust <name>` again before a run, and the canvas shows the
 command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
