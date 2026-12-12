@@ -880,8 +880,9 @@ The rest wraps the core, so the rules can be tested without a browser:
 
 A bar across the top of the floor carries the controls of the drawing: the
 file and what the recipe holds (`recipe · 2 stages · 0 output links`) on the
-left, then **Undo**, **Redo**, the flow-check pill and **Fit**. It sits above
-the drawing rather than over it, so no card is hidden behind it. The pill is
+left, then **Undo** and **Redo** (on a recipe that can be edited), the
+flow-check pill and **Fit**. It sits above the drawing rather than over it, so
+no card is hidden behind it. The pill is
 no live region of its own: the view announces each check that settles
 (`Flow valid`, `Flow needs fixes`, or why the check failed) through its one
 live region, and says nothing while a keystroke puts the check back to
@@ -903,9 +904,9 @@ draft to step, and so is the pill: the flow check reads the text being edited
 in Design, which neither view holds.
 
 The view has three columns. The left column keeps Add stage above a
-Components tray, and a read-only recipe has no left column; Undo and Redo sit on the floor bar, with the rest of the
-controls of the drawing. The tray lists the agents from the server and can be
-filtered. One line above the cards says what to do with one, **Drag onto the
+Components tray, and a read-only recipe has no left column. Undo and Redo sit
+on the floor bar, with the rest of the controls of the drawing. The tray lists
+the agents from the server and can be filtered. One line above the cards says what to do with one, **Drag onto the
 drawing, or press Enter**, and every card carries a grip and the same line as
 its tooltip and its description. Press Enter on an agent to add it at the end,
 or drag it onto the drawing to insert a stage between cards or at the end.

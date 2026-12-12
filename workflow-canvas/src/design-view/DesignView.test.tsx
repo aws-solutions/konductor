@@ -2732,6 +2732,9 @@ describe('DesignView, the intent', () => {
 
     expect(intentCard().textContent).toContain(NO_OUTCOME);
     expect(intentCard().textContent).not.toContain(BLANK_OUTCOME);
+    const outcome = intentCard().querySelector('.wf-node-intent-outcome');
+    expect(outcome?.getAttribute('data-blank')).toBe('true');
+    expect(outcome?.getAttribute('title')).toBe(NO_OUTCOME);
   });
 
   it('opens the keys of the intent when its card is picked', async () => {
@@ -3339,6 +3342,8 @@ describe('DesignView, saving while the text is typed over', () => {
 
     expect(yamlBox().readOnly).toBe(true);
     expect(isOff(button('Undo'))).toBe(true);
+    expect(screen.getByTestId('stage-keys-frozen')).toBeTruthy();
+    expect(screen.queryByTestId('tray-hint')).toBeNull();
     await typeInto(yamlBox(), `${TYPED}# newer\n`);
     await typeInto(yamlBox(), HELLO_TEXT);
 
