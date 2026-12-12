@@ -13,7 +13,7 @@
   "confirm_above_usd": 5,
   "estimate_usd_per_call": {
     "subject": 0.87,
-    "judge": 0.0625,
+    "judge": 0.012,
     "writer": 0.01375
   },
   "aws_profile": null,
