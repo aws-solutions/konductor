@@ -228,11 +228,12 @@ function assembleTasks({
 
   const sections = sectionsOf(skillMd);
   const warnings = [];
-  const batches = baseline.batches.map(({ batch, tasks, stale }) => ({
+  const batches = baseline.batches.map(({ batch, tasks, stale, read_b: readB }) => ({
     batch,
     stale,
-    // Reading B scores against the rules checklist, which waits for a refreshed baseline once either file is stale.
-    read_b: !baseline.rulesStale && !stale,
+    // Reading B scores against the rules checklist, which waits for a refreshed baseline once either file is stale
+    // (baseline.js read_b; read_b_stale_rules lets it run on stale rules). A hand-built baseline has no read_b.
+    read_b: readB ?? (!baseline.rulesStale && !stale),
     tasks: tasks.scenarios.map((task) => {
       const exercisesSection = resolveSection(sections, task.target_section);
       if (exercisesSection === null)
@@ -309,6 +310,7 @@ function loadTaskSet({
     explicitInstruction: runner.explicitInstruction,
     ...(tmpRoot ? { tmpRoot } : {}),
     controlSkillsDir: controlsDir,
+    contextFiles: layout.contextFiles ?? null,
   });
   let taskSet;
   try {

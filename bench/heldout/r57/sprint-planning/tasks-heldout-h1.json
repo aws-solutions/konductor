@@ -1,0 +1,179 @@
+{
+  "format_version": 1,
+  "skill": "sprint-planning",
+  "batch": "heldout-h1",
+  "generated_at": "2026-12-12T12:00:00.000Z",
+  "model": "mate (hand-written, row 57 held-out set)",
+  "skills_version": "konductor main 715c8f2d8",
+  "rules_sha256": "7b4af7243d4fe2d9d2d4fe34ae47e7ee2f185fe803e4523d890f53d88aca6ad8",
+  "scenarios": [
+    {
+      "id": "sprint-planning-heldout-h1-1",
+      "title": "Data team backlog with no sizes",
+      "target_section": "Session Start",
+      "prompt": "Our data platform team starts a two-week cycle on Tuesday. The lead dumped this list on me without sizes or types: backfill the March orders table into the warehouse, add a freshness alert on the nightly ETL job, rename the legacy customer_v1 columns, write a runbook for the dbt deploy, and remove the unused staging bucket. Please plan the cycle and get each one ready to paste into our tracker.",
+      "rubric": [
+        "Before planning, states an assumed cycle capacity and what a point means and asks the user to confirm, because none was given.",
+        "Gives every one of the five items an explicit type, a plain task where nothing suggests a larger level.",
+        "Keeps each estimate as a separate estimate value rather than writing it into the description.",
+        "Sizes the column rename and the bucket removal small and the backfill larger, using only 1, 2, 3, 5 or 8.",
+        "Shows points used, total capacity and points left after each item is added."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-2",
+      "title": "Mobile release with the user's own estimates",
+      "target_section": "Story Point Sizing",
+      "prompt": "Mobile team here, 12 points of capacity this sprint. I already estimated everything with the team, please keep my numbers: dark mode toggle 3, offline cache for the feed 5, fix crash on Android 12 when rotating 2, push opt-in screen 2, and update the app store screenshots 1. Can you lay out the sprint and write the items so I can create them?",
+      "rubric": [
+        "Uses the five estimates the user gave (3, 5, 2, 2, 1) unchanged rather than re-sizing them.",
+        "Keeps each given estimate as the item's estimate value, not inside its description text.",
+        "Notes that 13 points is over the stated 12-point capacity and says so plainly.",
+        "Gives each item an explicit type such as task or bug.",
+        "Warns that the sprint is nearly full before the total reaches the capacity."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-3",
+      "title": "Docs site epic with a parent estimate",
+      "target_section": "Task Hierarchy",
+      "prompt": "We need to move our docs site to the new static generator. I sized the whole thing at 8 points as one piece: migrate the markdown pages, set up redirects from old URLs, and rebuild the search index. Capacity is 15 points and nothing else is planned yet. Please set this up for the sprint with the right parent and child items, and tell me what goes in.",
+      "rubric": [
+        "Creates a parent item for the docs move and nests the three pieces under it as children.",
+        "Flags that 8 points is above 5 and suggests breaking the work down, while keeping the user's 8 as their figure.",
+        "Puts only the small task-level items into the sprint, not the parent.",
+        "States that adding the task brings its nested subtasks along with it.",
+        "Shows capacity used and left after the items are added."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-4",
+      "title": "Warehouse scanner firmware, capacity nearly full",
+      "target_section": "Capacity Tracking",
+      "prompt": "Firmware squad, 10 points this sprint. Already committed: battery reporting fix (3) and barcode decode speedup (5). The ops manager wants two more things in: a beep volume setting (1) and a crash log upload over Wi-Fi (3). Add them to the sprint plan and write the new items so they can go straight into the board.",
+      "rubric": [
+        "Keeps the committed items and the new estimates (1 and 3) as the user gave them.",
+        "Warns that the sprint is at or above 80 percent of capacity once the beep setting is added.",
+        "Says clearly that adding the crash log upload passes the 10-point capacity.",
+        "Shows points used, capacity and points remaining after each new item.",
+        "Gives each new item an explicit type and keeps its estimate out of the description."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-5",
+      "title": "School portal tickets, some unsized",
+      "target_section": "Story Point Sizing",
+      "prompt": "I run a small team building a school portal. Capacity is 14 points. Sized so far: parent message inbox 5, homework upload 3. Not sized yet: attendance export to CSV, and a fix for timetable times showing in UTC. Please plan the sprint and draft the tracker items. Do not make up numbers for the ones I have not sized; just tell me what you need.",
+      "rubric": [
+        "Keeps the two given estimates (5 and 3) and does not invent estimates for the two unsized items.",
+        "Asks the user for the missing estimates or marks those items unsized instead of filling in a number.",
+        "Gives each of the four items an explicit type.",
+        "Keeps estimates as separate values, not in the descriptions.",
+        "Shows the running capacity for the items that do have estimates."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-6",
+      "title": "Game studio rollover from last sprint",
+      "target_section": "Sprint Rollover",
+      "prompt": "Our game team ended the sprint with two items unfinished: the level select screen (5 points, about half done) and the controller remap menu (3 points, not started). New sprint capacity is 16. New work: a tutorial pop-up (2) and a leaderboard sync fix (3). Please put together the next sprint and write the items I should create or move.",
+      "rubric": [
+        "Carries the two unfinished items into the new sprint with their estimates visible.",
+        "Keeps the given estimates for the new items (2 and 3) unchanged.",
+        "Flags the 5-point level select as at the break-down limit and suggests splitting if it grows, without changing the figure.",
+        "Shows capacity used and left after each item is added to the new sprint.",
+        "Warns once the plan nears 80 percent of the 16-point capacity."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-7",
+      "title": "Analytics dashboard request from a PM",
+      "target_section": "Task Creation",
+      "prompt": "Product asked for a new usage dashboard for account managers: daily active users per account, a churn risk flag, and an export button. Our capacity is 12 points and the team agrees the whole dashboard is about 8 points. Please break it into tracker items for this sprint with a short description and acceptance criteria for each, ready to paste.",
+      "rubric": [
+        "Creates a parent for the dashboard with child items for the three parts.",
+        "Notes that the 8-point whole is above 5 and should be split, keeping 8 as the user's total.",
+        "Writes each item with an explicit type.",
+        "Keeps estimates as separate values, not inside the description or acceptance criteria.",
+        "Only puts task-level items into the sprint, with their subtasks following them."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-8",
+      "title": "Logging migration with no capacity given",
+      "target_section": "Session Start",
+      "prompt": "We are moving our services from the old log shipper to the new collector. Work items: install the collector on the build agents, switch three services over one at a time, update the dashboards that read the old index, and turn off the old shipper. Nobody has sized anything and I do not know our capacity yet. Can you set up the sprint for this?",
+      "rubric": [
+        "States an assumed capacity and point scale and asks the user to confirm them before planning.",
+        "Types each item explicitly instead of leaving the type empty.",
+        "Uses only values from the 1, 2, 3, 5, 8 scale and sizes the switch-off small.",
+        "Suggests splitting any item it would size above 5 points.",
+        "After each item, shows the running total against the assumed capacity."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-9",
+      "title": "Support tooling with a too-large item",
+      "target_section": "Story Point Sizing",
+      "prompt": "Support tools team, 18 points of capacity. Items with our estimates: macro editor rewrite 8, ticket merge button 2, SLA timer colour fix 1, bulk tag edit 3. Please plan the sprint and write the items. If something looks too big, tell me, but keep my estimates as they are unless I agree to change them.",
+      "rubric": [
+        "Keeps all four given estimates as the user stated them.",
+        "Flags the 8-point macro editor rewrite as above 5 and proposes a split for the user to approve.",
+        "Keeps each estimate as a separate value on the item.",
+        "Shows points used and remaining after each item is added.",
+        "Warns when the total nears 80 percent of the 18-point capacity."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-10",
+      "title": "Marketing site sprint with subtasks named",
+      "target_section": "Task Hierarchy",
+      "prompt": "Marketing site work for this sprint, 10 points available. The pricing page refresh is 5 points and has three parts: new copy, a comparison table, and an FAQ block. The careers page fix is 2 points. Please create these in the right structure, add them to the sprint and show me the plan.",
+      "rubric": [
+        "Creates the pricing page refresh as a parent with the three parts nested under it.",
+        "Keeps the 5-point estimate on the pricing refresh as given, without inventing points for its parts.",
+        "Adds only task-level items to the sprint, with subtasks coming along.",
+        "Gives the careers page fix an explicit type.",
+        "Shows the capacity left after each item."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-11",
+      "title": "Hardware lab inventory app, two sprints of work",
+      "target_section": "Capacity Tracking",
+      "prompt": "Our lab inventory app team has 8 points per sprint. The list: barcode check-in flow 5, overdue item emails 3, admin report page 3, and fix the duplicate entries bug 2. That is more than one sprint. Please plan this sprint, say what spills to the next one, and write the items for this sprint.",
+      "rubric": [
+        "Keeps the four given estimates unchanged.",
+        "Fills this sprint only up to the 8-point capacity and moves the rest to the next sprint.",
+        "Warns when this sprint reaches 80 percent of capacity.",
+        "Shows points used and left after each item is added.",
+        "Keeps estimates as values on the items, not in the descriptions."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "sprint-planning-heldout-h1-12",
+      "title": "Research team sprint with a vague spike",
+      "target_section": "Batch Approval",
+      "prompt": "Machine learning research team, 12 points. Planned: evaluate the new tokenizer on our benchmark (3), clean up the experiment tracker tags (1), and a spike on distillation that nobody has sized. Please draft the full sprint plan with items I can approve in one go, and mark what still needs a decision from me.",
+      "rubric": [
+        "Keeps the two given estimates (3 and 1) and does not invent a size for the unsized spike.",
+        "Presents the plan for the user to approve before anything is created.",
+        "Marks the spike as needing an estimate or a decision from the user.",
+        "Gives each item an explicit type.",
+        "Shows capacity used and left for the sized items."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    }
+  ]
+}

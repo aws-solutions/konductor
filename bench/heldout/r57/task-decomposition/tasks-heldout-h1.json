@@ -1,0 +1,179 @@
+{
+  "format_version": 1,
+  "skill": "task-decomposition",
+  "batch": "heldout-h1",
+  "generated_at": "2026-12-12T12:00:00.000Z",
+  "model": "mate (hand-written, row 57 held-out set)",
+  "skills_version": "konductor main 715c8f2d8",
+  "rules_sha256": "6068a96823f7d9b7d710596e792aaa671c7d2001fbb6cb4817929d1bb8cd8248",
+  "scenarios": [
+    {
+      "id": "task-decomposition-heldout-h1-1",
+      "title": "Inventory sync service, three engineers",
+      "target_section": "Usage",
+      "prompt": "We are building an inventory sync service between our stores and the central warehouse. Three engineers, four weeks. Stories: S1 store staff see live stock levels, S2 the warehouse gets low-stock alerts, S3 nightly reconciliation report, S4 manual stock adjustments with a reason code, S5 audit history of every change. Please break this down into implementation tasks we can start on Monday.",
+      "rubric": [
+        "Groups the work into features that each map to one or more of the five stories, with every story covered.",
+        "Gives each feature clear inputs, outputs and the interface it exposes to the others.",
+        "Keeps every feature at two weeks of work or less for one engineer.",
+        "Gives an order of work based on the dependencies between features.",
+        "Shows an engineer field for each feature, assigned or TBD."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-2",
+      "title": "Clinic booking app with shared data model",
+      "target_section": "Splitting Criteria",
+      "prompt": "Two engineers, six weeks, for a clinic booking app. Stories: patients book a slot, patients cancel or move a slot, staff block out holidays, doctors see their day, and the clinic gets a weekly utilisation report. Bookings, slots and staff schedules all live in the same database tables. Please split this into work we can run in parallel without stepping on each other.",
+      "rubric": [
+        "Notices that several features share the same booking and slot data and proposes a shared interface or merge.",
+        "Proposes a shared-interfaces feature since more than two features touch the same model.",
+        "Leaves no circular dependency between the features.",
+        "Maps every one of the five stories to a feature.",
+        "Makes each feature testable on its own without the others finished."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-3",
+      "title": "Recipe website rewrite with an estimate",
+      "target_section": "Output Format",
+      "prompt": "Our team of four is rewriting the recipe website. We estimate eight weeks in total. Stories: search recipes by ingredient, save favourites, print a shopping list, rate and comment, and an editor for staff to publish recipes. Please give me the implementation tasks with rough estimates and who could own each, so I can put it in the plan.",
+      "rubric": [
+        "Splits the work into features with names, scope and the stories each covers.",
+        "Keeps each feature at two weeks or less for one engineer.",
+        "Lists dependencies between the features and an order of work.",
+        "Gives an engineer field per feature.",
+        "Presents the split as a proposal for the user to approve."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-4",
+      "title": "Fleet tracking dashboard, one engineer",
+      "target_section": "Usage",
+      "prompt": "Just me on this one, about three weeks. A fleet tracking dashboard: map of vehicles updated every 30 seconds, a list of vehicles with last check-in time, alerts when a vehicle stops for more than 20 minutes, and a CSV export of trips. Break it down into tasks I can work through in order, with what I should build first.",
+      "rubric": [
+        "Breaks the work into pieces, each with clear inputs and outputs.",
+        "Gives the order to build them in based on what depends on what.",
+        "Covers all four requested capabilities with a piece of work.",
+        "Has no circular dependencies between the pieces.",
+        "Makes each piece testable without the others finished."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-5",
+      "title": "Library loans system with a fixed deadline",
+      "target_section": "Quality Gate",
+      "prompt": "City library wants a new loans system live in five weeks. We have three engineers. Stories: members borrow and return books at the desk, members renew online, overdue reminders by text, librarians manage holds, and a monthly report for the council. Please split this into tasks with owners and a timeline that hits the five-week date.",
+      "rubric": [
+        "Splits into features that each map to the stories, covering all five.",
+        "Keeps each feature at two weeks or less for one engineer.",
+        "Gives an engineer field for every feature.",
+        "Gives an order of work from the dependencies.",
+        "Presents the plan to the user for approval before work starts."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-6",
+      "title": "Event ticketing with shared seats model",
+      "target_section": "Shared Interfaces",
+      "prompt": "We are adding reserved seating to our event ticketing platform. Two engineers, four weeks. Stories: organisers draw a seat map, buyers pick seats, seats are held for ten minutes during checkout, box office staff can move a buyer, and a sold-seat report. All of these read and write the same seats table. Please break it down.",
+      "rubric": [
+        "Points out that the features share the seats model and defines a shared interface for it.",
+        "Adds a shared-interfaces feature because more than two features use the same model.",
+        "Avoids circular dependencies between the features.",
+        "Gives each feature clear boundaries and interfaces.",
+        "Maps all five stories to features."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-7",
+      "title": "Internal wiki search upgrade",
+      "target_section": "Usage",
+      "prompt": "Can you break down our wiki search upgrade into implementation tasks? Team of two, about three weeks. Needed: index page attachments, rank by recent edits, filter by team space, show snippets with the match highlighted, and log searches with no result so we can fix gaps. We would like to start both engineers on day one.",
+      "rubric": [
+        "Splits the work so both engineers can start in parallel on day one.",
+        "Maps each of the five needs to a feature.",
+        "Keeps each feature at two weeks or less.",
+        "Gives an engineer field for each feature.",
+        "Suggests an order of work based on dependencies."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-8",
+      "title": "Farm sensor data pipeline",
+      "target_section": "Splitting Criteria",
+      "prompt": "Three engineers, six weeks. Soil sensors on 40 farms send readings every five minutes. Stories: ingest readings, flag broken sensors, show farmers a daily moisture chart, send irrigation advice by text, and keep a year of history for agronomists. Please split this into features we can build in parallel, with dependencies and a rough week-by-week plan.",
+      "rubric": [
+        "Splits into features with clear inputs and outputs between ingest, analysis and display.",
+        "Lists the dependencies between features with no cycles.",
+        "Covers all five stories with features.",
+        "Keeps each feature at two weeks of work or less for one engineer.",
+        "Gives an implementation order from the dependencies."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-9",
+      "title": "Volunteer scheduling app, user gave stories and owners",
+      "target_section": "Output Format",
+      "prompt": "Volunteer scheduling app for a food bank. Engineers: Priya (backend), Tom (frontend), Ana (mobile). Four weeks. Stories: volunteers sign up for shifts, coordinators post shifts, reminders the day before, swap a shift with another volunteer, and hours report per volunteer. Please break this down and assign it using the people I listed.",
+      "rubric": [
+        "Assigns features to Priya, Tom and Ana as the user listed them rather than leaving owners as TBD.",
+        "Maps every story to a feature.",
+        "Keeps each feature to two weeks or less for one engineer.",
+        "Gives an order of work from the dependencies.",
+        "Defines clear boundaries between the backend, frontend and mobile pieces."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-10",
+      "title": "Hotel housekeeping tool with a big feature",
+      "target_section": "Quality Gate",
+      "prompt": "Two engineers, five weeks. A housekeeping tool for hotels: room status board, cleaner assignments by floor, a mobile checklist per room, maintenance requests with photos, and a manager report of cleaning times. My lead thinks the mobile checklist alone is three weeks. Please split this into implementation tasks we can track.",
+      "rubric": [
+        "Flags that a three-week mobile checklist is over two weeks and splits it or explains why not.",
+        "Maps all five capabilities to features.",
+        "Keeps the lead's three-week figure visible rather than replacing it.",
+        "Lists dependencies between the features without cycles.",
+        "Presents the split for approval."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-11",
+      "title": "Podcast app feature set",
+      "target_section": "Execution",
+      "prompt": "Our podcast app team of three wants to plan the next six weeks. Stories: download episodes for offline, variable playback speed, chapter markers, a sleep timer, sync listening position across devices, and recommendations on the home screen. Please break this into implementation tasks, say who does what, and what order to build in.",
+      "rubric": [
+        "Maps all six stories to features.",
+        "Gives an engineer field for each feature.",
+        "Gives an order of work based on the dependencies.",
+        "Keeps each feature to two weeks or less for one engineer.",
+        "Gives each feature clear inputs, outputs and interfaces."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    },
+    {
+      "id": "task-decomposition-heldout-h1-12",
+      "title": "Customer survey tool, interfaces first",
+      "target_section": "Shared Interfaces",
+      "prompt": "We are building a customer survey tool. Three engineers, four weeks. Stories: build a survey with question types, send it by email link, collect answers, show live results charts, and export answers to a spreadsheet. The answers data is used by results, export and email reminders. Break it down so the shared parts are agreed first.",
+      "rubric": [
+        "Defines a shared interface for the answers data used by several features.",
+        "Adds a shared-interfaces feature since more than two features use that data.",
+        "Places the shared interface first in the order of work.",
+        "Leaves no circular dependency between features.",
+        "Maps all five stories to features."
+      ],
+      "why_skill_matters": "Held-out task for row 57: not one the fixed text was written against."
+    }
+  ]
+}

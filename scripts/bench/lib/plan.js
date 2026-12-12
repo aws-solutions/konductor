@@ -267,7 +267,8 @@ function planBatch(context, skill, baseline, batchEntry, countCall) {
   const { batch } = batchEntry;
   const taskIds = batchEntry.tasks.scenarios.map((scenario) => scenario.id);
   const { excluded } = exclusionsFor(context.exclusions, batch, taskIds);
-  const readB = !baseline.rulesStale && !batchEntry.stale;
+  // baseline.js read_b (read_b_stale_rules lets B run on stale rules); a hand-built baseline has none.
+  const readB = batchEntry.read_b ?? (!baseline.rulesStale && !batchEntry.stale);
   for (const id of taskIds)
     countTaskCalls(
       context,

@@ -18,14 +18,23 @@ const { assertPinned } = require('../../../bench/cap/creditledger');
  */
 function applyConfigToLayout(layout, config) {
   const reportLabel = config.report_label ?? null;
-  if (config.skills_root === null && config.only_tasks === null && config.shared_control_run === null && reportLabel === null) return layout;
+  const baselinesRoot = config.baselines_root ?? null;
+  const contextNames = config.context_files ?? null;
+  const readStaleRules = config.read_b_stale_rules ?? false;
+  if (config.skills_root === null && config.only_tasks === null && config.shared_control_run === null && reportLabel === null
+    && baselinesRoot === null && contextNames === null && !readStaleRules) return layout;
+  const skillsRoot = config.skills_root === null ? layout.root : path.resolve(layout.root, config.skills_root);
   return createLayout({
     root: layout.root,
     runId: layout.runId,
-    skillsRoot: config.skills_root === null ? layout.root : path.resolve(layout.root, config.skills_root),
+    skillsRoot,
     onlyTasks: config.only_tasks,
     sharedRunId: config.shared_control_run,
     reportLabel,
+    // Row 57: held-out tasks live outside bench/baselines; context files are read from the skills checkout.
+    baselinesDir: baselinesRoot === null ? null : path.resolve(layout.root, baselinesRoot),
+    contextFiles: contextNames === null ? null : contextNames.map((name) => path.join(skillsRoot, 'context', name)),
+    readStaleRules,
   });
 }
 

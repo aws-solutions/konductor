@@ -120,6 +120,35 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   }
 });
 
+test('row 57 tests Fable\'s fixes: held-out tasks with four arms, the precedence clause through context_files, reading B on stored answers (12-12)', () => {
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '57');
+  assert.ok(r, 'row 57 is missing');
+  assert.equal(r.approved, null, 'caps wait for the owner');
+  assert.deepEqual(r.caps.map((c) => c.unit), ['credits', 'USD']);
+  const arg = (e, flag) => e[e.indexOf(flag) + 1];
+  const cfg = (e) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row57', path.basename(arg(e, '--config'))), 'utf8'));
+  const runs = new Set(r.each.map((e) => arg(e, '--run')));
+  for (const n of [1, 2]) for (const run of ['k57-main', 'k57-sp-v1', 'k57-td-v1', 'k57-sp-v2', 'k57-td-v2', 'k57-pc', 'k57-pcc', 'main', 'fix-sp', 'fix-td', 'k-main', 'k-fix-sp', 'k-fix-td'])
+    assert.ok(runs.has(`${run}-r${n}`), `${run}-r${n} is run`);
+  for (const e of r.each) {
+    const c = cfg(e);
+    const run = arg(e, '--run');
+    if (run.startsWith('k57-')) {
+      assert.equal(arg(e, '--root'), 'worktrees/r57-bench');
+      assert.deepEqual([c.baselines_root, c.subject_backend, c.read_b_stale_rules], ['bench/heldout/r57', 'kiro', false], `${run}: held-out tasks on the Kiro rig`);
+      assert.equal(e[0] === 'judge' ? arg(e, '--scale') : 'outcome', 'outcome');
+    } else {
+      assert.deepEqual([e[0], arg(e, '--scale'), c.read_b_stale_rules, c.baselines_root], ['judge', 'items', true, null], `${run}: reading B only, on the stored answers`);
+      assert.ok(['worktrees/r54-bench', 'worktrees/r55-bench'].includes(arg(e, '--root')));
+    }
+    if (/^k57-pcc?-/.test(run)) assert.deepEqual(c.context_files, ['k-core-rules.md'], `${run}: the core rules reach both arms`);
+    else assert.equal(c.context_files, null);
+    assert.deepEqual(Object.keys(c.models.judges).sort(), ['deepseek', 'grok', 'luna']);
+  }
+  const roots = Object.fromEntries(['k57-main-r1', 'k57-sp-v1-r1', 'k57-td-v2-r1', 'k57-pc-r1', 'k57-pcc-r1'].map((run) => [run, cfg(r.each.find((e) => arg(e, '--run') === run)).skills_root]));
+  assert.deepEqual(roots, { 'k57-main-r1': '../r54-text-main', 'k57-sp-v1-r1': '../r57-sp-v1', 'k57-td-v2-r1': '../r57-td-v2', 'k57-pc-r1': '../r54-text-main', 'k57-pcc-r1': '../r57-prec' });
+});
+
 /** A stub git for pinSkills rows: `subjects` is the log of the ref; calls are recorded as [dir, ...args]. */
 function stubGit(subjects, sha = 'abc1234') {
   const calls = [];

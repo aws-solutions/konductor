@@ -138,6 +138,8 @@ function loadBaseline(layout, skill) {
         // The bucket of each checklist item; null when the sidecar failed its check (listed in problems).
         buckets: buckets || null,
         stale: rulesSha !== null && tasks.rules_sha256 !== rulesSha,
+        // Whether reading B runs on this batch: never on a stale batch; on stale rules only with read_b_stale_rules.
+        read_b: (!baseline.rulesStale || Boolean(layout.readStaleRules)) && !(rulesSha !== null && tasks.rules_sha256 !== rulesSha),
         // D-370: the bank this batch runs (`used` of `total` tasks; a task file's own trims count as dropped), and which
         // arm's run did its latest trim (keptbank.js trimArm), null when it was never trimmed.
         bank: bankOfBatch(tasks, kept),

@@ -124,11 +124,11 @@ function requireOneOf(description, value, allowed) {
  * is the run whose `without` arm (answers, raw logs, judgments) and checklists this run reads and writes, so two runs
  * that differ only in the skill text share one control and one checklist per task, and the control is not paid twice.
  */
-function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = root, onlyTasks = null, sharedRunId = null, reportLabel = null } = {}) {
+function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = root, onlyTasks = null, sharedRunId = null, reportLabel = null, baselinesDir: baselinesOverride = null, contextFiles = null, readStaleRules = false } = {}) {
   // A labelled reading (config report_label, row 54e) writes report-<label>.json and .md beside the plain report.
   const reportStem = reportLabel === null ? 'report' : `report-${requireSafeSegment('report label', reportLabel)}`;
   const benchDir = path.join(root, 'bench');
-  const baselinesDir = path.join(benchDir, 'baselines');
+  const baselinesDir = baselinesOverride === null ? path.join(benchDir, 'baselines') : baselinesOverride; // row 57: held-out
   const outDir = path.join(benchDir, 'out');
   const runDir = path.join(outDir, requireRunId(runId));
   if (sharedRunId !== null && requireRunId(sharedRunId) === runId)
@@ -163,6 +163,8 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = r
     skillsRoot,
     onlyTasks: onlyTasks ? Object.freeze([...onlyTasks]) : null,
     sharedRunId,
+    // Row 57: context files for both arms' prompts (arms.js), and reading B on older rules (baseline.js read_b).
+    contextFiles: contextFiles ? Object.freeze([...contextFiles]) : null, readStaleRules,
     skillsDir: path.join(skillsRoot, 'skills'),
     agentsDir: path.join(skillsRoot, 'agents'),
     benchDir,

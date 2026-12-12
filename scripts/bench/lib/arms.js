@@ -525,6 +525,23 @@ function assertOnlyTargetDiffers(withDir, withoutDir, target) {
 }
 
 /**
+ * The text both arms' agent prompts gain from `contextFiles` (absolute paths; config context_files, row 57): each
+ * file's text after a blank line, in order; '' when there are none. A file that names `targetSkill` would tell the
+ * `without` arm about the skill, so it is refused. A missing file throws the read error.
+ */
+function contextBlock(contextFiles, targetSkill) {
+  if (!contextFiles) return '';
+  return contextFiles
+    .map((file) => {
+      const text = fs.readFileSync(file, 'utf8').trimEnd();
+      if (text.includes(targetSkill))
+        throw new Error(`context file ${file} names ${targetSkill}, so the without arm would see the skill; leave it out of context_files`);
+      return `\n\n${text}`;
+    })
+    .join('');
+}
+
+/**
  * Builds both arms for `targetSkill` and returns:
  *   root               the private scratch folder that holds both arms (remove it with removeArms)
  *   withDir, withoutDir  the two plugin folders, passed to Claude Code with `--plugin-dir`
@@ -559,6 +576,7 @@ function buildArms(
     explicitInstruction = false,
     allowLostSkills = false,
     tmpRoot = os.tmpdir(),
+    contextFiles = null,
   } = {},
 ) {
   requireName('skill', targetSkill);
@@ -592,7 +610,8 @@ function buildArms(
     );
   const strippedPrompt = stripSkillReferencesReport(spec.prompt, targetSkill);
   const withoutDescription = strippedDescription.text;
-  const withoutPrompt = strippedPrompt.text + ANSWER_STYLE_RULE;
+  const context = contextBlock(contextFiles, targetSkill);
+  const withoutPrompt = strippedPrompt.text + context + ANSWER_STYLE_RULE;
   const lostSkills = lostSkillReferences(
     [
       ...strippedPrompt.dropped,
@@ -614,6 +633,7 @@ function buildArms(
         description: spec.description,
         prompt:
           spec.prompt +
+          context +
           ANSWER_STYLE_RULE +
           (explicitInstruction ? loadInstruction(targetSkill) : ''),
       },

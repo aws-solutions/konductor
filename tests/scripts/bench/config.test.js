@@ -66,6 +66,9 @@ test('the example holds the expected default settings', () => {
     shared_control_run: null,
     subject_backend: 'claude',
     report_label: null,
+    baselines_root: null,
+    context_files: null,
+    read_b_stale_rules: false,
     subject_bin: null,
     subject_bin_sha256: null,
   });
@@ -112,6 +115,9 @@ const listSettings = (object, parentPath = '') =>
     // subject_backend kiro needs kiro_cap_credits with it (row55-kiro-subject.test.js sets the pair).
     if (name === 'subject_backend') return [];
     if (name === 'report_label') return [[name, 'other-reading']];
+    // The row-57 settings (row57-wiring.test.js checks their values).
+    if (name === 'context_files') return [[name, ['k-core-rules.md']]];
+    if (name === 'read_b_stale_rules') return [[name, true]];
     if (name === 'subject_bin' || name === 'subject_bin_sha256') return [];
     if (!isMap(value))
       return [

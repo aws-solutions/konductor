@@ -1,0 +1,46 @@
+{
+  "models": {
+    "subject": "claude-sonnet-5.5",
+    "judges": {
+      "luna": "global.openai.gpt-5.6-luna",
+      "deepseek": "deepseek.v3.2",
+      "grok": "us.xai.grok-4.7"
+    },
+    "rubric_writer": "global.openai.gpt-5.6-luna"
+  },
+  "max_usd": 20,
+  "total_cap_usd": 20,
+  "confirm_above_usd": 5,
+  "estimate_usd_per_call": {
+    "subject": 0.87,
+    "judge": 0.012,
+    "writer": 0.0015
+  },
+  "aws_profile": null,
+  "aws_region": "us-west-2",
+  "judge_timeout_ms": 240000,
+  "judge_timeout_ms_by_seat": {
+    "grok": 720000
+  },
+  "judge_max_output_tokens": 9000,
+  "judge_max_output_tokens_by_seat": {
+    "grok": 37500
+  },
+  "runner_profile": "legacy",
+  "subject_concurrency": 3,
+  "judge_concurrency": 1,
+  "judge_concurrency_by_seat": {
+    "grok": 2
+  },
+  "judge_backend_by_seat": {},
+  "kiro_cap_credits": 520,
+  "skills_root": "../r57-sp-v1",
+  "only_tasks": null,
+  "shared_control_run": "k57-main-r1",
+  "subject_bin": null,
+  "subject_bin_sha256": null,
+  "subject_backend": "kiro",
+  "baselines_root": "bench/heldout/r57",
+  "context_files": null,
+  "read_b_stale_rules": false
+}
