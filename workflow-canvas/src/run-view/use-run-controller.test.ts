@@ -264,6 +264,39 @@ describe('useRunController, a joined run and the file it used', () => {
     );
   });
 
+  it('names what the copy declares for the stage that halted the run', async () => {
+    const view = savedSourceOf(COPY_STAGES).view;
+    const declaring = {
+      ...view,
+      stages: view.stages.map((stage) =>
+        stage.name === 'plan'
+          ? { ...stage, outputs: { plan: 'PLAN.md' } }
+          : stage,
+      ),
+    };
+    const { events, result, started } = following({
+      start: joined(),
+      readRunWorkflow: vi.fn(() =>
+        Promise.resolve({ text: 'the text of the run', changed: true }),
+      ),
+      validate: vi.fn(() => Promise.resolve(checkAnswerOf(declaring))),
+    });
+    await started();
+    await act(async () =>
+      events.answer(
+        eventsAnswer([
+          blocked(1, 'plan', 'OUTPUT_MISSING'),
+          finished(2, 'halted'),
+        ]),
+      ),
+    );
+
+    expect(result.current.lifecycle.declared).toEqual({
+      outputs: ['PLAN.md'],
+      checks: [],
+    });
+  });
+
   it('follows against the saved file when the copy cannot be read', async () => {
     const { events, result, started } = following({
       start: joined(),
