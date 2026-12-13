@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HELLO_VIEW } from '../../test-support/fixtures';
 import {
   INPUT_CHECKING,
+  INPUT_COMMAND,
   INPUT_HARNESS_OFF,
   INPUT_NOT_RUNNING,
   INPUT_READ_FAILED,
@@ -98,16 +99,34 @@ describe('inputOffReason', () => {
 });
 
 describe('looksLikeCommand', () => {
-  it.each(['/compact', '@prompt', '  /x', '\n@y', '\uFEFF/x', '\u200B@p'])(
-    'refuses %j as the server does',
+  it('says the server sentence for input_command', () => {
+    expect(INPUT_COMMAND).toBe(
+      'A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.',
+    );
+  });
+
+  it.each([
+    '/compact',
+    '@prompt',
+    '  /x',
+    '\n@y',
+    '\uFEFF/x',
+    '\u200B@p',
+    'see @ONE.txt',
+    '(@x)',
+    '"@x"',
+    'a,@x',
+    'a\u200B@x',
+  ])('refuses %j as the server does', (text) => {
+    expect(looksLikeCommand(text)).toBe(true);
+  });
+
+  it.each(['hello', 'a /b c@d', 'path/to', 'x@y.z', 'mail a@b.com', 'x@y'])(
+    'takes %j',
     (text) => {
-      expect(looksLikeCommand(text)).toBe(true);
+      expect(looksLikeCommand(text)).toBe(false);
     },
   );
-
-  it.each(['hello', 'a /b @c', 'path/to', 'x@y.z'])('takes %j', (text) => {
-    expect(looksLikeCommand(text)).toBe(false);
-  });
 });
 
 describe('inputStatusText', () => {

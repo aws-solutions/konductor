@@ -1317,7 +1317,11 @@ describe('createNextPorts, a typed message to a stage', () => {
 
   it.each([
     [409, 'stage_ending', 'The stage is ending, so the message was not sent.'],
-    [400, 'input_command', 'A typed message may not start with `/` or `@`.'],
+    [
+      400,
+      'input_command',
+      'A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.',
+    ],
     [
       403,
       'not_this_server',

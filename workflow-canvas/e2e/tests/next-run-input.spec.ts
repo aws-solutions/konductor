@@ -139,7 +139,7 @@ test('refuses a message that starts with a slash on the page, with the server se
   await box(canvas).press('Enter');
 
   await expect(inputStatus(canvas)).toHaveText(
-    'A typed message may not start with `/` or `@`.',
+    'A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.',
   );
   await expect(box(canvas)).toHaveValue('/compact');
   expect(calls).toBe(0);

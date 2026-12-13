@@ -55,7 +55,8 @@ export const INPUT_CHECKING =
 export const INPUT_READ_FAILED =
   'Whether this stage takes typed messages could not be read.';
 /** The server's own sentence for `input_command`. */
-export const INPUT_COMMAND = 'A typed message may not start with `/` or `@`.';
+export const INPUT_COMMAND =
+  'A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.';
 export const INPUT_SENDING = 'Sending.';
 export const INPUT_SENT = 'Sent. The agent gets it when its current step ends.';
 
@@ -65,9 +66,12 @@ const CLOSING_CODES: ReadonlySet<string> = new Set([
   'input_limit',
 ]);
 
-// The server's own rule: past white space and characters a reader shows as
-// nothing, a `/` or an `@` could read as a command or a saved prompt.
-const COMMAND_LIKE = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*[/@]/u;
+// The server's own rule: a `/` at the start, past white space and characters a
+// reader shows as nothing, or an `@` at the start or after any character that
+// is not a letter or digit, could read as a command, a saved prompt or a file
+// to attach. `a@b.com` passes.
+const COMMAND_LIKE =
+  /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*\/|(^|[^\p{Alphabetic}\p{N}])@/u;
 
 /** Whether the server would refuse `text` with `input_command`. */
 export function looksLikeCommand(text: string): boolean {
