@@ -66,8 +66,8 @@ Rules:
 
 - Split any item above 5 points that goes into the sprint into leaf tasks of 5 or fewer, even when you have to propose the split boundaries yourself. Say the split is a proposal. A deadline is not a reason to keep an 8-point item whole; splitting is what lets two people share it.
 - Items you defer stay whole in the backlog. Do not create placeholder subtasks for work that is not in this sprint.
-- Use the user's estimate as given. If the user sized a parent item, keep that number on the parent and do not replace it with child numbers you made up. Offer a split only as an option, or when the item is over 5 points; split children must add up to the parent's estimate
-- Do not guess a size for a task the user did not size. Mark it `needs estimate`, leave it out of the capacity tally, and say the tally is partial
+- Use the user's estimate as given. If the user sized a parent item, keep that number on the parent and do not replace it with child numbers you made up. Offer a split only as an option, or when the item is over 5 points. Label split children you size `proposed`, keep each at 5 or fewer, make them add up to the parent's estimate, and count only the parent total in the capacity tally
+- Unless the user asked you to estimate it, do not guess a size for a task the user did not size. Mark it `needs estimate`, leave it out of the capacity tally, label the tally `partial - known estimates only`, and do not say the sprint fits until every in-scope task has an estimate
 - Otherwise, when you size leaf work yourself, put the points on the leaf tasks and none on a parent that is only a container
 - Store points in the tracker's estimate field, not the description, where one exists
 - Only if the team asks for AI-adjusted estimates, apply the `legacy-to-agentic-estimate` skill and use its mid-band for capacity tracking
