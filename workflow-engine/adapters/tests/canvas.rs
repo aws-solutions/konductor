@@ -8742,6 +8742,7 @@ fn startrun_refuses_a_library_name_that_is_not_a_ready_entry_and_starts_nothing(
         ("library/a/b", 400, "bad_name"),
         ("library%2Fready", 400, "bad_name"),
         ("other", 403, "read_only_workflow"),
+        ("ready", 403, "read_only_workflow"),
     ] {
         let reply = call(&f, "POST", "/api/run", Some(&library_run_body(name)));
         assert_eq!(

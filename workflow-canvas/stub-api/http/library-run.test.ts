@@ -53,6 +53,7 @@ describe('POST /api/run of a Library entry', () => {
     ['library/', 400, 'bad_name'],
     ['library/K-plan', 400, 'bad_name'],
     ['library/k-plan/x', 400, 'bad_name'],
+    ['k-code-review-workflow', 403, 'read_only_workflow'],
   ])('refuses %s and starts nothing', async (name, status, code) => {
     expectError(await startLibrary(stub(), name), status, code);
     const root = await stub().client.post(RUN, { params: { goal: 'Go' } });
@@ -75,6 +76,24 @@ describe('POST /api/run of a Library entry', () => {
       goal: 'Plan it',
     });
     expectError(refused, 422, 'bad_params');
+  });
+});
+
+describe('POST /api/run of a Library entry while a run is active', () => {
+  const stub = useStub({ behavior: { busy: true } });
+
+  it('is already_running and starts nothing', async () => {
+    const reply = await startLibrary(stub(), READY);
+    expectError(reply, 409, 'already_running');
+  });
+});
+
+describe('POST /api/run of a Library entry with no harness', () => {
+  const stub = useStub({ behavior: { harnessUnavailable: true } });
+
+  it('is harness_unavailable and starts nothing', async () => {
+    expectError(await startLibrary(stub(), READY), 409, 'harness_unavailable');
+    expect((await stub().client.get('/api/runs')).body).toEqual({ runs: [] });
   });
 });
 

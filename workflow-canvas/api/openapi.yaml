@@ -2133,10 +2133,11 @@ paths:
       operationId: startRun
       summary: Start a run
       description: |
-        Starts a run of `name`, which must be the current root, and returns at
-        once with its id. `name` is optional for backward compatibility and
-        otherwise defaults to the root. A stale page names the workflow it
-        still shows and gets 403 `read_only_workflow` before anything starts.
+        Starts a run of `name`, which must be the current root or a
+        `library/<name>` (below), and returns at once with its id. `name` is
+        optional for backward compatibility and otherwise defaults to the
+        root. A stale page names the workflow it still shows and gets 403
+        `read_only_workflow` before anything starts.
 
         A server that lists `startLibraryRun` also takes the `library/<name>`
         of a Library entry. A ready entry runs from the text it ships with,
@@ -2151,12 +2152,12 @@ paths:
         `<name>` without `library/`, and `GET /api/runs/{id}/workflow`
         compares it with the Library entry. `listRuns` lists the runs of the
         root, so it lists a Library run only when the root has the same name.
-        The run works from the file as last saved, so a client saves first, and
-        the params are read against that file: the goal, and a value for each
-        param it declares. A param left out takes its `default`. A save after
-        this call does not change the run. Follow the run with
-        `GET /api/runs/{id}`. Only one run can be active at a time in a
-        workspace. See **How a run goes** for what the run does.
+        A run of the root works from the file as last saved, so a client saves
+        first. The params are read against the workflow that runs: the goal,
+        and a value for each param it declares. A param left out takes its
+        `default`. A save after this call does not change the run. Follow the
+        run with `GET /api/runs/{id}`. Only one run can be active at a time in
+        a workspace. See **How a run goes** for what the run does.
       tags: [Run]
       requestBody:
         required: true
@@ -2190,8 +2191,8 @@ paths:
               $ref: '#/components/headers/XKonductorApi'
           description: |
             The `name` is not the current root and not a `library/<name>`
-            (`read_only_workflow`), or the `Host` or `Origin` is refused. A name mismatch starts nothing and
-            tells the person to reload.
+            (`read_only_workflow`), or the `Host` or `Origin` is refused. A
+            name mismatch starts nothing and tells the person to reload.
           content:
             application/json:
               schema:
