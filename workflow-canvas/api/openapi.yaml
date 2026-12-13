@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.21.0
+  version: 1.29.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -144,6 +144,10 @@ info:
     code `no_output`, and a stage of a run gains `output_bytes`. A client that
     does not call `getStageOutput` is not affected, and one that sees
     `no_output` treats it like any other 404.
+    Version 1.29.0 only adds: the record kind `prompt` of a stage's output,
+    which holds the prompt the stage's session was given. A client shows a
+    kind it does not know as plain text, so one that does not know `prompt`
+    is not affected.
 
     **Conventions**
 
@@ -402,9 +406,10 @@ info:
     reads.
 
     **A stage's output.** When a stage's session ends, passed or blocked, the
-    run keeps what it gave back in one file: its final message, the tail of
-    its standard error and the notes of the harness, with any value that
-    looks like a secret removed, as for a console line. The file is JSON
+    run keeps in one file the prompt the session was given, then what the
+    session gave back: its final message, the tail of its standard error and
+    the notes of the harness, with any value that looks like a secret
+    removed, as for a console line. The file is JSON
     Lines, one record of `kind` and `text` per line, and `output_bytes` of
     the stage is its size. `GET /api/runs/{id}/stages/{stage}/output` reads
     whole records of it from a byte `offset`, and gives `next_offset` to read
@@ -4146,10 +4151,11 @@ components:
         kind:
           type: string
           description: |
-            `final` for the final message, `stderr` for the tail of standard
-            error, `note` for a note of the harness, and `cut` where bytes
-            were dropped. A later release may add kinds, so a client shows a
-            kind it does not know as plain text.
+            `prompt` for the prompt the session was given, which comes first
+            in the file, `final` for the final message, `stderr` for the tail
+            of standard error, `note` for a note of the harness, and `cut`
+            where bytes were dropped. A later release may add kinds, so a
+            client shows a kind it does not know as plain text.
           examples: [final]
         text:
           type: string

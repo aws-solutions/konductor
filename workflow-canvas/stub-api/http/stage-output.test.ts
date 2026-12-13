@@ -70,6 +70,16 @@ describe('GET /api/runs/{id}/stages/{stage}/output', () => {
     expect(whole.finished).toBe(true);
   });
 
+  it('starts the output with the prompt records of the stage, before any other kind', async () => {
+    const runId = await finishedRun(stub());
+    const { records } = await readOk(stub(), outputPath(runId, 'draft'));
+    const kinds = records.map((r) => r.kind);
+    const prompts = kinds.filter((kind) => kind === 'prompt').length;
+    expect(prompts).toBeGreaterThan(0);
+    expect(kinds.slice(0, prompts)).toEqual(Array(prompts).fill('prompt'));
+    expect(records[0]!.text).toContain('draft');
+  });
+
   it('reads an offset past the end as the end', async () => {
     const runId = await finishedRun(stub());
     const past = await readOk(

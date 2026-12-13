@@ -1318,6 +1318,21 @@ describe('workflow canvas API contract', () => {
       ).toBe(true);
     });
 
+    it('says that version 1.29.0 only adds the prompt record of a stage output', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.29\.0 only adds: the record kind `prompt` of a stage's output/,
+      );
+      const kind = (
+        spec.components.schemas['StageOutputRecord']!['properties'] as Record<
+          string,
+          Schema
+        >
+      )['kind']!;
+      expect(words(kind['description'] as string)).toMatch(
+        /`prompt` for the prompt the session was given, which comes first in the file/,
+      );
+    });
+
     it('lists a workflow of your folders by name, scope and path, never a shipped one', () => {
       const entry = spec.components.schemas['LocalWorkflow']!;
       const row = {
@@ -1841,7 +1856,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.21.0');
+      expect(info.version).toBe('1.29.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

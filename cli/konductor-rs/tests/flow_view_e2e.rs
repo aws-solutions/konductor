@@ -412,6 +412,68 @@ fn a_run_of_an_untrusted_workflow_is_refused_and_a_trusted_one_runs_to_the_end()
     assert!(body.contains("trust_required"));
 }
 
+#[test]
+fn a_canvas_run_serves_each_stage_prompt_from_its_file_and_never_logs_it() {
+    let project = Project::new("stage-prompt");
+    let trusted = project.run(&["flow", "trust", "hello-plan", "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let mut view = project.view_with_env(
+        &project.root,
+        &["flow", "view", "hello-plan", "--harness", "fake"],
+        &[("KONDUCTOR_LOG", "debug")],
+    );
+    view.sign_in();
+    let mut stderr = view.child.stderr.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    let goal = "{\"params\":{\"goal\":\"Shout PROMPTMARKER7\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(goal));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    loop {
+        let (_, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            assert_eq!(json["run"]["status"], "passed", "{body}");
+            break;
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let (status, _, body) = view.call(
+        "GET",
+        &format!("/api/runs/{run_id}/stages/plan/output"),
+        None,
+    );
+    assert_eq!(status, 200, "{body}");
+    let output: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(output["records"][0]["kind"], "prompt", "{body}");
+    let prompt = output["records"][0]["text"].as_str().unwrap();
+    assert!(
+        prompt.starts_with("Goal: Shout PROMPTMARKER7\n"),
+        "{prompt}"
+    );
+    assert_eq!(view.stop("HUP").code(), Some(0));
+    let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+    assert!(
+        !log.contains("PROMPTMARKER7") && !log.contains("You are stage"),
+        "{log}"
+    );
+}
+
 /// The params are judged before trust, so an untrusted workflow with a bad param says what is wrong with the param
 /// and not that it needs trust. The entry is handed the result and does not prepare the run again.
 #[test]

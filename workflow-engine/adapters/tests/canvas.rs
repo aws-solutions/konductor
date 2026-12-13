@@ -6748,10 +6748,7 @@ fn a_run_keeps_the_output_of_each_stage_and_the_read_gives_it_back() {
         assert_eq!(reply.status, 200, "{}", reply.body);
         let body = reply.json();
         assert_eq!(body.get("size").and_then(Json::as_u64), Some(kept));
-        assert_eq!(
-            kinds_and_next(&reply).0.first().map(String::as_str),
-            Some("final")
-        );
+        assert_eq!(kinds_and_next(&reply).0[..2], ["prompt", "final"]);
     }
 }
 
