@@ -26,6 +26,7 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
       Promise.resolve([{ id: 'k-developer', summary: 'Code' }]),
     ),
     listLibrary: vi.fn(() => Promise.resolve([])),
+    loadLibraryExtras: vi.fn(() => Promise.resolve(FAKE_EXTRAS)),
     getLibrary: vi.fn(() => Promise.reject(new Error('No library entry.'))),
     copyLibrary: vi.fn(() => Promise.reject(new Error('No library copy.'))),
     createWorkflow: vi.fn(() =>

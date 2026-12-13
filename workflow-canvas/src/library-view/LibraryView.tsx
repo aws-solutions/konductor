@@ -173,7 +173,8 @@ type LibraryState =
 /**
  * Lists shipped workflows, ready ones first and planned ones last under
  * Upcoming, previews ready entries read-only, and copies one into the
- * workflow folder.
+ * workflow folder. With `onRun`, an opened entry also offers Run, which runs
+ * it as it ships.
  */
 export function LibraryView({
   ports,
@@ -186,6 +187,7 @@ export function LibraryView({
   library,
   createReason,
   beforeRootMove = () => true,
+  onRun,
   scheduler = timerScheduler,
 }: {
   ports: NextPorts;
@@ -202,6 +204,11 @@ export function LibraryView({
   createReason?: string;
   /** Asked before the root moves, with the words for what is opening. */
   beforeRootMove?: (what: string) => boolean;
+  /**
+   * Takes an opened entry to Run, to run it as it ships. Without it there is
+   * no Run, as on a server that cannot run a Library recipe.
+   */
+  onRun?: (document: WorkflowDocument) => void;
   scheduler?: Scheduler;
 }) {
   const agentIds = useMemo(() => agents.map((agent) => agent.id), [agents]);
@@ -396,6 +403,21 @@ export function LibraryView({
                   <Button ref={backButton} onClick={backToList}>
                     Back to Library
                   </Button>
+                  {onRun && opened.document && (
+                    <Button
+                      iconName="caret-right-filled"
+                      ariaLabel={`Run ${opened.entry.title} as it is`}
+                      disabled={activeRunReason !== undefined}
+                      disabledReason={activeRunReason}
+                      onClick={() => {
+                        const { document } = opened;
+                        if (document && activeRunReason === undefined)
+                          onRun(document);
+                      }}
+                    >
+                      Run
+                    </Button>
+                  )}
                   <Button
                     variant="primary"
                     disabled={copyRefusal !== undefined}

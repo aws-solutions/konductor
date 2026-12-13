@@ -175,6 +175,7 @@ reference.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.27.0).
+- An opened ready Library recipe has Run on the canvas page, which runs it as it ships with no copy, on a server that can.
 
 ### Changed
 

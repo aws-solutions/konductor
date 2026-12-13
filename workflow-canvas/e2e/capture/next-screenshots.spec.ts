@@ -357,6 +357,35 @@ test('capture a read-only Library workflow in the dark mode', async ({
   await saveFullPageScreenshot(canvas.page, 'next-library-entry-dark');
 });
 
+// On a server that runs a Library recipe as it ships, the opened entry has Run.
+async function openRunnableEntry(page: Page, dark = false) {
+  const canvas = await openWith(page, ['startLibraryRun']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Library');
+  await page
+    .getByRole('button', { name: 'Open Adversarial pull request review' })
+    .click();
+  await expect(page.getByTestId('read-only-note')).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: 'Run Adversarial pull request review as it is',
+    }),
+  ).toBeVisible();
+  return canvas;
+}
+
+test('capture Run on an opened Library recipe', async ({ page }) => {
+  await openRunnableEntry(page);
+  await saveFullPageScreenshot(page, 'next-library-entry-run');
+});
+
+test('capture Run on an opened Library recipe in the dark mode', async ({
+  page,
+}) => {
+  await openRunnableEntry(page, true);
+  await saveFullPageScreenshot(page, 'next-library-entry-run-dark');
+});
+
 test('capture the Design view', async ({ canvas }) => {
   await expect(canvas.node('node-stage-draft')).toBeVisible();
 

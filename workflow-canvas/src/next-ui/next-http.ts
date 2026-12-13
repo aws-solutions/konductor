@@ -121,6 +121,14 @@ export interface NextPorts {
   ) => Promise<readonly AgentOption[]>;
   /** Lists the shipped workflows. */
   readonly listLibrary: (signal?: AbortSignal) => Promise<LibraryEntry[]>;
+  /**
+   * Reads the default goal, params and checks of a ready shipped workflow,
+   * as `loadExtras` reads them of the root, for a run of it as it ships.
+   */
+  readonly loadLibraryExtras: (
+    name: string,
+    signal?: AbortSignal,
+  ) => Promise<WorkflowExtras>;
   /** Opens one ready shipped workflow read-only. */
   readonly getLibrary: (
     name: string,
@@ -753,6 +761,10 @@ export function createNextPorts(
       agentsOf(await send('/api/agents', {}, signal)),
     listLibrary: async (signal) =>
       libraryOf(await send('/api/library', {}, signal)),
+    loadLibraryExtras: async (name, signal) =>
+      parseWorkflowExtras(
+        await send(`/api/library/${encodeURIComponent(name)}`, {}, signal),
+      ),
     getLibrary: async (name, signal) =>
       checkedDocumentOf(
         await send(`/api/library/${encodeURIComponent(name)}`, {}, signal),
