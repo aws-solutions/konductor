@@ -107,8 +107,8 @@ pub fn typed_turn(messages: &[String]) -> String {
 
 /// Whether `text` starts with `/` past white space and [`is_invisible`] characters, which a reader may trim or show as
 /// nothing (JavaScript's `trim` drops U+FEFF), or has an `@` at its start or after any character that is not a letter
-/// or digit. Claude Code reads `@<path>` anywhere in a message as a file to attach, so `see @notes.md` and `(@x)` are
-/// refused, and `a@b.com` passes.
+/// or digit. Claude Code reads an `@<path>` at the start or after white space as a file to attach. So `see @notes.md`
+/// is refused, `(@x)` is refused as a margin, and `a@b.com` passes.
 pub fn is_command_like(text: &str) -> bool {
     let leading_slash = text
         .trim_start_matches(|c: char| c.is_whitespace() || is_invisible(c))
