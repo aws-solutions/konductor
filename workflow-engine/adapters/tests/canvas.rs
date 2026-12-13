@@ -93,6 +93,7 @@ impl Harness for LiveHarness {
                 errors_tail: String::new(),
                 notes: Vec::new(),
                 stream: Vec::new(),
+                turn_outputs: Vec::new(),
             };
         }
         let args = vec!["-c".to_string(), "exec sleep 60".to_string()];
@@ -122,6 +123,7 @@ impl Harness for LiveHarness {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -176,6 +178,7 @@ impl Harness for TypedHarness {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -8978,9 +8981,19 @@ fn the_body_is_checked_before_the_run_and_a_command_like_text_is_input_command()
             let reply = call(&held.f, "POST", &input_path(id, "write"), Some(&body));
             assert_code(&reply, 400, "bad_request");
         }
-        for text in ["/compact", "  @prompt", "\u{feff}/x"] {
+        for text in [
+            "/compact",
+            "  @prompt",
+            "\u{feff}/x",
+            "see @ONE.txt",
+            "(@x)",
+        ] {
             let reply = send_input(&held.f, id, "write", text);
             assert_code(&reply, 400, "input_command");
+            assert_eq!(
+                reply.json().get("error").and_then(Json::as_str),
+                Some("A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.")
+            );
         }
     }
     // A body that is right is looked at no further than its run.
@@ -8998,13 +9011,13 @@ fn the_body_is_checked_before_the_run_and_a_command_like_text_is_input_command()
         reply.json().get("error").and_then(Json::as_str),
         Some("The run has no stage with this name.")
     );
-    // A text of exactly 16 KiB and a mid-text slash are messages.
+    // A text of exactly 16 KiB, a mid-text slash and an `@` after a letter are messages.
     assert_eq!(
         send_input(&held.f, &held.run_id, "write", &at_limit).body,
         "{\"queued\":0}"
     );
     assert_eq!(
-        send_input(&held.f, &held.run_id, "write", "a /b @c").body,
+        send_input(&held.f, &held.run_id, "write", "a /b c@d").body,
         "{\"queued\":1}"
     );
     held.release();

@@ -34,7 +34,8 @@ pub mod trust_store;
 pub use agent_catalog::{kiro_engine, FileAgentCatalog, KiroAgent, KiroEngine};
 pub use claude_harness::{
     claude_args, claude_version, is_rule_name, read_reply, tool_rules, typed_args, ClaudeHarness,
-    Reply, ToolRules, MIN_TYPED_INPUT_VERSION, TYPED_INPUT_TOO_OLD, TYPED_INPUT_VIEW_ONLY,
+    Reply, ToolRules, MIN_TYPED_INPUT_VERSION, TYPED_INPUT_TOO_OLD, TYPED_INPUT_VERSION_UNREAD,
+    TYPED_INPUT_VIEW_ONLY,
 };
 pub use clock::{MonotonicClock, SimulatedClock, SystemClock};
 pub use fake_harness::{FakeHarness, FileWrite, Script};

@@ -75,7 +75,10 @@ impl ApiError {
                 "The stage takes no more typed messages: it has had 20 typed turns, or 20 messages wait for the next \
                  one.",
             ),
-            "input_command" => (400, "A typed message may not start with `/` or `@`."),
+            "input_command" => (
+                400,
+                "A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.",
+            ),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
             "no_project" => (

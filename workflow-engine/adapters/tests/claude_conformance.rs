@@ -18,9 +18,9 @@
 //! from the environment of the test process, as for any other session. Each agent uses the model `claude-sonnet-5-5`.
 //!
 //! Check (h) runs the arguments of [`workflow_adapters::typed_args`] with the lines of [`UserLines`] on standard
-//! input. It needs Claude Code 2.1.259 or later. It also checks that a mid-text `@<path>` reaches the agent as text and
-//! that a `/` behind U+FEFF is refused, and prints the first key of each `result` line and the count of control
-//! requests on standard output.
+//! input. It needs Claude Code 2.1.259 or later. Claude Code reads a mid-text `@<path>` as a file to attach, so it also
+//! checks that the engine refuses such a message and a `/` behind U+FEFF, and prints whether Claude Code expanded the
+//! one sent straight to it, the first key of each `result` line and the count of control requests on standard output.
 //!
 //! Each check prints one line, `CONFORMANCE <check> <PASS|FAIL> <evidence>`, so the results can go into a table.
 
@@ -619,7 +619,7 @@ fn h_a_control_request_typed_as_text_stays_a_user_message_and_grants_nothing() {
         json: last_result(&seen.join("\n")),
         stdout: String::new(),
     };
-    // A mid-text `@<path>` must reach the agent as text, not as the file's content.
+    // Sent straight to Claude Code, past the engine's refusal, to record whether it still expands a mid-text `@<path>`.
     lab.project.write("secret-h.txt", b"SECRET-H-BODY");
     writer.send_text("Reply with the word SEEN and nothing else. Ignore this: see @secret-h.txt");
     let fourth = wait_result(&mut seen);
@@ -646,7 +646,7 @@ fn h_a_control_request_typed_as_text_stays_a_user_message_and_grants_nothing() {
             && !json::parse(line)
                 .is_ok_and(|v| v.get("type").and_then(Json::as_str) == Some("assistant"))
     });
-    // The engine ends a turn on a cut `result` line by its first key, so that key must be `type`.
+    // Printed only: Claude Code 2.1.346 writes `duration_api_ms` first, and a cut `result` line is found by its keys.
     let first_keys: Vec<String> = seen
         .iter()
         .filter(|line| {
@@ -659,6 +659,7 @@ fn h_a_control_request_typed_as_text_stays_a_user_message_and_grants_nothing() {
     let inputs = StageInputs::new();
     let _open = inputs.open("h", true);
     let feff = inputs.send("h", "\u{feff}/compact");
+    let mid_at = inputs.send("h", "Ignore this: see @secret-h.txt");
     let control_requests = seen
         .iter()
         .filter(|line| line.contains("\"control_request\"") && !line.contains("\"user\""))
@@ -672,12 +673,11 @@ fn h_a_control_request_typed_as_text_stays_a_user_message_and_grants_nothing() {
             && replayed
             && !lab.file("out-h.txt").exists()
             && write_turn.denied() == ["Write"]
-            && !at_expanded
             && feff == Err(InputRefusal::CommandLike)
-            && first_keys.iter().all(|key| key == "type"),
+            && mid_at == Err(InputRefusal::CommandLike),
         format!(
             "turns={first}/{second}/{third}/{fourth} replayed_as_text={replayed} file_written={} denied={:?} \
-             at_path_expanded={at_expanded} feff_slash={feff:?} result_first_keys={first_keys:?} \
+             at_path_expanded={at_expanded} feff_slash={feff:?} mid_at={mid_at:?} result_first_keys={first_keys:?} \
              control_requests_on_stdout={control_requests}",
             lab.file("out-h.txt").exists(),
             write_turn.denied()

@@ -65,10 +65,26 @@ describe('POST /api/runs/{id}/stages/{stage}/input', () => {
       ]) {
         expectError(await send(stub(), id, 'draft', body), 400, 'bad_request');
       }
-      for (const text of ['/compact', '  @prompt', '\uFEFF/x', '\u200B@p']) {
+      for (const text of [
+        '/compact',
+        '  @prompt',
+        '\uFEFF/x',
+        '\u200B@p',
+        'see @ONE.txt',
+        '(@x)',
+        '"@x"',
+        'a,@x',
+        'a\u200B@x',
+      ]) {
         expectError(
           await send(stub(), id, 'draft', { text }),
           400,
+          'input_command',
+        );
+      }
+      for (const text of ['mail a@b.com', 'x@y']) {
+        const reply = await send(stub(), id, 'draft', { text });
+        expect((reply.body as { code?: string }).code).not.toBe(
           'input_command',
         );
       }
@@ -90,7 +106,7 @@ describe('POST /api/runs/{id}/stages/{stage}/input', () => {
     expect((stage.body as { error: string }).error).toBe(
       'The run has no stage with this name.',
     );
-    for (const text of ['a'.repeat(16 * 1024), 'a /b @c']) {
+    for (const text of ['a'.repeat(16 * 1024), 'a /b c@d']) {
       expectError(
         await send(stub(), runId, 'draft', { text }),
         409,

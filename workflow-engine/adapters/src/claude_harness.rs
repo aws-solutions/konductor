@@ -37,7 +37,8 @@
 //! ([`typed_args`]). The prompt is the first line on standard input, and no typed text is ever an argument. The end of
 //! each turn is its `result` message: the queued messages go as the next turn, or with none the input is closed and
 //! the stage is judged on its last `result`, under one time limit for the whole session ([`workflow_core::input`]).
-//! Each typed message is an `input` record, cleaned. It needs Claude Code [`MIN_TYPED_INPUT_VERSION`] or later, read
+//! The `outputs` each turn's result reported are kept as `turn_outputs`, so the stage's outputs are those of every
+//! turn. Each typed message is an `input` record, cleaned. It needs Claude Code [`MIN_TYPED_INPUT_VERSION`] or later, read
 //! once per run with `claude --version`. With an older one, or none that reads, the stage runs as without typed input,
 //! with one note. A run with no [`StageInputs`], such as `flow run` in a terminal, never takes typed input, and such a
 //! stage gets one note that says so ([`TYPED_INPUT_VIEW_ONLY`]).
@@ -50,6 +51,7 @@ use workflow_core::events::{clean_kept_text, cut_line, ConsoleTap, ConsoleTaps};
 use workflow_core::input::{OpenStage, StageInputs, TurnEnd, Turns, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_KEPT_STREAM_BYTES;
+use workflow_core::parse_result;
 use workflow_core::ports::{
     AgentCatalog, AgentTools, Clock, Harness, InputPipe, Launch, LaunchEnd, ProcessGroup,
     ProcessLauncher, Runner, Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
@@ -64,12 +66,16 @@ use crate::marker::random_bytes;
 /// The first Claude Code that takes `--permission-prompts`, which typed input needs.
 pub const MIN_TYPED_INPUT_VERSION: (u32, u32, u32) = (2, 1, 259);
 
-/// The note for a run whose Claude Code is older than [`MIN_TYPED_INPUT_VERSION`] or does not say its version.
+/// The note for a run whose Claude Code is older than [`MIN_TYPED_INPUT_VERSION`].
 pub const TYPED_INPUT_TOO_OLD: &str = "Typed messages need Claude Code 2.1.259 or later.";
 
 /// The note for a stage with `typed_input: true` in a run that takes no typed input, such as `flow run` in a terminal.
 pub const TYPED_INPUT_VIEW_ONLY: &str =
     "it takes typed messages only in a run that `flow view` started, so it runs as any other stage here.";
+
+/// The note for a run whose `claude --version` failed or printed no version.
+pub const TYPED_INPUT_VERSION_UNREAD: &str =
+    "Typed messages are off, because the runner could not read the version of Claude Code.";
 
 /// How long `claude --version` may take.
 const VERSION_TIME_LIMIT_MS: u64 = 10_000;
@@ -220,12 +226,17 @@ pub fn typed_args(agent: &str, rules: &[String], session_id: &str) -> Vec<String
     args
 }
 
-/// The version `claude --version` printed, from its first word, such as `2.1.259 (Claude Code)`.
+/// The version `claude --version` printed, from its first word, such as `2.1.259 (Claude Code)`. A fourth numeric
+/// part, as in `2.1.346.1964`, is a build number and is not compared.
 pub fn claude_version(text: &str) -> Option<(u32, u32, u32)> {
     let word = text.split_whitespace().next()?;
     let mut parts = word.split('.').map(|part| part.parse::<u32>().ok());
     let version = (parts.next()??, parts.next()??, parts.next()??);
-    parts.next().is_none().then_some(version)
+    match parts.next() {
+        None => Some(version),
+        Some(Some(_)) => parts.next().is_none().then_some(version),
+        Some(None) => None,
+    }
 }
 
 /// A random version 4 UUID, for `--session-id`.
@@ -289,7 +300,7 @@ pub fn stream_records(line: &str) -> Vec<StreamRecord> {
         return Vec::new();
     }
     let Ok(value) = json::parse(line) else {
-        let text = if starts_as_type(line, "control_request") {
+        let text = if head_is(line, "control_request", None) {
             UNANSWERED_REQUEST
         } else {
             UNREAD_EVENT
@@ -378,6 +389,8 @@ struct Kept {
     cut_reply: Option<Reply>,
     /// Told the end of each turn, for a session that takes typed input.
     turns: Option<Turns>,
+    /// The `outputs` each turn's result reported, in first-seen order, for a session that takes typed input.
+    turn_outputs: Vec<String>,
 }
 
 impl Kept {
@@ -404,6 +417,21 @@ impl Kept {
         self.records.push(record);
     }
 
+    /// Keeps the `outputs` of the result line `line` reports, each once. A line that is not a `result` message, or
+    /// whose result line is missing or not valid, adds none.
+    fn keep_turn_outputs(&mut self, line: &str) {
+        let Reply::Result(text) = read_reply(line) else {
+            return;
+        };
+        if let Ok(result) = parse_result(&text) {
+            for path in result.outputs {
+                if !self.turn_outputs.contains(&path) {
+                    self.turn_outputs.push(path);
+                }
+            }
+        }
+    }
+
     /// Reads one line of the stream: keeps its records and gives their console lines to `console`. A `result` line ends
     /// a turn, and the typed messages that go as the next turn are kept after it.
     fn read_line(&mut self, line: &str, console: Option<&ConsoleTap>, cap: usize) {
@@ -413,6 +441,9 @@ impl Kept {
             .is_some_and(|r| r.kind == StreamKind::Note && r.text == UNREAD_EVENT);
         if cut && starts_as_result(line) {
             self.cut_reply = read_head_result(line);
+        }
+        if self.turns.is_some() && !cut {
+            self.keep_turn_outputs(line);
         }
         if let Some(turns) = &self.turns {
             if is_result_line(line, cut) {
@@ -506,14 +537,17 @@ pub fn read_head_result(head: &str) -> Option<Reply> {
     }
 }
 
-/// Whether the start of a line that did not parse is a `result` message: its first key is `type`, with the value
-/// `result`. A later cut `result` replaces the reply read from an earlier one, even when its own is not in its head.
+/// Whether the start of a line that did not parse is a `result` message. A later cut `result` replaces the reply read
+/// from an earlier one, even when its own is not in its head.
 fn starts_as_result(head: &str) -> bool {
-    starts_as_type(head, "result")
+    head_is(head, "result", Some("result"))
 }
 
-/// Whether the start of a line that did not parse has `type` as its first key, with the value `kind`.
-fn starts_as_type(head: &str, kind: &str) -> bool {
+/// Whether the top level of the start of a cut line, read key by key as [`read_head_result`] reads it, has `type` with
+/// the value `kind`, or the key `marker` before any `type`. Claude Code 2.1.346 writes `duration_api_ms` first and
+/// `type` after `result`, so a long `result` string can leave `type` past the cut. A `type` with another value first
+/// says the line is something else.
+fn head_is(head: &str, kind: &str, marker: Option<&str>) -> bool {
     let bytes = head.as_bytes();
     let mut at = 0;
     skip_space(bytes, &mut at);
@@ -521,17 +555,32 @@ fn starts_as_type(head: &str, kind: &str) -> bool {
         return false;
     }
     at += 1;
-    skip_space(bytes, &mut at);
-    if read_string(bytes, &mut at).as_deref() != Some("type") {
-        return false;
+    loop {
+        skip_space(bytes, &mut at);
+        let Some(key) = read_string(bytes, &mut at) else {
+            return false;
+        };
+        skip_space(bytes, &mut at);
+        if bytes.get(at) != Some(&b':') {
+            return false;
+        }
+        at += 1;
+        skip_space(bytes, &mut at);
+        if key == "type" {
+            return read_string(bytes, &mut at).as_deref() == Some(kind);
+        }
+        if Some(key.as_str()) == marker {
+            return true;
+        }
+        if skip_value(bytes, &mut at).is_none() {
+            return false;
+        }
+        skip_space(bytes, &mut at);
+        if bytes.get(at) != Some(&b',') {
+            return false;
+        }
+        at += 1;
     }
-    skip_space(bytes, &mut at);
-    if bytes.get(at) != Some(&b':') {
-        return false;
-    }
-    at += 1;
-    skip_space(bytes, &mut at);
-    read_string(bytes, &mut at).as_deref() == Some(kind)
 }
 
 fn skip_space(bytes: &[u8], at: &mut usize) {
@@ -695,8 +744,8 @@ impl<'a> ClaudeHarness<'a> {
         self
     }
 
-    /// Whether this `claude` is [`MIN_TYPED_INPUT_VERSION`] or later. It is asked once, and a `claude` that does not
-    /// say gets one note.
+    /// Whether this `claude` is [`MIN_TYPED_INPUT_VERSION`] or later. It is asked once. An older one, or one whose
+    /// version cannot be read, gets one note that says which.
     fn takes_typed_input(&mut self, notes: &mut Vec<String>) -> bool {
         if let Some(ok) = self.typed_ok {
             return ok;
@@ -715,15 +764,17 @@ impl<'a> ClaudeHarness<'a> {
             },
             &mut |_| Ok(()),
         );
-        let ok = launched.end == LaunchEnd::Exited(0)
-            && claude_version(&launched.output).is_some_and(|v| v >= MIN_TYPED_INPUT_VERSION);
+        let version = (launched.end == LaunchEnd::Exited(0))
+            .then(|| claude_version(&launched.output))
+            .flatten();
+        let ok = version.is_some_and(|v| v >= MIN_TYPED_INPUT_VERSION);
         if !ok {
-            tell(
-                &mut *self.note,
-                notes,
-                TYPED_INPUT_TOO_OLD.to_string(),
-                None,
-            );
+            let note = if version.is_some() {
+                TYPED_INPUT_TOO_OLD
+            } else {
+                TYPED_INPUT_VERSION_UNREAD
+            };
+            tell(&mut *self.note, notes, note.to_string(), None);
         }
         self.typed_ok = Some(ok);
         ok
@@ -743,6 +794,7 @@ impl<'a> ClaudeHarness<'a> {
             errors_tail: String::new(),
             notes,
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -966,6 +1018,7 @@ impl Harness for ClaudeHarness<'_> {
             errors_tail: launched.errors,
             notes,
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         }
     }
 }
@@ -1058,6 +1111,66 @@ mod tests {
             .records
             .iter()
             .any(|r| r.kind == StreamKind::Input && r.text == "more"));
+    }
+
+    fn result_line(outputs: &str) -> String {
+        let text =
+            format!("done\nKONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": {outputs}}}");
+        let mut line = Json::object();
+        line.insert("duration_api_ms", Json::Number(5));
+        line.insert("result", Json::str(&text));
+        line.insert("type", Json::str("result"));
+        line.compact()
+    }
+
+    #[test]
+    fn each_turn_of_a_typed_session_adds_its_outputs_once_in_first_seen_order() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(&result_line(r#"["ONE.txt"]"#), None, MAX_KEPT_STREAM_BYTES);
+        kept.read_line(
+            r#"{"type":"assistant","message":{"content":[]}}"#,
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        kept.read_line(
+            &result_line(r#"["TWO.txt", "ONE.txt"]"#),
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        kept.read_line(&result_line("[]"), None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.turn_outputs, ["ONE.txt", "TWO.txt"]);
+
+        let mut untyped = Kept::default();
+        untyped.read_line(&result_line(r#"["ONE.txt"]"#), None, MAX_KEPT_STREAM_BYTES);
+        assert!(
+            untyped.turn_outputs.is_empty(),
+            "a session of one turn keeps none"
+        );
+    }
+
+    #[test]
+    fn a_cut_result_line_in_real_key_order_ends_the_turn() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let line = real_order_result(&"x".repeat(70_000), "");
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the queued message went as the next turn"
+        );
     }
 
     #[test]
@@ -1154,11 +1267,17 @@ mod tests {
     fn the_version_is_read_from_the_first_word() {
         assert_eq!(claude_version("2.1.259 (Claude Code)\n"), Some((2, 1, 259)));
         assert_eq!(claude_version("10.0.1"), Some((10, 0, 1)));
+        assert_eq!(claude_version("2.1.259.1"), Some((2, 1, 259)));
+        assert_eq!(
+            claude_version("2.1.346.1964 (abc, Claude Code, channel stable)"),
+            Some((2, 1, 346))
+        );
         for text in [
             "",
             "Claude Code 2.1.259",
             "2.1",
-            "2.1.259.1",
+            "2.1.259.1.2",
+            "2.1.259.x",
             "2.1.x",
             "v2.1.259",
         ] {
@@ -1506,6 +1625,7 @@ mod tests {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         };
         let file = workflow_core::events::stage_records(&outcome);
         assert!(
@@ -1532,6 +1652,7 @@ mod tests {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         };
         let file = workflow_core::events::stage_records(&outcome);
         assert!(
@@ -1551,6 +1672,36 @@ mod tests {
         kept.read_line(&first[..65_536], None, MAX_KEPT_STREAM_BYTES);
         kept.read_line(&second[..65_536], None, MAX_KEPT_STREAM_BYTES);
         assert_eq!(kept.cut_reply, None);
+    }
+
+    /// A `result` line in the key order Claude Code 2.1.346 writes, with `type` after `result`, and `tail` after it.
+    fn real_order_result(result: &str, tail: &str) -> String {
+        format!(
+            "{{\"duration_api_ms\":5,\"stop_reason\":\"end_turn\",\"session_id\":\"s\",\"total_cost_usd\":0.01,\
+             \"usage\":{{\"input_tokens\":3}},\"permission_denials\":[],\"is_error\":false,\"num_turns\":1,\
+             \"subtype\":\"success\",\"result\":{},\"ttft_ms\":1,\"type\":\"result\",\"pad\":\"{tail}\"}}",
+            Json::str(result).compact()
+        )
+    }
+
+    #[test]
+    fn a_cut_result_line_in_real_key_order_is_a_result_line() {
+        let pad = "x".repeat(70_000);
+        let line = real_order_result("done", &pad);
+        assert!(json::parse(&line).is_ok(), "the whole line is valid JSON");
+        let mut kept = Kept::default();
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.cut_reply, Some(Reply::Result("done".to_string())));
+
+        // A `result` string that the cut splits still marks the line as a `result` message, with no reply read.
+        let long = real_order_result(&"y".repeat(70_000), "");
+        assert!(starts_as_result(&long[..65_536]));
+        assert_eq!(read_head_result(&long[..65_536]), None);
+        // A `result` key inside another value, or after a `type` that is not `result`, does not count.
+        let nested = format!("{{\"usage\":{{\"result\":\"x\"}},\"pad\":\"{pad}");
+        assert!(!starts_as_result(&nested[..65_536]));
+        let user = format!("{{\"type\":\"user\",\"result\":\"x\",\"pad\":\"{pad}");
+        assert!(!starts_as_result(&user[..65_536]));
     }
 
     #[test]
