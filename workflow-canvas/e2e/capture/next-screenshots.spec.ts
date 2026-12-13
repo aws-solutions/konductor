@@ -555,6 +555,37 @@ test('capture the Design view with a prompt being typed', async ({
   await saveFullPageScreenshot(canvas.page, 'next-design-prompt');
 });
 
+// Run on an opened Library recipe takes it to the Run view with its own params.
+async function openLibraryRunView(page: Page, dark = false) {
+  const canvas = await openRunnableEntry(page, dark);
+  await page
+    .getByRole('button', {
+      name: 'Run Adversarial pull request review as it is',
+    })
+    .click();
+  await expect(page.locator('.wf-title-file')).toHaveText(
+    'library/k-adversarial-pull-request-review',
+  );
+  await canvas.openGoal();
+  await expect(page.getByLabel('output_file')).toHaveValue(
+    'adversarial-review-report.md',
+  );
+}
+
+test('capture the Run view of a Library recipe run as it ships', async ({
+  page,
+}) => {
+  await openLibraryRunView(page);
+  await saveFullPageScreenshot(page, 'next-library-run-view');
+});
+
+test('capture the Run view of a Library recipe run as it ships in the dark mode', async ({
+  page,
+}) => {
+  await openLibraryRunView(page, true);
+  await saveFullPageScreenshot(page, 'next-library-run-view-dark');
+});
+
 test('capture the Run view before a run', async ({ canvas }) => {
   await canvas.selectTab('Run');
   await expect(canvas.runOpener).toBeVisible();
