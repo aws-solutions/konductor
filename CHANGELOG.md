@@ -175,7 +175,7 @@ reference.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.24.0).
-- `POST /api/runs/{id}/resume` starts a new run from the first stage of a halted run that did not pass (contract version 1.28.0).
+- `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.28.0).
 
 ### Changed
 
