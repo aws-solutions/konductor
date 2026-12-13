@@ -224,8 +224,8 @@ How the runner starts each runner harness. The conformance check re-tests these 
   re-tests the flag. The runner never passes `--trust-all-tools` (D19).
 - **Claude Code (`claude`).** `claude -p "<prompt>" --output-format stream-json --verbose --agent <agent-id>
   --allowedTools "<rule>,<rule>"`, with the stage's final message in the `result` of the last `result` message. The
-  prompt comes right after `-p`, so `--allowedTools` cannot take it as a rule. `--agent` makes the session run as the stage's agent, with its prompt, model and `tools`,
-  and that `tools` list caps which tools the session has.
+  prompt comes right after `-p`, so `--allowedTools` cannot take it as a rule. `--agent` makes the session run as the
+  stage's agent, with its prompt, model and `tools`, and that `tools` list caps which tools the session has.
 - **Claude permissions.** Claude has no approval list separate from `tools`. The runner passes `--allowedTools` with one
   rule for each tool in the `tools` list of the definition the harness would use, so every tool the definition makes
   available runs without asking. That is wider than the Kiro allow list of the same agent. For `k-architect`, the Kiro

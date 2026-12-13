@@ -1264,22 +1264,22 @@ directory or anything bigger is treated as not there, and a link is never follow
   an empty list. The runner passes no permission mode and no flag that skips permission checks, so a call that neither
   the flag nor your settings allow is denied, and your settings can still deny a tool in `tools`. The output is one JSON
   message per line. As it comes, each assistant text and each tool call (its name and at most 200 bytes of what it was
-  called on) is a live console line and a record in the stage's output file. A sub-agent's text is shown and kept with
-  the stage's own, mixed in. Thinking and tool results are never shown or kept. A line over 64 KiB is cut,
-  does not parse, and is kept as one `note` record with none of its text. The final message is the `result` field of the
-  last `result` message. Output with no `result` message, or whose last one has no `result`, gives an empty final
-  message and one line on stderr, and the exit status decides: not 0 is `SESSION_FAILED`, and 0 is `RESULT_MISSING`. The
-  runner keeps the last 16 MiB of the output and the first 64 KiB of each line, so when the last `result` message is
-  longer than 16 MiB, a session that exited 0 is read from the start of that line when its top-level `result` string is
-  complete there. Otherwise the reply reads as above, and the stderr line says the output was truncated. A session that
-  exited with another status stays a failure. A last `result` message with `"is_error": true` is `SESSION_FAILED`
-  whatever the exit status, with its text on stderr, secret-looking values hidden. A failed session also shows the last
-  4 KiB of its standard error under the failure line, as on `kiro-cli`. Claude Code looks for
-  `.claude/agents` in the project root, in each folder above it up to the git top folder (the nearest wins), and then in
-  your home folder, and the catalog that checks the stages looks in the same places and in the same order. If a stage's
-  agent is in none of them, `flow run` exits `64` before the first stage, in the same way as on `kiro-cli`, and a Kiro
-  agent file of the same name does not count. The catalog finds the agent by its `name`, as Claude Code does (see Trust
-  below).
+  called on) is a record in the stage's output file, and under `flow view` also a live line on the canvas Console. A
+  sub-agent's text is shown and kept with the stage's own, mixed in. Thinking and tool results are never shown or kept.
+  A line over 64 KiB is cut, does not parse, and is kept as one `note` record with none of its text. The final message
+  is the `result` field of the last `result` message. Output with no `result` message, or whose last one has no
+  `result`, gives an empty final message and one line on stderr, and the exit status decides: not 0 is `SESSION_FAILED`,
+  and 0 is `RESULT_MISSING`. The runner keeps the last 16 MiB of the output and the first 64 KiB of each line, so when
+  the last `result` message is longer than 16 MiB, a session that exited 0 is read from the start of that line when its
+  top-level `result` string is complete there. Otherwise the reply reads as above, and the stderr line says the output
+  was truncated. A session that exited with another status stays a failure. A last `result` message with
+  `"is_error": true` is `SESSION_FAILED` whatever the exit status, with its text on stderr, secret-looking values
+  hidden. A failed session also shows the last 4 KiB of its standard error under the failure line, as on `kiro-cli`.
+  Claude Code looks for `.claude/agents` in the project root, in each folder above it up to the git top folder (the
+  nearest wins), and then in your home folder, and the catalog that checks the stages looks in the same places and in
+  the same order. If a stage's agent is in none of them, `flow run` exits `64` before the first stage, in the same way
+  as on `kiro-cli`, and a Kiro agent file of the same name does not count. The catalog finds the agent by its `name`, as
+  Claude Code does (see Trust below).
 
   The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. It holds
   the `goal` of the run, so `flow run --json`, which prints the state, shows it too, and on Unix the run folder is made

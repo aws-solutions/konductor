@@ -175,7 +175,7 @@ reference.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, secret-looking values hidden.
-- `--harness claude` stages show their text and tool calls live and keep them in `stages/`, never a tool result.
+- `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
 
 ### Changed
 
@@ -208,6 +208,10 @@ reference.
   after upgrading, even at the same version, writes every file again instead of reporting "already at version", and
   local edits to installed agent and skill files are overwritten. Later runs at the same version skip as before,
   except for a target whose last run failed, which writes again.
+
+### Fixed
+
+- A secret-looking value next to a control character is now hidden on the canvas Console too.
 
 ### Security
 
