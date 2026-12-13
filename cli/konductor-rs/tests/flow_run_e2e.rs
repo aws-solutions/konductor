@@ -330,6 +330,9 @@ fn each_stage_file_starts_with_its_cleaned_prompt_and_no_log_or_terminal_holds_i
         ".konductor/runs/{}/stages",
         state["run_id"].as_str().unwrap()
     ));
+    let mut elsewhere = files_holding(&project.root, "You are stage");
+    elsewhere.retain(|path| !path.starts_with(&stages));
+    assert_eq!(elsewhere, Vec::<PathBuf>::new());
     for name in ["0-plan.jsonl", "1-implement.jsonl"] {
         let path = stages.join(name);
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;

@@ -521,9 +521,9 @@ stops the command with a one-line error. See
 for what the page shows for each.
 
 A stage of a faked run that has passed or is blocked keeps a scripted output,
-a `prompt` record and one or two more, which `getStageOutput` reads by offset as the real server
-does, and its runs give `output_bytes` for each stage that kept one. A stopped
-stage keeps none.
+a `prompt` record and one or two more, which `getStageOutput` reads by offset
+as the real server does, and its runs give `output_bytes` for each stage that
+kept one. A stopped stage keeps none.
 
 ### Run the page against the stub
 

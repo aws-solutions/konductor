@@ -466,6 +466,15 @@ fn a_canvas_run_serves_each_stage_prompt_from_its_file_and_never_logs_it() {
         prompt.starts_with("Goal: Shout PROMPTMARKER7\n"),
         "{prompt}"
     );
+    for path in [
+        "/api/runs".to_string(),
+        format!("/api/runs/{run_id}"),
+        format!("/api/runs/{run_id}/events"),
+    ] {
+        let (status, _, body) = view.call("GET", &path, None);
+        assert_eq!(status, 200, "{path}: {body}");
+        assert!(!body.contains("You are stage"), "{path}: {body}");
+    }
     assert_eq!(view.stop("HUP").code(), Some(0));
     let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
     assert!(
