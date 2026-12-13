@@ -20,7 +20,13 @@ export type SendStageInput = (
 export type InputOpenRead =
   | { readonly kind: 'unread' }
   | { readonly kind: 'failed' }
-  | { readonly kind: 'read'; readonly open: boolean; readonly endsAt?: number };
+  | {
+      readonly kind: 'read';
+      readonly open: boolean;
+      readonly endsAt?: number;
+      /** The stage took messages earlier and has closed its input since. */
+      readonly closed?: true;
+    };
 
 /** Where the person's last message is. */
 export type InputSendState =
@@ -42,6 +48,8 @@ export const INPUT_HARNESS_OFF =
   'Only the claude harness takes typed messages for now.';
 export const INPUT_RUN_OFF =
   'This stage takes no typed messages in this run, as when the run was started in a terminal.';
+export const INPUT_CLOSED =
+  'The stage is ending, so it takes no more messages.';
 export const INPUT_CHECKING =
   'Checking whether this stage takes typed messages.';
 export const INPUT_READ_FAILED =
@@ -107,6 +115,7 @@ export function inputOffReason({
   if (read.kind === 'unread') return INPUT_CHECKING;
   if (read.kind === 'failed') return INPUT_READ_FAILED;
   if (read.open) return undefined;
+  if (read.closed) return INPUT_CLOSED;
   return harness === 'claude' ? INPUT_RUN_OFF : INPUT_HARNESS_OFF;
 }
 

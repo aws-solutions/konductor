@@ -51,8 +51,8 @@ export interface StageInput {
  * Reads whether the stage takes typed messages, at once and every
  * `INPUT_READ_MS` while `active`, and sends what the person types. The event
  * stream does not carry `input_open`, so the run itself is read for it. The
- * reads and a send in flight are aborted when the run or the stage changes,
- * and on unmount, and each state is kept with the stage it is of.
+ * reads are aborted when the run or the stage changes, a send in flight only
+ * on unmount, and each state is kept with the stage it is of.
  */
 export function useStageInput({
   ports,
@@ -71,6 +71,8 @@ export function useStageInput({
   const [send, setSend] = useState<Held<InputSendState>>();
   const [reread, setReread] = useState(0);
   const inFlight = useRef<AbortController>(undefined);
+  // The stage whose input was seen open, so a later closed read is its end.
+  const seenOpen = useRef<string>(undefined);
 
   useEffect(() => {
     if (!active || runId === undefined) return;
@@ -82,6 +84,8 @@ export function useStageInput({
         try {
           const reply = await ports.readRunState(runId, signal);
           const of = reply.ok ? reply.state.stages[stage] : undefined;
+          const open = of?.inputOpen === true;
+          if (open) seenOpen.current = key;
           // A read that lags the events does not have the stage running yet.
           next = !reply.ok
             ? { kind: 'failed' }
@@ -89,7 +93,10 @@ export function useStageInput({
               ? UNREAD
               : {
                   kind: 'read',
-                  open: of.inputOpen === true,
+                  open,
+                  ...(!open && seenOpen.current === key
+                    ? { closed: true as const }
+                    : {}),
                   ...(of.inputEndsAt === undefined
                     ? {}
                     : { endsAt: of.inputEndsAt }),
@@ -110,7 +117,7 @@ export function useStageInput({
       inFlight.current?.abort();
       inFlight.current = undefined;
     },
-    [key],
+    [],
   );
 
   const submit = (text: string, onSent: () => void) => {

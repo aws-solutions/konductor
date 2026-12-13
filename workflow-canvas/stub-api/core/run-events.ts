@@ -132,10 +132,11 @@ function withInputs(drafts: Draft[], inputs: readonly TypedInput[]): Draft[] {
   });
 }
 
-// The lines of a text as Rust's `str::lines` gives them: split at `\n`, a
-// `\r` before it dropped, and no empty line after a last `\n`.
+// The lines of a text as Rust's `str::lines` gives them: split at `\n`, and
+// no empty line after a last `\n`. The `\r` that `lines` drops before a `\n`
+// is left to the caller's `trimEnd`.
 function linesOf(text: string): string[] {
-  const lines = text.split('\n').map((line) => line.replace(/\r$/, ''));
+  const lines = text.split('\n');
   if (lines.at(-1) === '') lines.pop();
   return lines;
 }

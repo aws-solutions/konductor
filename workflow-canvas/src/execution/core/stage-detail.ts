@@ -42,7 +42,10 @@ export function doingNowText(
   runFinished: boolean,
   outputUnreported = false,
 ): string {
-  const latest = stage.console.at(-1);
+  // A typed message's own `[input]` lines are the person's words, not the agent's.
+  const latest = stage.console.findLast(
+    (line) => line.text !== '[input]' && !line.text.startsWith('[input] '),
+  );
   if (latest !== undefined) return latest.text;
   switch (stage.status) {
     case 'pending':

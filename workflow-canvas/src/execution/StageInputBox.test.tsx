@@ -20,6 +20,7 @@ import {
   INPUT_HARNESS_OFF,
   INPUT_NOT_RUNNING,
   INPUT_RECIPE_OFF,
+  INPUT_CLOSED,
   INPUT_SENT,
 } from './core/stage-input';
 import { INPUT_READ_MS, type StageInputPorts } from './use-stage-input';
@@ -137,7 +138,7 @@ const note = () =>
 
 async function opened(ports: StageInputPorts) {
   renderPanel({ ports });
-  await waitFor(() => expect(box()).toHaveProperty('disabled', false));
+  await waitFor(() => expect(box()).toHaveProperty('readOnly', false));
 }
 
 function type(text: string) {
@@ -177,7 +178,7 @@ describe('the typed-message box of the Agent tab', () => {
     const { ports, readRunState } = portsOf();
     renderPanel({ ports, stage: stageOf({ status: 'pending' }) });
 
-    expect(box()).toHaveProperty('disabled', true);
+    expect(box()).toHaveProperty('readOnly', true);
     expect(note()?.textContent).toBe(INPUT_NOT_RUNNING);
     expect(readRunState).not.toHaveBeenCalled();
   });
@@ -188,7 +189,7 @@ describe('the typed-message box of the Agent tab', () => {
 
     expect(
       screen.getByRole('textbox', { name: 'Message to the agent of review' }),
-    ).toHaveProperty('disabled', true);
+    ).toHaveProperty('readOnly', true);
     expect(screen.getByText(INPUT_RECIPE_OFF)).toBeTruthy();
   });
 
@@ -197,7 +198,7 @@ describe('the typed-message box of the Agent tab', () => {
     renderPanel({ ports, harness: 'kiro-cli' });
 
     await waitFor(() => expect(note()?.textContent).toBe(INPUT_HARNESS_OFF));
-    expect(box()).toHaveProperty('disabled', true);
+    expect(box()).toHaveProperty('readOnly', true);
   });
 
   it('reads the run again on a timer, and turns on when input opens', async () => {
@@ -206,12 +207,12 @@ describe('the typed-message box of the Agent tab', () => {
     readRunState.mockImplementation(() => Promise.resolve(replyOf(draft)));
     renderPanel({ ports });
     await waitFor(() => expect(readRunState).toHaveBeenCalledTimes(1));
-    expect(box()).toHaveProperty('disabled', true);
+    expect(box()).toHaveProperty('readOnly', true);
 
     draft = OPEN_DRAFT;
     await act(async () => waits.shift()?.());
 
-    await waitFor(() => expect(box()).toHaveProperty('disabled', false));
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', false));
     expect(readRunState).toHaveBeenCalledTimes(2);
     expect(INPUT_READ_MS).toBe(5000);
   });
@@ -303,7 +304,7 @@ describe('the typed-message box of the Agent tab', () => {
 
     await waitFor(() => expect(statusLine().textContent).toBe(refusal.message));
     expect(box()).toHaveProperty('value', 'hello');
-    expect(box()).toHaveProperty('disabled', false);
+    expect(box()).toHaveProperty('readOnly', false);
   });
 
   it.each([
@@ -313,7 +314,7 @@ describe('the typed-message box of the Agent tab', () => {
       'The stage takes no more typed messages: it has had 20 typed turns, or 20 messages wait for the next one.',
     ],
   ])(
-    'turns off after %s, saying it once as the reason',
+    'turns off after %s, saying it once in the live status line',
     async (code, message) => {
       const refusal = new ApiError(message, 409, code);
       const { ports } = portsOf({ send: vi.fn(() => Promise.reject(refusal)) });
@@ -321,9 +322,9 @@ describe('the typed-message box of the Agent tab', () => {
       type('hello');
       pressEnter();
 
-      await waitFor(() => expect(box()).toHaveProperty('disabled', true));
-      expect(note()?.textContent).toBe(message);
-      expect(statusLine().textContent).toBe('');
+      await waitFor(() => expect(box()).toHaveProperty('readOnly', true));
+      expect(note()?.textContent).toBe('');
+      expect(statusLine().textContent).toBe(message);
     },
   );
 
@@ -346,7 +347,7 @@ describe('the typed-message box of the Agent tab', () => {
   it('drops the state of one stage when another is shown', async () => {
     const { ports } = portsOf();
     const view = renderPanel({ ports });
-    await waitFor(() => expect(box()).toHaveProperty('disabled', false));
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', false));
     type('/x');
     pressEnter();
     expect(statusLine().textContent).toBe(INPUT_COMMAND);
@@ -354,5 +355,110 @@ describe('the typed-message box of the Agent tab', () => {
     view.redraw({ stage: stageOf({ name: 'review' }) });
 
     expect(statusLine().textContent).toBe('');
+  });
+
+  it('ends a send that was in flight across a stage switch as sent', async () => {
+    let land: (queued: number) => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise<number>((resolve) => {
+          land = resolve;
+        }),
+    );
+    const { ports } = portsOf({ send });
+    const view = renderPanel({ ports });
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', false));
+    type('hello');
+    pressEnter();
+    expect(statusLine().textContent).toBe('Sending.');
+    view.redraw({ stage: stageOf({ name: 'review', status: 'pending' }) });
+    view.redraw({ stage: stageOf() });
+    await act(async () => land(0));
+
+    await waitFor(() => expect(statusLine().textContent).toBe(INPUT_SENT));
+  });
+
+  it('keeps text typed while a message is in flight when it lands', async () => {
+    let land: (queued: number) => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise<number>((resolve) => {
+          land = resolve;
+        }),
+    );
+    const { ports } = portsOf({ send });
+    await opened(ports);
+    type('one');
+    pressEnter();
+    type('one more thought');
+    await act(async () => land(0));
+
+    await waitFor(() => expect(statusLine().textContent).toBe(INPUT_SENT));
+    expect(box()).toHaveProperty('value', 'one more thought');
+  });
+
+  it('says a stage whose input closed after it was open is ending', async () => {
+    let draft: RunStageState = OPEN_DRAFT;
+    const { ports, readRunState, waits } = portsOf();
+    readRunState.mockImplementation(() => Promise.resolve(replyOf(draft)));
+    renderPanel({ ports });
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', false));
+
+    draft = { status: 'running' };
+    await act(async () => waits.shift()?.());
+
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', true));
+    expect(note()?.textContent).toBe(INPUT_CLOSED);
+  });
+
+  it('keeps the keyboard in the box when a refusal turns it off', async () => {
+    const refusal = new ApiError(
+      'The stage is ending, so the message was not sent.',
+      409,
+      'stage_ending',
+    );
+    const { ports } = portsOf({ send: vi.fn(() => Promise.reject(refusal)) });
+    await opened(ports);
+    box().focus();
+    type('hello');
+    pressEnter();
+
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', true));
+    expect(document.activeElement).toBe(box());
+  });
+
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229, as Safari sends it', { keyCode: 229 }],
+  ])(
+    'sends nothing on an Enter that ends an IME composition, by %s',
+    async (_, detail) => {
+      const { ports, send } = portsOf();
+      await opened(ports);
+      type('かな');
+      fireEvent.keyDown(box(), { key: 'Enter', keyCode: 13, ...detail });
+
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it('stops reading the run once the box is gone', async () => {
+    const { ports, readRunState, waits } = portsOf();
+    const view = renderPanel({ ports });
+    await waitFor(() => expect(readRunState).toHaveBeenCalledTimes(1));
+    view.unmount();
+    await act(async () => waits.shift()?.());
+
+    expect(readRunState).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops reading the run once the stage has ended', async () => {
+    const { ports, readRunState, waits } = portsOf();
+    const view = renderPanel({ ports });
+    await waitFor(() => expect(readRunState).toHaveBeenCalledTimes(1));
+    view.redraw({ stage: stageOf({ status: 'passed' }) });
+    await act(async () => waits.shift()?.());
+
+    expect(readRunState).toHaveBeenCalledTimes(1);
   });
 });

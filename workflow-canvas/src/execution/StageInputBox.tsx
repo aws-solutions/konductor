@@ -56,13 +56,14 @@ export function StageInputBox({
   });
   const sending = input.send.kind === 'sending';
   const status = inputStatusText(input.send);
-  // A refusal that turned the box off is said once, as the reason.
-  const statusShown = status === off ? undefined : status;
+  // A refusal that turned the box off is said once, in the live status line.
+  const saidAsStatus = off !== undefined && off === status;
   const timeLeft =
     off === undefined ? inputTimeLeft(input.read, nowMs) : undefined;
   const submit = () => {
     if (off !== undefined || sending || text.trim() === '') return;
-    input.submit(text, () => setText(''));
+    const sent = text;
+    input.submit(sent, () => setText((now) => (now === sent ? '' : now)));
     box.current?.focus();
   };
   return (
@@ -71,23 +72,30 @@ export function StageInputBox({
         ref={box}
         value={text}
         rows={ROWS}
-        disabled={off !== undefined}
+        // Read-only, not disabled, so a refusal that turns it off leaves the
+        // keyboard in the box rather than on the page body.
+        readOnly={off !== undefined}
         ariaLabel={`Message to the agent of ${stage.name}`}
         ariaDescribedby={noteId}
         placeholder="Type to the agent. Enter sends, Shift+Enter adds a line."
         onChange={({ detail }) => setText(detail.value)}
         onKeyDown={(event) => {
           const { key, shiftKey, isComposing } = event.detail;
-          if (key !== 'Enter' || shiftKey || isComposing) return;
+          // Safari ends a composition with an Enter whose keyCode is 229 and
+          // whose isComposing is false.
+          const composing = isComposing || event.detail.keyCode === 229;
+          if (key !== 'Enter' || shiftKey || composing) return;
           event.preventDefault();
           submit();
         }}
       />
       <div className="wf-stage-input-foot">
         <p className="wf-stage-note" id={noteId}>
-          {off ??
-            timeLeft ??
-            'It reaches the agent when its current step ends.'}
+          {saidAsStatus
+            ? ''
+            : (off ??
+              timeLeft ??
+              'It reaches the agent when its current step ends.')}
         </p>
         <Button
           data-testid="run-stage-input-send"
@@ -103,7 +111,7 @@ export function StageInputBox({
         aria-live="polite"
         data-testid="run-stage-input-status"
       >
-        {statusShown ?? ''}
+        {status ?? ''}
       </p>
     </section>
   );

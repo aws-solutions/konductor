@@ -154,6 +154,9 @@ stages:
     typed_input: true
   - name: review
     agent: k-quality-assurance
+  - name: wrap-up
+    agent: k-developer
+    typed_input: true
 `;
 
 interface Stage {
@@ -205,21 +208,22 @@ describe('POST /api/runs/{id}/stages/{stage}/input for a stage whose recipe turn
     stub().clock.advance(DEFAULT_STAGE_MS / 2);
     const before = await consoleOf(stub(), runId);
     const reply = await send(stub(), runId, 'draft', {
-      text: 'Also cover the error path.\r\nAnd the empty case.\n',
+      text: 'Also cover the error path.\r\n\r\nAnd the empty case.\n',
     });
     expect(reply.status).toBe(202);
     expect(reply.body).toEqual({ queued: 0 });
     const after = await consoleOf(stub(), runId);
     expect(after.slice(0, before.length)).toEqual(before);
-    expect(after.slice(before.length, before.length + 2)).toMatchObject([
+    expect(after.slice(before.length)).toMatchObject([
       {
         stage: 'draft',
         n: before.length + 1,
         text: '[input] Also cover the error path.',
       },
+      { stage: 'draft', n: before.length + 2, text: '[input]' },
       {
         stage: 'draft',
-        n: before.length + 2,
+        n: before.length + 3,
         text: '[input] And the empty case.',
       },
     ]);
@@ -249,6 +253,16 @@ describe('POST /api/runs/{id}/stages/{stage}/input for a stage whose recipe turn
     expect((reply.body as { error: string }).error).toBe(
       'The stage takes no more typed messages: it has had 20 typed turns, or 20 messages wait for the next one.',
     );
+  });
+
+  it('counts the 20 messages per stage, so a later typed stage takes its own', async () => {
+    const runId = await start(stub());
+    for (let message = 0; message < 20; message++) {
+      await send(stub(), runId, 'draft', { text: `m${message}` });
+    }
+    stub().clock.advance(2 * DEFAULT_STAGE_MS);
+    const reply = await send(stub(), runId, 'wrap-up', { text: 'first' });
+    expect(reply.status).toBe(202);
   });
 
   it('keeps the typed lines in the output of a run stopped after them', async () => {

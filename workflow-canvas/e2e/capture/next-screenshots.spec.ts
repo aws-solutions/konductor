@@ -937,7 +937,7 @@ async function captureTypedInput(page: Page, name: string, dark = false) {
   const box = page.getByRole('textbox', {
     name: 'Message to the agent of draft',
   });
-  await expect(box).toBeEnabled();
+  await expect(box).toBeEditable();
   await box.fill('Also cover the error path.');
   await box.press('Enter');
   await expect(canvas.stageOutput('draft')).toContainText(

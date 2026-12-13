@@ -84,7 +84,7 @@ test('sends a message on Enter, and shows it once, as the line the server stream
     await route.fulfill({ status: 202, json: { queued: 0 } });
   });
   await runWithDraftAtWork(canvas);
-  await expect(box(canvas)).toBeEnabled();
+  await expect(box(canvas)).toBeEditable();
 
   await box(canvas).fill('Also cover the error path.');
   await box(canvas).press('Enter');
@@ -161,8 +161,10 @@ test('turns off with the server sentence when the stage is ending', async ({
   await box(canvas).fill('late');
   await box(canvas).press('Enter');
 
-  await expect(box(canvas)).toBeDisabled();
+  await expect(box(canvas)).not.toBeEditable();
+  await expect(box(canvas)).toBeFocused();
   await expect(inputArea(canvas)).toContainText(sentence);
+  await expect(inputStatus(canvas)).toHaveText(sentence);
   await expect(box(canvas)).toHaveValue('late');
 });
 
@@ -172,7 +174,7 @@ test('says why the box is off when the server opens no input on a running stage'
   const canvas = await openTypingOn(page, 'draft');
   await runWithDraftAtWork(canvas, false);
 
-  await expect(box(canvas)).toBeDisabled();
+  await expect(box(canvas)).not.toBeEditable();
   await expect(inputArea(canvas)).toContainText(
     'Only the claude harness takes typed messages for now.',
   );
@@ -193,7 +195,7 @@ test('has no accessibility violations with the box on the Agent tab', async ({
 }) => {
   const canvas = await openTypingOn(page, 'draft');
   await runWithDraftAtWork(canvas);
-  await expect(box(canvas)).toBeEnabled();
+  await expect(box(canvas)).toBeEditable();
 
   await expectNoAccessibilityViolations(canvas.page);
 });
