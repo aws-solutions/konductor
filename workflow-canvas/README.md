@@ -89,25 +89,26 @@ to keep. **Blank** there, or Library > New recipe > Blank, makes a blank one.
 `api/openapi.yaml` is the OpenAPI 3.1 description of the HTTP API that the
 canvas calls. It covers these operations:
 
-| Method and path                 | `operationId`         | What it does                            |
-| ------------------------------- | --------------------- | --------------------------------------- |
-| `POST /api/session`             | `createSession`       | Exchange the launch code for a token    |
-| `GET /api/workflow`             | `getWorkflow`         | Load a workflow                         |
-| `PUT /api/workflow`             | `saveWorkflow`        | Save a workflow                         |
-| `POST /api/workflow/open`       | `openWorkflow`        | Open a project or user workflow         |
-| `GET /api/workflows`            | `listWorkflows`       | List the project and user workflows     |
-| `POST /api/workflows`           | `createWorkflow`      | Create a workflow and open it           |
-| `GET /api/library`              | `listLibrary`         | List shipped workflows                  |
-| `GET /api/library/{name}`       | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
-| `POST /api/library/{name}/copy` | `copyLibraryWorkflow` | Copy a shipped workflow                 |
-| `GET /api/agents`               | `listAgents`          | List the agents a stage may name        |
-| `POST /api/validate`            | `checkWorkflow`       | Check workflow text and report problems |
-| `POST /api/run`                 | `startRun`            | Start a run                             |
-| `GET /api/runs`                 | `listRuns`            | List the past runs, newest first        |
-| `GET /api/runs/{id}`            | `getRun`              | Get the status of a run                 |
-| `GET /api/runs/{id}/events`     | `getRunEvents`        | Follow the events of a run              |
-| `GET /api/runs/{id}/workflow`   | `getRunWorkflow`      | Get the workflow a run used             |
-| `POST /api/runs/{id}/stop`      | `stopRun`             | Ask a run to stop                       |
+| Method and path                            | `operationId`         | What it does                            |
+| ------------------------------------------ | --------------------- | --------------------------------------- |
+| `POST /api/session`                        | `createSession`       | Exchange the launch code for a token    |
+| `GET /api/workflow`                        | `getWorkflow`         | Load a workflow                         |
+| `PUT /api/workflow`                        | `saveWorkflow`        | Save a workflow                         |
+| `POST /api/workflow/open`                  | `openWorkflow`        | Open a project or user workflow         |
+| `GET /api/workflows`                       | `listWorkflows`       | List the project and user workflows     |
+| `POST /api/workflows`                      | `createWorkflow`      | Create a workflow and open it           |
+| `GET /api/library`                         | `listLibrary`         | List shipped workflows                  |
+| `GET /api/library/{name}`                  | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
+| `POST /api/library/{name}/copy`            | `copyLibraryWorkflow` | Copy a shipped workflow                 |
+| `GET /api/agents`                          | `listAgents`          | List the agents a stage may name        |
+| `POST /api/validate`                       | `checkWorkflow`       | Check workflow text and report problems |
+| `POST /api/run`                            | `startRun`            | Start a run                             |
+| `GET /api/runs`                            | `listRuns`            | List the past runs, newest first        |
+| `GET /api/runs/{id}`                       | `getRun`              | Get the status of a run                 |
+| `GET /api/runs/{id}/events`                | `getRunEvents`        | Follow the events of a run              |
+| `GET /api/runs/{id}/workflow`              | `getRunWorkflow`      | Get the workflow a run used             |
+| `POST /api/runs/{id}/stop`                 | `stopRun`             | Ask a run to stop                       |
+| `POST /api/runs/{id}/stages/{stage}/input` | `sendStageInput`      | Send a typed message to a running stage |
 
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
@@ -588,6 +589,12 @@ workflow that you save with changes needs `konductor flow trust <name>` again be
 command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
 `KONDUCTOR_LAUNCH_CODE` sets the launch code, as `STUB_LAUNCH_CODE` does for the stub. The e2e tests need the code
 `e2e-launch-code-0123456789` and a trusted workflow, so run `konductor flow trust <name> --yes` first.
+
+To reach `flow view` on another machine, forward its port over SSH with the loopback address on both ends and the same
+port number: `ssh -L 127.0.0.1:<port>:127.0.0.1:<port> <host>`. Never add `-g` or bind the forward to `0.0.0.0`.
+Anyone who can reach the forwarded port and holds the token can start runs and type messages to a stage that takes
+typed input. The server checks that `Host` names its own port, so a forward to another local port is answered
+`forbidden_host`.
 
 `npm run dev:real <path to konductor>` does those steps for you, on the temporary project that `scripts/e2e-real.sh`
 uses (see below). It builds `dist/` once if `dist/index.html` is missing, because `flow view` will not start without it;

@@ -18,6 +18,9 @@ pub const MAX_TYPED_TURNS: usize = 20;
 /// The most messages that wait for one turn, so a turn's user line stays small.
 pub const MAX_QUEUED_MESSAGES: usize = 20;
 
+/// The most bytes of UTF-8 one typed message may have.
+pub const MAX_INPUT_BYTES: usize = 16 * 1024;
+
 /// Why a typed message was not queued.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputRefusal {
@@ -101,9 +104,9 @@ pub fn typed_turn(messages: &[String]) -> String {
     format!("{}\n\n{RESULT_ENDING}", messages.join("\n\n"))
 }
 
-/// Whether `text` starts with `/` or `@` past white space and [`is_invisible`] characters, which a reader may trim
-/// or show as nothing (JavaScript's `trim` drops U+FEFF).
-fn is_command_like(text: &str) -> bool {
+/// Whether `text` starts with `/` or `@` past white space and Default_Ignorable_Code_Point characters, which a reader
+/// may trim or show as nothing (JavaScript's `trim` drops U+FEFF).
+pub fn is_command_like(text: &str) -> bool {
     text.trim_start_matches(|c: char| c.is_whitespace() || is_invisible(c))
         .starts_with(['/', '@'])
 }
@@ -139,6 +142,7 @@ struct Open {
     queued: Vec<String>,
     turns: usize,
     writer: Option<UserLines>,
+    ends_at_ms: Option<u64>,
 }
 
 /// The typed input of the stage that runs in this process. One stage runs at a time, so it holds at most one. The
@@ -193,6 +197,15 @@ impl StageInputs {
             .is_some_and(|open| open.stage == stage && open.accepting && !open.ending)
     }
 
+    /// When the time limit of `stage` ends, in milliseconds since the Unix epoch, while it takes input and the harness
+    /// said.
+    pub fn ends_at_ms(&self, stage: &str) -> Option<u64> {
+        self.lock()
+            .as_ref()
+            .filter(|open| open.stage == stage && open.accepting && !open.ending)
+            .and_then(|open| open.ends_at_ms)
+    }
+
     /// Opens `stage` for the length of its session. A stage that does not take input is opened with `accepting` false,
     /// so a message to it is refused as [`InputRefusal::InputOff`] and not as not running.
     pub fn open(&self, stage: &str, accepting: bool) -> OpenStage {
@@ -203,6 +216,7 @@ impl StageInputs {
             queued: Vec::new(),
             turns: 0,
             writer: None,
+            ends_at_ms: None,
         });
         OpenStage {
             inputs: self.clone(),
@@ -231,6 +245,14 @@ impl OpenStage {
         writer.send_text(prompt);
         if let Some(open) = self.inputs.lock().as_mut() {
             open.writer = Some(writer);
+        }
+    }
+
+    /// Records when the stage's time limit ends, in milliseconds since the Unix epoch, for a client that shows the time
+    /// left. One limit covers every turn.
+    pub fn set_ends_at(&self, ms: u64) {
+        if let Some(open) = self.inputs.lock().as_mut() {
+            open.ends_at_ms = Some(ms);
         }
     }
 
@@ -465,6 +487,21 @@ mod tests {
         }
         assert_eq!(inputs.send("plan", "a"), Ok(0));
         assert_eq!(inputs.send("plan", "b"), Ok(1));
+    }
+
+    #[test]
+    fn the_end_of_the_time_limit_shows_only_while_the_stage_takes_input() {
+        let (inputs, open, _pipe) = opened("plan");
+        assert_eq!(inputs.ends_at_ms("plan"), None);
+        open.set_ends_at(42);
+        assert_eq!(inputs.ends_at_ms("plan"), Some(42));
+        assert_eq!(inputs.ends_at_ms("build"), None);
+        open.turns().turn_ended();
+        assert_eq!(inputs.ends_at_ms("plan"), None);
+        let off = StageInputs::new();
+        let closed = off.open("plan", false);
+        closed.set_ends_at(42);
+        assert_eq!(off.ends_at_ms("plan"), None);
     }
 
     #[test]

@@ -453,6 +453,25 @@ export class WorkflowApi {
   }
 
   /**
+   * Answers a typed message for a stage of a run. The stub runs every stage as
+   * the `fake` harness does, which opens no stage for typed input, so a stage of
+   * a run that is running is not running for input either. The text is never
+   * kept or logged.
+   */
+  sendStageInput(runId: string, stage: string): never {
+    this.findOtherRun();
+    const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
+    if (!run) throw new ApiError('not_found', 'There is no run with this id.');
+    if (!run.order.includes(stage)) {
+      throw new ApiError('not_found', 'The run has no stage with this name.');
+    }
+    throw new ApiError(
+      'not_running',
+      'The stage is not running, so it takes no message.',
+    );
+  }
+
+  /**
    * The events of a run after the `seq` given, as far as they have happened.
    * `nextAt` says when the next one happens, for a caller that waits for it.
    */

@@ -8,6 +8,7 @@ use std::fs;
 use std::io::Write;
 use std::sync::atomic::Ordering;
 
+use workflow_core::input::{is_command_like, InputRefusal, StageInputs, MAX_INPUT_BYTES};
 use workflow_core::json::Json;
 use workflow_core::limits::{
     MAX_FILE_BYTES, MAX_GOAL_CHARS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES,
@@ -57,12 +58,24 @@ impl ApiError {
             "forbidden_host" => (403, "The Host header does not match this server."),
             "forbidden_origin" => (403, "The Origin header does not match this server."),
             "read_only_workflow" => (403, "This workflow is read-only."),
+            "not_this_server" => (
+                403,
+                "This server did not start the run, so it cannot send a message to it.",
+            ),
             "not_found" => (404, "There is no such path."),
             "workflow_not_kept" => (404, "This run did not keep a copy of its workflow."),
             "method_not_allowed" => (405, "This path does not accept that method."),
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
             "not_running" => (409, "The run is not running, so there is nothing to stop."),
+            "input_off" => (409, "This stage does not take typed messages."),
+            "stage_ending" => (409, "The stage is ending, so the message was not sent."),
+            "input_limit" => (
+                409,
+                "The stage takes no more typed messages: it has had 20 typed turns, or 20 messages wait for the next \
+                 one.",
+            ),
+            "input_command" => (400, "A typed message may not start with `/` or `@`."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
             "no_project" => (
@@ -469,6 +482,7 @@ pub(super) fn start_run_with(
         found: &found,
         prepared: &prepared,
         events: &shared.events,
+        inputs: &shared.inputs,
     };
     match shared.config.entry.start(&request) {
         Ok(started) => {
@@ -513,8 +527,8 @@ pub(super) fn start_run_with(
 }
 
 /// The contract's `Run`: the fields of the state document that it names, and no others, so the owner's process id and
-/// a session's process group stay on disk.
-fn run_json(run: &Run) -> Json {
+/// a session's process group stay on disk. `inputs` is the typed input of this server when it started the run.
+fn run_json(run: &Run, inputs: Option<&StageInputs>) -> Json {
     let state = run.to_json();
     let mut out = Json::object();
     for key in [
@@ -533,13 +547,14 @@ fn run_json(run: &Run) -> Json {
             out.insert(key, value.clone());
         }
     }
-    out.insert("stages", stages_json(run, state.get("stages")));
+    out.insert("stages", stages_json(run, state.get("stages"), inputs));
     out
 }
 
 /// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported. A stage
-/// that has not passed has none.
-fn stages_json(run: &Run, kept: Option<&Json>) -> Json {
+/// that has not passed has none. A stage that takes a typed message now also has `input_open`, and `input_ends_at`
+/// when its harness said when its time limit ends.
+fn stages_json(run: &Run, kept: Option<&Json>, inputs: Option<&StageInputs>) -> Json {
     let mut stages = Json::object();
     for stage in &run.stages {
         let mut entry = kept
@@ -551,6 +566,12 @@ fn stages_json(run: &Run, kept: Option<&Json>) -> Json {
             .map(|p| Json::str(p))
             .collect();
         entry.insert("outputs", Json::Array(paths));
+        if let Some(inputs) = inputs.filter(|inputs| inputs.takes_input(&stage.name)) {
+            entry.insert("input_open", Json::Bool(true));
+            if let Some(ms) = inputs.ends_at_ms(&stage.name) {
+                entry.insert("input_ends_at", Json::str(&format_timestamp(ms)));
+            }
+        }
         stages.insert(&stage.name, entry);
     }
     stages
@@ -699,7 +720,7 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .map_err(io_error)?
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
-    ok(wrap(&run))
+    ok(wrap(shared, &run))
 }
 
 /// Where a run says its workflow was found.
@@ -822,8 +843,78 @@ pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, Api
     })?;
     Ok(Reply {
         status: 202,
-        body: wrap(&run),
+        body: wrap(shared, &run),
     })
+}
+
+/// Whether the run this server started last is `run_id`. A server starts one run at a time, and its typed input
+/// belongs to that run.
+fn started_here(shared: &Shared, run_id: &str) -> bool {
+    shared
+        .active
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+        .is_some_and(|active| active.run_id == run_id)
+}
+
+/// `sendStageInput`: the body, the run, the stage, the state of the run, the server that started it, then what the
+/// stage itself says, in that order. The text goes to the stage and nowhere else: no answer and no log line holds it.
+pub fn send_stage_input(
+    shared: &Shared,
+    run_id: &str,
+    stage: &str,
+    body: &Json,
+) -> Result<Reply, ApiError> {
+    only_fields(body, &["text"])?;
+    let Some(text) = text_of(body, "text")? else {
+        return Err(ApiError::new("bad_request"));
+    };
+    if text.len() > MAX_INPUT_BYTES || text.contains('\0') {
+        return Err(ApiError::new("bad_request").message(
+            "A typed message must be at most 16384 bytes of UTF-8 and hold no NUL character.",
+        ));
+    }
+    if is_command_like(&text) {
+        return Err(ApiError::new("input_command"));
+    }
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    if !run.stages.iter().any(|known| known.name == stage) {
+        return Err(ApiError::new("not_found").message("The run has no stage with this name."));
+    }
+    let not_running = || {
+        ApiError::new("not_running").message("The stage is not running, so it takes no message.")
+    };
+    if run.status != RunStatus::Running {
+        return Err(not_running());
+    }
+    // A start holds this lock while it makes a run active and opens its first stage, so the run checked here is the
+    // one whose stage the message reaches.
+    let _one_start = shared
+        .starts
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !started_here(shared, run_id) {
+        return Err(ApiError::new("not_this_server"));
+    }
+    match shared.inputs.send(stage, &text) {
+        Ok(queued) => {
+            let mut body = Json::object();
+            body.insert("queued", Json::number(queued));
+            Ok(Reply { status: 202, body })
+        }
+        Err(InputRefusal::NotRunning) => Err(not_running()),
+        Err(refusal) => Err(ApiError::new(refusal.code())),
+    }
 }
 
 /// How many runs `listRuns` gives when `limit` is left out, and the most it gives.
@@ -952,9 +1043,10 @@ pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> 
     ok(body)
 }
 
-fn wrap(run: &Run) -> Json {
+fn wrap(shared: &Shared, run: &Run) -> Json {
+    let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
     let mut body = Json::object();
-    body.insert("run", run_json(run));
+    body.insert("run", run_json(run, inputs));
     body
 }
 

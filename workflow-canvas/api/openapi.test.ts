@@ -104,19 +104,28 @@ const OPERATIONS = [
   'GET /api/runs/{id}/events getRunEvents',
   'GET /api/runs/{id}/workflow getRunWorkflow',
   'POST /api/runs/{id}/stop stopRun',
+  'POST /api/runs/{id}/stages/{stage}/input sendStageInput',
 ];
 
 // Each error status and the codes that may come with it.
 const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
-  '400': ['bad_request', 'bad_name', 'bad_hash'],
+  '400': ['bad_request', 'bad_name', 'bad_hash', 'input_command'],
   '401': ['unauthorized', 'invalid_code'],
-  '403': ['forbidden_host', 'forbidden_origin', 'read_only_workflow'],
+  '403': [
+    'forbidden_host',
+    'forbidden_origin',
+    'read_only_workflow',
+    'not_this_server',
+  ],
   '404': ['not_found', 'workflow_not_kept'],
   '405': ['method_not_allowed'],
   '409': [
     'conflict',
     'already_running',
     'not_running',
+    'input_off',
+    'stage_ending',
+    'input_limit',
     'harness_unavailable',
     'trust_required',
     'no_project',
