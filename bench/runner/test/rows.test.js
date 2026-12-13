@@ -550,13 +550,13 @@ test('row 48b (D-441) judges the 19 redo tasks on one bundle at a time inside ro
   assert.equal(list.length, 19);
 });
 
-test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the measured Ergo doc worst and settled, cap 7, waiting for the owner', () => {
+test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the measured Ergo doc worst and settled, cap 7, approved by the owner 12-13', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '58');
   assert.equal(r.script, 'bench/ops/workspace/debt-paid/run.sh');
   assert.deepEqual(r.args, ['R58', '--go', '--call-worst', '7', '{caps}']);
   assert.deepEqual(r.planArgs, ['R58', '--plan', '--call-worst', '7', '{caps}']);
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap', value: 7, unit: 'credits' }]);
-  assert.equal(r.approved, null);
+  assert.match(r.approved, /^owner 12-13 about 14:27 UTC: ran 'bench run-row 58'/);
   assert.deepEqual(r.needsFile.map((f) => f.path), ['{WS}/reports/skill-fix-review-packet-2026-12-12.md']);
   assert.equal(r.done.file, '{WS}/reports/skill-fix-review-ergo-2026-12-12.md');
   const dir = path.join(__dirname, '..', '..', 'ops', 'workspace', 'debt-paid');

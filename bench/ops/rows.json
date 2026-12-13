@@ -550,7 +550,7 @@
     {
       "id": "58", "title": "Amazon Ergo reviews the 12-12 review packet v2 blind: sprint-planning ede8f4b95, task-decomposition 1f2af6e96, the precedence clause 72157f520 (1 doc call; packet only: problem, evidence, old vs new text, questions, verdict format; no proposals, no Fable verdicts; Fable reviews apart)", "checkout": "r58-review",
       "script": "bench/ops/workspace/debt-paid/run.sh", "args": ["R58", "--go", "--call-worst", "7", "{caps}"], "planArgs": ["R58", "--plan", "--call-worst", "7", "{caps}"],
-      "caps": [{ "via": "arg", "flag": "--cap", "value": 7, "unit": "credits" }], "approved": null,
+      "caps": [{ "via": "arg", "flag": "--cap", "value": 7, "unit": "credits" }], "approved": "owner 12-13 about 14:27 UTC: ran 'bench run-row 58' after the ask 'Approve row 58 cap 7 credits'",
       "needsFile": [{ "path": "{WS}/reports/skill-fix-review-packet-2026-12-12.md", "why": "the review packet is the call's whole prompt" }],
       "done": { "file": "{WS}/reports/skill-fix-review-ergo-2026-12-12.md" },
       "note": "Price from the measured Ergo doc calls (R52 E1, R53 E1 to E4 ledgers: 6.416, 3.380, 2.585, 2.220, 1.653 credits): expected 3.25, p90 6.416 (nearest rank), worst 7 (measured.txt amazon-ergo doc small). The call is reserved at 7 (--call-worst 7; the 15 default would not fit) and settled to its real credits. Cap = p90 rounded up = 7, waits for the owner. The packet (15 KB) is smaller than any measured one (40 to 96 KB). Ergo answered a probe at 07:42 on 12-13 (reports/ergo-up.txt)."
