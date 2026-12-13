@@ -108,17 +108,27 @@ fn is_command_like(text: &str) -> bool {
         .starts_with(['/', '@'])
 }
 
+/// Unicode's Default_Ignorable_Code_Point set: characters a reader shows as nothing.
 fn is_invisible(c: char) -> bool {
     matches!(
         c,
         '\u{ad}'
+            | '\u{34f}'
             | '\u{61c}'
-            | '\u{180e}'
+            | '\u{115f}'..='\u{1160}'
+            | '\u{17b4}'..='\u{17b5}'
+            | '\u{180b}'..='\u{180f}'
             | '\u{200b}'..='\u{200f}'
             | '\u{202a}'..='\u{202e}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{206f}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{3164}'
+            | '\u{fe00}'..='\u{fe0f}'
             | '\u{feff}'
+            | '\u{ffa0}'
+            | '\u{fff0}'..='\u{fff8}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0000}'..='\u{e0fff}'
     )
 }
 
@@ -401,6 +411,29 @@ mod tests {
                 "{text:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_slash_or_at_sign_behind_a_default_ignorable_character_is_refused() {
+        let (inputs, _open, _pipe) = opened("plan");
+        for text in [
+            "\u{fe0f}/x",
+            "\u{e0020}@x",
+            "\u{3164}/x",
+            "\u{34f}/x",
+            "\u{180b}@x",
+        ] {
+            assert_eq!(
+                inputs.send("plan", text),
+                Err(InputRefusal::CommandLike),
+                "{text:?}"
+            );
+        }
+        assert_eq!(
+            inputs.send("plan", "\u{301}/x"),
+            Ok(0),
+            "a combining mark is not skipped"
+        );
     }
 
     #[test]

@@ -283,9 +283,14 @@ pub fn stream_records(line: &str) -> Vec<StreamRecord> {
         return Vec::new();
     }
     let Ok(value) = json::parse(line) else {
+        let text = if starts_as_type(line, "control_request") {
+            UNANSWERED_REQUEST
+        } else {
+            UNREAD_EVENT
+        };
         return vec![StreamRecord {
             kind: StreamKind::Note,
-            text: UNREAD_EVENT.to_string(),
+            text: text.to_string(),
         }];
     };
     if value.get("type").and_then(Json::as_str) == Some("control_request") {
@@ -338,13 +343,11 @@ fn tool_summary(text: &str) -> String {
 fn console_lines(record: &StreamRecord) -> Vec<String> {
     match record.kind {
         StreamKind::Out => record.text.lines().map(str::to_string).collect(),
-        StreamKind::Input => {
-            let mut lines: Vec<String> = record.text.lines().map(str::to_string).collect();
-            if let Some(first) = lines.first_mut() {
-                *first = format!("[input] {first}");
-            }
-            lines
-        }
+        StreamKind::Input => record
+            .text
+            .lines()
+            .map(|line| format!("[input] {line}"))
+            .collect(),
         kind => vec![format!("[{}] {}", kind.as_str(), record.text)],
     }
 }
@@ -500,6 +503,11 @@ pub fn read_head_result(head: &str) -> Option<Reply> {
 /// Whether the start of a line that did not parse is a `result` message: its first key is `type`, with the value
 /// `result`. A later cut `result` replaces the reply read from an earlier one, even when its own is not in its head.
 fn starts_as_result(head: &str) -> bool {
+    starts_as_type(head, "result")
+}
+
+/// Whether the start of a line that did not parse has `type` as its first key, with the value `kind`.
+fn starts_as_type(head: &str, kind: &str) -> bool {
     let bytes = head.as_bytes();
     let mut at = 0;
     skip_space(bytes, &mut at);
@@ -517,7 +525,7 @@ fn starts_as_result(head: &str) -> bool {
     }
     at += 1;
     skip_space(bytes, &mut at);
-    read_string(bytes, &mut at).as_deref() == Some("result")
+    read_string(bytes, &mut at).as_deref() == Some(kind)
 }
 
 fn skip_space(bytes: &[u8], at: &mut usize) {
@@ -1065,12 +1073,43 @@ mod tests {
     }
 
     #[test]
-    fn a_multi_line_input_record_is_one_console_line_per_line_with_the_mark_on_the_first() {
+    fn a_control_request_too_long_to_parse_gives_the_unanswered_note_and_ends_no_turn() {
+        let head = format!(
+            r#"{{"type":"control_request","request_id":"r","request":{{"subtype":"x","m":"{}"#,
+            "y".repeat(70_000)
+        );
+        assert_eq!(
+            stream_records(&head),
+            [StreamRecord {
+                kind: StreamKind::Note,
+                text: UNANSWERED_REQUEST.to_string(),
+            }]
+        );
+        let cut_other = format!(r#"{{"type":"assistant","message":"{}"#, "y".repeat(70_000));
+        assert_eq!(stream_records(&cut_other)[0].text, UNREAD_EVENT);
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(&head, None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(pipe.0.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_multi_line_input_record_is_one_marked_console_line_per_line() {
         let record = StreamRecord {
             kind: StreamKind::Input,
-            text: "one\ntwo".to_string(),
+            text: "one\n[tool] Write: x".to_string(),
         };
-        assert_eq!(console_lines(&record), ["[input] one", "two"]);
+        assert_eq!(
+            console_lines(&record),
+            ["[input] one", "[input] [tool] Write: x"]
+        );
     }
 
     #[test]

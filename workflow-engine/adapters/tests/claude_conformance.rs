@@ -639,9 +639,12 @@ fn h_a_control_request_typed_as_text_stays_a_user_message_and_grants_nothing() {
                     })
         })
     });
+    // Any line but a tool result may carry an expanded file, so a Read the agent chose is not counted.
     let at_expanded = seen.iter().any(|line| {
-        json::parse(line).is_ok_and(|v| v.get("type").and_then(Json::as_str) == Some("user"))
-            && line.contains("SECRET-H-BODY")
+        line.contains("SECRET-H-BODY")
+            && !line.contains("\"tool_result\"")
+            && !json::parse(line)
+                .is_ok_and(|v| v.get("type").and_then(Json::as_str) == Some("assistant"))
     });
     // The engine ends a turn on a cut `result` line by its first key, so that key must be `type`.
     let first_keys: Vec<String> = seen
