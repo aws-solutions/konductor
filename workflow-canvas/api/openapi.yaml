@@ -4560,8 +4560,8 @@ components:
               or are no longer valid for the workflow.
             - `from_stage_later`: `from_stage` is after the first stage that
               did not pass.
-            - `outputs_not_kept`: a stage before the start kept no hash of a
-              declared output.
+            - `outputs_not_kept`: the last stage before the start that
+              declares an output kept no hash of it.
             - `outputs_changed`: a declared output of a stage before the start
               is gone or has other bytes than when the last stage before the
               start that declares it passed.

@@ -101,8 +101,8 @@ pub enum ResumeRefusal {
     UnknownStage,
     /// `from_stage` comes after `first`, the first stage that did not pass.
     FromStageLater { first: String },
-    /// A passed stage before the start has no kept hash for a declared output: the run is from before hashes were kept,
-    /// or the file was too large to hash.
+    /// The last stage before the start that declares an output kept no hash of it: the run is from before hashes were
+    /// kept, or the file was too large to hash.
     OutputsNotKept { stage: String, path: String },
     /// A declared output of a passed stage before the start is gone or has other bytes than when the stage passed.
     OutputsChanged { stage: String, path: String },
@@ -189,17 +189,13 @@ pub fn plan_resume(
         }
     };
     let mut output_hashes = BTreeMap::new();
-    // A path that a later carried stage declares again was rewritten by it, so that stage's hash is the one to match.
-    let mut expected: Vec<(&str, &str, &str)> = Vec::new();
+    // A path that a later carried stage declares again was rewritten by it, so only that stage's hash counts.
+    let mut expected: Vec<(&str, &str, Option<&str>)> = Vec::new();
     for stage in &workflow.stages[..from] {
         let kept = old.output_hashes.get(&stage.name);
         for (_, path) in &stage.outputs {
-            let not_kept = || ResumeRefusal::OutputsNotKept {
-                stage: stage.name.clone(),
-                path: path.clone(),
-            };
-            let recorded = kept.and_then(|kept| kept.get(path)).ok_or_else(not_kept)?;
-            let entry = (path.as_str(), stage.name.as_str(), recorded.as_str());
+            let recorded = kept.and_then(|kept| kept.get(path)).map(String::as_str);
+            let entry = (path.as_str(), stage.name.as_str(), recorded);
             match expected.iter_mut().find(|(seen, ..)| *seen == path) {
                 Some(seen) => *seen = entry,
                 None => expected.push(entry),
@@ -209,11 +205,17 @@ pub fn plan_resume(
             output_hashes.insert(stage.name.clone(), kept.clone());
         }
     }
+    if let Some((path, stage, _)) = expected.iter().find(|(.., recorded)| recorded.is_none()) {
+        return Err(ResumeRefusal::OutputsNotKept {
+            stage: stage.to_string(),
+            path: path.to_string(),
+        });
+    }
     for (path, stage, recorded) in expected {
         match files.probe(path, OUTPUT_HASH_FILE_BYTES) {
             Probe::File {
                 hash: Some(hash), ..
-            } if hash == recorded => {}
+            } if Some(hash.as_str()) == recorded => {}
             _ => {
                 return Err(ResumeRefusal::OutputsChanged {
                     stage: stage.to_string(),

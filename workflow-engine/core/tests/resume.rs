@@ -492,3 +492,55 @@ fn an_output_that_a_later_carried_stage_rewrote_is_matched_with_that_stages_hash
     let plan = plan_resume(&run, &flow, None, &mut FilesPort(&world.files));
     assert_eq!(plan.map(|resume| resume.from), Ok(2));
 }
+
+#[test]
+fn an_output_the_first_stage_kept_no_hash_of_resumes_when_a_later_carried_stage_kept_one() {
+    let mut flow = workflow();
+    flow.stages[1].outputs = vec![("review".to_string(), "DRAFT.md".to_string())];
+    let prepared = prepare(flow.clone(), Some("Ship it."), &BTreeMap::new()).expect("prepared");
+    let mut world = World::new();
+    let mut lock = MemoryLock::default();
+    let started = start(
+        &prepared,
+        "fake",
+        Owner {
+            pid: 100,
+            started: "2026-11-05T12:29:58Z".to_string(),
+        },
+        &mut world.store,
+        &mut lock,
+        &world.clock,
+        &mut NoGroups,
+    )
+    .expect("start");
+    let mut run = started.run;
+    let mut harness = WritingHarness {
+        files: &world.files,
+        outputs: BTreeMap::from([
+            ("draft".to_string(), vec!["DRAFT.md".to_string()]),
+            ("review".to_string(), vec!["DRAFT.md".to_string()]),
+        ]),
+        text: "v1".to_string(),
+        fails: vec!["ship".to_string()],
+        sessions: Vec::new(),
+    };
+    let mut port = FilesPort(&world.files);
+    execute(
+        &mut run,
+        &prepared,
+        &mut harness,
+        &world.clock,
+        &mut world.store,
+        &mut Project::files_only(&mut port),
+        &mut |_, _| {},
+    )
+    .expect("execute");
+    assert_eq!(run.status, RunStatus::Halted);
+    // As when the draft was over the hash cap and the review cut it down.
+    run.output_hashes
+        .get_mut("draft")
+        .expect("draft hashes")
+        .remove("DRAFT.md");
+    let plan = plan_resume(&run, &flow, None, &mut FilesPort(&world.files));
+    assert_eq!(plan.map(|resume| resume.from), Ok(2));
+}
