@@ -306,28 +306,43 @@ fn the_time_limit_spans_every_turn_and_a_message_left_queued_is_kept_with_a_note
 #[test]
 fn an_older_claude_runs_the_stage_as_before_with_one_note_and_is_asked_once() {
     let _serial = one_at_a_time();
-    let lab = Lab::new();
-    let program = lab.program("2.1.258", ":", 1);
-    let reply_once = format!(
-        "{}\nprintf '%s\\n' '{{\"type\":\"result\",\"is_error\":false,\"result\":\"x\"}}'",
-        fs::read_to_string(&program).unwrap()
-    );
-    fs::write(&program, reply_once).unwrap();
+    // A version below the minimum, and a good version from a `--version` that exits 3, are both refused.
+    for (version, status) in [("2.1.258", "exit 0"), ("2.1.300", "exit 3")] {
+        let lab = Lab::new();
+        let program = lab.program(version, ":", 1);
+        let script = fs::read_to_string(&program).unwrap().replacen(
+            "(Claude Code)'; exit 0",
+            &format!("(Claude Code)'; {status}"),
+            1,
+        );
+        let reply_once = format!(
+            "{script}\nprintf '%s\\n' '{{\"type\":\"result\",\"is_error\":false,\"result\":\"x\"}}'"
+        );
+        fs::write(&program, reply_once).unwrap();
+        older_claude_runs_as_before(&lab, &program, version);
+    }
+}
+
+fn older_claude_runs_as_before(lab: &Lab, program: &Path, version: &str) {
     let inputs = StageInputs::new();
     let (outcomes, notes) = run(
-        &lab,
-        &program,
+        lab,
+        program,
         Some(inputs),
         &[
             session("plan", "p", 20_000, true),
             session("build", "q", 20_000, true),
         ],
     );
-    assert_eq!(outcomes[1].end, SessionEnd::Exited(0));
-    assert_eq!(notes.borrow().as_slice(), [TYPED_INPUT_TOO_OLD]);
-    assert_eq!(lab.read("versions").lines().count(), 1);
+    assert_eq!(outcomes[1].end, SessionEnd::Exited(0), "{version}");
+    assert_eq!(
+        notes.borrow().as_slice(),
+        [TYPED_INPUT_TOO_OLD],
+        "{version}"
+    );
+    assert_eq!(lab.read("versions").lines().count(), 1, "{version}");
     let args = lab.read("args");
-    assert!(args.starts_with("-p\nq\n"), "{args}");
+    assert!(args.starts_with("-p\nq\n"), "{version}: {args}");
     assert!(
         !args.contains("--input-format") && !args.contains("permission"),
         "{args}"

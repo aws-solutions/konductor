@@ -10,7 +10,7 @@
 //! for the stage's output file ([`stream_records`]). A tool use keeps its whole name and a summary of at most 200
 //! bytes of what it was called on. Thinking blocks, tool results and every other message give nothing, so a tool
 //! result body never reaches the file or the console. A line the launcher cut at 64 KiB does not parse, and gives one
-//! `note` record and none of its text.
+//! `note` record and none of its text. A `control_request` gives one `note` too, since the engine never answers one.
 //!
 //! **Argument order.** The prompt comes right after `-p`, and `--allowedTools` comes last, because the flag takes a
 //! list and would read any argument after it as another rule.
@@ -95,6 +95,9 @@ const SUMMARY_FIELDS: [&str; 7] = [
 
 /// The `note` record for a stream line that is not JSON.
 pub const UNREAD_EVENT: &str = "A long event was not shown: the line was over 64 KiB, or not JSON.";
+
+/// The `note` record for a `control_request` the session sent.
+pub const UNANSWERED_REQUEST: &str = "The session asked for an answer the engine does not give.";
 
 /// What the runner passes as `--allowedTools` for one agent definition.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,9 +274,10 @@ pub fn read_reply(stdout: &str) -> Reply {
     }
 }
 
-/// The records one line of the stream gives. Only an `assistant` message gives any: an `out` record for each text
-/// block and a `tool` record for each tool use, in order. A line that is not JSON gives one `note` record and none of
-/// its text, since a cut line can hold the start of a tool result.
+/// The records one line of the stream gives. An `assistant` message gives an `out` record for each text block and a
+/// `tool` record for each tool use, in order. A line that is not JSON gives one `note` record and none of its text,
+/// since a cut line can hold the start of a tool result. A `control_request` gives one `note`: the engine never answers
+/// one, so that typed text cannot approve anything, and the note says why such a session waits.
 pub fn stream_records(line: &str) -> Vec<StreamRecord> {
     if line.trim().is_empty() {
         return Vec::new();
@@ -284,6 +288,12 @@ pub fn stream_records(line: &str) -> Vec<StreamRecord> {
             text: UNREAD_EVENT.to_string(),
         }];
     };
+    if value.get("type").and_then(Json::as_str) == Some("control_request") {
+        return vec![StreamRecord {
+            kind: StreamKind::Note,
+            text: UNANSWERED_REQUEST.to_string(),
+        }];
+    }
     if value.get("type").and_then(Json::as_str) != Some("assistant") {
         return Vec::new();
     }
@@ -328,6 +338,13 @@ fn tool_summary(text: &str) -> String {
 fn console_lines(record: &StreamRecord) -> Vec<String> {
     match record.kind {
         StreamKind::Out => record.text.lines().map(str::to_string).collect(),
+        StreamKind::Input => {
+            let mut lines: Vec<String> = record.text.lines().map(str::to_string).collect();
+            if let Some(first) = lines.first_mut() {
+                *first = format!("[input] {first}");
+            }
+            lines
+        }
         kind => vec![format!("[{}] {}", kind.as_str(), record.text)],
     }
 }
@@ -382,7 +399,9 @@ impl Kept {
     /// a turn, and the typed messages that go as the next turn are kept after it.
     fn read_line(&mut self, line: &str, console: Option<&ConsoleTap>, cap: usize) {
         let mut records = stream_records(line);
-        let cut = records.first().map(|r| r.kind) == Some(StreamKind::Note);
+        let cut = records
+            .first()
+            .is_some_and(|r| r.kind == StreamKind::Note && r.text == UNREAD_EVENT);
         if cut && starts_as_result(line) {
             self.cut_reply = read_head_result(line);
         }
@@ -982,6 +1001,76 @@ mod tests {
                 && !all.contains("dangerously")
                 && !all.contains("--agents")
         );
+    }
+
+    #[derive(Clone, Default)]
+    struct Lines(Arc<Mutex<Vec<String>>>);
+
+    impl workflow_core::input::LinePipe for Lines {
+        fn write_line(&mut self, line: &str) {
+            self.0.lock().unwrap().push(line.to_string());
+        }
+    }
+
+    #[test]
+    fn a_result_line_too_long_to_parse_still_ends_the_turn() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let head = format!(
+            r#"{{"type":"result","is_error":false,"result":"{}"#,
+            "x".repeat(70_000)
+        );
+        kept.read_line(&head, None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(pipe.0.lock().unwrap().len(), 2);
+        assert!(kept
+            .records
+            .iter()
+            .any(|r| r.kind == StreamKind::Input && r.text == "more"));
+    }
+
+    #[test]
+    fn a_control_request_gives_one_note_and_never_ends_a_turn() {
+        let line = r#"{"type":"control_request","request_id":"r1","request":{"subtype":"elicitation","message":"secret body"}}"#;
+        assert_eq!(
+            stream_records(line),
+            [StreamRecord {
+                kind: StreamKind::Note,
+                text: UNANSWERED_REQUEST.to_string(),
+            }]
+        );
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(line, None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            1,
+            "a control request is not a turn end"
+        );
+        assert_eq!(kept.records.len(), 1);
+        assert!(!kept.records[0].text.contains("secret"));
+    }
+
+    #[test]
+    fn a_multi_line_input_record_is_one_console_line_per_line_with_the_mark_on_the_first() {
+        let record = StreamRecord {
+            kind: StreamKind::Input,
+            text: "one\ntwo".to_string(),
+        };
+        assert_eq!(console_lines(&record), ["[input] one", "two"]);
     }
 
     #[test]

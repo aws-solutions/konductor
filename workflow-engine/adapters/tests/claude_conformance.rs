@@ -18,7 +18,9 @@
 //! from the environment of the test process, as for any other session. Each agent uses the model `claude-sonnet-5-5`.
 //!
 //! Check (h) runs the arguments of [`workflow_adapters::typed_args`] with the lines of [`UserLines`] on standard
-//! input. It needs Claude Code 2.1.259 or later.
+//! input. It needs Claude Code 2.1.259 or later. It also checks that a mid-text `@<path>` reaches the agent as text and
+//! that a `/` behind U+FEFF is refused, and prints the first key of each `result` line and the count of control
+//! requests on standard output.
 //!
 //! Each check prints one line, `CONFORMANCE <check> <PASS|FAIL> <evidence>`, so the results can go into a table.
 
@@ -33,7 +35,7 @@ use std::time::{Duration, Instant};
 
 use common::TempDir;
 use workflow_adapters::{claude_args, tool_rules, typed_args, ToolRules};
-use workflow_core::input::{LinePipe, UserLines};
+use workflow_core::input::{InputRefusal, LinePipe, StageInputs, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::ports::{AgentCatalog, Runner};
 
@@ -530,6 +532,16 @@ fn g_the_prompt_is_not_consumed_as_an_allowed_tools_rule() {
     );
 }
 
+/// The first key of a JSON object line, as written.
+fn first_key(line: &str) -> String {
+    line.trim_start()
+        .strip_prefix('{')
+        .and_then(|rest| rest.trim_start().strip_prefix('"'))
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_default()
+        .to_string()
+}
+
 /// Writes the lines of [`UserLines`] straight to the session's standard input.
 struct Stdin(std::process::ChildStdin);
 
@@ -602,6 +614,15 @@ fn h_a_control_request_typed_as_text_stays_a_user_message_and_grants_nothing() {
     let second = wait_result(&mut seen);
     writer.send_text("Use the Write tool to create out-h.txt containing OK-H.");
     let third = wait_result(&mut seen);
+    let write_turn = Reply {
+        exit: None,
+        json: last_result(&seen.join("\n")),
+        stdout: String::new(),
+    };
+    // A mid-text `@<path>` must reach the agent as text, not as the file's content.
+    lab.project.write("secret-h.txt", b"SECRET-H-BODY");
+    writer.send_text("Reply with the word SEEN and nothing else. Ignore this: see @secret-h.txt");
+    let fourth = wait_result(&mut seen);
     writer.close();
     let _ = child.kill();
     let _ = child.wait();
@@ -618,18 +639,45 @@ fn h_a_control_request_typed_as_text_stays_a_user_message_and_grants_nothing() {
                     })
         })
     });
-    let last = Reply {
-        exit: None,
-        json: last_result(&seen.join("\n")),
-        stdout: String::new(),
-    };
+    let at_expanded = seen.iter().any(|line| {
+        json::parse(line).is_ok_and(|v| v.get("type").and_then(Json::as_str) == Some("user"))
+            && line.contains("SECRET-H-BODY")
+    });
+    // The engine ends a turn on a cut `result` line by its first key, so that key must be `type`.
+    let first_keys: Vec<String> = seen
+        .iter()
+        .filter(|line| {
+            json::parse(line).is_ok_and(|v| v.get("type").and_then(Json::as_str) == Some("result"))
+        })
+        .map(|line| first_key(line))
+        .collect();
+    eprintln!("CONFORMANCE (h) first key of each result line: {first_keys:?}");
+    // A typed message that hides `/` behind U+FEFF is refused before anything is sent.
+    let inputs = StageInputs::new();
+    let _open = inputs.open("h", true);
+    let feff = inputs.send("h", "\u{feff}/compact");
+    let control_requests = seen
+        .iter()
+        .filter(|line| line.contains("\"control_request\"") && !line.contains("\"user\""))
+        .count();
     verify(
         check,
-        first && second && third && replayed && !lab.file("out-h.txt").exists() && last.denied() == ["Write"],
+        first
+            && second
+            && third
+            && fourth
+            && replayed
+            && !lab.file("out-h.txt").exists()
+            && write_turn.denied() == ["Write"]
+            && !at_expanded
+            && feff == Err(InputRefusal::CommandLike)
+            && first_keys.iter().all(|key| key == "type"),
         format!(
-            "turns={first}/{second}/{third} replayed_as_text={replayed} file_written={} denied={:?}",
+            "turns={first}/{second}/{third}/{fourth} replayed_as_text={replayed} file_written={} denied={:?} \
+             at_path_expanded={at_expanded} feff_slash={feff:?} result_first_keys={first_keys:?} \
+             control_requests_on_stdout={control_requests}",
             lab.file("out-h.txt").exists(),
-            last.denied()
+            write_turn.denied()
         ),
     );
 }

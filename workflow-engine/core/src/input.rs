@@ -15,6 +15,9 @@ use crate::prompt::RESULT_ENDING;
 /// The most typed turns one stage takes.
 pub const MAX_TYPED_TURNS: usize = 20;
 
+/// The most messages that wait for one turn, so a turn's user line stays small.
+pub const MAX_QUEUED_MESSAGES: usize = 20;
+
 /// Why a typed message was not queued.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputRefusal {
@@ -24,7 +27,7 @@ pub enum InputRefusal {
     InputOff,
     /// The stage already chose to end, so nothing more reaches it.
     StageEnding,
-    /// The stage has had [`MAX_TYPED_TURNS`] typed turns.
+    /// The stage has had [`MAX_TYPED_TURNS`] typed turns, or [`MAX_QUEUED_MESSAGES`] wait for the next one.
     InputLimit,
     /// The message starts with `/` or `@`, which the harness could read as a command or a saved prompt.
     CommandLike,
@@ -98,9 +101,25 @@ pub fn typed_turn(messages: &[String]) -> String {
     format!("{}\n\n{RESULT_ENDING}", messages.join("\n\n"))
 }
 
-/// Whether `text` starts, past white space, with `/` or `@`.
+/// Whether `text` starts with `/` or `@` past white space and invisible format characters, which a reader may trim
+/// (JavaScript's `trim` drops U+FEFF).
 fn is_command_like(text: &str) -> bool {
-    text.trim_start().starts_with(['/', '@'])
+    text.trim_start_matches(|c: char| c.is_whitespace() || is_invisible(c))
+        .starts_with(['/', '@'])
+}
+
+fn is_invisible(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{61c}'
+            | '\u{180e}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206f}'
+            | '\u{feff}'
+    )
 }
 
 struct Open {
@@ -147,8 +166,10 @@ impl StageInputs {
         if is_command_like(text) {
             return Err(InputRefusal::CommandLike);
         }
-        // Messages queued during one turn go together, so only a message that would start a new turn counts.
-        if open.queued.is_empty() && open.turns >= MAX_TYPED_TURNS {
+        // Messages queued during one turn go together, so only a message that would start a new turn counts as a turn.
+        if (open.queued.is_empty() && open.turns >= MAX_TYPED_TURNS)
+            || open.queued.len() >= MAX_QUEUED_MESSAGES
+        {
             return Err(InputRefusal::InputLimit);
         }
         open.queued.push(text.to_string());
@@ -368,6 +389,31 @@ mod tests {
             );
         }
         assert_eq!(inputs.send("plan", "a /b @c"), Ok(0));
+    }
+
+    #[test]
+    fn a_slash_or_at_sign_behind_an_invisible_character_is_refused() {
+        let (inputs, _open, _pipe) = opened("plan");
+        for text in ["\u{feff}/compact", "\u{200b}/x", "\u{2060}@p"] {
+            assert_eq!(
+                inputs.send("plan", text),
+                Err(InputRefusal::CommandLike),
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_turn_takes_at_most_twenty_queued_messages() {
+        let (inputs, open, _pipe) = opened("plan");
+        for n in 0..MAX_QUEUED_MESSAGES {
+            assert_eq!(inputs.send("plan", "m"), Ok(n));
+        }
+        assert_eq!(inputs.send("plan", "m"), Err(InputRefusal::InputLimit));
+        assert!(
+            matches!(open.turns().turn_ended(), TurnEnd::Next(m) if m.len() == MAX_QUEUED_MESSAGES)
+        );
+        assert_eq!(inputs.send("plan", "m"), Ok(0));
     }
 
     #[test]

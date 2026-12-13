@@ -240,17 +240,20 @@ How the runner starts each runner harness. The conformance check re-tests these 
   from tools to rules. A definition with no `tools` key makes every tool available and pre-approves none, so it gets no
   `--allowedTools`. The runner passes no permission mode, so a call that neither the flag nor the user's settings allow
   is denied. The user's settings can deny a tool in `tools` but cannot add one outside it (D19).
-- **Claude typed input.** A stage with `typed_input: true` in a run that `flow view` started runs as `claude -p
-  --input-format stream-json --output-format stream-json --verbose --replay-user-messages --permission-prompts none
-  --session-id <uuid> --agent <agent-id> --allowedTools "<rule>,<rule>"`. The prompt is the first user message on
+- **Claude typed input.** A stage with `typed_input: true`, in a run whose server takes typed messages (no server does
+  in this release), runs as `claude -p --input-format stream-json --output-format stream-json --verbose
+  --replay-user-messages --permission-prompts none --session-id <uuid> --agent <agent-id> --allowedTools
+  "<rule>,<rule>"`. The prompt is the first user message on
   standard input, and typed text never goes in an argument. The runner builds each line itself from plain text, so a
   typed line that looks like a control request is only the text of a user message. A message typed during a turn waits
   for the turn's `result`, then goes as the next turn with the result block of [Stage result](#stage-result) after it.
   When a turn ends with nothing queued, the runner closes standard input and judges the stage on that turn. A message
-  that comes after that is refused. The stage keeps one time limit across its turns and takes at most 20 typed turns. A
-  message that starts with `/` or `@` is refused. Each typed message is kept in the stage's output file as an `input`
+  that comes after that is refused. The stage keeps one time limit across its turns and takes at most 20 typed turns,
+  and at most 20 messages wait for one turn. A message that starts with `/` or `@`, past white space and invisible
+  format characters, is refused. Each typed message is kept in the stage's output file as an `input`
   record, cleaned. `--permission-prompts` needs Claude Code 2.1.259 or later. The runner reads `claude --version` once
-  per run, and with an older one the stage runs as without typed input, with one note. `flow run` takes no typed input.
+  per run, and with an older one the stage runs as without typed input, with one note. `flow run` and `flow view` take
+  no typed input in this release.
 - **Versions.** The runner checks ran on a Kiro CLI 2.34 pre-release build. Before release, the conformance check (real
   runs of both tools) repeats them on a public release and pins a minimum version of each tool, which
   `konductor doctor` enforces.
