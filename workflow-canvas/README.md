@@ -1630,28 +1630,15 @@ to Canvas returns to the canvas view it was left from.
   The page reads `finished_at` and `harness` as optional, so it works with a
   server that lists them and one that does not.
 - **Resume picks a halted run up again.** On a server whose session lists
-  `resumeRun`, an opened run that halted, a stopped one included, has
-  **Resume** in its head. It posts `{}` to `POST /api/runs/{id}/resume`, so
-  the new run starts at the first stage that did not pass; there is no
-  `from_stage` picker yet. The new run takes the old one's place here, the
-  page follows it as it follows a run it joined, and the focus goes to its
-  region. Its head says **Resumed from** the old run, from the `resumed_from`
-  of that answer, and the old id opens that run. The page reads no run for
-  it, so a run resumed elsewhere, or before a reload, names none. A refusal
-  is an alert in the page's words with the fix, never the raw code, for each
-  `cannot_resume` reason and for `invalid_workflow`, `trust_required` and
-  `already_running`; a reason the page does not know shows the server's
-  sentence. The same text is said in the page's live region, the focus stays
-  on **Resume**, and the list of runs is read again, since a refusal with no
-  answer, or a 202 the page cannot read, may hide a run that started. An ask
-  is not dropped when the person opens another run or leaves the place: the
-  server may have started the run, so the page still follows it and says so,
-  and only the Runs place stays where the person went. An answer that comes
-  after another recipe opened is dropped, since that run is of the recipe
-  before. While a run of the recipe is going, Resume is off with the reason
-  beside it and as its `disabledReason`, so it stays in the Tab order. A
-  server that does not list `resumeRun` shows no Resume, so the page is as it
-  was.
+  `resumeRun`, an opened halted run, a stopped one included, has **Resume**
+  in its head. It posts `{}`, so the new run starts at the first stage that
+  did not pass. The page follows the new run, as it follows a run it joined,
+  and its head says **Resumed from** the old run, which opens on a press.
+  The link comes from this page's own resume, so a run resumed elsewhere or
+  before a reload names none. A refusal shows in the page's words with the
+  fix, never the raw code, and the list of runs is read again. An ask is
+  still followed when the person moves on, but not after another recipe
+  opened. While a run is going, Resume is off with its reason.
 
 ## Theme
 
