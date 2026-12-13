@@ -1280,6 +1280,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.26.0 only adds the typed input route', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.26\.0 only adds: the operation `sendStageInput`, the error codes `input_command`, `not_this_server`, `input_off`, `stage_ending` and `input_limit`, and `RunStage\.input_open` and `input_ends_at`\. A client that does not call `sendStageInput` is not affected\./,
+      );
+    });
+
     it('makes the project root of a session an optional display string', () => {
       const session = spec.components.schemas['SessionResponse']!;
       expect(session['required']).not.toContain('project_root');
@@ -1813,7 +1819,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.18.0');
+      expect(info.version).toBe('1.26.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.18.0
+  version: 1.26.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -140,6 +140,10 @@ info:
     Version 1.18.0 only adds: the session gains `project_root`, and the
     operations `listWorkflows` and `openWorkflow`. The path `/api/workflows`
     takes `GET` as well as `POST`, so its 405 answer lists both.
+    Version 1.26.0 only adds: the operation `sendStageInput`, the error
+    codes `input_command`, `not_this_server`, `input_off`, `stage_ending`
+    and `input_limit`, and `RunStage.input_open` and `input_ends_at`. A
+    client that does not call `sendStageInput` is not affected.
 
     **Conventions**
 
