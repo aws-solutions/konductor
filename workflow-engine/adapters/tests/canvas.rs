@@ -9012,6 +9012,36 @@ fn the_body_is_checked_before_the_run_and_a_command_like_text_is_input_command()
 }
 
 #[test]
+fn an_earlier_run_never_shows_input_open_for_the_stage_of_the_run_that_runs_now() {
+    let _serial = one_at_a_time();
+    let held = typed_held(typed(true));
+    wait_for_input_open(&held);
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+    let next = call(&held.f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(next.status, 202, "{}", next.body);
+    let next_id = next
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(10);
+    while !call(&held.f, "GET", &format!("/api/runs/{next_id}"), None)
+        .body
+        .contains("input_open")
+    {
+        assert!(Instant::now() < until, "input never opened");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let earlier = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None);
+    assert_eq!(earlier.status, 200, "{}", earlier.body);
+    assert!(!earlier.body.contains("input_open"), "{}", earlier.body);
+    held.release();
+    wait_for_status(&held.f, &next_id, "passed");
+}
+
+#[test]
 fn a_run_that_ended_is_not_running_and_one_another_program_runs_is_not_this_server() {
     let _serial = one_at_a_time();
     let f = signed_in();

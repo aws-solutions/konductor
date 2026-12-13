@@ -905,7 +905,15 @@ pub fn send_stage_input(
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if !started_here(shared, run_id) {
-        return Err(ApiError::new("not_this_server"));
+        // A run that ended here, and a new one started, between the read above and this lock is not running.
+        let running = read_run(&store, run_id)
+            .map_err(io_error)?
+            .is_some_and(|run| run.status == RunStatus::Running);
+        return Err(if running {
+            ApiError::new("not_this_server")
+        } else {
+            not_running()
+        });
     }
     match shared.inputs.send(stage, &text) {
         Ok(queued) => {
