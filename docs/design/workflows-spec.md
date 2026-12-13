@@ -179,8 +179,9 @@ Use "failure" as the status if you could not do the work. List each file you wro
 ```
 
 - **Where the runner reads it.** The final message is the stdout of `kiro-cli chat --no-interactive` and the `result`
-  field of `claude -p --output-format json` ([Sources](workflows.md#sources)). The runner takes the last line that
-  starts with `KONDUCTOR_RESULT `, so an example quoted earlier in the message does not count.
+  field of the last `result` message of `claude -p --output-format stream-json --verbose`
+  ([Sources](workflows.md#sources)). The runner takes the last line that starts with `KONDUCTOR_RESULT `, so an
+  example quoted earlier in the message does not count.
 - **Shape.** The rest of that line is one JSON object. `status` is `success` or `failure`, and `outputs` is a list of
   paths, not names, that follow the [path rules](#rules-for-every-file). Other keys are ignored.
 - **Invalid or missing.** The stage is `blocked`, and the run state records the reason, when:
@@ -221,9 +222,9 @@ How the runner starts each runner harness. The conformance check re-tests these 
   allow list, found with a map from the agent's tools to ids, so the flag grants nothing beyond that list. On V2 that
   flag had no effect for any tool-name form tried, so the agent file's `allowedTools` applies and the conformance check
   re-tests the flag. The runner never passes `--trust-all-tools` (D19).
-- **Claude Code (`claude`).** `claude -p "<prompt>" --output-format json --agent <agent-id> --allowedTools
-"<rule>,<rule>"`, with the stage's final message in `result`. The prompt comes right after `-p`, so `--allowedTools`
-  cannot take it as a rule. `--agent` makes the session run as the stage's agent, with its prompt, model and `tools`,
+- **Claude Code (`claude`).** `claude -p "<prompt>" --output-format stream-json --verbose --agent <agent-id>
+  --allowedTools "<rule>,<rule>"`, with the stage's final message in the `result` of the last `result` message. The
+  prompt comes right after `-p`, so `--allowedTools` cannot take it as a rule. `--agent` makes the session run as the stage's agent, with its prompt, model and `tools`,
   and that `tools` list caps which tools the session has.
 - **Claude permissions.** Claude has no approval list separate from `tools`. The runner passes `--allowedTools` with one
   rule for each tool in the `tools` list of the definition the harness would use, so every tool the definition makes

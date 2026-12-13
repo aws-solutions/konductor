@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The `claude` harness: one headless Claude Code session for each agent stage (spec: "Harness invocation").
 //!
-//! The session is `claude -p "<prompt>" --output-format json --agent <id> [--allowedTools "<rule>,<rule>"]`, started in
-//! the project root through the [`ProcessLauncher`] port. Its final message is the `result` field of the JSON reply on
-//! standard output.
+//! The session is `claude -p "<prompt>" --output-format stream-json --verbose --agent <id> [--allowedTools
+//! "<rule>,<rule>"]`, started in the project root through the [`ProcessLauncher`] port. `claude` refuses stream-json
+//! under `-p` without `--verbose`. Its standard output is one JSON message per line, and its final message is the
+//! `result` field of the last `result` message.
+//!
+//! **The stream.** As the session prints, each assistant text and each tool use becomes a console line and a record
+//! for the stage's output file ([`stream_records`]). A tool use keeps its name and a summary of at most 200 bytes.
+//! Thinking blocks, tool results and every other message give nothing, so a tool result body never reaches the file
+//! or the console. A line the launcher cut at 64 KiB does not parse, and gives one `note` record and none of its text.
 //!
 //! **Argument order.** The prompt comes right after `-p`, and `--allowedTools` comes last, because the flag takes a
 //! list and would read any argument after it as another rule.
@@ -13,12 +19,12 @@
 //! tools the definition makes available run without asking, and nothing else does. It passes no permission mode and no
 //! flag that skips permission checks. The user's settings can still deny a tool in the list.
 //!
-//! **The reply.** A reply that is not JSON, or has no string `result` (for example because the 16 MiB tail cut off its
-//! start), gives an empty final message and one line on standard error. The exit status then decides: not 0 is a failed
-//! session, and 0 is a missing result line. A reply with `is_error: true` is a failed session, even when the exit
-//! status is 0. The launcher keeps the first 64 KiB of the output as well as the last 16 MiB. `result` is written before
-//! the long fields, so when a reply over the cap has lost its start, a session that exited 0 is read from that head
-//! ([`read_head_result`]), and only a head with no complete `result` is a missing result, with a note that says the
+//! **The reply.** Output with no `result` message that parses, or whose last one has no string `result`, gives an
+//! empty final message and one line on standard error. The exit status then decides: not 0 is a failed session, and 0
+//! is a missing result line. A last `result` message with `is_error: true` is a failed session, even when the exit
+//! status is 0. The launcher keeps the last 16 MiB of the output. A `result` message longer than that does not parse
+//! there, but the stream tap saw the first 64 KiB of it, so a session that exited 0 is read from that start when its
+//! `result` is complete in it ([`read_head_result`]). Otherwise it is a missing result, with a note that says the
 //! output was truncated. A session that exited with another status stays a failure.
 //!
 //! **Standard error.** When a session fails, the last 4 KiB of its standard error are printed under the failure line,
@@ -27,30 +33,46 @@
 //!
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness.
 
-use workflow_core::events::clean_kept_text;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use workflow_core::events::{clean_kept_text, cut_line, ConsoleTap, ConsoleTaps};
 use workflow_core::json::{self, Json};
+use workflow_core::limits::MAX_KEPT_STREAM_BYTES;
 use workflow_core::ports::{
     AgentCatalog, AgentTools, Harness, Launch, LaunchEnd, ProcessGroup, ProcessLauncher, Runner,
-    Session, SessionEnd, SessionOutcome,
+    Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
 };
 use workflow_core::trust::plain;
 
 use crate::agent_catalog::FileAgentCatalog;
 use crate::kiro_harness::tell;
 
-/// How much of a session's standard output this harness keeps: the last 16 MiB. The reply is one JSON document that is
-/// read whole, and `result` comes before `usage`, `modelUsage` and `permission_denials`, which can hold the full content
-/// of every denied call. The shared cap of 1 MiB would cut the start of a long reply, and `result` with it. The launcher
-/// keeps only a tail, so this is raised instead of reading a head. A reply that still passes it is reported as truncated.
-/// The launcher holds up to twice this in memory while the session runs, and a copy of it as text when it ends, so a
-/// session costs at most about 80 MiB, once, and no session runs at the same time as another. A test reply of 17 MiB
-/// peaked at 56 MiB of resident memory in a debug build.
+/// How much of a session's standard output this harness keeps: the last 16 MiB. The last `result` message is read
+/// whole, and it holds `usage`, `modelUsage` and `permission_denials`, which can hold the full content of every denied
+/// call. The shared cap of 1 MiB would cut the start of a long one, and `result` with it. A `result` message that
+/// still passes it is read from the start the stream tap saw, or reported as truncated. The launcher holds
+/// up to twice this in memory while the session runs, and a copy of it as text when it ends, so a session costs at most
+/// about 80 MiB, once, and no session runs at the same time as another. A test reply of 17 MiB peaked at 56 MiB of
+/// resident memory in a debug build.
 pub const KEEP_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
-/// How much of the start of a session's standard output this harness keeps as well: the first 64 KiB. `result` is the
-/// first long field of the reply, so when a reply passes [`KEEP_OUTPUT_BYTES`] and loses its start in the tail, the head
-/// still holds it ([`read_head_result`]).
-pub const KEEP_HEAD_BYTES: usize = 64 * 1024;
+/// The most bytes of the summary a `tool` record keeps of what a tool was called on.
+pub const MAX_TOOL_SUMMARY_BYTES: usize = 200;
+
+/// The fields of a tool call's input that say what it was called on, in the order they are looked for. A call with
+/// none of them keeps only its name.
+const SUMMARY_FIELDS: [&str; 7] = [
+    "file_path",
+    "path",
+    "command",
+    "pattern",
+    "url",
+    "query",
+    "description",
+];
+
+/// The `note` record for a stream line that is not JSON.
+pub const UNREAD_EVENT: &str = "A long event was not shown: the line was over 64 KiB, or not JSON.";
 
 /// What the runner passes as `--allowedTools` for one agent definition.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,7 +148,8 @@ pub fn claude_args(agent: &str, rules: &[String], prompt: &str) -> Vec<String> {
         "-p".to_string(),
         prompt.to_string(),
         "--output-format".to_string(),
-        "json".to_string(),
+        "stream-json".to_string(),
+        "--verbose".to_string(),
         "--agent".to_string(),
         agent.to_string(),
     ];
@@ -137,20 +160,27 @@ pub fn claude_args(agent: &str, rules: &[String], prompt: &str) -> Vec<String> {
     args
 }
 
-/// What the standard output of `claude -p --output-format json` held.
+/// What the last `result` message of `claude -p --output-format stream-json` held.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reply {
     /// The `result` field.
     Result(String),
-    /// A reply with `is_error: true`. The text is its `result`, or else its `subtype`, or empty.
+    /// A message with `is_error: true`. The text is its `result`, or else its `subtype`, or empty.
     Failed(String),
-    /// Not JSON, not an object, or no string `result`.
+    /// No `result` message that parses, or no string `result` in the last one.
     Unreadable,
 }
 
-/// Reads the reply of a session.
+/// Reads the reply of a session from the last line that is a `result` message. A task notification can follow a
+/// result and start another turn, so the last one wins. A line that does not parse, such as a first line the tail cut,
+/// is skipped.
 pub fn read_reply(stdout: &str) -> Reply {
-    let Ok(value) = json::parse(stdout) else {
+    let Some(value) = stdout
+        .lines()
+        .rev()
+        .filter_map(|line| json::parse(line).ok())
+        .find(|value| value.get("type").and_then(Json::as_str) == Some("result"))
+    else {
         return Reply::Unreadable;
     };
     let text = |key: &str| value.get(key).and_then(Json::as_str).map(str::to_string);
@@ -167,7 +197,126 @@ pub fn read_reply(stdout: &str) -> Reply {
     }
 }
 
-/// The `result` string of a reply whose start was kept but whose end was not: the first bytes of the standard output.
+/// The records one line of the stream gives. Only an `assistant` message gives any: an `out` record for each text
+/// block and a `tool` record for each tool use, in order. A line that is not JSON gives one `note` record and none of
+/// its text, since a cut line can hold the start of a tool result.
+pub fn stream_records(line: &str) -> Vec<StreamRecord> {
+    if line.trim().is_empty() {
+        return Vec::new();
+    }
+    let Ok(value) = json::parse(line) else {
+        return vec![StreamRecord {
+            kind: StreamKind::Note,
+            text: UNREAD_EVENT.to_string(),
+        }];
+    };
+    if value.get("type").and_then(Json::as_str) != Some("assistant") {
+        return Vec::new();
+    }
+    value
+        .get("message")
+        .and_then(|message| message.get("content"))
+        .and_then(Json::as_array)
+        .map_or_else(Vec::new, |blocks| {
+            blocks.iter().filter_map(block_record).collect()
+        })
+}
+
+fn block_record(block: &Json) -> Option<StreamRecord> {
+    let (kind, text) = match block.get("type")?.as_str()? {
+        "text" => (StreamKind::Out, block.get("text")?.as_str()?.to_string()),
+        "tool_use" => {
+            let name = block.get("name")?.as_str()?;
+            let summary = block.get("input").and_then(|input| {
+                SUMMARY_FIELDS
+                    .iter()
+                    .find_map(|field| input.get(field)?.as_str())
+            });
+            let text = match summary {
+                Some(summary) => format!("{name}: {}", tool_summary(summary)),
+                None => name.to_string(),
+            };
+            (StreamKind::Tool, text)
+        }
+        _ => return None,
+    };
+    (!text.trim().is_empty()).then_some(StreamRecord { kind, text })
+}
+
+/// `text` on one line, cleaned and then cut to [`MAX_TOOL_SUMMARY_BYTES`], so the cut never leaves part of a secret to
+/// be judged alone.
+fn tool_summary(text: &str) -> String {
+    let one_line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    cut_line(&clean_kept_text(&one_line), MAX_TOOL_SUMMARY_BYTES).to_string()
+}
+
+/// The console lines of a record: each line of an agent's text, and one marked line for anything else.
+fn console_lines(record: &StreamRecord) -> Vec<String> {
+    match record.kind {
+        StreamKind::Out => record.text.lines().map(str::to_string).collect(),
+        kind => vec![format!("[{}] {}", kind.as_str(), record.text)],
+    }
+}
+
+/// What the stream tap of one session keeps.
+#[derive(Debug, Default)]
+struct Kept {
+    records: Vec<StreamRecord>,
+    bytes: usize,
+    full: bool,
+    /// The reply read from the start of the last line that was not JSON, for a `result` message too long to keep.
+    cut_reply: Option<Reply>,
+}
+
+impl Kept {
+    /// Keeps `record` while the texts kept stay within `cap` bytes. The first record past it is one `cut` record, and
+    /// nothing is kept after that.
+    fn push(&mut self, record: StreamRecord, cap: usize) {
+        if self.full {
+            return;
+        }
+        if self.bytes + record.text.len() > cap {
+            self.full = true;
+            self.records.push(StreamRecord {
+                kind: StreamKind::Cut,
+                text: "Later lines of the session were not kept.".to_string(),
+            });
+            return;
+        }
+        self.bytes += record.text.len();
+        self.records.push(record);
+    }
+
+    /// Reads one line of the stream: keeps its records and gives their console lines to `console`.
+    fn read_line(&mut self, line: &str, console: Option<&ConsoleTap>, cap: usize) {
+        let records = stream_records(line);
+        if records.first().map(|r| r.kind) == Some(StreamKind::Note) {
+            if let Some(reply) = read_head_result(line) {
+                self.cut_reply = Some(reply);
+            }
+        }
+        for record in records {
+            if let Some(console) = console {
+                for text in console_lines(&record) {
+                    console.line(&text);
+                }
+            }
+            self.push(record, cap);
+        }
+    }
+}
+
+/// The tap a session's standard output goes through: each line is read into `kept`, and its console lines go on to
+/// `console`.
+fn stream_tap(kept: Arc<Mutex<Kept>>, console: Option<ConsoleTap>) -> ConsoleTap {
+    ConsoleTap::new(Arc::new(move |line: &str| {
+        kept.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .read_line(line, console.as_ref(), MAX_KEPT_STREAM_BYTES);
+    }))
+}
+
+/// The `result` string of a reply whose start was kept but whose end was not: the first bytes of one line.
 ///
 /// This is a bounded scan of the top-level object, not a pattern search over the text. It reads keys and skips values
 /// one by one, so a `"result"` inside another field's string or object is never taken. It returns `None` when the head
@@ -335,6 +484,8 @@ pub struct ClaudeHarness<'a> {
     cwd: String,
     /// Told one line when a session does not end well, with the stage and why.
     note: Box<dyn FnMut(&str) + 'a>,
+    /// Where the console lines of a session go as it prints them. `None` keeps them for the stage's output file only.
+    console: Option<ConsoleTaps>,
 }
 
 impl<'a> ClaudeHarness<'a> {
@@ -353,7 +504,14 @@ impl<'a> ClaudeHarness<'a> {
             program: program.to_string(),
             cwd: cwd.to_string(),
             note,
+            console: None,
         }
+    }
+
+    /// The harness gives the console lines of each session to the tap that `console` makes for the stage.
+    pub fn with_console(mut self, console: Option<ConsoleTaps>) -> ClaudeHarness<'a> {
+        self.console = console;
+        self
     }
 
     fn refuse(&mut self, stage: &str, why: &str) -> SessionOutcome {
@@ -369,6 +527,7 @@ impl<'a> ClaudeHarness<'a> {
             final_message: String::new(),
             errors_tail: String::new(),
             notes,
+            stream: Vec::new(),
         }
     }
 }
@@ -412,18 +571,25 @@ impl Harness for ClaudeHarness<'_> {
             }
         };
         let args = claude_args(session.agent, &rules, session.prompt);
-        let launched = self.launcher.launch(
+        let console = self.console.as_ref().map(|taps| taps.tap(stage));
+        let kept = Arc::new(Mutex::new(Kept::default()));
+        let launched = self.launcher.launch_tapped(
             &Launch {
                 program: &self.program,
                 args: &args,
                 cwd: &self.cwd,
                 time_limit_ms: session.time_limit_ms,
                 keep_output_bytes: KEEP_OUTPUT_BYTES,
-                keep_head_bytes: KEEP_HEAD_BYTES,
+                keep_head_bytes: 0,
                 merge_errors: false,
             },
+            &stream_tap(Arc::clone(&kept), console.clone()),
             started,
         );
+        if let Some(console) = &console {
+            console.close();
+        }
+        let kept = std::mem::take(&mut *kept.lock().unwrap_or_else(PoisonError::into_inner));
         let errors = Some(launched.errors.as_str());
         let mut say =
             |line: String, errors: Option<&str>| tell(&mut *self.note, &mut notes, line, errors);
@@ -458,10 +624,10 @@ impl Harness for ClaudeHarness<'_> {
                     // Only the last KEEP_OUTPUT_BYTES are kept, so a longer reply has lost its start and no
                     // longer parses. A cut at a character boundary can leave a few bytes less than the cap.
                     let truncated = launched.output.len() + 4 > KEEP_OUTPUT_BYTES;
-                    // The head still holds `result`, which comes before the long fields. It is read only for a
+                    // The tap saw the start of the line, which may hold a complete `result`. It is read only for a
                     // session that exited 0, so a failed session stays a failure.
                     let from_head = if truncated && code == 0 {
-                        read_head_result(&launched.head)
+                        kept.cut_reply
                     } else {
                         None
                     };
@@ -479,8 +645,8 @@ impl Harness for ClaudeHarness<'_> {
                         }
                         _ => {
                             let cut = if truncated {
-                                " The output was truncated: the runner keeps the first 64 KiB and the last 16 MiB of \
-                                 it, and no complete `result` was in the first 64 KiB."
+                                " The output was truncated: the runner keeps the last 16 MiB of it and the first 64 \
+                                 KiB of each line, and no complete `result` was in them."
                             } else {
                                 ""
                             };
@@ -536,6 +702,7 @@ impl Harness for ClaudeHarness<'_> {
             final_message,
             errors_tail: launched.errors,
             notes,
+            stream: kept.records,
         }
     }
 }
@@ -565,7 +732,8 @@ mod tests {
                 "-p",
                 "Goal: x",
                 "--output-format",
-                "json",
+                "stream-json",
+                "--verbose",
                 "--agent",
                 "k-a",
                 "--allowedTools",
@@ -579,7 +747,15 @@ mod tests {
         let args = claude_args("k-a", &[], "p");
         assert_eq!(
             args,
-            ["-p", "p", "--output-format", "json", "--agent", "k-a"]
+            [
+                "-p",
+                "p",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--agent",
+                "k-a"
+            ]
         );
         let all = claude_args("k-a", &strings(&["Read"]), "p").join(" ");
         assert!(
@@ -691,7 +867,7 @@ mod tests {
             Reply::Result("hi\nKONDUCTOR_RESULT {}".to_string())
         );
         assert_eq!(
-            read_reply("  {\"result\":\"\"}\n"),
+            read_reply("  {\"type\":\"result\",\"result\":\"\"}\n"),
             Reply::Result(String::new())
         );
     }
@@ -703,7 +879,9 @@ mod tests {
             "plain text",
             "{\"result\":",
             "[]",
-            "{\"result\":3}",
+            "{\"type\":\"result\",\"result\":3}",
+            "{\"result\":\"no type\"}",
+            "{\"type\":\"assistant\",\"result\":\"x\"}",
             "{}",
             "{\"a\":1} x",
         ] {
@@ -747,16 +925,149 @@ mod tests {
     #[test]
     fn an_error_reply_is_a_failure_with_its_text() {
         assert_eq!(
-            read_reply(r#"{"is_error":true,"result":"Not logged in"}"#),
+            read_reply(r#"{"type":"result","is_error":true,"result":"Not logged in"}"#),
             Reply::Failed("Not logged in".to_string())
         );
         assert_eq!(
-            read_reply(r#"{"is_error":true,"subtype":"error_max_turns"}"#),
+            read_reply(r#"{"type":"result","is_error":true,"subtype":"error_max_turns"}"#),
             Reply::Failed("error_max_turns".to_string())
         );
         assert_eq!(
-            read_reply(r#"{"is_error":true}"#),
+            read_reply(r#"{"type":"result","is_error":true}"#),
             Reply::Failed(String::new())
+        );
+    }
+
+    const FIXTURE: &str = include_str!("../tests/fixtures/claude-stream.jsonl");
+    const SECOND_RESULT: &str =
+        "Second turn: written.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"PLAN.md\"]}";
+
+    fn read_fixture() -> (Kept, Vec<String>) {
+        let shown = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&shown);
+        let console = ConsoleTap::new(Arc::new(move |line: &str| {
+            sink.lock().unwrap().push(line.to_string());
+        }));
+        let mut kept = Kept::default();
+        for line in FIXTURE.lines() {
+            kept.read_line(line, Some(&console), MAX_KEPT_STREAM_BYTES);
+        }
+        let shown = shown.lock().unwrap().clone();
+        (kept, shown)
+    }
+
+    fn record(kind: StreamKind, text: &str) -> StreamRecord {
+        StreamRecord {
+            kind,
+            text: text.to_string(),
+        }
+    }
+
+    #[test]
+    fn the_recorded_stream_gives_out_and_tool_records_in_order() {
+        let (kept, shown) = read_fixture();
+        assert_eq!(
+            kept.records,
+            [
+                record(StreamKind::Out, "I will read the plan.\nThen write it."),
+                record(StreamKind::Tool, "Read: docs/PLAN.md"),
+                record(
+                    StreamKind::Tool,
+                    "Bash: curl -H 'token: (not shown)' https://example.com"
+                ),
+                record(
+                    StreamKind::Out,
+                    "First turn done.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}"
+                ),
+                record(StreamKind::Out, SECOND_RESULT),
+            ]
+        );
+        assert_eq!(
+            &shown[..3],
+            [
+                "I will read the plan.",
+                "Then write it.",
+                "[tool] Read: docs/PLAN.md"
+            ]
+        );
+    }
+
+    #[test]
+    fn no_tool_result_body_or_thinking_reaches_a_record_or_a_console_line() {
+        let (kept, shown) = read_fixture();
+        let all = format!("{:?} {shown:?}", kept.records);
+        assert!(
+            FIXTURE.contains("TOOL-RESULT-MARKER-42") && FIXTURE.contains("THINKING-MARKER-91")
+        );
+        assert!(!all.contains("TOOL-RESULT-MARKER-42"), "{all}");
+        assert!(!all.contains("THINKING-MARKER-91"), "{all}");
+    }
+
+    #[test]
+    fn the_final_message_is_the_result_of_the_last_result_message() {
+        assert_eq!(
+            read_reply(FIXTURE),
+            Reply::Result(SECOND_RESULT.to_string())
+        );
+    }
+
+    #[test]
+    fn a_line_that_is_not_json_gives_one_note_and_none_of_its_text() {
+        let cut = format!(
+            "{{\"type\":\"user\",\"tool_use_result\":\"SECRET-BODY {}",
+            "x".repeat(70_000)
+        );
+        assert_eq!(
+            stream_records(&cut),
+            [record(StreamKind::Note, UNREAD_EVENT)]
+        );
+        assert!(stream_records("").is_empty() && stream_records("  ").is_empty());
+    }
+
+    #[test]
+    fn a_cut_result_line_is_read_from_its_start() {
+        let mut kept = Kept::default();
+        kept.read_line(
+            "{\"type\":\"result\",\"is_error\":false,\"result\":\"done\",\"usage\":{\"x\":\"",
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        assert_eq!(kept.cut_reply, Some(Reply::Result("done".to_string())));
+        assert_eq!(kept.records, [record(StreamKind::Note, UNREAD_EVENT)]);
+    }
+
+    #[test]
+    fn a_tool_summary_is_cleaned_before_it_is_cut_to_200_bytes() {
+        let key = "sk9f8e7d6c5b4a3f2e1d0c9b8a7z6y5x4w3v2u1";
+        let command = format!("{} {key}", "a".repeat(190));
+        let line = format!(
+            "{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{{\"command\":\"{command}\"}}}}]}}}}"
+        );
+        let records = stream_records(&line);
+        let summary = records[0].text.strip_prefix("Bash: ").unwrap();
+        assert!(summary.len() <= 200, "{}", summary.len());
+        assert!(!summary.contains(&key[..6]), "{summary}");
+    }
+
+    #[test]
+    fn a_tool_use_with_no_summary_field_keeps_only_its_name() {
+        let line = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"content":"BODY-MARKER"}}]}}"#;
+        assert_eq!(stream_records(line), [record(StreamKind::Tool, "Write")]);
+    }
+
+    #[test]
+    fn past_the_cap_one_cut_record_is_kept_and_nothing_after_it() {
+        let mut kept = Kept::default();
+        for text in ["12345", "678", "9", "more"] {
+            kept.push(record(StreamKind::Out, text), 8);
+        }
+        assert_eq!(
+            kept.records,
+            [
+                record(StreamKind::Out, "12345"),
+                record(StreamKind::Out, "678"),
+                record(StreamKind::Cut, "Later lines of the session were not kept."),
+            ]
         );
     }
 }

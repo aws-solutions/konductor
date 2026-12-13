@@ -395,6 +395,7 @@ impl Harness for FakeHarness {
             final_message: entry.reply.clone(),
             errors_tail: entry.stderr.clone(),
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 }
@@ -406,6 +407,7 @@ fn ended(end: SessionEnd) -> SessionOutcome {
         final_message: String::new(),
         errors_tail: String::new(),
         notes: Vec::new(),
+        stream: Vec::new(),
     }
 }
 

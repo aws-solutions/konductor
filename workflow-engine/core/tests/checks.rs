@@ -38,6 +38,7 @@ impl Harness for Succeeds {
             final_message: DONE.to_string(),
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 }

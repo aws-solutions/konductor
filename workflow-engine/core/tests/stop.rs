@@ -98,6 +98,7 @@ impl Harness for Scripted {
             final_message: self.message.clone(),
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 }

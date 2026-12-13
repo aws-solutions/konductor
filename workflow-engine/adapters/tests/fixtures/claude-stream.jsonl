@@ -1,0 +1,11 @@
+{"type":"system","subtype":"init","session_id":"s-1","tools":["Read","Bash"],"model":"m"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"THINKING-MARKER-91 a private plan","signature":"x"},{"type":"text","text":"I will read the plan.\nThen write it."}]},"session_id":"s-1"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"docs/PLAN.md"}}]},"session_id":"s-1"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"TOOL-RESULT-MARKER-42 the file body"}]},"session_id":"s-1","tool_use_result":{"file":{"content":"TOOL-RESULT-MARKER-42 the file body"}}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"curl -H 'token: sk9f8e7d6c5b4a3f2e1d0c9b8a7'\n  https://example.com","description":"fetch"}}]},"session_id":"s-1"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","content":[{"type":"text","text":"TOOL-RESULT-MARKER-42 output"}]}]},"session_id":"s-1"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"First turn done.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}"}]},"session_id":"s-1"}
+{"type":"result","subtype":"success","is_error":false,"result":"First turn done.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}","session_id":"s-1"}
+{"type":"system","subtype":"task_notification","session_id":"s-1"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Second turn: written.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"PLAN.md\"]}"}]},"session_id":"s-1"}
+{"type":"result","subtype":"success","is_error":false,"result":"Second turn: written.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"PLAN.md\"]}","permission_denials":[],"session_id":"s-1"}

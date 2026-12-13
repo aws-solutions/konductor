@@ -749,6 +749,7 @@ fn not_started() -> SessionOutcome {
         final_message: String::new(),
         errors_tail: String::new(),
         notes: Vec::new(),
+        stream: Vec::new(),
     }
 }
 

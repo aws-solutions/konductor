@@ -395,8 +395,9 @@ fn whole_lines(tail: &str, cap: usize) -> &str {
 /// The most bytes of the text of one record of a stage's output file.
 pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 
-/// The stage output file of a session, as JSON Lines of `{"kind": ..., "text": ...}`: the final message (`final`), the
-/// tail of standard error (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`] and
+/// The stage output file of a session, as JSON Lines of `{"kind": ..., "text": ...}`: what the session printed as it
+/// ran (`out`, `tool`, `note`, `cut`, in order), then the final message (`final`), the tail of standard error
+/// (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`] and
 /// then split into records of at most [`MAX_RECORD_BYTES`], so a split never breaks a token before it is judged. Only
 /// the last [`MAX_KEPT_FINAL_BYTES`] of the cleaned final message are kept, after a `cut` record that says how many
 /// bytes went. A final message within 3 bytes of [`MAX_SESSION_OUTPUT_BYTES`], or a stderr tail within 3 bytes of
@@ -415,6 +416,9 @@ pub fn stage_records(outcome: &SessionOutcome) -> String {
             rest = &rest[part.len()..];
         }
     };
+    for record in &outcome.stream {
+        push(record.kind.as_str(), &clean_kept_text(&record.text));
+    }
     let message = clean_kept_text(whole_lines(
         &outcome.final_message,
         MAX_SESSION_OUTPUT_BYTES,
@@ -1141,6 +1145,7 @@ mod tests {
             final_message: final_message.to_string(),
             errors_tail: errors_tail.to_string(),
             notes: notes.iter().map(|n| n.to_string()).collect(),
+            stream: Vec::new(),
         }
     }
 

@@ -175,6 +175,7 @@ reference.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, secret-looking values hidden.
+- `--harness claude` stages show their text and tool calls live and keep them in `stages/`, never a tool result.
 
 ### Changed
 

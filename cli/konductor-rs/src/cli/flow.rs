@@ -891,7 +891,7 @@ struct Programs<'a> {
 /// The harness of a run. `script` is the loaded fake script, which only the `fake` harness has. A real harness starts
 /// its sessions in `project_root` and says on standard error when one does not end well. The caller has checked that
 /// the program of a real harness was found. `console` is where the harness gives the lines its sessions print as they
-/// print them: the fake harness and `kiro-cli` take it, and `claude` prints one document at the end and has no lines.
+/// print them.
 #[allow(clippy::too_many_arguments)]
 fn build_harness<'a>(
     choice: &HarnessChoice,
@@ -921,13 +921,16 @@ fn build_harness<'a>(
                 let _ = writeln!(std::io::stderr(), "{prefix} {line}");
             });
             match choice {
-                HarnessChoice::Claude => Box::new(ClaudeHarness::new(
-                    launcher,
-                    claude_catalog,
-                    programs.claude.expect("checked above: claude was found"),
-                    &cwd,
-                    note,
-                )),
+                HarnessChoice::Claude => Box::new(
+                    ClaudeHarness::new(
+                        launcher,
+                        claude_catalog,
+                        programs.claude.expect("checked above: claude was found"),
+                        &cwd,
+                        note,
+                    )
+                    .with_console(console),
+                ),
                 _ => Box::new(
                     KiroHarness::new(
                         launcher,
@@ -6031,6 +6034,7 @@ mod tests {
                 final_message: String::new(),
                 errors_tail: String::new(),
                 notes: Vec::new(),
+                stream: Vec::new(),
             }
         }
     }

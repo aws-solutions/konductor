@@ -56,6 +56,15 @@ fn program() -> String {
         .unwrap_or_else(|| "claude".to_string())
 }
 
+/// The last `result` message of a stream-json output, as the harness finds it.
+fn last_result(stdout: &str) -> Option<Json> {
+    stdout
+        .lines()
+        .rev()
+        .filter_map(|line| json::parse(line).ok())
+        .find(|value| value.get("type").and_then(Json::as_str) == Some("result"))
+}
+
 /// What a session printed, read the way the harness reads it.
 struct Reply {
     exit: Option<i32>,
@@ -205,7 +214,7 @@ impl Lab {
         let stdout = reader.join().unwrap_or_default();
         Reply {
             exit: status.and_then(|s| s.code()),
-            json: json::parse(&stdout).ok(),
+            json: last_result(&stdout),
             stdout,
         }
     }
@@ -489,7 +498,8 @@ fn g_the_prompt_is_not_consumed_as_an_allowed_tools_rule() {
     let wrong: Vec<String> = [
         "-p",
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--agent",
         "conf-r",
         "--setting-sources",
