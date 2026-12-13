@@ -14,6 +14,7 @@ import {
   passed,
 } from '../test-support/held-events';
 import {
+  RESUME_ASKING,
   RESUME_REFUSED,
   RESUME_WHILE_GOING,
   type ResumeRun,
@@ -70,10 +71,11 @@ function drawn({
   const events = new HeldEvents();
   const onResumed = vi.fn();
   const onAnnounce = vi.fn();
-  render(
+  const refreshRuns = vi.fn();
+  const view = render(
     <RunsView
       runs={runs}
-      refreshRuns={() => {}}
+      refreshRuns={refreshRuns}
       workflow={HELLO_VIEW}
       harness="kiro-cli"
       text={HELLO_TEXT}
@@ -90,7 +92,7 @@ function drawn({
       onAnnounce={onAnnounce}
     />,
   );
-  return { events, onResumed, onAnnounce };
+  return { events, onResumed, onAnnounce, refreshRuns, view };
 }
 
 async function openHalted(events: HeldEvents, runId = HALTED_ID) {
@@ -116,7 +118,7 @@ describe('RunsView, Resume', () => {
     const { events } = drawn({ resumeRun: vi.fn() });
     await openHalted(events);
     expect(resumeButton()).not.toBeNull();
-    expect(resumeButton()!.hasAttribute('disabled')).toBe(false);
+    expect(resumeButton()!.getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('offers no Resume on a passed run', async () => {
@@ -148,7 +150,9 @@ describe('RunsView, Resume', () => {
     const resumeRun = vi.fn();
     const { events } = drawn({ resumeRun, runActive: true });
     await openHalted(events);
-    expect(resumeButton()!.hasAttribute('disabled')).toBe(true);
+    expect(resumeButton()!.getAttribute('aria-disabled')).toBe('true');
+    // Off with a reason, so it stays in the Tab order.
+    expect(resumeButton()!.hasAttribute('disabled')).toBe(false);
     expect(screen.getByTestId('runs-resume-off').textContent).toContain(
       RESUME_WHILE_GOING,
     );
@@ -235,4 +239,69 @@ describe('RunsView, Resume', () => {
       expect(document.activeElement).toBe(resumeButton());
     },
   );
+
+  it('still hands on a run whose answer comes after All runs, and stays on the list', async () => {
+    let answer: (r: { runId: string; resumedFrom: string }) => void = () => {};
+    const resumeRun = vi.fn<ResumeRun>(
+      () =>
+        new Promise((ok) => {
+          answer = ok;
+        }),
+    );
+    const { events, onResumed } = drawn({ resumeRun });
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await act(async () => answer({ runId: NEW_ID, resumedFrom: HALTED_ID }));
+    expect(onResumed).toHaveBeenCalledWith({
+      runId: NEW_ID,
+      resumedFrom: HALTED_ID,
+    });
+    expect(screen.queryByRole('region', { name: `Run ${NEW_ID}` })).toBeNull();
+  });
+
+  it('still hands on a run whose answer comes after the place is left', async () => {
+    let answer: (r: { runId: string; resumedFrom: string }) => void = () => {};
+    const resumeRun = vi.fn<ResumeRun>(
+      () =>
+        new Promise((ok) => {
+          answer = ok;
+        }),
+    );
+    const { events, onResumed, view } = drawn({ resumeRun });
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    view.unmount();
+    await act(async () => answer({ runId: NEW_ID, resumedFrom: HALTED_ID }));
+    expect(onResumed).toHaveBeenCalledWith({
+      runId: NEW_ID,
+      resumedFrom: HALTED_ID,
+    });
+  });
+
+  it('reads the list again after a refusal, so All runs can show a run it hid', async () => {
+    const resumeRun = vi.fn<ResumeRun>(() =>
+      Promise.reject(new ApiError('No answer.', 0)),
+    );
+    const { events, refreshRuns } = drawn({ resumeRun });
+    await openHalted(events);
+    const before = refreshRuns.mock.calls.length;
+    fireEvent.click(resumeButton()!);
+    await settle();
+    expect(screen.getByTestId('runs-resume-error').textContent).toContain(
+      'Go back to All runs',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await settle();
+    expect(refreshRuns.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it('says that it is asking while the resume is in flight', async () => {
+    const resumeRun = vi.fn<ResumeRun>(() => new Promise(() => {}));
+    const { events, onAnnounce } = drawn({ resumeRun });
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    await settle();
+    expect(onAnnounce).toHaveBeenLastCalledWith(RESUME_ASKING);
+  });
 });

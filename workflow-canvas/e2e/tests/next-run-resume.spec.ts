@@ -8,6 +8,7 @@ import {
   openHalted,
   OUTPUTS_CHANGED,
 } from '../support/resume-routes';
+import { runBody, running } from '../support/run-routes';
 import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 const resumeButton = (canvas: WorkflowCanvasPage) =>
@@ -144,4 +145,41 @@ test('offers no Resume and no link on a server without resumeRun', async ({
   await expect(page.getByTestId('runs-resumed-from')).toHaveCount(0);
   // The run's own read is only for its harness, which the row has here.
   expect(reads).toEqual([]);
+});
+
+test('keeps Resume off, with the reason, while a run of the recipe is going', async ({
+  canvas,
+}) => {
+  const going = '20261024-0600-g0ing';
+  const { posts } = await answerResumable(canvas.page);
+  // Registered after the routes above, so these win for the run started here.
+  await canvas.page.route('**/api/run', (route) =>
+    route.fulfill({ status: 202, json: { run_id: going } }),
+  );
+  await canvas.page.route(`**/api/runs/${going}`, (route) =>
+    route.fulfill({
+      json: runBody({
+        draft: { status: 'running' },
+        review: { status: 'pending' },
+      }),
+    }),
+  );
+  await canvas.page.route(`**/api/runs/${going}/events*`, (route) =>
+    route.fulfill({
+      json: { events: [running(1, 'draft')], next: 1, finished: false },
+    }),
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.stopRun).toBeVisible();
+
+  await openHalted(canvas);
+
+  await expect(resumeButton(canvas)).toHaveAttribute('aria-disabled', 'true');
+  await expect(canvas.page.getByTestId('runs-resume-off')).toHaveText(
+    'Another run is going. Resume is on again once it ends.',
+  );
+  await resumeButton(canvas).focus();
+  await expect(resumeButton(canvas)).toBeFocused();
+  expect(posts()).toBe(0);
 });

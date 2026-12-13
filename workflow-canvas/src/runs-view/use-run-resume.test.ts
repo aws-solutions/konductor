@@ -41,10 +41,10 @@ describe('useRunResume', () => {
     expect(result.current.state).toEqual({ kind: 'asking' });
 
     await act(async () => settle({ runId: NEW_ID, resumedFrom: OLD_ID }));
-    expect(onResumed).toHaveBeenCalledWith({
-      runId: NEW_ID,
-      resumedFrom: OLD_ID,
-    });
+    expect(onResumed).toHaveBeenCalledWith(
+      { runId: NEW_ID, resumedFrom: OLD_ID },
+      true,
+    );
     expect(result.current.state).toEqual({ kind: 'idle' });
   });
 
@@ -76,9 +76,9 @@ describe('useRunResume', () => {
     expect(result.current.state).toEqual({ kind: 'idle' });
   });
 
-  it('drops the ask in flight when the run changes, and tells nobody', async () => {
-    // This answer comes even after the abort, as a reply already on its way
-    // would.
+  it('still hands on a run the server started after the run changed', async () => {
+    // This answer comes after the run changed, as a reply already on its
+    // way would.
     let settle: (resumed: Resumed) => void = () => undefined;
     const resume = vi.fn<ResumeRun>(
       () =>
@@ -95,8 +95,12 @@ describe('useRunResume', () => {
     act(() => result.current.ask());
     rerender({ runId: OTHER_ID });
     await act(async () => settle({ runId: NEW_ID, resumedFrom: OLD_ID }));
-    expect(onResumed).not.toHaveBeenCalled();
-    expect(resume.mock.calls[0]?.[1].aborted).toBe(true);
+    expect(onResumed).toHaveBeenCalledWith(
+      { runId: NEW_ID, resumedFrom: OLD_ID },
+      false,
+    );
+    expect(resume.mock.calls[0]?.[1].aborted).toBe(false);
+    expect(result.current.state).toEqual({ kind: 'idle' });
   });
 
   it('asks nothing on a server that does not serve the call', () => {

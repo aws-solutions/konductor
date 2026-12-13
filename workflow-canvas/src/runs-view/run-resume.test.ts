@@ -63,6 +63,12 @@ describe('resumeRefusalOf', () => {
     expect(refusal.fix).toContain('Wait for it to end');
   });
 
+  it('says that a 202 it could not read started a run', () => {
+    const refusal = resumeRefusalOf(new ApiError('Unreadable.', 202));
+    expect(refusal.sentence).toContain('started the new run');
+    expect(refusal.sentence).not.toContain('did not answer');
+  });
+
   it('says that no answer may still have started a run', () => {
     const refusal = resumeRefusalOf(new ApiError('No answer.', 0));
     expect(refusal.sentence).toContain('may have started');

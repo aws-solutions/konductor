@@ -908,12 +908,12 @@ export function createNextPorts(
         jsonPost({}),
         signal,
       );
-      // The server took the resume, so a reply this page cannot read is no
-      // refusal: the new run may well be going.
+      // The server took the resume, so a reply this page cannot read keeps
+      // its 202: the new run may well be going.
       try {
         return parseRunResumed(body);
       } catch {
-        throw new ApiError(RUN_ACCEPTED_UNREADABLE, 0);
+        throw new ApiError(RUN_ACCEPTED_UNREADABLE, 202);
       }
     },
     validate: async (request, signal) =>

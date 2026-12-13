@@ -24,8 +24,10 @@ export interface RunResume {
 
 /**
  * Asks the server to resume the run `runId` through `resume`, and hands the
- * new run to `onResumed`. The ask in flight is aborted when the run changes
- * and on unmount, and no state is set after that.
+ * new run to `onResumed`. The server may have started the new run already,
+ * so an ask is not aborted when the run changes or on unmount: its state is
+ * dropped, and a new run it started is still handed on, with `stillOpen`
+ * false.
  */
 export function useRunResume({
   resume,
@@ -35,7 +37,7 @@ export function useRunResume({
   /** `undefined` for a server that does not serve the call. */
   readonly resume: ResumeRun | undefined;
   readonly runId: string | undefined;
-  readonly onResumed: (resumed: Resumed) => void;
+  readonly onResumed: (resumed: Resumed, stillOpen: boolean) => void;
 }): RunResume {
   const [held, setHeld] = useState<Held>();
   const inFlight = useRef<AbortController>(undefined);
@@ -45,7 +47,6 @@ export function useRunResume({
   });
   useEffect(
     () => () => {
-      inFlight.current?.abort();
       inFlight.current = undefined;
       setHeld(undefined);
     },
@@ -65,13 +66,15 @@ export function useRunResume({
     setHeld({ runId, state: { kind: 'asking' } });
     resume(runId, controller.signal).then(
       (resumed) => {
-        if (controller.signal.aborted) return;
-        inFlight.current = undefined;
-        setHeld(undefined);
-        told.current(resumed);
+        const stillOpen = inFlight.current === controller;
+        if (stillOpen) {
+          inFlight.current = undefined;
+          setHeld(undefined);
+        }
+        told.current(resumed, stillOpen);
       },
       (error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (inFlight.current !== controller) return;
         inFlight.current = undefined;
         setHeld({
           runId,

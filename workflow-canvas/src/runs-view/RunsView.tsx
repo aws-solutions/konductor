@@ -156,6 +156,7 @@ function ResumeRow({ control }: { control: ResumeControl }) {
     <>
       <Button
         disabled={disabledReason !== undefined}
+        disabledReason={disabledReason}
         loading={state.kind === 'asking'}
         onClick={control.ask}
         data-testid="runs-resume"
@@ -434,19 +435,22 @@ export function RunsView({
   const resume = useRunResume({
     resume: resumeRun,
     runId: opened,
-    onResumed: (resumed) => {
+    onResumed: (resumed, stillOpen) => {
       onResumed?.(resumed);
       onAnnounce?.(resumedSentence(resumed));
-      open(resumed.runId);
+      if (stillOpen) open(resumed.runId);
     },
   });
   const resumeState = resume.state;
+  // A refusal with no answer may hide a run that started, so the list is
+  // read again for All runs to show it.
   useEffect(() => {
     if (resumeState.kind === 'asking') onAnnounce?.(RESUME_ASKING);
     if (resumeState.kind === 'refused') {
       onAnnounce?.(refusalAnnouncement(resumeState.refusal));
+      refreshRuns();
     }
-  }, [resumeState, onAnnounce]);
+  }, [resumeState, onAnnounce, refreshRuns]);
   const resumedFrom = opened === undefined ? undefined : resumes?.[opened];
   // This place is mounted when it is opened and dropped when it is left, and
   // `GET /api/runs` lists the runs of other windows too, so the list is read

@@ -1292,12 +1292,12 @@ describe('createNextPorts, the ask to resume a run', () => {
     });
   });
 
-  it('reads a 202 it cannot read as no answer, since the run may be going', async () => {
+  it('reads a 202 it cannot read as taken, since the run may be going', async () => {
     const { fetchFn } = serverOf({ status: 202, body: { run_id: NEW_ID } });
     const ports = createNextPorts(TOKEN, { fetchFn });
 
     await expect(ports.resumeRun(RUN_ID, signal())).rejects.toMatchObject({
-      status: 0,
+      status: 202,
     });
   });
 });

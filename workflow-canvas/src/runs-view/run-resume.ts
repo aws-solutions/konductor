@@ -86,12 +86,18 @@ const NO_ANSWER: ResumeRefusal = {
   fix: 'Go back to All runs to see whether it is listed.',
 };
 
+const TAKEN_UNREADABLE: ResumeRefusal = {
+  sentence: 'The server started the new run, but its answer could not be read.',
+  fix: 'Go back to All runs to find it.',
+};
+
 /** The refusal to show for an ask to resume that failed with `error`. */
 export function resumeRefusalOf(error: unknown): ResumeRefusal {
   if (!(error instanceof ApiError)) {
     return { sentence: messageOf(error, NO_ANSWER.sentence) };
   }
   if (error.status === 0) return NO_ANSWER;
+  if (error.status === 202) return TAKEN_UNREADABLE;
   if (error.code === 'cannot_resume' && error.reason !== undefined) {
     const known = BY_REASON[error.reason];
     if (known) return known;
@@ -113,7 +119,7 @@ export function resumeRefusalOf(error: unknown): ResumeRefusal {
   if (error.code === 'already_running') {
     return {
       sentence: 'Another run is going.',
-      fix: 'Wait for it to end, or stop it, then press Resume again.',
+      fix: 'Wait for it to end, then press Resume again.',
     };
   }
   return { sentence: messageOf(error, NO_ANSWER.sentence) };
