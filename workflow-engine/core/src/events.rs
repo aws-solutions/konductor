@@ -1139,6 +1139,21 @@ mod tests {
         assert_eq!(console_text(&long).unwrap().len(), 8192);
     }
 
+    #[test]
+    fn a_secret_in_a_stream_record_reads_not_shown_in_the_stage_file() {
+        let key = "sk9f8e7d6c5b4a3f2e1d0c9b8a7z6y5x4w3v2u1";
+        let mut kept = outcome("", "", &[]);
+        kept.stream = vec![crate::ports::StreamRecord {
+            kind: crate::ports::StreamKind::Out,
+            text: format!("the key is {key}"),
+        }];
+        let file = stage_records(&kept);
+        assert!(
+            !file.contains(&key[..6]) && file.contains("the key is (not shown)"),
+            "{file}"
+        );
+    }
+
     fn outcome(final_message: &str, errors_tail: &str, notes: &[&str]) -> SessionOutcome {
         SessionOutcome {
             end: crate::ports::SessionEnd::Exited(0),

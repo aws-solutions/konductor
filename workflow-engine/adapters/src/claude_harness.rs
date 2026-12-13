@@ -7,9 +7,10 @@
 //! `result` field of the last `result` message.
 //!
 //! **The stream.** As the session prints, each assistant text and each tool use becomes a console line and a record
-//! for the stage's output file ([`stream_records`]). A tool use keeps its name and a summary of at most 200 bytes.
-//! Thinking blocks, tool results and every other message give nothing, so a tool result body never reaches the file
-//! or the console. A line the launcher cut at 64 KiB does not parse, and gives one `note` record and none of its text.
+//! for the stage's output file ([`stream_records`]). A tool use keeps its whole name and a summary of at most 200
+//! bytes of what it was called on. Thinking blocks, tool results and every other message give nothing, so a tool
+//! result body never reaches the file or the console. A line the launcher cut at 64 KiB does not parse, and gives one
+//! `note` record and none of its text.
 //!
 //! **Argument order.** The prompt comes right after `-p`, and `--allowedTools` comes last, because the flag takes a
 //! list and would read any argument after it as another rule.
@@ -24,8 +25,8 @@
 //! is a missing result line. A last `result` message with `is_error: true` is a failed session, even when the exit
 //! status is 0. The launcher keeps the last 16 MiB of the output. A `result` message longer than that does not parse
 //! there, but the stream tap saw the first 64 KiB of it, so a session that exited 0 is read from that start when its
-//! `result` is complete in it ([`read_head_result`]). Otherwise it is a missing result, with a note that says the
-//! output was truncated. A session that exited with another status stays a failure.
+//! `result` is complete in it and the line is a `result` message ([`read_head_result`]). Otherwise it is a missing
+//! result, with a note that says the output was truncated. A session that exited with another status stays a failure.
 //!
 //! **Standard error.** When a session fails, the last 4 KiB of its standard error are printed under the failure line,
 //! through `note`, as for Kiro CLI. The tail and each note are also in the outcome, for the stage's output file, where
@@ -52,7 +53,8 @@ use crate::kiro_harness::tell;
 /// call. The shared cap of 1 MiB would cut the start of a long one, and `result` with it. A `result` message that
 /// still passes it is read from the start the stream tap saw, or reported as truncated. The launcher holds
 /// up to twice this in memory while the session runs, and a copy of it as text when it ends, so a session costs at most
-/// about 80 MiB, once, and no session runs at the same time as another. A test reply of 17 MiB peaked at 56 MiB of
+/// about 80 MiB, once, and no session runs at the same time as another. The stream records it keeps add up to 7 MiB,
+/// and the stage-file text built from them up to about 8 MiB more. A test reply of 17 MiB peaked at 56 MiB of
 /// resident memory in a debug build.
 pub const KEEP_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
@@ -258,13 +260,23 @@ fn console_lines(record: &StreamRecord) -> Vec<String> {
     }
 }
 
+/// The bytes `record` takes as one line of the stage's output file, so the cap counts what is written, escapes and
+/// all, and not only the text.
+fn file_bytes(record: &StreamRecord) -> usize {
+    let mut line = Json::object();
+    line.insert("kind", Json::str(record.kind.as_str()));
+    line.insert("text", Json::str(&record.text));
+    line.compact().len() + 1
+}
+
 /// What the stream tap of one session keeps.
 #[derive(Debug, Default)]
 struct Kept {
     records: Vec<StreamRecord>,
     bytes: usize,
     full: bool,
-    /// The reply read from the start of the last line that was not JSON, for a `result` message too long to keep.
+    /// The reply read from the start of the last cut `result` message, for one too long to keep. `None` when that
+    /// line holds no complete `result`.
     cut_reply: Option<Reply>,
 }
 
@@ -275,7 +287,12 @@ impl Kept {
         if self.full {
             return;
         }
-        if self.bytes + record.text.len() > cap {
+        let record = StreamRecord {
+            kind: record.kind,
+            text: clean_kept_text(&record.text),
+        };
+        let bytes = file_bytes(&record);
+        if self.bytes + bytes > cap {
             self.full = true;
             self.records.push(StreamRecord {
                 kind: StreamKind::Cut,
@@ -283,17 +300,15 @@ impl Kept {
             });
             return;
         }
-        self.bytes += record.text.len();
+        self.bytes += bytes;
         self.records.push(record);
     }
 
     /// Reads one line of the stream: keeps its records and gives their console lines to `console`.
     fn read_line(&mut self, line: &str, console: Option<&ConsoleTap>, cap: usize) {
         let records = stream_records(line);
-        if records.first().map(|r| r.kind) == Some(StreamKind::Note) {
-            if let Some(reply) = read_head_result(line) {
-                self.cut_reply = Some(reply);
-            }
+        if records.first().map(|r| r.kind) == Some(StreamKind::Note) && starts_as_result(line) {
+            self.cut_reply = read_head_result(line);
         }
         for record in records {
             if let Some(console) = console {
@@ -363,6 +378,29 @@ pub fn read_head_result(head: &str) -> Option<Reply> {
         }
         at += 1;
     }
+}
+
+/// Whether the start of a line that did not parse is a `result` message: its first key is `type`, with the value
+/// `result`. A later cut `result` replaces the reply read from an earlier one, even when its own is not in its head.
+fn starts_as_result(head: &str) -> bool {
+    let bytes = head.as_bytes();
+    let mut at = 0;
+    skip_space(bytes, &mut at);
+    if bytes.get(at) != Some(&b'{') {
+        return false;
+    }
+    at += 1;
+    skip_space(bytes, &mut at);
+    if read_string(bytes, &mut at).as_deref() != Some("type") {
+        return false;
+    }
+    skip_space(bytes, &mut at);
+    if bytes.get(at) != Some(&b':') {
+        return false;
+    }
+    at += 1;
+    skip_space(bytes, &mut at);
+    read_string(bytes, &mut at).as_deref() == Some("result")
 }
 
 fn skip_space(bytes: &[u8], at: &mut usize) {
@@ -625,7 +663,9 @@ impl Harness for ClaudeHarness<'_> {
                     // longer parses. A cut at a character boundary can leave a few bytes less than the cap.
                     let truncated = launched.output.len() + 4 > KEEP_OUTPUT_BYTES;
                     // The tap saw the start of the line, which may hold a complete `result`. It is read only for a
-                    // session that exited 0, so a failed session stays a failure.
+                    // session that exited 0, so a failed session stays a failure. An output that was not truncated
+                    // holds every `result` line whole, so `read_reply` has read it already and the gate changes
+                    // nothing there; no test holds it.
                     let from_head = if truncated && code == 0 {
                         kept.cut_reply
                     } else {
@@ -938,6 +978,7 @@ mod tests {
         );
     }
 
+    // Hand-written in the shapes a real stream-json session prints, not a recording.
     const FIXTURE: &str = include_str!("../tests/fixtures/claude-stream.jsonl");
     const SECOND_RESULT: &str =
         "Second turn: written.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"PLAN.md\"]}";
@@ -964,7 +1005,7 @@ mod tests {
     }
 
     #[test]
-    fn the_recorded_stream_gives_out_and_tool_records_in_order() {
+    fn the_stream_fixture_gives_out_and_tool_records_in_order() {
         let (kept, shown) = read_fixture();
         assert_eq!(
             kept.records,
@@ -1057,9 +1098,11 @@ mod tests {
 
     #[test]
     fn past_the_cap_one_cut_record_is_kept_and_nothing_after_it() {
+        let cap = file_bytes(&record(StreamKind::Out, "12345"))
+            + file_bytes(&record(StreamKind::Out, "678"));
         let mut kept = Kept::default();
         for text in ["12345", "678", "9", "more"] {
-            kept.push(record(StreamKind::Out, text), 8);
+            kept.push(record(StreamKind::Out, text), cap);
         }
         assert_eq!(
             kept.records,
@@ -1069,5 +1112,54 @@ mod tests {
                 record(StreamKind::Cut, "Later lines of the session were not kept."),
             ]
         );
+    }
+
+    #[test]
+    fn a_stream_of_escaped_text_keeps_its_stage_file_records_within_the_cap() {
+        let text = "\"".repeat(30_000);
+        let line = format!(
+            "{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"text\",\"text\":\"{}\"}}]}}}}",
+            text.replace('"', "\\\"")
+        );
+        assert!(line.len() < 64 * 1024);
+        let mut kept = Kept::default();
+        for _ in 0..400 {
+            kept.read_line(&line, None, MAX_KEPT_STREAM_BYTES);
+        }
+        let outcome = SessionOutcome {
+            end: SessionEnd::Exited(0),
+            final_message: String::new(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
+            stream: kept.records,
+        };
+        let file = workflow_core::events::stage_records(&outcome);
+        assert!(
+            file.len() <= MAX_KEPT_STREAM_BYTES + 64 * 1024,
+            "{}",
+            file.len()
+        );
+    }
+
+    #[test]
+    fn a_later_cut_result_with_no_readable_result_drops_the_earlier_one() {
+        let pad = "x".repeat(70_000);
+        let mut kept = Kept::default();
+        let first = format!("{{\"type\":\"result\",\"is_error\":false,\"result\":\"turn one\",\"permission_denials\":[\"{pad}");
+        let second =
+            format!("{{\"type\":\"result\",\"is_error\":false,\"permission_denials\":[\"{pad}");
+        kept.read_line(&first[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        kept.read_line(&second[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.cut_reply, None);
+    }
+
+    #[test]
+    fn a_cut_line_that_is_not_a_result_message_gives_no_reply() {
+        let pad = "x".repeat(70_000);
+        let mut kept = Kept::default();
+        let line =
+            format!("{{\"type\":\"user\",\"result\":\"not the reply\",\"tool_use_result\":\"{pad}");
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.cut_reply, None);
     }
 }

@@ -84,7 +84,7 @@ impl StreamKind {
     }
 }
 
-/// One thing a session printed as it ran, before it is cleaned.
+/// One thing a session printed as it ran, cleaned by the harness. The runner cleans it again as it writes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StreamRecord {
     pub kind: StreamKind,

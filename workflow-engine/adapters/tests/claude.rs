@@ -810,7 +810,7 @@ fn the_second_session_never_starts_when_a_tool_configuration_file_changes_betwee
 }
 
 #[test]
-fn a_recorded_stream_gives_live_lines_and_stage_records_and_never_a_tool_result_body() {
+fn a_stream_fixture_gives_live_lines_and_stage_records_and_never_a_tool_result_body() {
     let _serial = one_at_a_time();
     let claude = Claude::new(&[("k-a", "tools: Read")]);
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/claude-stream.jsonl");

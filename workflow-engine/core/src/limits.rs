@@ -40,8 +40,9 @@ pub const MAX_SESSION_STDERR_BYTES: usize = 4096;
 /// A stage's output file keeps at most this many bytes from the end of the final message (1 MiB), the part that
 /// `judge` reads.
 pub const MAX_KEPT_FINAL_BYTES: usize = MAX_SESSION_OUTPUT_BYTES;
-/// A session keeps at most this many bytes of what it printed as it ran (7 MiB) for its stage's output file, so that
-/// with the final message the file stays near 8 MiB. Past it a harness keeps one `cut` record and nothing more.
+/// A session keeps at most this many bytes (7 MiB) of stage-file lines for what it printed as it ran, counted as
+/// written, so that with the final message the file stays near 8 MiB. Past it a harness keeps one `cut` record and
+/// nothing more.
 pub const MAX_KEPT_STREAM_BYTES: usize = 7 * 1024 * 1024;
 /// The newest this many runs of a workspace keep their stage output files. A start removes them from older runs.
 pub const KEPT_STAGE_OUTPUT_RUNS: usize = 20;
