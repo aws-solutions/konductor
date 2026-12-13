@@ -585,12 +585,12 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
   assert.match(measured, /^amazon-ergo doc small 7 /m, 'the reserve (7) is the measured worst and fits the cap');
 });
 
-test('row 59 runs only the v3 arm (fa2025d1b, 0ffd0de40), reads the stored row 57 and row 55 arms, and waits for the owner', () => {
+test('row 59 runs only the v3 arm (fa2025d1b, 0ffd0de40), reads the stored row 57 and row 55 arms, and is approved by the owner (12-13 about 19:10 UTC)', () => {
   const { loadConfig } = require('../../../scripts/bench/lib/config');
   const r = loadRows(REAL_ROWS).find((x) => x.id === '59');
   assert.equal(r.script, 'scripts/bench/job.js');
   assert.equal(r.checkout, 'r59-bench');
-  assert.equal(r.approved, null);
+  assert.equal(r.approved, "owner 12-13 about 19:10 UTC: 'Approve row 59 cap 107 cr + $6'");
   assert.deepEqual(r.caps, [{ via: 'fixed', value: 107, unit: 'credits' }, { via: 'fixed', value: 6, unit: 'USD' }]);
   assert.deepEqual(r.continueOnExit, [3]);
   const flag = (e, f) => e[e.indexOf(f) + 1];
