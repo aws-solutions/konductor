@@ -51,8 +51,8 @@ export interface StageInput {
  * Reads whether the stage takes typed messages, at once and every
  * `INPUT_READ_MS` while `active`, and sends what the person types. The event
  * stream does not carry `input_open`, so the run itself is read for it. The
- * reads are aborted when the run or the stage changes, a send in flight only
- * on unmount, and each state is kept with the stage it is of.
+ * reads are aborted when the run or the stage changes, the sends in flight
+ * only on unmount, and each state is kept with the stage it is of.
  */
 export function useStageInput({
   ports,
@@ -68,9 +68,12 @@ export function useStageInput({
 }): StageInput {
   const key = `${runId ?? ''}:${stage}`;
   const [read, setRead] = useState<Held<InputOpenRead>>();
-  const [send, setSend] = useState<Held<InputSendState>>();
+  const [sends, setSends] = useState<Readonly<Record<string, InputSendState>>>(
+    {},
+  );
   const [reread, setReread] = useState(0);
-  const inFlight = useRef<AbortController>(undefined);
+  const inFlight = useRef(new Map<string, AbortController>());
+  // shortcut: a page that never saw it open says INPUT_RUN_OFF; needs the server to say ending.
   // The stage whose input was seen open, so a later closed read is its end.
   const seenOpen = useRef<string>(undefined);
 
@@ -112,35 +115,35 @@ export function useStageInput({
     return () => controller.abort();
   }, [ports, runId, stage, key, active, reread]);
 
-  useEffect(
-    () => () => {
-      inFlight.current?.abort();
-      inFlight.current = undefined;
-    },
-    [],
-  );
+  useEffect(() => {
+    const flights = inFlight.current;
+    return () => {
+      for (const controller of flights.values()) controller.abort();
+      flights.clear();
+    };
+  }, []);
+
+  const hold = (at: string, value: InputSendState) =>
+    setSends((now) => ({ ...now, [at]: value }));
 
   const submit = (text: string, onSent: () => void) => {
-    if (runId === undefined || inFlight.current !== undefined) return;
+    if (runId === undefined || inFlight.current.has(key)) return;
     if (looksLikeCommand(text)) {
-      setSend({
-        key,
-        value: {
-          kind: 'refused',
-          message: INPUT_COMMAND,
-          code: 'input_command',
-        },
+      hold(key, {
+        kind: 'refused',
+        message: INPUT_COMMAND,
+        code: 'input_command',
       });
       return;
     }
     const controller = new AbortController();
-    inFlight.current = controller;
+    inFlight.current.set(key, controller);
     const settle = (value: InputSendState) => {
       if (controller.signal.aborted) return;
-      inFlight.current = undefined;
-      setSend({ key, value });
+      inFlight.current.delete(key);
+      hold(key, value);
     };
-    setSend({ key, value: { kind: 'sending' } });
+    hold(key, { kind: 'sending' });
     ports.send(runId, stage, text, controller.signal).then(
       (queued) => {
         settle({ kind: 'sent', queued });
@@ -162,7 +165,7 @@ export function useStageInput({
 
   return {
     read: read?.key === key ? read.value : UNREAD,
-    send: send?.key === key ? send.value : IDLE,
+    send: sends[key] ?? IDLE,
     submit,
   };
 }

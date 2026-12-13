@@ -462,3 +462,106 @@ describe('the typed-message box of the Agent tab', () => {
     expect(readRunState).toHaveBeenCalledTimes(1);
   });
 });
+
+const BOTH_TYPED: WorkflowView = {
+  ...HELLO_VIEW,
+  stages: HELLO_VIEW.stages.map((stage) => ({ ...stage, typed_input: true })),
+};
+
+function movedOn(review: RunStageState): RunStateReply {
+  return {
+    ok: true,
+    state: {
+      status: 'running',
+      order: ['draft', 'review'],
+      stages: { draft: { status: 'passed' }, review },
+      exitCode: null,
+    },
+  };
+}
+
+const reviewBox = () =>
+  screen.getByRole('textbox', { name: 'Message to the agent of review' });
+
+describe('the typed-message box across stages and while off', () => {
+  it('sends to the next stage while a send to the last one is in flight', async () => {
+    const send = vi.fn((_run: string, stage: string) =>
+      stage === 'draft'
+        ? new Promise<number>(() => undefined)
+        : Promise.resolve(0),
+    );
+    const { ports, readRunState, waits } = portsOf({ send });
+    const view = renderPanel({ ports, workflow: BOTH_TYPED });
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', false));
+    type('to draft');
+    pressEnter();
+    expect(statusLine().textContent).toBe('Sending.');
+
+    readRunState.mockImplementation(() =>
+      Promise.resolve(movedOn({ status: 'running', inputOpen: true })),
+    );
+    view.redraw({ stage: stageOf({ name: 'review' }) });
+    await act(async () => waits.shift()?.());
+    await waitFor(() => expect(reviewBox()).toHaveProperty('readOnly', false));
+    fireEvent.change(reviewBox(), { target: { value: 'to review' } });
+    fireEvent.keyDown(reviewBox(), { key: 'Enter', keyCode: 13 });
+
+    await waitFor(() =>
+      expect(send).toHaveBeenCalledWith(
+        RUN_ID,
+        'review',
+        'to review',
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('sends nothing on Enter or Send once a refusal turned the box off', async () => {
+    const refusal = new ApiError(
+      'The stage is ending, so the message was not sent.',
+      409,
+      'stage_ending',
+    );
+    const send = vi.fn(() => Promise.reject(refusal));
+    const { ports } = portsOf({ send });
+    await opened(ports);
+    type('late');
+    pressEnter();
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', true));
+
+    pressEnter();
+    expect(sendButton()).toHaveProperty('disabled', true);
+    fireEvent.click(sendButton());
+
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call a stage ending because another stage was seen open', async () => {
+    const { ports, readRunState, waits } = portsOf();
+    const view = renderPanel({ ports, workflow: BOTH_TYPED });
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', false));
+
+    readRunState.mockImplementation(() =>
+      Promise.resolve(movedOn({ status: 'running' })),
+    );
+    view.redraw({ stage: stageOf({ name: 'review' }) });
+    await act(async () => waits.shift()?.());
+
+    await waitFor(() => expect(reviewBox()).toHaveProperty('readOnly', true));
+    expect(
+      document.getElementById(
+        reviewBox().getAttribute('aria-describedby') ?? '',
+      )?.textContent,
+    ).toBe(
+      'This stage takes no typed messages in this run, as when the run was started in a terminal.',
+    );
+  });
+
+  it('shows no typing hint while the box is off', () => {
+    renderPanel({
+      ports: portsOf().ports,
+      stage: stageOf({ status: 'pending' }),
+    });
+    expect(box().getAttribute('placeholder') ?? '').toBe('');
+  });
+});

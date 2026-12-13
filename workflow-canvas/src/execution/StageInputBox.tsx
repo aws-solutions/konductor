@@ -77,7 +77,11 @@ export function StageInputBox({
         readOnly={off !== undefined}
         ariaLabel={`Message to the agent of ${stage.name}`}
         ariaDescribedby={noteId}
-        placeholder="Type to the agent. Enter sends, Shift+Enter adds a line."
+        placeholder={
+          off === undefined
+            ? 'Type to the agent. Enter sends, Shift+Enter adds a line.'
+            : undefined
+        }
         onChange={({ detail }) => setText(detail.value)}
         onKeyDown={(event) => {
           const { key, shiftKey, isComposing } = event.detail;
