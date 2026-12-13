@@ -65,6 +65,9 @@ const HTTP_METHODS = ['get', 'put', 'post', 'patch', 'delete'];
 const VERSION_HEADER = 'X-Konductor-Api';
 
 // A client picks what to call by these ids, so renaming one breaks it.
+/** The capabilities that name a feature of an operation, not an operation. */
+const FEATURES = ['startLibraryRun'];
+
 const STABLE_OPERATION_IDS = [
   'createSession',
   'getWorkflow',
@@ -1271,6 +1274,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.27.0 only adds a run of a Library entry', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.27\.0 only adds: `startRun` takes the `library\/<name>` of a ready Library entry and runs it as it ships, and the session lists the capability `startLibraryRun` when it does\. Every other name that is not the root is still `read_only_workflow`/,
+      );
+    });
+
     it('makes the project root of a session an optional display string', () => {
       const session = spec.components.schemas['SessionResponse']!;
       expect(session['required']).not.toContain('project_root');
@@ -1804,7 +1813,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.18.0');
+      expect(info.version).toBe('1.27.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -1839,7 +1848,16 @@ describe('workflow canvas API contract', () => {
       const ids = listOperations(spec).map(
         ({ operation }) => operation.operationId,
       );
-      expect([...session().capabilities].sort()).toEqual([...ids].sort());
+      expect([...session().capabilities].sort()).toEqual(
+        [...ids, ...FEATURES].sort(),
+      );
+    });
+
+    it('names each feature it lists as a capability, and what it means', () => {
+      const capabilities = property('SessionResponse', 'capabilities');
+      expect(words(capabilities['description'] as string)).toMatch(
+        /`startLibraryRun` means `startRun` takes the `library\/<name>` of a ready Library entry\. A client that does not find it does not offer such a run\./,
+      );
     });
 
     it('keeps the operationId of every pinned operation', () => {
@@ -2447,7 +2465,22 @@ describe('workflow canvas API contract', () => {
       expect(valueMatchesSchema(request, { name: 'hello', params })).toBe(true);
       expect(
         valueMatchesSchema(request, { name: 'library/hello', params }),
-      ).toBe(false);
+      ).toBe(true);
+      for (const name of [
+        'library/',
+        'library/Hello',
+        'library/a/b',
+        'Hello',
+      ]) {
+        expect(valueMatchesSchema(request, { name, params })).toBe(false);
+      }
+    });
+
+    it('runs a ready Library entry as it ships, and refuses the rest', () => {
+      const description = spec.paths['/api/run']?.['post']?.description ?? '';
+      expect(words(description)).toMatch(
+        /A ready entry runs from the text it ships with.*no file is written, the root stays where it is.*404 `not_found`, a planned one is 422 `not_available`.*needs it only when the workflow has a `run` check or the repository has tool configuration files.*`konductor flow trust library\/<name>`/,
+      );
     });
 
     it('documents root changes and stale-page refusal', () => {

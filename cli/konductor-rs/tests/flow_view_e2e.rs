@@ -1934,3 +1934,121 @@ fn the_session_shows_a_project_under_home_with_a_tilde_and_lists_and_opens_a_use
     let (_, _, body) = view.call("GET", "/api/workflow", None);
     assert!(body.contains("\"name\":\"mine\""), "{body}");
 }
+
+/// A `POST /api/run` of `name`, with a goal and the `objective` that `k-plan` requires.
+fn library_run(view: &View, name: &str) -> (u16, serde_json::Value) {
+    let params = if name == "library/k-plan" {
+        serde_json::json!({"goal": "Plan it", "objective": "A plan"})
+    } else {
+        serde_json::json!({"goal": "Review it"})
+    };
+    let body = serde_json::json!({"name": name, "params": params}).to_string();
+    let (status, _, text) = view.call("POST", "/api/run", Some(&body));
+    (status, serde_json::from_str(&text).unwrap())
+}
+
+/// Waits until the run is no longer running and gives it.
+fn ended_run(view: &View, run_id: &str) -> serde_json::Value {
+    let until = Instant::now() + Duration::from_secs(30);
+    loop {
+        let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            return json["run"].clone();
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// A ready Library entry with no `run` check, in a repo with no tool configuration, runs as it ships with no trust,
+/// even though the root is a project workflow that is not trusted. The run keeps the shipped bytes and the place.
+#[test]
+fn a_library_run_needs_no_trust_and_keeps_the_shipped_bytes_and_place() {
+    let project = Project::new("library-run");
+    let mut view = project.view();
+    let session = view.sign_in();
+    assert!(session["capabilities"]
+        .as_array()
+        .unwrap()
+        .contains(&serde_json::json!("startLibraryRun")));
+    let (status, json) = library_run(&view, "library/k-code-review-workflow");
+    assert_eq!(status, 202, "{json}");
+    let run_id = json["run_id"].as_str().unwrap().to_string();
+    let run = ended_run(&view, &run_id);
+    assert_eq!(run["workflow"], "k-code-review-workflow", "{run}");
+    let state: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            project
+                .root
+                .join(format!(".konductor/runs/{run_id}/state.json")),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(state["scope"], "shipped", "{state}");
+    let (_, _, kept) = view.call("GET", &format!("/api/runs/{run_id}/workflow"), None);
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    let shipped = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../workflow-engine/library/k-code-review-workflow.yml"),
+    )
+    .unwrap();
+    assert_eq!(kept["text"].as_str(), Some(shipped.as_str()));
+    assert_eq!(kept["changed"], false);
+    // No file was written for it, and the root is the same.
+    assert!(!project
+        .root
+        .join(".konductor/workflows/k-code-review-workflow.yml")
+        .exists());
+    let (_, _, loaded) = view.call("GET", "/api/workflow", None);
+    assert!(loaded.contains("\"name\":\"hello-plan\""), "{loaded}");
+}
+
+/// A Library entry with a `run` check needs trust, and the fix names it as `library/<name>`.
+#[test]
+fn a_library_run_with_a_run_check_needs_trust_under_its_library_name() {
+    let project = Project::new("library-run-check");
+    let mut view = project.view();
+    view.sign_in();
+    let (status, json) = library_run(&view, "library/k-plan");
+    assert_eq!(
+        (status, json["code"].as_str()),
+        (409, Some("trust_required"))
+    );
+    assert_eq!(
+        json["fix"],
+        "Run `konductor flow trust library/k-plan` in a terminal, then try again."
+    );
+}
+
+/// In a repo with tool configuration every Library run needs trust, and the record `flow trust library/<name>` makes
+/// is the one the canvas reads.
+#[test]
+fn a_library_run_in_a_repo_with_tool_configuration_reads_the_library_trust_record() {
+    let project = Project::new("library-run-config");
+    std::fs::write(project.root.join(".mcp.json"), "{\"mcpServers\": {}}\n").unwrap();
+    let mut view = project.view();
+    view.sign_in();
+    let name = "library/k-code-review-workflow";
+    let (status, json) = library_run(&view, name);
+    assert_eq!(
+        (status, json["code"].as_str()),
+        (409, Some("trust_required"))
+    );
+    assert_eq!(
+        json["fix"],
+        format!("Run `konductor flow trust {name}` in a terminal, then try again.")
+    );
+    let trusted = project.run(&["flow", "trust", name, "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let (status, json) = library_run(&view, name);
+    assert_eq!(status, 202, "{json}");
+    ended_run(&view, json["run_id"].as_str().unwrap());
+}

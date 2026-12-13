@@ -153,6 +153,7 @@ export class WorkflowApi {
     name: string | undefined,
     params: Record<string, string>,
   ): { run_id: string } {
+    if (name?.startsWith('library/')) return this.startLibraryRun(name, params);
     const target = this.writableName(name);
     const file = this.rootStore.read(target);
     if (!file) {
@@ -164,6 +165,55 @@ export class WorkflowApi {
     resolveParams(params, view);
     const stageNames = view.stages.map((stage) => stage.name);
     if (this.trusted.get(target) !== file.hash) throw untrusted(target);
+    this.refuseBusyOrNoHarness();
+    const runId = this.runs.start(
+      target,
+      stageNames,
+      params.goal ?? '',
+      this.planOfRun(view),
+      file.text,
+      this.rootStore === this.store ? 'project' : 'user',
+    );
+    return { run_id: runId };
+  }
+
+  /**
+   * Runs a ready Library entry from the text it ships with. Nothing is
+   * written and the root stays. The stub's repository has no tool
+   * configuration, so only a `run` check makes it need trust, which the stub
+   * cannot grant.
+   */
+  private startLibraryRun(
+    name: string,
+    params: Record<string, string>,
+  ): { run_id: string } {
+    const { text } = this.readyLibrary(name);
+    const target = name.slice('library/'.length);
+    const view = checkWorkflowText(text, target).view;
+    if (!view) {
+      throw new ApiError(
+        'io_error',
+        'The server could not read or write its files.',
+      );
+    }
+    resolveParams(params, view);
+    if ((view.intent.accept ?? []).some((check) => check.run !== undefined)) {
+      throw untrusted(name);
+    }
+    this.refuseBusyOrNoHarness();
+    const runId = this.runs.start(
+      target,
+      view.stages.map((stage) => stage.name),
+      params.goal ?? '',
+      { checks: checksOf(view), outputs: outputsOf(view) },
+      text,
+      'shipped',
+    );
+    return { run_id: runId };
+  }
+
+  // The last refusals of a start, in the contract's order: a run that is active, then the harness.
+  private refuseBusyOrNoHarness(): void {
     this.findOtherRun();
     const active = this.runs.activeRunId();
     if (active) {
@@ -184,15 +234,6 @@ export class WorkflowApi {
         },
       );
     }
-    const runId = this.runs.start(
-      target,
-      stageNames,
-      params.goal ?? '',
-      this.planOfRun(view),
-      file.text,
-      this.rootStore === this.store ? 'project' : 'user',
-    );
-    return { run_id: runId };
   }
 
   /** The runs of the root, newest first: the stub keeps every run it played. */

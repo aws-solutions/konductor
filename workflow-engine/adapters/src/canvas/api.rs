@@ -24,7 +24,7 @@ use workflow_core::view::{check_response, checked_view, diagnostics_json, stage_
 use workflow_core::{check_text, Checked};
 
 use crate::clock::SystemClock;
-use crate::file_source::{Skip, WriteError};
+use crate::file_source::{FileSource, Skip, WriteError};
 use crate::launcher::SystemLauncher;
 use crate::lookup::{Found, Lookup, Scope};
 use crate::members::{swept_lines, Audience};
@@ -408,7 +408,44 @@ fn read_params(body: &Json) -> Result<(String, BTreeMap<String, String>), ApiErr
     Ok((goal.clone(), others))
 }
 
-/// `startRun`: the file, the workflow, trust, an active run, the harness, in that order.
+/// What `startRun` runs, and the name it runs under. A `library/<name>` is a ready Library entry, run from the text it
+/// ships with and leaving the root alone. Any other name must be the root, run from its saved file.
+fn run_target(
+    shared: &Shared,
+    began_on: &Root,
+    name: Option<String>,
+) -> Result<(String, Found), ApiError> {
+    if let Some(stem) = name
+        .as_deref()
+        .map(super::library::stem_of_body_name)
+        .transpose()?
+        .flatten()
+    {
+        let text = super::library::ready_text(shared, stem)?;
+        let found = Found {
+            scope: Scope::Shipped,
+            text: text.to_string(),
+            source: FileSource::empty(),
+        };
+        return Ok((stem.to_string(), found));
+    }
+    // A malformed `name` is `bad_name`, and a name other than the root is `read_only_workflow`.
+    writable_name(began_on, name)?;
+    let text = match read_root(began_on)? {
+        RootFile::Missing => {
+            return Err(ApiError::new("not_found").message("The workflow has not been saved yet."))
+        }
+        RootFile::There { text, .. } => text,
+    };
+    let found = Found {
+        scope: began_on.scope,
+        text,
+        source: began_on.source.clone(),
+    };
+    Ok((began_on.name.clone(), found))
+}
+
+/// `startRun`: the name, the file, the workflow, trust, an active run, the harness, in that order.
 pub fn start_run(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     start_run_with(shared, body, &|| {})
 }
@@ -422,16 +459,8 @@ pub(super) fn start_run_with(
 ) -> Result<Reply, ApiError> {
     let (goal, params) = read_params(body)?;
     let began_on = shared.root();
-    // After the body: a malformed `name` is `bad_name`, and a name other than the root is `read_only_workflow`.
-    writable_name(&began_on, text_of(body, "name")?)?;
-    let root = &began_on.name;
-    let text = match read_root(&began_on)? {
-        RootFile::Missing => {
-            return Err(ApiError::new("not_found").message("The workflow has not been saved yet."))
-        }
-        RootFile::There { text, .. } => text,
-    };
-    let checked = check(&began_on, root, &text);
+    let (name, found) = run_target(shared, &began_on, text_of(body, "name")?)?;
+    let checked = check_text(&name, &found.text, &found.source);
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
@@ -443,19 +472,15 @@ pub(super) fn start_run_with(
         .ok_or_else(|| io_error("the workflow was not resolved"))?;
     let prepared = prepare(workflow, Some(&goal), &params)
         .map_err(|error| ApiError::new("bad_params").message(error.message()))?;
-    let found = Found {
-        scope: began_on.scope,
-        text,
-        source: began_on.source.clone(),
-    };
     before_lock();
     // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
     let _one_start = shared
         .starts
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    // A create holds this lock while it moves the root, so a start that waited for it sees the move here.
-    if shared.root().generation != began_on.generation {
+    // A create holds this lock while it moves the root, so a start of the root that waited for it sees the move here.
+    // A Library run does not read the root, so a move does not refuse it.
+    if found.scope != Scope::Shipped && shared.root().generation != began_on.generation {
         return Err(stale_root());
     }
     // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock before
@@ -464,7 +489,7 @@ pub(super) fn start_run_with(
         return Err(io_error("a run was refused because the server is stopping"));
     }
     let request = StartRequest {
-        name: root,
+        name: &name,
         checked: &checked,
         found: &found,
         prepared: &prepared,
@@ -490,7 +515,8 @@ pub(super) fn start_run_with(
         Err(StartRefusal::TrustRequired) => Err(ApiError::new("trust_required").with(
             "fix",
             Json::Str(format!(
-                "Run `konductor flow trust {root}` in a terminal, then try again."
+                "Run `konductor flow trust {}` in a terminal, then try again.",
+                found.reference(&name)
             )),
         )),
         Err(StartRefusal::Verifying) => {
@@ -1030,6 +1056,7 @@ pub fn create_session(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
         Json::Array(
             super::server::OPERATIONS
                 .iter()
+                .chain(super::server::FEATURES)
                 .map(|id| Json::str(id))
                 .collect(),
         ),

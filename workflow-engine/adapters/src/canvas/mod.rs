@@ -56,8 +56,8 @@ pub use server::{
     FIRST_BYTE_TIMEOUT, HEAD_TIMEOUT, MAX_CONNECTIONS, REQUEST_TIMEOUT, WRITE_TIMEOUT, YOUNG_GRACE,
 };
 
-/// What the server hands the entry to start a run: the saved workflow, checked with no errors, and the run's inputs,
-/// checked and rendered.
+/// What the server hands the entry to start a run: the saved root or a ready Library entry, checked with no errors, and
+/// the run's inputs, checked and rendered. `name` is the workflow's name, without `library/`.
 pub struct StartRequest<'a> {
     pub name: &'a str,
     pub checked: &'a Checked,
@@ -101,7 +101,8 @@ pub trait RunEntry: Send + Sync {
 
 /// What a server needs.
 pub struct CanvasConfig {
-    /// The workflow the session opens. Only the root can be loaded, saved, checked and run, and a create moves it.
+    /// The workflow the session opens. Only the root can be loaded, saved and checked, and a create moves it. A run is of
+    /// the root or of a ready Library entry.
     pub root: String,
     /// The folder of workflows that holds it, and the scope that folder stands for.
     pub source: FileSource,
