@@ -29,7 +29,8 @@ pub enum InputRefusal {
     StageEnding,
     /// The stage has had [`MAX_TYPED_TURNS`] typed turns, or [`MAX_QUEUED_MESSAGES`] wait for the next one.
     InputLimit,
-    /// The message starts with `/` or `@`, which the harness could read as a command or a saved prompt.
+    /// The message starts with `/`, or a word of it starts with `@`, which the harness could read as a command, a saved
+    /// prompt or a file to attach.
     CommandLike,
 }
 
@@ -101,11 +102,16 @@ pub fn typed_turn(messages: &[String]) -> String {
     format!("{}\n\n{RESULT_ENDING}", messages.join("\n\n"))
 }
 
-/// Whether `text` starts with `/` or `@` past white space and [`is_invisible`] characters, which a reader may trim
-/// or show as nothing (JavaScript's `trim` drops U+FEFF).
+/// Whether `text` starts with `/`, or any word of it starts with `@`, past [`is_invisible`] characters, which a reader
+/// may trim or show as nothing (JavaScript's `trim` drops U+FEFF). Claude Code reads `@<path>` anywhere in a message as
+/// a file to attach, so `a@b.com` passes and `see @notes.md` does not.
 fn is_command_like(text: &str) -> bool {
-    text.trim_start_matches(|c: char| c.is_whitespace() || is_invisible(c))
-        .starts_with(['/', '@'])
+    let visible = |word: &str| word.trim_start_matches(is_invisible).to_string();
+    let first = visible(text.trim_start_matches(|c: char| c.is_whitespace() || is_invisible(c)));
+    first.starts_with('/')
+        || text
+            .split(char::is_whitespace)
+            .any(|word| visible(word).starts_with('@'))
 }
 
 /// Unicode's Default_Ignorable_Code_Point set: characters a reader shows as nothing.
@@ -398,7 +404,7 @@ mod tests {
                 "{text:?}"
             );
         }
-        assert_eq!(inputs.send("plan", "a /b @c"), Ok(0));
+        assert_eq!(inputs.send("plan", "a /b c@d"), Ok(0));
     }
 
     #[test]
@@ -434,6 +440,27 @@ mod tests {
             Ok(0),
             "a combining mark is not skipped"
         );
+    }
+
+    #[test]
+    fn a_word_that_starts_with_an_at_sign_is_refused_anywhere_in_the_message() {
+        let (inputs, _open, _pipe) = opened("plan");
+        for text in [
+            "read this: @ONE.txt please",
+            "two\n@x",
+            "tab\t@x",
+            "hidden \u{200b}@x",
+            "end @",
+        ] {
+            assert_eq!(
+                inputs.send("plan", text),
+                Err(InputRefusal::CommandLike),
+                "{text:?}"
+            );
+        }
+        for text in ["mail a@b.com", "x@y", "a /b c", "(@x)"] {
+            assert!(inputs.send("plan", text).is_ok(), "{text:?}");
+        }
     }
 
     #[test]

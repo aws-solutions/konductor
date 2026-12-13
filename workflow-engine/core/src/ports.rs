@@ -61,6 +61,9 @@ pub struct SessionOutcome {
     pub notes: Vec<String>,
     /// What the session printed as it ran, in order. Empty for a harness that reads only the end of its output.
     pub stream: Vec<StreamRecord>,
+    /// The `outputs` that each turn of a session with typed input reported, in first-seen order. The runner adds the
+    /// last turn's to them, so a file an earlier turn wrote is not dropped. Empty for a session of one turn.
+    pub turn_outputs: Vec<String>,
 }
 
 /// The kind of one [`StreamRecord`], named as the stage's output file names it.

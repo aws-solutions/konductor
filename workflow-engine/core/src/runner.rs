@@ -670,7 +670,8 @@ pub fn execute(
         match verdict {
             Ok(result) => {
                 run.stages[index].status = StageStatus::Passed;
-                run.stages[index].reported_outputs = result.outputs;
+                run.stages[index].reported_outputs =
+                    all_outputs(&outcome.turn_outputs, result.outputs);
             }
             Err((reason, detail)) => {
                 run.halt(index, reason, clock.now_ms());
@@ -684,6 +685,17 @@ pub fn execute(
     }
     run.pass(clock.now_ms());
     store.write_state(&run.run_id, &run.to_text())
+}
+
+/// The outputs every turn of a session reported, then those of the last turn, each once in first-seen order.
+fn all_outputs(turns: &[String], last: Vec<String>) -> Vec<String> {
+    let mut all = turns.to_vec();
+    for path in last {
+        if !all.contains(&path) {
+            all.push(path);
+        }
+    }
+    all
 }
 
 /// A harness that starts a session only while `unchanged` holds, so every harness gets the same check. The runner puts
@@ -751,6 +763,7 @@ fn not_started() -> SessionOutcome {
         errors_tail: String::new(),
         notes: Vec::new(),
         stream: Vec::new(),
+        turn_outputs: Vec::new(),
     }
 }
 

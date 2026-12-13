@@ -37,7 +37,8 @@
 //! ([`typed_args`]). The prompt is the first line on standard input, and no typed text is ever an argument. The end of
 //! each turn is its `result` message: the queued messages go as the next turn, or with none the input is closed and
 //! the stage is judged on its last `result`, under one time limit for the whole session ([`workflow_core::input`]).
-//! Each typed message is an `input` record, cleaned. It needs Claude Code [`MIN_TYPED_INPUT_VERSION`] or later, read
+//! The `outputs` each turn's result reported are kept as `turn_outputs`, so the stage's outputs are those of every
+//! turn. Each typed message is an `input` record, cleaned. It needs Claude Code [`MIN_TYPED_INPUT_VERSION`] or later, read
 //! once per run with `claude --version`. With an older one, or none that reads, the stage runs as without typed input,
 //! with one note. A run with no [`StageInputs`], such as `flow run` in a terminal, never takes typed input.
 //!
@@ -49,6 +50,7 @@ use workflow_core::events::{clean_kept_text, cut_line, ConsoleTap, ConsoleTaps};
 use workflow_core::input::{OpenStage, StageInputs, TurnEnd, Turns, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_KEPT_STREAM_BYTES;
+use workflow_core::parse_result;
 use workflow_core::ports::{
     AgentCatalog, AgentTools, Harness, InputPipe, Launch, LaunchEnd, ProcessGroup, ProcessLauncher,
     Runner, Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
@@ -62,8 +64,12 @@ use crate::marker::random_bytes;
 /// The first Claude Code that takes `--permission-prompts`, which typed input needs.
 pub const MIN_TYPED_INPUT_VERSION: (u32, u32, u32) = (2, 1, 259);
 
-/// The note for a run whose Claude Code is older than [`MIN_TYPED_INPUT_VERSION`] or does not say its version.
+/// The note for a run whose Claude Code is older than [`MIN_TYPED_INPUT_VERSION`].
 pub const TYPED_INPUT_TOO_OLD: &str = "Typed messages need Claude Code 2.1.259 or later.";
+
+/// The note for a run whose `claude --version` failed or printed no version.
+pub const TYPED_INPUT_VERSION_UNREAD: &str =
+    "Typed messages are off, because the runner could not read the version of Claude Code.";
 
 /// How long `claude --version` may take.
 const VERSION_TIME_LIMIT_MS: u64 = 10_000;
@@ -214,12 +220,17 @@ pub fn typed_args(agent: &str, rules: &[String], session_id: &str) -> Vec<String
     args
 }
 
-/// The version `claude --version` printed, from its first word, such as `2.1.259 (Claude Code)`.
+/// The version `claude --version` printed, from its first word, such as `2.1.259 (Claude Code)`. A fourth numeric
+/// part, as in `2.1.346.1964`, is a build number and is not compared.
 pub fn claude_version(text: &str) -> Option<(u32, u32, u32)> {
     let word = text.split_whitespace().next()?;
     let mut parts = word.split('.').map(|part| part.parse::<u32>().ok());
     let version = (parts.next()??, parts.next()??, parts.next()??);
-    parts.next().is_none().then_some(version)
+    match parts.next() {
+        None => Some(version),
+        Some(Some(_)) => parts.next().is_none().then_some(version),
+        Some(None) => None,
+    }
 }
 
 /// A random version 4 UUID, for `--session-id`.
@@ -372,6 +383,8 @@ struct Kept {
     cut_reply: Option<Reply>,
     /// Told the end of each turn, for a session that takes typed input.
     turns: Option<Turns>,
+    /// The `outputs` each turn's result reported, in first-seen order, for a session that takes typed input.
+    turn_outputs: Vec<String>,
 }
 
 impl Kept {
@@ -398,6 +411,21 @@ impl Kept {
         self.records.push(record);
     }
 
+    /// Keeps the `outputs` of the result line `line` reports, each once. A line that is not a `result` message, or
+    /// whose result line is missing or not valid, adds none.
+    fn keep_turn_outputs(&mut self, line: &str) {
+        let Reply::Result(text) = read_reply(line) else {
+            return;
+        };
+        if let Ok(result) = parse_result(&text) {
+            for path in result.outputs {
+                if !self.turn_outputs.contains(&path) {
+                    self.turn_outputs.push(path);
+                }
+            }
+        }
+    }
+
     /// Reads one line of the stream: keeps its records and gives their console lines to `console`. A `result` line ends
     /// a turn, and the typed messages that go as the next turn are kept after it.
     fn read_line(&mut self, line: &str, console: Option<&ConsoleTap>, cap: usize) {
@@ -407,6 +435,9 @@ impl Kept {
             .is_some_and(|r| r.kind == StreamKind::Note && r.text == UNREAD_EVENT);
         if cut && starts_as_result(line) {
             self.cut_reply = read_head_result(line);
+        }
+        if self.turns.is_some() && !cut {
+            self.keep_turn_outputs(line);
         }
         if let Some(turns) = &self.turns {
             if is_result_line(line, cut) {
@@ -689,8 +720,8 @@ impl<'a> ClaudeHarness<'a> {
         self
     }
 
-    /// Whether this `claude` is [`MIN_TYPED_INPUT_VERSION`] or later. It is asked once, and a `claude` that does not
-    /// say gets one note.
+    /// Whether this `claude` is [`MIN_TYPED_INPUT_VERSION`] or later. It is asked once. An older one, or one whose
+    /// version cannot be read, gets one note that says which.
     fn takes_typed_input(&mut self, notes: &mut Vec<String>) -> bool {
         if let Some(ok) = self.typed_ok {
             return ok;
@@ -709,15 +740,17 @@ impl<'a> ClaudeHarness<'a> {
             },
             &mut |_| Ok(()),
         );
-        let ok = launched.end == LaunchEnd::Exited(0)
-            && claude_version(&launched.output).is_some_and(|v| v >= MIN_TYPED_INPUT_VERSION);
+        let version = (launched.end == LaunchEnd::Exited(0))
+            .then(|| claude_version(&launched.output))
+            .flatten();
+        let ok = version.is_some_and(|v| v >= MIN_TYPED_INPUT_VERSION);
         if !ok {
-            tell(
-                &mut *self.note,
-                notes,
-                TYPED_INPUT_TOO_OLD.to_string(),
-                None,
-            );
+            let note = if version.is_some() {
+                TYPED_INPUT_TOO_OLD
+            } else {
+                TYPED_INPUT_VERSION_UNREAD
+            };
+            tell(&mut *self.note, notes, note.to_string(), None);
         }
         self.typed_ok = Some(ok);
         ok
@@ -737,6 +770,7 @@ impl<'a> ClaudeHarness<'a> {
             errors_tail: String::new(),
             notes,
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -949,6 +983,7 @@ impl Harness for ClaudeHarness<'_> {
             errors_tail: launched.errors,
             notes,
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         }
     }
 }
@@ -1041,6 +1076,46 @@ mod tests {
             .records
             .iter()
             .any(|r| r.kind == StreamKind::Input && r.text == "more"));
+    }
+
+    fn result_line(outputs: &str) -> String {
+        let text =
+            format!("done\nKONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": {outputs}}}");
+        let mut line = Json::object();
+        line.insert("duration_api_ms", Json::Number(5));
+        line.insert("result", Json::str(&text));
+        line.insert("type", Json::str("result"));
+        line.compact()
+    }
+
+    #[test]
+    fn each_turn_of_a_typed_session_adds_its_outputs_once_in_first_seen_order() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(&result_line(r#"["ONE.txt"]"#), None, MAX_KEPT_STREAM_BYTES);
+        kept.read_line(
+            r#"{"type":"assistant","message":{"content":[]}}"#,
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        kept.read_line(
+            &result_line(r#"["TWO.txt", "ONE.txt"]"#),
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        kept.read_line(&result_line("[]"), None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.turn_outputs, ["ONE.txt", "TWO.txt"]);
+
+        let mut untyped = Kept::default();
+        untyped.read_line(&result_line(r#"["ONE.txt"]"#), None, MAX_KEPT_STREAM_BYTES);
+        assert!(
+            untyped.turn_outputs.is_empty(),
+            "a session of one turn keeps none"
+        );
     }
 
     #[test]
@@ -1137,11 +1212,17 @@ mod tests {
     fn the_version_is_read_from_the_first_word() {
         assert_eq!(claude_version("2.1.259 (Claude Code)\n"), Some((2, 1, 259)));
         assert_eq!(claude_version("10.0.1"), Some((10, 0, 1)));
+        assert_eq!(claude_version("2.1.259.1"), Some((2, 1, 259)));
+        assert_eq!(
+            claude_version("2.1.346.1964 (abc, Claude Code, channel stable)"),
+            Some((2, 1, 346))
+        );
         for text in [
             "",
             "Claude Code 2.1.259",
             "2.1",
-            "2.1.259.1",
+            "2.1.259.1.2",
+            "2.1.259.x",
             "2.1.x",
             "v2.1.259",
         ] {
@@ -1489,6 +1570,7 @@ mod tests {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         };
         let file = workflow_core::events::stage_records(&outcome);
         assert!(
@@ -1515,6 +1597,7 @@ mod tests {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         };
         let file = workflow_core::events::stage_records(&outcome);
         assert!(
