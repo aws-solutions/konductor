@@ -8931,15 +8931,27 @@ fn resumerun_refuses_a_workflow_that_changed_or_was_not_kept_and_params_that_wer
         refused_for(&resume(&f, &old, "{}")).2,
         "workflow_changed".to_string()
     );
+    // The copy and the file in its place both changed, so they agree with each other but not with the recorded hash.
+    let copy = state_path(&f, &old, "workflow.yml");
+    let edited = HELLO.replace("Say hello", "Say hi");
+    fs::write(&copy, &edited).unwrap();
+    write_root(&f, &edited);
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "workflow_changed");
+    fs::write(&copy, HELLO).unwrap();
     write_root(&f, HELLO);
     fs::remove_file(state_path(&f, &old, "params.json")).unwrap();
+    let reply = resume(&f, &old, "{}");
     assert_eq!(
-        refused_for(&resume(&f, &old, "{}")),
+        refused_for(&reply),
         (
             409,
             "cannot_resume".to_string(),
             "params_not_kept".to_string()
         )
+    );
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("This run did not keep its params.")
     );
     fs::write(state_path(&f, &old, "params.json"), "{\"goal\":5}").unwrap();
     assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "params_not_kept");
