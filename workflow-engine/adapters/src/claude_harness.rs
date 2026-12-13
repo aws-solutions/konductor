@@ -294,7 +294,7 @@ pub fn stream_records(line: &str) -> Vec<StreamRecord> {
         return Vec::new();
     }
     let Ok(value) = json::parse(line) else {
-        let text = if starts_as_type(line, "control_request") {
+        let text = if head_is(line, "control_request", None) {
             UNANSWERED_REQUEST
         } else {
             UNREAD_EVENT
@@ -531,14 +531,17 @@ pub fn read_head_result(head: &str) -> Option<Reply> {
     }
 }
 
-/// Whether the start of a line that did not parse is a `result` message: its first key is `type`, with the value
-/// `result`. A later cut `result` replaces the reply read from an earlier one, even when its own is not in its head.
+/// Whether the start of a line that did not parse is a `result` message. A later cut `result` replaces the reply read
+/// from an earlier one, even when its own is not in its head.
 fn starts_as_result(head: &str) -> bool {
-    starts_as_type(head, "result")
+    head_is(head, "result", Some("result"))
 }
 
-/// Whether the start of a line that did not parse has `type` as its first key, with the value `kind`.
-fn starts_as_type(head: &str, kind: &str) -> bool {
+/// Whether the top level of the start of a cut line, read key by key as [`read_head_result`] reads it, has `type` with
+/// the value `kind`, or the key `marker` before any `type`. Claude Code 2.1.346 writes `duration_api_ms` first and
+/// `type` after `result`, so a long `result` string can leave `type` past the cut. A `type` with another value first
+/// says the line is something else.
+fn head_is(head: &str, kind: &str, marker: Option<&str>) -> bool {
     let bytes = head.as_bytes();
     let mut at = 0;
     skip_space(bytes, &mut at);
@@ -546,17 +549,32 @@ fn starts_as_type(head: &str, kind: &str) -> bool {
         return false;
     }
     at += 1;
-    skip_space(bytes, &mut at);
-    if read_string(bytes, &mut at).as_deref() != Some("type") {
-        return false;
+    loop {
+        skip_space(bytes, &mut at);
+        let Some(key) = read_string(bytes, &mut at) else {
+            return false;
+        };
+        skip_space(bytes, &mut at);
+        if bytes.get(at) != Some(&b':') {
+            return false;
+        }
+        at += 1;
+        skip_space(bytes, &mut at);
+        if key == "type" {
+            return read_string(bytes, &mut at).as_deref() == Some(kind);
+        }
+        if Some(key.as_str()) == marker {
+            return true;
+        }
+        if skip_value(bytes, &mut at).is_none() {
+            return false;
+        }
+        skip_space(bytes, &mut at);
+        if bytes.get(at) != Some(&b',') {
+            return false;
+        }
+        at += 1;
     }
-    skip_space(bytes, &mut at);
-    if bytes.get(at) != Some(&b':') {
-        return false;
-    }
-    at += 1;
-    skip_space(bytes, &mut at);
-    read_string(bytes, &mut at).as_deref() == Some(kind)
 }
 
 fn skip_space(bytes: &[u8], at: &mut usize) {
@@ -1617,6 +1635,36 @@ mod tests {
         kept.read_line(&first[..65_536], None, MAX_KEPT_STREAM_BYTES);
         kept.read_line(&second[..65_536], None, MAX_KEPT_STREAM_BYTES);
         assert_eq!(kept.cut_reply, None);
+    }
+
+    /// A `result` line in the key order Claude Code 2.1.346 writes, with `type` after `result`, and `tail` after it.
+    fn real_order_result(result: &str, tail: &str) -> String {
+        format!(
+            "{{\"duration_api_ms\":5,\"stop_reason\":\"end_turn\",\"session_id\":\"s\",\"total_cost_usd\":0.01,\
+             \"usage\":{{\"input_tokens\":3}},\"permission_denials\":[],\"is_error\":false,\"num_turns\":1,\
+             \"subtype\":\"success\",\"result\":{},\"ttft_ms\":1,\"type\":\"result\",\"pad\":\"{tail}\"}}",
+            Json::str(result).compact()
+        )
+    }
+
+    #[test]
+    fn a_cut_result_line_in_real_key_order_is_a_result_line() {
+        let pad = "x".repeat(70_000);
+        let line = real_order_result("done", &pad);
+        assert!(json::parse(&line).is_ok(), "the whole line is valid JSON");
+        let mut kept = Kept::default();
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.cut_reply, Some(Reply::Result("done".to_string())));
+
+        // A `result` string that the cut splits still marks the line as a `result` message, with no reply read.
+        let long = real_order_result(&"y".repeat(70_000), "");
+        assert!(starts_as_result(&long[..65_536]));
+        assert_eq!(read_head_result(&long[..65_536]), None);
+        // A `result` key inside another value, or after a `type` that is not `result`, does not count.
+        let nested = format!("{{\"usage\":{{\"result\":\"x\"}},\"pad\":\"{pad}");
+        assert!(!starts_as_result(&nested[..65_536]));
+        let user = format!("{{\"type\":\"user\",\"result\":\"x\",\"pad\":\"{pad}");
+        assert!(!starts_as_result(&user[..65_536]));
     }
 
     #[test]
