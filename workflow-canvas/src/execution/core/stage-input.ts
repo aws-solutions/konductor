@@ -70,6 +70,8 @@ const CLOSING_CODES: ReadonlySet<string> = new Set([
 // reader shows as nothing, or an `@` at the start or after any character that
 // is not a letter or digit, could read as a command, a saved prompt or a file
 // to attach. `a@b.com` passes.
+// shortcut: the JavaScript Unicode tables can be older than Rust's, so a letter
+// new to Unicode before `@` is refused here first; the server decides.
 const COMMAND_LIKE =
   /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*\/|(^|[^\p{Alphabetic}\p{N}])@/u;
 

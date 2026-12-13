@@ -1312,7 +1312,8 @@ draws the floor of the one that is opened.
   output while the run goes on. It is on only while the run read says
   `input_open` for the stage, with the time left from `input_ends_at`, and
   otherwise says why it is off. Enter sends and Shift+Enter adds a line. A
-  message that starts with `/` or `@` is refused on the page with the
+  message that starts with `/`, or has an `@` at its start or after a
+  character that is not a letter or digit, is refused on the page with the
   server's sentence, and any refusal shows the server's sentence. The text
   shows in the output once, as the `[input]` lines the server streams back.
   **Output** lists the outputs the stage declares. For a
