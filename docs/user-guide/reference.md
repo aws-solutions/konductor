@@ -275,7 +275,9 @@ Example lines:
 ```
 
 The values of `--goal` and `--param` are logged as `<hidden>`, because they are text you type and
-can hold a secret. The flag names stay.
+can hold a secret. The flag names stay. Lines written before this change still hold those values.
+To clear them, run `: > ~/.konductor/logs/konductor.log`. A mistyped flag is not hidden, so its
+value is logged as typed.
 
 The restrictive permissions are deliberate: argument vectors can contain paths and config keys
 you may consider sensitive. Modes are re-pinned on every call, so a pre-existing world-readable

@@ -60,12 +60,12 @@ fn hide_values(argv: &[String]) -> Vec<String> {
     let mut logged = vec!["konductor".to_string()];
     let mut hide_next = false;
     for arg in argv.iter().skip(1) {
-        if hide_next {
-            hide_next = false;
-            logged.push(HIDDEN.to_string());
-        } else if HIDDEN_VALUE_FLAGS.contains(&arg.as_str()) {
+        if HIDDEN_VALUE_FLAGS.contains(&arg.as_str()) {
             hide_next = true;
             logged.push(arg.clone());
+        } else if hide_next {
+            hide_next = false;
+            logged.push(HIDDEN.to_string());
         } else if let Some(flag) = HIDDEN_VALUE_FLAGS.iter().find(|flag| {
             arg.strip_prefix(**flag)
                 .is_some_and(|rest| rest.starts_with('='))
@@ -409,6 +409,20 @@ mod tests {
                 "--harness",
                 "fake",
             ])
+        );
+    }
+
+    #[test]
+    fn hide_values_hides_a_param_value_after_a_goal_with_no_value() {
+        let logged = hide_values(&args(&[
+            "konductor",
+            "--goal",
+            "--param",
+            "token=param-secret",
+        ]));
+        assert_eq!(
+            logged,
+            args(&["konductor", "--goal", "--param", "<hidden>"])
         );
     }
 
