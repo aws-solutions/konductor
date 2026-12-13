@@ -264,3 +264,15 @@ R53 E1 doc amazon-ergo - reports/skill-deep-dive-ergo-packet-task-decomposition-
 R53 E2 doc amazon-ergo - reports/skill-deep-dive-ergo-packet-sprint-planning-2026-12-09.md
 R53 E3 doc amazon-ergo - reports/skill-deep-dive-ergo-packet-frontend-development-2026-12-09.md
 R53 E4 doc amazon-ergo - reports/skill-deep-dive-ergo-packet-e2e-test-strategy-2026-12-09.md
+
+# R58 (run-sheet row 58, 12-13; cap 7 NOT approved yet, waits for the owner): the blind Amazon Ergo review of the 12-12 review
+# packet v2 (problem, evidence, old vs new text, questions, verdict format for the three changes ede8f4b95, 1f2af6e96, 72157f520;
+# no proposals, no Fable verdicts). One doc call, reserved at the measured Ergo doc worst (measured.txt, 7; the row passes
+# --call-worst 7) and settled to its real credits. Measured Ergo doc calls (R52 E1, R53 E1 to E4): 6.416, 3.380, 2.585, 2.220,
+# 1.653; mean 3.25, p90 6.416 (nearest rank), so the cap is 7. The packet is 15 KB, smaller than any of those (40 to 96 KB).
+# Owner: bench run-row 58 (debt-paid/run.sh R58 --go --call-worst 7 --cap 7), once the cap is approved.
+cap R58 7
+measured R58
+settle R58
+docout R58 E1 reports/skill-fix-review-ergo-2026-12-12.md
+R58 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-12.md
