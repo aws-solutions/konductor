@@ -1393,6 +1393,23 @@ fn a_typed_message_reaches_a_claude_stage_and_never_the_server_log() {
     assert_eq!(body, "{\"queued\":0}");
     std::fs::write(&fifo, "go").unwrap();
     let until = Instant::now() + Duration::from_secs(60);
+    let mut after = 0;
+    let mut events = String::new();
+    loop {
+        let path = format!("/api/runs/{run_id}/events?after={after}&wait=5");
+        let (status, _, body) = view.call("GET", &path, None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        after = json["next"].as_u64().unwrap();
+        events.push_str(&body);
+        if json["finished"] == true {
+            break;
+        }
+        assert!(Instant::now() < until, "the run never ended: {body}");
+    }
+    assert!(events.contains("[input] TYPED-MARKER-62"), "{events}");
+    assert!(!events.contains(secret), "{events}");
+    let until = Instant::now() + Duration::from_secs(60);
     loop {
         let (_, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
         let json: serde_json::Value = serde_json::from_str(&body).unwrap();

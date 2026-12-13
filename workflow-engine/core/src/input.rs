@@ -190,7 +190,8 @@ impl StageInputs {
         Ok(open.queued.len() - 1)
     }
 
-    /// Whether `stage` runs and a message to it would be queued now, for a client that shows an input box.
+    /// Whether `stage` runs and takes typed messages now, for a client that shows an input box. A message can still
+    /// meet [`InputRefusal::InputLimit`].
     pub fn takes_input(&self, stage: &str) -> bool {
         self.lock()
             .as_ref()

@@ -121,3 +121,21 @@ describe('POST /api/runs/{id}/stages/{stage}/input', () => {
     await stub().release();
   });
 });
+
+describe('POST /api/runs/{id}/stages/{stage}/input when another program runs', () => {
+  const stub = useStub({ root: 'busy' });
+
+  it('is 403 not_this_server for the run another program holds', async () => {
+    const refused = await stub().client.post('/api/run', GOAL);
+    const runId = (refused.body as { run_id: string }).run_id;
+    const run = await stub().client.get(`/api/runs/${runId}`);
+    const stage = Object.keys(
+      (run.body as { run: { stages: Record<string, unknown> } }).run.stages,
+    )[0];
+    const reply = await send(stub(), runId, stage ?? '', { text: 'x' });
+    expectError(reply, 403, 'not_this_server');
+    expect((reply.body as { error: string }).error).toBe(
+      'This server did not start the run, so it cannot send a message to it.',
+    );
+  });
+});

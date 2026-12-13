@@ -2828,8 +2828,10 @@ paths:
 
         The text is kept with the stage's output, cleaned as console lines
         are, when it is sent to the agent, or at the end of the stage with a
-        note when the session ended before it was sent. The server never
-        writes it to its log, and no answer holds it.
+        note when the session ended before it was sent. When it is sent, it
+        is also a `console` event of the stage, cleaned, as one line per
+        line of text that starts with `[input] `. The server never writes it
+        to its log, and no other answer holds it.
 
         The checks come in this order: the body (400 `bad_request`, then 400
         `input_command`), the run (404 `not_found`, for a malformed id as
@@ -4097,9 +4099,10 @@ components:
           type: boolean
           const: true
           description: |
-            Present only while the stage is running and a message sent to it
-            with `sendStageInput` would be queued. It is left out otherwise,
-            and by a server that does not have `sendStageInput`.
+            Present only while the stage is running and takes typed
+            messages. A message can still be refused with `input_limit`. It is
+            left out otherwise, and by a server that does not have
+            `sendStageInput`.
         input_ends_at:
           $ref: '#/components/schemas/Timestamp'
           description: |

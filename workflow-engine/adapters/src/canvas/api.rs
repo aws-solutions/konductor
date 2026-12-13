@@ -859,7 +859,8 @@ fn started_here(shared: &Shared, run_id: &str) -> bool {
 }
 
 /// `sendStageInput`: the body, the run, the stage, the state of the run, the server that started it, then what the
-/// stage itself says, in that order. The text goes to the stage and nowhere else: no answer and no log line holds it.
+/// stage itself says, in that order. The text goes only to the stage, its output file and its console events, cleaned.
+/// No answer of this route and no log line holds it.
 pub fn send_stage_input(
     shared: &Shared,
     run_id: &str,

@@ -8972,6 +8972,7 @@ fn the_body_is_checked_before_the_run_and_a_command_like_text_is_input_command()
             "{\"text\":1}".to_string(),
             "{\"text\":\"a\",\"more\":1}".to_string(),
             input_body(&over),
+            input_body(&"é".repeat(8 * 1024 + 1)),
             input_body("a\u{0}b"),
         ] {
             let reply = call(&held.f, "POST", &input_path(id, "write"), Some(&body));

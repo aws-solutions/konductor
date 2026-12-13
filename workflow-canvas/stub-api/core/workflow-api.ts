@@ -83,6 +83,7 @@ export class WorkflowApi {
    */
   private readonly trusted = new Map<string, string>();
   private otherRunStarted = false;
+  private otherRunId: string | undefined;
 
   constructor(options: WorkflowApiOptions) {
     this.root = options.root;
@@ -213,10 +214,15 @@ export class WorkflowApi {
     if (!view) return;
     this.otherRunStarted = true;
     const stageNames = view.stages.map((stage) => stage.name);
-    this.runs.start(this.root, stageNames, goalOfOther(view), {
-      neverEnds: true,
-      checks: checksOf(view),
-    });
+    this.otherRunId = this.runs.start(
+      this.root,
+      stageNames,
+      goalOfOther(view),
+      {
+        neverEnds: true,
+        checks: checksOf(view),
+      },
+    );
   }
 
   /** Lists the shipped workflows without their source text. */
@@ -455,8 +461,9 @@ export class WorkflowApi {
   /**
    * Answers a typed message for a stage of a run. The stub runs every stage as
    * the `fake` harness does, which opens no stage for typed input, so a stage of
-   * a run that is running is not running for input either. The text is never
-   * kept or logged.
+   * a run that is running is not running for input either. The run another
+   * program holds is `not_this_server`, as on the real server. The text is
+   * never kept or logged.
    */
   sendStageInput(runId: string, stage: string): never {
     this.findOtherRun();
@@ -464,6 +471,12 @@ export class WorkflowApi {
     if (!run) throw new ApiError('not_found', 'There is no run with this id.');
     if (!run.order.includes(stage)) {
       throw new ApiError('not_found', 'The run has no stage with this name.');
+    }
+    if (run.status === 'running' && runId === this.otherRunId) {
+      throw new ApiError(
+        'not_this_server',
+        'This server did not start the run, so it cannot send a message to it.',
+      );
     }
     throw new ApiError(
       'not_running',
