@@ -101,8 +101,8 @@ pub fn typed_turn(messages: &[String]) -> String {
     format!("{}\n\n{RESULT_ENDING}", messages.join("\n\n"))
 }
 
-/// Whether `text` starts with `/` or `@` past white space and invisible format characters, which a reader may trim
-/// (JavaScript's `trim` drops U+FEFF).
+/// Whether `text` starts with `/` or `@` past white space and [`is_invisible`] characters, which a reader may trim
+/// or show as nothing (JavaScript's `trim` drops U+FEFF).
 fn is_command_like(text: &str) -> bool {
     text.trim_start_matches(|c: char| c.is_whitespace() || is_invisible(c))
         .starts_with(['/', '@'])
