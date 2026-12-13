@@ -77,7 +77,15 @@ describe('useRunResume', () => {
   });
 
   it('drops the ask in flight when the run changes, and tells nobody', async () => {
-    const { resume, settle } = held();
+    // This answer comes even after the abort, as a reply already on its way
+    // would.
+    let settle: (resumed: Resumed) => void = () => undefined;
+    const resume = vi.fn<ResumeRun>(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+    );
     const onResumed = vi.fn();
     const { result, rerender } = renderHook(
       ({ runId }) => useRunResume({ resume, runId, onResumed }),

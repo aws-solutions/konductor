@@ -163,6 +163,7 @@ describe('RunsView, Resume', () => {
       resumes: { [NEW_ID]: HALTED_ID },
     });
     await openHalted(events);
+    resumeButton()!.focus();
     fireEvent.click(resumeButton()!);
     await settle();
     expect(resumeRun).toHaveBeenCalledWith(HALTED_ID, expect.any(AbortSignal));
