@@ -41,6 +41,7 @@ const SPEC_KEYS: &[(&str, &str)] = &[
     ("stages[].outputs", "2"),
     ("stages[].outputs.<name>", "2"),
     ("stages[].done_when", "3a"),
+    ("stages[].typed_input", "3a"),
     ("intent.writes", "3b"),
     ("stages[].run", "3b"),
     ("stages[].on_fail", "4"),
@@ -434,6 +435,7 @@ fn with_effective_key(path: &str) -> String {
         "stages[].prompt" => stage("    prompt: Plan it.\n"),
         "stages[].prompt_file" => stage("    prompt_file: plan.md\n"),
         "stages[].outcome" => stage("    outcome: A plan.\n"),
+        "stages[].typed_input" => stage("    typed_input: true\n"),
         "stages[].outputs" | "stages[].outputs.<name>" => {
             stage("    outputs:\n      design: DESIGN.md\n")
         }

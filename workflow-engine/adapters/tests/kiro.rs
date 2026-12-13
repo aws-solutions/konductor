@@ -77,6 +77,7 @@ fn launch(
                 keep_output_bytes: MAX_SESSION_OUTPUT_BYTES,
                 keep_head_bytes: 0,
                 merge_errors: false,
+                input: None,
             },
             started,
         );
@@ -169,6 +170,7 @@ fn the_launcher_gives_back_the_head_of_standard_output_only_when_asked() {
                 keep_output_bytes: 12,
                 keep_head_bytes,
                 merge_errors: false,
+                input: None,
             },
             &mut |_| Ok(()),
         );
@@ -187,6 +189,7 @@ fn the_launcher_gives_back_the_head_of_standard_output_only_when_asked() {
                     keep_output_bytes: 12,
                     keep_head_bytes,
                     merge_errors: false,
+                    input: None,
                 },
                 &mut |_| Ok(()),
             );
@@ -228,6 +231,7 @@ fn a_program_that_cannot_start_is_not_started_and_nothing_is_recorded() {
             keep_output_bytes: 100,
             keep_head_bytes: 0,
             merge_errors: false,
+            input: None,
         },
         &mut |_| {
             called = true;
@@ -1340,6 +1344,7 @@ fn owner_process_for_the_killed_owner_tests() {
                 keep_output_bytes: 1000,
                 keep_head_bytes: 0,
                 merge_errors: false,
+                input: None,
             },
             &mut |group| {
                 let deadline = group.deadline_ms.map_or(String::new(), |ms| ms.to_string());
@@ -1504,6 +1509,7 @@ fn session<'a>(stage: &'a str, agent: &'a str, prompt: &'a str) -> Session<'a> {
         agent,
         prompt,
         time_limit_ms: 60_000,
+        typed_input: false,
     }
 }
 
@@ -1559,6 +1565,64 @@ fn a_v2_agent_runs_with_the_v2_flag_and_no_trust_flag() {
             "--v2",
             "Goal: write it."
         ]
+    );
+}
+
+#[test]
+fn a_typed_input_stage_runs_as_before_with_one_note_and_refuses_input_as_off() {
+    let _serial = one_at_a_time();
+    let kiro = Kiro::new(&[("k-a", V2_AGENT)]);
+    let log = kiro.bin.path().join("args.log");
+    let running = kiro.bin.path().join("running");
+    let go = kiro.bin.path().join("go");
+    let program = kiro.program(&format!(
+        "for a in \"$@\"; do echo \"$a\"; done > '{}'\ntouch '{}'\nwhile [ ! -e '{}' ]; do sleep 0.02; done\necho '{SUCCESS}'",
+        log.display(),
+        running.display(),
+        go.display()
+    ));
+    let (lines, note) = notes();
+    let inputs = workflow_core::input::StageInputs::new();
+    let sender = {
+        let inputs = inputs.clone();
+        std::thread::spawn(move || {
+            while !running.exists() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let answer = inputs.send("plan", "hello");
+            fs::write(&go, "").unwrap();
+            answer
+        })
+    };
+    let mut launcher = SystemLauncher::new();
+    let catalog = kiro.catalog();
+    let mut harness = KiroHarness::new(
+        &mut launcher,
+        &catalog,
+        program.to_str().unwrap(),
+        kiro.project.path().to_str().unwrap(),
+        note,
+    )
+    .with_input(Some(inputs));
+    let typed = Session {
+        typed_input: true,
+        ..session("plan", "k-a", "Goal: write it.")
+    };
+    let outcome = harness.run_session(&typed);
+    assert_eq!(
+        sender.join().unwrap(),
+        Err(workflow_core::input::InputRefusal::InputOff)
+    );
+    assert_eq!(outcome.end, SessionEnd::Exited(0));
+    assert_eq!(outcome.final_message, format!("{SUCCESS}\n"));
+    assert_eq!(
+        lines.borrow().as_slice(),
+        ["stage `plan`: typed messages are not supported on Kiro CLI yet, so this stage runs without them."]
+    );
+    assert_eq!(outcome.notes, lines.borrow().clone());
+    assert_eq!(
+        fs::read_to_string(&log).unwrap().lines().last(),
+        Some("Goal: write it.")
     );
 }
 
@@ -1951,6 +2015,7 @@ fn a_session_does_not_start_when_the_kill_program_is_missing() {
             keep_output_bytes: 100,
             keep_head_bytes: 0,
             merge_errors: false,
+            input: None,
         },
         &mut |_| Ok(()),
     );

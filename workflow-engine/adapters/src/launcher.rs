@@ -83,7 +83,8 @@
 //! group, gives no line to the session that follows. Standard error is never given to the tap.
 //!
 //! **No inherited files.** Rust opens every file with close-on-exec, so a session does not inherit the run lock or any
-//! other file this process holds. The session gets no standard input. Its standard error is read on its own thread, and
+//! other file this process holds. The session gets no standard input unless its launch asks for a pipe, which a
+//! thread of its own writes ([`ThreadedInput`]). Its standard error is read on its own thread, and
 //! the last [`MAX_SESSION_STDERR_BYTES`] of it go back to the caller, for the terminal and the stage's output file.
 
 use std::collections::HashMap;
@@ -103,6 +104,7 @@ use crate::members::{self, ProcessTable, Waits};
 use crate::stop::{StopCheck, STOP_POLL};
 use workflow_core::checks::CheckPorts;
 use workflow_core::events::ConsoleTap;
+use workflow_core::input::{LinePipe, UserLines};
 use workflow_core::limits::{
     CHECK_TIME_LIMIT_MS, KILL_GRACE_MS, MAX_CHECK_RUN_MS, MAX_SESSION_STDERR_BYTES,
 };
@@ -450,6 +452,36 @@ fn read_tail(
     Some((tail, finished))
 }
 
+/// A session's standard input, written on a thread of its own, so a session that stops reading never blocks the caller.
+/// The input ends when the [`UserLines`] that holds it is closed or dropped.
+struct ThreadedInput(mpsc::Sender<String>);
+
+impl LinePipe for ThreadedInput {
+    fn write_line(&mut self, line: &str) {
+        // A session that has ended reads nothing more, so a failed send loses nothing it would have read.
+        let _ = self.0.send(format!("{line}\n"));
+    }
+}
+
+fn input_writer(mut stdin: std::process::ChildStdin) -> Option<ThreadedInput> {
+    let (send, lines) = mpsc::channel::<String>();
+    thread::Builder::new()
+        .name("session-input".to_string())
+        .spawn(move || {
+            for line in lines {
+                if stdin
+                    .write_all(line.as_bytes())
+                    .and_then(|()| stdin.flush())
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .ok()?;
+    Some(ThreadedInput(send))
+}
+
 impl SystemLauncher {
     /// Runs a launch. Each line the program writes to its standard output goes to `tap` as it is written.
     fn launch_with(
@@ -524,7 +556,11 @@ impl SystemLauncher {
         command
             .args(launch.args)
             .current_dir(Path::new(launch.cwd))
-            .stdin(Stdio::null());
+            .stdin(if launch.input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            });
         // One pipe for both streams keeps what the program wrote in the order it wrote it, which two pipes read by two
         // threads cannot promise.
         let mut merged = None;
@@ -557,6 +593,16 @@ impl SystemLauncher {
         // The command holds the write ends of a merged pipe, and the reader sees the end of the stream only when
         // every write end is closed.
         drop(command);
+        // The writer is handed over before any output is read, so the caller has it by the time a first reply comes.
+        if let Some(input) = launch.input {
+            match child.stdin.take().and_then(input_writer) {
+                Some(pipe) => (input.0)(UserLines::new(Box::new(pipe))),
+                None => {
+                    self.stop_group(pgid, Some(&mut child));
+                    return not_started("its standard input could not be opened".to_string());
+                }
+            }
+        }
 
         // The streams are read from the start, so a chatty program never blocks on a full pipe while the group is
         // being recorded.
@@ -1349,6 +1395,7 @@ mod tests {
                 keep_output_bytes: 100,
                 keep_head_bytes: 0,
                 merge_errors: false,
+                input: None,
             },
             &mut |group| {
                 *recorded.borrow_mut() = Some(group.clone());

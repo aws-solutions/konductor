@@ -2,6 +2,7 @@
 //! The ports the runner reaches the world through. The core defines them and the adapters crate implements them.
 
 use crate::events::ConsoleTap;
+use crate::input::UserLines;
 use crate::json::{self, Json};
 use crate::time::{format_timestamp, is_run_id, parse_timestamp};
 
@@ -28,8 +29,10 @@ pub struct Session<'a> {
     pub stage: &'a str,
     pub agent: &'a str,
     pub prompt: &'a str,
-    /// How long the session may run. A real harness stops the session when it runs out.
+    /// How long the session may run, across every turn. A real harness stops the session when it runs out.
     pub time_limit_ms: u64,
+    /// Whether the stage's recipe turned on typed input (`typed_input`).
+    pub typed_input: bool,
 }
 
 /// How a session ended.
@@ -71,6 +74,8 @@ pub enum StreamKind {
     Note,
     /// Records were dropped here.
     Cut,
+    /// A message a person typed to the agent while the stage ran.
+    Input,
 }
 
 impl StreamKind {
@@ -80,6 +85,7 @@ impl StreamKind {
             StreamKind::Tool => "tool",
             StreamKind::Note => "note",
             StreamKind::Cut => "cut",
+            StreamKind::Input => "input",
         }
     }
 }
@@ -214,7 +220,28 @@ pub struct Launch<'a> {
     /// the program wrote them and `errors` is empty. A caller that shows the last lines of what a program printed asks
     /// for it, so that the tail is what the program wrote last and not the end of one stream.
     pub merge_errors: bool,
+    /// Where the program's standard input comes from. `None` gives it none, as `/dev/null`.
+    pub input: Option<InputPipe<'a>>,
 }
+
+/// A launch that takes standard input: the launcher gives the writer of its pipe to this call once, right after the
+/// program starts and before any of its output is read.
+#[derive(Clone, Copy)]
+pub struct InputPipe<'a>(pub &'a (dyn Fn(UserLines) + Sync));
+
+impl std::fmt::Debug for InputPipe<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("InputPipe")
+    }
+}
+
+impl PartialEq for InputPipe<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::addr_eq(self.0, other.0)
+    }
+}
+
+impl Eq for InputPipe<'_> {}
 
 /// How a launched program ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -300,8 +327,8 @@ pub trait ProcessLauncher {
     /// Starts the program in a new process group and calls `started` with the group right after the spawn. If
     /// `started` fails, the group is stopped and the result is [`LaunchEnd::NotStarted`]. Then it reads the program's
     /// standard output and error and waits for it. At the time limit it sends a terminate signal to the whole group,
-    /// waits a grace period, then kills the group (spec: "Limits"). The program gets no standard input and keeps no
-    /// file that the caller holds open.
+    /// waits a grace period, then kills the group (spec: "Limits"). The program gets no standard input unless
+    /// [`Launch::input`] asks for a pipe, and keeps no file that the caller holds open.
     fn launch(
         &mut self,
         launch: &Launch,

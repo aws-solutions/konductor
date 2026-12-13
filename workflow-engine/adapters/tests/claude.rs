@@ -119,6 +119,7 @@ fn session<'a>(stage: &'a str, agent: &'a str, prompt: &'a str) -> Session<'a> {
         agent,
         prompt,
         time_limit_ms: 60_000,
+        typed_input: false,
     }
 }
 

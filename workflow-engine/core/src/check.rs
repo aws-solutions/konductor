@@ -22,7 +22,7 @@ use crate::rules::{
 use crate::source::WorkflowSource;
 use crate::source_map::SourceMap;
 use crate::trust::TrustInputs;
-use crate::yaml::{load, Entry, Map, Node};
+use crate::yaml::{load, Entry, Map, Node, ScalarKind};
 
 /// The result of checking one workflow.
 #[derive(Debug)]
@@ -668,6 +668,9 @@ impl<'a> Checker<'a> {
         let done_when = entries
             .get("done_when")
             .map(|entry| self.read_done_when(entry, at));
+        let typed_input = entries
+            .get("typed_input")
+            .map(|entry| self.read_typed_input(entry, &child(at, "typed_input")));
         let declared: BTreeSet<String> = entries
             .get("outputs")
             .map(|entry| Self::well_formed_output_names(entry))
@@ -691,6 +694,7 @@ impl<'a> Checker<'a> {
             || matches!(outcome, Some(None))
             || matches!(outputs, Some(None))
             || matches!(done_when, Some(None))
+            || matches!(typed_input, Some(None))
         {
             return None;
         }
@@ -703,7 +707,19 @@ impl<'a> Checker<'a> {
             template,
             outputs: outputs.flatten().unwrap_or_default(),
             done_when: done_when.flatten().unwrap_or_default(),
+            typed_input: typed_input.flatten().unwrap_or(false),
         })
+    }
+
+    fn read_typed_input(&mut self, entry: &Entry, at: &[Seg]) -> Option<bool> {
+        match &entry.value {
+            Node::Scalar(scalar) if scalar.kind == ScalarKind::Bool => Some(scalar.text == "true"),
+            _ => {
+                let message = "`typed_input` must be `true` or `false`.";
+                self.report(Code::WrongType, at, entry.value_span(), message);
+                None
+            }
+        }
     }
 
     fn read_stage_name(

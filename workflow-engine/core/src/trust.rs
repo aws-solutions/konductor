@@ -110,15 +110,18 @@ fn push_frame(out: &mut Vec<u8>, kind: u8, path: &str, content: &[u8]) {
 }
 
 /// Whether running the workflow needs the user's confirmation: a project workflow always does, and so does any
-/// workflow with a `run` check, whatever its scope, because the check starts a program of the repo with the user's
-/// rights. Any workflow does in a repo that carries tool configuration files. Another user or shipped workflow needs
-/// none. A workflow that did not load (`None`) runs nothing and has no check.
+/// workflow with a `run` check or a stage with `typed_input`, whatever its scope. A check starts a program of the repo
+/// with the user's rights, and typed input lets a person give a running agent a new prompt. Any workflow does in a repo
+/// that carries tool configuration files. Another user or shipped workflow needs none. A workflow that did not load
+/// (`None`) runs nothing and has no check.
 pub fn needs_trust(
     project_workflow: bool,
     workflow: Option<&Workflow>,
     config: &[ConfigFile],
 ) -> bool {
-    project_workflow || workflow.is_some_and(Workflow::has_run_check) || !config.is_empty()
+    project_workflow
+        || workflow.is_some_and(|w| w.has_run_check() || w.has_typed_input())
+        || !config.is_empty()
 }
 
 /// What the gate makes of the recorded hash and of a `--trust` hash.
@@ -204,6 +207,18 @@ pub fn render_summary(input: &SummaryInput) -> String {
         for command in commands {
             out.push_str(&format!("  {}\n", plain_whole(&command)));
         }
+    }
+
+    for stage in input
+        .workflow
+        .stages
+        .iter()
+        .filter(|stage| stage.typed_input)
+    {
+        out.push_str(&format!(
+            "Stage `{}` takes typed messages while it runs.\n",
+            plain(&stage.name)
+        ));
     }
 
     out.push_str("\nFiles the trust hash covers:\n");

@@ -104,6 +104,7 @@ impl Harness for LiveHarness {
                 keep_output_bytes: 1024,
                 keep_head_bytes: 0,
                 merge_errors: false,
+                input: None,
             },
             started,
         );

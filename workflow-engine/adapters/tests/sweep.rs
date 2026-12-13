@@ -191,6 +191,7 @@ fn owner_process_for_the_sweep_test() {
             keep_output_bytes: 1000,
             keep_head_bytes: 0,
             merge_errors: false,
+            input: None,
         },
         &mut |group| {
             let text = format!(

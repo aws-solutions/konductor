@@ -32,21 +32,41 @@
 //! through `note`, as for Kiro CLI. The tail and each note are also in the outcome, for the stage's output file, where
 //! the runner cleans them. They never reach the run state.
 //!
+//! **Typed input.** A stage with `typed_input: true`, in a run whose harness was given a [`StageInputs`], runs as
+//! `claude -p --input-format stream-json ... --replay-user-messages --permission-prompts none --session-id <uuid>`
+//! ([`typed_args`]). The prompt is the first line on standard input, and no typed text is ever an argument. The end of
+//! each turn is its `result` message: the queued messages go as the next turn, or with none the input is closed and
+//! the stage is judged on its last `result`, under one time limit for the whole session ([`workflow_core::input`]).
+//! Each typed message is an `input` record, cleaned. It needs Claude Code [`MIN_TYPED_INPUT_VERSION`] or later, read
+//! once per run with `claude --version`. With an older one, or none that reads, the stage runs as without typed input,
+//! with one note. A run with no [`StageInputs`], such as `flow run` in a terminal, never takes typed input.
+//!
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use workflow_core::events::{clean_kept_text, cut_line, ConsoleTap, ConsoleTaps};
+use workflow_core::input::{OpenStage, StageInputs, TurnEnd, Turns, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_KEPT_STREAM_BYTES;
 use workflow_core::ports::{
-    AgentCatalog, AgentTools, Harness, Launch, LaunchEnd, ProcessGroup, ProcessLauncher, Runner,
-    Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
+    AgentCatalog, AgentTools, Harness, InputPipe, Launch, LaunchEnd, ProcessGroup, ProcessLauncher,
+    Runner, Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
 };
 use workflow_core::trust::plain;
 
 use crate::agent_catalog::FileAgentCatalog;
 use crate::kiro_harness::tell;
+use crate::marker::random_bytes;
+
+/// The first Claude Code that takes `--permission-prompts`, which typed input needs.
+pub const MIN_TYPED_INPUT_VERSION: (u32, u32, u32) = (2, 1, 259);
+
+/// The note for a run whose Claude Code is older than [`MIN_TYPED_INPUT_VERSION`] or does not say its version.
+pub const TYPED_INPUT_TOO_OLD: &str = "Typed messages need Claude Code 2.1.259 or later.";
+
+/// How long `claude --version` may take.
+const VERSION_TIME_LIMIT_MS: u64 = 10_000;
 
 /// How much of a session's standard output this harness keeps: the last 16 MiB. The last `result` message is read
 /// whole, and it holds `usage`, `modelUsage` and `permission_denials`, which can hold the full content of every denied
@@ -160,6 +180,58 @@ pub fn claude_args(agent: &str, rules: &[String], prompt: &str) -> Vec<String> {
         args.push(rules.join(","));
     }
     args
+}
+
+/// The arguments of `claude` for a stage that takes typed input. There is no prompt argument: the prompt and every typed
+/// message come on standard input. `--permission-prompts none` denies any permission prompt nothing else answers, and
+/// no flag that skips permission checks is passed.
+pub fn typed_args(agent: &str, rules: &[String], session_id: &str) -> Vec<String> {
+    let mut args: Vec<String> = [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--replay-user-messages",
+        "--permission-prompts",
+        "none",
+        "--session-id",
+        session_id,
+        "--agent",
+        agent,
+    ]
+    .iter()
+    .map(|arg| (*arg).to_string())
+    .collect();
+    if !rules.is_empty() {
+        args.push("--allowedTools".to_string());
+        args.push(rules.join(","));
+    }
+    args
+}
+
+/// The version `claude --version` printed, from its first word, such as `2.1.259 (Claude Code)`.
+pub fn claude_version(text: &str) -> Option<(u32, u32, u32)> {
+    let word = text.split_whitespace().next()?;
+    let mut parts = word.split('.').map(|part| part.parse::<u32>().ok());
+    let version = (parts.next()??, parts.next()??, parts.next()??);
+    parts.next().is_none().then_some(version)
+}
+
+/// A random version 4 UUID, for `--session-id`.
+fn session_uuid(mut bytes: [u8; 16]) -> String {
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    )
 }
 
 /// What the last `result` message of `claude -p --output-format stream-json` held.
@@ -278,6 +350,8 @@ struct Kept {
     /// The reply read from the start of the last cut `result` message, for one too long to keep. `None` when that
     /// line holds no complete `result`.
     cut_reply: Option<Reply>,
+    /// Told the end of each turn, for a session that takes typed input.
+    turns: Option<Turns>,
 }
 
 impl Kept {
@@ -304,11 +378,20 @@ impl Kept {
         self.records.push(record);
     }
 
-    /// Reads one line of the stream: keeps its records and gives their console lines to `console`.
+    /// Reads one line of the stream: keeps its records and gives their console lines to `console`. A `result` line ends
+    /// a turn, and the typed messages that go as the next turn are kept after it.
     fn read_line(&mut self, line: &str, console: Option<&ConsoleTap>, cap: usize) {
-        let records = stream_records(line);
-        if records.first().map(|r| r.kind) == Some(StreamKind::Note) && starts_as_result(line) {
+        let mut records = stream_records(line);
+        let cut = records.first().map(|r| r.kind) == Some(StreamKind::Note);
+        if cut && starts_as_result(line) {
             self.cut_reply = read_head_result(line);
+        }
+        if let Some(turns) = &self.turns {
+            if is_result_line(line, cut) {
+                if let TurnEnd::Next(messages) = turns.turn_ended() {
+                    records.extend(messages.into_iter().map(input_record));
+                }
+            }
         }
         for record in records {
             if let Some(console) = console {
@@ -318,6 +401,21 @@ impl Kept {
             }
             self.push(record, cap);
         }
+    }
+}
+
+/// Whether `line` is a `result` message. `cut` says it did not parse, so only its start can tell.
+fn is_result_line(line: &str, cut: bool) -> bool {
+    if cut {
+        return starts_as_result(line);
+    }
+    json::parse(line).is_ok_and(|value| value.get("type").and_then(Json::as_str) == Some("result"))
+}
+
+fn input_record(text: String) -> StreamRecord {
+    StreamRecord {
+        kind: StreamKind::Input,
+        text,
     }
 }
 
@@ -524,6 +622,10 @@ pub struct ClaudeHarness<'a> {
     note: Box<dyn FnMut(&str) + 'a>,
     /// Where the console lines of a session go as it prints them. `None` keeps them for the stage's output file only.
     console: Option<ConsoleTaps>,
+    /// The typed input of the run. `None` takes none.
+    input: Option<StageInputs>,
+    /// Whether this `claude` can take typed input, once it was asked.
+    typed_ok: Option<bool>,
 }
 
 impl<'a> ClaudeHarness<'a> {
@@ -543,6 +645,8 @@ impl<'a> ClaudeHarness<'a> {
             cwd: cwd.to_string(),
             note,
             console: None,
+            input: None,
+            typed_ok: None,
         }
     }
 
@@ -550,6 +654,46 @@ impl<'a> ClaudeHarness<'a> {
     pub fn with_console(mut self, console: Option<ConsoleTaps>) -> ClaudeHarness<'a> {
         self.console = console;
         self
+    }
+
+    /// Each stage is opened in `input`, taking typed messages when its recipe turns them on and this `claude` can.
+    pub fn with_input(mut self, input: Option<StageInputs>) -> ClaudeHarness<'a> {
+        self.input = input;
+        self
+    }
+
+    /// Whether this `claude` is [`MIN_TYPED_INPUT_VERSION`] or later. It is asked once, and a `claude` that does not
+    /// say gets one note.
+    fn takes_typed_input(&mut self, notes: &mut Vec<String>) -> bool {
+        if let Some(ok) = self.typed_ok {
+            return ok;
+        }
+        let args = vec!["--version".to_string()];
+        let launched = self.launcher.launch(
+            &Launch {
+                program: &self.program,
+                args: &args,
+                cwd: &self.cwd,
+                time_limit_ms: VERSION_TIME_LIMIT_MS,
+                keep_output_bytes: 4096,
+                keep_head_bytes: 0,
+                merge_errors: false,
+                input: None,
+            },
+            &mut |_| Ok(()),
+        );
+        let ok = launched.end == LaunchEnd::Exited(0)
+            && claude_version(&launched.output).is_some_and(|v| v >= MIN_TYPED_INPUT_VERSION);
+        if !ok {
+            tell(
+                &mut *self.note,
+                notes,
+                TYPED_INPUT_TOO_OLD.to_string(),
+                None,
+            );
+        }
+        self.typed_ok = Some(ok);
+        ok
     }
 
     fn refuse(&mut self, stage: &str, why: &str) -> SessionOutcome {
@@ -608,9 +752,29 @@ impl Harness for ClaudeHarness<'_> {
                 Vec::new()
             }
         };
-        let args = claude_args(session.agent, &rules, session.prompt);
+        let wanted = session.typed_input && self.input.is_some();
+        let typed_id = (wanted && self.takes_typed_input(&mut notes))
+            .then(|| random_bytes().ok().map(session_uuid))
+            .flatten();
+        let open: Option<OpenStage> = self
+            .input
+            .as_ref()
+            .map(|input| input.open(stage, typed_id.is_some()));
+        let args = match &typed_id {
+            Some(id) => typed_args(session.agent, &rules, id),
+            None => claude_args(session.agent, &rules, session.prompt),
+        };
+        let typed = typed_id.as_ref().and(open.as_ref());
         let console = self.console.as_ref().map(|taps| taps.tap(stage));
-        let kept = Arc::new(Mutex::new(Kept::default()));
+        let kept = Arc::new(Mutex::new(Kept {
+            turns: typed.map(OpenStage::turns),
+            ..Kept::default()
+        }));
+        let attach = |writer: UserLines| {
+            if let Some(open) = typed {
+                open.attach(writer, session.prompt);
+            }
+        };
         let launched = self.launcher.launch_tapped(
             &Launch {
                 program: &self.program,
@@ -620,6 +784,7 @@ impl Harness for ClaudeHarness<'_> {
                 keep_output_bytes: KEEP_OUTPUT_BYTES,
                 keep_head_bytes: 0,
                 merge_errors: false,
+                input: typed.map(|_| InputPipe(&attach)),
             },
             &stream_tap(Arc::clone(&kept), console.clone()),
             started,
@@ -627,7 +792,22 @@ impl Harness for ClaudeHarness<'_> {
         if let Some(console) = &console {
             console.close();
         }
-        let kept = std::mem::take(&mut *kept.lock().unwrap_or_else(PoisonError::into_inner));
+        let unsent = open.map(OpenStage::close).unwrap_or_default();
+        let mut kept = std::mem::take(&mut *kept.lock().unwrap_or_else(PoisonError::into_inner));
+        if !unsent.is_empty() {
+            let count = unsent.len();
+            for text in unsent {
+                kept.push(input_record(text), MAX_KEPT_STREAM_BYTES);
+            }
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!(
+                    "stage `{stage}`: {count} typed message(s) were not sent, because the session ended first."
+                ),
+                None,
+            );
+        }
         let errors = Some(launched.errors.as_str());
         let mut say =
             |line: String, errors: Option<&str>| tell(&mut *self.note, &mut notes, line, errors);
@@ -801,6 +981,56 @@ mod tests {
             !all.contains("permission")
                 && !all.contains("dangerously")
                 && !all.contains("--agents")
+        );
+    }
+
+    #[test]
+    fn typed_args_hold_no_prompt_and_never_a_permission_skip_and_the_rules_come_last() {
+        let args = typed_args("k-a", &strings(&["Read"]), "id");
+        assert_eq!(args.first().map(String::as_str), Some("-p"));
+        assert_eq!(&args[args.len() - 2..], ["--allowedTools", "Read"]);
+        let all = args.join(" ");
+        for wanted in [
+            "--input-format stream-json",
+            "--output-format stream-json",
+            "--verbose",
+            "--replay-user-messages",
+            "--permission-prompts none",
+            "--session-id id",
+            "--agent k-a",
+        ] {
+            assert!(all.contains(wanted), "{all}");
+        }
+        assert!(!all.contains("dangerously") && !all.contains("--permission-mode"));
+        assert!(!typed_args("k-a", &[], "id").contains(&"--allowedTools".to_string()));
+    }
+
+    #[test]
+    fn the_version_is_read_from_the_first_word() {
+        assert_eq!(claude_version("2.1.259 (Claude Code)\n"), Some((2, 1, 259)));
+        assert_eq!(claude_version("10.0.1"), Some((10, 0, 1)));
+        for text in [
+            "",
+            "Claude Code 2.1.259",
+            "2.1",
+            "2.1.259.1",
+            "2.1.x",
+            "v2.1.259",
+        ] {
+            assert_eq!(claude_version(text), None, "{text:?}");
+        }
+        assert!(claude_version("2.1.258").unwrap() < MIN_TYPED_INPUT_VERSION);
+        assert!(claude_version("2.1.259").unwrap() >= MIN_TYPED_INPUT_VERSION);
+        assert!(claude_version("2.10.0").unwrap() >= MIN_TYPED_INPUT_VERSION);
+    }
+
+    #[test]
+    fn a_session_id_is_a_version_4_uuid() {
+        let id = session_uuid([0xff; 16]);
+        assert_eq!(id, "ffffffff-ffff-4fff-bfff-ffffffffffff");
+        assert_eq!(
+            session_uuid([0; 16]),
+            "00000000-0000-4000-8000-000000000000"
         );
     }
 

@@ -1275,6 +1275,10 @@ directory or anything bigger is treated as not there, and a link is never follow
   was truncated. A session that exited with another status stays a failure. A last `result` message with
   `"is_error": true` is `SESSION_FAILED` whatever the exit status, with its text on stderr, secret-looking values
   hidden. A failed session also shows the last 4 KiB of its standard error under the failure line, as on `kiro-cli`.
+  A stage with `typed_input: true` takes no typed messages under `flow run`, and runs as above. The engine side of typed
+  input is built (`claude -p --input-format stream-json ... --permission-prompts none`, prompt and messages on standard
+  input, Claude Code 2.1.259 or later), but `flow view` has no route for it yet. On `kiro-cli` such a stage runs as
+  without it, with one note.
   Claude Code looks for `.claude/agents` in the project root, in each folder above it up to the git top folder (the
   nearest wins), and then in your home folder, and the catalog that checks the stages looks in the same places and in
   the same order. If a stage's agent is in none of them, `flow run` exits `64` before the first stage, in the same way

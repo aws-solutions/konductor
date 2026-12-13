@@ -6082,6 +6082,7 @@ mod tests {
             agent: "k-architect",
             prompt: "p",
             time_limit_ms: 1,
+            typed_input: false,
         };
         // The first session starts, and it adds a file that a tool would load. The next one does not start, and
         // neither does any later one.

@@ -17,10 +17,14 @@
 //! as it would if it had been run there. The tail and each note are also in the outcome, for the stage's output file,
 //! where the runner cleans them. They never reach the run state.
 //!
+//! **Typed input.** Not supported yet. A stage with `typed_input: true` runs as any other, with one note that says so,
+//! and a message typed to it is refused as input off.
+//!
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness, so a session starts only
 //! while the repo tool configuration is unchanged.
 
 use workflow_core::events::ConsoleTaps;
+use workflow_core::input::StageInputs;
 use workflow_core::limits::MAX_SESSION_OUTPUT_BYTES;
 use workflow_core::ports::{
     Harness, Launch, LaunchEnd, ProcessGroup, ProcessLauncher, Session, SessionEnd, SessionOutcome,
@@ -89,6 +93,8 @@ pub struct KiroHarness<'a> {
     note: Box<dyn FnMut(&str) + 'a>,
     /// Where the lines a session prints go as it prints them. `None` keeps them for the final message only.
     console: Option<ConsoleTaps>,
+    /// The typed input of the run, which this harness opens as off for each stage.
+    input: Option<StageInputs>,
 }
 
 impl<'a> KiroHarness<'a> {
@@ -108,12 +114,19 @@ impl<'a> KiroHarness<'a> {
             cwd: cwd.to_string(),
             note,
             console: None,
+            input: None,
         }
     }
 
     /// The harness gives each line a session prints to the tap that `console` makes for the stage.
     pub fn with_console(mut self, console: Option<ConsoleTaps>) -> KiroHarness<'a> {
         self.console = console;
+        self
+    }
+
+    /// Each stage is opened in `input` as one that takes no typed input.
+    pub fn with_input(mut self, input: Option<StageInputs>) -> KiroHarness<'a> {
+        self.input = input;
         self
     }
 
@@ -155,6 +168,19 @@ impl Harness for KiroHarness<'_> {
             Ok(engine) => engine,
             Err(why) => return self.refuse(session.stage, &why),
         };
+        let stage = session.stage;
+        let mut notes = Vec::new();
+        if session.typed_input {
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!(
+                    "stage `{stage}`: typed messages are not supported on Kiro CLI yet, so this stage runs without them."
+                ),
+                None,
+            );
+        }
+        let _input = self.input.as_ref().map(|input| input.open(stage, false));
         let args = kiro_args(session.agent, engine, session.prompt);
         let launch = Launch {
             program: &self.program,
@@ -164,6 +190,7 @@ impl Harness for KiroHarness<'_> {
             keep_output_bytes: MAX_SESSION_OUTPUT_BYTES,
             keep_head_bytes: 0,
             merge_errors: false,
+            input: None,
         };
         let launched = match &self.console {
             Some(taps) => self
@@ -171,9 +198,7 @@ impl Harness for KiroHarness<'_> {
                 .launch_tapped(&launch, &taps.tap(session.stage), started),
             None => self.launcher.launch(&launch, started),
         };
-        let stage = session.stage;
         let errors = Some(launched.errors.as_str());
-        let mut notes = Vec::new();
         let mut say =
             |line: String, errors: Option<&str>| tell(&mut *self.note, &mut notes, line, errors);
         let end = match launched.end {

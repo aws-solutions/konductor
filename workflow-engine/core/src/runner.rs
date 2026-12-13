@@ -633,6 +633,7 @@ pub fn execute(
                 agent: &stage.agent,
                 prompt: &prepared.prompts[index],
                 time_limit_ms: STAGE_TIME_LIMIT_MS,
+                typed_input: stage.typed_input,
             },
             // A group that cannot be recorded is reported back, so the harness stops the session instead of letting
             // it run where the next run could not find it.

@@ -725,6 +725,7 @@ fn a_guarded_harness_refuses_the_session_after_a_change_and_every_session_after_
         agent: "k-architect",
         prompt: "p",
         time_limit_ms: 1,
+        typed_input: false,
     };
     assert_eq!(
         guard.run_session(&session("one")).end,
@@ -838,4 +839,35 @@ fn the_lenient_reader_rejects_a_number_too_large_for_an_f64_and_the_strict_reade
         let text = format!(r#"{{"name":"k-a","x":{number}}}"#);
         assert!(parse_lenient(&text).is_ok(), "{number}");
     }
+}
+
+#[test]
+fn a_workflow_with_a_typed_input_stage_needs_trust_in_every_scope_and_the_summary_names_the_stage()
+{
+    let mut typed = workflow_with(Vec::new());
+    assert!(!needs_trust(false, Some(&typed), &[]));
+    assert!(!summary_for(&typed).contains("typed messages"));
+    typed.stages[0].typed_input = true;
+    // `false` is a user or shipped workflow, which needs no trust for anything else.
+    assert!(needs_trust(false, Some(&typed), &[]));
+    assert!(needs_trust(true, Some(&typed), &[]));
+    let stage = typed.stages[0].name.clone();
+    assert!(
+        summary_for(&typed).contains(&format!(
+            "Stage `{stage}` takes typed messages while it runs.\n"
+        )),
+        "{}",
+        summary_for(&typed)
+    );
+}
+
+#[test]
+fn turning_typed_input_on_changes_the_hash() {
+    let source = MemorySource::default();
+    let typed = VALID.replacen(
+        "    agent: k-architect\n",
+        "    agent: k-architect\n    typed_input: true\n",
+        1,
+    );
+    assert_ne!(hash_of(VALID, &source, &[]), hash_of(&typed, &source, &[]));
 }

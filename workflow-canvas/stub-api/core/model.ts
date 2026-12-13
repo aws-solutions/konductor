@@ -90,6 +90,8 @@ export interface Stage {
   outputs?: Record<string, string>;
   /** The ids of the checks that must pass before the stage does, in file order. */
   done_when?: string[];
+  /** Present, and `true`, only when a person may type to the stage while it runs. */
+  typed_input?: true;
   range: LineRange;
 }
 

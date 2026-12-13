@@ -63,7 +63,9 @@ has no canvas server yet.
   (`kiro_harness.rs`), which runs one headless Kiro CLI session for each stage and passes no `--trust-tools`, so the
   agent file alone says what may run without asking; the `claude` harness (`claude_harness.rs`), which runs one headless
   Claude Code session for each stage, maps the agent's `tools` to `--allowedTools` rules and reads its stream-json
-  output line by line into console lines and stage records, never a tool result; and the `fake` harness,
+  output line by line into console lines and stage records, never a tool result, and for a `typed_input` stage given a
+  `StageInputs` (`core/src/input.rs`) takes the prompt and typed messages on standard input, one turn at a time; and
+  the `fake` harness,
   which replays scripted replies and is for tests only. A script entry may have `writes`, a list of files the session
   writes, so a test can show a stage that leaves its declared outputs behind: `writes` makes the fake harness write
   files, so a script is code you run. The project files that a stage's evidence looks at (`project_files.rs`) are

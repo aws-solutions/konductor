@@ -31,6 +31,7 @@ fn session(stage: &str, time_limit_ms: u64) -> Session<'_> {
         agent: "k-a",
         prompt: "p",
         time_limit_ms,
+        typed_input: false,
     }
 }
 

@@ -119,6 +119,7 @@ pub const KEY_TABLE: &[KeyEntry] = &[
     key("stages[].outputs", S2),
     key("stages[].outputs.<name>", S2),
     key("stages[].done_when", S3A),
+    key("stages[].typed_input", S3A),
     kind("stages[].run", S3B),
     key("stages[].on_fail", Slice::whole(4)),
     key("stages[].max_iterations", Slice::whole(4)),

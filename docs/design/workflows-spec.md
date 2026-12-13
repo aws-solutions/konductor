@@ -79,6 +79,7 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 | `stages[].outcome`     | string, one line, 1 to 300 characters | no                     | absent        | 2     |
 | `stages[].outputs`     | map of name to path                   | no                     | `{}`          | 2     |
 | `stages[].done_when`   | list of check id                      | no                     | `[]`          | 3a    |
+| `stages[].typed_input` | boolean                               | no                     | `false`       | 3a    |
 
 Keys of later slices are reserved (D3). A build that does not know a key or check kind reports
 `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. [Reserved keys](#reserved-keys) lists them, and
@@ -93,6 +94,11 @@ that ships in lettered steps tags a key with the step (`3a`).
   Anything else is `INVALID_VALUE`.
 - **`done_when`** lists check ids from `intent.accept`. A stage passes only when its `done_when` checks pass and it has
   [evidence](workflows.md#terms). An id that is not a check in `intent.accept` is `INVALID_VALUE`, at the entry.
+- **`typed_input`** lets a person type messages to the stage's agent while the stage runs, from the canvas of the
+  `flow view` that started the run. A value that is not `true` or `false` is `WRONG_TYPE`. A workflow with such a stage
+  always needs trust, and the summary names the stage. Only `claude` takes typed input in this release (see
+  [Harness invocation](#harness-invocation)). A `kiro-cli` stage runs as without it, with a note. The canvas server
+  has no route for typed messages yet, so the key changes nothing a person can see until it does.
 - **`params`** are named inputs of a run, and every value is a string. `params.goal` is always the run's goal text,
   declared or not. With no default, a run without `--goal` is a usage error. `params.<name>` has `type` (`string`, the
   default) and may have `description`, `default` and `required`. Other types are planned, not supported.
@@ -234,6 +240,17 @@ How the runner starts each runner harness. The conformance check re-tests these 
   from tools to rules. A definition with no `tools` key makes every tool available and pre-approves none, so it gets no
   `--allowedTools`. The runner passes no permission mode, so a call that neither the flag nor the user's settings allow
   is denied. The user's settings can deny a tool in `tools` but cannot add one outside it (D19).
+- **Claude typed input.** A stage with `typed_input: true` in a run that `flow view` started runs as `claude -p
+  --input-format stream-json --output-format stream-json --verbose --replay-user-messages --permission-prompts none
+  --session-id <uuid> --agent <agent-id> --allowedTools "<rule>,<rule>"`. The prompt is the first user message on
+  standard input, and typed text never goes in an argument. The runner builds each line itself from plain text, so a
+  typed line that looks like a control request is only the text of a user message. A message typed during a turn waits
+  for the turn's `result`, then goes as the next turn with the result block of [Stage result](#stage-result) after it.
+  When a turn ends with nothing queued, the runner closes standard input and judges the stage on that turn. A message
+  that comes after that is refused. The stage keeps one time limit across its turns and takes at most 20 typed turns. A
+  message that starts with `/` or `@` is refused. Each typed message is kept in the stage's output file as an `input`
+  record, cleaned. `--permission-prompts` needs Claude Code 2.1.259 or later. The runner reads `claude --version` once
+  per run, and with an older one the stage runs as without typed input, with one note. `flow run` takes no typed input.
 - **Versions.** The runner checks ran on a Kiro CLI 2.34 pre-release build. Before release, the conformance check (real
   runs of both tools) repeats them on a public release and pins a minimum version of each tool, which
   `konductor doctor` enforces.
@@ -269,7 +286,8 @@ keys. A key is added to the engine and the canvas in one change with such a test
 ## Trust
 
 A project workflow runs only after the user confirms it, once per workflow (D14). User and shipped workflows need no
-trust, unless the repo carries tool configuration files (see below). Content that comes from the Konductor binary is not
+trust, unless the repo carries tool configuration files (see below), or the workflow has a `run` check or a stage with
+`typed_input: true`. Content that comes from the Konductor binary is not
 a trust question. Content written by a model or taken from a repository is not trusted until the user confirms it. No
 setting turns trust off.
 
