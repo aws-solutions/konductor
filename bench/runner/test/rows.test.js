@@ -513,10 +513,28 @@ test('rows prints one line per row with its state and cap, names the running row
   assert.equal(cmdRows({}, s.deps), 0);
   const text = s.lines.join('\n');
   assert.match(text, /^48 +running +30 credits +row 48/m);
-  assert.match(text, /^3 +ready/m);
+  assert.match(text, /^3 +waiting +.*\(row 48 running\)$/m, 'startable, but a paid row runs');
   assert.match(text, /^7 +waiting +.*row 3/m);
   assert.match(text, /^9 +locked +.*no start line/m);
   assert.match(text, /next: bench run-row 3 \(row 48 is running, so it waits\)/);
+});
+
+test('while a paid row runs, rows shows every other startable paid row as waiting (row X running), text and --json; a free row stays ready (12-13: 58 read ready while 54e ran)', () => {
+  const s = setUp([row('48', { running: { cmd: ['run-x.sh', 'judge'] } }), row('7'), row('8', { paid: false }), row('9', { needs: ['7'] })]);
+  s.deps.procs = () => [{ pid: 11, cmd: ['bash', '/w/run-x.sh', 'judge'] }];
+  assert.equal(cmdRows({}, s.deps), 0);
+  const text = s.lines.join('\n');
+  assert.match(text, /^7 +waiting +30 credits +row 7 \(row 48 running\)$/m);
+  assert.match(text, /^8 +ready +30 credits +row 8$/m);
+  assert.match(text, /^9 +waiting +.*\(waits for row 7\)$/m, 'a row that waits on another keeps its own reason');
+  s.lines.length = 0;
+  assert.equal(cmdRows({ json: true }, s.deps), 0);
+  const seven = JSON.parse(s.lines.join('\n')).find((r) => r.id === '7');
+  assert.deepEqual([seven.state, seven.why], ['waiting', 'row 48 running']);
+  s.lines.length = 0;
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /run-row: row 48 is running \(pid 11\): one paid row at a time/);
+  assert.equal(s.lines.filter((l) => /row 48/.test(l)).length, 1, 'the refusal names the running row once');
 });
 
 test('the owner order decides next: the running row first, then the next unfinished one named after it, whatever the sheet order', () => {

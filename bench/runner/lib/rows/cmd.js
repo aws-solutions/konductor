@@ -19,11 +19,22 @@ function capText(row) {
   return caps.length ? caps.join(' + ') : '-';
 }
 
+/**
+ * The state a row shows: as `states` says, except that while one paid row runs, any other paid row that could start shows
+ * waiting ("row X running"), since a start would refuse it (refusals). `states` keeps it ready, so the next line still names it.
+ */
+function shownState(row, rows, states) {
+  const st = states.get(row.id);
+  if (st.state !== 'ready' || row.paid === false) return st;
+  const busy = rows.find((r) => r.id !== row.id && r.paid !== false && states.get(r.id).state === 'running');
+  return busy ? { ...st, state: 'waiting', why: `row ${busy.id} running` } : st;
+}
+
 /** One line a row, then the next row to run (see nextLine). `order` is the owner's run order, row ids. */
 function renderRows(rows, states, order = []) {
   const pad = (s, n) => String(s).padEnd(n);
   const lines = rows.map((r) => {
-    const st = states.get(r.id);
+    const st = shownState(r, rows, states);
     return `${pad(r.id, 5)} ${pad(st.state, 8)} ${pad(capText(r), 22)} ${r.title}${st.why ? ` (${st.why})` : ''}`;
   });
   lines.push(nextLine(rows, states, order));
@@ -112,7 +123,7 @@ function cmdRows(opts, deps = {}) {
   const out = deps.out || console.log;
   try {
     const c = context(deps);
-    if (opts.json) out(JSON.stringify(c.rows.map((r) => ({ id: r.id, title: r.title, caps: capText(r), ...c.states.get(r.id) })), null, 2));
+    if (opts.json) out(JSON.stringify(c.rows.map((r) => ({ id: r.id, title: r.title, caps: capText(r), ...shownState(r, c.rows, c.states) })), null, 2));
     else out(renderRows(c.rows, c.states, c.order));
     return 0;
   } catch (e) {
