@@ -1609,7 +1609,7 @@ fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
 }
 
 /// What the server answers on each operation of the contract that it serves, with the method and path.
-const SERVED: [(&str, &str, &str); 17] = [
+const SERVED: [(&str, &str, &str); 18] = [
     ("createSession", "POST", "/api/session"),
     ("getWorkflow", "GET", "/api/workflow"),
     ("saveWorkflow", "PUT", "/api/workflow"),
@@ -1628,6 +1628,7 @@ const SERVED: [(&str, &str, &str); 17] = [
         "/api/runs/20261024-0412-a7b3c/workflow",
     ),
     ("stopRun", "POST", "/api/runs/20261024-0412-a7b3c/stop"),
+    ("resumeRun", "POST", "/api/runs/20261024-0412-a7b3c/resume"),
     ("listAgents", "GET", "/api/agents"),
     ("listRuns", "GET", "/api/runs"),
     ("listLibrary", "GET", "/api/library"),
@@ -2988,6 +2989,8 @@ fn dead_run(project: &Path) -> String {
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     };
     store.write_state(&run_id, &run.to_text()).unwrap();
     run_id
@@ -3035,6 +3038,8 @@ fn write_run(
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     };
     store.write_state(id, &run.to_text()).unwrap();
 }
@@ -4078,6 +4083,8 @@ fn put_run_with(
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     };
     if logged {
         store.write_state(&run_id, &run.to_text()).unwrap();
@@ -4827,6 +4834,8 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     };
     store.write_state(id, &run.to_text()).unwrap();
     assert_eq!(
@@ -4877,6 +4886,8 @@ fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run 
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     }
 }
 
@@ -8757,4 +8768,247 @@ fn the_open_path_answers_405_with_allow_post() {
         );
         assert_eq!(reply.header("allow"), Some("POST"), "{method}");
     }
+}
+
+/// `hello` with an output on `write`, so a resume from `review` has an output to compare.
+const HELLO_WRITES: &str = "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Say hello\nstages:\n  - name: write\n    agent: k-developer\n    outputs:\n      out: OUT.md\n  - name: review\n    agent: k-quality-assurance\n";
+
+/// A trusted run of the root `text` whose `review` stage gives no result, so the run halts there. Every stage after
+/// this one succeeds again.
+fn halted_at_review(f: &Fixture, text: &str) -> String {
+    write_root(f, text);
+    trust(f);
+    f.entry
+        .replies
+        .lock()
+        .unwrap()
+        .insert("review".to_string(), "no result here".to_string());
+    let started = call(f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(f, &run_id, "halted");
+    f.entry.replies.lock().unwrap().clear();
+    run_id
+}
+
+fn resume(f: &Fixture, run_id: &str, body: &str) -> Reply {
+    call(f, "POST", &format!("/api/runs/{run_id}/resume"), Some(body))
+}
+
+fn refused_for(reply: &Reply) -> (u16, String, String) {
+    let reason = reply
+        .json()
+        .get("reason")
+        .and_then(Json::as_str)
+        .unwrap_or("")
+        .to_string();
+    (reply.status, reply.code(), reason)
+}
+
+fn state_path(f: &Fixture, run_id: &str, file: &str) -> PathBuf {
+    f.project
+        .path()
+        .join(format!(".konductor/runs/{run_id}/{file}"))
+}
+
+/// Makes `write` of a halted run of `HELLO_WRITES` read as passed with `OUT.md` hashed as `text`, as a run whose
+/// harness wrote the file would have left it.
+fn passed_write_with_output(f: &Fixture, run_id: &str, text: &str) {
+    let path = state_path(f, run_id, "state.json");
+    let mut run = Run::from_text(&fs::read_to_string(&path).unwrap()).unwrap();
+    run.stages[0].status = StageStatus::Passed;
+    run.stages[1].status = StageStatus::Blocked(workflow_core::Reason::SessionFailed);
+    run.output_hashes = BTreeMap::from([(
+        "write".to_string(),
+        BTreeMap::from([("OUT.md".to_string(), sha256_hex(text.as_bytes()))]),
+    )]);
+    fs::write(&path, run.to_text()).unwrap();
+}
+
+#[test]
+fn resumerun_starts_a_new_run_at_the_stage_that_did_not_pass_and_leaves_the_old_one() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let before = fs::read(state_path(&f, &old, "state.json")).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let body = reply.json();
+    let new_id = body
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    assert_ne!(new_id, old);
+    assert_eq!(
+        body.get("resumed_from").and_then(Json::as_str),
+        Some(old.as_str())
+    );
+    let run = wait_for_status(&f, &new_id, "passed");
+    assert_eq!(
+        run.get("resumed_from").and_then(Json::as_str),
+        Some(old.as_str())
+    );
+    let seen = f.entry.seen.lock().unwrap().last().cloned().unwrap();
+    let carried = seen.resume().expect("a resume");
+    assert_eq!(
+        (carried.from, carried.resumed_from.as_str()),
+        (1, old.as_str())
+    );
+    assert_eq!(
+        seen.params.get("goal").map(String::as_str),
+        Some("Say hello")
+    );
+    assert_eq!(
+        fs::read(state_path(&f, &old, "state.json")).unwrap(),
+        before
+    );
+    let old_run = call(&f, "GET", &format!("/api/runs/{old}"), None).json();
+    let old_run = old_run.get("run").unwrap();
+    assert_eq!(old_run.get("status").and_then(Json::as_str), Some("halted"));
+    assert_eq!(old_run.get("resumed_from"), None);
+}
+
+#[test]
+fn resumerun_refuses_a_bad_body_an_unknown_run_and_a_run_that_did_not_halt() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    assert_eq!(resume(&f, &old, "{\"from\":\"write\"}").status, 400);
+    assert_eq!(resume(&f, &old, "{\"from_stage\":1}").status, 400);
+    assert_eq!(resume(&f, "20261024-0412-zzzzz", "{}").status, 404);
+    assert_eq!(resume(&f, "not-a-run", "{}").status, 404);
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &new_id, "passed");
+    assert_eq!(
+        refused_for(&resume(&f, &new_id, "{}")),
+        (409, "cannot_resume".to_string(), "not_halted".to_string())
+    );
+}
+
+#[test]
+fn resumerun_takes_from_stage_up_to_the_first_stage_that_did_not_pass() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let unknown = resume(&f, &old, "{\"from_stage\":\"deploy\"}");
+    assert_eq!(
+        (unknown.status, unknown.code()),
+        (400, "bad_request".to_string())
+    );
+    let reply = resume(&f, &old, "{\"from_stage\":\"write\"}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &new_id, "passed");
+    let seen = f.entry.seen.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(seen.resume().map(|r| r.from), Some(0));
+}
+
+#[test]
+fn resumerun_refuses_a_workflow_that_changed_or_was_not_kept_and_params_that_were_not_kept() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    write_root(&f, &HELLO.replace("Say hello", "Say hi"));
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")).2,
+        "workflow_changed".to_string()
+    );
+    write_root(&f, HELLO);
+    fs::remove_file(state_path(&f, &old, "params.json")).unwrap();
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")),
+        (
+            409,
+            "cannot_resume".to_string(),
+            "params_not_kept".to_string()
+        )
+    );
+    fs::write(state_path(&f, &old, "params.json"), "{\"goal\":5}").unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "params_not_kept");
+    fs::remove_file(state_path(&f, &old, "workflow.yml")).unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "workflow_not_kept");
+    assert!(
+        f.entry.seen.lock().unwrap().len() == 1,
+        "no run was started"
+    );
+}
+
+#[test]
+fn resumerun_refuses_when_a_carried_output_changed_or_kept_no_hash() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v2").unwrap();
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")),
+        (
+            409,
+            "cannot_resume".to_string(),
+            "outputs_changed".to_string()
+        )
+    );
+    fs::remove_file(f.project.path().join("OUT.md")).unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_changed");
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    let state = state_path(&f, &old, "state.json");
+    let mut run = Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
+    let hashes = std::mem::take(&mut run.output_hashes);
+    fs::write(&state, run.to_text()).unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_not_kept");
+    run.output_hashes = hashes;
+    fs::write(&state, run.to_text()).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let run = wait_for_status(&f, &new_id, "passed");
+    let stages = run.get("stages").unwrap();
+    assert_eq!(
+        stages
+            .get("write")
+            .and_then(|s| s.get("status"))
+            .and_then(Json::as_str),
+        Some("passed")
+    );
+}
+
+#[test]
+fn resumerun_reads_trust_again_and_refuses_a_workflow_that_is_no_longer_trusted() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    fs::remove_file(f.home.path().join(".konductor/trust.json")).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code()),
+        (409, "trust_required".to_string())
+    );
+    assert!(
+        reply.body.contains("konductor flow trust hello"),
+        "{}",
+        reply.body
+    );
 }

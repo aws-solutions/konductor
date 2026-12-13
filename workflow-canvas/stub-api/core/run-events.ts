@@ -15,6 +15,8 @@ export interface ScriptedRun {
   outputs?: Readonly<Record<string, readonly string[]>>;
   /** When the run was ended early, as a stop does: the blocked stage and the end happen then. */
   endsAt?: number;
+  /** The first stage that runs. The stages before it are carried from the run a resume picked up. */
+  from?: number;
 }
 
 /** An event of the script, with the time it happens at. */
@@ -53,11 +55,34 @@ export function scriptOf(run: ScriptedRun): TimedEvent[] {
 
 function draftsOf(run: ScriptedRun): Draft[] {
   const { order, stageMs, block, neverEnds, startedAt, endsAt } = run;
-  const timed = neverEnds ? 1 : (block?.at ?? order.length - 1) + 1;
+  const from = run.from ?? 0;
   const drafts: Draft[] = [];
-  for (let index = 0; index < timed; index++) {
+  // A resumed run's first state already has the stages it carries passed, so
+  // each of them is `running` and then `passed` at the start, as the real
+  // server writes them.
+  for (const stage of order.slice(0, from)) {
+    drafts.push(
+      {
+        time: startedAt,
+        type: 'stage_state',
+        stage,
+        state: { status: 'running' },
+      },
+      {
+        time: startedAt,
+        type: 'stage_state',
+        stage,
+        state: {
+          status: 'passed',
+          outputs: servedOutputs(run.outputs?.[stage] ?? []),
+        },
+      },
+    );
+  }
+  const timed = neverEnds ? from + 1 : (block?.at ?? order.length - 1) + 1;
+  for (let index = from; index < timed; index++) {
     const stage = order[index] ?? '';
-    const begin = startedAt + index * stageMs;
+    const begin = startedAt + (index - from) * stageMs;
     drafts.push({
       time: begin,
       type: 'stage_state',
@@ -90,7 +115,7 @@ function draftsOf(run: ScriptedRun): Draft[] {
     });
   }
   drafts.push({
-    time: endsAt ?? startedAt + timed * stageMs,
+    time: endsAt ?? startedAt + (timed - from) * stageMs,
     type: 'run_finished',
     halted: block !== undefined,
   });

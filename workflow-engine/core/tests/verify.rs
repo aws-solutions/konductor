@@ -248,6 +248,8 @@ fn a_run(checks: &[(&str, CheckState)]) -> Run {
         session_group: None,
         scope: Some("project".to_string()),
         workflow_hash: Some("a".repeat(64)),
+        output_hashes: Default::default(),
+        resumed_from: None,
     }
 }
 

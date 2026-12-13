@@ -1288,7 +1288,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   every param value the run started with, the goal included, written once just before the first state and kept out of
   `state.json`. A value may be a secret, so it is never written to standard error or a log. It is kept as long as the
   run folder. A start that was killed before its first state can leave a folder with `params.json` and no state, which
-  no command lists. While a session runs the state also holds `session_group`, its process group and
+  no command lists. When a stage passes, the state keeps the SHA-256 of each output it declares in `output_hashes`
+  (none for a file over 16 MiB), and a run that `flow view` resumed names the old run in `resumed_from`. A resume
+  refuses when one of those outputs of a stage it carries is gone or has other bytes. While a session runs the state also holds `session_group`, its process group and
   the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
   sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
   keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on

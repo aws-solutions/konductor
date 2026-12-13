@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The run, stage and check states (spec: "Run, stage and check states"), and the state document a run store keeps.
 //!
-//! The document has the fields of the canvas contract's `Run` schema, which step 1g serves, and four more:
+//! The document has the fields of the canvas contract's `Run` schema, which step 1g serves, and five more:
 //! `checks` (the state of each check in `intent.accept`), `owner` (the process that runs it), `reported_outputs`
-//! (the files each passed stage said it wrote, which are not proof) and `session_group` (the process group of the
-//! session or check that is running, present only while it runs).
+//! (the files each passed stage said it wrote, which are not proof), `output_hashes` (the SHA-256 of each declared
+//! output of a passed stage, taken when it passed) and `session_group` (the process group of the session or check that
+//! is running, present only while it runs).
 
 use std::collections::BTreeMap;
 
@@ -106,6 +107,11 @@ pub struct Run {
     /// The SHA-256 of the bytes of the workflow file the run started with, so `flow verify` can say that the file changed
     /// since. A document from before it was recorded has none.
     pub workflow_hash: Option<String>,
+    /// The SHA-256 of each declared output of a passed stage when it passed, by stage name and then by path. A file too
+    /// large to hash has none. A resume compares them with the files as they are now.
+    pub output_hashes: BTreeMap<String, BTreeMap<String, String>>,
+    /// The run this one resumed, when it is a resume.
+    pub resumed_from: Option<String>,
 }
 
 /// A time in milliseconds, cut to the whole second, which is what the state document keeps.
@@ -186,6 +192,20 @@ impl Run {
         }
         if let Some(hash) = &self.workflow_hash {
             root.insert("workflow_hash", Json::str(hash));
+        }
+        if !self.output_hashes.is_empty() {
+            let mut stages = Json::object();
+            for (stage, files) in &self.output_hashes {
+                let mut paths = Json::object();
+                for (path, hash) in files {
+                    paths.insert(path, Json::str(hash));
+                }
+                stages.insert(stage, paths);
+            }
+            root.insert("output_hashes", stages);
+        }
+        if let Some(id) = &self.resumed_from {
+            root.insert("resumed_from", Json::str(id));
         }
         root
     }
@@ -291,8 +311,45 @@ impl Run {
             workflow_hash: root
                 .get("workflow_hash")
                 .and_then(Json::as_str)
-                .filter(|hash| hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit()))
+                .filter(|hash| is_sha256_hex(hash))
+                .map(str::to_string),
+            output_hashes: root
+                .get("output_hashes")
+                .map_or_else(BTreeMap::new, output_hashes_of),
+            resumed_from: root
+                .get("resumed_from")
+                .and_then(Json::as_str)
+                .filter(|id| is_run_id(id))
                 .map(str::to_string),
         })
     }
+}
+
+fn is_sha256_hex(text: &str) -> bool {
+    text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// The kept output hashes. An entry that is not a stage of paths to hashes is dropped, so a damaged one never keeps its
+/// run from being read: a resume then finds no hash for that output and refuses.
+fn output_hashes_of(value: &Json) -> BTreeMap<String, BTreeMap<String, String>> {
+    let Json::Object(stages) = value else {
+        return BTreeMap::new();
+    };
+    stages
+        .iter()
+        .filter_map(|(stage, files)| {
+            let Json::Object(files) = files else {
+                return None;
+            };
+            let files = files
+                .iter()
+                .filter_map(|(path, hash)| {
+                    hash.as_str()
+                        .filter(|hash| is_sha256_hex(hash))
+                        .map(|hash| (path.clone(), hash.to_string()))
+                })
+                .collect();
+            Some((stage.clone(), files))
+        })
+        .collect()
 }

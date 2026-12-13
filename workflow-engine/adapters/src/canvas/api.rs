@@ -17,7 +17,9 @@ use workflow_core::rules::{
     code_points, decode_file, is_name, path_problem, MAX_SERVED_OUTPUTS, MAX_SERVED_PATH_BYTES,
 };
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
-use workflow_core::runner::{check_param, end_abandoned, prepare, sweep_abandoned, SweptGroup};
+use workflow_core::runner::{
+    check_param, end_abandoned, plan_resume, prepare, sweep_abandoned, ResumeRefusal, SweptGroup,
+};
 use workflow_core::time::{format_timestamp, is_run_id};
 use workflow_core::trust::sha256_hex;
 use workflow_core::view::{check_response, checked_view, diagnostics_json, stage_fields};
@@ -29,6 +31,7 @@ use crate::launcher::SystemLauncher;
 use crate::lookup::{Found, Lookup, Scope};
 use crate::members::{swept_lines, Audience};
 use crate::process::current_owner;
+use crate::project_files::ProjectDir;
 use crate::run_lock::FileRunLock;
 use crate::run_store::{FileRunStore, RUNS_DIR};
 use crate::stop::{holder, StopMarker, STOP_FILE};
@@ -63,6 +66,7 @@ impl ApiError {
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
             "not_running" => (409, "The run is not running, so there is nothing to stop."),
+            "cannot_resume" => (409, "This run cannot be resumed."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
             "no_project" => (
@@ -449,20 +453,6 @@ pub(super) fn start_run_with(
         source: began_on.source.clone(),
     };
     before_lock();
-    // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
-    let _one_start = shared
-        .starts
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    // A create holds this lock while it moves the root, so a start that waited for it sees the move here.
-    if shared.root().generation != began_on.generation {
-        return Err(stale_root());
-    }
-    // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock before
-    // it looks for a live run, so a start either finishes before that or is refused here.
-    if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err(io_error("a run was refused because the server is stopping"));
-    }
     let request = StartRequest {
         name: root,
         checked: &checked,
@@ -470,7 +460,36 @@ pub(super) fn start_run_with(
         prepared: &prepared,
         events: &shared.events,
     };
-    match shared.config.entry.start(&request) {
+    let run_id = launch(shared, &request, Some(began_on.generation))?;
+    let mut body = Json::object();
+    body.insert("run_id", Json::str(&run_id));
+    Ok(Reply { status: 202, body })
+}
+
+/// The part of a start that `startRun` and `resumeRun` share: the server's own checks, then the entry, which reads trust
+/// again, takes the workspace lock and looks for the harness. `generation` is the root the call began on, for a start of
+/// the root, which a create may have moved in the meantime. Gives the id of the new run.
+fn launch(
+    shared: &Shared,
+    request: &StartRequest,
+    generation: Option<u64>,
+) -> Result<String, ApiError> {
+    // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
+    let _one_start = shared
+        .starts
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // A create holds this lock while it moves the root, so a start that waited for it sees the move here.
+    if generation.is_some_and(|generation| shared.root().generation != generation) {
+        return Err(stale_root());
+    }
+    // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock before
+    // it looks for a live run, so a start either finishes before that or is refused here.
+    if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(io_error("a run was refused because the server is stopping"));
+    }
+    let name = request.name;
+    match shared.config.entry.start(request) {
         Ok(started) => {
             let run_id = started.run_id.clone();
             *shared
@@ -480,9 +499,7 @@ pub(super) fn start_run_with(
                 run_id: started.run_id,
                 handle: started.handle,
             });
-            let mut body = Json::object();
-            body.insert("run_id", Json::str(&run_id));
-            Ok(Reply { status: 202, body })
+            Ok(run_id)
         }
         Err(StartRefusal::TrustImpossible(fix)) => {
             Err(ApiError::new("trust_required").with("fix", Json::Str(fix)))
@@ -490,7 +507,7 @@ pub(super) fn start_run_with(
         Err(StartRefusal::TrustRequired) => Err(ApiError::new("trust_required").with(
             "fix",
             Json::Str(format!(
-                "Run `konductor flow trust {root}` in a terminal, then try again."
+                "Run `konductor flow trust {name}` in a terminal, then try again."
             )),
         )),
         Err(StartRefusal::Verifying) => {
@@ -528,6 +545,7 @@ fn run_json(run: &Run) -> Json {
         "order",
         "stages",
         "checks",
+        "resumed_from",
     ] {
         if let Some(value) = state.get(key) {
             out.insert(key, value.clone());
@@ -853,6 +871,118 @@ pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, Api
         status: 202,
         body: wrap(&run),
     })
+}
+
+/// The refusal of a resume, with its reason.
+fn cannot_resume(reason: &str, message: impl Into<String>) -> ApiError {
+    ApiError::new("cannot_resume")
+        .message(message)
+        .with("reason", Json::str(reason))
+}
+
+/// `resumeRun`: the body, the run, the dead-owner rule, the state, the kept workflow, the kept params, `from_stage` and
+/// the outputs of the stages carried, in that order, and then what `startRun` checks: trust, read again on the kept
+/// bytes, an active run and the harness. The new run is a run of its own that names the old one in `resumed_from`, and
+/// the old run is not changed.
+///
+/// shortcut: the outputs are hashed before the start takes the workspace lock, so a program that writes them in the
+/// moment between is not seen. Check them again under the lock if a run from a terminal ever resumes.
+pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, ApiError> {
+    only_fields(body, &["from_stage"])?;
+    let from_stage = text_of(body, "from_stage")?;
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(mut store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    let old = settled(shared, &mut store, run)?.ok_or_else(missing)?;
+    let refused = |refusal: ResumeRefusal| match refusal {
+        ResumeRefusal::UnknownStage => ApiError::new("bad_request").message(refusal.message()),
+        _ => cannot_resume(refusal.code(), refusal.message()),
+    };
+    if old.status != RunStatus::Halted {
+        return Err(refused(ResumeRefusal::NotHalted));
+    }
+    let found = kept_workflow(shared, &store, &old)?;
+    let checked = check_text(&old.workflow, &found.text, &found.source);
+    if !checked.is_valid() {
+        return Err(invalid(&checked));
+    }
+    let workflow = checked
+        .workflow
+        .clone()
+        .ok_or_else(|| io_error("the workflow was not resolved"))?;
+    let not_kept = |message: &str| cannot_resume("params_not_kept", message);
+    let mut params = match store.read_params(run_id) {
+        Ok(Some(params)) => params,
+        Ok(None) => return Err(not_kept("This run did not keep its params.")),
+        Err(error) => {
+            let _ = writeln!(
+                std::io::stderr(),
+                "konductor flow view: run {run_id}: the kept params were not read: {}",
+                error.0
+            );
+            return Err(not_kept("The kept params of this run could not be read."));
+        }
+    };
+    // A blank goal is what a workflow's empty default gave, so the default gives it again.
+    let goal = params.remove("goal").filter(|goal| !goal.trim().is_empty());
+    let mut prepared =
+        prepare(workflow, goal.as_deref(), &params).map_err(|error| not_kept(&error.message()))?;
+    let mut files = ProjectDir::new(&shared.config.project_root);
+    let resume = plan_resume(&old, &prepared.workflow, from_stage.as_deref(), &mut files)
+        .map_err(refused)?;
+    prepared.resume_from(resume);
+    let name = found.reference(&old.workflow);
+    let request = StartRequest {
+        name: &name,
+        checked: &checked,
+        found: &found,
+        prepared: &prepared,
+        events: &shared.events,
+    };
+    let new_id = launch(shared, &request, None)?;
+    let mut body = Json::object();
+    body.insert("run_id", Json::str(&new_id));
+    body.insert("resumed_from", Json::str(run_id));
+    Ok(Reply { status: 202, body })
+}
+
+/// The workflow a resume runs: the file in the place the run started from, found as `getRunWorkflow` finds it, which
+/// must have the bytes of the copy the run kept, and the copy the hash the run recorded.
+fn kept_workflow(shared: &Shared, store: &FileRunStore, run: &Run) -> Result<Found, ApiError> {
+    let changed = || {
+        cannot_resume(
+            "workflow_changed",
+            "The workflow changed since this run started, so it cannot be resumed.",
+        )
+    };
+    let Some(text) = store.read_workflow(&run.run_id).map_err(io_error)? else {
+        return Err(cannot_resume(
+            "workflow_not_kept",
+            "This run did not keep a copy of its workflow.",
+        ));
+    };
+    let copy_hash = sha256_hex(text.as_bytes());
+    if run.workflow_hash.as_deref() != Some(copy_hash.as_str()) {
+        return Err(changed());
+    }
+    let only = match place_of(run.scope.as_deref()) {
+        RunPlace::Unknown => return Err(changed()),
+        RunPlace::NotRecorded => None,
+        RunPlace::Known(scope) => Some(scope),
+    };
+    let lookup = Lookup::new(&shared.config.project_root, shared.config.home.as_deref())
+        .with_shipped(shared.config.library);
+    match lookup.find_in(&run.workflow, only).found {
+        Some(found) if sha256_hex(found.text.as_bytes()) == copy_hash => Ok(found),
+        _ => Err(changed()),
+    }
 }
 
 /// How many runs `listRuns` gives when `limit` is left out, and the most it gives.

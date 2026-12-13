@@ -108,6 +108,7 @@ canvas calls. It covers these operations:
 | `GET /api/runs/{id}/events`     | `getRunEvents`        | Follow the events of a run              |
 | `GET /api/runs/{id}/workflow`   | `getRunWorkflow`      | Get the workflow a run used             |
 | `POST /api/runs/{id}/stop`      | `stopRun`             | Ask a run to stop                       |
+| `POST /api/runs/{id}/resume`    | `resumeRun`           | Resume a halted run as a new run        |
 
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.

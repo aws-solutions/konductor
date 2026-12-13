@@ -13,12 +13,13 @@ use crate::checks::{gate_stage, CheckBudget, Project};
 use crate::evidence;
 use crate::limits::{
     MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
-    STAGE_TIME_LIMIT_MS,
+    OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
 };
 use crate::model::Workflow;
 use crate::ports::{
-    is_marker, Claim, Clock, GroupState, Harness, LockRecord, MemberEnd, Owner, PortError,
-    ProcessGroup, ProcessLauncher, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
+    is_marker, Claim, Clock, GroupState, Harness, LockRecord, MemberEnd, Owner, PortError, Probe,
+    ProcessGroup, ProcessLauncher, ProjectFiles, RunLock, RunStore, Session, SessionEnd,
+    SessionOutcome,
 };
 use crate::prompt::rendered_runner_prompt;
 use crate::report::quote;
@@ -45,6 +46,8 @@ pub struct Prepared {
     /// The SHA-256 of the workflow file and the text that was hashed, set only by [`Prepared::keep_workflow`]. The run
     /// state keeps the hash for `flow verify`, and the run folder keeps the text. [`prepare`] leaves it unset.
     kept: Option<(String, String)>,
+    /// What the run carries from the run it resumes, set only by [`Prepared::resume_from`].
+    resume: Option<Resume>,
 }
 
 impl Prepared {
@@ -63,6 +66,159 @@ impl Prepared {
     pub fn workflow_text(&self) -> Option<&str> {
         self.kept.as_ref().map(|(_, text)| text.as_str())
     }
+
+    /// Makes the run a resume: [`start`] writes the carried stages as `passed` and [`execute`] runs the rest.
+    pub fn resume_from(&mut self, resume: Resume) {
+        self.resume = Some(resume);
+    }
+
+    pub fn resume(&self) -> Option<&Resume> {
+        self.resume.as_ref()
+    }
+}
+
+/// What a resumed run takes from the run it resumes, as [`plan_resume`] found it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resume {
+    pub resumed_from: String,
+    /// The index of the first stage the new run runs. Every stage before it is carried.
+    pub from: usize,
+    /// The stages before `from`, each `passed`, as the old run kept them.
+    pub carried: Vec<StageState>,
+    /// The output hashes of the carried stages, as the old run kept them.
+    pub output_hashes: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+/// Why a run cannot be resumed. The server answers [`ResumeRefusal::UnknownStage`] with `bad_request` and every other
+/// one with `cannot_resume` and [`ResumeRefusal::code`] as its reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResumeRefusal {
+    /// The run is `running` or `passed`.
+    NotHalted,
+    /// The stages of the run are not the stages of the workflow.
+    StagesDiffer,
+    /// `from_stage` names no stage of the workflow.
+    UnknownStage,
+    /// `from_stage` comes after `first`, the first stage that did not pass.
+    FromStageLater { first: String },
+    /// A passed stage before the start has no kept hash for a declared output: the run is from before hashes were kept,
+    /// or the file was too large to hash.
+    OutputsNotKept { stage: String, path: String },
+    /// A declared output of a passed stage before the start is gone or has other bytes than when the stage passed.
+    OutputsChanged { stage: String, path: String },
+}
+
+impl ResumeRefusal {
+    pub fn code(&self) -> &'static str {
+        match self {
+            ResumeRefusal::NotHalted => "not_halted",
+            ResumeRefusal::StagesDiffer => "workflow_changed",
+            ResumeRefusal::UnknownStage => "unknown_stage",
+            ResumeRefusal::FromStageLater { .. } => "from_stage_later",
+            ResumeRefusal::OutputsNotKept { .. } => "outputs_not_kept",
+            ResumeRefusal::OutputsChanged { .. } => "outputs_changed",
+        }
+    }
+
+    pub fn message(&self) -> String {
+        match self {
+            ResumeRefusal::NotHalted => {
+                "Only a halted run can be resumed.".to_string()
+            }
+            ResumeRefusal::StagesDiffer => {
+                "The workflow has other stages than the run.".to_string()
+            }
+            ResumeRefusal::UnknownStage => {
+                "`from_stage` is not a stage of the workflow.".to_string()
+            }
+            ResumeRefusal::FromStageLater { first } => format!(
+                "The run can resume from `{first}` or an earlier stage, the first stage that did not pass."
+            ),
+            ResumeRefusal::OutputsNotKept { stage, path } => format!(
+                "Stage `{stage}` kept no hash of its output {}, so the run cannot tell that it is unchanged.",
+                quote(path)
+            ),
+            ResumeRefusal::OutputsChanged { stage, path } => format!(
+                "The output {} of stage `{stage}` changed since the stage passed.",
+                quote(path)
+            ),
+        }
+    }
+}
+
+/// The rules of a resume of `old`, a run of `workflow`. The new run starts at `from_stage`, or at the first stage that
+/// did not pass, and never after it. Each declared output of a stage before the start must still hash to what was kept
+/// when the stage passed, as `files` shows it now.
+pub fn plan_resume(
+    old: &Run,
+    workflow: &Workflow,
+    from_stage: Option<&str>,
+    files: &mut dyn ProjectFiles,
+) -> Result<Resume, ResumeRefusal> {
+    if old.status != RunStatus::Halted {
+        return Err(ResumeRefusal::NotHalted);
+    }
+    let same_stages = old.stages.len() == workflow.stages.len()
+        && old
+            .stages
+            .iter()
+            .zip(&workflow.stages)
+            .all(|(kept, stage)| kept.name == stage.name);
+    if !same_stages {
+        return Err(ResumeRefusal::StagesDiffer);
+    }
+    let first = old
+        .stages
+        .iter()
+        .position(|stage| stage.status != StageStatus::Passed)
+        .ok_or(ResumeRefusal::NotHalted)?;
+    let from = match from_stage {
+        None => first,
+        Some(name) => {
+            let at = workflow
+                .stages
+                .iter()
+                .position(|stage| stage.name == name)
+                .ok_or(ResumeRefusal::UnknownStage)?;
+            if at > first {
+                return Err(ResumeRefusal::FromStageLater {
+                    first: old.stages[first].name.clone(),
+                });
+            }
+            at
+        }
+    };
+    let mut output_hashes = BTreeMap::new();
+    for stage in &workflow.stages[..from] {
+        let kept = old.output_hashes.get(&stage.name);
+        for (_, path) in &stage.outputs {
+            let not_kept = || ResumeRefusal::OutputsNotKept {
+                stage: stage.name.clone(),
+                path: path.clone(),
+            };
+            let recorded = kept.and_then(|kept| kept.get(path)).ok_or_else(not_kept)?;
+            match files.probe(path, OUTPUT_HASH_FILE_BYTES) {
+                Probe::File {
+                    hash: Some(hash), ..
+                } if &hash == recorded => {}
+                _ => {
+                    return Err(ResumeRefusal::OutputsChanged {
+                        stage: stage.name.clone(),
+                        path: path.clone(),
+                    })
+                }
+            }
+        }
+        if let Some(kept) = kept {
+            output_hashes.insert(stage.name.clone(), kept.clone());
+        }
+    }
+    Ok(Resume {
+        resumed_from: old.run_id.clone(),
+        from,
+        carried: old.stages[..from].to_vec(),
+        output_hashes,
+    })
 }
 
 /// An input of a run that breaks a rule. Each one is a usage error (exit 64) before anything runs, and a `bad_params`
@@ -260,6 +416,7 @@ pub fn prepare(
         prompts,
         scope: None,
         kept: None,
+        resume: None,
     })
 }
 
@@ -535,6 +692,8 @@ fn begin(
     let run_id = &record.run_id;
     let recovery = recover(store, run_id, now, launcher)?;
     let workflow = &prepared.workflow;
+    let resume = prepared.resume();
+    let carried = resume.map_or(&[][..], |resume| resume.carried.as_slice());
     let run = Run {
         run_id: run_id.clone(),
         workflow: workflow.name.clone(),
@@ -547,10 +706,13 @@ fn begin(
         stages: workflow
             .stages
             .iter()
-            .map(|stage| StageState {
-                name: stage.name.clone(),
-                status: StageStatus::Pending,
-                reported_outputs: Vec::new(),
+            .enumerate()
+            .map(|(index, stage)| {
+                carried.get(index).cloned().unwrap_or_else(|| StageState {
+                    name: stage.name.clone(),
+                    status: StageStatus::Pending,
+                    reported_outputs: Vec::new(),
+                })
             })
             .collect(),
         checks: workflow
@@ -563,6 +725,8 @@ fn begin(
         session_group: None,
         scope: prepared.scope.clone(),
         workflow_hash: prepared.workflow_hash().map(str::to_string),
+        output_hashes: resume.map_or_else(BTreeMap::new, |resume| resume.output_hashes.clone()),
+        resumed_from: resume.map(|resume| resume.resumed_from.clone()),
     };
     // The copy and the params are written just before the first state, so a run that has a state has both. A run whose
     // state is not written is discarded by the caller, copy, params and all.
@@ -587,7 +751,8 @@ fn begin(
 /// A stage passes on a valid result that reports success and on the evidence: each file it declares in `outputs` is
 /// new or changed since before its session, as `project` shows, and then each check in its `done_when` passes, in order.
 /// It is written `passed` once, after all of that is judged, so a stage that is `passed` in the state never turns
-/// `blocked`.
+/// `blocked`, and the hashes of its declared outputs are kept with it. A stage that is `passed` when the run starts, a
+/// stage a resume carried, is not run again.
 ///
 /// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
 /// runner has one. The line is never stored. Returns when the run has `passed` or `halted`. A store error stops the run
@@ -608,6 +773,10 @@ pub fn execute(
             CheckBudget::new(ports.total_ms)
         });
     for (index, stage) in prepared.workflow.stages.iter().enumerate() {
+        // A resumed run starts with the stages it carries already passed.
+        if run.stages[index].status == StageStatus::Passed {
+            continue;
+        }
         // A stop that came between two stages, or before the first, blocks the stage that was next. No session starts.
         if store.stop_requested(&run.run_id) {
             run.halt(index, Reason::Stopped, clock.now_ms());
@@ -660,6 +829,12 @@ pub fn execute(
             Ok(result) => {
                 run.stages[index].status = StageStatus::Passed;
                 run.stages[index].reported_outputs = result.outputs;
+                if !paths.is_empty() {
+                    run.output_hashes.insert(
+                        stage.name.clone(),
+                        evidence::hashes(&mut *project.files, &paths),
+                    );
+                }
             }
             Err((reason, detail)) => {
                 run.halt(index, reason, clock.now_ms());

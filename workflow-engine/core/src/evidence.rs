@@ -18,6 +18,8 @@
 //! A forged modification time passes, as the spec says. A file is hashed only up to a size, and only so much for the
 //! outputs of one stage, so a big file is judged by its size and time.
 
+use std::collections::BTreeMap;
+
 use crate::limits::{OUTPUT_HASH_FILE_BYTES, OUTPUT_HASH_TOTAL_BYTES};
 use crate::ports::{Probe, ProjectFiles};
 use crate::result::Reason;
@@ -74,6 +76,24 @@ pub fn snapshot(files: &mut dyn ProjectFiles, paths: &[&str]) -> Snapshot {
         })
         .collect();
     Snapshot { entries }
+}
+
+/// The SHA-256 of each output that is a file now, in declared order, with the same caps as [`snapshot`]. The runner keeps
+/// them when a stage passes, so a resume can tell that an output changed since. A file over the caps has none.
+pub fn hashes(files: &mut dyn ProjectFiles, paths: &[&str]) -> BTreeMap<String, String> {
+    let mut budget = Budget::new();
+    let mut found = BTreeMap::new();
+    for path in paths {
+        let probe = files.probe(path, budget.limit());
+        budget.spend(&probe);
+        if let Probe::File {
+            hash: Some(hash), ..
+        } = probe
+        {
+            found.insert(path.to_string(), hash);
+        }
+    }
+    found
 }
 
 /// Looks at each output after the session, in declared order, and gives the first one that fails. The file is hashed

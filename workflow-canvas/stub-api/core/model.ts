@@ -201,6 +201,8 @@ export interface Run {
   checks: Record<string, CheckState>;
   /** Every param value the run started with, the goal included. Only `getRun` gives it. */
   params?: Record<string, string>;
+  /** The run this one resumed, for a run that `resumeRun` started. */
+  resumed_from?: string;
 }
 
 /** The answer of `getRunWorkflow`: what a run started from, and whether the file moved on. */
