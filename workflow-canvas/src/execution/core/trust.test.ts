@@ -40,6 +40,7 @@ describe('trustCommandOf', () => {
       'konductor flow trust library/a; rm -rf .',
       'konductor flow trust library/../a',
       'konductor flow trust library/',
+      'konductor flow trust library/library/a',
       'konductor flow trust other/a',
     ]) {
       expect(trustCommandOf(fixWith(command), nameIn(command))).toBeUndefined();

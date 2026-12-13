@@ -761,6 +761,7 @@ export function createNextPorts(
       agentsOf(await send('/api/agents', {}, signal)),
     listLibrary: async (signal) =>
       libraryOf(await send('/api/library', {}, signal)),
+    // shortcut: reads the entry again for its extras; reuse the opened answer if the read grows.
     loadLibraryExtras: async (name, signal) =>
       parseWorkflowExtras(
         await send(`/api/library/${encodeURIComponent(name)}`, {}, signal),

@@ -369,6 +369,12 @@ export function App({
     ...(runMemory && nextRunPorts !== NO_RUN_PORTS ? { runMemory } : {}),
   });
   const nextRun = nextRunner.lifecycle;
+  // Off Run, with no run going, the page is on the root again, however the
+  // person left Run and whenever the Library run ended.
+  const offRun = view !== 'execution';
+  useEffect(() => {
+    if (offRun && !nextRun.active) setLibraryPick(undefined);
+  }, [offRun, nextRun.active]);
   // The answer to an ask to stop is said in the page's one live region.
   const stopSaid = nextRunner.runGoing
     ? stopAnnouncement(nextRunner.stopState)
@@ -691,10 +697,6 @@ export function App({
                       }
                       onView={(nextView) => {
                         setLibraryAnnouncement('');
-                        // Design edits the root, so Run goes back to it
-                        // unless a Library run is still going.
-                        if (nextView === 'designer' && !nextRun.active)
-                          setLibraryPick(undefined);
                         setCanvasView(nextView);
                         setView(nextView);
                       }}

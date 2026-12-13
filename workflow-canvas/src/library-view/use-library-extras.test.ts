@@ -43,4 +43,18 @@ describe('useLibraryExtras', () => {
     expect(result.current.ready).toBe(false);
     expect(read).not.toHaveBeenCalled();
   });
+
+  it('holds nothing of one read once another read is given', async () => {
+    const first = vi.fn(async () => FAKE_EXTRAS);
+    const second = vi.fn(() => new Promise<never>(() => undefined));
+    const { result, rerender } = renderHook(
+      ({ read }) => useLibraryExtras(read, 'library/a'),
+      { initialProps: { read: first as typeof second } },
+    );
+    await vi.waitFor(() => expect(result.current.ready).toBe(true));
+
+    rerender({ read: second });
+
+    expect(result.current.ready).toBe(false);
+  });
 });

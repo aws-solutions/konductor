@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { WorkflowDocument } from './api/types';
 import { RunNeedsTrust } from './execution/core';
 import type { NextPorts } from './next-ui/next-http';
-import { HELLO_DOCUMENT, HELLO_VIEW, loaded } from './test-support/fixtures';
+import {
+  HELLO_DOCUMENT,
+  HELLO_VIEW,
+  loaded,
+  stageViewOf,
+} from './test-support/fixtures';
+import {
+  HeldEvents,
+  eventsAnswer,
+  finished,
+  passed,
+} from './test-support/held-events';
 import { FAKE_EXTRAS, fakeNextPorts } from './test-support/next-ports';
 
 const LIBRARY_NAME = 'library/k-adversarial-pull-request-review';
@@ -18,8 +29,11 @@ const LIBRARY_DOCUMENT: WorkflowDocument = {
   view: {
     ...HELLO_VIEW,
     intent: { ...HELLO_VIEW.intent, outcome: 'Review a pull request' },
+    stages: [stageViewOf('ingest', 'k-developer')],
   },
 };
+
+const LIBRARY_EXTRAS = { ...FAKE_EXTRAS, goalDefault: 'Review the diff' };
 
 const LIBRARY_CAPABILITIES = [
   'getWorkflow',
@@ -44,6 +58,7 @@ function libraryPorts(over: Partial<NextPorts> = {}): NextPorts {
       },
     ],
     getLibrary: async () => LIBRARY_DOCUMENT,
+    loadLibraryExtras: vi.fn(async () => LIBRARY_EXTRAS),
     ...over,
   });
 }
@@ -116,7 +131,7 @@ describe('App, a Library recipe run as it ships', () => {
     await vi.waitFor(() =>
       expect(next.startRun).toHaveBeenCalledWith(
         LIBRARY_NAME,
-        { goal: FAKE_EXTRAS.goalDefault },
+        { goal: LIBRARY_EXTRAS.goalDefault },
         expect.anything(),
       ),
     );
@@ -222,5 +237,169 @@ describe('App, a Library recipe run as it ships', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
 
     expect(titleFile()).toBe('hello');
+  });
+
+  it('names the Library recipe, its outcome and its stages on Run, with its own goal', async () => {
+    renderApp(libraryPorts(), [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+
+    expect(
+      within(screen.getByRole('main')).getByRole('heading', { level: 1 })
+        .textContent,
+    ).toContain('Review a pull request');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumbs' }))
+        .getByText(LIBRARY_NAME)
+        .closest('[aria-current="page"]'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('node-stage-ingest')).toBeTruthy();
+    expect(screen.queryByTestId('node-stage-draft')).toBeNull();
+    fireEvent.click(screen.getByTestId('run-open-goal'));
+    await vi.waitFor(() =>
+      expect(
+        (screen.getByRole('textbox', { name: 'Goal' }) as HTMLTextAreaElement)
+          .value,
+      ).toBe('Review the diff'),
+    );
+  });
+
+  it('names the open recipe on Design and keeps following the Library run while it goes', async () => {
+    const events = new HeldEvents();
+    const next = libraryPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+    });
+    renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
+    startRunFromHeader();
+    await screen.findByTestId('run-stage-panel');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    expect(titleFile()).toBe('hello');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(titleFile()).toBe(LIBRARY_NAME);
+    expect(screen.getByTestId('run-stage-panel')).toBeTruthy();
+    expect(screen.getByTestId('run-stop')).toBeTruthy();
+    expect(next.startRun).toHaveBeenCalledTimes(1);
+    await act(async () => undefined);
+  });
+
+  it('does not tell a Library run that the open recipe has unsaved changes', async () => {
+    renderApp(libraryPorts(), [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.change(screen.getByTestId('yaml-text'), {
+      target: { value: 'name: hello\n' },
+    });
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+
+    expect(titleFile()).toBe(LIBRARY_NAME);
+    expect(screen.queryByTestId('unsaved-note')).toBeNull();
+  });
+
+  it('runs the copy, not the Library pick, once Start from has opened one', async () => {
+    const copy: WorkflowDocument = {
+      ...HELLO_DOCUMENT,
+      name: 'review-copy',
+      view: { ...HELLO_VIEW, name: 'review-copy' },
+    };
+    renderApp(libraryPorts({ copyLibrary: async () => copy }), [
+      ...LIBRARY_CAPABILITIES,
+      'startLibraryRun',
+    ]);
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Start from Adversarial pull request review',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(titleFile()).toBe('review-copy');
+  });
+
+  it('goes back to the open recipe once a Library run ends while Design is on show', async () => {
+    const events = new HeldEvents();
+    const next = libraryPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+    });
+    renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
+    startRunFromHeader();
+    await screen.findByTestId('run-stage-panel');
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'ingest'), finished(2, 'passed')])),
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Run: open the Run view to start a run',
+      }),
+    );
+    expect(titleFile()).toBe('hello');
+    startRunFromHeader();
+
+    await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(next.startRun).mock.calls[1]?.[0]).toBe('hello');
+  });
+
+  it('drops the Library pick when the page loads another recipe', async () => {
+    const next = libraryPorts();
+    const withCapabilities = () => {
+      const base = loaded(HELLO_DOCUMENT);
+      return Promise.resolve(
+        base.ok
+          ? {
+              ...base,
+              workflow: {
+                ...base.workflow,
+                capabilities: [...LIBRARY_CAPABILITIES, 'startLibraryRun'],
+              },
+            }
+          : base,
+      );
+    };
+    const { rerender } = render(
+      <App load={withCapabilities()} nextPortsFor={() => next} />,
+    );
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    expect(titleFile()).toBe(LIBRARY_NAME);
+
+    rerender(<App load={withCapabilities()} nextPortsFor={() => next} />);
+
+    await vi.waitFor(() => expect(titleFile()).toBe('hello'));
+  });
+
+  it('counts the checks the Library recipe declares, not the ones of the open recipe', async () => {
+    renderApp(
+      libraryPorts({
+        loadLibraryExtras: vi.fn(async () => ({
+          ...LIBRARY_EXTRAS,
+          checks: {
+            declared: [{ id: 'report-written', kind: 'file' as const }],
+            doneWhen: {},
+          },
+        })),
+      }),
+      [...LIBRARY_CAPABILITIES, 'startLibraryRun'],
+    );
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+
+    expect((await screen.findByTestId('run-checks-count')).textContent).toBe(
+      'Checks 0/1',
+    );
   });
 });
