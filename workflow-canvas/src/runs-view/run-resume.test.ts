@@ -67,6 +67,7 @@ describe('resumeRefusalOf', () => {
     const refusal = resumeRefusalOf(new ApiError('Unreadable.', 202));
     expect(refusal.sentence).toContain('started the new run');
     expect(refusal.sentence).not.toContain('did not answer');
+    expect(refusal.fix).toBe('Go back to All runs to find it.');
   });
 
   it('says that no answer may still have started a run', () => {

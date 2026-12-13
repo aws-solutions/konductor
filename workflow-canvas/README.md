@@ -1646,10 +1646,12 @@ to Canvas returns to the canvas view it was left from.
   answer, or a 202 the page cannot read, may hide a run that started. An ask
   is not dropped when the person opens another run or leaves the place: the
   server may have started the run, so the page still follows it and says so,
-  and only the Runs place stays where the person went. While a run of the
-  recipe is going, Resume is off with the reason beside it and as its
-  `disabledReason`, so it stays in the Tab order. A server that does not list
-  `resumeRun` shows no Resume, so the page is as it was.
+  and only the Runs place stays where the person went. An answer that comes
+  after another recipe opened is dropped, since that run is of the recipe
+  before. While a run of the recipe is going, Resume is off with the reason
+  beside it and as its `disabledReason`, so it stays in the Tab order. A
+  server that does not list `resumeRun` shows no Resume, so the page is as it
+  was.
 
 ## Theme
 

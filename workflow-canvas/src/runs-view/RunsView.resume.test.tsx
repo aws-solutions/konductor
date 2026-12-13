@@ -17,6 +17,8 @@ import {
   RESUME_ASKING,
   RESUME_REFUSED,
   RESUME_WHILE_GOING,
+  resumedSentence,
+  type Resumed,
   type ResumeRun,
 } from './run-resume';
 import { RunsView, type LiveRun } from './RunsView';
@@ -156,6 +158,14 @@ describe('RunsView, Resume', () => {
     expect(screen.getByTestId('runs-resume-off').textContent).toContain(
       RESUME_WHILE_GOING,
     );
+    // Said once to a screen reader: as the button's description.
+    const describedBy = resumeButton()!.getAttribute('aria-describedby');
+    expect(document.getElementById(describedBy!)?.textContent).toContain(
+      RESUME_WHILE_GOING,
+    );
+    expect(
+      screen.getByTestId('runs-resume-off').getAttribute('aria-hidden'),
+    ).toBe('true');
   });
 
   it('asks to resume the opened run, then opens the new run and hands it on', async () => {
@@ -248,7 +258,7 @@ describe('RunsView, Resume', () => {
           answer = ok;
         }),
     );
-    const { events, onResumed } = drawn({ resumeRun });
+    const { events, onResumed, onAnnounce } = drawn({ resumeRun });
     await openHalted(events);
     fireEvent.click(resumeButton()!);
     fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
@@ -257,6 +267,9 @@ describe('RunsView, Resume', () => {
       runId: NEW_ID,
       resumedFrom: HALTED_ID,
     });
+    expect(onAnnounce).toHaveBeenLastCalledWith(
+      resumedSentence({ runId: NEW_ID, resumedFrom: HALTED_ID }),
+    );
     expect(screen.queryByRole('region', { name: `Run ${NEW_ID}` })).toBeNull();
   });
 
@@ -280,14 +293,21 @@ describe('RunsView, Resume', () => {
   });
 
   it('reads the list again after a refusal, so All runs can show a run it hid', async () => {
-    const resumeRun = vi.fn<ResumeRun>(() =>
-      Promise.reject(new ApiError('No answer.', 0)),
+    let refuse: (error: unknown) => void = () => {};
+    const resumeRun = vi.fn<ResumeRun>(
+      () =>
+        new Promise((_ok, no) => {
+          refuse = no;
+        }),
     );
     const { events, refreshRuns } = drawn({ resumeRun });
     await openHalted(events);
     const before = refreshRuns.mock.calls.length;
     fireEvent.click(resumeButton()!);
     await settle();
+    expect(refreshRuns.mock.calls.length).toBe(before);
+    await act(async () => refuse(new ApiError('No answer.', 0)));
+    expect(refreshRuns.mock.calls.length).toBe(before + 1);
     expect(screen.getByTestId('runs-resume-error').textContent).toContain(
       'Go back to All runs',
     );
@@ -303,5 +323,47 @@ describe('RunsView, Resume', () => {
     fireEvent.click(resumeButton()!);
     await settle();
     expect(onAnnounce).toHaveBeenLastCalledWith(RESUME_ASKING);
+  });
+
+  it('keeps a second ask of the run when the first answers late', async () => {
+    const settles: ((resumed: Resumed) => void)[] = [];
+    const resumeRun = vi.fn<ResumeRun>(
+      () =>
+        new Promise((ok) => {
+          settles.push(ok);
+        }),
+    );
+    const { events } = drawn({ resumeRun });
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    expect(resumeRun).toHaveBeenCalledTimes(2);
+    await act(async () =>
+      settles[0]?.({ runId: NEW_ID, resumedFrom: HALTED_ID }),
+    );
+    fireEvent.click(resumeButton()!);
+    expect(resumeRun).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a second ask of the run when the first is refused late', async () => {
+    const refusals: ((error: unknown) => void)[] = [];
+    const resumeRun = vi.fn<ResumeRun>(
+      () =>
+        new Promise((_ok, no) => {
+          refusals.push(no);
+        }),
+    );
+    const { events } = drawn({ resumeRun });
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    await act(async () => refusals[0]?.(new ApiError('No answer.', 0)));
+    expect(screen.queryByTestId('runs-resume-error')).toBeNull();
+    fireEvent.click(resumeButton()!);
+    expect(resumeRun).toHaveBeenCalledTimes(2);
   });
 });

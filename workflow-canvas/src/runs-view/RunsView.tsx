@@ -164,7 +164,12 @@ function ResumeRow({ control }: { control: ResumeControl }) {
         Resume
       </Button>
       {disabledReason !== undefined && (
-        <span className="wf-runs-muted" data-testid="runs-resume-off">
+        // Resume gives the same reason as its own description.
+        <span
+          className="wf-runs-muted"
+          data-testid="runs-resume-off"
+          aria-hidden="true"
+        >
           {disabledReason}
         </span>
       )}

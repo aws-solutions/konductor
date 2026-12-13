@@ -17,6 +17,7 @@ import { ROOT_UNCERTAIN_CODE } from './next-ui/next-http';
 import {
   EventWaits,
   HeldEvents,
+  blocked,
   eventsAnswer,
   finished,
   passed,
@@ -26,6 +27,7 @@ import {
 import type { NextPorts } from './next-ui/next-http';
 import { fakeNextPorts } from './test-support/next-ports';
 import { STOP_ASKING, STOP_REQUESTED } from './run-view/run-stop';
+import type { Resumed } from './runs-view/run-resume';
 import type { LoadResult } from './workflow/load-workflow';
 
 const settled = (result: LoadResult) => Promise.resolve(result);
@@ -1649,5 +1651,138 @@ describe('App, the start screen of a freshly opened page', () => {
         name,
       ).toBe(true);
     }
+  });
+});
+
+const HALTED_ID = '20261024-0412-a7b3c';
+const NEW_ID = '20261024-0501-k3m9q';
+
+const RESUME_CAPABILITIES = [
+  'createSession',
+  'getWorkflow',
+  'saveWorkflow',
+  'checkWorkflow',
+  'startRun',
+  'getRun',
+  'listAgents',
+  'getRunEvents',
+  'listRuns',
+  'stopRun',
+  'resumeRun',
+  'listLibrary',
+  'getLibraryWorkflow',
+  'copyLibraryWorkflow',
+];
+
+describe('App, a resume answered after another recipe opened', () => {
+  it('does not follow the old recipe run in the new recipe', async () => {
+    let root = 'hello';
+    let remembered: string | undefined;
+    const runMemory = {
+      recall: () => remembered,
+      remember: (runId: string) => {
+        remembered = runId;
+      },
+      forget: () => {
+        remembered = undefined;
+      },
+    };
+    let answer: (resumed: Resumed) => void = () => {};
+    const events = new HeldEvents();
+    const copy = {
+      ...HELLO_DOCUMENT,
+      name: 'review-copy',
+      view: HELLO_DOCUMENT.view && {
+        ...HELLO_DOCUMENT.view,
+        name: 'review-copy',
+      },
+    };
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      listLibrary: async () => [
+        {
+          name: 'library/k-adversarial-pull-request-review',
+          title: 'Adversarial pull request review',
+          summary: 'Review a pull request.',
+          status: 'ready',
+        },
+      ],
+      listRuns: async () =>
+        root === 'hello'
+          ? [
+              {
+                run_id: HALTED_ID,
+                started_at: '2026-10-24T04:12:05Z',
+                status: 'halted',
+                goal: 'Old goal',
+                goal_truncated: false,
+              },
+            ]
+          : [],
+      copyLibrary: async () => {
+        root = 'review-copy';
+        return copy;
+      },
+      resumeRun: vi.fn(
+        () =>
+          new Promise<Resumed>((ok) => {
+            answer = ok;
+          }),
+      ),
+    });
+    const base = loaded(HELLO_DOCUMENT);
+    render(
+      <App
+        load={Promise.resolve(
+          base.ok
+            ? {
+                ...base,
+                workflow: {
+                  ...base.workflow,
+                  capabilities: RESUME_CAPABILITIES,
+                },
+              }
+            : base,
+        )}
+        runMemory={runMemory}
+        nextPortsFor={() => next}
+        scheduler={new EventWaits()}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open run ${HALTED_ID}` }),
+    );
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () =>
+      events.answer(
+        eventsAnswer(
+          [
+            passed(1, 'draft'),
+            blocked(2, 'review', 'STOPPED'),
+            finished(3, 'halted'),
+          ],
+          { done: true },
+        ),
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    expect(next.resumeRun).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Start from Adversarial pull request review',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
+
+    await act(async () => answer({ runId: NEW_ID, resumedFrom: HALTED_ID }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(remembered).toBeUndefined();
+    expect(await screen.findByTestId('run-stages-only')).toBeTruthy();
   });
 });

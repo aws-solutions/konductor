@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -50,6 +51,7 @@ import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { stopAnnouncement } from './run-view/run-stop';
 import { RunsView } from './runs-view/RunsView';
+import type { ResumeRun } from './runs-view/run-resume';
 import { StartScreen } from './start-view/StartScreen';
 import { viewTabId } from './chrome/ModeSwitch';
 import {
@@ -323,6 +325,23 @@ export function App({
       workflowName,
     ],
   );
+  // A resume answered after another recipe opened made a run of the recipe
+  // before, so it is not followed, nor kept for a reload, in this one.
+  const runPortsNow = useRef(nextRunPorts);
+  useEffect(() => {
+    runPortsNow.current = nextRunPorts;
+  });
+  const resumeRun = useMemo<ResumeRun | undefined>(() => {
+    if (!nextPorts) return undefined;
+    const askedUnder = nextRunPorts;
+    return (runId, signal) =>
+      nextPorts.resumeRun(runId, signal).then((resumed) => {
+        if (runPortsNow.current !== askedUnder) {
+          throw new Error('The run was resumed for the recipe open before.');
+        }
+        return resumed;
+      });
+  }, [nextPorts, nextRunPorts]);
   // The page follows the run, not the view that draws it: a person who looks
   // at Design must not take the only follower off the page.
   const nextRunner = useRunController({
@@ -512,7 +531,7 @@ export function App({
           reasonSentence={reasonSentence}
           {...(resumeServed
             ? {
-                resumeRun: nextPorts.resumeRun,
+                resumeRun,
                 resumes,
               }
             : {})}
