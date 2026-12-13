@@ -191,7 +191,10 @@ main() {
     if [ "$(spent)" = 0 ]; then echo "$pin" > "$STATE/pin.txt"; say "re-pinned to ${pin:0:8}: nothing spent yet"
     else stop "$PIN_REPO is at ${pin:0:8}, not the job's pin $(cut -c1-8 "$STATE/pin.txt"): check it out there, or start a new STATE"; fi
   fi
-  say "job $JOB: pin ${pin:0:8}; cap $CAP counted ($COUNT_MIN per call at least); spent so far $(spent)"
+  # How a call counts, in the plan's words: a settle job counts real credits; the others count 15 at least.
+  if [ "$SETTLE" = 1 ]; then counts="settles to its real credits"; rule="each call settles to its real credits, no $COUNT_MIN floor"
+  else counts="counted $COUNT_MIN or more"; rule="$COUNT_MIN per call at least"; fi
+  say "job $JOB: pin ${pin:0:8}; cap $CAP counted ($rule); spent so far $(spent)"
   while read -r _j name kind model from ids; do check_line "$name" "$kind" "$model" "$from"; n=$((n + 1)); done <<EOF
 $(calls_of)
 EOF
@@ -207,7 +210,7 @@ EOF
         cw=$(worst_of "$model" recheck "$WORK/plan/no-bundle-yet"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
         reserves="${reserves:+$reserves
 }$name $cw"
-        say "would call $name recheck on $model ($(prep family "$model")): $ids, reading $from's files; counted 15 or more, worst $cw (its bundle counts as large)"
+        say "would call $name recheck on $model ($(prep family "$model")): $ids, reading $from's files; $counts, $([ "$SETTLE" = 1 ] && echo reserve || echo worst) $cw (its bundle counts as large)"
         continue
       fi
       # A write that starts from an earlier writer's result (a fix attempt) needs that result now.
@@ -218,20 +221,22 @@ EOF
       cw=$(worst_of "$model" "$kind" "$WORK/plan/$name"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
       reserves="${reserves:+$reserves
 }$name $cw"
-      say "would call $name $kind on $model ($(prep family "$model")): $ids; prompt $(wc -c < "$WORK/plan/$name.prompt") bytes, bundle $(size_of "$WORK/plan/$name"); counted 15 or more, worst $cw"
+      say "would call $name $kind on $model ($(prep family "$model")): $ids; prompt $(wc -c < "$WORK/plan/$name.prompt") bytes, bundle $(size_of "$WORK/plan/$name"); $counts, $([ "$SETTLE" = 1 ] && echo reserve || echo worst) $cw"
     done <<EOF
 $(calls_of)
 EOF
     if [ "$SETTLE" = 1 ]; then
-      say "flat worst case (15 a call at least): $wsum counted; this job reserves and settles, so that figure is not its spend"
+      say "sum of the reserves: $wsum; this job settles to real credits, so that figure is not its spend"
       say "reserve and settle: $(printf '%s\n' "$reserves" | awk -v c="$CAP" '{ if (!stop && s + $2 <= c) { s += $2; n++; l = l (l ? ", " : "") $2 } else if (!stop) { stop = $1 " reserves " $2 } }
         END { printf "%d of %d calls fit the %s cap at their reserves (%s)%s", n, NR, c, l, (stop ? ", " stop : "") }'); each call settles to its real credits (no 15 floor), and one whose reserve could pass the cap stops the job"
     fi
     [ "$SETTLE" = 1 ] || { awk -v n="$n" -v m="$COUNT_MIN" -v c="$CAP" 'BEGIN { exit !(n * m > c) }' && stop "$n calls at $COUNT_MIN each pass the $CAP cap"; }
-    say "plan: $n calls, at least $((n * COUNT_MIN)) counted of the $CAP cap; no model call made. Paid: bash $0 $JOB --go${OWN:+ --cap $CAP}"
+    if [ "$SETTLE" = 1 ]; then tally="each settled to its real credits, reserved within the $CAP cap"
+    else tally="at least $((n * COUNT_MIN)) counted of the $CAP cap"; fi
+    say "plan: $n calls, $tally; no model call made. Paid: bash $0 $JOB --go${OWN:+ --cap $CAP}"
     if awk -v w="$wsum" -v c="$CAP" 'BEGIN { exit !(w > c) }'; then say "worst case: $wsum counted, over the $CAP cap: a call that would pass it is refused before it starts"
     else say "worst case: $wsum counted, within the $CAP cap"; fi
-    [ "$((n * COUNT_MIN))" = "$CAP" ] && say "note: the cap leaves no room above 15 a call; a call that costs more stops the job before its last call (raise the cap only with the owner's approval)"
+    [ "$SETTLE" != 1 ] && [ "$((n * COUNT_MIN))" = "$CAP" ] && say "note: the cap leaves no room above 15 a call; a call that costs more stops the job before its last call (raise the cap only with the owner's approval)"
     why=$(busy) && say "now: $why, so --go would wait for it (up to WAIT_MAX)"
     return 0
   fi
