@@ -64,10 +64,10 @@ const SPEC_FILE = fileURLToPath(new URL('./openapi.yaml', import.meta.url));
 const HTTP_METHODS = ['get', 'put', 'post', 'patch', 'delete'];
 const VERSION_HEADER = 'X-Konductor-Api';
 
-// A client picks what to call by these ids, so renaming one breaks it.
 /** The capabilities that name a feature of an operation, not an operation. */
 const FEATURES = ['startLibraryRun'];
 
+// A client picks what to call by these ids, so renaming one breaks it.
 const STABLE_OPERATION_IDS = [
   'createSession',
   'getWorkflow',
