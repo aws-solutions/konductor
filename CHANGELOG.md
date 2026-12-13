@@ -209,6 +209,7 @@ reference.
 
 ### Security
 
+- The invocation log in `~/.konductor/logs/konductor.log` no longer records the values of `--goal` and `--param`.
 - `konductor flow run` no longer takes the `.konductor/manifest` of a repository as proof that an installed agent,
   command or skill file is unchanged. `konductor install` and `konductor update` now record the hash of each file they
   write in the install index in your home folder, and only those records leave a file out of the trust hash, so a

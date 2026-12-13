@@ -302,6 +302,24 @@ fn the_goal_flag_reaches_the_run_and_json_prints_the_state() {
     assert_eq!(stderr(&output), "");
 }
 
+#[test]
+fn the_invocation_log_hides_the_goal_and_param_values() {
+    let project = data_project("log-hidden");
+    let script = data_script(WRITE_NOTE, WRITE_SUMMARY);
+    let output = project.run_data(
+        &script,
+        &["--goal", "goal-secret", "--param=topic=param-secret"],
+    );
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let log = std::fs::read_to_string(project.home.join(".konductor/logs/konductor.log")).unwrap();
+    assert!(!log.contains("goal-secret"), "{log}");
+    assert!(!log.contains("param-secret"), "{log}");
+    assert!(
+        log.contains(r#""--goal", "<hidden>", "--param=<hidden>""#),
+        "{log}"
+    );
+}
+
 // --- data between stages ---------------------------------------------------------------------------------------------
 
 fn hello_data() -> String {
