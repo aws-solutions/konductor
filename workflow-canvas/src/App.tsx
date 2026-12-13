@@ -370,11 +370,13 @@ export function App({
   });
   const nextRun = nextRunner.lifecycle;
   // Off Run, with no run going, the page is on the root again, however the
-  // person left Run and whenever the Library run ended.
+  // person left Run and whenever the Library run ended. A run whose reads gave
+  // up may still be going, so it stays until Follow again ends it.
   const offRun = view !== 'execution';
+  const followLost = nextRunner.canFollowAgain;
   useEffect(() => {
-    if (offRun && !nextRun.active) setLibraryPick(undefined);
-  }, [offRun, nextRun.active]);
+    if (offRun && !nextRun.active && !followLost) setLibraryPick(undefined);
+  }, [offRun, nextRun.active, followLost]);
   // The answer to an ask to stop is said in the page's one live region.
   const stopSaid = nextRunner.runGoing
     ? stopAnnouncement(nextRunner.stopState)

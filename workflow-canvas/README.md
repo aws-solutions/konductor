@@ -440,7 +440,8 @@ recipe has a `run` check or the repository has tool configuration files. On
 such a server an opened ready entry has **Run**, which takes it to the Run view
 with the goal and params it declares, while the open recipe stays as it was.
 A finished Library run stays on Run until you leave Run. The Runs place does not
-list Library runs yet.
+list Library runs yet. A Library run refused for trust is asked for again from
+the Library entry.
 
 On a server that does not serve them, the page says so instead of calling
 them. The session's `capabilities` names every operation the server serves,

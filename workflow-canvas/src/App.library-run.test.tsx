@@ -239,6 +239,21 @@ describe('App, a Library recipe run as it ships', () => {
     expect(titleFile()).toBe('hello');
   });
 
+  it('goes back to the open recipe after a visit to the Runs place while no Library run is going', async () => {
+    renderApp(libraryPorts(), [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    expect(titleFile()).toBe(LIBRARY_NAME);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Canvas' }));
+
+    expect(
+      screen.getByRole('tab', { name: 'Run' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(titleFile()).toBe('hello');
+  });
+
   it('names the Library recipe, its outcome and its stages on Run, with its own goal', async () => {
     renderApp(libraryPorts(), [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
     await openLibraryEntry();
@@ -401,5 +416,56 @@ describe('App, a Library recipe run as it ships', () => {
     expect((await screen.findByTestId('run-checks-count')).textContent).toBe(
       'Checks 0/1',
     );
+  });
+
+  it('keeps the Library run on the page when its follow fails while Design is on show', async () => {
+    const events = new HeldEvents();
+    const next = libraryPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+    });
+    renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
+    startRunFromHeader();
+    await screen.findByTestId('run-stage-panel');
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () => events.answer({ error: 'refused' }, 403));
+    expect(titleFile()).toBe('hello');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(titleFile()).toBe(LIBRARY_NAME);
+    expect(screen.getByRole('button', { name: 'Follow again' })).toBeTruthy();
+    expect(next.startRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the open recipe once a followed-again Library run ends', async () => {
+    const events = new HeldEvents();
+    const next = libraryPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+    });
+    renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
+    startRunFromHeader();
+    await screen.findByTestId('run-stage-panel');
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () => events.answer({ error: 'refused' }, 403));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Follow again' }));
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'ingest'), finished(2, 'passed')])),
+    );
+    expect(titleFile()).toBe(LIBRARY_NAME);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(titleFile()).toBe('hello');
   });
 });
