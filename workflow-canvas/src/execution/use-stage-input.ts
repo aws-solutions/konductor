@@ -63,7 +63,7 @@ export function useStageInput({
   readonly ports: StageInputPorts;
   readonly runId: string | undefined;
   readonly stage: string;
-  /** Whether the stage is running in a recipe that turns typing on. */
+  /** Whether the stage is running and the recipe turns typing on for it. */
   readonly active: boolean;
 }): StageInput {
   const key = `${runId ?? ''}:${stage}`;
@@ -73,8 +73,8 @@ export function useStageInput({
   );
   const [reread, setReread] = useState(0);
   const inFlight = useRef(new Map<string, AbortController>());
+  // The last stage whose input was seen open, so a later closed read of it is its end.
   // shortcut: a page that never saw it open says INPUT_RUN_OFF; needs the server to say ending.
-  // The stage whose input was seen open, so a later closed read is its end.
   const seenOpen = useRef<string>(undefined);
 
   useEffect(() => {

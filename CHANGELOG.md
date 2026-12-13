@@ -177,7 +177,7 @@ reference.
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, secret-looking values hidden.
 - `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
 - A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs, sent with `POST /api/runs/{id}/stages/{stage}/input` in a run that `flow view` started.
-- The canvas Agent tab has a box to type to a running stage whose recipe sets `typed_input: true`.
+- The canvas Agent tab has a box to type to a running stage that sets `typed_input: true`.
 
 ### Changed
 
