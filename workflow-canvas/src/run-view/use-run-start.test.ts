@@ -36,6 +36,37 @@ const held = () => {
   return { promise, settle };
 };
 
+describe('useRunStart, a run a resume started', () => {
+  const NEW_ID = '20261024-0501-k3m9q';
+
+  it('follows it as a run it joined, and keeps it for a reload', () => {
+    const { memory, state } = fakeMemory();
+    const port = { start: vi.fn() };
+    const { result } = renderHook(() => useRunStart({ port, memory }));
+
+    act(() => result.current.adopt(NEW_ID));
+
+    expect(result.current.start).toEqual({
+      kind: 'going',
+      runId: NEW_ID,
+      joined: true,
+    });
+    expect(state.kept).toBe(NEW_ID);
+  });
+
+  it('takes none while a start is in flight', async () => {
+    const { promise, settle } = held();
+    const port = { start: vi.fn(() => promise) };
+    const { result } = renderHook(() => useRunStart({ port }));
+
+    act(() => result.current.begin(GOAL_ONLY));
+    act(() => result.current.adopt(NEW_ID));
+    expect(result.current.start).toEqual({ kind: 'starting' });
+    await act(async () => settle(RUN_ID));
+    expect(result.current.start).toMatchObject({ runId: RUN_ID });
+  });
+});
+
 describe('useRunStart', () => {
   it('begins idle without a kept run', () => {
     const { result } = renderHook(() =>

@@ -210,6 +210,8 @@ export interface RunController {
   paramTyped(name: string, text: string): void;
   /** Starts a run with the goal and the params in the boxes. */
   startRun(): void;
+  /** Follows a run that a resume started, in place of the one followed now. */
+  followRun(runId: string): void;
   /** The last start refused because the workflow is not trusted. */
   readonly trust: TrustRefused | undefined;
   /**
@@ -352,6 +354,7 @@ export function useRunController({
   const {
     start: started,
     begin,
+    adopt,
     forget,
     closeTrust,
     openTrust,
@@ -535,6 +538,7 @@ export function useRunController({
         params: withParam(held.params, name, text),
       })),
     startRun: () => begin(runParams(goal, params)),
+    followRun: adopt,
     trust: trustRefusalOf(started),
     runAgain: () => {
       const refused = trustRefusalOf(started);

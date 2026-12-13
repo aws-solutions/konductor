@@ -14,6 +14,7 @@ import {
   createReasonOf,
   libraryReasonsOf,
   liveOutputReasonOf,
+  runResumeServed,
   runStopServed,
   runWorkflowServed,
   serves,
@@ -251,6 +252,7 @@ export function App({
     ? nextPorts?.readRunWorkflow
     : undefined;
   const stopRun = runStopServed(capabilities) ? nextPorts?.stopRun : undefined;
+  const resumeServed = runResumeServed(capabilities);
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -505,6 +507,15 @@ export function App({
             followAgain: nextRunner.followAgain,
           }}
           reasonSentence={reasonSentence}
+          {...(resumeServed
+            ? {
+                resumeRun: nextPorts.resumeRun,
+                readResumedFrom: nextPorts.readResumedFrom,
+              }
+            : {})}
+          runActive={nextRun.active}
+          onResumed={(resumed) => nextRunner.followRun(resumed.runId)}
+          onAnnounce={setLibraryAnnouncement}
         />
       ) : (
         <WorkflowGate result={result}>{() => null}</WorkflowGate>

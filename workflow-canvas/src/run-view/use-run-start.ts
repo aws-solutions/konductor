@@ -88,6 +88,11 @@ export interface RunStartControls {
    */
   begin(params: RunParams): void;
   /**
+   * Follows a run the server started for another call, as a resume does, and
+   * keeps it for a reload. It does nothing while a start is in flight.
+   */
+  adopt(runId: string): void;
+  /**
    * Drops the kept run id, without changing what the view shows, for a run
    * that has ended or is gone: a reload must not take it up again.
    */
@@ -192,6 +197,13 @@ export function useRunStart({
       });
   }, []);
 
+  const adopt = useCallback((runId: string) => {
+    if (inFlight.current) return;
+    const now = latest.current;
+    now.memory?.remember(runId);
+    setStarted({ source: now, start: { kind: 'going', runId, joined: true } });
+  }, []);
+
   const forget = useCallback(() => latest.current.memory?.forget(), []);
 
   const closeTrust = useCallback((refusal: number) => {
@@ -222,5 +234,5 @@ export function useRunStart({
   const start = held ?? kept;
   // What the view shows now, for the next refusal to count from.
   shown.current = start;
-  return { start, begin, forget, closeTrust, openTrust };
+  return { start, begin, adopt, forget, closeTrust, openTrust };
 }

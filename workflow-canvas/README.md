@@ -1629,6 +1629,21 @@ to Canvas returns to the canvas view it was left from.
   the opened run shows it, timed from the `run_finished` event of that run.
   The page reads `finished_at` and `harness` as optional, so it works with a
   server that lists them and one that does not.
+- **Resume picks a halted run up again.** On a server whose session lists
+  `resumeRun`, an opened run that halted, a stopped one included, has
+  **Resume** in its head. It posts `{}` to `POST /api/runs/{id}/resume`, so
+  the new run starts at the first stage that did not pass; there is no
+  `from_stage` picker yet. The new run takes the old one's place here, the
+  page follows it as it follows a run it joined, and the focus goes to its
+  region. Its head says **Resumed from** the old run, from `resumed_from` on
+  `GET /api/runs/{id}`, and the old id opens that run. A refusal is an alert
+  in the page's words with the fix, never the raw code, for each
+  `cannot_resume` reason and for `invalid_workflow`, `trust_required` and
+  `already_running`; a reason the page does not know shows the server's
+  sentence. The same text is said in the page's live region, and the focus
+  stays on **Resume**. While a run of the recipe is going, Resume is off with
+  the reason beside it. A server that does not list `resumeRun` shows no
+  Resume and reads no `resumed_from`, so the page is as it was.
 
 ## Theme
 

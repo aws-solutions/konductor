@@ -176,6 +176,7 @@ reference.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.24.0).
 - `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.28.0).
+- The canvas Runs place offers **Resume** on a halted run, follows the new run, and links it back to the run it resumed.
 
 ### Changed
 

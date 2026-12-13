@@ -1254,6 +1254,70 @@ describe('createNextPorts, the ask to stop a run', () => {
   );
 });
 
+describe('createNextPorts, the ask to resume a run', () => {
+  const signal = () => new AbortController().signal;
+  const NEW_ID = '20261024-0501-k3m9q';
+
+  it('posts an empty body to the resume of the run and reads the new run', async () => {
+    const { calls, fetchFn } = serverOf({
+      status: 202,
+      body: { run_id: NEW_ID, resumed_from: RUN_ID },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const answer = await ports.resumeRun(RUN_ID, signal());
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}/resume`);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({});
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(answer).toEqual({ runId: NEW_ID, resumedFrom: RUN_ID });
+  });
+
+  it('keeps the reason of a cannot_resume refusal', async () => {
+    const { fetchFn } = serverOf({
+      status: 409,
+      body: {
+        error: 'The output `DRAFT.md` of stage `write` changed.',
+        code: 'cannot_resume',
+        reason: 'outputs_changed',
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.resumeRun(RUN_ID, signal())).rejects.toMatchObject({
+      status: 409,
+      code: 'cannot_resume',
+      reason: 'outputs_changed',
+    });
+  });
+
+  it('reads a 202 it cannot read as no answer, since the run may be going', async () => {
+    const { fetchFn } = serverOf({ status: 202, body: { run_id: NEW_ID } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.resumeRun(RUN_ID, signal())).rejects.toMatchObject({
+      status: 0,
+    });
+  });
+
+  it('reads the run a run resumed, and none for a field that is no run id', async () => {
+    const reads = [
+      { run: { run_id: NEW_ID, resumed_from: RUN_ID } },
+      { run: { run_id: NEW_ID } },
+      { run: { run_id: NEW_ID, resumed_from: '../x' } },
+    ];
+    const answers = [];
+    for (const body of reads) {
+      const { calls, fetchFn } = serverOf({ body });
+      const ports = createNextPorts(TOKEN, { fetchFn });
+      answers.push(await ports.readResumedFrom(NEW_ID, signal()));
+      expect(calls[0]?.path).toBe(`/api/runs/${NEW_ID}`);
+    }
+    expect(answers).toEqual([RUN_ID, undefined, undefined]);
+  });
+});
+
 describe('createNextPorts, the events of a run', () => {
   it('asks for the events after the sequence it was given', async () => {
     const { calls, fetchFn } = serverOf({ body: { events: [], next: 0 } });

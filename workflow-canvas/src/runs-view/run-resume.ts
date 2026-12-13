@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: Apache-2.0
+import { ApiError } from '../api/api';
+import { messageOf } from '../api/message-of';
+
+/** What `POST /api/runs/{id}/resume` answered with its 202. */
+export interface Resumed {
+  /** The new run, which the page follows. */
+  readonly runId: string;
+  /** The run it picked up. */
+  readonly resumedFrom: string;
+}
+
+/**
+ * Asks the server to resume a halted run, as `POST /api/runs/{id}/resume`
+ * does with `{}`. It rejects with the server's `ApiError` on a refusal, on
+ * no answer, and when its signal aborts.
+ */
+export type ResumeRun = (
+  runId: string,
+  signal: AbortSignal,
+) => Promise<Resumed>;
+
+/**
+ * The run that `runId` resumed, as `GET /api/runs/{id}` gives it in
+ * `resumed_from`, or `undefined` for a run no resume started.
+ */
+export type ReadResumedFrom = (
+  runId: string,
+  signal: AbortSignal,
+) => Promise<string | undefined>;
+
+/** Why a resume was refused, in the page's words, and what to do about it. */
+export interface ResumeRefusal {
+  readonly sentence: string;
+  readonly fix?: string;
+}
+
+/** Where the page's ask to resume the opened run is. */
+export type RunResumeState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'asking' }
+  | { readonly kind: 'refused'; readonly refusal: ResumeRefusal };
+
+/** What the page says while the ask to resume is in flight. */
+export const RESUME_ASKING = 'Asking the server to resume the run.';
+
+/** The header of the alert of a resume the server did not take. */
+export const RESUME_REFUSED = 'The run could not be resumed';
+
+/** Why Resume is off while another run is going. */
+export const RESUME_WHILE_GOING =
+  'Another run is going. Resume is on again once it ends.';
+
+/** What the page says once the new run is followed. */
+export function resumedSentence(resumed: Resumed): string {
+  return `Resumed. Following the new run ${resumed.runId}.`;
+}
+
+const START_AGAIN = 'Start a new run with Run instead.';
+
+// The refusals of `cannot_resume`, by `reason`. A reason the contract adds
+// later has no entry, and the server's own sentence is shown for it.
+const BY_REASON: Readonly<Record<string, ResumeRefusal>> = {
+  outputs_changed: {
+    sentence:
+      'A file that an earlier stage made has changed since that stage passed, so its work cannot be carried over.',
+    fix: 'Put the file back as it was, or start a new run with Run.',
+  },
+  outputs_not_kept: {
+    sentence:
+      'An earlier stage kept no record of the files it made, so nobody can tell whether they changed.',
+    fix: START_AGAIN,
+  },
+  params_not_kept: {
+    sentence:
+      'This run did not keep the values it was started with, so they cannot be used again.',
+    fix: START_AGAIN,
+  },
+  workflow_changed: {
+    sentence: 'The recipe has changed since this run started.',
+    fix: 'Put the recipe back as it was, or start a new run with Run.',
+  },
+  workflow_not_kept: {
+    sentence: 'This run kept no copy of its recipe.',
+    fix: START_AGAIN,
+  },
+  not_halted: {
+    sentence:
+      'Only a run that was stopped or blocked can be resumed, and this one is going or passed.',
+  },
+};
+
+const NO_ANSWER: ResumeRefusal = {
+  sentence: 'The server did not answer, so the new run may have started.',
+  fix: 'Go back to All runs to see whether it is listed.',
+};
+
+/** The refusal to show for an ask to resume that failed with `error`. */
+export function resumeRefusalOf(error: unknown): ResumeRefusal {
+  if (!(error instanceof ApiError)) {
+    return { sentence: messageOf(error, NO_ANSWER.sentence) };
+  }
+  if (error.status === 0) return NO_ANSWER;
+  if (error.code === 'cannot_resume' && error.reason !== undefined) {
+    const known = BY_REASON[error.reason];
+    if (known) return known;
+  }
+  if (error.code === 'trust_required') {
+    return {
+      sentence: 'The recipe is not trusted yet.',
+      fix:
+        error.fix ??
+        'Trust it with `konductor flow trust` in a terminal, then press Resume again.',
+    };
+  }
+  if (error.code === 'invalid_workflow') {
+    return {
+      sentence: 'The recipe this run used no longer passes the checks.',
+      fix: 'Open it in Design to see what is wrong, then start a new run with Run.',
+    };
+  }
+  if (error.code === 'already_running') {
+    return {
+      sentence: 'Another run is going.',
+      fix: 'Wait for it to end, or stop it, then press Resume again.',
+    };
+  }
+  return { sentence: messageOf(error, NO_ANSWER.sentence) };
+}
+
+/** The sentence the page's live region announces for a refusal. */
+export function refusalAnnouncement(refusal: ResumeRefusal): string {
+  return [`${RESUME_REFUSED}.`, refusal.sentence, refusal.fix]
+    .filter((part) => part !== undefined)
+    .join(' ');
+}
