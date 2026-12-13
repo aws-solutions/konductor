@@ -53,6 +53,8 @@ export interface StageView {
   outputs?: Record<string, string>;
   /** Acceptance-check ids that must pass before this stage completes. */
   done_when?: string[];
+  /** Set only when the file turns typed messages on for the stage. */
+  typed_input?: true;
   range: LineRange;
 }
 

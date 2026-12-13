@@ -46,6 +46,7 @@ import { useRunCopy } from '../run-view/use-run-copy';
 import { runTiming } from '../run-view/run-timing';
 import { useRunClock } from '../run-view/use-run-clock';
 import { useRunHarness } from './use-run-harness';
+import type { StageInputPorts } from '../execution/use-stage-input';
 import './runs-view.css';
 
 /** The run the page already follows, so this place does not read it twice. */
@@ -243,6 +244,7 @@ export function RunsView({
   live,
   reasonSentence,
   outputReason,
+  stageInput,
 }: {
   /** The past runs, as `GET /api/runs` lists them. */
   runs: readonly RunSummaryRow[];
@@ -286,6 +288,8 @@ export function RunsView({
   reasonSentence: ReasonSentence;
   /** Why no stage output is reported, on a server that reports none. */
   outputReason?: string | undefined;
+  /** The calls of the Agent tab's typed-message box, on a server that has them. */
+  stageInput?: StageInputPorts | undefined;
 }) {
   const [opened, setOpened] = useState<string>();
   const rows = historyRows(runs);
@@ -470,6 +474,7 @@ export function RunsView({
           runJoined={isLive ? live.joined : true}
           spans={isLive ? live.stageSpans : pastSpans}
           nowMs={isLive ? live.nowMs : clockNow}
+          stageInput={stageInput}
         />
       </OpenedRun>
     );

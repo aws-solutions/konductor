@@ -174,6 +174,10 @@ export interface RunStage {
   reason?: StageReason;
   /** The project-relative paths the stage's result reported. Empty unless the stage passed. */
   outputs: string[];
+  /** Present only while the stage is running and takes typed messages. */
+  input_open?: true;
+  /** With `input_open`: when the stage's time limit ends. */
+  input_ends_at?: string;
 }
 
 /** One row of the run history: a run of the root, newest first. */

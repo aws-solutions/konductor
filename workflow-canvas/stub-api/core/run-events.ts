@@ -15,6 +15,15 @@ export interface ScriptedRun {
   outputs?: Readonly<Record<string, readonly string[]>>;
   /** When the run was ended early, as a stop does: the blocked stage and the end happen then. */
   endsAt?: number;
+  /** The typed messages, each a `console` line per line of text, at the time it was sent. */
+  inputs?: readonly TypedInput[];
+}
+
+/** One typed message of a stage, and when the stub sent it on. */
+export interface TypedInput {
+  time: number;
+  stage: string;
+  text: string;
 }
 
 /** An event of the script, with the time it happens at. */
@@ -45,7 +54,7 @@ type Draft = { time: number } & (
  * is blocked, and the run finishes when its last timed stage ends.
  */
 export function scriptOf(run: ScriptedRun): TimedEvent[] {
-  return draftsOf(run).map((draft, index) => ({
+  return withInputs(draftsOf(run), run.inputs ?? []).map((draft, index) => ({
     time: draft.time,
     event: toEvent(draft, index + 1, run.runId),
   }));
@@ -95,6 +104,40 @@ function draftsOf(run: ScriptedRun): Draft[] {
     halted: block !== undefined,
   });
   return drafts;
+}
+
+// Each typed message comes after every event of its time, so the `seq` and
+// the `n` of the events given out before it stay as they were. Its lines are
+// `[input] ` lines, as the `claude` harness writes them.
+function withInputs(drafts: Draft[], inputs: readonly TypedInput[]): Draft[] {
+  if (inputs.length === 0) return drafts;
+  const typed: Draft[] = inputs.flatMap(({ time, stage, text }) =>
+    linesOf(text).map((line) => ({
+      time,
+      type: 'console' as const,
+      stage,
+      n: 0,
+      text: `[input] ${line}`.trimEnd(),
+    })),
+  );
+  const sorted = [...drafts, ...typed].sort(
+    (one, other) => one.time - other.time,
+  );
+  const counts = new Map<string, number>();
+  return sorted.map((draft) => {
+    if (draft.type !== 'console') return draft;
+    const n = (counts.get(draft.stage) ?? 0) + 1;
+    counts.set(draft.stage, n);
+    return { ...draft, n };
+  });
+}
+
+// The lines of a text as Rust's `str::lines` gives them: split at `\n`, a
+// `\r` before it dropped, and no empty line after a last `\n`.
+function linesOf(text: string): string[] {
+  const lines = text.split('\n').map((line) => line.replace(/\r$/, ''));
+  if (lines.at(-1) === '') lines.pop();
+  return lines;
 }
 
 function toEvent(draft: Draft, seq: number, runId: string): RunEvent {

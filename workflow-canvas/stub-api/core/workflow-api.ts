@@ -459,29 +459,43 @@ export class WorkflowApi {
   }
 
   /**
-   * Answers a typed message for a stage of a run. The stub runs every stage as
-   * the `fake` harness does, which opens no stage for typed input, so a stage of
-   * a run that is running is not running for input either. The run another
-   * program holds is `not_this_server`, as on the real server. The text is
-   * never kept or logged.
+   * Answers a typed message for a stage of a run, in the order of the
+   * contract: the run, the stage, the state of the run, the server that
+   * started it, then the stage itself. A stage whose recipe turns typing on
+   * takes it as the `claude` harness would, and the stub sends it on at once,
+   * so none is ever queued ahead of it. Any other stage runs as the `fake`
+   * harness does, which opens no stage for typed input, so the stub never
+   * answers `input_off`. The text goes only into the run's output.
    */
-  sendStageInput(runId: string, stage: string): never {
+  sendStageInput(
+    runId: string,
+    stage: string,
+    text: string,
+  ): { queued: number } {
     this.findOtherRun();
     const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
     if (!run) throw new ApiError('not_found', 'There is no run with this id.');
     if (!run.order.includes(stage)) {
       throw new ApiError('not_found', 'The run has no stage with this name.');
     }
-    if (run.status === 'running' && runId === this.otherRunId) {
+    if (run.status !== 'running') throw stageNotRunning();
+    if (runId === this.otherRunId) {
       throw new ApiError(
         'not_this_server',
         'This server did not start the run, so it cannot send a message to it.',
       );
     }
-    throw new ApiError(
-      'not_running',
-      'The stage is not running, so it takes no message.',
-    );
+    switch (this.runs.typeInput(runId, stage, text)) {
+      case 'sent':
+        return { queued: 0 };
+      case 'input_limit':
+        throw new ApiError(
+          'input_limit',
+          'The stage takes no more typed messages: it has had 20 typed turns, or 20 messages wait for the next one.',
+        );
+      case 'not_running':
+        throw stageNotRunning();
+    }
   }
 
   /**
@@ -517,16 +531,21 @@ export class WorkflowApi {
     const { blocks, unwrittenOutput } = this.behavior;
     const checks = checksOf(view);
     const outputs = outputsOf(view);
+    const typed = view.stages
+      .filter((stage) => stage.typed_input === true)
+      .map((stage) => stage.name);
+    const typedInput = typed.length === 0 ? {} : { typedInput: typed };
     if (blocks) {
       return {
         block: { at: blocks.stage, reason: blocks.reason },
         checks,
         outputs,
+        ...typedInput,
       };
     }
     return declares(view, unwrittenOutput)
-      ? { unwritten: unwrittenOutput, checks, outputs }
-      : { checks, outputs };
+      ? { unwritten: unwrittenOutput, checks, outputs, ...typedInput }
+      : { checks, outputs, ...typedInput };
   }
 
   // A missing name is the root; a malformed one is refused.
@@ -655,4 +674,11 @@ function invalidWorkflow(check: CheckResult): ApiError {
   return new ApiError('invalid_workflow', 'The workflow has errors.', {
     diagnostics: check.diagnostics,
   });
+}
+
+function stageNotRunning(): ApiError {
+  return new ApiError(
+    'not_running',
+    'The stage is not running, so it takes no message.',
+  );
 }

@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { useState, type ComponentProps } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/api';
+import type { WorkflowView } from '../api/types';
+import type { RunStateReply } from '../run-client/poll-run';
+import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
+import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
+import type { FollowedStage } from './core/run-follow';
+import type { RunStageState } from './core/run-state';
+import {
+  INPUT_COMMAND,
+  INPUT_HARNESS_OFF,
+  INPUT_NOT_RUNNING,
+  INPUT_RECIPE_OFF,
+  INPUT_SENT,
+} from './core/stage-input';
+import { INPUT_READ_MS, type StageInputPorts } from './use-stage-input';
+
+const RUN_ID = '20261024-0412-a7b3c';
+
+const TYPED: WorkflowView = {
+  ...HELLO_VIEW,
+  stages: HELLO_VIEW.stages.map((stage) =>
+    stage.name === 'draft' ? { ...stage, typed_input: true } : stage,
+  ),
+};
+
+const OPEN_DRAFT: RunStageState = {
+  status: 'running',
+  inputOpen: true,
+  inputEndsAt: 300_000,
+};
+
+function replyOf(draft: RunStageState): RunStateReply {
+  return {
+    ok: true,
+    state: {
+      status: 'running',
+      order: ['draft', 'review'],
+      stages: { draft, review: { status: 'pending' } },
+      exitCode: null,
+    },
+  };
+}
+
+/** Ports whose reads answer `draft` and whose waits end only when told. */
+function portsOf({
+  draft = OPEN_DRAFT,
+  send = vi.fn(() => Promise.resolve(0)),
+}: {
+  draft?: RunStageState;
+  send?: StageInputPorts['send'];
+} = {}) {
+  const waits: (() => void)[] = [];
+  const readRunState = vi.fn(() => Promise.resolve(replyOf(draft)));
+  const ports: StageInputPorts = {
+    send,
+    readRunState,
+    scheduler: {
+      wait: (_ms, signal) =>
+        new Promise<void>((resolve) => {
+          waits.push(resolve);
+          signal.addEventListener('abort', () => resolve());
+        }),
+    },
+  };
+  return { ports, readRunState, send, waits };
+}
+
+function stageOf(change: Partial<FollowedStage> = {}): FollowedStage {
+  return {
+    name: 'draft',
+    status: 'running',
+    console: [{ n: 1, text: 'Reading the goal' }],
+    dropped: false,
+    ...change,
+  };
+}
+
+function Panel(
+  props: Omit<ComponentProps<typeof StagePanel>, 'tab' | 'onTab'>,
+) {
+  const [tab, setTab] = useState(STAGE_PANEL_FIRST_TAB);
+  return <StagePanel {...props} tab={tab} onTab={setTab} />;
+}
+
+function renderPanel({
+  ports,
+  stage = stageOf(),
+  workflow = TYPED,
+  runFinished = false,
+  harness = 'claude',
+}: {
+  ports: StageInputPorts | undefined;
+  stage?: FollowedStage;
+  workflow?: WorkflowView;
+  runFinished?: boolean;
+  harness?: string;
+}) {
+  const props = {
+    stage,
+    workflow,
+    harness,
+    text: HELLO_TEXT,
+    runId: RUN_ID,
+    runFinished,
+    checks: [],
+    reasonSentence: () => undefined,
+    spans: {},
+    nowMs: 1_000,
+    rows: [],
+    onPick: () => undefined,
+    stageInput: ports,
+  };
+  const view = render(<Panel {...props} />);
+  return {
+    ...view,
+    redraw: (change: Partial<typeof props>) =>
+      view.rerender(<Panel {...props} {...change} />),
+  };
+}
+
+const box = () =>
+  screen.getByRole('textbox', { name: 'Message to the agent of draft' });
+const sendButton = () => screen.getByTestId('run-stage-input-send');
+const statusLine = () => screen.getByTestId('run-stage-input-status');
+const note = () =>
+  document.getElementById(box().getAttribute('aria-describedby') ?? '');
+
+async function opened(ports: StageInputPorts) {
+  renderPanel({ ports });
+  await waitFor(() => expect(box()).toHaveProperty('disabled', false));
+}
+
+function type(text: string) {
+  fireEvent.change(box(), { target: { value: text } });
+}
+
+function pressEnter(shiftKey = false) {
+  fireEvent.keyDown(box(), { key: 'Enter', keyCode: 13, shiftKey });
+}
+
+describe('the typed-message box of the Agent tab', () => {
+  it('is not there on a server that does not list sendStageInput', () => {
+    renderPanel({ ports: undefined });
+
+    expect(screen.queryByTestId('run-stage-input')).toBeNull();
+  });
+
+  it('is not there for a recipe with no stage that turns typing on', () => {
+    renderPanel({ ports: portsOf().ports, workflow: HELLO_VIEW });
+
+    expect(screen.queryByTestId('run-stage-input')).toBeNull();
+  });
+
+  it('is not there once the run has ended', () => {
+    renderPanel({ ports: portsOf().ports, runFinished: true });
+
+    expect(screen.queryByTestId('run-stage-input')).toBeNull();
+  });
+
+  it('is on while the server says input is open, with the time left', async () => {
+    await opened(portsOf().ports);
+
+    expect(note()?.textContent).toBe('Time left 4:59');
+  });
+
+  it('is off with a reason for a stage that is not running, and reads nothing', () => {
+    const { ports, readRunState } = portsOf();
+    renderPanel({ ports, stage: stageOf({ status: 'pending' }) });
+
+    expect(box()).toHaveProperty('disabled', true);
+    expect(note()?.textContent).toBe(INPUT_NOT_RUNNING);
+    expect(readRunState).not.toHaveBeenCalled();
+  });
+
+  it('is off with a reason for a stage the recipe leaves off', () => {
+    const { ports } = portsOf();
+    renderPanel({ ports, stage: stageOf({ name: 'review' }) });
+
+    expect(
+      screen.getByRole('textbox', { name: 'Message to the agent of review' }),
+    ).toHaveProperty('disabled', true);
+    expect(screen.getByText(INPUT_RECIPE_OFF)).toBeTruthy();
+  });
+
+  it('is off with the harness named when the server opens no input', async () => {
+    const { ports } = portsOf({ draft: { status: 'running' } });
+    renderPanel({ ports, harness: 'kiro-cli' });
+
+    await waitFor(() => expect(note()?.textContent).toBe(INPUT_HARNESS_OFF));
+    expect(box()).toHaveProperty('disabled', true);
+  });
+
+  it('reads the run again on a timer, and turns on when input opens', async () => {
+    let draft: RunStageState = { status: 'running' };
+    const { ports, readRunState, waits } = portsOf();
+    readRunState.mockImplementation(() => Promise.resolve(replyOf(draft)));
+    renderPanel({ ports });
+    await waitFor(() => expect(readRunState).toHaveBeenCalledTimes(1));
+    expect(box()).toHaveProperty('disabled', true);
+
+    draft = OPEN_DRAFT;
+    await act(async () => waits.shift()?.());
+
+    await waitFor(() => expect(box()).toHaveProperty('disabled', false));
+    expect(readRunState).toHaveBeenCalledTimes(2);
+    expect(INPUT_READ_MS).toBe(5000);
+  });
+
+  it('sends on Enter, clears the box, keeps the focus and says it was sent', async () => {
+    const { ports, send } = portsOf();
+    await opened(ports);
+    box().focus();
+    type('Also cover the error path.');
+    pressEnter();
+
+    await waitFor(() => expect(statusLine().textContent).toBe(INPUT_SENT));
+    expect(send).toHaveBeenCalledWith(
+      RUN_ID,
+      'draft',
+      'Also cover the error path.',
+      expect.any(AbortSignal),
+    );
+    expect(box()).toHaveProperty('value', '');
+    expect(document.activeElement).toBe(box());
+    expect(statusLine().getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('adds a line on Shift+Enter and sends nothing', async () => {
+    const { ports, send } = portsOf();
+    await opened(ports);
+    type('one');
+    pressEnter(true);
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('sends with the Send button, and takes the focus back to the box', async () => {
+    const { ports, send } = portsOf();
+    await opened(ports);
+    type('hello');
+    sendButton().focus();
+    fireEvent.click(sendButton());
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(document.activeElement).toBe(box());
+  });
+
+  it('sends nothing empty', async () => {
+    const { ports, send } = portsOf();
+    await opened(ports);
+    type('   ');
+    pressEnter();
+
+    expect(send).not.toHaveBeenCalled();
+    expect(sendButton()).toHaveProperty('disabled', true);
+  });
+
+  it('says how many wait ahead when the server queued it', async () => {
+    const { ports } = portsOf({ send: vi.fn(() => Promise.resolve(2)) });
+    await opened(ports);
+    type('more');
+    pressEnter();
+
+    await waitFor(() =>
+      expect(statusLine().textContent).toMatch(/^Queued behind 2 messages\./),
+    );
+  });
+
+  it.each(['/compact', '  @prompt'])(
+    'refuses %j on the page with the server sentence, and keeps the text',
+    async (text) => {
+      const { ports, send } = portsOf();
+      await opened(ports);
+      type(text);
+      pressEnter();
+
+      expect(statusLine().textContent).toBe(INPUT_COMMAND);
+      expect(send).not.toHaveBeenCalled();
+      expect(box()).toHaveProperty('value', text);
+    },
+  );
+
+  it('shows the sentence of a refusal and keeps the text', async () => {
+    const refusal = new ApiError(
+      'This server did not start the run, so it cannot send a message to it.',
+      403,
+      'not_this_server',
+    );
+    const { ports } = portsOf({ send: vi.fn(() => Promise.reject(refusal)) });
+    await opened(ports);
+    type('hello');
+    pressEnter();
+
+    await waitFor(() => expect(statusLine().textContent).toBe(refusal.message));
+    expect(box()).toHaveProperty('value', 'hello');
+    expect(box()).toHaveProperty('disabled', false);
+  });
+
+  it.each([
+    ['stage_ending', 'The stage is ending, so the message was not sent.'],
+    [
+      'input_limit',
+      'The stage takes no more typed messages: it has had 20 typed turns, or 20 messages wait for the next one.',
+    ],
+  ])(
+    'turns off after %s, saying it once as the reason',
+    async (code, message) => {
+      const refusal = new ApiError(message, 409, code);
+      const { ports } = portsOf({ send: vi.fn(() => Promise.reject(refusal)) });
+      await opened(ports);
+      type('hello');
+      pressEnter();
+
+      await waitFor(() => expect(box()).toHaveProperty('disabled', true));
+      expect(note()?.textContent).toBe(message);
+      expect(statusLine().textContent).toBe('');
+    },
+  );
+
+  it('reads the run again at once after a not_running refusal', async () => {
+    const refusal = new ApiError(
+      'The stage is not running, so it takes no message.',
+      409,
+      'not_running',
+    );
+    const { ports, readRunState } = portsOf({
+      send: vi.fn(() => Promise.reject(refusal)),
+    });
+    await opened(ports);
+    type('hello');
+    pressEnter();
+
+    await waitFor(() => expect(readRunState).toHaveBeenCalledTimes(2));
+  });
+
+  it('drops the state of one stage when another is shown', async () => {
+    const { ports } = portsOf();
+    const view = renderPanel({ ports });
+    await waitFor(() => expect(box()).toHaveProperty('disabled', false));
+    type('/x');
+    pressEnter();
+    expect(statusLine().textContent).toBe(INPUT_COMMAND);
+
+    view.redraw({ stage: stageOf({ name: 'review' }) });
+
+    expect(statusLine().textContent).toBe('');
+  });
+});

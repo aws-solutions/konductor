@@ -34,7 +34,14 @@ const PROMPT_CAP =
 const STEERS_LIBRARY =
   'the test gives the stub a library table of its own, which a binary cannot take';
 
+const TYPED_INPUT =
+  'the fake harness opens no stage for typed input, and only the stub takes one for a recipe that turns typing on';
+
 const SKIPS: Skip[] = [
+  {
+    test: /POST \/api\/runs\/\{id}\/stages\/\{stage}\/input for a stage whose recipe turns typing on > /,
+    why: TYPED_INPUT,
+  },
   {
     test: /paths and methods > answers an unknown path with 404/,
     why: 'the real server serves the page at /, as the contract allows, and the test asserts / in the same case as the unknown paths',

@@ -5,6 +5,8 @@ import type { WorkflowView } from '../api/types';
 import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
 import { HarnessOutput } from './HarnessOutput';
+import { StageInputBox } from './StageInputBox';
+import type { StageInputPorts } from './use-stage-input';
 import { StageDetail } from './StageDetail';
 import { StagesList } from './StagesList';
 import type { CheckRow } from './core/run-checks';
@@ -14,6 +16,7 @@ import { stageElapsedMs, type StageSpans } from './core/stage-clock';
 import { stagePanelView, type StagePanelView } from './core/stage-panel';
 import type { StageRow } from './core/stage-rows';
 import { doingNowText, type ReasonSentence } from './core/stage-detail';
+import { recipeTakesInput, stageTakesInput } from './core/stage-input';
 import './stage-panel.css';
 
 /** The tab a panel opens on, for the caller that holds which one is chosen. */
@@ -105,6 +108,7 @@ function AgentTab({
   runFinished,
   elapsedMs,
   outputReason,
+  input,
 }: {
   stage: FollowedStage;
   keys: StagePanelView;
@@ -117,6 +121,9 @@ function AgentTab({
   elapsedMs: number | undefined;
   /** Why no output is reported at all, on a server that reports none. */
   outputReason: string | undefined;
+  /** The typed-message box under the output, when the run can have one. */
+  input:
+    { ports: StageInputPorts; turnedOn: boolean; nowMs: number } | undefined;
 }) {
   return (
     <div className="wf-stage-agent">
@@ -148,6 +155,16 @@ function AgentTab({
         runFinished={runFinished}
         reason={outputReason}
       />
+      {input && (
+        <StageInputBox
+          ports={input.ports}
+          runId={runId}
+          stage={stage}
+          turnedOn={input.turnedOn}
+          harness={keys.harness}
+          nowMs={input.nowMs}
+        />
+      )}
     </div>
   );
 }
@@ -284,6 +301,7 @@ export function StagePanel({
   focusRequest = 0,
   tab,
   onTab,
+  stageInput,
 }: {
   /** The stage as `applyRunEvents` keeps it. */
   stage: FollowedStage;
@@ -337,6 +355,12 @@ export function StagePanel({
   tab: string;
   /** Told the tab a person chose. */
   onTab: (tab: string) => void;
+  /**
+   * The calls of the typed-message box, from a server that lists
+   * `sendStageInput`. The box shows while the run goes on, for a recipe with
+   * a stage that turns typing on.
+   */
+  stageInput?: StageInputPorts | undefined;
 }) {
   const keys = stagePanelView(workflow, stage.name, harness);
   const elapsedMs = stageElapsedMs(spans, stage.name, nowMs);
@@ -390,6 +414,15 @@ export function StagePanel({
                   runFinished={runFinished}
                   elapsedMs={elapsedMs}
                   outputReason={outputReason}
+                  input={
+                    stageInput && !runFinished && recipeTakesInput(workflow)
+                      ? {
+                          ports: stageInput,
+                          turnedOn: stageTakesInput(workflow, stage.name),
+                          nowMs,
+                        }
+                      : undefined
+                  }
                 />
               ),
             },

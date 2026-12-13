@@ -180,3 +180,39 @@ export async function openDeclaringParams(
   await canvas.openGoal();
   return canvas;
 }
+
+/*
+ * The stub serves one workflow for every test, and the sample turns typing on
+ * for no stage, so this adds `typed_input` to that stage in the answer of
+ * `GET /api/workflow` on its way to the page. The route goes on before the
+ * load.
+ */
+export async function typingOn(page: Page, stage: string): Promise<void> {
+  await page.route('**/api/workflow', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const reply = await route.fetch();
+    const body = (await reply.json()) as {
+      view: { stages: Record<string, unknown>[] };
+    };
+    await route.fulfill({
+      json: {
+        ...body,
+        view: {
+          ...body.view,
+          stages: body.view.stages.map((one) =>
+            one.name === stage ? { ...one, typed_input: true } : one,
+          ),
+        },
+      },
+    });
+  });
+}
+
+/** Opens the page with typing turned on for `stage`, on the shared session. */
+export async function openTypingOn(
+  page: Page,
+  stage: string,
+): Promise<WorkflowCanvasPage> {
+  await typingOn(page, stage);
+  return openOn(page, sharedSession());
+}
