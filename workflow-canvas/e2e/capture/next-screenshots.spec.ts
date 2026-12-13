@@ -21,6 +21,11 @@ import {
   runRow,
   running,
 } from '../support/run-routes';
+import {
+  answerResumable,
+  openHalted,
+  OUTPUTS_CHANGED,
+} from '../support/resume-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
 import { MAX_GOAL_CHARS } from '../../stub-api/core/contract.ts';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
@@ -1063,6 +1068,31 @@ test('capture a past run drawn from the file it used, in the dark mode', async (
   await openRunOfAnOlderFile(page, true);
 
   await saveFullPageScreenshot(page, 'next-runs-own-file-dark');
+});
+
+// A stopped run opened in the Runs place, with Resume and the refusal of a
+// resume after a file an earlier stage made changed.
+async function refuseResume(canvas: WorkflowCanvasPage) {
+  await answerResumable(canvas.page, OUTPUTS_CHANGED);
+  await openHalted(canvas);
+  await canvas.page.getByRole('button', { name: 'Resume' }).click();
+  await expect(canvas.page.getByTestId('runs-resume-error')).toBeVisible();
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture a refused resume of a stopped run', async ({ canvas }) => {
+  await refuseResume(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-resume-refused');
+});
+
+test('capture a refused resume of a stopped run in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await refuseResume(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-resume-refused-dark');
 });
 
 // Editing. Each test puts the stub's workflow back afterwards (the fixture
