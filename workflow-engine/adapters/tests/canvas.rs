@@ -8980,6 +8980,11 @@ fn resumerun_refuses_when_a_carried_output_changed_or_kept_no_hash() {
     );
     fs::remove_file(f.project.path().join("OUT.md")).unwrap();
     assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_changed");
+    // A link to a file with the kept bytes is not the output either.
+    fs::write(f.project.path().join("OUT-copy.md"), "v1").unwrap();
+    std::os::unix::fs::symlink("OUT-copy.md", f.project.path().join("OUT.md")).unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_changed");
+    fs::remove_file(f.project.path().join("OUT.md")).unwrap();
     fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
     let state = state_path(&f, &old, "state.json");
     let mut run = Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
@@ -9023,4 +9028,24 @@ fn resumerun_reads_trust_again_and_refuses_a_workflow_that_is_no_longer_trusted(
         "{}",
         reply.body
     );
+}
+
+#[test]
+fn resumerun_reads_the_workflow_from_the_place_the_run_started_from() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let state = state_path(&f, &old, "state.json");
+    let mut run = Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
+    run.scope = Some("user".to_string());
+    fs::write(&state, run.to_text()).unwrap();
+    fs::write(user_file(&f, &run.workflow), HELLO).unwrap();
+    // A nearer project file of the same name does not stand in for the user file, whatever it holds.
+    fs::write(
+        project_file(&f, &run.workflow),
+        format!("{HELLO}# edited\n"),
+    )
+    .unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_ne!(refused_for(&reply).2, "workflow_changed", "{}", reply.body);
 }

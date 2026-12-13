@@ -148,7 +148,7 @@ impl ResumeRefusal {
 
 /// The rules of a resume of `old`, a run of `workflow`. The new run starts at `from_stage`, or at the first stage that
 /// did not pass, and never after it. Each declared output of a stage before the start must still hash to what was kept
-/// when the stage passed, as `files` shows it now.
+/// when the last stage before the start that declares it passed, as `files` shows it now.
 pub fn plan_resume(
     old: &Run,
     workflow: &Workflow,
@@ -189,6 +189,8 @@ pub fn plan_resume(
         }
     };
     let mut output_hashes = BTreeMap::new();
+    // A path that a later carried stage declares again was rewritten by it, so that stage's hash is the one to match.
+    let mut expected: Vec<(&str, &str, &str)> = Vec::new();
     for stage in &workflow.stages[..from] {
         let kept = old.output_hashes.get(&stage.name);
         for (_, path) in &stage.outputs {
@@ -197,20 +199,27 @@ pub fn plan_resume(
                 path: path.clone(),
             };
             let recorded = kept.and_then(|kept| kept.get(path)).ok_or_else(not_kept)?;
-            match files.probe(path, OUTPUT_HASH_FILE_BYTES) {
-                Probe::File {
-                    hash: Some(hash), ..
-                } if &hash == recorded => {}
-                _ => {
-                    return Err(ResumeRefusal::OutputsChanged {
-                        stage: stage.name.clone(),
-                        path: path.clone(),
-                    })
-                }
+            let entry = (path.as_str(), stage.name.as_str(), recorded.as_str());
+            match expected.iter_mut().find(|(seen, ..)| *seen == path) {
+                Some(seen) => *seen = entry,
+                None => expected.push(entry),
             }
         }
         if let Some(kept) = kept {
             output_hashes.insert(stage.name.clone(), kept.clone());
+        }
+    }
+    for (path, stage, recorded) in expected {
+        match files.probe(path, OUTPUT_HASH_FILE_BYTES) {
+            Probe::File {
+                hash: Some(hash), ..
+            } if hash == recorded => {}
+            _ => {
+                return Err(ResumeRefusal::OutputsChanged {
+                    stage: stage.to_string(),
+                    path: path.to_string(),
+                })
+            }
         }
     }
     Ok(Resume {

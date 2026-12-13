@@ -480,18 +480,17 @@ export class WorkflowApi {
         'This run did not keep a copy of its workflow.',
       );
     }
-    const view = checkWorkflowText(text, old.workflow).view;
-    const names = view?.stages.map((stage) => stage.name) ?? [];
-    if (
-      !view ||
-      this.changedSince(runId, old.workflow, text) ||
-      names.join('\n') !== old.order.join('\n')
-    ) {
-      throw cannotResume(
+    const changed = () =>
+      cannotResume(
         'workflow_changed',
         'The workflow changed since this run started, so it cannot be resumed.',
       );
-    }
+    if (this.changedSince(runId, old.workflow, text)) throw changed();
+    const check = checkWorkflowText(text, old.workflow);
+    if (!check.view) throw invalidWorkflow(check);
+    const view = check.view;
+    const names = view.stages.map((stage) => stage.name);
+    if (names.join('\n') !== old.order.join('\n')) throw changed();
     const params = this.runParams.get(runId);
     if (!params) {
       throw cannotResume(

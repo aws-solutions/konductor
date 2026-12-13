@@ -434,3 +434,61 @@ fn a_state_from_before_resume_reads_with_no_hashes_and_a_damaged_entry_is_droppe
         Err(ResumeRefusal::OutputsNotKept { .. })
     ));
 }
+
+#[test]
+fn an_output_that_a_later_carried_stage_rewrote_is_matched_with_that_stages_hash() {
+    let mut flow = workflow();
+    flow.stages[1].outputs = vec![("review".to_string(), "DRAFT.md".to_string())];
+    let prepared = prepare(flow.clone(), Some("Ship it."), &BTreeMap::new()).expect("prepared");
+    let mut world = World::new();
+    let mut lock = MemoryLock::default();
+    let started = start(
+        &prepared,
+        "fake",
+        Owner {
+            pid: 100,
+            started: "2026-11-05T12:29:58Z".to_string(),
+        },
+        &mut world.store,
+        &mut lock,
+        &world.clock,
+        &mut NoGroups,
+    )
+    .expect("start");
+    let mut run = started.run;
+    let harness = WritingHarness {
+        files: &world.files,
+        outputs: BTreeMap::from([
+            ("draft".to_string(), vec!["DRAFT.md".to_string()]),
+            ("review".to_string(), vec!["DRAFT.md".to_string()]),
+        ]),
+        text: String::new(),
+        fails: vec!["ship".to_string()],
+        sessions: Vec::new(),
+    };
+    // Each session writes other bytes, as a real rewrite does.
+    struct Rewriting<'a>(WritingHarness<'a>, usize);
+    impl Harness for Rewriting<'_> {
+        fn run_session(&mut self, session: &Session) -> SessionOutcome {
+            self.1 += 1;
+            self.0.text = format!("version {}", self.1);
+            self.0.run_session(session)
+        }
+    }
+    let mut rewriting = Rewriting(harness, 0);
+    let mut port = FilesPort(&world.files);
+    execute(
+        &mut run,
+        &prepared,
+        &mut rewriting,
+        &world.clock,
+        &mut world.store,
+        &mut Project::files_only(&mut port),
+        &mut |_, _| {},
+    )
+    .expect("execute");
+    assert_eq!(rewriting.0.sessions, ["draft", "review", "ship"]);
+    assert_eq!(run.status, RunStatus::Halted);
+    let plan = plan_resume(&run, &flow, None, &mut FilesPort(&world.files));
+    assert_eq!(plan.map(|resume| resume.from), Ok(2));
+}

@@ -2836,14 +2836,17 @@ paths:
         `run_id` and names the old run in `resumed_from`. The old run is not
         changed. A stopped run is `halted` too, so it can be resumed.
 
-        The new run uses the workflow the old run kept and the params it
-        kept, so no params are sent. It is refused when the workflow in the
-        place the old run started from no longer has the bytes the old run
-        kept, and when a declared output of a stage before the start is gone
-        or has other bytes than when that stage passed. A run keeps the
-        SHA-256 of each declared output of a stage when the stage passes. A
-        file over 16 MiB is not hashed, and a run from before hashes were
-        kept has none, so a resume after such a stage is refused.
+        The new run uses the workflow the old run kept and the params it kept,
+        so no params are sent. The prompt files of the stages it runs are read
+        as they are now, as for `startRun`; trust, when the workflow needs it,
+        covers them. It is refused when the workflow in the place the old run
+        started from no longer has the bytes the old run kept, and when a
+        declared output of a stage before the start is gone or has other bytes
+        than when the last stage before the start that declares it passed. A
+        run keeps the SHA-256 of each declared output of a stage when the
+        stage passes. A file over 16 MiB, or past 64 MiB of one stage's
+        outputs, is not hashed, and a run from before hashes were kept has
+        none, so a resume after such a stage is refused.
 
         The checks come in this order: the body (400 `bad_request`), the run
         (404 `not_found`, for a malformed id as well), the state of the run,
@@ -4560,7 +4563,8 @@ components:
             - `outputs_not_kept`: a stage before the start kept no hash of a
               declared output.
             - `outputs_changed`: a declared output of a stage before the start
-              is gone or has other bytes than when the stage passed.
+              is gone or has other bytes than when the last stage before the
+              start that declares it passed.
         fix:
           type: string
           description: |
