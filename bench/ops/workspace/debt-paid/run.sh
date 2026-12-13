@@ -172,7 +172,9 @@ main() {
   # --cap N: the owner's own cap for this run, at most the approved jobs.txt cap; a job with an "own" line needs it for --go.
   if [ -n "$OWNER_CAP" ]; then
     [ "$OWNER_CAP" -le "$CAP" ] || { echo "--cap $OWNER_CAP is above the $CAP the owner approved for $JOB (jobs.txt); a higher cap needs a new approval"; exit 64; }
-    [ "$OWNER_CAP" -ge "$COUNT_MIN" ] || { echo "--cap $OWNER_CAP leaves no room for one $COUNT_MIN-credit call"; exit 64; }
+    # A settle job counts real credits (no 15 floor), so its cap need only hold one call's reserve, --call-worst (row 58, 12-13).
+    least=$COUNT_MIN; [ "$SETTLE" = 1 ] && least=$CALL_WORST
+    [ "$OWNER_CAP" -ge "$least" ] || { echo "--cap $OWNER_CAP leaves no room for one $least-credit call"; exit 64; }
     CAP=$OWNER_CAP
   elif [ -n "$OWN" ] && [ "$MODE" = --go ]; then
     echo "--go for $JOB needs --cap N, N a whole number of counted credits (the owner approved $CAP)"; exit 64

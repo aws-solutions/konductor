@@ -39,6 +39,7 @@
 #            (only a job with a 'measured JOB' line in its jobs file uses measured.txt; the others keep the 15 floor)
 #   case 23: a doc review (row 52): the prompt is a workspace reports/ file as it is, the reply is kept with its sha256 and, with a
 #            docout line, written as markdown to that reports/ file; a file outside reports/ is refused at --plan
+#   case 24: a settle job's --cap need only hold one call's reserve (--call-worst), not the 15 floor (row 58); others keep 15
 set -uo pipefail
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -343,6 +344,17 @@ printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - ../outside.md\n' 
 : > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d2.txt" run do D --plan; rc=$?
 [ "$rc" != 0 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: the prompt or bundle of E1 does not build' "$T/log" && grep -q 'a doc review reads a file under the workspace reports/ folder' "$T/do/plan/E1.err" \
   && ok "doc plan: a file outside reports/ is refused, no call" || { bad "doc outside: rc $rc"; tail -3 "$T/log"; }
+# case 24 (row 58, 12-13): a settle job counts real credits, not the 15 floor, so its --cap need only hold one call's reserve
+# (--call-worst). --cap 7 with --call-worst 7 plans; --cap 6 is refused (exit 64); a job with no settle line keeps the 15 floor.
+printf 'cap D 7\nmeasured D\nsettle D\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d3.txt"
+: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d3.txt" run d3 D --plan --call-worst 7 --cap 7; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'reserve and settle: 1 of 1 calls fit the 7 cap at their reserves (7)' "$T/log" \
+  && ok "settle plan: --cap 7 holds one call reserved at --call-worst 7" || { bad "settle cap 7: rc $rc"; tail -3 "$T/log"; }
+: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d3.txt" run d4 D --plan --call-worst 7 --cap 6; rc=$?
+[ "$rc" = 64 ] && grep -q -- '--cap 6 leaves no room for one 7-credit call' "$T/log" && ok "settle plan: --cap 6 is below the 7 reserve, exit 64" || { bad "settle cap 6: rc $rc"; tail -3 "$T/log"; }
+printf 'cap D 7\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d4.txt"
+: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d4.txt" run d5 D --plan --call-worst 7 --cap 7; rc=$?
+[ "$rc" = 64 ] && grep -q -- '--cap 7 leaves no room for one 15-credit call' "$T/log" && ok "floor plan: a job with no settle line keeps the 15 floor" || { bad "floor cap 7: rc $rc"; tail -3 "$T/log"; }
 
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
 exit "$fail"
