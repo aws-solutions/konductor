@@ -585,6 +585,41 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
   assert.match(measured, /^amazon-ergo doc small 7 /m, 'the reserve (7) is the measured worst and fits the cap');
 });
 
+test('row 59 runs only the v3 arm (fa2025d1b, 0ffd0de40), reads the stored row 57 and row 55 arms, and waits for the owner', () => {
+  const { loadConfig } = require('../../../scripts/bench/lib/config');
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '59');
+  assert.equal(r.script, 'scripts/bench/job.js');
+  assert.equal(r.checkout, 'r59-bench');
+  assert.equal(r.approved, null);
+  assert.deepEqual(r.caps, [{ via: 'fixed', value: 107, unit: 'credits' }, { via: 'fixed', value: 6, unit: 'USD' }]);
+  assert.deepEqual(r.continueOnExit, [3]);
+  const flag = (e, f) => e[e.indexOf(f) + 1];
+  const runs = r.each.map((e) => flag(e, '--run'));
+  assert.ok(runs.every((run) => /^k59-(sp|td)-v3-r[12]$/.test(run)), 'no stored arm (k57-*, k-main-*) is asked again');
+  const partB = (e) => /config-b-/.test(flag(e, '--config'));
+  const jobs = r.each.map((e) => `${e[0]} ${partB(e) ? 'B' : 'A'} ${flag(e, '--run')}`);
+  assert.equal(jobs.filter((j) => j.startsWith('pairs A')).length, 4, 'reading A: 4 answer runs on the held-out tasks');
+  assert.equal(jobs.filter((j) => j.startsWith('pairs B')).length, 4, 'reading B: 4 answer runs on the stored rules tasks');
+  assert.equal(jobs.filter((j) => j.startsWith('judge')).length, 8);
+  const repo = path.join(__dirname, '..', '..', '..');
+  for (const e of r.each) {
+    const items = partB(e);
+    if (e[0] === 'judge') assert.equal(flag(e, '--scale'), items ? 'items' : 'outcome');
+    assert.equal(flag(e, '--root'), items ? 'worktrees/r55-bench' : 'worktrees/r57-bench');
+    const file = flag(e, '--config');
+    assert.match(file, /^worktrees\/r59-bench\/bench\/ops\/row59\/config-[ab]-(sp|td)-v3-r[12]\.json$/);
+    const config = loadConfig({ file: path.join(repo, file.replace('worktrees/r59-bench/', '')) });
+    const [, part, skill, rep] = file.match(/config-([ab])-(sp|td)-v3-r([12])\.json$/);
+    assert.equal(part, items ? 'b' : 'a');
+    assert.equal(config.skills_root, `../r59-${skill}-v3`);
+    assert.equal(config.shared_control_run, items ? `k-main-r${rep}` : `k57-main-r${rep}`, 'without and old come from the stored run of the same rep');
+    assert.equal(config.subject_backend, 'kiro');
+    assert.deepEqual(Object.keys(config.models.judges).sort(), ['deepseek', 'grok', 'luna']);
+    assert.equal(config.read_b_stale_rules, items);
+    assert.equal(config.baselines_root, items ? null : 'bench/heldout/r57');
+  }
+});
+
 test('renderRows says there is nothing ready when every row is done or locked', () => {
   const text = renderRows([row('1')], new Map([['1', { state: 'done', why: '' }]]));
   assert.match(text, /next: nothing is ready/);

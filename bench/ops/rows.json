@@ -554,6 +554,32 @@
       "needsFile": [{ "path": "{WS}/reports/skill-fix-review-packet-2026-12-12.md", "why": "the review packet is the call's whole prompt" }],
       "done": { "file": "{WS}/reports/skill-fix-review-ergo-2026-12-12.md" },
       "note": "Price from the measured Ergo doc calls (R52 E1, R53 E1 to E4 ledgers: 6.416, 3.380, 2.585, 2.220, 1.653 credits): expected 3.25, p90 6.416 (nearest rank), worst 7 (measured.txt amazon-ergo doc small). The call is reserved at 7 (--call-worst 7; the 15 default would not fit) and settled to its real credits. Cap = p90 rounded up = 7, waits for the owner. The packet (15 KB) is smaller than any measured one (40 to 96 KB). Ergo answered a probe at 07:42 on 12-13 (reports/ergo-up.txt)."
+    },
+    {
+      "id": "59", "title": "Fable's v3 texts, tested (12-13: Fable took Ergo's 5 points from row 58; sprint-planning fa2025d1b on ede8f4b95, task-decomposition 0ffd0de40 on 1f2af6e96, local, not pushed): Kiro CLI one turn as row 57 part (a), luna, DeepSeek V3.2, grok-4.7, 2 reps; only the v3 arm is new. (a) reading A on the 24 held-out tasks (bench/heldout/r57), compared with the stored row 57 arms without, old and v2; (b) reading B on the row 55 rules tasks (old rules, as row 57 part c), compared with the stored row 55 arms without and old", "checkout": "r59-bench", "script": "scripts/bench/job.js", "args": ["{each}"], "planArgs": ["{each}", "--dry-run"], "caps": [{"via": "fixed", "value": 107, "unit": "credits"},{"via": "fixed", "value": 6, "unit": "USD"}], "approved": null, "continueOnExit": [3],
+      "note": "Price from measured costs: Kiro answer 0.667 credits mean, p90 0.970, max 1.928 (384 row 57 answers); judges per call, reading A (row 57 v2 runs) luna $0.00167, DeepSeek $0.00280, grok $0.03053 (p90 0.00200, 0.00320, 0.04270); reading B (row 55 fix runs) luna $0.00174, DeepSeek $0.00307, grok $0.03204 (p90 0.00210, 0.00340, 0.04620). (a) 48 answers, 144 judge calls, no new checklist (the fixed runs share k57-main's): expected 32.0 credits + $1.68, p90 46.6 + $2.30, worst 92.6 + $3.11. (b) 62 answers (15 + 16 tasks, 2 reps), 186 judge calls: expected 41.3 + $2.28, p90 60.1 + $3.21, worst 119.6 + $4.77. Row: expected 73.3 credits + $3.96, p90 106.7 + $5.50; caps are the p90 rounded up (107 credits + $6) and wait for the owner. (a) writes runs k59-*-v3-r* into worktrees/r57-bench/bench/out (its ledgers hold 255.96 credits and $13.03 today: config caps 303 and $15.66); (b) into worktrees/r55-bench/bench/out (205.71 credits and $16.04: caps 266 and $19.41). No r57-* or r55 checkout moves; the v3 texts are read from worktrees r59-sp-v3 (fa2025d1b) and r59-td-v3 (0ffd0de40). The one-turn rig pastes SKILL.md only, so reference-file edits do not reach it. Judge concurrency luna 1, deepseek 1, grok 2 (peak 6 GB).",
+      "each": [
+        ["pairs","--skills","sprint-planning","--run","k59-sp-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-a-sp-v3-r1.json","--root","worktrees/r57-bench"],
+        ["checklists","--skills","sprint-planning","--run","k59-sp-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-a-sp-v3-r1.json","--root","worktrees/r57-bench"],
+        ["judge","--scale","outcome","--skills","sprint-planning","--run","k59-sp-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-a-sp-v3-r1.json","--root","worktrees/r57-bench"],
+        ["pairs","--skills","task-decomposition","--run","k59-td-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-a-td-v3-r1.json","--root","worktrees/r57-bench"],
+        ["checklists","--skills","task-decomposition","--run","k59-td-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-a-td-v3-r1.json","--root","worktrees/r57-bench"],
+        ["judge","--scale","outcome","--skills","task-decomposition","--run","k59-td-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-a-td-v3-r1.json","--root","worktrees/r57-bench"],
+        ["pairs","--skills","sprint-planning","--run","k59-sp-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-a-sp-v3-r2.json","--root","worktrees/r57-bench"],
+        ["checklists","--skills","sprint-planning","--run","k59-sp-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-a-sp-v3-r2.json","--root","worktrees/r57-bench"],
+        ["judge","--scale","outcome","--skills","sprint-planning","--run","k59-sp-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-a-sp-v3-r2.json","--root","worktrees/r57-bench"],
+        ["pairs","--skills","task-decomposition","--run","k59-td-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-a-td-v3-r2.json","--root","worktrees/r57-bench"],
+        ["checklists","--skills","task-decomposition","--run","k59-td-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-a-td-v3-r2.json","--root","worktrees/r57-bench"],
+        ["judge","--scale","outcome","--skills","task-decomposition","--run","k59-td-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-a-td-v3-r2.json","--root","worktrees/r57-bench"],
+        ["pairs","--skills","sprint-planning","--run","k59-sp-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-b-sp-v3-r1.json","--root","worktrees/r55-bench"],
+        ["judge","--scale","items","--skills","sprint-planning","--run","k59-sp-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-b-sp-v3-r1.json","--root","worktrees/r55-bench"],
+        ["pairs","--skills","task-decomposition","--run","k59-td-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-b-td-v3-r1.json","--root","worktrees/r55-bench"],
+        ["judge","--scale","items","--skills","task-decomposition","--run","k59-td-v3-r1","--config","worktrees/r59-bench/bench/ops/row59/config-b-td-v3-r1.json","--root","worktrees/r55-bench"],
+        ["pairs","--skills","sprint-planning","--run","k59-sp-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-b-sp-v3-r2.json","--root","worktrees/r55-bench"],
+        ["judge","--scale","items","--skills","sprint-planning","--run","k59-sp-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-b-sp-v3-r2.json","--root","worktrees/r55-bench"],
+        ["pairs","--skills","task-decomposition","--run","k59-td-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-b-td-v3-r2.json","--root","worktrees/r55-bench"],
+        ["judge","--scale","items","--skills","task-decomposition","--run","k59-td-v3-r2","--config","worktrees/r59-bench/bench/ops/row59/config-b-td-v3-r2.json","--root","worktrees/r55-bench"]
+      ]
     }
   ]
 }
