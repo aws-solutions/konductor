@@ -226,10 +226,12 @@ pub fn typed_args(agent: &str, rules: &[String], session_id: &str) -> Vec<String
     args
 }
 
-/// The version `claude --version` printed, from its first word, such as `2.1.259 (Claude Code)`. A fourth numeric
-/// part, as in `2.1.346.1964`, is a build number and is not compared.
+/// The version `claude --version` printed, from its first word that starts with a digit, such as `2.1.259 (Claude
+/// Code)` or `claude 2.1.346.1969 (...)`. A fourth numeric part is a build number and is not compared.
 pub fn claude_version(text: &str) -> Option<(u32, u32, u32)> {
-    let word = text.split_whitespace().next()?;
+    let word = text
+        .split_whitespace()
+        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()))?;
     let mut parts = word.split('.').map(|part| part.parse::<u32>().ok());
     let version = (parts.next()??, parts.next()??, parts.next()??);
     match parts.next() {
@@ -300,7 +302,7 @@ pub fn stream_records(line: &str) -> Vec<StreamRecord> {
         return Vec::new();
     }
     let Ok(value) = json::parse(line) else {
-        let text = if head_is(line, "control_request", None) {
+        let text = if head_is(line, "control_request", &[]) {
             UNANSWERED_REQUEST
         } else {
             UNREAD_EVENT
@@ -540,14 +542,14 @@ pub fn read_head_result(head: &str) -> Option<Reply> {
 /// Whether the start of a line that did not parse is a `result` message. A later cut `result` replaces the reply read
 /// from an earlier one, even when its own is not in its head.
 fn starts_as_result(head: &str) -> bool {
-    head_is(head, "result", Some("result"))
+    head_is(head, "result", &["result", "duration_api_ms"])
 }
 
 /// Whether the top level of the start of a cut line, read key by key as [`read_head_result`] reads it, has `type` with
-/// the value `kind`, or the key `marker` before any `type`. Claude Code 2.1.346 writes `duration_api_ms` first and
-/// `type` after `result`, so a long `result` string can leave `type` past the cut. A `type` with another value first
-/// says the line is something else.
-fn head_is(head: &str, kind: &str, marker: Option<&str>) -> bool {
+/// the value `kind`, or one of `markers` before any `type`. Claude Code 2.1.346 writes `duration_api_ms` first and
+/// `type` after `result`, so a long `permission_denials` or `result` can leave both past the cut. A `type` with another
+/// value first says the line is something else.
+fn head_is(head: &str, kind: &str, markers: &[&str]) -> bool {
     let bytes = head.as_bytes();
     let mut at = 0;
     skip_space(bytes, &mut at);
@@ -569,7 +571,7 @@ fn head_is(head: &str, kind: &str, marker: Option<&str>) -> bool {
         if key == "type" {
             return read_string(bytes, &mut at).as_deref() == Some(kind);
         }
-        if Some(key.as_str()) == marker {
+        if markers.contains(&key.as_str()) {
             return true;
         }
         if skip_value(bytes, &mut at).is_none() {
@@ -1264,23 +1266,19 @@ mod tests {
     }
 
     #[test]
-    fn the_version_is_read_from_the_first_word() {
+    fn the_version_is_read_from_the_first_word_that_starts_with_a_digit() {
         assert_eq!(claude_version("2.1.259 (Claude Code)\n"), Some((2, 1, 259)));
         assert_eq!(claude_version("10.0.1"), Some((10, 0, 1)));
+        assert_eq!(
+            claude_version("claude 2.1.346.1969 (Claude Code, channel stable)\n"),
+            Some((2, 1, 346))
+        );
         assert_eq!(claude_version("2.1.259.1"), Some((2, 1, 259)));
         assert_eq!(
             claude_version("2.1.346.1964 (abc, Claude Code, channel stable)"),
             Some((2, 1, 346))
         );
-        for text in [
-            "",
-            "Claude Code 2.1.259",
-            "2.1",
-            "2.1.259.1.2",
-            "2.1.259.x",
-            "2.1.x",
-            "v2.1.259",
-        ] {
+        for text in ["", "2.1", "2.1.259.1.2", "2.1.259.x", "2.1.x", "v2.1.259"] {
             assert_eq!(claude_version(text), None, "{text:?}");
         }
         assert!(claude_version("2.1.258").unwrap() < MIN_TYPED_INPUT_VERSION);
@@ -1682,6 +1680,22 @@ mod tests {
              \"subtype\":\"success\",\"result\":{},\"ttft_ms\":1,\"type\":\"result\",\"pad\":\"{tail}\"}}",
             Json::str(result).compact()
         )
+    }
+
+    #[test]
+    fn a_result_line_cut_inside_permission_denials_is_a_result_line() {
+        let big = "z".repeat(70_000);
+        let line = format!(
+            "{{\"duration_api_ms\":5,\"stop_reason\":\"end_turn\",\"session_id\":\"s\",\"total_cost_usd\":0.01,\
+             \"usage\":{{\"input_tokens\":3}},\"permission_denials\":[{{\"tool_name\":\"Write\",\"tool_use_id\":\"t\",\
+             \"tool_input\":{{\"file_path\":\"/x\",\"content\":\"{big}\"}}}}],\"is_error\":false,\"num_turns\":1,\
+             \"subtype\":\"success\",\"result\":\"done\",\"type\":\"result\"}}"
+        );
+        assert!(json::parse(&line).is_ok(), "the whole line is valid JSON");
+        assert!(
+            starts_as_result(&line[..65_536]),
+            "a real result line cut before its result key"
+        );
     }
 
     #[test]
