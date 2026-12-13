@@ -42,7 +42,7 @@
 const fs = require('fs');
 const { ARMS, LayoutError } = require('./layout');
 const path = require('path');
-const { seatsOf, rubricWriterModel, judgeBackend } = require('./config');
+const { seatsOf, rubricWriterModel, judgeBackend, judgeConcurrency } = require('./config');
 const kiroJudge = require('./kiro-judge');
 const hostMemory = require('./host-memory');
 const { MIN_PANEL_FAMILIES, judgeSeats, panelRefusal } = require('../../../bench/judge/family');
@@ -683,7 +683,8 @@ function kiroSeatModels(config) {
  * The rerun settings block of a plan (run-sheet row 54), or null when none is on: where the skill text comes from,
  * the pilot's tasks, the Claude Code pin, each judge seat with its model and backend, whether every judge call is a
  * fresh session, and the credit fit of the kiro seats under reserve and settle (each call reserves 15, the run goes
- * on while spent + expected + one reserve is within kiro_cap_credits; kiro-judge.js MEASURED_JUDGE_CREDITS).
+ * on while spent + expected + one reserve per call in flight, subject_concurrency plus each kiro seat's judge
+ * concurrency, is within kiro_cap_credits; kiro-judge.js MEASURED_JUDGE_CREDITS).
  */
 function rerunPlan(context, rows) {
   const { config, layout, pendingByModel } = context;
@@ -695,7 +696,13 @@ function rerunPlan(context, rows) {
   const spent = kiroModels.size || kiroSubject ? kiroJudge.creditsSpent(path.join(layout.outDir, KIRO_LEDGER_FILE)) : 0;
   const { judgeCalls: kiroCalls, subjectCalls, expected, p90, worst } = price;
   const cap = config.kiro_cap_credits;
-  const need = roundToCents(spent + expected + (kiroCalls + subjectCalls ? WORST_PER_CALL : 0));
+  // Each kiro call that runs at once holds its own reserve (12-13, row 59: one reserve fit at --plan, three in flight stopped it).
+  const pendingJudge = (model) => (pendingByModel.judgeA[model] || 0) + (pendingByModel.judgeB[model] || 0);
+  const judgeInFlight = seatsOf(config)
+    .filter((seat) => judgeBackend(config, seat) === 'kiro' && pendingJudge(config.models.judges[seat]) > 0)
+    .reduce((n, seat) => n + judgeConcurrency(config, seat), 0);
+  const reserves = (subjectCalls ? config.subject_concurrency : 0) + judgeInFlight;
+  const need = roundToCents(spent + expected + reserves * WORST_PER_CALL);
   const perSkill = rows
     .filter((row) => row.pending)
     .map((row) => ({ skill: row.skill, ...kiroPrice(config, kiroModels, row.pending), usd: roundToCents(pricePending({ ...context, pendingByModel: row.pending, noHistory: new Set() }, Object.keys(CALL_LABEL)).mean) }));
@@ -721,7 +728,7 @@ function rerunPlan(context, rows) {
     seats: seatsOf(config).map((seat) => ({ seat, model: config.models.judges[seat], backend: judgeBackend(config, seat) })),
     fresh_session: kiroJudge.FRESH_SESSION,
     kiro: kiroModels.size || kiroSubject
-      ? { calls: kiroCalls, subject_calls: subjectCalls, cap_credits: cap, spent_credits: spent, expected_credits: expected, p90_credits: p90, worst_credits: worst, need_credits: need, fits: cap !== null && need <= cap }
+      ? { calls: kiroCalls, subject_calls: subjectCalls, cap_credits: cap, spent_credits: spent, expected_credits: expected, p90_credits: p90, worst_credits: worst, reserves, need_credits: need, fits: cap !== null && need <= cap }
       : null,
   };
 }
@@ -769,7 +776,7 @@ function renderRerun(rerun) {
     lines.push(`  kiro calls: ${k.calls + k.subject_calls} (${k.subject_calls} subject, ${k.calls} judge), expected ${k.expected_credits}, p90 ${k.p90_credits}, worst ${k.worst_credits} credits (measured per call: judge ${m.mean}/${m.p90}/${m.high}${k.subject_calls ? `, subject ${s.mean}/${s.p90}/${s.high}` : ''} mean/p90/high)`);
     for (const row of rerun.per_skill)
       lines.push(`  per skill: ${row.skill}: ${row.subjectCalls} subject + ${row.judgeCalls} kiro judge calls, expected ${row.expected}, p90 ${row.p90}, worst ${row.worst} credits; USD mean ${row.usd}`);
-    lines.push(`  credit fit (reserve and settle): spent ${k.spent_credits} + expected ${k.expected_credits} + one reserve ${WORST_PER_CALL} = ${k.need_credits} ${k.fits ? '<=' : '>'} cap ${k.cap_credits}: ${k.fits ? 'fits' : 'does not fit'}`);
+    lines.push(`  credit fit (reserve and settle): spent ${k.spent_credits} + expected ${k.expected_credits} + ${k.reserves} reserve${k.reserves === 1 ? '' : 's'} of ${WORST_PER_CALL} = ${k.need_credits} ${k.fits ? '<=' : '>'} cap ${k.cap_credits}: ${k.fits ? 'fits' : 'does not fit'}`);
   }
   return lines;
 }

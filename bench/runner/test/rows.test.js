@@ -614,6 +614,7 @@ test('row 59 runs only the v3 arm (fa2025d1b, 0ffd0de40), reads the stored row 5
     assert.equal(config.skills_root, `../r59-${skill}-v3`);
     assert.equal(config.shared_control_run, items ? `k-main-r${rep}` : `k57-main-r${rep}`, 'without and old come from the stored run of the same rep');
     assert.equal(config.subject_backend, 'kiro');
+    assert.equal(config.subject_concurrency, 1, 'one answer at a time: the cap holds one 15-credit reserve, not three (12-13 stop, exit 5)');
     assert.deepEqual(Object.keys(config.models.judges).sort(), ['deepseek', 'grok', 'luna']);
     assert.equal(config.read_b_stale_rules, items);
     assert.equal(config.baselines_root, items ? null : 'bench/heldout/r57');

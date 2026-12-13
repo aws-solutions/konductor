@@ -131,6 +131,19 @@ test('the plan prices a kiro subject in credits, not USD, and prints it with a p
     assert.match(text, /kiro calls: \d+ \(\d+ subject, \d+ judge\)/);
   }));
 
+test('the credit fit holds one 15-credit reserve per kiro call that can run at once (subject_concurrency), not one in all (12-13: row 59 fit 280 <= 303 at --plan, then stopped at 259.5 + 3 reserves)', () =>
+  helpers.withTmp((dir) => {
+    const root = helpers.fixtureRoot();
+    const planFor = (conc, cap) => buildPlan({ layout: createLayout({ root, runId: `r59-${conc}-${cap}` }), config: loadConfig({ file: settingsFile(dir, { subject_backend: 'kiro', subject_concurrency: conc, kiro_cap_credits: cap, models: { subject: 'claude-sonnet-5.5' } }) }), skills: ['brew-log'] });
+    const one = planFor(1, 1450).rerun.kiro;
+    const three = planFor(3, 1450).rerun.kiro;
+    assert.equal(three.need_credits - one.need_credits, 30, 'two more calls in flight hold two more reserves');
+    assert.match(renderPlan(planFor(3, 1450)), /credit fit \(reserve and settle\): spent 0 \+ expected [\d.]+ \+ 3 reserves of 15 = [\d.]+ <= cap 1450: fits/);
+    const tight = Math.ceil(one.need_credits);
+    assert.equal(planFor(1, tight).rerun.kiro.fits, true);
+    assert.equal(planFor(3, tight).rerun.kiro.fits, false, 'a cap that holds one reserve does not hold three');
+  }));
+
 test('BENCH_ONLY_SKILLS narrows the selected skills; unset keeps them all; a name that cannot be a skill is refused', () => {
   const all = ['e2e-test-strategy', 'task-decomposition'];
   assert.deepEqual(onlySkills(all, {}), all);
