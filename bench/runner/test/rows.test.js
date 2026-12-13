@@ -128,6 +128,9 @@ test('row 57 tests Fable\'s fixes: held-out tasks with four arms, the precedence
   assert.ok(r, 'row 57 is missing');
   assert.match(r.approved, /^owner 12-12 /, 'the caps (520 credits, USD 40) are approved by the owner on 12-12');
   assert.deepEqual(r.caps.map((c) => [c.value, c.unit]), [[520, 'credits'], [40, 'USD']]);
+  // 12-13: one reading-B judgment fails every try (DeepSeek, 4 labels for 5 items), so a partial judge job must not stop
+  // the jobs after it; the failed judgment stays pending and the readout drops that task in every arm.
+  assert.deepEqual(r.continueOnExit, [3]);
   const arg = (e, flag) => e[e.indexOf(flag) + 1];
   const cfg = (e) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row57', path.basename(arg(e, '--config'))), 'utf8'));
   const runs = new Set(r.each.map((e) => arg(e, '--run')));
@@ -465,6 +468,20 @@ test('node scripts run with node, and an each-row runs the script once per entry
   s.deps.spawn = (cmd, args, o) => { s.calls.push({ cmd, args, env: o.env }); n += 1; return { status: n === 2 ? 4 : 0 }; };
   assert.equal(cmdRunRow({ _: ['3'], again: true }, s.deps), 4);
   assert.equal(s.calls.length, 2);
+});
+
+test('an each-row with continueOnExit runs on past those exit codes, stops at any other, and returns the worst code it went past (12-13: row 57)', () => {
+  const s = setUp([row('57', { script: 'bench/x.js', args: ['{each}'], continueOnExit: [3], each: [['a'], ['b'], ['c'], ['d']] })]);
+  fs.writeFileSync(path.join(s.ws, 'worktrees', 'co', 'bench', 'x.js'), '');
+  const codes = (list) => { let n = 0; s.calls.length = 0; s.deps.spawn = (cmd, args, o) => { s.calls.push({ cmd, args, env: o.env }); return { status: list[n++] }; }; };
+  codes([0, 3, 0, 0]);
+  assert.equal(cmdRunRow({ _: ['57'], again: true }, s.deps), 3, 'a partial job does not stop the row, and the row still ends partial');
+  assert.equal(s.calls.length, 4);
+  assert.equal(record(s.ws, '57').exit, 3);
+  codes([3, 4, 0, 0]);
+  assert.equal(cmdRunRow({ _: ['57'], again: true }, s.deps), 4, 'another code stops the row at once');
+  assert.equal(s.calls.length, 2);
+  assert.throws(() => loadRows((() => { fs.writeFileSync(s.rowsFile, JSON.stringify({ rows: [row('9', { continueOnExit: [0] })] })); return s.rowsFile; })()), /continueOnExit/);
 });
 
 test('--plan runs the plan args, not the paid ones, starts even where a start would refuse, writes no record, and prints the gate verdict', () => {

@@ -79,21 +79,30 @@ function refusals(row, { ws, rows, states }, opts) {
 
 const shown = (c) => `${Object.entries(c.env).filter(([k]) => !k.startsWith('KONDUCTOR_')).map(([k, v]) => `${k}=${v}`).join(' ')} ${c.cmd === 'bash' ? 'bash' : 'node'} ${c.args.join(' ')}`.trim();
 
-/** Runs each invocation in turn (inherited stdio), stopping at the first failure; returns that exit code, or 0. */
-function runAll(cmds, ws, deps) {
+/**
+ * Runs each invocation in turn (inherited stdio), stopping at the first failure; returns that exit code, or 0. An exit
+ * code in `continueOn` (the row's continueOnExit, e.g. 3 = a partial job) does not stop the row: the next invocation
+ * runs, and the row returns the highest such code once all have run.
+ */
+function runAll(cmds, ws, deps, continueOn = []) {
   const spawn = deps.spawn || spawnSync;
+  let passed = 0;
   for (const c of cmds) {
     deps.out(`> ${shown(c)}`);
     const r = spawn(c.cmd, c.args, { env: { ...process.env, ...c.env }, stdio: 'inherit', cwd: ws });
-    if (r.status !== 0) return r.status === null || r.status === undefined ? 1 : r.status;
+    const code = r.status === null || r.status === undefined ? 1 : r.status;
+    if (code === 0) continue;
+    if (!continueOn.includes(code)) return code;
+    deps.out(`exit ${code}: the row goes on (continueOnExit)`);
+    passed = Math.max(passed, code);
   }
-  return 0;
+  return passed;
 }
 
 function startRow(row, c, cmds, deps, extra = {}) {
   const rec = { started: new Date().toISOString(), pid: process.pid, pidStart: procStart(process.pid), ...extra };
   writeRecord(c.ws, row.id, rec);
-  const exit = runAll(cmds, c.ws, deps);
+  const exit = runAll(cmds, c.ws, deps, row.continueOnExit || []);
   writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit });
   return exit;
 }
