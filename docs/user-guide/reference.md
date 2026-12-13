@@ -275,7 +275,7 @@ Example lines:
 ```
 
 The values of `--goal` and `--param` are logged as `<hidden>`, because they are text you type and
-can hold a secret. The flag names stay. Lines written before this change still hold those values.
+can hold a secret. The flag names stay. Lines written by older versions still hold those values.
 To clear them, run `: > ~/.konductor/logs/konductor.log`. A mistyped flag is not hidden, so its
 value is logged as typed.
 
