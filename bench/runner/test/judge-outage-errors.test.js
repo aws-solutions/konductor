@@ -19,6 +19,14 @@ test('both outage errors of Ergo are waited out by the clean-study pool and the 
   }
 });
 
+test('Ergo\'s "throttled by the service" stream error (row 54e, 12-13) is an outage for the skill benchmark, any case', () => {
+  const THROTTLED = 'kiro-cli exit 1, status null: Internal error (code -32603): Encountered an error in the response stream: The request was throttled by the service (request_id: e404b63a-6689-4126-90a9-61b0b4fd1f81)';
+  for (const message of [THROTTLED, 'The request was THROTTLED by the service']) {
+    assert.ok(UNAVAILABLE_ERROR.test(message), `skill bench: ${message}`);
+    assert.ok(SERVICE_ERROR.test(message), `pool: ${message}`);
+  }
+});
+
 test('every other error stays a failure; a plain throttle keeps its quick retries in the skill benchmark', () => {
   for (const message of ['exit 7: boom', 'invalid reply (not_json)', 'AccessDeniedException: not authorized', 'timed out after 600000 ms'])
     assert.ok(!SERVICE_ERROR.test(message) && !UNAVAILABLE_ERROR.test(message), message);
