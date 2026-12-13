@@ -220,10 +220,12 @@ pub fn typed_args(agent: &str, rules: &[String], session_id: &str) -> Vec<String
     args
 }
 
-/// The version `claude --version` printed, from its first word, such as `2.1.259 (Claude Code)`. A fourth numeric
-/// part, as in `2.1.346.1964`, is a build number and is not compared.
+/// The version `claude --version` printed, from its first word that starts with a digit, such as `2.1.259 (Claude
+/// Code)` or `claude 2.1.346.1969 (...)`. A fourth numeric part is a build number and is not compared.
 pub fn claude_version(text: &str) -> Option<(u32, u32, u32)> {
-    let word = text.split_whitespace().next()?;
+    let word = text
+        .split_whitespace()
+        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()))?;
     let mut parts = word.split('.').map(|part| part.parse::<u32>().ok());
     let version = (parts.next()??, parts.next()??, parts.next()??);
     match parts.next() {
@@ -1247,23 +1249,19 @@ mod tests {
     }
 
     #[test]
-    fn the_version_is_read_from_the_first_word() {
+    fn the_version_is_read_from_the_first_word_that_starts_with_a_digit() {
         assert_eq!(claude_version("2.1.259 (Claude Code)\n"), Some((2, 1, 259)));
         assert_eq!(claude_version("10.0.1"), Some((10, 0, 1)));
+        assert_eq!(
+            claude_version("claude 2.1.346.1969 (Claude Code, channel stable)\n"),
+            Some((2, 1, 346))
+        );
         assert_eq!(claude_version("2.1.259.1"), Some((2, 1, 259)));
         assert_eq!(
             claude_version("2.1.346.1964 (abc, Claude Code, channel stable)"),
             Some((2, 1, 346))
         );
-        for text in [
-            "",
-            "Claude Code 2.1.259",
-            "2.1",
-            "2.1.259.1.2",
-            "2.1.259.x",
-            "2.1.x",
-            "v2.1.259",
-        ] {
+        for text in ["", "2.1", "2.1.259.1.2", "2.1.259.x", "2.1.x", "v2.1.259"] {
             assert_eq!(claude_version(text), None, "{text:?}");
         }
         assert!(claude_version("2.1.258").unwrap() < MIN_TYPED_INPUT_VERSION);
