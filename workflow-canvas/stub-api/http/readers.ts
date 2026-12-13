@@ -154,10 +154,13 @@ export const readStopRequest = object<Record<string, never>>({});
 export const MAX_INPUT_BYTES = 16 * 1024;
 
 /**
- * A text that starts with `/` or `@` past white space and characters a reader
- * shows as nothing, which an agent could read as a command or a saved prompt.
+ * A text that starts with `/` past white space and characters a reader shows
+ * as nothing, or has an `@` at its start or after any character that is not a
+ * letter or digit: an agent could read it as a command, a saved prompt or a
+ * file to attach. `a@b.com` passes.
  */
-const COMMAND_LIKE = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*[/@]/u;
+const COMMAND_LIKE =
+  /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*\/|(^|[^\p{Alphabetic}\p{N}])@/u;
 
 const readText = object<{ text: string }>({ text: string });
 
@@ -179,7 +182,7 @@ export function readStageInputRequest(body: unknown): { text: string } {
   if (COMMAND_LIKE.test(text)) {
     throw new ApiError(
       'input_command',
-      'A typed message may not start with `/` or `@`.',
+      'A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.',
     );
   }
   return { text };

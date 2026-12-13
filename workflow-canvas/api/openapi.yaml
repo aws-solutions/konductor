@@ -2887,10 +2887,12 @@ paths:
           description: |
             The body is not valid (`bad_request`): not an object with one
             string `text`, a text over 16384 bytes of UTF-8, or one that holds
-            a NUL character. Or the text starts with `/` or `@`, past white
-            space and characters a reader shows as nothing
-            (`input_command`), which the agent could read as a command or a
-            saved prompt. Sending it again cannot help.
+            a NUL character. Or the text starts with `/`, past white space and
+            characters a reader shows as nothing, or holds an `@` at its start
+            or after any character that is not a letter or digit
+            (`input_command`), which the agent could read as a command, a saved
+            prompt or a file to attach. `a@b.com` passes. Sending it again
+            cannot help.
           content:
             application/json:
               schema:
@@ -2902,7 +2904,7 @@ paths:
                     code: bad_request
                 command:
                   value:
-                    error: A typed message may not start with `/` or `@`.
+                    error: A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.
                     code: input_command
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -4143,7 +4145,8 @@ components:
           type: string
           description: |
             The message, as typed. At most 16384 bytes of UTF-8, with no NUL
-            character, and not starting with `/` or `@`.
+            character, not starting with `/`, and with no `@` at its start or
+            after a character that is not a letter or digit.
     StageInputQueued:
       type: object
       required: [queued]
