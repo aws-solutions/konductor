@@ -60,7 +60,7 @@ describe('resumeRefusalOf', () => {
   it('says a run that is going, and to wait for it', () => {
     const refusal = resumeRefusalOf(refused('already_running'));
     expect(refusal.sentence).toBe('Another run is going.');
-    expect(refusal.fix).toContain('Wait for it to end');
+    expect(refusal.fix).toBe('Wait for it to end, then press Resume again.');
   });
 
   it('says that a 202 it could not read started a run', () => {
