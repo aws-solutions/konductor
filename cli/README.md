@@ -1264,8 +1264,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   an empty list. The runner passes no permission mode and no flag that skips permission checks, so a call that neither
   the flag nor your settings allow is denied, and your settings can still deny a tool in `tools`. The output is one JSON
   message per line. As it comes, each assistant text and each tool call (its name and at most 200 bytes of what it was
-  called on) is a live console line and a record in the stage's output file. The text of a sub-agent the session starts
-  is shown and kept with it, mixed in. Thinking and tool results are never shown or kept. A line over 64 KiB is cut,
+  called on) is a live console line and a record in the stage's output file. A sub-agent's text is shown and kept with
+  the stage's own, mixed in. Thinking and tool results are never shown or kept. A line over 64 KiB is cut,
   does not parse, and is kept as one `note` record with none of its text. The final message is the `result` field of the
   last `result` message. Output with no `result` message, or whose last one has no `result`, gives an empty final
   message and one line on stderr, and the exit status decides: not 0 is `SESSION_FAILED`, and 0 is `RESULT_MISSING`. The

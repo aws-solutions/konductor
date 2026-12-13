@@ -281,8 +281,8 @@ struct Kept {
 }
 
 impl Kept {
-    /// Keeps `record` while the texts kept stay within `cap` bytes. The first record past it is one `cut` record, and
-    /// nothing is kept after that.
+    /// Keeps `record`, cleaned, while the stage-file lines kept stay within `cap` bytes. The first record past it is
+    /// one `cut` record, and nothing is kept after that.
     fn push(&mut self, record: StreamRecord, cap: usize) {
         if self.full {
             return;
@@ -662,10 +662,9 @@ impl Harness for ClaudeHarness<'_> {
                     // Only the last KEEP_OUTPUT_BYTES are kept, so a longer reply has lost its start and no
                     // longer parses. A cut at a character boundary can leave a few bytes less than the cap.
                     let truncated = launched.output.len() + 4 > KEEP_OUTPUT_BYTES;
-                    // The tap saw the start of the line, which may hold a complete `result`. It is read only for a
-                    // session that exited 0, so a failed session stays a failure. An output that was not truncated
-                    // holds every `result` line whole, so `read_reply` has read it already and the gate changes
-                    // nothing there; no test holds it.
+                    // The tap saw the start of the line, which may hold a complete `result`. It is read only when the
+                    // output was cut and the session exited 0. A failed session stays a failure, and an output that
+                    // was not cut is judged on its own last `result`, never on an earlier long one the tap saw cut.
                     let from_head = if truncated && code == 0 {
                         kept.cut_reply
                     } else {
@@ -1120,6 +1119,32 @@ mod tests {
         let line = format!(
             "{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"text\",\"text\":\"{}\"}}]}}}}",
             text.replace('"', "\\\"")
+        );
+        assert!(line.len() < 64 * 1024);
+        let mut kept = Kept::default();
+        for _ in 0..400 {
+            kept.read_line(&line, None, MAX_KEPT_STREAM_BYTES);
+        }
+        let outcome = SessionOutcome {
+            end: SessionEnd::Exited(0),
+            final_message: String::new(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
+            stream: kept.records,
+        };
+        let file = workflow_core::events::stage_records(&outcome);
+        assert!(
+            file.len() <= MAX_KEPT_STREAM_BYTES + 64 * 1024,
+            "{}",
+            file.len()
+        );
+    }
+
+    #[test]
+    fn a_stream_of_short_secret_shaped_words_keeps_its_stage_file_records_within_the_cap() {
+        let text = "eyJ ".repeat(15_000);
+        let line = format!(
+            "{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}"
         );
         assert!(line.len() < 64 * 1024);
         let mut kept = Kept::default();

@@ -330,6 +330,23 @@ fn a_non_zero_exit_with_a_valid_result_in_the_head_is_still_a_failure() {
 }
 
 #[test]
+fn an_output_that_was_not_cut_is_read_from_its_last_result_and_never_from_an_earlier_long_one() {
+    let _serial = one_at_a_time();
+    let claude = Claude::new(&[("k-a", "tools: Read")]);
+    // The first `result` line is 70 KiB, so the tap sees it cut, but the kept output holds it whole.
+    let lines = format!(
+        "{{\"type\":\"result\",\"is_error\":false,\"result\":\"turn one\",\"permission_denials\":[\"{}\"]}}\n\
+         {{\"type\":\"result\",\"is_error\":false}}\n",
+        "x".repeat(70_000)
+    );
+    let file = claude.bin.write("two-results.jsonl", lines.as_bytes());
+    let program = claude.program(&format!("cat '{}'", file.display()));
+    let (outcome, _) = run_one(&claude, &program, 5_000, &session("plan", "k-a", "p"));
+    assert_eq!(outcome.final_message, "");
+    assert_eq!(judge(&outcome), Err(Reason::ResultMissing));
+}
+
+#[test]
 fn a_reply_without_a_string_result_is_a_missing_result_when_the_status_is_zero() {
     let _serial = one_at_a_time();
     let claude = Claude::new(&[("k-a", "tools: Read")]);

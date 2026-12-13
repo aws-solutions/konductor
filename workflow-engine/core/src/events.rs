@@ -327,6 +327,14 @@ fn push_token(token: &str, out: &mut String) {
         out.push_str(&token[..start]);
         out.push_str(NOT_SHOWN);
         out.push_str(&token[end..]);
+    } else if token.chars().any(char::is_control) {
+        // A control character is shown as a space, so each side of it is judged as the token it then reads as.
+        for (at, piece) in token.split(char::is_control).enumerate() {
+            if at > 0 {
+                out.push(' ');
+            }
+            push_token(piece, out);
+        }
     } else {
         out.push_str(token);
     }
@@ -944,6 +952,23 @@ mod tests {
         }
         // The control characters that are not part of a secret are still spaces.
         assert_eq!(redact_line("a\0b\u{7}c"), "a b c");
+    }
+
+    #[test]
+    fn cleaning_a_cleaned_line_changes_nothing() {
+        for line in [
+            "AKIA1234567890ABCDEF\u{1}.x",
+            "a.\u{1}eyJ tail",
+            "a\0b\u{7}c",
+            "ghp_abc\0defghijklmnopqrstuvwxyz0123456789",
+        ] {
+            let once = redact_line(line);
+            assert_eq!(redact_line(&once), once, "{line:?}");
+            assert!(
+                !once.contains("AKIA1234") && !once.contains("eyJ"),
+                "{once:?}"
+            );
+        }
     }
 
     #[test]
