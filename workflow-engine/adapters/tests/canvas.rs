@@ -9040,6 +9040,10 @@ fn a_stage_on_the_fake_harness_opens_no_input_and_is_not_running() {
     let held = held();
     let reply = send_input(&held.f, &held.run_id, "write", "x");
     assert_code(&reply, 409, "not_running");
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("The stage is not running, so it takes no message.")
+    );
     let run = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None);
     assert!(!run.body.contains("input_open"), "{}", run.body);
     held.release();
