@@ -253,6 +253,9 @@ export function App({
     : undefined;
   const stopRun = runStopServed(capabilities) ? nextPorts?.stopRun : undefined;
   const resumeServed = runResumeServed(capabilities);
+  // The run each resume this page made picked up, by the new run's id. The
+  // Runs place is dropped when it is left, so this lives here.
+  const [resumes, setResumes] = useState<Readonly<Record<string, string>>>({});
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -510,11 +513,17 @@ export function App({
           {...(resumeServed
             ? {
                 resumeRun: nextPorts.resumeRun,
-                readResumedFrom: nextPorts.readResumedFrom,
+                resumes,
               }
             : {})}
           runActive={nextRun.active}
-          onResumed={(resumed) => nextRunner.followRun(resumed.runId)}
+          onResumed={(resumed) => {
+            setResumes((held) => ({
+              ...held,
+              [resumed.runId]: resumed.resumedFrom,
+            }));
+            nextRunner.followRun(resumed.runId);
+          }}
           onAnnounce={setLibraryAnnouncement}
         />
       ) : (

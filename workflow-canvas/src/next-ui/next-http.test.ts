@@ -1300,22 +1300,6 @@ describe('createNextPorts, the ask to resume a run', () => {
       status: 0,
     });
   });
-
-  it('reads the run a run resumed, and none for a field that is no run id', async () => {
-    const reads = [
-      { run: { run_id: NEW_ID, resumed_from: RUN_ID } },
-      { run: { run_id: NEW_ID } },
-      { run: { run_id: NEW_ID, resumed_from: '../x' } },
-    ];
-    const answers = [];
-    for (const body of reads) {
-      const { calls, fetchFn } = serverOf({ body });
-      const ports = createNextPorts(TOKEN, { fetchFn });
-      answers.push(await ports.readResumedFrom(NEW_ID, signal()));
-      expect(calls[0]?.path).toBe(`/api/runs/${NEW_ID}`);
-    }
-    expect(answers).toEqual([RUN_ID, undefined, undefined]);
-  });
 });
 
 describe('createNextPorts, the events of a run', () => {

@@ -14,7 +14,6 @@ import {
   parseRunResumed,
   parseRunStarted,
   parseWorkflowDocument,
-  RUN_ID_PATTERN,
 } from '../api/parse';
 import type { LibraryEntry, LocalRecipe, WorkflowDocument } from '../api/types';
 import {
@@ -34,7 +33,7 @@ import { isStageOutputs } from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import type { StopRun } from '../run-view/run-stop';
-import type { ReadResumedFrom, ResumeRun } from '../runs-view/run-resume';
+import type { ResumeRun } from '../runs-view/run-resume';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
@@ -204,8 +203,6 @@ export interface NextPorts {
    * does with `{}`. Only a server whose session lists `resumeRun` is asked.
    */
   readonly resumeRun: ResumeRun;
-  /** The `resumed_from` of a run, as `GET /api/runs/{id}` gives it. */
-  readonly readResumedFrom: ReadResumedFrom;
   /** Checks a text and keeps the lines of each stage of its view. */
   readonly validate: (
     request: ValidateRequest,
@@ -539,16 +536,6 @@ function harnessOf(body: unknown): string {
   const harness = isObject(run) ? run.harness : undefined;
   if (!isHarness(harness)) throw new ApiError(BAD_REPLY, 200);
   return harness;
-}
-
-// A `resumed_from` that is not a run id is read as none, so a bad field
-// shows no link rather than a broken one.
-function resumedFromOf(body: unknown): string | undefined {
-  const run = isObject(body) ? body.run : undefined;
-  const from = isObject(run) ? run.resumed_from : undefined;
-  return typeof from === 'string' && RUN_ID_PATTERN.test(from)
-    ? from
-    : undefined;
 }
 
 // The answer of `GET /api/runs/{id}/workflow`, whose two fields are both
@@ -929,10 +916,6 @@ export function createNextPorts(
         throw new ApiError(RUN_ACCEPTED_UNREADABLE, 0);
       }
     },
-    readResumedFrom: async (runId, signal) =>
-      resumedFromOf(
-        await send(`/api/runs/${encodeURIComponent(runId)}`, {}, signal),
-      ),
     validate: async (request, signal) =>
       checkAnswerOf(
         await send(

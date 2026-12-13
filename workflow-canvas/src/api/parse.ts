@@ -268,7 +268,7 @@ function harnessOf(value: unknown): Harness {
 }
 
 // The pattern of `RunId` in the contract, which holds in this version.
-export const RUN_ID_PATTERN = /^[0-9]{8}-[0-9]{4}-[a-z0-9]{5}$/;
+const RUN_ID_PATTERN = /^[0-9]{8}-[0-9]{4}-[a-z0-9]{5}$/;
 
 function runIdOf(value: unknown): string {
   const id = stringOf(value);

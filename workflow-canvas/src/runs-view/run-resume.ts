@@ -20,15 +20,6 @@ export type ResumeRun = (
   signal: AbortSignal,
 ) => Promise<Resumed>;
 
-/**
- * The run that `runId` resumed, as `GET /api/runs/{id}` gives it in
- * `resumed_from`, or `undefined` for a run no resume started.
- */
-export type ReadResumedFrom = (
-  runId: string,
-  signal: AbortSignal,
-) => Promise<string | undefined>;
-
 /** Why a resume was refused, in the page's words, and what to do about it. */
 export interface ResumeRefusal {
   readonly sentence: string;

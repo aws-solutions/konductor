@@ -53,12 +53,10 @@ import {
   RESUME_REFUSED,
   RESUME_WHILE_GOING,
   resumedSentence,
-  type ReadResumedFrom,
   type Resumed,
   type ResumeRun,
   type RunResumeState,
 } from './run-resume';
-import { useResumedFrom } from './use-resumed-from';
 import { useRunHarness } from './use-run-harness';
 import { useRunResume } from './use-run-resume';
 import './runs-view.css';
@@ -307,7 +305,8 @@ function OpenedRun({
  *
  * On a server that lists `resumeRun`, a halted run, a stopped one included,
  * has Resume in its head. The new run then takes its place here and the page
- * follows it, and its head links back to the run it resumed. A refusal is an
+ * follows it, and its head links back to the run it resumed while the page
+ * holds the answer of that resume. A refusal is an
  * alert in the page's words, with the fix, and is said in the page's live
  * region. A server that does not list `resumeRun` shows neither.
  */
@@ -329,7 +328,7 @@ export function RunsView({
   reasonSentence,
   outputReason,
   resumeRun,
-  readResumedFrom,
+  resumes,
   runActive = false,
   onResumed,
   onAnnounce,
@@ -381,8 +380,13 @@ export function RunsView({
    * and for a server that does not list `resumeRun`, which shows no Resume.
    */
   resumeRun?: ResumeRun | undefined;
-  /** Reads which run a run resumed; `undefined` when `resumeRun` is. */
-  readResumedFrom?: ReadResumedFrom | undefined;
+  /**
+   * The run each run this page resumed picked up, by the new run's id, from
+   * the answers of `resumeRun`. The list of runs does not carry
+   * `resumed_from`, and reading every opened run for it would be one more
+   * read of each, so a run resumed elsewhere names none.
+   */
+  resumes?: Readonly<Record<string, string>>;
   /** Whether a run of this recipe is going, which keeps Resume off. */
   runActive?: boolean;
   /** Told of the new run once a resume is taken, so the page follows it. */
@@ -443,10 +447,7 @@ export function RunsView({
       onAnnounce?.(refusalAnnouncement(resumeState.refusal));
     }
   }, [resumeState, onAnnounce]);
-  const resumedFrom = useResumedFrom({
-    read: readResumedFrom,
-    runId: opened,
-  });
+  const resumedFrom = opened === undefined ? undefined : resumes?.[opened];
   // This place is mounted when it is opened and dropped when it is left, and
   // `GET /api/runs` lists the runs of other windows too, so the list is read
   // again on the way in rather than left as the page last read it.

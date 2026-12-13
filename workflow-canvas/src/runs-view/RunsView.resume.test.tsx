@@ -16,7 +16,6 @@ import {
 import {
   RESUME_REFUSED,
   RESUME_WHILE_GOING,
-  type ReadResumedFrom,
   type ResumeRun,
 } from './run-resume';
 import { RunsView, type LiveRun } from './RunsView';
@@ -59,12 +58,12 @@ const settle = () => act(async () => {});
 
 function drawn({
   resumeRun,
-  readResumedFrom,
+  resumes,
   runActive = false,
   runs = RUNS,
 }: {
   resumeRun?: ResumeRun;
-  readResumedFrom?: ReadResumedFrom;
+  resumes?: Readonly<Record<string, string>>;
   runActive?: boolean;
   runs?: readonly RunSummaryRow[];
 } = {}) {
@@ -85,7 +84,7 @@ function drawn({
       live={NO_LIVE_RUN}
       reasonSentence={() => undefined}
       {...(resumeRun === undefined ? {} : { resumeRun })}
-      {...(readResumedFrom === undefined ? {} : { readResumedFrom })}
+      {...(resumes === undefined ? {} : { resumes })}
       runActive={runActive}
       onResumed={onResumed}
       onAnnounce={onAnnounce}
@@ -159,12 +158,9 @@ describe('RunsView, Resume', () => {
     const resumeRun = vi.fn<ResumeRun>(() =>
       Promise.resolve({ runId: NEW_ID, resumedFrom: HALTED_ID }),
     );
-    const readResumedFrom = vi.fn<ReadResumedFrom>((runId) =>
-      Promise.resolve(runId === NEW_ID ? HALTED_ID : undefined),
-    );
     const { events, onResumed, onAnnounce } = drawn({
       resumeRun,
-      readResumedFrom,
+      resumes: { [NEW_ID]: HALTED_ID },
     });
     await openHalted(events);
     fireEvent.click(resumeButton()!);
@@ -186,12 +182,9 @@ describe('RunsView, Resume', () => {
   });
 
   it('opens the run a run resumed from its link', async () => {
-    const readResumedFrom = vi.fn<ReadResumedFrom>((runId) =>
-      Promise.resolve(runId === NEW_ID ? HALTED_ID : undefined),
-    );
     const { events } = drawn({
       resumeRun: vi.fn(),
-      readResumedFrom,
+      resumes: { [NEW_ID]: HALTED_ID },
       runs: [row(NEW_ID, 'halted'), ...RUNS],
     });
     await openHalted(events, NEW_ID);

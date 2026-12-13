@@ -50,7 +50,6 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
         resumedFrom: '20261024-0412-a7b3c',
       }),
     ),
-    readResumedFrom: vi.fn(() => Promise.resolve(undefined)),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),
     ) as unknown as NextPorts['readEvents'],

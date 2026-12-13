@@ -1635,15 +1635,16 @@ to Canvas returns to the canvas view it was left from.
   the new run starts at the first stage that did not pass; there is no
   `from_stage` picker yet. The new run takes the old one's place here, the
   page follows it as it follows a run it joined, and the focus goes to its
-  region. Its head says **Resumed from** the old run, from `resumed_from` on
-  `GET /api/runs/{id}`, and the old id opens that run. A refusal is an alert
+  region. Its head says **Resumed from** the old run, from the `resumed_from`
+  of that answer, and the old id opens that run. The page reads no run for
+  it, so a run resumed elsewhere, or before a reload, names none. A refusal is an alert
   in the page's words with the fix, never the raw code, for each
   `cannot_resume` reason and for `invalid_workflow`, `trust_required` and
   `already_running`; a reason the page does not know shows the server's
   sentence. The same text is said in the page's live region, and the focus
   stays on **Resume**. While a run of the recipe is going, Resume is off with
   the reason beside it. A server that does not list `resumeRun` shows no
-  Resume and reads no `resumed_from`, so the page is as it was.
+  Resume, so the page is as it was.
 
 ## Theme
 
