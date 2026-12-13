@@ -250,9 +250,10 @@ How the runner starts each runner harness. The conformance check re-tests these 
   When a turn ends with nothing queued, the runner closes standard input and judges the stage on that turn. The
   stage's `outputs` are those every turn reported, each once, in the order first seen. A message that comes after that
   is refused. The stage keeps one time limit across its turns and takes at most 20 typed turns, and at most 20
-  messages wait for one turn. A message that starts with `/`, or has a word that starts with `@`, past white space and
-  Default_Ignorable_Code_Point characters, is refused: Claude Code reads `@<path>` anywhere in a message as a file to
-  attach. `a@b.com` is not refused. Each typed message is kept in the stage's output file as an `input` record,
+  messages wait for one turn. A message that starts with `/` past white space and
+  Default_Ignorable_Code_Point characters, or has an `@` at its start or after any character that is not a letter or
+  digit, is refused: Claude Code reads `@<path>` anywhere in a message as a file to attach. `a@b.com` and `x@y` pass,
+  and `(@x)` and `a,@x` are refused. Each typed message is kept in the stage's output file as an `input` record,
   cleaned. `--permission-prompts` needs Claude Code 2.1.259 or later. The runner reads `claude --version` once per
   run, and a fourth part such as `2.1.346.1964` is not compared. With an older one, or one it cannot read, the stage
   runs as without typed input, with one note that says which. `flow run` and `flow view` take no typed input in this

@@ -646,7 +646,7 @@ fn h_a_control_request_typed_as_text_stays_a_user_message_and_grants_nothing() {
             && !json::parse(line)
                 .is_ok_and(|v| v.get("type").and_then(Json::as_str) == Some("assistant"))
     });
-    // Printed only: Claude Code 2.1.346 writes `duration_api_ms` first, and a turn ends on a parsed `result` line.
+    // Printed only: Claude Code 2.1.346 writes `duration_api_ms` first, and a cut `result` line is found by its keys.
     let first_keys: Vec<String> = seen
         .iter()
         .filter(|line| {

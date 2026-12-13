@@ -1137,6 +1137,26 @@ mod tests {
     }
 
     #[test]
+    fn a_cut_result_line_in_real_key_order_ends_the_turn() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let line = real_order_result(&"x".repeat(70_000), "");
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the queued message went as the next turn"
+        );
+    }
+
+    #[test]
     fn a_control_request_gives_one_note_and_never_ends_a_turn() {
         let line = r#"{"type":"control_request","request_id":"r1","request":{"subtype":"elicitation","message":"secret body"}}"#;
         assert_eq!(
