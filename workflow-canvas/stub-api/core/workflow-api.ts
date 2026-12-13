@@ -144,10 +144,11 @@ export class WorkflowApi {
   }
 
   /**
-   * Starts a run of the saved root workflow and returns its id. The refusals
-   * come in the order of the contract: the file, the workflow, the params,
-   * trust, a run that is active, the harness. The workflow is trusted only
-   * while the file still has the bytes it had when the stub started.
+   * Starts a run of the saved root workflow, or of a `library/<name>` as it
+   * ships, and returns its id. The refusals come in the order of the
+   * contract: the file, the workflow, the params, trust, a run that is
+   * active, the harness. The root is trusted only while its file still has
+   * the bytes it had when the stub started.
    */
   startRun(
     name: string | undefined,

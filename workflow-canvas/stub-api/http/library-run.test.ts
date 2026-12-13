@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Calls POST /api/run with the `library/<name>` of a Library entry, over HTTP. */
 import { describe, expect, it } from 'vitest';
+import { SAMPLE_FILES } from '../core/sample.ts';
 import { expectContract, expectError } from '../test-support/contract.ts';
 import {
   LAUNCH_CODE,
@@ -9,7 +10,15 @@ import {
 } from '../test-support/harness.ts';
 
 const RUN = '/api/run';
-const READY = 'library/k-code-review-workflow';
+const ENTRY = 'k-code-review-workflow';
+const READY = `library/${ENTRY}`;
+// A root of the entry's name, so that `listRuns` would list a Library run.
+const ENTRY_FILES = {
+  [ENTRY]: (SAMPLE_FILES['hello'] ?? '').replace(
+    'name: hello',
+    `name: ${ENTRY}`,
+  ),
+};
 
 async function startLibrary(
   stub: TestStub,
@@ -80,16 +89,29 @@ describe('POST /api/run of a Library entry', () => {
 });
 
 describe('POST /api/run of a Library entry while a run is active', () => {
-  const stub = useStub({ behavior: { busy: true } });
+  const stub = useStub({
+    root: ENTRY,
+    files: ENTRY_FILES,
+    behavior: { busy: true },
+  });
 
   it('is already_running and starts nothing', async () => {
     const reply = await startLibrary(stub(), READY);
     expectError(reply, 409, 'already_running');
+    const { run_id: active } = reply.body as { run_id: string };
+    const { runs } = (await stub().client.get('/api/runs')).body as {
+      runs: { run_id: string }[];
+    };
+    expect(runs.filter((run) => run.run_id !== active)).toEqual([]);
   });
 });
 
 describe('POST /api/run of a Library entry with no harness', () => {
-  const stub = useStub({ behavior: { harnessUnavailable: true } });
+  const stub = useStub({
+    root: ENTRY,
+    files: ENTRY_FILES,
+    behavior: { harnessUnavailable: true },
+  });
 
   it('is harness_unavailable and starts nothing', async () => {
     expectError(await startLibrary(stub(), READY), 409, 'harness_unavailable');
