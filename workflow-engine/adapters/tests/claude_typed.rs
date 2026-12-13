@@ -15,7 +15,8 @@ use std::time::{Duration, Instant};
 
 use common::TempDir;
 use workflow_adapters::{
-    ClaudeHarness, FileAgentCatalog, SystemLauncher, TYPED_INPUT_TOO_OLD, TYPED_INPUT_VIEW_ONLY,
+    ClaudeHarness, FileAgentCatalog, SystemLauncher, TYPED_INPUT_TOO_OLD,
+    TYPED_INPUT_VERSION_UNREAD, TYPED_INPUT_VIEW_ONLY,
 };
 use workflow_core::input::{InputRefusal, StageInputs};
 use workflow_core::json::{self, Json};
@@ -218,6 +219,23 @@ fn a_typed_stage_that_nobody_types_to_is_one_turn_judged_on_its_result_with_no_t
 }
 
 #[test]
+fn a_four_part_version_takes_typed_input() {
+    let _serial = one_at_a_time();
+    let lab = Lab::new();
+    let program = lab.program("2.1.346.1964", ":", 1);
+    let (outcomes, notes) = run(
+        &lab,
+        &program,
+        Some(StageInputs::new()),
+        &[session("plan", "p", 20_000, true)],
+    );
+    assert_eq!(outcomes[0].end, SessionEnd::Exited(0));
+    assert!(notes.borrow().is_empty(), "{:?}", notes.borrow());
+    assert!(lab.read("args").contains("--input-format"));
+    assert_eq!(lab.stdin_texts(), ["p"]);
+}
+
+#[test]
 fn a_message_typed_during_a_turn_starts_one_more_turn_which_is_judged() {
     let _serial = one_at_a_time();
     let lab = Lab::new();
@@ -317,7 +335,11 @@ fn the_time_limit_spans_every_turn_and_a_message_left_queued_is_kept_with_a_note
 fn an_older_claude_runs_the_stage_as_before_with_one_note_and_is_asked_once() {
     let _serial = one_at_a_time();
     // A version below the minimum, and a good version from a `--version` that exits 3, are both refused.
-    for (version, status) in [("2.1.258", "exit 0"), ("2.1.300", "exit 3")] {
+    for (version, status, note) in [
+        ("2.1.258", "exit 0", TYPED_INPUT_TOO_OLD),
+        ("2.1.300", "exit 3", TYPED_INPUT_VERSION_UNREAD),
+        ("2.1.x", "exit 0", TYPED_INPUT_VERSION_UNREAD),
+    ] {
         let lab = Lab::new();
         let program = lab.program(version, ":", 1);
         let script = fs::read_to_string(&program).unwrap().replacen(
@@ -329,11 +351,11 @@ fn an_older_claude_runs_the_stage_as_before_with_one_note_and_is_asked_once() {
             "{script}\nprintf '%s\\n' '{{\"type\":\"result\",\"is_error\":false,\"result\":\"x\"}}'"
         );
         fs::write(&program, reply_once).unwrap();
-        older_claude_runs_as_before(&lab, &program, version);
+        older_claude_runs_as_before(&lab, &program, version, note);
     }
 }
 
-fn older_claude_runs_as_before(lab: &Lab, program: &Path, version: &str) {
+fn older_claude_runs_as_before(lab: &Lab, program: &Path, version: &str, note: &str) {
     let inputs = StageInputs::new();
     let (outcomes, notes) = run(
         lab,
@@ -345,11 +367,7 @@ fn older_claude_runs_as_before(lab: &Lab, program: &Path, version: &str) {
         ],
     );
     assert_eq!(outcomes[1].end, SessionEnd::Exited(0), "{version}");
-    assert_eq!(
-        notes.borrow().as_slice(),
-        [TYPED_INPUT_TOO_OLD],
-        "{version}"
-    );
+    assert_eq!(notes.borrow().as_slice(), [note], "{version}");
     assert_eq!(lab.read("versions").lines().count(), 1, "{version}");
     let args = lab.read("args");
     assert!(args.starts_with("-p\nq\n"), "{version}: {args}");

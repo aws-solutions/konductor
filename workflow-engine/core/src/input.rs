@@ -32,7 +32,8 @@ pub enum InputRefusal {
     StageEnding,
     /// The stage has had [`MAX_TYPED_TURNS`] typed turns, or [`MAX_QUEUED_MESSAGES`] wait for the next one.
     InputLimit,
-    /// The message starts with `/` or `@`, which the harness could read as a command or a saved prompt.
+    /// The message starts with `/`, or has an `@` that does not follow a letter or digit, which the harness could read
+    /// as a command, a saved prompt or a file to attach.
     CommandLike,
 }
 
@@ -104,11 +105,21 @@ pub fn typed_turn(messages: &[String]) -> String {
     format!("{}\n\n{RESULT_ENDING}", messages.join("\n\n"))
 }
 
-/// Whether `text` starts with `/` or `@` past white space and Default_Ignorable_Code_Point characters, which a reader
-/// may trim or show as nothing (JavaScript's `trim` drops U+FEFF).
+/// Whether `text` starts with `/` past white space and [`is_invisible`] characters, which a reader may trim or show as
+/// nothing (JavaScript's `trim` drops U+FEFF), or has an `@` at its start or after any character that is not a letter
+/// or digit. Claude Code reads `@<path>` anywhere in a message as a file to attach, so `see @notes.md` and `(@x)` are
+/// refused, and `a@b.com` passes.
 pub fn is_command_like(text: &str) -> bool {
-    text.trim_start_matches(|c: char| c.is_whitespace() || is_invisible(c))
-        .starts_with(['/', '@'])
+    let leading_slash = text
+        .trim_start_matches(|c: char| c.is_whitespace() || is_invisible(c))
+        .starts_with('/');
+    let mut before: Option<char> = None;
+    let at_not_after_a_word = text.chars().any(|c| {
+        let refused = c == '@' && !before.is_some_and(char::is_alphanumeric);
+        before = Some(c);
+        refused
+    });
+    leading_slash || at_not_after_a_word
 }
 
 /// Unicode's Default_Ignorable_Code_Point set: characters a reader shows as nothing.
@@ -421,7 +432,7 @@ mod tests {
                 "{text:?}"
             );
         }
-        assert_eq!(inputs.send("plan", "a /b @c"), Ok(0));
+        assert_eq!(inputs.send("plan", "a /b c@d"), Ok(0));
     }
 
     #[test]
@@ -457,6 +468,32 @@ mod tests {
             Ok(0),
             "a combining mark is not skipped"
         );
+    }
+
+    #[test]
+    fn an_at_sign_that_does_not_follow_a_letter_or_digit_is_refused_anywhere_in_the_message() {
+        let (inputs, _open, _pipe) = opened("plan");
+        for text in [
+            "read this: @ONE.txt please",
+            "two\n@x",
+            "tab\t@x",
+            "hidden \u{200b}@x",
+            "end @",
+            "(@x)",
+            "\"@x\"",
+            "a,@x",
+            "a\u{200b}@x",
+            "@x",
+        ] {
+            assert_eq!(
+                inputs.send("plan", text),
+                Err(InputRefusal::CommandLike),
+                "{text:?}"
+            );
+        }
+        for text in ["mail a@b.com", "x@y", "a /b c", "\u{e9}@x", "9@x"] {
+            assert!(inputs.send("plan", text).is_ok(), "{text:?}");
+        }
     }
 
     #[test]

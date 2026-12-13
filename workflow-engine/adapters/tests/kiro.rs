@@ -1071,6 +1071,7 @@ fn a_session_that_passes_its_limit_reads_as_timed_out_whichever_status_timeout_g
                 errors_tail: String::new(),
                 notes: Vec::new(),
                 stream: Vec::new(),
+                turn_outputs: Vec::new(),
             };
             assert_eq!(workflow_core::runner::judge(&outcome), Err(Reason::Timeout));
         }

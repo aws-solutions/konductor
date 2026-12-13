@@ -99,6 +99,7 @@ impl Harness for Scripted {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
