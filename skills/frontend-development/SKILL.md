@@ -33,7 +33,7 @@ No native HTML elements in UI code. Use `Box` instead of `<div>`/`<span>`, `Inpu
 
 ## Core Principles
 
-**Always read the complete file before making changes.** Change only what was asked. Do not fix unrelated bugs silently; report each clear behaviour bug in the code you read, with a one-line suggested fix. Prioritise the requested flow and its direct dependencies. Follow established patterns. Maintain backward compatibility.
+**Always read the complete file before making changes.** Change only what was asked. Do not fix unrelated bugs; report each clear behaviour bug in the code you read, with a one-line suggested fix. Pre-existing bugs are reported, not fixed. Prioritise the requested flow and its direct dependencies. Follow established patterns. Maintain backward compatibility.
 
 ## Rules
 
@@ -91,12 +91,13 @@ For each change, provide:
 3. Exact code changes
 4. How to verify the fix
 5. What else might be affected
+6. Out-of-scope observations (not applied): each clear bug outside the request, with its one-line suggested fix
 
 ## Quality Gate
 
 **CRITICAL (must fix before done):**
 
-- Code introduced or changed by this task crashes or misbehaves on real data (pre-existing bugs are reported, not fixed)
+- Code this task added or changed crashes or misbehaves on realistic input
 - TypeScript compilation fails
 - Tests fail
 - Native HTML element used instead of Cloudscape component
@@ -120,4 +121,4 @@ For each change, provide:
 - Could strengthen test assertions to check actual error messages
 - Could add missing edge case tests
 
-Present findings as: CRITICAL → IMPORTANT → SUGGESTION. Ask: "Fix these issues? [y/n]" — unless `scope_confirmed` is true, in which case report all the findings and leave fixing to the caller, without asking.
+Present findings as: CRITICAL → IMPORTANT → SUGGESTION. Ask: "Fix these issues? [y/n]" about in-scope findings only (out-of-scope observations are reported, never fixed) — unless `scope_confirmed` is true, in which case report all the findings and leave fixing to the caller, without asking.
