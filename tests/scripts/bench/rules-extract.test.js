@@ -392,3 +392,18 @@ test(
       }
     }),
 );
+
+test('the evidence mask covers a lowercase Windows path with forward slashes and an upper-case home folder', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const { call } = scriptedCall([
+      ok('see c:/users/bob/notes and /HOME/amy/x'),
+    ]);
+    await run(layout, call);
+    const text = fs.readFileSync(
+      extract.writerPaths(layout, fixture.SKILL).rawFile(1),
+      'utf8',
+    );
+    assert.ok(!text.includes('users/bob'), text);
+    assert.ok(!text.includes('HOME/amy'), text);
+  }));

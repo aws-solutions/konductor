@@ -634,3 +634,55 @@ test('a rules.json that is not an object is refused with a message that says wha
     fs.writeFileSync(paths.rules, '[]\n');
     assert.throws(() => load(layout), /not a rules object; move it aside/);
   }));
+
+test('an outage that lasts past the first retry still lets the third try finish every vote', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const { call } = votingCall((job, attempt) =>
+      job.seat === 'xai' && attempt < 3
+        ? { ok: false, text: '', usd: 0, error: 'socket hang up' }
+        : reply(true),
+    );
+    const results = await vote.runVotes({
+      jobs,
+      call,
+      sleep: noSleep,
+      widths: { xai: 8 },
+      systemicAfter: 2,
+    });
+    assert.equal(results.written, jobs.length);
+  }));
+
+test('a call that can never work on one seat stops the step after one try per vote', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const { call, seen } = votingCall((job) =>
+      job.seat === 'openai'
+        ? {
+            ok: false,
+            text: '',
+            usd: 0,
+            error: 'AccessDeniedException: no access to the model',
+          }
+        : reply(true),
+    );
+    await assert.rejects(
+      vote.runVotes({ jobs, call, sleep: noSleep, systemicAfter: 3 }),
+      (error) =>
+        error.name === 'SystemicFailureError' &&
+        /votes on seat openai/.test(error.message),
+    );
+    assert.equal(seen.filter(({ job }) => job.seat === 'openai').length, 3);
+  }));

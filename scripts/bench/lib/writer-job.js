@@ -437,6 +437,17 @@ async function runWriter({
       summary.results = error.partial;
       summary.usd = roundUsd(error.partial.usd);
     }
+    // A stop leaves the rule counts unknown; the keys stay, so every last line of `vote` has the same shape.
+    if (step === 'vote')
+      summary.results = {
+        written: 0,
+        failed: [],
+        usd: 0,
+        ...summary.results,
+        kept: null,
+        dropped: null,
+        pending: null,
+      };
     // Votes made before the stop still count: the summary files show them. When the stop is a write that failed,
     // these writes may fail too; the stop is still reported.
     if (step === 'vote')
