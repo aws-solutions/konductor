@@ -170,7 +170,7 @@
     {
       "id": "24a", "title": "D-329 quality-pack rejudge, step A", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-pack-rejudge.sh",
       "args": ["A"], "planArgs": ["A", "--plan"], "caps": [{ "via": "fixed", "value": 4, "unit": "USD" }], "approved": "owner 12-01",
-      "needsFile": [{ "path": "/var/tmp/konductor-prompt-fix-v4/followup/pack-7a4704facfda/panel.json", "why": "you sign the three-family panel draft (run sheet row 24): node /home/nihitkas/.kiro/crew/workspace-member-mate/worktrees/rows/bench/ops/pack-rescore/panel.js sign /var/tmp/konductor-prompt-fix-v4/followup/panel-draft-7a4704facfda.json 7a4704facfda --owner" }]
+      "needsFile": [{ "path": "/var/tmp/konductor-prompt-fix-v4/followup/pack-7a4704facfda/panel.json", "why": "you sign the three-family panel draft (run sheet row 24): node bench/ops/pack-rescore/panel.js sign /var/tmp/konductor-prompt-fix-v4/followup/panel-draft-7a4704facfda.json 7a4704facfda --owner" }]
     },
     {
       "id": "24b", "title": "D-329 quality-pack rejudge, step B", "checkout": "runsheet-edit", "script": "bench/ops/workspace/run-pack-rejudge.sh",
