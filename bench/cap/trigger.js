@@ -43,6 +43,9 @@ function queriesFromRegistry(entry, split = 'all') {
 function queriesFromDraft(file, capId) {
   let d;
   try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`cannot read the drafts file ${file}: ${e.code || e.message}`); }
+  // A skill-creator eval set, [{ query, should_trigger }], is read like `cap import` reads it (the same checks), so a row can name
+  // bench/skill-evals/skills/<skill>/queries.json without an import step first.
+  if (Array.isArray(d)) d = require('./draft.js').importQueries(d, { capId, source: path.basename(file) });
   if (!d || !Array.isArray(d.queries)) throw new Error(`${file} has no queries array`);
   if (d.capId && d.capId !== capId) throw new Error(`the draft is for ${d.capId}, not ${capId}`);
   return d.queries.map((q) => ({ id: q.id, text: q.text, expect: q.expect, ...(q.split ? { split: q.split } : {}), ...(q.nearMissOf ? { nearMissOf: q.nearMissOf } : {}) }));

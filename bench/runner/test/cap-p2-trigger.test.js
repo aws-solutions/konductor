@@ -45,6 +45,24 @@ test('a draft file supplies queries as they are, without splits', () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a skill-creator eval set ([{query, should_trigger}]) is read as a draft file too, with the checks cap import makes', () => {
+  const root = tmp();
+  try {
+    const f = path.join(root, 'queries.json');
+    const items = Array.from({ length: 12 }, (_, i) => ({ query: `A realistic request number ${i} about some engineering work for the team`, should_trigger: i % 2 === 0 }));
+    write(f, JSON.stringify(items));
+    const q = trig.queriesFromDraft(f, 'skill:alpha');
+    assert.equal(q.length, 12);
+    assert.deepEqual(q.slice(0, 2).map((x) => [x.id, x.expect]), [['i01', 'load'], ['i02', 'none']]);
+    assert.equal(q.filter((x) => x.expect === 'load').length, 6);
+    // the import checks apply: a request that names the skill is refused, and so is a set with too few of one kind
+    write(f, JSON.stringify([{ ...items[0], query: 'Please run the alpha skill on the diff for the team today' }, ...items.slice(1)]));
+    assert.throws(() => trig.queriesFromDraft(f, 'skill:alpha'), /item 1/);
+    write(f, JSON.stringify(items.slice(0, 7)));
+    assert.throws(() => trig.queriesFromDraft(f, 'skill:alpha'), /too few queries/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 // ---- live tasks ----
 
 test('materialized trigger tasks load, validate and carry the query, the target and a neutral fixture', () => {
