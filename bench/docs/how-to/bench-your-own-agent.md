@@ -66,8 +66,17 @@ The `init-agent` output holds the exact line. In short:
 
 ### Coding tasks
 
-`report --run <out> --verdict platform --baseline <prefix>vanilla`. The A/A repeat (`<name>-b=vanilla`) sets the noise floor, so
-a gap smaller than it is not a result: the verdict says NO DATA or unsettled instead. See [scoring](../scoring.md).
+```bash
+node bench/runner/bench.js report --run <out> --extra-tasks <tasks> --verdict platform --baseline <name>-vanilla --out <verdict-dir>
+```
+
+`<name>` is the `name` in your `agent.json`, so the baseline is the arm `<name>-vanilla`. Open `<verdict-dir>/verdict.md`. It has a
+verdict table and the numbers against the baseline. The A/A repeat (`<name>-b=vanilla`, the same agent under a second name) sets
+the noise floor and gets no verdict of its own, and a gap smaller than the noise is not a result: the verdict says NO DATA or
+unsettled instead. See [scoring](../scoring.md).
+
+These free runs score with the task's hidden tests only: no judge, no login. A judged measure needs three judge families that are
+not your agent's family and a paid call under a cap: see [the judge panel](judge-panel.md).
 
 ### The plant
 
