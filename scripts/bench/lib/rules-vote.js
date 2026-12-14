@@ -271,9 +271,9 @@ function voteRecord({ job, attempt, result, vote, usd, now, redactor }) {
  * Runs the votes of `jobs` that are not done. `call(job, attempt, prompt)` returns { ok, text, usd, ms, error }
  * (createVoteCall). `widths` is { seat: width }, `defaultWidth` the width of any other seat. Returns
  * { written, failed: [{ skill, rule, seat, reason }], usd }. Each seat has a breaker of its own: `systemicAfter`
- * votes in a row on one seat with no reply on any try stop the step, whatever the other seats do (see the header). A fatal error stops every seat from starting more votes; it is thrown once the
- * calls in flight on every seat have finished, with `partial` holding the results, so a vote that was paid for is
- * always counted.
+ * votes in a row on one seat with no reply on any try stop the step, whatever the other seats do (see the header).
+ * A fatal error stops every seat from starting more votes; it is thrown once the calls in flight on every seat have
+ * finished, with `partial` holding the results, so a vote that was paid for is always counted.
  */
 async function runVotes({
   jobs,
@@ -357,10 +357,6 @@ async function runVotes({
       if (vote) break;
     }
     writeAtomic(job.file, jsonText(record));
-    // The vote as a whole is counted, after its tries: a short outage that a retry outlasts does not stop the step.
-    if (answered) breakerOf(job.seat).recordSuccess();
-    else if (!blocked)
-      breakerOf(job.seat).recordFailure(`${job.rule.id}: ${record.error}`);
     const label = `${job.skill} ${job.rule.id} ${job.seat}`;
     if (record.vote) {
       results.written += 1;
@@ -376,6 +372,11 @@ async function runVotes({
       });
       log(`${label}: no vote: ${record.error}`);
     }
+    // The vote as a whole is counted, after its tries, so a short outage that a retry outlasts does not stop the
+    // step. It runs after the vote is in `results`, because a full streak throws here.
+    if (answered) breakerOf(job.seat).recordSuccess();
+    else if (!blocked)
+      breakerOf(job.seat).recordFailure(`${job.rule.id}: ${record.error}`);
   };
   const bySeat = new Map();
   for (const job of jobs.filter((entry) => !entry.done)) {

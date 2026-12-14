@@ -682,7 +682,48 @@ test('a call that can never work on one seat stops the step after one try per vo
       vote.runVotes({ jobs, call, sleep: noSleep, systemicAfter: 3 }),
       (error) =>
         error.name === 'SystemicFailureError' &&
-        /votes on seat openai/.test(error.message),
+        /votes on seat openai/.test(error.message) &&
+        error.partial.failed.length === 3,
     );
     assert.equal(seen.filter(({ job }) => job.seat === 'openai').length, 3);
+  }));
+
+/** The jobs of one seat, in rule order, and a call that answers each rule's vote with `byRule[rule number]`. */
+function seatScript(layout, byRule) {
+  const loaded = load(layout);
+  const jobs = vote
+    .planVotes({ layout, skill: fixture.SKILL, loaded, seats: SEATS })
+    .filter((job) => job.seat === 'openai');
+  const call = async (job) =>
+    byRule[Number(job.rule.id.slice(-2)) - 1] || reply(true);
+  return { jobs, call };
+}
+const down = { ok: false, text: '', usd: 0, error: 'socket hang up' };
+const block = {
+  ok: false,
+  text: '',
+  usd: 0,
+  error: 'the provider blocked the response',
+};
+const notAVote = { ok: true, text: 'maybe', usd: 0, error: null };
+
+test('a provider block between failed votes neither counts nor resets the streak', () =>
+  withRules(async (layout) => {
+    const { jobs, call } = seatScript(layout, [down, block, down]);
+    await assert.rejects(
+      vote.runVotes({ jobs, call, sleep: noSleep, systemicAfter: 2 }),
+      (error) => error.name === 'SystemicFailureError',
+    );
+  }));
+
+test('a reply that is not a vote between failed votes resets the streak', () =>
+  withRules(async (layout) => {
+    const { jobs, call } = seatScript(layout, [down, notAVote, down]);
+    const results = await vote.runVotes({
+      jobs,
+      call,
+      sleep: noSleep,
+      systemicAfter: 2,
+    });
+    assert.equal(results.failed.length, 3);
   }));

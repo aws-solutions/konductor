@@ -393,11 +393,11 @@ test(
     }),
 );
 
-test('the evidence mask covers a lowercase Windows path with forward slashes and an upper-case home folder', () =>
+test('the evidence mask covers a lowercase Windows path with forward slashes and leaves a URL path alone', () =>
   helpers.withTmpAsync(async (dir) => {
     const layout = createLayout({ root: dir });
     const { call } = scriptedCall([
-      ok('see c:/users/bob/notes and /HOME/amy/x'),
+      ok('see c:/users/bob/notes and GET /users/42/orders'),
     ]);
     await run(layout, call);
     const text = fs.readFileSync(
@@ -405,5 +405,37 @@ test('the evidence mask covers a lowercase Windows path with forward slashes and
       'utf8',
     );
     assert.ok(!text.includes('users/bob'), text);
-    assert.ok(!text.includes('HOME/amy'), text);
+    assert.ok(text.includes('GET /users/42/orders'), text);
+  }));
+
+test('a failed read-back of the staged rules.json is a WriterWriteError, not a problem with the reply', () =>
+  helpers.withTmp((dir) => {
+    const layout = createLayout({ root: dir });
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    const original = fs.readFileSync;
+    fs.readFileSync = (file, ...rest) => {
+      if (String(file).includes(`${path.sep}.extract-`)) {
+        const error = new Error('EIO: i/o error');
+        error.code = 'EIO';
+        throw error;
+      }
+      return original(file, ...rest);
+    };
+    try {
+      assert.throws(
+        () =>
+          extract.writeRulesFile({
+            paths,
+            skill: fixture.SKILL,
+            data: fixture.rulesFile(),
+            skillMd: fixture.SKILL_MD,
+          }),
+        (error) =>
+          error.name === 'WriterWriteError' &&
+          /^cannot read back /.test(error.message),
+      );
+    } finally {
+      fs.readFileSync = original;
+    }
+    assert.ok(!fs.existsSync(paths.rules));
   }));
