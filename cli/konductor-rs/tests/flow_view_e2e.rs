@@ -2155,10 +2155,9 @@ fn tree_of(dir: &Path) -> Vec<String> {
 
 /// The question of the trust gate is asked in a terminal, so this one runs the program under `script`.
 ///
-/// First the control: on a free port the question is shown, and its answer is read from the screen. Then the same
-/// command on a held port, with that confirming answer already waiting on its input. The held port must end the command
-/// before the question, so the question is not on the screen, the answer is not read, and the trust store is as it was.
-/// (The answer is the confirming one: the first 8 characters of the trust hash. A bare `y` does not confirm here.)
+/// First the control: on a free port the question is shown. Then the same command on a held port, with a yes already
+/// waiting on its input. The held port must end the command before the question, so the question is not on the screen,
+/// the answer is not read, and the trust store is as it was.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_held_port_ends_the_command_before_the_trust_question_and_records_nothing() {
@@ -2168,25 +2167,16 @@ fn a_held_port_ends_the_command_before_the_trust_question_and_records_nothing() 
     let mut control = view_under_a_terminal(&project, free_port());
     let mut stdin = control.stdin.take().unwrap();
     let mut screen = control.stdout.take().unwrap();
-    // One read to the end of the question: a second read for its tail could wait on text this one already took.
-    let shown = read_until(&mut screen, "cancels:");
+    // One read to the end of the question, which ends in its answer prompt.
+    let shown = read_until(&mut screen, "[y/N] ");
     assert!(
-        shown.contains("To confirm, type "),
+        shown.contains("Trust 'hello-plan'"),
         "the control did not show the question, so this test cannot tell: {shown}"
     );
-    let code: String = shown
-        .split("To confirm, type ")
-        .nth(1)
-        .expect("the code follows the question")
-        .chars()
-        .take(8)
-        .collect();
-    assert!(
-        code.len() == 8 && code.chars().all(|c| c.is_ascii_hexdigit()),
-        "the code in the question: {shown}"
-    );
-    // A no, so that the control records nothing either. The server then starts; ^C on the terminal ends it.
-    stdin.write_all(b"no\n").unwrap();
+    // A no, so that the control records nothing either. It is typed after the drain window in which the terminal drops
+    // what was typed, with a second to spare on a slow runner. The server then starts; ^C on the terminal ends it.
+    std::thread::sleep(workflow_adapters::terminal::DRAIN_WINDOW + Duration::from_secs(1));
+    stdin.write_all(b"n\n").unwrap();
     let started = read_until(&mut screen, "http://127.0.0.1:");
     assert!(
         started.contains("http://127.0.0.1:"),
@@ -2196,23 +2186,20 @@ fn a_held_port_ends_the_command_before_the_trust_question_and_records_nothing() 
     drop(stdin);
     let _ = control.wait();
 
-    // The held port, with the confirming answer waiting before any question is put.
+    // The held port, with a yes waiting before any question is put. If a regression showed the question, the drain
+    // would likely drop this yes too and the trust store check would pass anyway, so the prompt check is the main guard.
     let before = tree_of(&project.home.join(".konductor"));
     let holder = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = holder.local_addr().unwrap().port();
     let mut held = view_under_a_terminal(&project, port);
-    held.stdin
-        .take()
-        .unwrap()
-        .write_all(format!("{code}\n").as_bytes())
-        .unwrap();
+    held.stdin.take().unwrap().write_all(b"y\n").unwrap();
     let output = held.wait_with_output().unwrap();
     let shown = String::from_utf8_lossy(&output.stdout).into_owned()
         + &String::from_utf8_lossy(&output.stderr);
     assert_eq!(code_of(&output), 74, "{shown}");
     assert!(shown.contains(&format!("127.0.0.1:{port}")), "{shown}");
     assert!(
-        !shown.contains("To confirm, type"),
+        !shown.contains("[y/N] "),
         "the trust question was asked first: {shown}"
     );
     assert_eq!(
