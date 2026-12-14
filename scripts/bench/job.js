@@ -6,9 +6,12 @@
  *   node scripts/bench/job.js pairs --skills a,b [--run <id>] [--max-usd N] [--config <file>] [--root <dir>] [--dry-run]
  *   node scripts/bench/job.js checklists --skills a,b [--ladder <file>] [same options]
  *   node scripts/bench/job.js judge --scale items|outcome --skills a,b [--ladder <file>] [same options]
+ *   node scripts/bench/job.js rules --skills a,b [same options]
+ *   node scripts/bench/job.js vote --skills a,b [same options]
  *
  * `pairs` makes the subject runs (lib/pairs.js), `checklists` the request-only checklists of reading A
- * (lib/checklist-job.js) and `judge` the judgments of one reading (lib/judge-job.js). Each SPENDS MONEY unless
+ * (lib/checklist-job.js), `judge` the judgments of one reading (lib/judge-job.js), and `rules` and `vote` the two
+ * steps of the rules writer (lib/writer-job.js). Each SPENDS MONEY unless
  * --dry-run is given. The options are read and checked by the same function the launcher uses (lib/launch.js
  * parseJobCommand). The job prints one line per event, then a last line that is one JSON object:
  *   pairs        { job, run_id, skills, status, exit_code, stop, jobs, pending, results, skipped }
@@ -17,6 +20,7 @@
  *   judge        { job, run_id, skills, status, exit_code, stop, scale, jobs, done, pending, waiting, not_loaded,
  *                  ineligible, other_arm_unusable, blocked, remaining, excluded, tasks_counted, tasks, results, usd,
  *                  skipped }
+ *   rules, vote  { job, run_id, skills, status, exit_code, stop, step, done, pending, results, usd }
  * Every printed line passes through the redactor.
  *
  * `--provider stub` swaps the claude and opencode processes for the stub provider (lib/stub-provider.js): no model,
@@ -57,6 +61,7 @@ const {
   parseJobCommand,
 } = require('./lib/launch');
 const { runPairs } = require('./lib/pairs');
+const { runWriter } = require('./lib/writer-job');
 const { redact } = require('./lib/redact');
 const { stubJobOptions } = require('./lib/stub-provider');
 
@@ -156,6 +161,31 @@ async function pairsJob(request, { dryRun, print, pairsOptions }) {
       pending: summary.pending,
       results: countResults(summary.results),
       skipped: summary.skipped,
+    },
+  };
+}
+
+/** The rules and vote jobs of the rules writer: the summary and its last line. Each failed skill is printed. */
+async function writerJob(request, { dryRun, print, writerOptions }) {
+  const summary = await runWriter({
+    layout: request.layout,
+    config: request.config,
+    skills: request.skills,
+    step: request.job,
+    dryRun,
+    log: print,
+    ...writerOptions,
+  });
+  for (const { skill, reason } of summary.results.failed || [])
+    if (skill) print(`failed: ${skill}: ${reason}`);
+  return {
+    summary,
+    last: {
+      step: summary.step,
+      done: summary.done,
+      pending: summary.pending,
+      results: summary.results,
+      usd: summary.usd,
     },
   };
 }
@@ -264,6 +294,7 @@ async function main(
     pairsOptions = {},
     checklistOptions = {},
     judgeOptions = {},
+    writerOptions = {},
   } = {},
 ) {
   const print = (line, maxChars = 8000) =>
@@ -282,6 +313,7 @@ async function main(
       pairsOptions = mergeOptions(stub.pairsOptions, pairsOptions);
       checklistOptions = mergeOptions(stub.checklistOptions, checklistOptions);
       judgeOptions = mergeOptions(stub.judgeOptions, judgeOptions);
+      writerOptions = mergeOptions(stub.writerOptions, writerOptions);
     }
     print(
       `${job}: run ${request.layout.runId}, skills ${request.skills.join(', ')}${request.scale ? `, scale ${request.scale}` : ''}${request.provider === 'stub' ? ', stub provider' : ''}${dryRun ? ', dry run' : ''}, pid ${process.pid}`,
@@ -291,7 +323,9 @@ async function main(
         ? await checklistsJob(request, { dryRun, print, checklistOptions })
         : job === 'judge'
           ? await judgeJob(request, { dryRun, print, judgeOptions })
-          : await pairsJob(request, { dryRun, print, pairsOptions });
+          : job === 'rules' || job === 'vote'
+            ? await writerJob(request, { dryRun, print, writerOptions })
+            : await pairsJob(request, { dryRun, print, pairsOptions });
     for (const reason of summary.refused) print(`refused: ${reason}`);
     for (const warning of summary.warnings) print(`warning: ${warning}`);
     if (summary.stop)
