@@ -306,7 +306,7 @@ Each file is read as its bytes and as the strings and keys a reader sees, so a J
 
 ### How a baseline is produced and re-frozen
 
-The files under `bench/baselines/` are data, not the output of a script in this repository. The only command here that writes them is `bench.js trim` (see "Trimming easy tasks"): it removes easy tasks from a committed baseline, from the task files and their bucket sidecars, and rewrites the manifest. The writer and the converter that produce new rules files and task files stay outside this repository.
+The files under `bench/baselines/` are data, not the output of a script in this repository. The only command here that writes them is `bench.js trim` (see "Trimming easy tasks"): it removes easy tasks from a committed baseline, from the task files and their bucket sidecars, and rewrites the manifest. The converter that produces task files stays outside this repository; the rules writer's first two steps are the `rules` and `vote` jobs (see "The rules writer jobs").
 
 - **How they were made.** The first baselines (35 skills, added in three steps of 12, 12 and 11 skills; the three whose skills later left `main`, `adr-generator`, `asana-sprint-planning` and `dynamodb-validation`, were removed again) were written outside this repository: the rules by the rules writer, and the tasks and buckets by a converter that turned the writer's output into the formats above.
 - **Baselines added later.** 21 more skills were copied, untrimmed, from two trusted runs (13 skills from one, 8 from the other), and their hashes were left as they were frozen. Two more, `adversarial-design-review` and `threat-modeling`, came from another bench, not from the writer and the converter: a worker hand-drafted them in that bench's pilot store and signed them there, and their rules file carries a `source` record (see "Rules file"). A baseline is frozen: a skill whose `SKILL.md` changed since is `rules stale` in `plan` until it is frozen again.
@@ -846,6 +846,30 @@ What happens when a call goes wrong:
 | `stopped` | credentials (4), spend (5), the ledger (6) or systemic (9); finished judgments are kept       | 4, 5, 6, 9 |
 
 A rerun resumes: a current judgment is never made again.
+
+## The rules writer jobs
+
+The rules writer makes the rules of a skill in two paid steps. Its files are under `bench/out/writer/<skill>/`, which git ignores, and they are shared by every run id; the ledger still books each call under the run that made it. The task writer that turns kept rules into tasks, and the emitter step that writes `bench/baselines/<skill>/`, come later.
+
+| Job     | What it does                                                                                                                                                      | Calls                                                                                 | Writes                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `rules` | A model reads `SKILL.md` and writes 8 to 12 candidate rules. Every reply is checked (`lib/rules-extract-checks.js`); a rejected reply goes back with its problems | At most 3 per skill, writer model (`models.rubric_writer`, else the `anthropic` seat) | `rules.json`, and every call under `evidence/`          |
+| `vote`  | Each judge seat says whether a careful expert wants each rule's outcome. A seat sees the request context, the hint and the outcome only                           | 1 per rule and seat                                                                   | `votes/<rule>.<seat>.json`, `vote.json`, `rule-list.md` |
+
+```sh
+node scripts/bench/job.js rules --skills my-skill --run w1 --max-usd 2 --dry-run
+node scripts/bench/job.js rules --skills my-skill --run w1 --max-usd 2
+node scripts/bench/job.js vote --skills my-skill --run w1 --max-usd 2
+```
+
+- `rules.json` is never replaced. To extract a skill again, move its file aside. A person may edit it before the vote.
+- A rule is kept when at least 2 of the 3 seats endorse it and fewer than 2 call it style only. Read `rule-list.md` for each seat's reason.
+- Each vote records the SHA-256 of the exact `rules.json` bytes it voted on. An edit to the file voids every vote, and the next `vote` job votes again.
+- `vote` refuses a rules file that fails a check or was made from another `SKILL.md`, before any call, because a seat would be shown text that could reveal the skill.
+- Control skills are refused: their rules are written by hand and committed.
+- The projection is every pending call at its upper estimate (for `rules`, all 3 calls of every pending skill). It must fit under `max_usd` with what the run has already spent.
+
+The exit codes are the job's: 0 done or dry run, 1 refused, 3 partial (a skill with no passing reply, or a vote that failed; a rerun tries them again), 4, 5, 6 and 9 for a stop. `--provider stub` in a stub run id runs both jobs with made-up replies.
 
 ## The next command
 
