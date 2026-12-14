@@ -11,6 +11,8 @@
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
@@ -52,7 +54,10 @@ fn child() {
     let Ok(scenario) = std::env::var(SCENARIO) else {
         return;
     };
-    take_the_terminal();
+    // A session leader gets a hangup when its terminal closes, which would end the child that is to see the close.
+    if scenario != "within_closed" {
+        take_the_terminal();
+    }
     let mut terminal = StdTerminal;
     match scenario.as_str() {
         // The question as `confirmed_with` puts it: show, drop what waits, read.
@@ -94,6 +99,56 @@ fn child() {
             say("ready", true);
             say("first", terminal.read_answer());
             say("second", terminal.read_answer());
+        }
+        // The question with a limit: show, drop what waits, wait for the line for 1.5 seconds.
+        "within_silent" => {
+            terminal.show("The summary.\n", QUESTION);
+            terminal.discard_pending_input();
+            let stop = AtomicBool::new(false);
+            let started = Instant::now();
+            say(
+                "reply",
+                terminal.read_answer_within(Duration::from_millis(1500), &stop),
+            );
+            say(
+                "waited_long_enough",
+                started.elapsed() >= Duration::from_millis(1400),
+            );
+        }
+        "within_answered" => {
+            terminal.show("The summary.\n", QUESTION);
+            terminal.discard_pending_input();
+            let stop = AtomicBool::new(false);
+            say(
+                "reply",
+                terminal.read_answer_within(Duration::from_secs(20), &stop),
+            );
+        }
+        // The stop flag is raised 600 ms in, and the wait ends long before its limit.
+        "within_stopped" => {
+            terminal.show("The summary.\n", QUESTION);
+            terminal.discard_pending_input();
+            let stop = Arc::new(AtomicBool::new(false));
+            let raise = Arc::clone(&stop);
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(600));
+                raise.store(true, Ordering::SeqCst);
+            });
+            let started = Instant::now();
+            say(
+                "reply",
+                terminal.read_answer_within(Duration::from_secs(20), &stop),
+            );
+            say("quick", started.elapsed() < Duration::from_secs(10));
+        }
+        // The person's side of the terminal is closed while the child waits.
+        "within_closed" => {
+            let stop = AtomicBool::new(false);
+            say("ready", true);
+            say(
+                "reply",
+                terminal.read_answer_within(Duration::from_secs(20), &stop),
+            );
         }
         other => panic!("no scenario {other}"),
     }
@@ -140,7 +195,8 @@ struct Session {
 
 impl Session {
     fn new() -> Session {
-        let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("openpt");
+        let master =
+            openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC).expect("openpt");
         grantpt(&master).expect("grantpt");
         unlockpt(&master).expect("unlockpt");
         let name = ptsname(&master, Vec::new()).expect("ptsname");
@@ -273,6 +329,47 @@ fn answered(session: &mut Session, text_after: &str, wait: Duration) -> String {
 }
 
 // --- the tests ------------------------------------------------------------------------------------------------
+
+/// A person who does not answer is not waited for beyond the limit: the wait ends as a timeout, not as an answer.
+#[test]
+fn read_answer_within_times_out_on_a_silent_terminal() {
+    let mut session = Session::new();
+    session.start("within_silent");
+    assert_eq!(session.result("reply"), "TimedOut");
+    assert_eq!(session.result("waited_long_enough"), "true");
+}
+
+/// A line that arrives inside the limit is the answer.
+#[test]
+fn read_answer_within_returns_the_line_typed_inside_the_limit() {
+    let mut session = Session::new();
+    session.start("within_answered");
+    session.wait_for_shown(QUESTION);
+    std::thread::sleep(Duration::from_millis(700));
+    session.type_text("y\n");
+    assert_eq!(session.result("reply"), "Line(\"y\")");
+}
+
+/// A raised stop flag ends the wait at the next look at it, long before the limit.
+#[test]
+fn read_answer_within_returns_cancelled_when_the_stop_flag_is_raised() {
+    let mut session = Session::new();
+    session.start("within_stopped");
+    assert_eq!(session.result("reply"), "Cancelled");
+    assert_eq!(session.result("quick"), "true");
+}
+
+/// A terminal that the person closes is an end of input, not a wait for the whole limit.
+#[test]
+fn read_answer_within_reports_the_end_when_the_terminal_is_closed() {
+    let mut session = Session::new();
+    session.start("within_closed");
+    assert_eq!(session.result("ready"), "true");
+    // Dropping the master closes the person's side.
+    let replaced = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("openpt");
+    drop(std::mem::replace(&mut session.master, replaced));
+    assert_eq!(session.result("reply"), "End");
+}
 
 /// The control for the next tests: a terminal in line mode, in the foreground of its session, can be asked.
 #[test]

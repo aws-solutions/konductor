@@ -33,7 +33,7 @@ use crate::run_lock::FileRunLock;
 use crate::run_store::{FileRunStore, RUNS_DIR};
 use crate::stop::{holder, StopMarker, STOP_FILE};
 
-use super::{Active, Root, Shared, StartRefusal, StartRequest};
+use super::{Active, Root, Shared, StartRefusal, StartRequest, TrustAnswer};
 
 /// A refusal, with the status and fields that go with its code.
 #[derive(Debug)]
@@ -65,6 +65,14 @@ impl ApiError {
             "not_running" => (409, "The run is not running, so there is nothing to stop."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
+            "trust_pending" => (
+                409,
+                "A trust question is already open in the terminal of flow view.",
+            ),
+            "trust_declined" => (
+                409,
+                "The workflow was not trusted in the terminal of flow view.",
+            ),
             "no_project" => (
                 409,
                 "This session has no project folder to write in. Start `flow view` in a project, a folder that has a \
@@ -408,6 +416,19 @@ fn read_params(body: &Json) -> Result<(String, BTreeMap<String, String>), ApiErr
     Ok((goal.clone(), others))
 }
 
+/// What a trust question that nobody answered says.
+const UNANSWERED_MESSAGE: &str = "The trust question was not answered in time.";
+
+/// `trust_required` with the command that fixes it.
+fn trust_required(root: &str) -> ApiError {
+    ApiError::new("trust_required").with(
+        "fix",
+        Json::Str(format!(
+            "Run `konductor flow trust {root}` in a terminal, then try again."
+        )),
+    )
+}
+
 /// `startRun`: the file, the workflow, trust, an active run, the harness, in that order.
 pub fn start_run(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     start_run_with(shared, body, &|| {})
@@ -449,20 +470,6 @@ pub(super) fn start_run_with(
         source: began_on.source.clone(),
     };
     before_lock();
-    // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
-    let _one_start = shared
-        .starts
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    // A create holds this lock while it moves the root, so a start that waited for it sees the move here.
-    if shared.root().generation != began_on.generation {
-        return Err(stale_root());
-    }
-    // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock before
-    // it looks for a live run, so a start either finishes before that or is refused here.
-    if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err(io_error("a run was refused because the server is stopping"));
-    }
     let request = StartRequest {
         name: root,
         checked: &checked,
@@ -470,7 +477,57 @@ pub(super) fn start_run_with(
         prepared: &prepared,
         events: &shared.events,
     };
-    match shared.config.entry.start(&request) {
+    // A refusal for trust is put to the person at the terminal once, with no lock held, and the start is then tried
+    // again with the same request, so the bytes that were shown are the bytes that run.
+    let mut asked = false;
+    let (_one_start, started) = loop {
+        // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
+        let one_start = shared
+            .starts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // A create holds this lock while it moves the root, so a start that waited for it sees the move here.
+        if shared.root().generation != began_on.generation {
+            return Err(stale_root());
+        }
+        // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock
+        // before it looks for a live run, so a start either finishes before that or is refused here.
+        if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+            // A stop that came during a question leaves it unanswered: the page gets the answer of a question that
+            // nobody answered.
+            return Err(if asked {
+                trust_required(root)
+            } else {
+                io_error("a run was refused because the server is stopping")
+            });
+        }
+        match shared.config.entry.start(&request) {
+            Err(StartRefusal::TrustRequired) if !asked => {
+                // The place for the question is taken while `starts` is still held, so a start that comes after this
+                // one sees a question pending, also while the checks before the question run. The place is let go
+                // (the drop of `slot`) on every way out, before the start is tried again.
+                let slot = shared.config.entry.begin_question();
+                drop(one_start);
+                asked = true;
+                let Some(slot) = slot else {
+                    return Err(ApiError::new("trust_pending"));
+                };
+                let answer = shared.config.entry.ask_to_trust(&request);
+                drop(slot);
+                match answer {
+                    TrustAnswer::Yes => {}
+                    TrustAnswer::No => return Err(ApiError::new("trust_declined")),
+                    TrustAnswer::Busy => return Err(ApiError::new("trust_pending")),
+                    TrustAnswer::TimedOut | TrustAnswer::Cancelled => {
+                        return Err(trust_required(root).message(UNANSWERED_MESSAGE.to_string()))
+                    }
+                    _ => return Err(trust_required(root)),
+                }
+            }
+            result => break (one_start, result),
+        }
+    };
+    match started {
         Ok(started) => {
             let run_id = started.run_id.clone();
             *shared
@@ -487,12 +544,8 @@ pub(super) fn start_run_with(
         Err(StartRefusal::TrustImpossible(fix)) => {
             Err(ApiError::new("trust_required").with("fix", Json::Str(fix)))
         }
-        Err(StartRefusal::TrustRequired) => Err(ApiError::new("trust_required").with(
-            "fix",
-            Json::Str(format!(
-                "Run `konductor flow trust {root}` in a terminal, then try again."
-            )),
-        )),
+        Err(StartRefusal::TrustRequired) => Err(trust_required(root)),
+        Err(StartRefusal::TrustPending) => Err(ApiError::new("trust_pending")),
         Err(StartRefusal::Verifying) => {
             Err(ApiError::new("already_running").message(VERIFYING_MESSAGE.to_string()))
         }

@@ -16,7 +16,7 @@ use workflow_core::runner::{judge, GuardedHarness};
 use workflow_core::trust::{
     decide, needs_trust, render_summary, ConfigFile, SummaryInput, TrustInputs, Verdict,
 };
-use workflow_core::trust::{plain, sha256_hex};
+use workflow_core::trust::{escape_text, plain, sha256_hex};
 use workflow_core::Reason;
 use workflow_core::{check_text, WorkflowSource};
 
@@ -832,4 +832,21 @@ fn the_lenient_reader_rejects_a_number_too_large_for_an_f64_and_the_strict_reade
         let text = format!(r#"{{"name":"k-a","x":{number}}}"#);
         assert!(parse_lenient(&text).is_ok(), "{number}");
     }
+}
+
+/// A prompt is shown whole, with a line feed kept, and nothing that moves the cursor, recolours the screen or reorders
+/// the text reaches the terminal as itself.
+#[test]
+fn escape_text_writes_every_control_and_bidi_character_as_an_escape_and_keeps_line_feeds() {
+    assert_eq!(escape_text("a\nb"), "a\nb");
+    assert_eq!(escape_text("\u{1b}[2J"), "\\u{1b}[2J");
+    assert_eq!(escape_text("a\rb\tc"), "a\\u{d}b\\u{9}c");
+    assert_eq!(escape_text("x\u{202e}y\u{200b}z"), "x\\u{202e}y\\u{200b}z");
+    assert_eq!(
+        escape_text("plain text, with an accent: é"),
+        "plain text, with an accent: é"
+    );
+    // Nothing is cut, however long.
+    let long = "a".repeat(10_000);
+    assert_eq!(escape_text(&long), long);
 }
