@@ -1,7 +1,10 @@
 # CI for the bench tests
 
-The workflow `.github/workflows/bench-tests.yml` runs `bash bench/scripts/test.sh --tap` on every push and pull request
-that touches `bench/**`, on the branch `feat/bench-pilot-nk` only. It has a read-only token, no secret, no
+The workflow `.github/workflows/bench-tests.yml` runs `bash bench/scripts/test.sh --tap`, then the skill bench tests
+(`make bench-check`, `tests/scripts/bench/`), on every push and pull request that touches `bench/**`, `scripts/bench/**`,
+`tests/scripts/bench/**`, `tests/scripts/stats.js` or the `Makefile`, on the branch `feat/bench-pilot-nk` only. The bench
+requires modules of `scripts/bench/` and `tests/scripts/stats.js`, so a change there is a bench change;
+`bench/runner/test/bench-ci-paths.test.js` fails when the filter misses a path the bench requires (D-454). It has a read-only token, no secret, no
 `pull_request_target`, a 120-minute limit, one run per ref at a time, and the Node version from the repo's
 `package.json` (`engines.node`). Actions are pinned by commit SHA. It makes no model call.
 

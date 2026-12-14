@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Bench tests: runs bench/scripts/test.sh (the node tests of bench/runner, bench/skilleval and bench/agenteval, then the
-# Python unittest files of bench/physical) on pushes and pull requests that touch bench/** on feat/bench-pilot-nk (B-021).
+# Python unittest files of bench/physical), then the skill bench tests (make bench-check), on pushes and pull requests
+# that touch the paths below on feat/bench-pilot-nk (B-021, D-454).
 # It is a separate file from plant-release-guard.yml on purpose: the guard runs for every branch, and this one is for the
 # bench branch only, so nothing here changes how the main branch's own code is checked.
 #
@@ -14,12 +15,14 @@
 name: Bench tests
 
 on:
+  # The bench also requires modules of scripts/bench/ and tests/scripts/stats.js, and this job runs the skill bench's
+  # own tests (tests/scripts/bench/), so those paths start a run too (D-454; bench/runner/test/bench-ci-paths.test.js).
   push:
     branches: [feat/bench-pilot-nk]
-    paths: ['bench/**', '.github/workflows/bench-tests.yml']
+    paths: ['bench/**', 'scripts/bench/**', 'tests/scripts/bench/**', 'tests/scripts/stats.js', 'Makefile', '.github/workflows/bench-tests.yml']
   pull_request:
     branches: [feat/bench-pilot-nk]
-    paths: ['bench/**', '.github/workflows/bench-tests.yml']
+    paths: ['bench/**', 'scripts/bench/**', 'tests/scripts/bench/**', 'tests/scripts/stats.js', 'Makefile', '.github/workflows/bench-tests.yml']
 
 permissions:
   contents: read
@@ -69,6 +72,11 @@ jobs:
         env:
           BENCH_TEST_PROGRESS: ${{ runner.temp }}/bench-test-progress.log
         run: bash bench/scripts/test.sh --tap
+
+      - name: Run the skill bench tests (tests/scripts/bench)
+        # The skill bench under scripts/bench/ that the bench requires; offline, as in validate-pr.yml (D-454).
+        if: always()
+        run: make bench-check
 
       - name: Upload the progress log
         if: always()
