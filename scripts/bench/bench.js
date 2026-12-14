@@ -6,6 +6,7 @@
  *   node scripts/bench/bench.js next --skills a,b [--run <id>] [--max-usd N] [--config <file>] [--root <dir>]
  *                                   [--max-minutes N --started-at <UTC time>] [--provider live|stub]
  *   node scripts/bench/bench.js report --skills a,b [--run <id>] [--config <file>] [--root <dir>] [--provider live|stub]
+ *   node scripts/bench/bench.js report --skills a,b --runs <id,id> [--config <file>] [--root <dir>] [--provider live|stub]
  *   node scripts/bench/bench.js cost-profile [--ledger <file>] [--out <file>] [--root <dir>]
  *   node scripts/bench/bench.js trim --run <id> [--skills a,b] [--threshold 4.8] [--min-per-batch 5] [--dry-run] [--list-kept]
  *                                    [--config <file>] [--root <dir>]
@@ -94,6 +95,9 @@ Commands
           Works from the files on disk; nothing spent, nothing written.
   report  Read the stored answers and judgments, apply the label rules and write report.json and
           report.md in the run folder. Offline: no network, no model call, nothing spent.
+          report --skills a,b --runs <id,id> reads each run the same way and writes reps.json and reps.md
+          (both reps together: per-task gaps averaged over the runs, labels, verdicts and seat agreement)
+          in the first run's folder.
   cost-profile  Rebuild the cost profile (mean, median, p90 per call kind and model) from the
           spend ledger. Offline: nothing spent.
   trim    Drop the easy tasks of a trusted run from the committed baselines and refresh the manifest: a
@@ -103,6 +107,7 @@ Options
   --skills <a,b>     Skills to plan. Without it, only this help is shown. The controls are named the
                      same way: convention-control, and dose-ladder (next and report only).
   --run <id>         Run folder under bench/out/ (default: default).
+  --runs <id,id>     report only: two or more runs of the same skills (reps) to read together; not with --run.
   --max-usd <n>      plan and next: spend limit for this run in USD, a plain decimal such as 2.5 (default: 30). Cannot pass total_cap_usd in bench/config.json.
   --config <file>    Settings file to use instead of bench/config.json.
   --root <dir>       Repository root to read (default: this checkout).
@@ -209,6 +214,7 @@ function describeFailureLine(error, { debug = false } = {}) {
 const VALUE_FLAGS = {
   '--skills': 'skills',
   '--run': 'run',
+  '--runs': 'runs',
   '--max-usd': 'maxUsd',
   '--config': 'config',
   '--root': 'root',
@@ -309,6 +315,9 @@ function checkFlagsFor(command, options) {
     throw new UsageError(
       `${nextOnly.map(flagOf).join(', ')} is an option of next, not of plan`,
     );
+  if ('runs' in options && command !== 'report')
+    throw new UsageError(`--runs is an option of report, not of ${command}`);
+  if ('runs' in options) runIdsOf(options);
   const refusedByReport = command === 'report' ? present(NOT_REPORT_FLAGS) : [];
   if (refusedByReport.length)
     throw new UsageError(
@@ -447,6 +456,8 @@ function main(argv, io, env = process.env, nextOptions = {}) {
       return runNext({ layout, config, names, options, nextOptions, io }).catch(
         fail,
       );
+    if (command === 'report' && options.runs !== undefined)
+      return runRepsReport({ names, options, nextOptions, io });
     if (command === 'report')
       return runReport({ layout, config, names, options, nextOptions, io });
 
@@ -604,6 +615,68 @@ function runReport({ layout, config, names, options, nextOptions, io }) {
     throw error;
   }
   io.out(`${redact(JSON.stringify(result), { maxChars: 16000 })}\n`);
+  return 0;
+}
+
+/**
+ * The run ids of `report --runs a,b`: two or more, each named once, and never with --run.
+ * @throws {UsageError} otherwise.
+ */
+function runIdsOf(options) {
+  if (options.run !== undefined)
+    throw new UsageError('--runs and --run cannot be used together: --runs names every run to read');
+  const ids = String(options.runs).split(',').map((id) => id.trim()).filter(Boolean);
+  if (ids.length < 2) throw new UsageError('--runs needs two or more run ids, such as --runs k56-r1,k56-r2');
+  const twice = ids.find((id, index) => ids.indexOf(id) !== index);
+  if (twice) throw new UsageError(`--runs names run ${twice} twice`);
+  return ids;
+}
+
+/**
+ * `report --runs a,b`: reads each run exactly as `report` does (run-report.js collectReport), puts them together
+ * (lib/reps.js) and writes reps.json and reps.md in the first run's folder; prints one JSON line naming them; exit 0.
+ * The per-run report.json and report.md are not written.
+ */
+function runRepsReport({ names, options, nextOptions, io }) {
+  const { readProviderOption } = require('./lib/launch'); // report only
+  const { stubLayout } = require('./lib/stub-provider'); // report only
+  const { ReportError, collectReport, writeFiles } = require('./lib/run-report'); // report only
+  const { combineReps, renderRepsMarkdown } = require('./lib/reps'); // report only
+  const collected = runIdsOf(options).map((runId) => {
+    const { layout, config } = openLayoutAndConfig({ ...options, run: runId });
+    const provider = readProviderOption(options.provider, layout.runId);
+    try {
+      const { report, reads } = collectReport({
+        layout,
+        config,
+        skills: names,
+        provider,
+        ledgerFile: (provider === 'stub' ? stubLayout(layout) : layout).ledgerFile,
+        ...(nextOptions.now ? { now: nextOptions.now } : {}),
+        ...(nextOptions.armsTmpRoot ? { armsTmpRoot: nextOptions.armsTmpRoot } : {}),
+      });
+      return { runId, layout, report, reads };
+    } catch (error) {
+      if (error instanceof ReportError) throw new UsageError(error.message);
+      throw error;
+    }
+  });
+  const result = combineReps(collected);
+  const folder = path.dirname(collected[0].layout.reportJson);
+  const files = { json: path.join(folder, 'reps.json'), md: path.join(folder, 'reps.md') };
+  writeFiles([
+    { file: files.json, text: redact(`${JSON.stringify(result, null, 2)}\n`, { maxChars: Infinity }) },
+    { file: files.md, text: redact(renderRepsMarkdown(result), { maxChars: Infinity }) },
+  ]);
+  const line = {
+    report: 'written',
+    runs: result.runs,
+    reps_json: files.json,
+    reps_md: files.md,
+    labels_published: result.labels_published,
+    labels: Object.fromEntries(result.skills.map((skill) => [skill.skill, result.labels_published ? skill.label : 'withheld'])),
+  };
+  io.out(`${redact(JSON.stringify(line), { maxChars: 16000 })}\n`);
   return 0;
 }
 

@@ -181,6 +181,8 @@ function readOneSkill({
       label: labelSkill({ summary, batches }),
       details: skillDetails({ summary }),
       outcomeJobs: [],
+      itemsJobs: [],
+      bWaiting: [],
     };
   };
   if (!RUNNABLE_STATUSES.has(row.status))
@@ -231,6 +233,9 @@ function readOneSkill({
     // D-370: the bank the run used (`kept 11 of 16`, or `full 16`), so it is never read beside a full-bank cap record unnamed.
     bank: bankLabel(loaded.reduce((n, b) => n + b.bank.used, 0), loaded.reduce((n, b) => n + b.bank.total, 0)),
     outcomeJobs: jobs.outcomeJobs,
+    // For `report --runs` (reps.js): reading B's jobs for the seat agreement, and the batches whose B waits.
+    itemsJobs: jobs.itemsJobs,
+    bWaiting,
   };
 }
 
@@ -437,6 +442,13 @@ function collectReport({
     outcomeJobs: Object.fromEntries(
       measured.map((entry) => [entry.summary.skill, entry.outcomeJobs]),
     ),
+    // Each skill's readings and judge jobs, for `report --runs` (reps.js combineReps).
+    reads: Object.fromEntries(
+      measured.map((entry) => [
+        entry.summary.skill,
+        { summary: entry.summary, outcomeJobs: entry.outcomeJobs, itemsJobs: entry.itemsJobs, bWaiting: entry.bWaiting },
+      ]),
+    ),
   };
 }
 
@@ -504,4 +516,4 @@ function writeReport(options) {
   };
 }
 
-module.exports = { ReportError, collectReport, writeReport };
+module.exports = { ReportError, collectReport, writeReport, writeFiles };
