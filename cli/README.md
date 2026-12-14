@@ -911,6 +911,8 @@ rather than re-implementing any validation.
 | `cli_version`       | Machine-wide, runs exactly once even under `--all`. Compares the running `konductor` binary's own version against the latest published GitHub release. `warn` severity only when stale - never `failed`, never affects `doctor`'s own exit code. |
 | `kiro_cli_version`  | Machine-wide, runs exactly once even under `--all`. Runs `kiro-cli --version` (stopped after 5 seconds) and compares it with the lowest version that `flow run` was checked on. `warn` when the version is lower or cannot be read, `info` when `kiro-cli` is not on `PATH`. Never `failed`, never affects `doctor`'s own exit code. It uses no network, so `--no-version-check` does not skip it. |
 | `claude_version`    | The same check for Claude Code: machine-wide, once even under `--all`, runs `claude --version` (stopped after 5 seconds) and compares the first three numbers with the lowest version that `flow run` was checked on. `warn` when it is lower or cannot be read, `info` when `claude` is not on `PATH`, never `failed`, never affects `doctor`'s exit code, and `--no-version-check` does not skip it. |
+| `kiro_cli_acp_version` | The check of the Kiro CLI ACP adapter, `kiro-cli acp`. It reads the version of `kiro-cli` (the adapter is a subcommand of it) and compares it with the lowest version that `flow run --harness kiro-cli-acp` was checked on, 3.5.0. Machine-wide, once even under `--all`. `warn` when the version is lower or cannot be read, `info` when `kiro-cli` is not on `PATH`, never `failed`, never affects `doctor`'s exit code, and `--no-version-check` does not skip it. |
+| `claude_agent_acp_version` | The same check for the Claude Code ACP adapter. It runs `claude-agent-acp --version` (stopped after 5 seconds) and compares it with the lowest version that `flow run --harness claude-acp` was checked on, 0.108.1. `warn` when it is lower or cannot be read, `info` when `claude-agent-acp` is not on `PATH`, never `failed`, never affects `doctor`'s exit code. |
 | `content_version`   | Per-target, runs once per tracked target under `--all`. Compares that target's recorded content version (`agent_version` in `install-info.json`) against the latest published release. Fully independent of `cli_version` - no shared check name, summary line, or comparison logic. |
 
 A few forward-looking checks (`gitignore`, `provider_model_access`, `role_allowlists`)
@@ -955,7 +957,8 @@ latest available version. Independent of telemetry: this call carries no UUID an
 unaffected by `--no-telemetry`, `telemetry.enabled` in config, or `KONDUCTOR_TELEMETRY=off` - gated only by this flag. A version-check fetch failure (network error, etc.) never
 fails `doctor` itself; it degrades to an `info`-level result explaining the fetch could
 not complete.
-It does not skip `kiro_cli_version`, which makes no network call.
+It does not skip the runner rows, `kiro_cli_version`, `claude_version`, `kiro_cli_acp_version` and
+`claude_agent_acp_version`, which make no network call.
 
 ### Checking every tracked install with `--all`
 
@@ -1083,12 +1086,12 @@ stdout instead:
 ```bash
 konductor flow check <name> [--json]
 konductor flow show <name> [--json]
-konductor flow run <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--goal "..."] [--param name=value]... [--trust <hash>] [--end-leftovers] [--json]
+konductor flow run <name> [--harness <kiro-cli|claude|kiro-cli-acp|claude-acp|fake>] [--fake-script <path>] [--goal "..."] [--param name=value]... [--trust <hash>] [--end-leftovers] [--json]
 konductor flow verify <run-id> [--trust <hash>] [--json]
 konductor flow stop <run-id> [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
-konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers]
+konductor flow view [<name>] [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers] [--port <n>]
 ```
 
 A workflow is a YAML file, `<name>.yml`, that lists the stages of a piece of work and the agent that does each one.
@@ -1180,7 +1183,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   `halted`, and the later stages stay `pending`. A stage that declares `outputs` also needs each file new or changed
   since before its session: a file that is not there, or is a link, a folder or a pipe, is `OUTPUT_MISSING`, and one
   with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
-  error and is not part of the run state. An output path may not go through a link, so a repo with `docs -> ../shared`
+  error and in the state as its `detail`. An output path may not go through a link, so a repo with `docs -> ../shared`
   must declare the real path. A file over 16 MiB, or past 64 MiB of outputs in one stage, is judged by its size and
   time only. A reference such as `{run.topic}` or `{plan.design}` in a prompt is filled in from the params of the
   run and the declared path of the output, and `\{run.topic}` writes the text as it is. The harness decides a
@@ -1191,8 +1194,10 @@ directory or anything bigger is treated as not there, and a link is never follow
   passes when it exits 0. Each check may run for 10 minutes, and all the checks of a run share one hour. A passed
   check is `verified` in the run state, and one that did not pass, or that no stage names, stays `deferred`. A check
   that does not pass blocks the stage with `CHECK_FAILED` (or `TIMEOUT`, or `SESSION_FAILED` when you interrupt it),
-  the run halts, and the check and the last 20 lines of its output are on standard error and never in the state. A
-  workflow with a `run` check asks for your confirmation in every scope, and the summary shows the whole command.
+  the run halts, and the check and the last 20 lines of its output are on standard error, with secret-looking values
+  shown as `(not shown)`. That is best effort: it can miss a secret that does not look like one. The blocked stage
+  keeps the same text as its `detail` in the state, at most 4096 bytes. A workflow with a `run` check asks for your
+  confirmation in every scope, and the summary shows the whole command.
   Where there is no `timeout` or `gtimeout` program, the limit of a check lasts only while this command runs, and a
   warning says so. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is
   used. A
@@ -1211,10 +1216,12 @@ directory or anything bigger is treated as not there, and a link is never follow
   `fake` harness that line ends with ` (harness: fake, no agent ran)`. With `--json` it prints only the run state,
   which names the harness.
 
-  `--harness` takes `kiro-cli`, `claude` or `fake`. Without it, `flow run` uses the one runner harness that
-  `~/.konductor/installs` records as installed, whatever the install's target: `kiro-cli-v2` and `kiro-v3` mean
-  `kiro-cli`, and `claude` means `claude`. With both installed, or neither, `--harness` is required and leaving it out
-  is a usage error (exit `64`). `fake` is for tests (see [the `fake` harness](#the-fake-harness-test-only)) and is never a default: it runs no agent and replays the reply, exit status and
+  `--harness` takes `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp` or `fake`. Without it, `flow run` uses the one
+  runner harness that `~/.konductor/installs` records as installed, whatever the install's target: `kiro-cli-v2` and
+  `kiro-v3` mean `kiro-cli`, and `claude` means `claude`. With both installed, or neither, `--harness` is required and
+  leaving it out is a usage error (exit `64`). The two ACP harnesses are never a default either, and an adapter that is
+  on `PATH` does not count as an installed runner harness. `fake` is for tests (see [the `fake`
+  harness](#the-fake-harness-test-only)) and is never a default: it runs no agent and replays the reply, exit status and
   duration that a JSON script gives for each stage. The script is named by `--fake-script <path>` or by
   `KONDUCTOR_FAKE_SCRIPT`, and the flag wins. Without one, `--harness fake` is a usage error. `--fake-script` is left
   out of `--help` because it is for tests. The script format is described in
@@ -1285,6 +1292,66 @@ directory or anything bigger is treated as not there, and a link is never follow
   as on `kiro-cli`, and a Kiro agent file of the same name does not count. The catalog finds the agent by its `name`, as
   Claude Code does (see Trust below).
 
+  `kiro-cli-acp` and `claude-acp` run each stage through an ACP adapter, a program that speaks the Agent Client
+  Protocol, version 1, with newline-delimited JSON on its standard input and output. The runner starts one adapter for
+  each stage, in the project root and in its own process group, starts a session, sends the stage prompt, and reads the
+  agent's message text from the updates. It keeps the last 1 MiB of that text and reads the `KONDUCTOR_RESULT` line from
+  it as for the other harnesses. Reasoning and every other update are dropped. The engine installs no adapter:
+
+  - `kiro-cli-acp` runs `kiro-cli acp`, so it needs `kiro-cli` on `PATH` (3.5.0 or later) and a signed-in Kiro CLI. A V2
+    agent file gets `--agent <id> --agent-engine v2`, and a V3 file gets `--agent-engine v3` and runs as the session
+    mode named by the agent.
+  - `claude-acp` runs `claude-agent-acp`, so it needs that program on `PATH` (0.108.1 or later; the npm package is
+    `@agentclientprotocol/claude-agent-acp`) and a signed-in Claude Code. It runs agents that are defined in the
+    project: the adapter is told to read project settings only, so an agent in your home folder is a usage error (exit
+    `64`) before the first stage. The runner sets the permission mode `default` before the first prompt, and a session
+    that does not confirm it fails the stage. The settings file of the project, `.claude/settings.json`, is part of the
+    tool configuration that the trust hash covers, and a rule in it can still approve a tool without a request, as it
+    can on `claude`.
+
+  The agent file is the one source of allow rules that the runner uses. When the adapter asks to use a tool
+  (`session/request_permission`), the runner allows it, once, only if a rule of the agent file names that tool: the
+  `allowedTools` or `permissions.rules` of a Kiro file, or an item of the `tools` of a Claude file. It picks the option
+  by its kind and never one that lasts beyond the request. Any other request is refused, and the stage is `blocked` with
+  `SESSION_FAILED`, the tool and the agent file whose rules decided it in the line on stderr, and the run `halted`. Kiro
+  sends a request only when its own policy did not allow the tool, and the runner then answers from the agent file
+  alone. The rules that Kiro holds in its own stores, and what a user chose to always allow there, are applied by Kiro
+  without a request, and they were not verified: a tool that one of them allows can run although the agent file does not
+  list it. A session that does not run as the agent the stage names fails the stage, and there is no default agent to
+  fall back to. The agent file is read before the adapter starts and again when the stage ends, and a stage during which
+  the adapter rewrote it fails, with a line that names the file and says whether it is gone or its content differs. A
+  link to an agent file counts as that file, and its target is what is hashed. A rule that the runner cannot read as a
+  plain tool name, such as a Kiro rule that is scoped to some commands, allows nothing. So does a tool name that starts
+  with `-`, as on `claude`: it could be read as a flag, and no real tool starts with one. A rule that ends in `_*`,
+  `/*`, `:*` or `.*`, such as `mcp__server__*`, allows the tools whose names start with what comes before the `*`, and a
+  `*` anywhere else allows nothing. The `claude` harness hands such rules to Claude Code, which reads them itself, and
+  the ACP runner has no other matcher to follow. At the time limit the runner sends `session/cancel`, waits 10 seconds,
+  then ends the adapter's process group as for the CLI harnesses. Only that limit makes a stage `blocked` with
+  `TIMEOUT`: any other end of an adapter is `SESSION_FAILED`, even an exit status of 124 or 137, which `timeout` uses.
+  Like a CLI session, the adapter starts under `timeout` (or `gtimeout`) where there is one, with a limit set beyond the
+  stage limit, the 10 second wait and the grace period, so a limit still ends the group if the owner is killed. Without
+  `timeout` the limit lasts only while `flow run` does, and the warning about it is printed for the ACP harnesses too.
+  The agent's message text is kept to its last 1 MiB, as the stage result is read from that end. An adapter is looked
+  for in the absolute folders of `PATH` only, as `kiro-cli` and `claude` are. One that is not there is a usage error
+  (exit `64`) before the first stage, as a missing `kiro-cli` or `claude` is, and there is no fallback to the CLI
+  harness. An adapter that serves ACP version 2 only is refused with a message that names the version. A failed stage
+  also shows the last 4 KiB of the adapter's standard error under the failure line, cut to printable text, as on the CLI
+  harnesses. When the adapter wrote more than 4 KiB, the note says that only the end is shown. `flow view` does not accept the ACP harness names. For example:
+
+  ```bash
+  konductor flow run hello-plan --harness kiro-cli-acp --goal "Create a file named hello.txt that contains hello."
+  # stage plan: passed
+  # stage implement: passed
+  # run 20261118-2223-nmwo1: passed
+  ```
+
+  Some Kiro CLI builds rewrite a writable agent file when a session starts: they add an MCP server, tools and allow
+  rules to it. The 3.5.0 build this step was checked on does this, for `kiro-cli chat` too. On such a build every
+  `kiro-cli-acp` stage fails with the message "the agent file `<path>` of `<id>` changed while the stage ran", because
+  the stage ran with permissions that were not the ones you confirmed. The runner detects the rewrite after the stage.
+  It cannot prevent it or undo what the stage did. A read-only agent file in a read-only `.kiro/agents` folder
+  (`chmod 444` on the files and `chmod 555` on the folder) stops the rewrite, and the run then passes.
+
   The run state is `.konductor/runs/<run-id>/state.json` under the project root, replaced whole at each change. It holds
   the `goal` of the run, so `flow run --json`, which prints the state, shows it too, and on Unix the run folder is made
   with mode 0700 and `state.json` with 0600. Next to it the run folder holds `events.jsonl` (mode 0600), a log with one
@@ -1298,16 +1365,18 @@ directory or anything bigger is treated as not there, and a link is never follow
   last 1 MiB), its standard error tail and the harness notes, as JSON Lines with secret-looking values shown as
   `(not shown)`. A session that gave back nothing writes no file. This is best effort: a secret that does not look like
   one is kept. A failed write prints one `warning:` line and does not change the stage's result. Each start removes
-  `stages/` from all but the newest 20 runs, and keeps their `state.json`. While a session runs the state also holds
-  `session_group`, its process group and the start time of that group's leader, and the next state write after the
-  session ends removes it. `flow run` makes sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and
-  adds it if it is missing, keeping every other line. Only one run is active in a workspace: the run holds an OS file
-  lock on `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second)
-  and the run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process
-  ends, however it ends, so a run that such a process left `running` reads as `halted` on the next start. A session has
-  its own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP reaches the owner and not the session. On
-  `kiro-cli` and on `claude`, the owner handles SIGINT, SIGQUIT (Ctrl-\), SIGTERM and SIGHUP while the run is active: it
-  prints one line that it is stopping the session, sends the terminate signal to the session's whole group, waits 10
+  `stages/` from all but the newest 20 runs, and keeps their `state.json`.
+  On `kiro-cli-acp` and `claude-acp`, a stage's file keeps only its final message for now.
+  While a session runs the state also holds `session_group`, its process group and
+  the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
+  sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
+  keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
+  `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the
+  run id, and a second `flow run` exits `75` with a message that names that PID. The lock ends when its process ends,
+  however it ends, so a run that such a process left `running` reads as `halted` on the next start. A session has its
+  own process group, so a Ctrl-C in the terminal, a SIGTERM or a SIGHUP reaches the owner and not the session. On
+  `kiro-cli`, on `claude` and on the two ACP harnesses, the owner handles SIGINT, SIGQUIT (Ctrl-\), SIGTERM and SIGHUP while the run is active: it
+  prints one line that it is stopping the session, sends the terminate signal to the session's whole group (on an ACP harness, with no `session/cancel` first), waits 10
   seconds, kills what is left, marks the stage `blocked` with `SESSION_FAILED`, writes the run as `halted` and exits
   `1`, the same code as any halted run. There is no separate interrupted status. A second signal while the session is
   being ended is ignored. A signal that arrives between two stages starts no further session. A SIGKILL cannot be
@@ -1348,17 +1417,26 @@ directory or anything bigger is treated as not there, and a link is never follow
   `--json` the envelope's `code` tells them apart: `already_running` (with `run_id` and `pid`) or `lock_unreadable`.
 
 
-- `flow trust <name>` shows what the workflow will run and asks you to confirm it. To confirm, you type the first 8
-  characters of the trust hash, which the summary shows. A bare `y` does not confirm, so a key pressed before the
-  summary was on screen cannot trust a workflow you have not read. On a match it records the workflow's trust hash. On a
-  workflow that is already trusted at its current hash it says so and exits 0; `--yes` records it again without the
-  summary or the question. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
+- `flow trust <name>` shows what the workflow will run and asks you to confirm it: `Trust 'plan' (8bb804da)? [y/N]`,
+  with the workflow name and the first 8 characters of its trust hash. Only `y` or `yes`, in any case, confirms.
+  Anything else is no. The command shows the question first and then drops the input that was already waiting and the
+  input that arrives in the next 500 ms, so a key pressed before the question was on screen does not answer it. That
+  lowers the risk and does not remove it. On a slow remote terminal (ssh, mosh), input still in flight after the
+  500 ms can arrive later and answer the question, so do not type ahead there and read the question before you answer.
+  A `y` followed by Ctrl-D with no line end is not an answer: the line must end with Enter, and a partial line at the
+  end of the input is no. If something you typed in those 500 ms was dropped, the terminal says so. A terminal that
+  is not in line mode, a process that is not in the foreground of its terminal, and a command whose input and output
+  are different terminals cannot be asked, and the command exits 77 as it does without a terminal, naming which of
+  these it was. On yes it records the workflow's
+  trust hash. On a workflow that is already trusted at its current hash it says so and exits 0; `--yes` records it
+  again without the summary or the question. `flow run` and `flow verify` ask the same way, with `and run it` and
+  `and verify it` after the name. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
   below), `flow trust` says so, exits 0 and writes nothing. There is no repo-wide form.
 
-- `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, and makes a new
+- `flow view [<name>]` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, and makes a new
   one in the project's `.konductor/workflows/` (a session with no project folder answers `no_project`; with no git
   folder and no `.konductor/`, the working folder is the project), on the loopback
-  address (`127.0.0.1`, a port the system picks, never another address) and prints one line:
+  address (`127.0.0.1`, a port the system picks or the one that `--port` names, never another address) and prints one line:
   `http://127.0.0.1:<port>/#<code>`. Open it in a browser. It opens no browser itself. The code is in the fragment,
   which a browser never sends to a server. It works once and for 60 seconds, so open the address at once, or stop the
   command with Ctrl+C and start it again. The code is not in the process list or in any log line. Every call to the
@@ -1384,10 +1462,24 @@ directory or anything bigger is treated as not there, and a link is never follow
   in the runner, the workspace lock, and the harness, with its lock and state in `.konductor/runs/` of the project root,
   which is found as `flow run` finds it, and with its sessions started there. So a view started in a folder below the
   root and a `flow run` at the root contend for one lock. `.konductor/runs/` is made, with `.konductor/.gitignore`, when
-  the first run starts. A workflow that is not in a project is refused a run. The canvas cannot grant trust.
+  the first run starts. A workflow that is not in a project is refused a run. No call of the canvas grants trust.
   `trust_required` names the command to run in a terminal. If the workflow needs your confirmation and there is a
-  terminal, `flow view` shows the summary of `flow trust` and asks the same question before the server starts. If you
-  cancel, or there is no terminal, the server still starts, and a run is refused until you run `flow trust <name>`. A
+  terminal, `flow view` shows the summary of `flow trust` and asks the same question before the server starts, when
+  you gave a name. If you cancel, or there is no terminal, the server still starts, and a run is refused until you run
+  `flow trust <name>`. A Run from the page of a workflow that is still not trusted asks at the same terminal while the
+  page waits (`y` trusts it and starts the run; the page waits up to 12 seconds). That question shows every stage's
+  prompt in full with its `{run.<param>}` references unfilled, the params with their defaults and each stage's outcome,
+  as well as the summary, and every line the page wrote (the summary, each stage's header, its prompt and outcome,
+  the goal and the params) starts with `| `. A Ctrl+C ends the question with "Question cancelled with Ctrl+C", and the
+  terminate signal or a hangup with "The server stopped while the question was open"; neither trusts anything. A `y`
+  trusts that text, as `flow trust` does, and does not cover the
+  goal or the params of the Run, which are listed apart: a later Run of the same file with another goal asks nothing.
+  Nothing is asked if the question would take more than 200 rows plus the closing three lines, or 16 KiB (a line
+  counts as the rows it wraps to at the width of the terminal, 80 if unknown, and three or more blank lines, or
+  identical ones, show as one marker; the page then gets `trust_required`). No question is asked while a run or a verify holds the lock, for 10 seconds
+  after a question that nobody answered, or after three declines, unanswered questions and questions too long to show
+  in one `flow view`. Any other start during a question gets `trust_pending` and starts nothing, and a `n` gives
+  `trust_declined`, which the same file keeps until it changes. A
   save that changes the bytes of the workflow, even a comment, leaves the record as it is, so the file no longer matches
   it and the next run needs `flow trust` again. A save ignores the mode of the file: it writes a new file in the same
   folder and renames it over the old one, so a read-only file is replaced and keeps its mode, and the page shows it as
@@ -1424,6 +1516,31 @@ directory or anything bigger is treated as not there, and a link is never follow
   $ konductor flow view hello-plan --harness fake --fake-script script.json
   http://127.0.0.1:34227/#d5f803450de8a39b039fc7a1d5e265e2e4d21fddcf3445438c184c0fe3496b32
   ```
+
+  **On a remote host.** `--port <n>` (1 to 65535) makes the server listen on that port of `127.0.0.1` and no other
+  address, and there is no flag for one. Without it the system picks a port. A port that cannot be bound exits `74`,
+  names the port and prints no launch address, and before the trust question is asked, so a taken port costs you no
+  answer. Open the tunnel first, then start `flow view`, because the launch code is good for one use and lasts 60
+  seconds from the moment it is printed. Use the same number on both sides of the tunnel. The server accepts only the
+  `Host` of its own port, so a tunnel with two numbers gets 403 `forbidden_host`:
+
+  ```text
+  $ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8123:127.0.0.1:8123 <host>
+  ```
+
+  Then on the host, `konductor flow view <name> --port 8123`, and open the printed address in the browser on your own
+  machine. Pick a port that nobody uses. If another user of the host holds it, `flow view` exits `74`. If another user
+  of your own machine holds it, `ssh` stops with an error because of `ExitOnForwardFailure=yes`. If `ssh` did not stop,
+  do not open the printed address: the launch code is in that address, and whatever listens on that port on your
+  machine could read it. That a held port is refused is tested on Linux only. On macOS and BSD a program that listens
+  on all addresses on the same port does not stop a bind to `127.0.0.1`, so pick an unused port there too.
+
+- `flow view` with no name looks nothing up and asks no trust question. The server starts with no workflow open, and
+  the page or a client opens, copies or makes one. The session has no `root` until then, and `getWorkflow`,
+  `saveWorkflow`, `checkWorkflow` and `startRun` answer 409 `no_workflow_open`, with a `fix`. `listRuns` answers an
+  empty list, and the workflows of the project are still listed. A name that is not a name is still a usage error, `64`.
+  Without a project, the note about the missing project is still printed, and making a workflow answers
+  `no_project` (contract 1.30.0).
 
 **Trust.** A project workflow runs only after you confirm it, once for each workflow. So does any workflow with a
 `run` check, in every scope, because the check starts a program with your rights. The summary shows each command whole.
@@ -1639,8 +1756,8 @@ when none or both runner harnesses are installed, or a stage agent that the harn
 `65` when the workflow has errors, `74` when the trust record cannot be kept or changed (no usable home folder, a file
 error, or a record that is damaged or from a newer Konductor; a record that cannot be read only trusts nothing), or when
 `flow run`, `flow trust`, `flow verify` or `flow stop` needs `HOME` and it is unset or not an absolute path, or when
-`flow view` has no page folder or cannot bind its port, `75` when the workspace lock refuses the run, and `77` when the
-workflow is not trusted and you did not confirm it, there was no terminal, or `--trust` did not match, or when the
+`flow view` has no page folder or cannot bind its port (with `--port`, the message names the port), `75` when the
+workspace lock refuses the run, and `77` when the workflow is not trusted and you did not confirm it, there was no terminal, or `--trust` did not match, or when the
 project root would be the home folder.
 
 
@@ -1931,8 +2048,8 @@ like any other usage error.
     guidance
   - `flow check` and `flow show` reading workflow files through the `workflow-engine/` crates
   - `flow view` starting the canvas server on a workflow, which the browser page uses to edit, save and run it
-  - `flow run` running a workflow on `kiro-cli` (Kiro CLI V2 and V3), on `claude` (Claude Code), or on the `fake`
-    harness, which is for tests,
+  - `flow run` running a workflow on `kiro-cli` (Kiro CLI V2 and V3), on `claude` (Claude Code), through the ACP
+    adapters of those two (`kiro-cli-acp` and `claude-acp`), or on the `fake` harness, which is for tests,
     with its run state in `.konductor/runs/` and one run at a time per workspace
   - `verify-run` checking a SOP session file against its gate boundaries and
     reporting one exit code, including exit code 2 for an unresolved gating finding

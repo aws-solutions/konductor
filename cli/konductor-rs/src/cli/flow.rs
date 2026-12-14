@@ -21,12 +21,14 @@
 // directory and stops at the git top folder (the folder that holds `.git`), and it refuses a root that is `$HOME`
 // before it searches for `.konductor/`. `flow check` and `flow show` still use the current directory as in 1c.
 //
-// Harness: `--harness` takes `kiro-cli`, `claude` or `fake`. Without it the one runner harness that the install index
-// records is used (`flow_harness.rs` reads the index). A stage whose agent the harness cannot see is a usage error (exit
-// 64) before the first stage and before the trust question.
+// Harness: `--harness` takes `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp` or `fake`. Without it the one runner
+// harness that the install index records is used (`flow_harness.rs` reads the index); an ACP harness is never chosen
+// that way. A stage whose agent the harness cannot see is a usage error (exit 64) before the first stage and before
+// the trust question.
 //
-// Interrupts: on Kiro CLI and on Claude Code, SIGINT, SIGTERM and SIGHUP end the running session's process group
-// through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any halted run.
+// Interrupts: on Kiro CLI, on Claude Code and on their ACP adapters, SIGINT, SIGTERM and SIGHUP end the running
+// session's process group through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any
+// halted run.
 //
 // Trust: a project workflow, any workflow with a `run` check, and any workflow in a repository that has tool
 // configuration files, runs only after the user confirmed its trust hash. The hash is made from the bytes the loader
@@ -44,10 +46,10 @@ use workflow_adapters::members::{swept_lines, Audience};
 use workflow_adapters::process::current_owner;
 use workflow_adapters::{
     check_ports, config_folders, find_program, record_root, resolve_harness, scan_repo_config,
-    ClaudeHarness, FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore, FileTrustStore, Found,
-    HarnessChoice, InstalledFiles, KiroHarness, Library, Located, Lookup, ProjectDir, Scope,
-    Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, StopCheck, StopMarker,
-    SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
+    AcpHarness, AcpKind, ClaudeHarness, FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore,
+    FileTrustStore, Found, HarnessChoice, InstalledFiles, KiroHarness, Library, Located, Lookup,
+    ProjectDir, Scope, Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, StopCheck,
+    StopMarker, SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
@@ -61,12 +63,15 @@ use workflow_core::trust::{
 };
 use workflow_core::{check_text, parse_reference, Checked, Reference, ReferenceError};
 
-use crate::cli::flow_harness::{check_claude_agents, check_kiro_agents, installed_runners};
+use crate::cli::flow_harness::{
+    check_claude_acp_agents, check_claude_agents, check_kiro_agents, installed_runners,
+};
 use crate::cli::flow_interrupt;
 use crate::cli::output::{self, status, ColorMode};
 use crate::cli::FlowAction;
 
 mod stop;
+mod trust_ask;
 mod verify;
 mod view;
 
@@ -91,8 +96,8 @@ const EXIT_ROOT_IS_HOME: u8 = 77;
 const EXIT_NOT_TRUSTED: u8 = 77;
 /// The environment variable that holds a trust hash, in place of `--trust`.
 const TRUST_ENV: &str = "KONDUCTOR_TRUST";
-/// How many characters of the trust hash the user types to confirm.
-const CODE_LENGTH: usize = 8;
+/// How many characters of the trust hash the question shows. The summary shows all of it.
+const HASH_PREFIX_LENGTH: usize = 8;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Command {
@@ -215,12 +220,14 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
             harness,
             fake_script,
             end_leftovers,
+            port,
         } => view::view(
             view::Args {
                 name,
                 harness,
                 fake_script,
                 end_leftovers,
+                port,
                 fake_script_env: std::env::var_os(FAKE_SCRIPT_ENV),
             },
             cwd,
@@ -670,7 +677,11 @@ fn run_workflow(
         find_program(&["kiro-cli"], None).and_then(|path| path.to_str().map(str::to_string));
     let claude_program =
         find_program(&["claude"], None).and_then(|path| path.to_str().map(str::to_string));
+    let claude_acp_program = find_program(&["claude-agent-acp"], None)
+        .and_then(|path| path.to_str().map(str::to_string));
     let claude_catalog = claude_catalog(context);
+    // The ACP harnesses search for agents where the CLI harness of the same tool does.
+    let uses_claude_agents = matches!(choice, HarnessChoice::Claude | HarnessChoice::ClaudeAcp);
     let script = match &choice {
         HarnessChoice::Fake { script } => match Script::load(script) {
             Ok(script) => Some(script),
@@ -681,7 +692,10 @@ fn run_workflow(
         },
         // A stage whose agent the harness cannot see fails before the first stage, and before the trust question: the
         // user has to change the install or the folder, so nothing is shown that cannot run.
-        HarnessChoice::KiroCli | HarnessChoice::Claude => {
+        HarnessChoice::KiroCli
+        | HarnessChoice::Claude
+        | HarnessChoice::KiroCliAcp
+        | HarnessChoice::ClaudeAcp => {
             // A session starts in the project root, which a path that is not UTF-8 cannot be given to the launcher as.
             if context.project_root.to_str().is_none() {
                 return usage_error(
@@ -692,8 +706,15 @@ fn run_workflow(
                 );
             }
             let stages = &prepared.workflow.stages;
-            let visible = if choice == HarnessChoice::Claude {
+            let visible = if uses_claude_agents {
                 check_claude_agents(stages, &claude_catalog, context.project_root, context.home)
+                    .and_then(|()| {
+                        if choice == HarnessChoice::ClaudeAcp {
+                            check_claude_acp_agents(stages, &claude_catalog)
+                        } else {
+                            Ok(())
+                        }
+                    })
             } else {
                 check_kiro_agents(stages, &kiro_catalog, context.project_root, context.home)
             };
@@ -713,7 +734,19 @@ fn run_workflow(
                     err,
                 );
             }
-            if choice == HarnessChoice::KiroCli && kiro_program.is_none() {
+            if choice == HarnessChoice::ClaudeAcp && claude_acp_program.is_none() {
+                return usage_error(
+                    "`claude-agent-acp` was not found in an absolute folder of `PATH`. A relative or empty `PATH` entry is \
+                     not searched, so a file in the project cannot stand in for it. Install the adapter or fix `PATH`, \
+                     then run the workflow again.",
+                    context,
+                    out,
+                    err,
+                );
+            }
+            if matches!(choice, HarnessChoice::KiroCli | HarnessChoice::KiroCliAcp)
+                && kiro_program.is_none()
+            {
                 return usage_error(
                     "`kiro-cli` was not found in an absolute folder of `PATH`. A relative or empty `PATH` entry is not \
                      searched, so a file in the project cannot stand in for it. Install Kiro CLI or fix `PATH`, then run \
@@ -750,7 +783,7 @@ fn run_workflow(
     let interrupt = Arc::new(AtomicBool::new(false));
     // A `run` check starts a program on any harness, so it needs the handler too.
     let has_run_check = prepared.workflow.has_run_check();
-    if has_run_check || matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Claude) {
+    if has_run_check || !matches!(choice, HarnessChoice::Fake { .. }) {
         if let Err(error) = flow_interrupt::watch(&interrupt) {
             let message =
                 format!("Interrupts cannot be handled, so the run was not started: {error}");
@@ -764,7 +797,12 @@ fn run_workflow(
     let check_launcher = SystemLauncher::new().with_interrupt(Arc::clone(&interrupt));
     // Without `timeout` the stage limit lasts only while this process does. One line says so before the first session,
     // and before the first check.
-    if (matches!(choice, HarnessChoice::KiroCli) || has_run_check) && !launcher.guards_limit() {
+    if (matches!(
+        choice,
+        HarnessChoice::KiroCli | HarnessChoice::KiroCliAcp | HarnessChoice::ClaudeAcp
+    ) || has_run_check)
+        && !launcher.guards_limit()
+    {
         let _ = writeln!(err, "warning: {NO_TIMEOUT_WARNING}");
     }
     let started = match start(
@@ -827,6 +865,7 @@ fn run_workflow(
         Programs {
             kiro: kiro_program.as_deref(),
             claude: claude_program.as_deref(),
+            claude_acp: claude_acp_program.as_deref(),
         },
         context.project_root,
         context.color,
@@ -845,7 +884,7 @@ fn run_workflow(
         if !json {
             let _ = writeln!(out, "{}", stage_line(stage));
         }
-        // What blocked the stage, for a person. It is not part of the run state.
+        // What blocked the stage, for a person. The stage keeps it too, cleaned, as its detail.
         if let Some(detail) = detail {
             let _ = writeln!(err, "{prefix} {}", blocked_detail_line(&stage.name, detail));
         }
@@ -886,6 +925,7 @@ fn run_workflow(
 struct Programs<'a> {
     kiro: Option<&'a str>,
     claude: Option<&'a str>,
+    claude_acp: Option<&'a str>,
 }
 
 /// The harness of a run. `script` is the loaded fake script, which only the `fake` harness has. A real harness starts
@@ -920,6 +960,10 @@ fn build_harness<'a>(
             let note = Box::new(move |line: &str| {
                 let _ = writeln!(std::io::stderr(), "{prefix} {line}");
             });
+            let test_limits = (
+                acp_test_limit(ACP_TEST_LIMIT_ENV),
+                acp_test_limit(ACP_TEST_GRACE_ENV),
+            );
             match choice {
                 HarnessChoice::Claude => Box::new(
                     ClaudeHarness::new(
@@ -931,7 +975,31 @@ fn build_harness<'a>(
                     )
                     .with_console(console),
                 ),
-                _ => Box::new(
+                HarnessChoice::KiroCliAcp => Box::new(
+                    AcpHarness::new(
+                        launcher,
+                        kiro_catalog,
+                        AcpKind::KiroCli,
+                        programs.kiro.expect("checked above: kiro-cli was found"),
+                        &cwd,
+                        note,
+                    )
+                    .with_test_limits(test_limits.0, test_limits.1),
+                ),
+                HarnessChoice::ClaudeAcp => Box::new(
+                    AcpHarness::new(
+                        launcher,
+                        claude_catalog,
+                        AcpKind::Claude,
+                        programs
+                            .claude_acp
+                            .expect("checked above: claude-agent-acp was found"),
+                        &cwd,
+                        note,
+                    )
+                    .with_test_limits(test_limits.0, test_limits.1),
+                ),
+                HarnessChoice::KiroCli | HarnessChoice::Fake { .. } => Box::new(
                     KiroHarness::new(
                         launcher,
                         kiro_catalog,
@@ -944,6 +1012,22 @@ fn build_harness<'a>(
             }
         }
     }
+}
+
+/// Environment variables that shorten the time limit of an ACP stage and the wait after `session/cancel`, in
+/// milliseconds. The limit is 30 minutes and the wait is 10 seconds, so a test of the time limit sets these. They can
+/// only make the limits shorter, and they are read in debug builds only: a release build ignores them.
+const ACP_TEST_LIMIT_ENV: &str = "KONDUCTOR_ACP_TEST_LIMIT_MS";
+const ACP_TEST_GRACE_ENV: &str = "KONDUCTOR_ACP_TEST_GRACE_MS";
+
+#[cfg(debug_assertions)]
+fn acp_test_limit(name: &str) -> Option<u64> {
+    std::env::var(name).ok()?.trim().parse().ok()
+}
+
+#[cfg(not(debug_assertions))]
+fn acp_test_limit(_name: &str) -> Option<u64> {
+    None
 }
 
 /// `stage plan: passed`, or `stage plan: blocked (RESULT_MISSING)`.
@@ -1344,7 +1428,7 @@ fn run_assessment(
     if !matches!(choice, HarnessChoice::Fake { .. }) {
         add_cross_mismatches(context, checked, &mut assessment.ambiguous_agents, summary);
     }
-    if *choice == HarnessChoice::Claude {
+    if matches!(choice, HarnessChoice::Claude | HarnessChoice::ClaudeAcp) {
         // The summary above is the Claude catalog. The search from the current folder is compared as well, because
         // the hash scan starts there, so a file nearer to it is never left unshown.
         add_claude_mismatches(
@@ -1478,8 +1562,8 @@ impl Summary {
     /// The summary of `flow run` with `choice`.
     fn of_run(choice: &HarnessChoice) -> Summary {
         match choice {
-            HarnessChoice::KiroCli => Summary::Kiro,
-            HarnessChoice::Claude => Summary::Claude,
+            HarnessChoice::KiroCli | HarnessChoice::KiroCliAcp => Summary::Kiro,
+            HarnessChoice::Claude | HarnessChoice::ClaudeAcp => Summary::Claude,
             HarnessChoice::Fake { .. } => Summary::Cwd,
         }
     }
@@ -1827,6 +1911,13 @@ fn not_trusted(
     refusal("trust_required", message, Some(hash), context, out, err)
 }
 
+/// Why a person cannot be asked, as a clause for a sentence: no terminal, or a terminal that cannot take the question.
+fn cannot_ask_because(terminal: &dyn Terminal) -> &'static str {
+    terminal
+        .why_unavailable()
+        .unwrap_or("there is no terminal to ask")
+}
+
 /// The trust refusal when there is no terminal to ask. Under `--json` its envelope has no `trust_hash`: the text tells the
 /// caller not to take the hash from a script, and handing it out here would let a script feed it straight back to
 /// `--trust`. The hash is in `flow check`, and in the refusal for a `--trust` that did not match.
@@ -1992,8 +2083,9 @@ fn gate(
             } else {
                 String::new()
             };
+            let reason = cannot_ask_because(&*ports.terminal);
             let message = format!(
-                "The workflow `{name}` is not trusted, and there is no terminal to ask, so {nothing}.{why} Review \
+                "The workflow `{name}` is not trusted, and {reason}, so {nothing}.{why} Review \
                  it and the files it lists with `konductor flow trust {name}` in a terminal. To run it once without \
                  a terminal, pass `--trust <hash>` (or set {TRUST_ENV}=<hash>) with the hash of the version you \
                  reviewed. Do not take the hash from a file in the repository, such as `.envrc`, or work it out in the \
@@ -2016,12 +2108,12 @@ fn gate(
                     err,
                 ));
             };
-            let question = if assessment.for_verify {
-                "Trust this workflow and verify it?"
+            let then = if assessment.for_verify {
+                " and verify it"
             } else {
-                "Trust this workflow and run it?"
+                " and run it"
             };
-            if !confirmed_with(ports, &summary, hash, question) {
+            if !confirmed_with(ports, name, &summary, hash, then) {
                 let message = format!("The workflow `{name}` was not trusted, so {nothing}.");
                 return Err(not_trusted(&message, hash, context, out, err));
             }
@@ -2038,26 +2130,57 @@ fn gate(
     }
 }
 
-/// Shows the summary and asks the user to type the first characters of `hash`. A bare yes is not enough: a key
-/// pressed before the summary was on screen is already waiting in the input, and it must not be able to confirm what
-/// the user has not seen.
-fn confirmed(ports: &mut TrustPorts, summary: &str, hash: &str, then_run: bool) -> bool {
-    let what = if then_run {
-        "Trust this workflow and run it?"
-    } else {
-        "Trust this workflow?"
-    };
-    confirmed_with(ports, summary, hash, what)
+/// Shows the summary and asks the user to answer y or n. The question names the workflow, which the first line of the
+/// summary also does, and the first characters of its hash.
+fn confirmed(
+    ports: &mut TrustPorts,
+    name: &str,
+    summary: &str,
+    hash: &str,
+    then_run: bool,
+) -> bool {
+    confirmed_with(
+        ports,
+        name,
+        summary,
+        hash,
+        if then_run { " and run it" } else { "" },
+    )
 }
 
-/// [`confirmed`] with the question as it is put.
-fn confirmed_with(ports: &mut TrustPorts, summary: &str, hash: &str, what: &str) -> bool {
-    let code: String = hash.chars().take(CODE_LENGTH).collect();
-    let question = format!(
-        "{what} To confirm, type {code} (the first {CODE_LENGTH} characters of the trust hash). Anything else \
-         cancels:"
+/// [`confirmed`] with the name of the workflow, and the words that follow it in the question: what else a yes does.
+///
+/// A key pressed before the question was on screen is already waiting in the input, and it must not answer what the
+/// user has not seen. The terminal shows the question, drops the input that waits and the input that arrives in the
+/// next moment, and only then reads a line (`Terminal::confirm`). That lowers the risk and does not remove it: input
+/// that is still on its way after the drop is read as the answer. The question names the workflow and the start of
+/// its hash, and a line before it says the same, so a `y` is tied to text that stays on screen when a long summary
+/// scrolls away.
+fn confirmed_with(
+    ports: &mut TrustPorts,
+    name: &str,
+    summary: &str,
+    hash: &str,
+    then: &str,
+) -> bool {
+    let (shown, question) = trust_question(name, summary, hash, then);
+    ports.terminal.confirm(&shown, &question)
+}
+
+/// What the terminal shows for a trust question: the summary closed by the line that names it, and the question. The
+/// question of `flow view` has the same words, so a person who knows one knows the other.
+fn trust_question(name: &str, summary: &str, hash: &str, then: &str) -> (String, String) {
+    let name = workflow_core::trust::plain(name);
+    let prefix: String = hash.chars().take(HASH_PREFIX_LENGTH).collect();
+    let lines = summary.lines().count();
+    // The line stands apart from the summary by one blank line, whatever the summary ended with.
+    let shown = format!(
+        "{}\n\nSummary of '{name}' above: {lines} {}, trust hash {prefix}.\n",
+        summary.trim_end_matches('\n'),
+        if lines == 1 { "line" } else { "lines" }
     );
-    ports.terminal.confirm(summary, &question, &code)
+    let question = format!("Trust '{name}' ({prefix}){then}? [y/N] ");
+    (shown, question)
 }
 
 /// `flow trust <name> [--yes]`.
@@ -2125,16 +2248,22 @@ fn trust_workflow(
     }
     if !yes {
         if !ports.terminal.is_available() {
+            let reason = cannot_ask_because(&*ports.terminal);
+            let mut reason_chars = reason.chars();
+            let reason = reason_chars
+                .next()
+                .map(|first| first.to_uppercase().chain(reason_chars).collect::<String>())
+                .unwrap_or_default();
             let message = format!(
-                "There is no terminal to ask, so `{reference}` was not trusted. Run `konductor flow trust {reference}` in a \
-                 terminal, or pass `--yes` to confirm without being asked."
+                "{reason}, so `{reference}` was not trusted. Run `konductor flow trust {reference}` in a terminal, or \
+                 pass `--yes` to confirm without being asked."
             );
             return refuse_without_terminal(&message, context, out, err);
         }
         let Some(summary) = summary_text(&subject) else {
             return runtime_error("The workflow cannot be summarised.", context, out, err);
         };
-        if !confirmed(ports, &summary, hash, true) {
+        if !confirmed(ports, &reference, &summary, hash, false) {
             let message = format!("The workflow `{reference}` was not trusted.");
             return not_trusted(&message, hash, context, out, err);
         }
@@ -2304,7 +2433,8 @@ mod tests {
             no.shown[0]
         );
         assert!(
-            no.questions[0].starts_with("Trust this workflow and verify it?"),
+            no.questions[0].starts_with("Trust '")
+                && no.questions[0].ends_with(" and verify it? [y/N] "),
             "{}",
             no.questions[0]
         );
@@ -3254,27 +3384,51 @@ mod tests {
 
     // --- trust ------------------------------------------------------------------------------------------------
 
-    /// A terminal that answers from a list and keeps what it was shown.
+    /// What the terminal was shown, without the line that `confirmed_with` adds after the summary.
+    fn summary_part(shown: &str) -> String {
+        let summary = shown
+            .rsplit_once("\n\nSummary of '")
+            .map_or(shown, |(summary, _)| summary);
+        format!("{summary}\n")
+    }
+
+    /// A terminal that answers from lists and keeps what it was shown. Like a real one, it gives what is waiting
+    /// before what arrived in the drain window, and that before what is typed after it, and it drops the first two
+    /// only when it is told to discard.
     struct Scripted {
         available: bool,
-        answers: Vec<bool>,
+        /// Typed before the question was shown.
+        waiting: Vec<String>,
+        /// Arrives inside the drain window, after the question was shown.
+        late: Vec<String>,
+        /// Typed after the drain window.
+        typed: Vec<String>,
         shown: Vec<String>,
         questions: Vec<String>,
-        /// What the user would have to type for each question.
-        codes: Vec<String>,
+        /// The port calls, in order.
+        calls: Vec<&'static str>,
         /// Runs after the summary is shown and before the answer is given, like an edit made while the user reads.
         while_reading: Option<Box<dyn Fn()>>,
+        /// What an unavailable terminal says is the matter, when it is not that there is no terminal.
+        reason: Option<&'static str>,
     }
 
     impl Scripted {
+        /// `answers` are typed after the question, as `y` or `n`.
         fn new(available: bool, answers: &[bool]) -> Scripted {
             Scripted {
                 available,
-                answers: answers.to_vec(),
+                waiting: Vec::new(),
+                late: Vec::new(),
+                typed: answers
+                    .iter()
+                    .map(|yes| if *yes { "y" } else { "n" }.to_string())
+                    .collect(),
                 shown: Vec::new(),
                 questions: Vec::new(),
-                codes: Vec::new(),
+                calls: Vec::new(),
                 while_reading: None,
+                reason: None,
             }
         }
     }
@@ -3284,28 +3438,45 @@ mod tests {
             self.available
         }
 
-        fn confirm(&mut self, summary: &str, question: &str, code: &str) -> bool {
+        fn why_unavailable(&self) -> Option<&'static str> {
+            (!self.available).then(|| self.reason.unwrap_or("there is no terminal to ask"))
+        }
+
+        fn show(&mut self, summary: &str, question: &str) {
+            self.calls.push("show");
             self.shown.push(summary.to_string());
             self.questions.push(question.to_string());
-            self.codes.push(code.to_string());
+        }
+
+        fn discard_pending_input(&mut self) {
+            self.calls.push("discard");
+            self.waiting.clear();
+            self.late.clear();
+        }
+
+        fn read_answer(&mut self) -> Option<String> {
+            self.calls.push("read");
             if let Some(edit) = &self.while_reading {
                 edit();
             }
-            self.answers.remove(0)
+            [&mut self.waiting, &mut self.late, &mut self.typed]
+                .into_iter()
+                .find(|queue| !queue.is_empty())
+                .map(|queue| queue.remove(0))
         }
     }
 
-    /// `flow run` and `flow trust` start the run on a yes, so they say so. `flow view` runs nothing at that point.
+    /// Only `flow run` starts the run on a yes, so only it says so. `flow trust` and `flow view` run nothing at that
+    /// point. The question names the workflow and the first 8 characters of its hash, and ends in `[y/N] `.
     #[test]
     fn the_trust_question_says_it_runs_the_workflow_only_when_it_does() {
         let home = std::env::temp_dir().join(format!("konductor-question-{}", std::process::id()));
         std::fs::create_dir_all(&home).unwrap();
+        let summary =
+            "Workflow: plan\nPath: .konductor/workflows/plan.yml\nTrust hash: 8bb804da0000\n";
         for (then_run, expected) in [
-            (
-                true,
-                "Trust this workflow and run it? To confirm, type 8bb804da ",
-            ),
-            (false, "Trust this workflow? To confirm, type 8bb804da "),
+            (true, "Trust 'plan' (8bb804da) and run it? [y/N] "),
+            (false, "Trust 'plan' (8bb804da)? [y/N] "),
         ] {
             let mut terminal = Scripted::new(true, &[false]);
             let mut store = FileTrustStore::new(Some(&home));
@@ -3313,14 +3484,83 @@ mod tests {
                 store: &mut store,
                 terminal: &mut terminal,
             };
-            assert!(!confirmed(&mut ports, "summary", "8bb804da0000", then_run));
-            assert!(
-                terminal.questions[0].starts_with(expected),
-                "{}",
-                terminal.questions[0]
-            );
+            assert!(!confirmed(
+                &mut ports,
+                "plan",
+                summary,
+                "8bb804da0000",
+                then_run
+            ));
+            assert_eq!(terminal.questions, [expected]);
         }
+        // The verify gate puts the same question with its own ending.
+        let mut terminal = Scripted::new(true, &[false]);
+        let mut store = FileTrustStore::new(Some(&home));
+        let mut ports = TrustPorts {
+            store: &mut store,
+            terminal: &mut terminal,
+        };
+        assert!(!confirmed_with(
+            &mut ports,
+            "plan",
+            summary,
+            "8bb804da0000",
+            " and verify it"
+        ));
+        assert_eq!(
+            terminal.questions,
+            ["Trust 'plan' (8bb804da) and verify it? [y/N] "]
+        );
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// When a long summary scrolls away, the last thing on screen before the question says which workflow it was
+    /// about, how long the summary was and the start of the hash.
+    #[test]
+    fn a_line_before_the_question_names_the_workflow_and_counts_the_summary_lines() {
+        let home = std::env::temp_dir().join(format!("konductor-lead-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let summary = "Workflow: plan\nPath: p.yml\nTrust hash: 8bb804da0000\n";
+        let mut terminal = Scripted::new(true, &[false]);
+        let mut store = FileTrustStore::new(Some(&home));
+        let mut ports = TrustPorts {
+            store: &mut store,
+            terminal: &mut terminal,
+        };
+        assert!(!confirmed(
+            &mut ports,
+            "plan",
+            summary,
+            "8bb804da0000",
+            true
+        ));
+        assert_eq!(
+            terminal.shown,
+            [format!(
+                "{summary}\nSummary of 'plan' above: 3 lines, trust hash 8bb804da.\n"
+            )]
+        );
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// The page-run block (the lead line and the full prompts) is only for a question the page caused. `flow run` and
+    /// `flow trust` show the plain summary, then the one line that names the workflow.
+    #[test]
+    fn flow_run_and_flow_trust_keep_the_plain_summary() {
+        let scratch = Scratch::new("trust-plain");
+        scratch.write("plan.yml", VALID);
+        let mut run = Scripted::new(true, &[false]);
+        let _ = run_trusted(&scratch, &mut run, None);
+        let mut trust = Scripted::new(true, &[false]);
+        let _ = trust_cmd(&scratch, &mut trust, Some("plan"), false, None, false);
+        for (way, terminal) in [("run", &run), ("trust", &trust)] {
+            assert_eq!(terminal.shown.len(), 1, "{way}");
+            let shown = &terminal.shown[0];
+            assert!(shown.starts_with("Workflow: plan\n"), "{way}: {shown}");
+            for absent in ["First use of", "was trusted at", "Prompt", "Outcome:"] {
+                assert!(!shown.contains(absent), "{way}: {absent:?} in\n{shown}");
+            }
+        }
     }
 
     const PASSING: &str = r#"{"stages": {"plan": {"reply": "KONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}"}}}"#;
@@ -3414,16 +3654,13 @@ mod tests {
         let (code, out, err) = run_trusted(&scratch, &mut terminal, None);
         assert_eq!(code, 0, "{out} {err}");
         assert!(ran(&scratch));
-        // The user types the first characters of the hash that the summary shows, and the question says so.
+        // The summary shows the whole hash, and the question that follows it names the workflow and the first 8.
         let hash = hash_of(&scratch, "plan");
-        assert_eq!(terminal.codes, [hash[..8].to_string()]);
         assert!(terminal.shown[0].contains(&format!("Trust hash: {hash}\n")));
-        assert!(
-            terminal.questions[0].contains(&format!("type {} ", &hash[..8])),
-            "{:?}",
-            terminal.questions
+        assert_eq!(
+            terminal.questions,
+            [format!("Trust 'plan' ({}) and run it? [y/N] ", &hash[..8])]
         );
-        assert!(!terminal.questions[0].contains("y/N"));
         let mut terminal = Scripted::new(true, &[]);
         let second = run_trusted(&scratch, &mut terminal, None);
         assert_eq!(second.0, 0, "{} {}", second.1, second.2);
@@ -3440,6 +3677,143 @@ mod tests {
         assert!(err.contains("was not trusted, so nothing ran"), "{err}");
         assert!(!ran(&scratch));
         assert!(!scratch.1.join(".konductor/trust.json").exists());
+    }
+
+    /// A `y` that was typed before the question was on screen is waiting in the input. It is dropped, not read.
+    #[test]
+    fn a_y_typed_before_the_question_does_not_confirm() {
+        let scratch = Scratch::new("trust-type-ahead");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[]);
+        terminal.waiting = vec!["y".to_string()];
+        let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED, "{err}");
+        assert!(!ran(&scratch));
+        assert!(!scratch.1.join(".konductor/trust.json").exists());
+    }
+
+    /// A `y` that arrives inside the drain window, after the question is shown, is dropped too.
+    #[test]
+    fn a_y_that_arrives_just_after_the_question_does_not_confirm() {
+        let scratch = Scratch::new("trust-late");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[]);
+        terminal.late = vec!["y".to_string()];
+        let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED, "{err}");
+        assert!(!scratch.1.join(".konductor/trust.json").exists());
+    }
+
+    /// The input is dropped after the question is shown, because a question that is not on screen yet cannot be
+    /// answered, and before the answer is read, so that nothing typed earlier is.
+    #[test]
+    fn the_input_is_dropped_after_the_question_is_shown_and_before_it_is_read() {
+        let scratch = Scratch::new("trust-order");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[true]);
+        assert_eq!(run_trusted(&scratch, &mut terminal, None).0, 0);
+        assert_eq!(terminal.calls, ["show", "discard", "read"]);
+    }
+
+    #[test]
+    fn a_y_typed_after_the_question_records_trust() {
+        let scratch = Scratch::new("trust-after");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[]);
+        terminal.typed = vec!["Yes".to_string()];
+        let (code, out, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, 0, "{out} {err}");
+        let hash = hash_of(&scratch, "plan");
+        assert!(
+            std::fs::read_to_string(scratch.1.join(".konductor/trust.json"))
+                .unwrap()
+                .contains(&hash)
+        );
+    }
+
+    /// Only `y` and `yes` confirm. The words that are close to them do not, and neither does the end of the input.
+    #[test]
+    fn anything_but_y_or_yes_declines_at_the_prompt() {
+        for answer in ["", "n", "ye", "yep", "yes please", "no"] {
+            let scratch = Scratch::new("trust-else");
+            scratch.write("plan.yml", VALID);
+            let mut terminal = Scripted::new(true, &[]);
+            terminal.typed = vec![answer.to_string()];
+            let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+            assert_eq!(code, EXIT_NOT_TRUSTED, "{answer:?}: {err}");
+            assert!(!scratch.1.join(".konductor/trust.json").exists());
+        }
+        let scratch = Scratch::new("trust-eof");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(true, &[]);
+        assert_eq!(
+            run_trusted(&scratch, &mut terminal, None).0,
+            EXIT_NOT_TRUSTED,
+            "the end of the input is no"
+        );
+        assert!(terminal.calls.contains(&"read"));
+    }
+
+    /// With no terminal nothing is shown, dropped or read, and the exit is 77 as before.
+    #[test]
+    fn a_run_without_a_terminal_exits_77_and_never_touches_the_terminal() {
+        let scratch = Scratch::new("trust-untouched");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(false, &[true]);
+        terminal.waiting = vec!["y".to_string()];
+        let (code, _, _) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(terminal.calls.is_empty(), "{:?}", terminal.calls);
+    }
+
+    /// A terminal that cannot be asked says why. A person at a terminal in raw mode, or in the background, is not told
+    /// that there is no terminal.
+    #[test]
+    fn a_refusal_says_why_the_terminal_cannot_be_asked() {
+        let scratch = Scratch::new("trust-why");
+        scratch.write("plan.yml", VALID);
+        let mut terminal = Scripted::new(false, &[]);
+        terminal.reason = Some("the terminal is not in line mode");
+        let (code, _, err) = run_trusted(&scratch, &mut terminal, None);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(
+            err.contains("and the terminal is not in line mode, so nothing ran"),
+            "{err}"
+        );
+        assert!(!err.contains("there is no terminal"), "{err}");
+        let (code, _, err) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
+        assert_eq!(code, EXIT_NOT_TRUSTED);
+        assert!(
+            err.contains("The terminal is not in line mode, so `plan` was not trusted."),
+            "{err}"
+        );
+        // Without a reason, it is the old sentence.
+        let mut none = Scripted::new(false, &[]);
+        let (_, _, err) = run_trusted(&scratch, &mut none, None);
+        assert!(err.contains("and there is no terminal to ask, so"), "{err}");
+    }
+
+    /// `--yes` and `--trust <hash>` are read before any question, so they ask nothing.
+    #[test]
+    fn yes_flag_and_trust_hash_ask_nothing() {
+        let scratch = Scratch::new("trust-flags");
+        scratch.write("plan.yml", VALID);
+        let hash = hash_of(&scratch, "plan");
+        let mut terminal = Scripted::new(true, &[]);
+        assert_eq!(run_trusted(&scratch, &mut terminal, Some(&hash)).0, 0);
+        assert!(terminal.calls.is_empty(), "{:?}", terminal.calls);
+        let mut terminal = Scripted::new(true, &[]);
+        let (code, _, err) = trust_cmd_in(
+            &scratch,
+            &mut terminal,
+            Some("plan"),
+            true,
+            None,
+            false,
+            Library::builtin(),
+        );
+        assert_eq!(code, 0, "{err}");
+        assert!(terminal.calls.is_empty(), "{:?}", terminal.calls);
     }
 
     #[test]
@@ -4798,6 +5172,93 @@ mod tests {
         }
     }
 
+    /// `flow run` with an ACP harness assesses the agents of the workflow exactly as it does with the CLI harness of the
+    /// same tool, so a file with a value of the wrong type, which the harness would skip for the next file with the id,
+    /// refuses the run and no trust record is made, and a plain layout is not refused.
+    #[test]
+    fn an_acp_run_is_assessed_and_gated_like_the_cli_run_of_the_same_tool() {
+        let layouts: [(&str, &str, &str, bool); 4] = [
+            (
+                "kiro wrong type",
+                ".kiro/agents/k-architect.json",
+                r#"{"name":"k-architect","allowedTools":"x"}"#,
+                true,
+            ),
+            (
+                "claude wrong type",
+                ".claude/agents/k-architect.md",
+                "---\nname: k-architect\ndescription: 0\ntools: Read\n---\nBody.\n",
+                true,
+            ),
+            (
+                "kiro plain",
+                ".kiro/agents/k-architect.json",
+                r#"{"name":"k-architect","allowedTools":["fs_read"]}"#,
+                false,
+            ),
+            (
+                "claude plain",
+                ".claude/agents/k-architect.md",
+                "---\nname: k-architect\ndescription: x\ntools: Read\n---\nBody.\n",
+                false,
+            ),
+        ];
+        for (label, file, text, refused) in layouts {
+            for (cli, acp) in [
+                (HarnessChoice::KiroCli, HarnessChoice::KiroCliAcp),
+                (HarnessChoice::Claude, HarnessChoice::ClaudeAcp),
+            ] {
+                let scratch = Scratch::new("acp-assess");
+                fs::create_dir_all(scratch.0.join(".git")).unwrap();
+                scratch.write("plan.yml", VALID);
+                // The next file with the id is a valid one in the home folder, which a skipped file would fall back to.
+                write_agent(&scratch.1, "fs_read");
+                write_claude_agent(&scratch.1, "Read");
+                fs::create_dir_all(scratch.0.join(file).parent().unwrap()).unwrap();
+                fs::write(scratch.0.join(file), text).unwrap();
+                let context = Context {
+                    cwd: &scratch.0,
+                    project_root: &scratch.0,
+                    home: Some(&scratch.1),
+                    library: Library::builtin(),
+                    json: false,
+                    color: ColorMode::disabled(),
+                };
+                let found = match find(&context, "plan", &mut Vec::new(), &mut Vec::new()) {
+                    Ok((_, found, _)) => found,
+                    Err(code) => panic!("{label}: {code}"),
+                };
+                let checked = check_text("plan", &found.text, &found.source);
+                let mut verdicts = Vec::new();
+                for choice in [&cli, &acp] {
+                    let assessment = run_assessment(&context, &checked, &found, choice);
+                    let subject = Subject {
+                        name: "plan",
+                        checked: &checked,
+                        found: &found,
+                        assessment: &assessment,
+                    };
+                    let mut terminal = Scripted::new(true, &[true]);
+                    let mut store = FileTrustStore::new(Some(&scratch.1));
+                    let mut ports = TrustPorts {
+                        store: &mut store,
+                        terminal: &mut terminal,
+                    };
+                    let (mut out, mut err) = (Vec::new(), Vec::new());
+                    let gated = gate(&context, &subject, None, &mut ports, &mut out, &mut err);
+                    verdicts.push((assessment.ambiguous_agents.clone(), gated.is_err()));
+                }
+                assert_eq!(verdicts[0], verdicts[1], "{label} {cli:?} vs {acp:?}");
+                // The wrong type is in the file of one tool only, so only that tool's runs are refused.
+                let own_tool = (label.starts_with("kiro") && cli == HarnessChoice::KiroCli)
+                    || (label.starts_with("claude") && cli == HarnessChoice::Claude);
+                if own_tool {
+                    assert_eq!(verdicts[1].1, refused, "{label} {acp:?}: {:?}", verdicts[1]);
+                }
+            }
+        }
+    }
+
     /// A Claude run is not refused by a Kiro file that is itself unreadable: a Kiro run would refuse it on its own.
     #[test]
     fn a_claude_run_is_not_refused_by_a_kiro_file_that_is_unreadable_on_its_own() {
@@ -5245,7 +5706,7 @@ mod tests {
             run_trusted(&scratch, &mut terminal, None).0,
             EXIT_NOT_TRUSTED
         );
-        let plain = terminal.shown[0].clone();
+        let plain = summary_part(&terminal.shown[0]);
         assert!(!plain.contains("Hint:"), "{plain}");
         // An entry with no records: the summary and the hint line after it.
         record_install(&scratch, IndexEntryStatus::Complete, &[]);
@@ -5254,7 +5715,10 @@ mod tests {
             run_trusted(&scratch, &mut terminal, None).0,
             EXIT_NOT_TRUSTED
         );
-        assert_eq!(terminal.shown[0], format!("{plain}\n{hint}\n"));
+        assert_eq!(
+            summary_part(&terminal.shown[0]),
+            format!("{plain}\n{hint}\n")
+        );
         // The hint is one separate line at the end, with no run of blank lines before it.
         assert!(
             !terminal.shown[0].contains("\n\n\n"),
@@ -5265,7 +5729,7 @@ mod tests {
         let mut terminal = Scripted::new(true, &[false]);
         let (code, _, _) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
         assert_eq!(code, EXIT_NOT_TRUSTED);
-        assert!(terminal.shown[0].ends_with(&format!("\n{hint}\n")));
+        assert!(summary_part(&terminal.shown[0]).ends_with(&format!("\n{hint}\n")));
         // An entry that holds records: no hint.
         record_install(
             &scratch,
@@ -5562,6 +6026,14 @@ mod tests {
         let (code, _, _) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
         assert_eq!(code, EXIT_NOT_TRUSTED);
         assert!(!scratch.1.join(".konductor/trust.json").exists());
+        // `flow trust` runs nothing, so its question does not say "and run it".
+        assert_eq!(terminal.questions.len(), 1);
+        assert!(
+            terminal.questions[0].starts_with("Trust 'plan' (")
+                && terminal.questions[0].ends_with(")? [y/N] "),
+            "{:?}",
+            terminal.questions
+        );
         let (code, out, _) = trust_cmd(&scratch, &mut terminal, Some("plan"), false, None, false);
         assert_eq!(code, 0);
         assert!(out.starts_with("Trusted `plan` ("), "{out}");
@@ -5577,6 +6049,31 @@ mod tests {
         assert_eq!(
             (code, out.as_str()),
             (0, "`plan` has no trust record. Nothing was removed.\n")
+        );
+    }
+
+    /// A shipped workflow is asked about by its reference, the name its record is kept under.
+    #[test]
+    fn flow_trust_of_a_shipped_workflow_names_its_reference_in_the_question() {
+        let table = table();
+        let scratch = Scratch::new("trust-shipped-question");
+        with_tool_configuration(&scratch);
+        let mut terminal = Scripted::new(true, &[true]);
+        let (code, out, err) = trust_cmd_in(
+            &scratch,
+            &mut terminal,
+            Some("library/plan"),
+            false,
+            None,
+            false,
+            &table,
+        );
+        assert_eq!(code, 0, "{out} {err}");
+        assert_eq!(terminal.questions.len(), 1);
+        assert!(
+            terminal.questions[0].starts_with("Trust 'library/plan' ("),
+            "{:?}",
+            terminal.questions
         );
     }
 
