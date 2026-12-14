@@ -234,6 +234,11 @@ canvas step that changes one of them changes this list.
   workflow it names before anything starts. It reads `outputs`, typed params, `done_when` and `intent.accept[].run`
   (1.9.0 and 1.10.0). The page uses the params, the checks, their `done_when` ids and their states. A stage's `outputs`
   and the references in a prompt are read by the contract and the stub, and no view draws them yet.
+- **Listing and opening your own workflows is outside this plan.** Contract 1.18.0 (#622, #623) added `project_root` to
+  the session, `listWorkflows` (`GET /api/workflows`) and `openWorkflow` (`POST /api/workflow/open`), and the page uses
+  them for the start screen with its four ways to start and the project folder in the top bar. No step here builds
+  them. `openWorkflow` takes a bare name, so a shipped workflow is not found by it and a Library copy opens it, as
+  `flow view library/<name>` already says.
 - **Live output for Claude needs the events step.** The ACP harness
   ([1f-3](#1f-3-acp-harness-optional)) gives live updates for Claude too, and they reach the canvas through the console
   tap of 1h.
@@ -592,7 +597,9 @@ and 1i after 1g, and 1j after 1e.
   (`keep_head_bytes`, default 0), and the launcher then returns them as `head`. The Kiro harness asks for none, and the
   Claude harness of 1f-2 asks for 64 KiB (D77; #231 is merged, squash `fa0694023`, and #232 is open).
   With neither on the PATH it starts the program directly and prints one warning. `timeout`, `gtimeout` and `kiro-cli`
-  are looked up in the absolute folders of `PATH` only, and `kiro-cli` not found exits 64, in `doctor` too. With no
+  are looked up in the absolute folders of `PATH` only, and `kiro-cli` not found exits 64, in `doctor` too. A session
+  of every harness and each `run` check start with a `PATH` made of those folders only, so a file of the project cannot
+  stand in for a program that an interpreter line looks up by name (#296). With no
   `/bin/kill` or `/usr/bin/kill`, no session starts (D78; #231 is merged, squash `fa0694023`). The
   recorded group carries its absolute deadline (D51). Adapters for `kiro-cli` (V2 with `--v2`, V3 with
   `--v3`, and no `--trust-tools` flag on either; D16, D19, D43). Harness choice by installed install harness
@@ -761,7 +768,9 @@ and 1i after 1g, and 1j after 1e.
     halts as usual (exit 1). Reevaluate if the adapters serve a later version.
   - **Process control.** One adapter serves one stage, and it ends with its process group when the stage ends. The
     adapter starts in its own process group, and the runner records the group and its start time in the run state, so
-    the sweep of a killed owner, and a signal that the owner handles, end it like any other session (D24, D36, D49). At
+    the sweep of a killed owner, and a signal that the owner handles, end it like any other session (D24, D36, D49). It
+    starts with a `PATH` of absolute folders only, as every session does, and a stop request ends its group like a
+    deadline does (step [1h-2](#1h-2-stop-a-run)). At
     the stage limit the runner sends `session/cancel` and terminates the group in the same step, then kills it after
     the one 10 second wait of [Limits](workflows-spec.md#limits). On SIGINT, SIGTERM or SIGHUP the owner kills the
     adapter group (terminate, grace, kill) and sends no `session/cancel` (D53).
@@ -813,15 +822,15 @@ and 1i after 1g, and 1j after 1e.
 - **Why now:** this joins the tracks. The stub stops being the server.
 - **YAML keys:** none new.
 - **Canvas:** none. The page talks to the contract. `WC_API_TARGET` points it at the Rust server.
-- **API rows:** all six, from the engine. `startRun` answers `trust_required` with a `fix` that names the exact command,
-  for example `konductor flow trust hello-plan`, and `harness_unavailable` covers `claude`. `startRun` answers
+- **API rows:** all six, from the engine. `startRun` answers `trust_required` with a `fix` that names the exact command
+  and says to run it in a terminal in the project folder, then press Run again, for example `konductor flow trust hello-plan`, and `harness_unavailable` covers `claude`. `startRun` answers
   `already_running` while a run holds the lock (D22), and the wording of that rule in `openapi.yaml` changes in this
   step. The canvas cannot grant trust.
 - **Engine:** an HTTP adapter on loopback with the launch code and session token, `getRun` reading the run state that 1d
   writes and applying the same [dead-owner rule](workflows-spec.md#run-stage-and-check-states) (a reader that finds the
   lock free takes it, re-reads the state and, for a run that still says `running`, ends the recorded session groups
-  and then writes `halted`, and a reader that finds it held only reads, apart from a stop request (D133); D22, D36), `flow view` (with no trust
-  confirmation), saves with `base_hash` that follow the [canvas rule](workflows-spec.md#trust) and never move a trust
+  and then writes `halted`, and a reader that finds it held only reads, apart from a stop request (D133); D22, D36), `flow view` (which asks the trust
+  question in its own terminal, D135, and takes `--port <n>` for use through an ssh tunnel, #635), saves with `base_hash` that follow the [canvas rule](workflows-spec.md#trust) and never move a trust
   record. Ports: an HTTP adapter only, with no new core port. `flow view` finds a workflow by name from the project
   root of `flow run`, found by `find_project_root` and read through one shared lookup, not from the working folder
   unless no root is found (D86, D87). A name that does not resolve to a
@@ -1117,7 +1126,7 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 ## Slice 11a: SOP library, first port
 
 - **Why now:** it is the first release's proof that the format can carry a real procedure.
-- **YAML keys:** none new. It uses `params` (`diff_input` required, `pr_url`, and `output_file` with default
+- **YAML keys:** none new. It uses `params` (`diff_input` or `pr_url`, one of the two, and `output_file` with default
   `adversarial-review-report.md`, all strings), sequential agent stages, `outputs` and checks.
 - **Canvas:** the Library lists the port, previews it read only and copies it into the project once the build reads
   its keys ([1i](#1i-create-library-and-the-shipped-review-workflow-on-the-real-server)). The canvas never opens
@@ -1143,9 +1152,17 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 - **Done so far:** the port is written, as `workflow-engine/library/k-adversarial-pull-request-review.yml`. Its
   stages are ingest, the three review passes in sequence, reuse, validate, filter and verdict, with the params,
   outputs and checks above. A param of the run is readable in every stage, so each stage that judges the change
-  resolves `diff_input` itself and `ingest` writes only the shape of the change and the context around it; a hunk
+  resolves the change itself, from `diff_input` or, when that is empty, from the file `ingest` fetched, and `ingest`
+  writes only the shape of the change and the context around it; a hunk
   `ingest` would have dropped is reviewed anyway, and the checker holds a finding against the change rather than
-  against an agent-written copy. The three lenses run in sequence until the format can say "at the same time", so
+  against an agent-written copy. The review needs one of `diff_input` or `pr_url`, and both are optional because the
+  format cannot tie two params together, so `ingest` checks them: with neither, it writes none of its outputs and ends
+  with a line that says which to give, and the run halts there. With only `pr_url`, `ingest` fetches the diff once with
+  three read-only `gh` commands (`gh auth status`, `gh pr view` and `gh pr diff`) into `adversarial-review/pr.diff`, and
+  every judging stage reads that file when `diff_input` is empty, so all of them judge the same bytes. `ingest` takes
+  only a `https://github.com/<owner>/<repo>/pull/<number>` URL, with letters, digits, `.`, `-` and `_` in the owner and
+  repository, and quotes it in every `gh` command; that check is an instruction in the stage prompt, not code. When
+  both are given, `diff_input` is the change and `pr_url` is context only. The three lenses run in sequence until the format can say "at the same time", so
   each is told to read no other pass's findings file, which is the independence the SOP gets from parallelism. The
   checker's rejection log has a declared output of its own, because the verdict counts severities from the kept
   findings and a rejected finding beside them would be counted as one that survived.
@@ -1238,7 +1255,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   lines.
   `k-code-cleanup` was ported alongside it and stays a planned Library row. It is the first port that would change
   source files, and the only thing limiting what it changes was its own prompts: shipped recipes run without a trust
-  prompt, on Claude every tool in `k-developer`'s list is pre-approved, and `intent.writes` is a later slice that takes
+  prompt, and the adversarial review's `gh` fetch of a pull request diff is a network call made under that rule, held
+  only by the URL check in its prompt; on Claude every tool in `k-developer`'s list is pre-approved, and `intent.writes` is a later slice that takes
   fixed paths and so cannot name `{run.source_dir}`. The row waits on a way to hold a run to the files it may change
   (#543), and the port returns with it.
   The plan and verification ports are written too. `workflow-engine/library/k-plan.yml` runs six `k-tpm` stages,
@@ -1331,12 +1349,15 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   files, including a review run with no backend files and an analysis run against a path that holds no source.
   The coverage port is written too. `workflow-engine/library/k-test-coverage-review.yml` runs seven stages,
   discover, coverage, confirm, e2e-strategy, security-tests, report and present, one per step of
-  `agent-sops/k-test-coverage-review.sop.md` with nothing left out. `scope_confirmed` and `scope_declined` are
-  optional and default to `false`. Only `scope_confirmed` set to `true` plans end-to-end and security tests;
-  `scope_declined` set to `true` takes the SOP's declined path, where the planning stages write a not-planned status,
-  the security findings read NOT EVALUATED, and the report still runs. Neither flag, both flags, or `dry_run` set to
-  `true` halts the run at the confirm stage on a `run` check. The run cannot tell who set a flag, so each is the
-  caller's claim, not a recorded human decision. Step 1's "MUST NOT proceed" is the port's other check, on the same
+  `agent-sops/k-test-coverage-review.sop.md` with nothing left out. The SOP takes the answer to Step 3 as
+  `scope_confirmed` or `scope_declined`; the port asks one required param, `e2e_planning`, so the Run button stays off
+  until it has a value. It is read trimmed and in any case: `plan` is the SOP's `scope_confirmed` and plans end-to-end
+  and security tests, and `skip` is its `scope_declined` and takes the SOP's declined path, where the planning stages
+  write a not-planned status, the security findings read NOT EVALUATED, and the report still runs. Any other word is no
+  answer: the discover stage writes `answer: invalid (<value>)` and the run halts there on its `answer-given` check,
+  before the coverage analysis, and the confirm stage writes `scope: invalid` for it as a second guard. `dry_run` set
+  to `true` halts the run at the confirm stage on a `run` check, and `e2e_planning` still has to be `plan` or `skip`.
+  The run cannot tell who set the param, so it is the caller's claim, not a recorded human decision. Step 1's "MUST NOT proceed" is the port's other check, on the same
   pattern. Three stages name the skill their step delegates to, `test-coverage-analysis`, `e2e-test-strategy` and
   `security-test-generation`, and each is told to pass the paths the SOP hands it so that none searches its own defaults
   or stops for a path it already has. The security skill can write a task list and defer the real test content to a
@@ -1353,7 +1374,7 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   to its file by its own test, and the port has a row in `adapters/src/shipped.rs`, so the engine builds the file into
   the binary and finds it as `library/<name>` and it checks clean at 3a. Left for the
   engine: the other ports' list without building the file in and reaching it from the lookup, for this file, including
-  a run whose `scope_confirmed` is `false` and one whose security skill writes only a task list.
+  a run whose `e2e_planning` is `skip` and one whose security skill writes only a task list.
   The principal engineer design review port is written too. `workflow-engine/library/k-principal-engineer-design-review.yml`
   runs nine stages, load, quality-gate, principles, round-1 to round-5 and output, all on `k-architect`. Step 3's
   loop of at most five rounds is five round stages rather than one looping stage, because a stage may run for
@@ -1363,8 +1384,8 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
   and every round reviews and corrects that copy, so the input document is never edited. Each round re-runs
   `design-quality-check` on the copy, and from round 2 on an architectural CRITICAL is checked before any
   correction: the round writes `Round status: escalated`, applies nothing, later rounds skip, and the report says
-  FUNDAMENTAL REDESIGN REQUIRED. A missing document, a document or `output_file` under `pe-review/`, a document
-  equal to `output_file`, a quality score under 3 at Step 1 and a score under 3 after a round's corrections each halt
+  FUNDAMENTAL REDESIGN REQUIRED. A missing document, a document or copy path under `pe-review/`, a document
+  equal to the copy path, a quality score under 3 at Step 1 and a score under 3 after a round's corrections each halt
   the run on a `run` check, with no override.
   The review runs single-voice, which the SOP allows in place of the deliberation panel. `doc_input` is a path only.
   `core/tests/library_design_review_port.rs` holds every step to a stage, holds every halt and every round to a check
@@ -1438,11 +1459,12 @@ A step is done when all of these hold:
   writer's refusals are the answer, and the stub validator still checks every save.
 - Run state is read and written by `flow view` under the project root that `flow run` finds, or the working folder when
   none is found, so from a subfolder the two use the same `.konductor/runs/` folder (D87).
-- How the built canvas page ships is undecided. The recommendation is to install the built page next to the binary,
-  under the install manifest, because the server refuses a writable `dist/`. The decision is made before release.
-- The harness values of the canvas contract do not include the ACP values. The run state records `kiro-cli-acp` or
-  `claude-acp` (step 1f-3), and the `Harness` enum lists `kiro-cli`, `claude` and `fake`. The enum grows in a later
-  canvas change, and `flow view` does not take the ACP values until then.
+- The built canvas page ships inside a release build (#684). With no `KONDUCTOR_CANVAS_DIST` and no `dist/` next to the
+  program, `flow view` serves the packed page, unpacked once into `~/.konductor/canvas/`. A build from a checkout has no
+  packed page unless a built page is named when it is compiled, and with no page at all `flow view` exits 74.
+- The `Harness` enum of the canvas contract has the ACP values since 1.28.0 (#296), so a run through an adapter is listed
+  and read with the name that the run state records, `kiro-cli-acp` or `claude-acp` (step 1f-3). `flow view` still does
+  not take an ACP value, because the canvas lists no ACP harness, and `--harness kiro-cli-acp` there is a usage error.
 - Five points for the write-up of [1h](#1h-run-events), the run events:
   - Who appends the halt event: the call that writes `halted` for a dead owner appends it in the same call, after the
     state, under the run lock. A replay of the log against the state appends only what is missing, so a retry adds
@@ -1487,3 +1509,9 @@ A step is done when all of these hold:
 - Note: #493 and #501 are merged. No spec or plan text names their merge state, so the design does not change. The
   decision log has no row for this, because a merge is an event and not a decision, and the number D129 is left unused
   so that the rows after it keep their ids.
+- The `pr_url` check of the adversarial review recipe (`library/k-adversarial-pull-request-review`) is held, from
+  knihit's suggestion (follow-up 89). `ingest` takes only a `https://github.com/<owner>/<repo>/pull/<number>` URL and
+  quotes it in every `gh` command, and that check is an instruction in the stage prompt, not code, so nothing refuses a
+  URL of another shape before an agent reads it. The likely fix is a pattern on the param that the engine checks before
+  the first stage starts, so a URL that does not fit is refused as a usage error and never reaches a `gh` command. The
+  format has no such key today, so the fix is a format change (D20) and is not planned in this document.

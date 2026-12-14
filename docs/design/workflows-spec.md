@@ -689,9 +689,23 @@ shown with control characters, format characters and other code points that prin
 
 **At `flow view`.** `flow view [<name>]` on a named workflow that needs confirmation, with a terminal, shows the same
 summary and asks the same question before it starts the server. On yes, it records trust. On no, or without a terminal,
-the canvas still opens, and a Run gets `trust_required`. With no name, nothing is open and no question is asked; a
-workflow opened later from the page is not trusted either, so its Run gets the same question as a named one: with a
-terminal the Run asks first, and without one (or when the question cannot be asked) it gets `trust_required`.
+the canvas still opens, and a Run gets `trust_required`. With no name, nothing is open and no question is asked (#637, contract 1.30.0); the page opens
+on its start screen, which has no recipe to keep editing and lists the recipes of the project to open (#639). A workflow opened later from the page is not trusted either, so its Run
+gets the same question as a named one: with a terminal the Run asks first (#640, contract 1.29.0), and without one (or
+when the question cannot be asked) it gets `trust_required`.
+
+For a Run from the page the terminal shows more than the summary, because script in the page can write the prompts. It
+shows a lead line (first use of the workflow, or that it was trusted at an earlier hash and has changed), the summary,
+the text of each stage with its `{run.<param>}` references left unfilled and the stage's `outcome`, and then the goal and
+params of this Run on lines of their own, then the question with the workflow name and the hash prefix. A yes trusts the
+text of the workflow. The goal and params of a Run are not part of it, so a later Run of the same bytes with other
+values asks nothing. A question that would take more than 200 rows or 16 KiB is not asked: the Run gets `trust_required`
+and the terminal names `flow trust` (D135). The person has 12 seconds from the end of the input drain. What is shown and
+what is recorded come from one read of the workflow file, so a save while the person reads changes nothing about the run.
+
+`flow view --port <n>` makes the server listen on that port of `127.0.0.1` and no other address, for use through an `ssh
+-L` tunnel (#635). A port that cannot be bound exits 74, names the port and prints no launch address, and this comes
+before the trust question, so a taken port costs no answer.
 
 **Without a terminal.** A workflow that needs confirmation exits 77 and names the two ways to proceed:
 `konductor flow trust <name>` in a terminal, or `--trust <hash>` on the command, also settable as
@@ -817,7 +831,7 @@ the first-release rules until the runner's design decides ([deferred](#deferred-
 | `flow stop <run-id> [--json]`                                                                                  | Asks a running run to stop                                   | no          |
 | `flow trust <name> [--yes]`                                                                                    | Shows the summary, asks, and records trust                   | no          |
 | `flow trust --revoke <name>`                                                                                   | Removes the record of one workflow                           | no          |
-| `flow view [<name>] [--harness h]`                                                                             | Starts the canvas, asking first if the workflow is untrusted | no          |
+| `flow view [<name>] [--harness h] [--port n]`                                                                  | Starts the canvas, asking first if the workflow is untrusted | no          |
 
 `flow build` and `flow verify <name> --workspace` belong to [slice 14](workflows-exports.md#commands).
 
@@ -1111,11 +1125,13 @@ needs the changes below.
   trusted. Its `fix` text names the exact command and where to run it, for example: Run `konductor flow trust hello-plan` in a terminal in the project folder, then press Run again. A Run on a loose file
   (no project root) is refused, as `flow run` refuses it. The server answers `trust_required`, and its `fix` says the
   workflow must be in a project, a folder with `.konductor/` at or above the working folder. The canvas never skips
-  trust. The `flow run` and `flow trust` commands need a project root, and a loose file has no trust scan, so those two
+  trust: a Run that needs it is asked about in the `flow view` terminal or refused. The `flow run` and `flow trust` commands need a project root, and a loose file has no trust scan, so those two
   commands never give `trust_required` there. The contract has no operation that grants trust. The 409 description
   lists it. In the contract's order of checks for that call, `trust_required` follows 422 `invalid_workflow` and
   comes before 409 `already_running`, so an untrusted file never reveals or touches run state. The order is 404, 422,
-  `trust_required`, `already_running`, `harness_unavailable`.
+  `trust_required`, `already_running`, `harness_unavailable`. `trust_pending` and `trust_declined` (contract 1.29.0) come
+  at the same step as `trust_required` and take its place when `flow view` asks a person. With no workflow open,
+  `no_workflow_open` comes before all three (contract 1.30.0), so nothing is asked and nothing is trusted.
 - **Diagnostics.** A key of a later slice reports `NOT_SUPPORTED_BY_THIS_BUILD`, not `UNKNOWN_KEY`. `DiagnosticCode`
   gains the [codes this design adds](#diagnostics-and-codes), and the shared names and meanings stay.
 - **Evolution sentence.** The sentence "a later version only adds" is amended. This change makes `format` required,
@@ -1141,6 +1157,38 @@ needs the changes below.
   check does not require the agents the text names to be installed, so a server with an empty agent catalog still
   creates. The operation adds one error code, `no_project`. A library copy follows the same rules: the same file
   layer, the same order of refusals and the same root move (D98).
+- **Listing and opening.** Contract 1.18.0 adds `listWorkflows` and `openWorkflow` beside `createWorkflow`, and
+  `project_root` to the session. They are not a step of the plan: the server and the page ship them on the integration
+  branch (#622, #623). `openWorkflow` makes a bare name from the project or user folder the session root and writes
+  nothing; a shipped workflow is not found by it, and a Library copy opens it.
+- **Later versions.** The contract is at 1.39.0. Contract 1.28.0 (#296) adds `kiro-cli-acp` and `claude-acp` to
+  `Harness`, the names `flow run` records for a run through an ACP adapter. No request takes them, because `flow view`
+  takes no ACP harness. Contract 1.29.0 (#640) adds the wait of `POST /api/run` while a person answers in the terminal
+  of `flow view` (up to 12 seconds, and a client allows at least 15) and the codes `trust_pending` and `trust_declined`.
+  Contract 1.30.0 (#637) adds the code `no_workflow_open` (409) and lets `root` of the session be left out, for `flow
+  view` with no name. Contract 1.31.0 (#656) adds `detail` to a blocked stage of a run and to the `stage_state` event that
+  blocks it: text for a person that says what blocked the stage. Contract 1.32.0 (#658) adds `params` to a run read
+  through `GET /api/runs/{id}`: every param value the run started with, the goal included. The list and `stopRun` do not
+  give it, and a run from before params were kept has none. Contract 1.33.0 (#663) lets `startRun` take the
+  `library/<name>` of a ready Library entry, on a server whose session lists the capability `startLibraryRun`. The run
+  uses the text the entry ships with, as `flow run library/<name>` does: no file is written and the root stays where it
+  is. Trust follows the rule for a shipped workflow, and the `fix` and the terminal question name `library/<name>`. With
+  no workflow open the call is 409 `no_workflow_open`; an entry that is not in the Library is 404 `not_found`, a planned
+  entry is 422 `not_available`, and a `library/` name whose rest is not a name is 400 `bad_name`. Any other name that is
+  not the root is still 403 `read_only_workflow`. Contract 1.34.0 (#665) adds the operation `resumeRun`, the error code
+  `cannot_resume` with its `reason`, and `resumed_from` on a run that a resume started. Contract 1.36.0 (#643) adds the optional
+  `stages[].typed_input` key and the `Stage.typed_input` field. Contract 1.37.0 (#643) adds the operation `sendStageInput`, the
+  codes `input_command`, `not_this_server`, `input_off`, `stage_ending` and `input_limit`, and `input_open` and
+  `input_ends_at` on a stage of a run. Contract 1.38.0 (#650) adds the operation `getStageOutput`, the code `no_output`,
+  `output_bytes` on a stage of a run, and the record kind `prompt` of a stage's output, which holds the prompt the stage's
+  session was given. `after` of `getRunEvents` takes at most 9007199254740991. The contract's version history has no entry
+  for 1.35.0. Contract 1.38.1 (#681) changes descriptions only. Contract 1.39.0 (#678) gives every workflow document
+  `trusted`, true when the workflow as stored would start without a trust question, and `can_ask_trust`, true when `flow
+  view` can ask a person in its terminal now (D140). Both are read-only hints from the assessment that `startRun` makes,
+  and `startRun` still decides. A server before 1.39.0 leaves them out, and a client treats that as unknown. 1.39.0 also
+  adds an optional `reason` to `trust_required` and `trust_declined` (`timed_out`, `cooldown`, `capped`, `declined`,
+  `ended`, `stopping`, `cannot_ask` or `locked`), gives `trust_declined` a `fix` that names the command, and lets a
+  question about the same reference and trust hash be asked again at once after one that timed out (D141).
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:
@@ -1151,7 +1199,8 @@ needs the changes below.
 
 ### Canvas server
 
-The base contract holds these rules, and this design keeps them. The server binds to loopback only, starts a session
+The base contract holds these rules, and this design keeps them. The server binds to loopback only (`127.0.0.1`, on the port
+`--port` names or else one the system picks, and there is no flag for another address), starts a session
 only with the launch code, and checks the session token on every call. The launch code is a one-time secret that
 `flow view` prints and the browser sends to start a session. The session token is the secret the server returns for that
 session, which the browser sends on every API call. A client may keep the token in the `sessionStorage` of its browser

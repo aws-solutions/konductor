@@ -222,6 +222,14 @@ stages:
 | D131 | Stage outputs are served as project-relative paths, and the events log is read before the state | [Stage result](workflows-spec.md#stage-result)             |
 | D132 | The run list fields, stage outputs, the run's workflow copy and the stop are four pull requests, not a stack | [Stop a run](workflows-plan.md#1h-2-stop-a-run) |
 | D133 | A run is stopped by a request file that its owner looks at                                  | [Stopping a run](workflows-spec.md#stopping-a-run)             |
+| D134 | Trust is confirmed by y/N after the waiting input is dropped, which supersedes D23          | [Trust](workflows-spec.md#trust)                               |
+| D135 | `flow view` asks the trust question in its terminal for a page Run, amending D14 and D87    | [Trust](workflows-spec.md#trust)                               |
+| D136 | The page question shows each prompt unfilled, and says goal and params are not covered      | [Trust](workflows-spec.md#trust)                               |
+| D137 | `flow view --port` binds loopback only and exits 74 when the port is taken                  | [Commands](workflows-spec.md#commands-and-exit-codes)          |
+| D138 | `flow view` may start with no name, and answers `no_workflow_open` until one is opened      | [Commands](workflows-spec.md#commands-and-exit-codes)          |
+| D139 | The `Harness` enum has the ACP names, and the ACP adapter gets an absolute-only `PATH`      | [Harness invocation](workflows-spec.md#harness-invocation)     |
+| D140 | The page opens its trust dialog at once on Run, from a trust answer of the server (#678, #679) | [Trust](workflows-spec.md#trust)                               |
+| D141 | The 10 second pause after an unanswered question spares the same bytes after a timeout (#678) | [Trust](workflows-spec.md#trust)                           |
 
 - **D1. One YAML file per workflow, with an ordered list of stages.** Why: a flat list reads in order, and it maps onto
   Kiro's `sequence` and Claude's `pipeline()`, which keeps exports possible. Rejected: Kiro's node tree, which authors
@@ -299,7 +307,7 @@ stages:
   export needs it.
 - **D18. `effort`, typed params, the string form of `intent` and per-stage `model` wait for slice 13.** Why: no
   first-release workflow uses them, and each needs a canvas control (D13). `params.<name>` stays because the ported SOP
-  takes `diff_input` (required), `pr_url` and `output_file` (default `adversarial-review-report.md`), all strings.
+  takes `diff_input` or `pr_url` (one of the two) and `output_file` (default `adversarial-review-report.md`), all strings.
   Rejected: shipping them early fixes shapes nothing exercises. Consequences: each reports
   `NOT_SUPPORTED_BY_THIS_BUILD`.
 - **D19. The runner grants no tool access of its own.** It allows only the tools the agent's own definition lists. On
@@ -1710,6 +1718,126 @@ stages:
   not hold the lock. An older konductor reads a state with `STOPPED` as unreadable, so the run leaves its list, `getRun`
   answers 404, and its `stage_state` event is left out. Rules: [Stopping a run](workflows-spec.md#stopping-a-run) and
   plan step [1h-2](workflows-plan.md#1h-2-stop-a-run). Reverse: revert #606, #603 and #600 in that order.
+- **D134. Trust is confirmed by a y/N question after the input that was already waiting is dropped.** It supersedes D23
+  on how trust is confirmed, and is the behavior of #636. Why: a one-key answer costs less than typing 8 characters, and
+  a key pressed before the question was on screen can be kept out of the answer by dropping the input first. The command
+  shows the question, flushes the input queue of the terminal, drains what arrives for 500 ms, flushes again, and reads
+  one line straight from file descriptor 0. No question is asked on a terminal that is not in line mode or whose
+  foreground process group is another, and the command exits 77 as it does with no terminal. The question names the
+  workflow and the first 8 characters of its hash, and a line before it gives the number of summary lines and the same
+  prefix, so both stay in view when a long summary scrolls. Only `y` or `yes`, in any case, confirms, and only as a complete line: an answer with no line end in its first 256
+  bytes, or input that ends before a line end (`y` and then Ctrl-D), is a no. The flush covers
+  input that the terminal had already received. The residual is input still in flight for longer than the drain, such as
+  over a slow ssh or tmux link, which can arrive later and count. The typed hash was robust against that and a one-key
+  answer is not. Rejected: a bare `y` with no flush (the reason of D23); keeping the typed hash (the cost the user
+  rejected); requiring the full word `yes` (it narrows an accident and not the residual). Consequences: `flow trust` asks
+  `Trust 'plan' (8bb804da)?` because it runs nothing; a decline, an empty answer and an end of input stay exit 77;
+  `--yes` and `--trust` are unchanged. What step 1e owns under D23 (the scan limits, the re-check before each session
+  and exit 74 for a record that cannot be kept) stands. Rules: [Trust](workflows-spec.md#trust), plan step
+  [1e](workflows-plan.md#1e-trust). Reverse: restore the typed hash and the bare-`y` rule of D23, and change the spec's
+  Asking text, the plan text and tests of 1e, and the guide text.
+- **D135. `flow view` asks the trust question in its own terminal when a Run from the page needs it.** It amends D14,
+  D87 and the Canvas rule, and is the behavior of #640 (contract 1.29.0). Why: the page cannot answer, and the person is
+  already at that terminal. No call of the canvas contract grants trust or moves a record: the person confirms at the
+  terminal of `flow view`. Rules: one question is open at a time, and another Run meanwhile gets 409 `trust_pending`; a
+  decline is remembered for the process per workflow and hash, and a Run on that pair gets 409 `trust_declined` with no
+  new question, while a changed workflow has a new hash and is asked; the wait is 12 seconds from the end of the input
+  drain, under the 15 seconds that the page waits for a start; after a question that nobody answered (the time ran out,
+  Ctrl+C, a closed terminal), nothing is asked for 10 seconds (D141: not for the same bytes after a timeout, #678); declines and unanswered questions count toward 3 per
+  session, after which nothing is asked; a held run lock gives `trust_required` with nothing asked, so the order of
+  checks is unchanged; no run root or no key to record under (the no-root case of D87), no terminal, a process outside
+  the foreground, or a verdict that is not unconfirmed give `trust_required` as before. A question that a Run from the
+  page causes shows a lead line (first use, or trusted at an earlier hash and changed), the summary, the text of each
+  stage with its references left unfilled and its `outcome`, and the goal and params of the Run on lines of their own.
+  A yes trusts the text of the workflow and not the goal or params. A question over 200 rows or 16 KiB is not asked,
+  and the Run gets `trust_required`. What is shown, what is recorded and what runs come from one read of the file. A
+  canvas save that changes the workflow still ends its trust. With no workflow open (`flow view` with no name, #637) the
+  Run is refused with `no_workflow_open` before anything is asked. Rejected: a confirm in the page, because the page is
+  the actor that D14 guards against; asking inside the start lock, which would freeze Stop and Create. Consequences:
+  `startRun` can take up to 12 seconds, and a client allows at least 15; contract 1.29.0 adds `trust_pending` and
+  `trust_declined`; the decline set, the cooldown and the cap are new rules. Rules: [Trust](workflows-spec.md#trust)
+  (the Canvas paragraph and the contract bullet). Reverse: `flow view` goes back to never asking; the two codes stay in the
+  contract unused, and the asker and its tests are removed.
+- **D136. The question for a page Run shows each prompt unfilled, and says that a yes does not cover the goal or the
+  params.** It is part of #640. The text shows the prompt of every stage, `prompt_file` text included, with its
+  `{run.<param>}` references left as written, each stage's `outcome`, and then the goal and params of this Run on lines
+  of their own. A lead line says what a yes covers. The text is bounded at 200 screen rows (a long line counts as the
+  rows it wraps to at the width of the terminal) and 16 KiB. Over that, nothing is asked, the Run gets `trust_required`
+  and the terminal names `flow trust`. Every line that the page wrote starts with `| ` and has its control characters
+  escaped, and three or more blank-looking lines in a row fold into one. Trust stays per workflow bytes: the hash and
+  `trust.json` do not change. Why: the hash covers the bytes of the files and not the goal or params, and the page
+  already sends any goal to a trusted workflow. A prompt filled in with this Run's goal would make a yes look as if it
+  covered text that it does not, and padding or lines made to look like the question could hide text. Rejected: showing
+  the filled prompt. Consequences: a later Run of the same bytes with other values asks nothing. Rules:
+  [Trust](workflows-spec.md#trust). Reverse: hash the goal and params into a per-Run answer, or refuse a Run whose
+  prompt names the goal or a param, and change the spec's At `flow view` paragraph and the question text.
+- **D137. `flow view --port <n>` binds `127.0.0.1` only, and exits 74 when it cannot bind.** It is the behavior of #635.
+  Why: a fixed port can be forwarded over `ssh -L`, and the loopback rule of the contract stays. The port that is
+  named is the only one tried, there is no other address, and the message names the port and prints no launch address.
+  The check comes before the trust question, so a taken port costs no answer. Rejected: a fallback to another port, and
+  a bind to every address. Consequences: the server accepts only the `Host` of its own port, so a tunnel with two
+  port numbers gets 403 `forbidden_host`; the guide in `cli/README.md` opens the tunnel first and uses
+  `ExitOnForwardFailure=yes`. Rules: [Commands](workflows-spec.md#commands-and-exit-codes), [Canvas
+  server](workflows-spec.md#canvas-server). Reverse: drop the flag, and `flow view` listens on a port that the system
+  picks.
+- **D138. `flow view` may start with no name, and answers `no_workflow_open` until a workflow is opened.** It is the
+  behavior of #637 (contract 1.30.0). The server starts with nothing open. `getWorkflow`, `saveWorkflow`,
+  `checkWorkflow` and `startRun` answer 409 `no_workflow_open` with a `fix`, `listRuns` answers an empty list, and `root`
+  of the session is left out. The page or a client opens, copies or makes a workflow. Without a project, making one
+  answers `no_project`. No trust question is asked, because nothing is open to trust. A name that matches no file still
+  exits 64 (D37). Why: a fresh project had no way into the canvas without a file made by hand. The page opens on its
+  start screen for a session with nothing open (#639): it has no recipe to keep editing and lists the recipes of the project to open. Rules: [Commands](workflows-spec.md#commands-and-exit-codes). Reverse: make the name required again, and
+  drop `no_workflow_open` from the contract text and the stub.
+- **D139. The `Harness` enum has the ACP names, and the ACP adapter and the `doctor` probe get an absolute-only
+  `PATH`.** It is the behavior of #296 (contract 1.28.0). `kiro-cli-acp` and `claude-acp` are values of `Harness`, so a
+  run recorded through an adapter is listed and read under its name. No request takes them, because `flow view` takes no
+  ACP harness. The adapter child, like the Kiro and Claude sessions and the `run` checks, and the version probe of
+  `konductor doctor`, start with the absolute folders of the owner's `PATH` only. With none, `PATH` names one folder
+  that does not exist. Why: the child starts in the project, so a relative entry would let a file of the project stand
+  in for the program that an interpreter line, such as `node`, looks up by name. Rejected: keeping the owner's `PATH`.
+  Rules: [Harness invocation](workflows-spec.md#harness-invocation), [Limits](workflows-spec.md#limits). Reverse: drop
+  the two values and map them to a fallback in `listRuns`; for `PATH`, keeping the owner's would reopen the hole.
+- **D140. The page opens its trust dialog at once on Run, from a trust answer of the server.** The server half is
+  contract 1.39.0 (#678, on the integration branch): every workflow document carries `trusted`, true when the workflow as
+  stored would start without a trust question, and `can_ask_trust`, true when `flow view` can ask a person in its terminal
+  now. Both are read-only hints from the assessment that `startRun` makes (the hash, the trust record, the ambiguous
+  agent check) and from the state of the asker. They grant nothing and write nothing, and `startRun` decides again, so
+  `trusted: true` is never a promise. A server before 1.39.0 leaves them out, and a client treats that as unknown. The
+  page half is #679 (on the integration branch): the page opens the trust dialog on Run when the saved file is untrusted
+  and the terminal can ask, still sends `startRun`, and closes the dialog when `startRun` answers 202. Without a document
+  with the two fields (an older server, or a file saved since the document was read), `startRun` refuses for trust, the
+  terminal asks, and the page gets an answer only when the question ends. The limit of the question is 12 seconds from the end of the input drain (`TRUST_ASK_LIMIT`), the two
+  drains add about a second, and the page waits 15 seconds (`PAGE_START_TIMEOUT`, `NEXT_REQUEST_TIMEOUT_MS`), so the
+  page shows nothing for that time, which reads as a broken button. Why: a silent click for about 12 seconds reads as
+  broken, and the server already holds the answer. Rules: [Trust](workflows-spec.md#trust). Reverse: a page-only fallback
+  with no contract change, a timer of about 1 second that opens the dialog if `startRun` has not answered. It would also
+  show the dialog for a workflow that is already trusted and slow to start, and it could not say whether the terminal can
+  ask.
+- **D141. The 10 second pause after an unanswered question does not hold back the same bytes after a timeout.** It
+  changes the pause of D135 and is in #678 (contract 1.39.0, on the integration branch). The bytes of a question are its
+  reference and the trust hash (the workflow text, its prompt files and its agent files). After a question that ran out
+  of time, the same pair is asked again at once, and other bytes still wait 10 seconds. Only a timeout sets the
+  exemption, and only for the latest timed out pair: Ctrl+C and the end of input leave none, so the next question
+  waits. The cap of 3 declines and unanswered questions per session and the decline set stay. Each refusal has a
+  `reason` (`timed_out`, `cooldown`, `capped`, `declined`, `ended`, `stopping`, `cannot_ask`, `locked`) and its own 409
+  text, and `trust_declined` now carries a `fix`, as `trust_required` does. The texts are: "The question in the flow view
+  terminal timed out." (`timed_out`); "A trust question ended moments ago, so flow view waits 10 seconds before it asks
+  again." (`cooldown`); "flow view stopped asking after three questions went unanswered or were refused. It asks again
+  after it restarts." (`capped`); "You answered no in the flow view terminal, so it will not ask about this version of
+  the recipe again until flow view restarts." (`declined`, `trust_declined`); "The question in the flow view terminal
+  ended before an answer, so nothing was trusted." (`ended`); "flow view is stopping, so nothing was trusted."
+  (`stopping`); "This recipe is not trusted yet, and flow view cannot ask in its terminal." (`cannot_ask`); "A run is
+  using this project right now, so flow view cannot ask. Wait for it to end, then press Run again." (`locked`). The
+  `fix` of every trust refusal is "Run `konductor flow trust <name>` in a terminal in the project folder, then press Run
+  again." The terminal says after a timeout: "No answer in 12 seconds. Nothing was trusted. Press Run again on the page
+  to be asked again." The page (#679) reads the trust of the recipe afresh on a Run after a question was put, picks the line
+  of a refused dialog by the `reason` of the refusal and not by the sentence of the server, names both ways to go on (answer `y` in the `flow view`
+  terminal, or run the command in a terminal in the project folder, then press Run again), and shows the command once.
+  Why: on a trial, Run again right after a timeout was refused at once with no question until the page was refreshed. The
+  pause exists because a late `y` meant for one question could confirm a different one; the same bytes carry no such
+  risk, because the person had the time to read them. Rules: [Trust](workflows-spec.md#trust). Reverse: restore the
+  pause for all bytes (drop the `in_cooldown` exemption in `trust_ask.rs`); the page still works and shows the pause
+  text.
 
 ## How it works
 
@@ -1819,6 +1947,8 @@ Exports are later, so the first release must not close them off. It keeps these:
 | Tools in a stage                              | An agent uses a tool its author did not expect                                                                                                                                                   | Only the agent's own list and the user's settings: the agent file's allow list on Kiro, with no `--trust-tools` (D43); `--allowedTools` from the definition's `tools` on Claude Code; no `--trust-all-tools` or permission mode (D19)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | The list or settings are trusted as written. A Claude agent runs every tool in its `tools` without asking, which is wider than its Kiro allow list (web, all `aws-mcp` tools and the subagents it may start)                                                                                                                                                                                                                                                                                                                                    |
 | User-level workflows in `~/.konductor/`       | A file placed there runs in any repo with no trust                                                                                                                                               | None: user and shipped workflows need no trust, except in a repo with tool configuration files or when the workflow has a `run` check (first-release rule, D109)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Accepted risk. A synced dotfiles directory is the user's own                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | The canvas HTTP server                        | Another local process or web page calls the API                                                                                                                                                  | Requirements: loopback only; launch code; a token per session, kept only in the `sessionStorage` of the browser tab and the copies the browser makes of it; repo text rendered as plain text under a strict content security policy that a server sends as an HTTP header with `frame-ancestors 'none'` ([terms](workflows-spec.md#canvas-server)). A canvas save that changes a workflow ends its trust ([rule](workflows-spec.md#trust))                                                                                                                                                                                                                                                                                                                                                                                                          | A process of the same user that learns the token, or script in the page, can save a changed workflow, which then runs only after the user answers y to a question in the `flow view` terminal that the page itself caused, shown with every prompt (D135). A user who confirms without reading the summary                                                                                                                                                                                                                                      |
+| The trust question in the `flow view` terminal | A script in the page, or another holder of the session token, writes a workflow and presses Run, and a person answers `y` without reading | A lead line (first use, or trusted earlier and changed), the summary, the text of each stage with its references unfilled and its `outcome`, and the goal and params apart, or no question when that is over 200 rows or 16 KiB (the Run gets `trust_required`); one question at a time; no new question for a declined hash; 10 seconds of quiet after an unanswered question (not for the same bytes after a timeout, D141); a cap of 3 declines and unanswered questions per session (D135) | A person who answers `y` without reading. Accepted. A yes covers the text of the workflow and not the goal or params of a later Run |
+| A `y` typed before the trust question | A key pressed before the question was on screen confirms a workflow the person has not seen | The question is shown first, the queued input is flushed, what arrives for 500 ms is dropped, the input is flushed again, and one line is read from file descriptor 0. No question on a terminal that is not in line mode or not in the foreground (D134) | Input still in flight for longer than the drain, such as over a slow ssh or tmux link, can arrive later and count. The typed hash was robust against this and a one-key answer is not. Accepted at the user's request for y/N |
 | Secrets in messages and logs                  | A diagnostic or run log quotes a secret                                                                                                                                                          | A message never quotes a value that looks like a secret. Console lines are cleaned by token before they are kept (D101), and are never written to disk                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | A secret that does not look like one, or one an agent writes to a file                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Sources
