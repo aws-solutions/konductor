@@ -53,6 +53,24 @@ describe('resumeRefusalOf', () => {
     expect(refusal.fix).toBe(fix);
   });
 
+  it.each([
+    [
+      'trust_pending',
+      'is asking whether to trust the recipe',
+      'Answer it there',
+    ],
+    ['trust_declined', 'was not trusted in the terminal', 'answer yes there'],
+  ])(
+    'says a %s refusal in plain words, with its fix',
+    (code, sentence, fix) => {
+      const refusal = resumeRefusalOf(refused(code));
+      expect(refusal.sentence).toContain(sentence);
+      expect(refusal.fix).toContain(fix);
+      expect(`${refusal.sentence} ${refusal.fix ?? ''}`).not.toContain(code);
+      expect(refusal.sentence).not.toContain(RAW);
+    },
+  );
+
   it('says a workflow that no longer checks out, and where to see why', () => {
     const refusal = resumeRefusalOf(refused('invalid_workflow'));
     expect(refusal.sentence).toContain('no longer passes the checks');

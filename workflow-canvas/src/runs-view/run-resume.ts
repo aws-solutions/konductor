@@ -139,6 +139,21 @@ export function resumeRefusalOf(error: unknown): ResumeRefusal {
         'Trust it with `konductor flow trust` in a terminal, then press Resume again.',
     };
   }
+  // `flow view` asks the person in its terminal, so both answers point there.
+  if (error.code === 'trust_pending') {
+    return {
+      sentence:
+        'The terminal where `flow view` runs is asking whether to trust the recipe.',
+      fix: 'Answer it there, then press Resume again.',
+    };
+  }
+  if (error.code === 'trust_declined') {
+    return {
+      sentence:
+        'The recipe was not trusted in the terminal where `flow view` runs.',
+      fix: 'Press Resume again and answer yes there to trust it.',
+    };
+  }
   if (error.code === 'invalid_workflow') {
     return {
       sentence: 'The recipe this run used no longer passes the checks.',
