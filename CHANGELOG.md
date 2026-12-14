@@ -205,6 +205,7 @@ reference.
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
 - The canvas API reads a stage's kept output by byte offset (`getStageOutput`), and each stage of a run gives `output_bytes`.
 - A stage's kept output starts with the prompt its session was given, as `prompt` records, with a best-effort pass that hides secret-looking values.
+- The canvas Agent tab shows what an ended stage kept, labelled by kind, after a reload and for past runs too.
 
 ### Changed
 

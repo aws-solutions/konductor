@@ -15,6 +15,7 @@ import {
   libraryReasonsOf,
   liveOutputReasonOf,
   runStopServed,
+  stageOutputServed,
   runWorkflowServed,
   serves,
   STAGE_OUTPUT_UNAVAILABLE,
@@ -256,6 +257,9 @@ export function App({
     ? nextPorts?.readRunWorkflow
     : undefined;
   const stopRun = runStopServed(capabilities) ? nextPorts?.stopRun : undefined;
+  const readStageOutput = stageOutputServed(capabilities)
+    ? nextPorts?.readStageOutput
+    : undefined;
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -409,6 +413,7 @@ export function App({
                 workflowChanged={runSource.changed}
                 reasonSentence={reasonSentence}
                 unsaved={unsaved}
+                readStageOutput={readStageOutput}
                 {...(workflowName === undefined ? {} : { workflowName })}
                 {...(liveOutputReason === undefined
                   ? {}
@@ -510,6 +515,7 @@ export function App({
             : { outputReason: STAGE_OUTPUT_UNAVAILABLE })}
           readRunHarness={nextPorts.readRunHarness}
           readRunWorkflow={readRunWorkflow}
+          readStageOutput={readStageOutput}
           validate={nextPorts.validate}
           scheduler={scheduler}
           now={() => Date.now()}

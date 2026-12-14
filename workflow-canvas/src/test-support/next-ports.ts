@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { vi } from 'vitest';
+import { ApiError } from '../api/api';
 import type { WorkflowExtras } from '../api/workflow-extras';
 import type { NextPorts } from '../next-ui/next-http';
 
@@ -44,6 +45,11 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
       Promise.reject(new Error('This run did not keep a copy.')),
     ),
     stopRun: vi.fn(() => Promise.resolve('requested' as const)),
+    readStageOutput: vi.fn(() =>
+      Promise.reject(
+        new ApiError('This stage kept no output.', 404, 'no_output'),
+      ),
+    ),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),
     ) as unknown as NextPorts['readEvents'],
