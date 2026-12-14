@@ -30,6 +30,8 @@ const BLOCKS = [
   ['calibrate', require('./calibrate.js')],
   ['plugins', require('./plugins.js')],
   ['list-arms', require('./list-arms.js')],
+  ['quickstart', require('./quickstart.js')],
+  ['init-agent', require('./init-agent.js')],
 ];
 
 const CLOSING = 'An unknown flag is an error (exit 2) and nothing runs. --help and -h print this text.';

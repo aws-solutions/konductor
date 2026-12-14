@@ -46,6 +46,8 @@ const FLAGS = {
   'calibrate export-reference': ['tasks', 'criteria', 'out', 'seed', 'bench-dir', 'extra-tasks'],
   'calibrate score': ['labels', 'key', 'kappa-min', 'agreement-min', 'spearman-min', 'save', 'criteria-pack'],
   'list-arms': ['arms', 'repo-root'],
+  quickstart: ['run', 'json'],
+  'init-agent': ['kind', 'out', 'name', 'family'],
   plugins: ['json'],
   gc: ['root', 'older-than', 'kind', 'keep-last', 'apply', 'json', 'protect-file', 'protect', 'adopt'],
   archive: ['run', 'out', 'compress', 'remove-originals', 'apply', 'restore', 'dry-run'],

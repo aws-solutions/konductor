@@ -141,6 +141,8 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `pack` | The task pack manifest (`bench-pack.json`); subcommands below | free |
 | `list-arms` | Lists the arms and the refs they resolve to | free |
 | `plugins` | Lists the plugins found (`--json` allowed) | free |
+| `quickstart` | Checks the host for the free toy plant and dry runs, names the fix for each miss; `--run` starts the toy walkthrough; exit 1 when a required piece is missing | free |
+| `init-agent` | Writes a starter folder for your own agent (`--kind cli` or `strands`, `--out DIR`) and prints the free commands to try it | free |
 | `gc` | Lists what the bench made; `--apply` removes it | free |
 | `archive` | Packs a finished run; `--apply` writes it | free |
 | `cap` | Capability benchmarking; the subcommands are below | mixed |

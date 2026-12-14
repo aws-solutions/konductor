@@ -105,6 +105,8 @@ const DISPATCH = {
   run: (opts) => cmdRun(opts),
   'list-arms': (opts) => cmdListArms(opts),
   plugins: (opts) => require('./lib/plugins-cmd.js').cmdPlugins(opts),
+  quickstart: (opts) => { process.exitCode = require('./lib/onboard/quickstart.js').cmdQuickstart(opts); },
+  'init-agent': (opts) => require('./lib/onboard/init-agent.js').cmdInitAgent(opts),
   'pr-plan': (opts) => cmdPrPlan(opts),
   contrast: (opts) => evalCommands.cmdContrast(opts),
   judge: (opts) => evalCommands.cmdJudge(opts),
