@@ -13,7 +13,7 @@ const path = require('node:path');
 const BENCH = path.join(__dirname, '..', '..');
 // The five entry scripts D-216 names, the kit's shared lib, and the standard kit that stays.
 const SCRIPTS = [
-  'scripts/pilot-wave.sh', 'scripts/plant-wave.sh', 'scripts/pilot-2x2.sh', 'scripts/run-real-pilot.sh',
+  'scripts/pilot-wave.sh', 'scripts/plant-wave.sh', 'scripts/wave-lib.sh', 'scripts/pilot-2x2.sh', 'scripts/run-real-pilot.sh',
   'kit/2x2/run-2x2.sh', 'kit/2x2/run-2x2-kiro.sh', 'kit/2x2/lib.sh', 'packs/konductor/scenarios/konductor/standard/run-standard.sh',
 ];
 // "name: file, file" for each function body found in more than one script, sorted. Cut it when a copy goes.

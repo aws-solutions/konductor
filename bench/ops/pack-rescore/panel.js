@@ -12,6 +12,7 @@
 //     "panelTest": "<the panel test result, S/followup/panel-test-e1daa0ab7c06/table.md>",
 //     "calibration": "<path of the score.js --save file on sheet-fable.json>", "kappa": { "a": 0.52, "b": 0.47, "c": 0.41 } }
 //   node panel.js check FILE PACK   prints the judges, comma-separated, or the problems (exit 1)
+//   node panel.js sign DRAFT PACK --owner   the owner's one step: signs the draft, writes pack-PACK/panel.json next to it, checks it
 // The rules: three judges of three known families, none of the Claude family (the agent is Claude), on the pinned pack; signed
 // by the owner; the panel test result older than the calibration, the calibration older than the panel file. The calibration
 // must be score.js's own file on pack CAL_PACK, read from CAL_SHEET (Fable's own sheet, not a prefilled one). panel.js re-scores
@@ -99,14 +100,40 @@ function panelProblems(panel, { pack, fileMtimeMs, stat = (p) => (fs.existsSync(
   return out;
 }
 
-function main([cmd, file, pack]) {
-  if (cmd !== 'check' || !file || !pack) { console.error('usage: panel.js check FILE PACK'); return 64; }
-  if (!fs.existsSync(file)) { console.error(`no panel file ${file}`); return 1; }
+/** Prints the judges of `panel` for `pack` when `file` passes panelProblems, else the problems (exit 1). */
+function checkFile(file, pack) {
   const panel = JSON.parse(fs.readFileSync(file, 'utf8'));
   const bad = panelProblems(panel, { pack, fileMtimeMs: fs.statSync(file).mtimeMs });
   if (bad.length) { console.error(bad.join('; ')); return 1; }
   console.log(panel.judges.join(','));
   return 0;
+}
+
+/**
+ * The owner's one step: signs DRAFT (signedBy "owner", chosenAt now), writes it as <DRAFT's folder>/pack-PACK/panel.json
+ * and checks it. The check runs on a temp file first, so a failure leaves no panel file; the draft is never changed.
+ * Only runs with --owner: a worker must not sign for the owner.
+ */
+function signDraft(draft, pack, flags) {
+  if (!flags.includes('--owner')) { console.error('panel.js sign signs for the owner: add --owner only when you are the owner'); return 64; }
+  if (!fs.existsSync(draft)) { console.error(`no panel draft ${draft}`); return 1; }
+  const panel = JSON.parse(fs.readFileSync(draft, 'utf8'));
+  if (panel.signedBy === 'owner') { console.error(`${draft} is already signed`); return 1; }
+  const dir = path.join(path.dirname(path.resolve(draft)), `pack-${pack}`);
+  const tmp = path.join(dir, `panel.json.${process.pid}.tmp`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(tmp, `${JSON.stringify({ ...panel, signedBy: 'owner', chosenAt: new Date().toISOString() }, null, 2)}\n`);
+  const rc = checkFile(tmp, pack);
+  if (rc === 0) fs.renameSync(tmp, path.join(dir, 'panel.json'));
+  else fs.rmSync(tmp);
+  return rc;
+}
+
+function main([cmd, file, pack, ...flags]) {
+  if (!['check', 'sign'].includes(cmd) || !file || !pack) { console.error('usage: panel.js check FILE PACK | panel.js sign DRAFT PACK --owner'); return 64; }
+  if (cmd === 'sign') return signDraft(file, pack, flags);
+  if (!fs.existsSync(file)) { console.error(`no panel file ${file}`); return 1; }
+  return checkFile(file, pack);
 }
 
 if (require.main === module) {
