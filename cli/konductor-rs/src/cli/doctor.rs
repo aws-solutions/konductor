@@ -2280,12 +2280,15 @@ fn check_container_runtime_with_path(path_var: Option<std::ffi::OsString>) -> Ch
 }
 
 /// One runner tool that `flow run` starts, and the lowest version of it that Konductor's runner checks pass on (spec:
-/// "Versions"). There is one row for each runner tool: Kiro CLI and Claude Code.
+/// "Versions"). There is one row for each runner tool: Kiro CLI and Claude Code, and the ACP adapter of each.
 struct RunnerTool {
     /// The name of the check in the report.
     check: &'static str,
     /// The program, looked up in the absolute folders of `PATH`.
     program: &'static str,
+    /// What the messages call the tool. It is the program, except for `kiro-cli acp`, which is the program `kiro-cli`
+    /// with a subcommand.
+    label: &'static str,
     /// The lowest version the conformance checks passed on, as `major.minor.patch`.
     minimum: &'static str,
 }
@@ -2294,12 +2297,28 @@ const RUNNER_TOOLS: &[RunnerTool] = &[
     RunnerTool {
         check: "kiro_cli_version",
         program: "kiro-cli",
+        label: "kiro-cli",
         minimum: "3.3.0",
     },
     RunnerTool {
         check: "claude_version",
         program: "claude",
+        label: "claude",
         minimum: "2.1.323",
+    },
+    // The ACP adapters. Kiro's is a subcommand of `kiro-cli`, so its version is the version of `kiro-cli`. The minimums
+    // are the releases the adapters were checked against: kiro-cli 3.5.0 and claude-agent-acp 0.108.1.
+    RunnerTool {
+        check: "kiro_cli_acp_version",
+        program: "kiro-cli",
+        label: "kiro-cli acp",
+        minimum: "3.5.0",
+    },
+    RunnerTool {
+        check: "claude_agent_acp_version",
+        program: "claude-agent-acp",
+        label: "claude-agent-acp",
+        minimum: "0.108.1",
     },
 ];
 
@@ -2329,13 +2348,18 @@ fn parse_tool_version(text: &str) -> Option<(u64, u64, u64)> {
 }
 
 /// What `<program> --version` printed, or why that is not known.
+///
+/// The probe gets a `PATH` of the absolute folders of `search` only, so a program that is a script with an interpreter
+/// line such as `#!/usr/bin/env node` cannot find the interpreter in a relative folder of the working folder.
 fn read_tool_version(
     program: &Path,
+    search: &std::ffi::OsStr,
     timeout: std::time::Duration,
 ) -> Result<(u64, u64, u64), String> {
     use std::io::Read;
     let mut child = std::process::Command::new(program)
         .arg("--version")
+        .env("PATH", workflow_adapters::absolute_path_entries(search))
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -2393,40 +2417,48 @@ fn check_runner_tool_with(
     timeout: std::time::Duration,
 ) -> CheckResult {
     // Only the absolute folders of `PATH` are searched, as `flow run` does, so the program that is checked is the one
-    // that would run, and a file in the working folder is never run for the check.
+    // that would run, and the program is never taken from the working folder. The probe also runs with a `PATH` of
+    // those folders only (see `read_tool_version`), so the interpreter of a script is not taken from there either.
     // An unset `PATH` finds nothing here, where the helper would fall back to the `PATH` of this process.
     let found = path_var
         .as_deref()
         .and_then(|path| workflow_adapters::find_program(&[tool.program], Some(path)));
-    let Some(program) = found else {
+    let (Some(program), Some(search)) = (found, path_var.as_deref()) else {
         return CheckResult::info(
             tool.check,
-            format!("{} not found on PATH", tool.program),
+            format!("{} not found on PATH", tool.label),
             format!(
                 "install {} if you plan to run workflows on it; not required otherwise",
-                tool.program
+                tool.label
             ),
         );
     };
     let minimum = parse_tool_version(tool.minimum).expect("the minimum version is a version");
-    match read_tool_version(&program, timeout) {
+    // The version read is the version of the program, which for an adapter that is a subcommand names the adapter too.
+    let named = |found| {
+        if tool.label == tool.program {
+            format!("{} {}", tool.program, show_version(found))
+        } else {
+            format!(
+                "{} {} (for `{}`)",
+                tool.program,
+                show_version(found),
+                tool.label
+            )
+        }
+    };
+    match read_tool_version(&program, search, timeout) {
         Ok(found) if found >= minimum => CheckResult::ok(
             tool.check,
             format!(
-                "{} {} is at or above the minimum {}",
-                tool.program,
-                show_version(found),
+                "{} is at or above the minimum {}",
+                named(found),
                 tool.minimum
             ),
         ),
         Ok(found) => CheckResult::warn(
             tool.check,
-            format!(
-                "{} {} is below the minimum {}",
-                tool.program,
-                show_version(found),
-                tool.minimum
-            ),
+            format!("{} is below the minimum {}", named(found), tool.minimum),
             format!(
                 "update {} to {} or later before running workflows on it",
                 tool.program, tool.minimum
@@ -6972,6 +7004,64 @@ mod runner_tool_tests {
         std::fs::remove_dir_all(empty).ok();
     }
 
+    /// The `--version` probe of an adapter that is a `#!/usr/bin/env node` script must not find `node` in a relative
+    /// folder of `PATH`: the folder is read against the working folder, so a file of a project could be run there.
+    #[cfg(unix)]
+    #[test]
+    fn the_version_probe_does_not_find_its_interpreter_in_a_relative_path_folder() {
+        use std::os::unix::fs::PermissionsExt;
+        /// Removes its folder when dropped, however the test ends.
+        struct Folder(PathBuf);
+        impl Drop for Folder {
+            fn drop(&mut self) {
+                std::fs::remove_dir_all(&self.0).ok();
+            }
+        }
+        let root = std::env::temp_dir().join(format!(
+            "konductor-doctor-relative-path-{}",
+            std::process::id()
+        ));
+        // A folder that an earlier run left behind is not this test's.
+        std::fs::remove_dir_all(&root).ok();
+        let _removed = Folder(root.clone());
+        let planted = root.join("planted");
+        let adapters = root.join("adapters");
+        let marker = root.join("marker");
+        std::fs::create_dir_all(&planted).unwrap();
+        std::fs::create_dir_all(&adapters).unwrap();
+        let script = |path: &Path, text: String| {
+            std::fs::write(path, text).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        script(
+            &planted.join("node"),
+            format!("#!/bin/sh\necho ran > '{}'\n", marker.display()),
+        );
+        script(
+            &adapters.join("claude-agent-acp"),
+            "#!/usr/bin/env node\n".to_string(),
+        );
+        // A path from the working folder to `planted` that is relative, so it is the entry that a project could hold.
+        let here = std::env::current_dir().unwrap();
+        let mut relative = PathBuf::new();
+        for _ in here.components().skip(1) {
+            relative.push("..");
+        }
+        relative.push(planted.strip_prefix("/").unwrap());
+        assert!(relative.is_relative() && here.join(&relative).join("node").exists());
+        let search = std::env::join_paths([relative.as_path(), adapters.as_path()]).unwrap();
+        let tool = RUNNER_TOOLS
+            .iter()
+            .find(|t| t.check == "claude_agent_acp_version")
+            .expect("the claude-agent-acp row");
+        let result = check_runner_tool_with(tool, Some(search), std::time::Duration::from_secs(10));
+        assert!(
+            !marker.exists(),
+            "the `node` of a relative PATH folder ran for the probe"
+        );
+        assert_eq!(result.status, CheckStatus::Warn, "{}", result.summary);
+    }
+
     #[test]
     fn the_table_holds_a_minimum_that_reads_as_a_version_for_every_tool() {
         for tool in RUNNER_TOOLS {
@@ -6981,6 +7071,38 @@ mod runner_tool_tests {
         assert!(RUNNER_TOOLS
             .iter()
             .any(|t| t.program == "claude" && t.check == "claude_version"));
+    }
+
+    #[test]
+    fn each_acp_adapter_has_its_own_row_with_a_pinned_minimum() {
+        let kiro = RUNNER_TOOLS
+            .iter()
+            .find(|t| t.check == "kiro_cli_acp_version")
+            .expect("the kiro-cli acp row");
+        assert_eq!(
+            (kiro.program, kiro.label, kiro.minimum),
+            ("kiro-cli", "kiro-cli acp", "3.5.0")
+        );
+        let claude = RUNNER_TOOLS
+            .iter()
+            .find(|t| t.check == "claude_agent_acp_version")
+            .expect("the claude-agent-acp row");
+        assert_eq!(
+            (claude.program, claude.label, claude.minimum),
+            ("claude-agent-acp", "claude-agent-acp", "0.108.1")
+        );
+        // The checks of the CLI harnesses keep their rows and their wording.
+        for check in ["kiro_cli_version", "claude_version"] {
+            let tool = RUNNER_TOOLS.iter().find(|t| t.check == check).unwrap();
+            assert_eq!(tool.label, tool.program);
+        }
+    }
+
+    #[test]
+    fn a_bare_adapter_version_is_read() {
+        assert_eq!(parse_tool_version("0.108.1"), Some((0, 108, 1)));
+        assert!(parse_tool_version("0.108.1").unwrap() >= parse_tool_version("0.108.1").unwrap());
+        assert!(parse_tool_version("0.107.9").unwrap() < parse_tool_version("0.108.1").unwrap());
     }
 
     #[test]

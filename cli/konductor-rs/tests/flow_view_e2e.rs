@@ -2133,19 +2133,11 @@ fn port_values_that_are_not_a_port_are_usage_errors() {
     }
 }
 
-/// `flow view hello-plan --harness fake --port <port>` under `script`, which gives it a pseudo-terminal, so that the
+/// `flow view` with the given arguments under `script`, which gives it a pseudo-terminal, so that the
 /// trust question can be asked. Standard input and output are the pipes of `script`.
 #[cfg(target_os = "linux")]
-fn view_under_a_terminal(project: &Project, port: u16) -> Child {
-    let inner = project.command(&[
-        "flow",
-        "view",
-        "hello-plan",
-        "--harness",
-        "fake",
-        "--port",
-        &port.to_string(),
-    ]);
+fn view_under_a_terminal(project: &Project, args: &[&str]) -> Child {
+    let inner = project.command(args);
     // `script -e` gives the exit code of the program, and `-f` writes at once.
     let mut line = String::new();
     for part in std::iter::once(inner.get_program()).chain(inner.get_args()) {
@@ -2206,38 +2198,40 @@ fn tree_of(dir: &Path) -> Vec<String> {
 
 /// The question of the trust gate is asked in a terminal, so this one runs the program under `script`.
 ///
-/// First the control: on a free port the question is shown, and its answer is read from the screen. Then the same
-/// command on a held port, with that confirming answer already waiting on its input. The held port must end the command
-/// before the question, so the question is not on the screen, the answer is not read, and the trust store is as it was.
-/// (The answer is the confirming one: the first 8 characters of the trust hash. A bare `y` does not confirm here.)
+/// First the control: on a free port the question is shown. Then the same command on a held port, with a yes already
+/// waiting on its input. The held port must end the command before the question, so the question is not on the screen,
+/// the answer is not read, and the trust store is as it was.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_held_port_ends_the_command_before_the_trust_question_and_records_nothing() {
     let project = Project::new("port-before-question");
 
     // Control: with a port that is free, the question is asked.
-    let mut control = view_under_a_terminal(&project, free_port());
+    let port = free_port().to_string();
+    let mut control = view_under_a_terminal(
+        &project,
+        &[
+            "flow",
+            "view",
+            "hello-plan",
+            "--harness",
+            "fake",
+            "--port",
+            &port,
+        ],
+    );
     let mut stdin = control.stdin.take().unwrap();
     let mut screen = control.stdout.take().unwrap();
-    // One read to the end of the question: a second read for its tail could wait on text this one already took.
-    let shown = read_until(&mut screen, "cancels:");
+    // One read to the end of the question, which ends in its answer prompt.
+    let shown = read_until(&mut screen, "[y/N] ");
     assert!(
-        shown.contains("To confirm, type "),
+        shown.contains("Trust 'hello-plan'"),
         "the control did not show the question, so this test cannot tell: {shown}"
     );
-    let code: String = shown
-        .split("To confirm, type ")
-        .nth(1)
-        .expect("the code follows the question")
-        .chars()
-        .take(8)
-        .collect();
-    assert!(
-        code.len() == 8 && code.chars().all(|c| c.is_ascii_hexdigit()),
-        "the code in the question: {shown}"
-    );
-    // A no, so that the control records nothing either. The server then starts; ^C on the terminal ends it.
-    stdin.write_all(b"no\n").unwrap();
+    // A no, so that the control records nothing either. It is typed after the drain window in which the terminal drops
+    // what was typed, with a second to spare on a slow runner. The server then starts; ^C on the terminal ends it.
+    std::thread::sleep(workflow_adapters::terminal::DRAIN_WINDOW + Duration::from_secs(1));
+    stdin.write_all(b"n\n").unwrap();
     let started = read_until(&mut screen, "http://127.0.0.1:");
     assert!(
         started.contains("http://127.0.0.1:"),
@@ -2247,23 +2241,32 @@ fn a_held_port_ends_the_command_before_the_trust_question_and_records_nothing() 
     drop(stdin);
     let _ = control.wait();
 
-    // The held port, with the confirming answer waiting before any question is put.
+    // The held port, with a yes waiting before any question is put. If a regression showed the question, the drain
+    // would likely drop this yes too and the trust store check would pass anyway, so the prompt check is the main guard.
     let before = tree_of(&project.home.join(".konductor"));
     let holder = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = holder.local_addr().unwrap().port();
-    let mut held = view_under_a_terminal(&project, port);
-    held.stdin
-        .take()
-        .unwrap()
-        .write_all(format!("{code}\n").as_bytes())
-        .unwrap();
+    let held_port = port.to_string();
+    let mut held = view_under_a_terminal(
+        &project,
+        &[
+            "flow",
+            "view",
+            "hello-plan",
+            "--harness",
+            "fake",
+            "--port",
+            &held_port,
+        ],
+    );
+    held.stdin.take().unwrap().write_all(b"y\n").unwrap();
     let output = held.wait_with_output().unwrap();
     let shown = String::from_utf8_lossy(&output.stdout).into_owned()
         + &String::from_utf8_lossy(&output.stderr);
     assert_eq!(code_of(&output), 74, "{shown}");
     assert!(shown.contains(&format!("127.0.0.1:{port}")), "{shown}");
     assert!(
-        !shown.contains("To confirm, type"),
+        !shown.contains("[y/N] "),
         "the trust question was asked first: {shown}"
     );
     assert_eq!(
@@ -2275,4 +2278,150 @@ fn a_held_port_ends_the_command_before_the_trust_question_and_records_nothing() 
         !project.home.join(".konductor/trust.json").exists(),
         "a trust record was made"
     );
+}
+
+/// The trust record of the scratch home, if one was made.
+fn trust_record_exists(project: &Project) -> bool {
+    project.home.join(".konductor/trust.json").exists()
+}
+
+#[test]
+fn view_with_no_name_starts_with_nothing_open_and_makes_no_trust_record() {
+    let project = Project::new("no-name");
+    let mut view = project.view_with(&["flow", "view", "--harness", "fake"]);
+    assert!(view.line.starts_with("http://127.0.0.1:") && view.line.contains("/#"));
+    let session = view.sign_in();
+    // Left out, not null, as `project_root` is left out when there is no project.
+    assert!(session.get("root").is_none(), "{session}");
+    assert!(session.get("project_root").is_some(), "{session}");
+    let (status, _, body) = view.call("GET", "/api/workflow", None);
+    assert_eq!(status, 409, "{body}");
+    assert!(body.contains("\"code\":\"no_workflow_open\""), "{body}");
+    // With nothing open there is no run of the root, and that is an empty list.
+    let (status, _, body) = view.call("GET", "/api/runs", None);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body, "{\"runs\":[]}");
+    // The workflows of the project are still listed, so the page can offer them.
+    let (status, _, body) = view.call("GET", "/api/workflows", None);
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("hello-plan"), "{body}");
+    // This view has no terminal, so a question would be skipped here whatever the code did: the test that asks no
+    // question under a terminal is the one that checks that. This only shows that nothing is recorded.
+    assert_eq!(view.stop("TERM").code(), Some(0));
+    assert!(!trust_record_exists(&project));
+}
+
+/// `hello-plan` needs a trust question, and with a name `flow view` asks it in a terminal. With no name there is
+/// nothing to ask about, so the terminal never shows the question.
+#[cfg(target_os = "linux")]
+#[test]
+fn view_with_no_name_asks_no_trust_question_in_a_terminal() {
+    let project = Project::new("no-name-terminal");
+    let mut view = view_under_a_terminal(&project, &["flow", "view", "--harness", "fake"]);
+    let mut stdin = view.stdin.take().unwrap();
+    let mut screen = view.stdout.take().unwrap();
+    // A no is already waiting, so a question that is asked gets answered and shows on the screen before the address,
+    // and does not hold the test up.
+    stdin.write_all(b"no\n").unwrap();
+    // The launch address comes with no question before it.
+    let shown = read_until(&mut screen, "http://127.0.0.1:");
+    assert!(shown.contains("http://127.0.0.1:"), "{shown}");
+    assert!(!shown.contains("To confirm, type"), "{shown}");
+    stdin.write_all(&[3]).unwrap();
+    drop(stdin);
+    let _ = view.wait();
+    assert!(!trust_record_exists(&project));
+}
+
+#[test]
+fn view_with_no_name_outside_a_project_says_so_and_still_serves() {
+    let project = Project::new("no-name-outside");
+    let outside = scratch_dir("no-name-outside-folder");
+    // A git top folder bounds the search for a project, so that a `.konductor` folder above the scratch folder,
+    // wherever TMPDIR is, cannot make it a project.
+    std::fs::create_dir_all(outside.join(".git")).unwrap();
+    // A workflow of the user folder is all there is to open outside a project.
+    let user_workflows = project.home.join(".konductor/workflows");
+    std::fs::create_dir_all(&user_workflows).unwrap();
+    std::fs::write(user_workflows.join("hello-plan.yml"), hello_plan()).unwrap();
+    let mut view = project.view_in(&outside, &["flow", "view", "--harness", "fake"]);
+    let session = view.sign_in();
+    assert!(session.get("root").is_none(), "{session}");
+    // Nothing is open.
+    let (status, _, body) = view.call("GET", "/api/workflow", None);
+    assert_eq!(status, 409, "{body}");
+    // The page can still ask what there is to open: the user folder, and not the project that is elsewhere.
+    let (status, _, body) = view.call("GET", "/api/workflows", None);
+    assert_eq!(status, 200, "{body}");
+    assert!(
+        body.contains("\"name\":\"hello-plan\"") && body.contains("\"scope\":\"user\""),
+        "{body}"
+    );
+    assert!(!body.contains("\"scope\":\"project\""), "{body}");
+    // Making a workflow needs a project, and says so with the fix.
+    let create = serde_json::json!({"name": "hello-plan", "text": hello_plan()}).to_string();
+    let (status, _, body) = view.call("POST", "/api/workflows", Some(&create));
+    assert_eq!(status, 409, "{body}");
+    assert!(body.contains("\"code\":\"no_project\""), "{body}");
+    assert!(body.contains("\"fix\""), "{body}");
+    // The note about the missing project is printed, as it is with a name.
+    let mut stderr = view.child.stderr.take().unwrap();
+    assert_eq!(view.stop("TERM").code(), Some(0));
+    let mut text = String::new();
+    stderr.read_to_string(&mut text).unwrap();
+    assert!(
+        text.contains("note: The workflow must be in a project"),
+        "{text}"
+    );
+    let _ = std::fs::remove_dir_all(&outside);
+}
+
+/// The trust question is asked at `flow view` only for a named workflow, so a workflow opened later from the page was
+/// never asked about. The gate on Run is what covers it: an untrusted workflow opened after the start refuses a run
+/// with `trust_required`, and no run state is made.
+#[test]
+fn a_workflow_opened_after_a_start_with_no_name_still_needs_trust_to_run() {
+    let project = Project::new("no-name-open-run");
+    let mut view = project.view_with(&["flow", "view", "--harness", "fake"]);
+    view.sign_in();
+    let goal = "{\"params\":{\"goal\":\"Write the plan\"}}";
+    // With nothing open, a run is refused for that, before trust comes into it.
+    let (status, _, body) = view.call("POST", "/api/run", Some(goal));
+    assert_eq!(status, 409, "{body}");
+    assert!(body.contains("\"code\":\"no_workflow_open\""), "{body}");
+    // Open the workflow from the page, and run it without any trust record.
+    let (status, _, body) = view.call(
+        "POST",
+        "/api/workflow/open",
+        Some("{\"name\":\"hello-plan\"}"),
+    );
+    assert_eq!(status, 200, "{body}");
+    let (status, _, body) = view.call("POST", "/api/run", Some(goal));
+    assert_eq!(status, 409, "{body}");
+    let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(json["code"], "trust_required", "{body}");
+    assert!(json["fix"]
+        .as_str()
+        .unwrap()
+        .contains("`konductor flow trust hello-plan`"));
+    // Nothing ran and nothing was trusted.
+    let (status, _, body) = view.call("GET", "/api/runs", None);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body, "{\"runs\":[]}");
+    assert!(!project.root.join(".konductor/runs").exists());
+    assert!(!trust_record_exists(&project));
+    assert_eq!(view.stop("TERM").code(), Some(0));
+}
+
+#[test]
+fn view_with_a_bad_name_is_still_a_usage_error_and_a_name_still_opens_it() {
+    let project = Project::new("no-name-bad");
+    let output = project.run(&["flow", "view", "Not A Name", "--harness", "fake"]);
+    assert_eq!(code_of(&output), 64);
+    let mut view = project.view();
+    let session = view.sign_in();
+    assert_eq!(session["root"], "hello-plan");
+    let (status, _, body) = view.call("GET", "/api/workflow", None);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(view.stop("TERM").code(), Some(0));
 }
