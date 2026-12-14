@@ -619,6 +619,23 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
   assert.match(measured, /^amazon-ergo doc small 7 /m, 'the reserve (7) is the measured worst and fits the cap');
 });
 
+test('row 63 is a new clean run as row 9 on today\'s konductor main, judged as row 48 by luna, Ergo and grok, in its own study folder, waiting for the owner', () => {
+  const rows = loadRows(REAL_ROWS);
+  const [r48, r] = ['48', '63'].map((id) => rows.find((x) => x.id === id));
+  assert.equal(r.checkout, 'r63-clean');
+  const main = '715c8f2d820585523534d5839d36cd46e3194183';
+  assert.equal(r.script, r48.script);
+  assert.deepEqual([r.args, r.planArgs], [['full'], ['full', '--plan']]);
+  assert.deepEqual(r.env, { STD_REPS: '2', ARM_FROM: main, PANEL: r48.env.PANEL, JUDGE_PARALLEL: '2' });
+  assert.deepEqual(r.caps.map((c) => [c.name, c.unit]), [['CAP', 'credits'], ['JUDGE_CAP', 'USD'], ['JUDGE_CAP_CREDITS', 'credits']]);
+  assert.equal(r.approved, null);
+  assert.equal(r.detaches, true);
+  const study = `/var/tmp/konductor-bench-${main.slice(0, 12)}`;
+  assert.notEqual(study, '/var/tmp/konductor-bench-ab452a31e0a0', 'the 12-07 study folder is not touched');
+  assert.deepEqual(r.done, { file: `${study}/followup/judge-pool.status`, contains: 'STATUS complete' });
+  assert.deepEqual(r.running, { lock: `${study}/wait.lock` });
+});
+
 test('row 61 retests frontend-development on 12 new held-out tasks: arms without, old, v1, v2, 2 reps, three non-Claude judges, approved by the owner (12-14 about 04:35 UTC)', () => {
   const { loadConfig } = require('../../../scripts/bench/lib/config');
   const { createLayout } = require('../../../scripts/bench/lib/layout');
