@@ -740,11 +740,14 @@ describe('POST /api/run when a declared output is left unwritten', () => {
       run: { status: string; stages: Record<string, unknown> };
     };
     expect(run.status).toBe('halted');
-    expect(run.stages['draft']).toEqual({
+    const { detail, ...stage } = run.stages['draft'] as { detail?: unknown };
+    expect(stage).toEqual({
       status: 'blocked',
       reason: 'OUTPUT_MISSING',
       outputs: [],
     });
+    // The stub sends no detail yet. The real server names the file.
+    expect([undefined, 'DESIGN.md: not there']).toContain(detail);
   });
 });
 

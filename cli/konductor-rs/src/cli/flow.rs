@@ -884,7 +884,7 @@ fn run_workflow(
         if !json {
             let _ = writeln!(out, "{}", stage_line(stage));
         }
-        // What blocked the stage, for a person. It is not part of the run state.
+        // What blocked the stage, for a person. The stage keeps it too, cleaned, as its detail.
         if let Some(detail) = detail {
             let _ = writeln!(err, "{prefix} {}", blocked_detail_line(&stage.name, detail));
         }
