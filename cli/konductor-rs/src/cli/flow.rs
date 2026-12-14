@@ -215,12 +215,14 @@ pub(crate) fn dispatch_flow(action: FlowAction, cwd: &Path, json: bool, color: C
             harness,
             fake_script,
             end_leftovers,
+            port,
         } => view::view(
             view::Args {
                 name,
                 harness,
                 fake_script,
                 end_leftovers,
+                port,
                 fake_script_env: std::env::var_os(FAKE_SCRIPT_ENV),
             },
             cwd,

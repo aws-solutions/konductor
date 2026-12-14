@@ -14,6 +14,11 @@ reference.
 
 ### Added
 
+- `konductor flow view <name> --port <n>` listens on port `n` of `127.0.0.1` instead of a port the system picks, for use
+  over `ssh -L` on a remote host. The address is always `127.0.0.1`, and there is no flag to change it. A port that cannot
+  be bound exits `74` and names the port, before the trust question is asked. `0` and anything that is not 1 to 65535 is a
+  usage error (`64`). The launch code, the `Host` and `Origin` checks and the session token do not change. No contract
+  change.
 - `workflow-canvas/`, a browser UI for designing and running workflows (Vite, React, Cloudscape), with CI.
 - Playwright end-to-end tests and screenshots for `workflow-canvas/`, run in CI.
 - HTTP API contract for the workflow canvas (`workflow-canvas/api/openapi.yaml`), checked by `npm run api:lint`.

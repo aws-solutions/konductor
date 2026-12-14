@@ -1934,3 +1934,243 @@ fn the_session_shows_a_project_under_home_with_a_tilde_and_lists_and_opens_a_use
     let (_, _, body) = view.call("GET", "/api/workflow", None);
     assert!(body.contains("\"name\":\"mine\""), "{body}");
 }
+
+/// A port that was free a moment ago: bound on port 0, read, dropped.
+fn free_port() -> u16 {
+    std::net::TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+#[test]
+fn a_named_port_is_the_port_of_the_launch_address_and_a_second_view_on_it_exits_74_naming_it() {
+    let project = Project::new("port");
+    let port = free_port();
+    let port_text = port.to_string();
+    let mut view = project.view_with(&[
+        "flow",
+        "view",
+        "hello-plan",
+        "--harness",
+        "fake",
+        "--port",
+        &port_text,
+    ]);
+    assert_eq!(view.port, port);
+    assert!(
+        view.line.starts_with(&format!("http://127.0.0.1:{port}/#")),
+        "{}",
+        view.line
+    );
+    assert_eq!(view.sign_in()["root"], "hello-plan");
+    // A second one on the same port ends with 74, says which port, and prints no launch address.
+    let second = project.run(&[
+        "flow",
+        "view",
+        "hello-plan",
+        "--harness",
+        "fake",
+        "--port",
+        &port_text,
+    ]);
+    assert_eq!(code_of(&second), 74);
+    let stderr = String::from_utf8_lossy(&second.stderr);
+    assert!(
+        stderr.contains(&format!("127.0.0.1:{port}")) && stderr.contains("Pick another port"),
+        "{stderr}"
+    );
+    assert!(second.stdout.is_empty(), "no launch line");
+    // The first server is untouched by the failed second one.
+    assert_eq!(view.call("GET", "/api/workflow", None).0, 200);
+    assert_eq!(view.stop("TERM").code(), Some(0));
+}
+
+#[test]
+fn a_port_held_by_another_program_exits_74_and_without_a_port_the_system_picks() {
+    let project = Project::new("port-held");
+    let holder = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = holder.local_addr().unwrap().port().to_string();
+    let output = project.run(&[
+        "flow",
+        "view",
+        "hello-plan",
+        "--harness",
+        "fake",
+        "--port",
+        &port,
+    ]);
+    assert_eq!(
+        code_of(&output),
+        74,
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stderr).contains(&format!("127.0.0.1:{port}")));
+    // Nothing else changes: with no `--port` a free port is picked.
+    let view = project.view();
+    assert_ne!(view.port.to_string(), port);
+    assert_eq!(view.stop("TERM").code(), Some(0));
+}
+
+#[test]
+fn port_values_that_are_not_a_port_are_usage_errors() {
+    let project = Project::new("port-usage");
+    for value in ["0", "65536", "-1", "x", ""] {
+        let output = project.run(&[
+            "flow",
+            "view",
+            "hello-plan",
+            "--harness",
+            "fake",
+            "--port",
+            value,
+        ]);
+        assert_eq!(code_of(&output), 64, "--port {value:?}");
+    }
+}
+
+/// `flow view hello-plan --harness fake --port <port>` under `script`, which gives it a pseudo-terminal, so that the
+/// trust question can be asked. Standard input and output are the pipes of `script`.
+#[cfg(target_os = "linux")]
+fn view_under_a_terminal(project: &Project, port: u16) -> Child {
+    let inner = project.command(&[
+        "flow",
+        "view",
+        "hello-plan",
+        "--harness",
+        "fake",
+        "--port",
+        &port.to_string(),
+    ]);
+    // `script -e` gives the exit code of the program, and `-f` writes at once.
+    let mut line = String::new();
+    for part in std::iter::once(inner.get_program()).chain(inner.get_args()) {
+        line.push('\'');
+        line.push_str(&part.to_string_lossy().replace('\'', "'\\''"));
+        line.push_str("' ");
+    }
+    let mut command = Command::new("script");
+    command
+        .args(["-qefc", &line, "/dev/null"])
+        .current_dir(&project.root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (name, value) in inner.get_envs() {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
+    command.spawn().expect("spawn script (util-linux)")
+}
+
+/// Reads from the terminal until `needle` has been shown, and returns everything shown so far. Ends at the end of the
+/// output as well, so a program that never shows it gives a red test and not a test that waits.
+#[cfg(target_os = "linux")]
+fn read_until(out: &mut impl Read, needle: &str) -> String {
+    let mut shown = Vec::new();
+    let mut chunk = [0u8; 256];
+    while !String::from_utf8_lossy(&shown).contains(needle) {
+        match out.read(&mut chunk) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => shown.extend_from_slice(&chunk[..n]),
+        }
+    }
+    String::from_utf8_lossy(&shown).into_owned()
+}
+
+/// Every path under `dir`, as text, so that two listings can be compared. A folder that is not there lists as empty.
+#[cfg(target_os = "linux")]
+fn tree_of(dir: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&next) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            found.push(entry.path().display().to_string());
+            if entry.path().is_dir() {
+                pending.push(entry.path());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The question of the trust gate is asked in a terminal, so this one runs the program under `script`.
+///
+/// First the control: on a free port the question is shown, and its answer is read from the screen. Then the same
+/// command on a held port, with that confirming answer already waiting on its input. The held port must end the command
+/// before the question, so the question is not on the screen, the answer is not read, and the trust store is as it was.
+/// (The answer is the confirming one: the first 8 characters of the trust hash. A bare `y` does not confirm here.)
+#[cfg(target_os = "linux")]
+#[test]
+fn a_held_port_ends_the_command_before_the_trust_question_and_records_nothing() {
+    let project = Project::new("port-before-question");
+
+    // Control: with a port that is free, the question is asked.
+    let mut control = view_under_a_terminal(&project, free_port());
+    let mut stdin = control.stdin.take().unwrap();
+    let mut screen = control.stdout.take().unwrap();
+    // One read to the end of the question: a second read for its tail could wait on text this one already took.
+    let shown = read_until(&mut screen, "cancels:");
+    assert!(
+        shown.contains("To confirm, type "),
+        "the control did not show the question, so this test cannot tell: {shown}"
+    );
+    let code: String = shown
+        .split("To confirm, type ")
+        .nth(1)
+        .expect("the code follows the question")
+        .chars()
+        .take(8)
+        .collect();
+    assert!(
+        code.len() == 8 && code.chars().all(|c| c.is_ascii_hexdigit()),
+        "the code in the question: {shown}"
+    );
+    // A no, so that the control records nothing either. The server then starts; ^C on the terminal ends it.
+    stdin.write_all(b"no\n").unwrap();
+    let started = read_until(&mut screen, "http://127.0.0.1:");
+    assert!(
+        started.contains("http://127.0.0.1:"),
+        "the control did not start: {started}"
+    );
+    stdin.write_all(&[3]).unwrap();
+    drop(stdin);
+    let _ = control.wait();
+
+    // The held port, with the confirming answer waiting before any question is put.
+    let before = tree_of(&project.home.join(".konductor"));
+    let holder = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = holder.local_addr().unwrap().port();
+    let mut held = view_under_a_terminal(&project, port);
+    held.stdin
+        .take()
+        .unwrap()
+        .write_all(format!("{code}\n").as_bytes())
+        .unwrap();
+    let output = held.wait_with_output().unwrap();
+    let shown = String::from_utf8_lossy(&output.stdout).into_owned()
+        + &String::from_utf8_lossy(&output.stderr);
+    assert_eq!(code_of(&output), 74, "{shown}");
+    assert!(shown.contains(&format!("127.0.0.1:{port}")), "{shown}");
+    assert!(
+        !shown.contains("To confirm, type"),
+        "the trust question was asked first: {shown}"
+    );
+    assert_eq!(
+        tree_of(&project.home.join(".konductor")),
+        before,
+        "the trust store was changed"
+    );
+    assert!(
+        !project.home.join(".konductor/trust.json").exists(),
+        "a trust record was made"
+    );
+}
