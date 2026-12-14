@@ -309,3 +309,19 @@ test('the README example limits cover the projection of a fixture skill', () =>
     // Two fixture skills hold 16 rules; the README example covers one skill of 12.
     assert.ok((projected / 16) * 12 < 12, `16 rules need USD ${projected}`);
   }));
+
+test('a votes folder that cannot be written stops the vote as io (exit 74) and still prints the last line', () =>
+  withRules(async (dir) => {
+    const votes = path.join(dir, 'bench', 'out', 'writer', 'brew-log', 'votes');
+    fs.mkdirSync(votes);
+    fs.chmodSync(votes, 0o555);
+    try {
+      const { judgeCall, seen } = failingSeat('none', '');
+      const result = await runJob(args('vote', dir), { judgeCall });
+      assert.equal(result.code, 74, result.err);
+      assert.equal(result.last.stop.kind, 'io');
+      assert.ok(seen.length < 24, `${seen.length} calls were made`);
+    } finally {
+      fs.chmodSync(votes, 0o755);
+    }
+  }));

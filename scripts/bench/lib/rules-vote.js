@@ -22,9 +22,11 @@
  *   rule-list.md                  the same, for a person: kept, dropped and pending rules with each seat's reason
  *
  * Each seat runs in a pool of its own width (judge_concurrency, judge_concurrency_by_seat), so a slow seat does not
- * hold the others. A failed call is tried again up to ATTEMPTS times; a credential failure is fatal; a breaker stops
- * the step after SYSTEMIC_AFTER votes in a row that failed every try. A failed vote is written with its error, so the
- * next run tries it again. The vote never asks for a reasoning effort: a yes or no needs none, and the default of each
+ * hold the others. A failed call is tried again up to ATTEMPTS times; a credential failure is fatal, and so is a vote
+ * file that cannot be written (every further call would be paid and lost). Each seat has a breaker: SYSTEMIC_AFTER
+ * failed calls in a row on one seat stop the step. A provider block neither counts nor resets the streak (as in
+ * retry.js), a call that can never work counts, and a reply that is not a vote resets it, because the seat answered.
+ * A failed vote is written with its error, so the next run tries it again. The vote never asks for a reasoning effort: a yes or no needs none, and the default of each
  * model is what the seat was tested with.
  */
 'use strict';
@@ -45,7 +47,7 @@ const {
   createBreaker,
   retryDelayMs,
 } = require('./retry');
-const { writerPaths } = require('./rules-extract');
+const { writeAtomic, writerPaths } = require('./rules-extract');
 
 /** Ledger stage of every call of this step. */
 const STAGE = 'rules-vote';
@@ -73,13 +75,6 @@ class VoteInputError extends Error {
 }
 
 const jsonText = (value) => `${JSON.stringify(value, null, 2)}\n`;
-
-function writeAtomic(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, text);
-  fs.renameSync(temporary, file);
-}
 
 const votesDir = (paths) => path.join(paths.dir, 'votes');
 const voteFile = (paths, ruleId, seat) =>
@@ -112,14 +107,20 @@ function loadForVote({ layout, skill, skillMd }) {
   } catch (error) {
     throw new VoteInputError(skill, [printable(error.message)]);
   }
-  // checkRulesData does not compare skill_md_sha256: the vote needs rules written from this exact SKILL.md.
-  const problems = [];
-  if (data && data.skill_md_sha256 !== sha256(skillMd))
-    problems.push(
-      'rules.json was made from another SKILL.md than the one at hand; move it aside and run the rules job again',
-    );
+  // checkRulesData also refuses another SKILL.md's rules; this message says what to do, so its own is left out.
+  const madeElsewhere =
+    Boolean(data) && data.skill_md_sha256 !== sha256(skillMd);
+  const problems = madeElsewhere
+    ? [
+        'rules.json was made from another SKILL.md than the one at hand; move it aside and run the rules job again',
+      ]
+    : [];
   const check = checkRulesData({ skill, data, skillMd });
-  problems.push(...check.errors);
+  problems.push(
+    ...check.errors.filter(
+      (error) => !(madeElsewhere && error.startsWith('skill_md_sha256')),
+    ),
+  );
   if (problems.length) throw new VoteInputError(skill, problems.map(printable));
   for (const rule of data.rules)
     if (!SAFE_NAME.test(rule.id))
@@ -230,7 +231,9 @@ function voteRecord({ job, attempt, result, vote, usd, now, redactor }) {
     model: job.model,
     rules_sha256: job.rulesSha256,
     attempt,
-    vote: vote || null,
+    vote: vote
+      ? { ...vote, reason: redactor(vote.reason, { maxChars: REASON_CHARS }) }
+      : null,
     usd: Number(Number(usd ?? result.usd ?? 0).toFixed(6)),
     ms: result.ms ?? null,
     error: result.ok
@@ -287,8 +290,6 @@ async function runVotes({
   const work = async (job) => {
     let record = null;
     let voteUsd = 0;
-    // A block means the provider answered, so it says nothing about the backend being down (as in retry.js).
-    let blocked = false;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       if (attempt > 1) await sleep(delayMs(attempt));
       const result = await call(
@@ -319,10 +320,13 @@ async function runVotes({
           now,
           redactor,
         });
-        blocked = kind === 'refusal';
+        // Counted per call, so a seat that is down stops after a few calls, not after a burst of whole votes.
+        if (kind !== 'refusal')
+          breakerOf(job.seat).recordFailure(`${job.seat}: ${record.error}`);
         if (kind === 'refusal' || kind === 'permanent') break;
         continue;
       }
+      breakerOf(job.seat).recordSuccess();
       const vote = parseVote(result.text);
       record = voteRecord({
         job,
@@ -339,7 +343,6 @@ async function runVotes({
     const label = `${job.skill} ${job.rule.id} ${job.seat}`;
     if (record.vote) {
       results.written += 1;
-      breakerOf(job.seat).recordSuccess();
       log(
         `${label}: endorse=${record.vote.endorse} style_only=${record.vote.style_only}`,
       );
@@ -351,8 +354,6 @@ async function runVotes({
         reason: record.error,
       });
       log(`${label}: no vote: ${record.error}`);
-      if (!blocked)
-        breakerOf(job.seat).recordFailure(`${job.seat}: ${record.error}`);
     }
   };
   const bySeat = new Map();
@@ -468,7 +469,8 @@ function renderList(summary) {
  * The vote summary of a skill, for a step that builds on the kept rules: vote.json, but only when it was made from
  * the exact rules.json bytes on disk now (`rules_sha256`) and from `skillMd`, and has no pending rule. An edit to
  * rules.json after the vote leaves the old vote.json in place until the next vote job; this reader refuses it, so the
- * kept flags of other rules are never read as current. Throws VoteInputError naming the reason.
+ * kept flags of other rules are never read as current. The task writer step reads the votes through it. Throws
+ * VoteInputError naming the reason.
  */
 function loadVoteSummary({ layout, skill, skillMd }) {
   const paths = writerPaths(layout, skill);
@@ -485,7 +487,14 @@ function loadVoteSummary({ layout, skill, skillMd }) {
     throw new VoteInputError(skill, [printable(error.message)]);
   }
   const problems = [];
-  if (!summary || summary.rules_sha256 !== rulesSha256)
+  if (
+    !summary ||
+    typeof summary !== 'object' ||
+    !summary.totals ||
+    typeof summary.totals !== 'object'
+  )
+    problems.push('vote.json is not a vote summary; run the vote job again');
+  else if (summary.rules_sha256 !== rulesSha256)
     problems.push(
       'vote.json was made from other rules.json bytes than the file on disk; run the vote job again',
     );
