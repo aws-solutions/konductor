@@ -24,7 +24,11 @@ import {
 } from './link-validation';
 import { checkCollectionBlocker, withAcceptanceChecks } from './checks-spots';
 import { doneWhenEditBlocker, withDoneWhen } from './done-when-text';
-import { outcomeLayoutBlocker, withOutcome } from './outcome-text';
+import {
+  outcomeError,
+  outcomeLayoutBlocker,
+  withOutcome,
+} from './outcome-text';
 
 /** The words that say why a read-only workflow cannot be changed. */
 export const READ_ONLY_REASON = 'The recipe is read-only.';
@@ -39,7 +43,7 @@ export const RELOADING_REASON = 'The recipe is being loaded again.';
 
 /** The words that say why the stages cannot be changed over a raw edit. */
 export const RAW_EDIT_REASON =
-  'The text of the recipe has been typed over, so the keys of a stage cannot be changed here. Save the text, or load the file again, first.';
+  'You edited the YAML. Save to see it on the canvas.';
 
 /** The words that say why the stages cannot be changed while a text is sent. */
 export const RAW_SAVE_REASON =
@@ -616,6 +620,12 @@ export function saveBlocker(state: EditState): string | undefined {
   if (!isDirty(state)) return 'There are no changes to save.';
   const unwritable = writeBlocker(state);
   if (unwritable !== undefined) return unwritable;
+  // The writer keeps an outcome nobody changed, so it is checked here: a
+  // blank recipe's untouched ask is no outcome, and a save would write it.
+  const keptOutcome = outcomeDirty(state)
+    ? undefined
+    : outcomeError(state.saved.view.intent.outcome);
+  if (keptOutcome !== undefined) return keptOutcome;
   return hasErrors(currentFindings(state))
     ? 'Fix the problems in the recipe first.'
     : undefined;

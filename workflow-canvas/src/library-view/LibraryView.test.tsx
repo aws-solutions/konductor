@@ -353,6 +353,22 @@ describe('LibraryView', () => {
     ).toBeTruthy();
   });
 
+  it('shows the Library description of an entry above its drawing', async () => {
+    subject();
+    await screen.findByText(READY.title);
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open ${READY.title}` }),
+    );
+    await screen.findByTestId('read-only-note');
+
+    const summary = screen.getByText(READY.summary);
+    const drawing = screen.getByRole('region', { name: 'Drawing' });
+    expect(
+      summary.compareDocumentPosition(drawing) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('opens a ready entry read-only with its drawing and YAML', async () => {
     const { onAnnounce } = subject();
     await screen.findByText(READY.title);
@@ -367,12 +383,9 @@ describe('LibraryView', () => {
     expect(screen.queryByTestId('library-live')).toBeNull();
     expect(onAnnounce).toHaveBeenCalledWith(`${READY.title} opened read-only.`);
     for (const name of ['Save', /^Add agent-/, 'Undo', 'Redo']) {
-      expect(
-        (screen.getByRole('button', { name }) as HTMLButtonElement).disabled ||
-          screen.getByRole('button', { name }).getAttribute('aria-disabled') ===
-            'true',
-      ).toBe(true);
+      expect(screen.queryByRole('button', { name })).toBeNull();
     }
+    expect(screen.queryByTestId('components-tray')).toBeNull();
     const back = screen.getByRole('button', { name: 'Back to Library' });
     expect(document.activeElement).toBe(back);
     fireEvent.click(screen.getByRole('tab', { name: 'Properties' }));
@@ -389,11 +402,9 @@ describe('LibraryView', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
-    expect(
-      within(properties)
-        .getByRole('button', { name: 'Delete stage' })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
+    for (const name of ['Delete stage', 'Move up', 'Move down']) {
+      expect(within(properties).queryByRole('button', { name })).toBeNull();
+    }
 
     fireEvent.click(back);
     expect(document.activeElement).toBe(
@@ -991,7 +1002,7 @@ describe('Yours in the Library, when an open goes wrong', () => {
   });
 });
 
-describe('the read-only tray of a Library entry', () => {
+describe('the read-only note of a Library entry', () => {
   it('says Copy and run after Start from Library', async () => {
     subject({}, { copyAction: COPY_AND_RUN });
     await screen.findByText(READY.title);
@@ -999,8 +1010,8 @@ describe('the read-only tray of a Library entry', () => {
       screen.getByRole('button', { name: `Open ${READY.title}` }),
     );
 
-    expect((await screen.findByTestId('tray-hint')).textContent).toBe(
-      'Copy and run this recipe to run it',
+    expect((await screen.findByTestId('read-only-note')).textContent).toContain(
+      'Copy and run this recipe to run it.',
     );
     expect(screen.getByRole('button', { name: 'Copy and run' })).toBeTruthy();
   });
@@ -1012,8 +1023,8 @@ describe('the read-only tray of a Library entry', () => {
       screen.getByRole('button', { name: `Open ${READY.title}` }),
     );
 
-    expect((await screen.findByTestId('tray-hint')).textContent).toBe(
-      'Copy and edit this recipe to change it',
+    expect((await screen.findByTestId('read-only-note')).textContent).toContain(
+      'Copy and edit this recipe to change it.',
     );
   });
 });
