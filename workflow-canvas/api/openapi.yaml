@@ -198,6 +198,9 @@ info:
       is in the query of a `GET` or in the body of a `PUT` or `POST`. A `name`
       that is left out is the root. A `name` given more than once in a query is
       400 `bad_name`, and a query parameter other than `name` is ignored.
+      `POST /api/run` also takes the `library/<name>` of a Library entry on a
+      server that lists `startLibraryRun`. Any other `name` with a `/` is
+      400 `bad_name`.
 
     **Order of checks.** A call is refused by the first check below that it
     fails: `Host`, the path (404 `not_found`), the method (405
@@ -213,9 +216,12 @@ info:
     character, a key that is not a param name, a value that is not a string, and a value over its own limit are all
     422 `bad_params` (400 `bad_request` for a value that is not a string)
     before anything about the run is looked at. `POST /api/run` has no text in
-    its body: after the body, a malformed `name` is 400 `bad_name`, a `name`
-    other than the root is 403 `read_only_workflow`, and then the server reads
-    the saved file, so its remaining order is 404 for the file, then 422
+    its body: after the body, a malformed `name` is 400 `bad_name`. A
+    `library/<name>` then reads no saved file: it is 404 `not_found` for an
+    entry that is not in the Library and 422 `not_available` for a planned
+    one, and then goes on to the params below. Any other `name` that is not
+    the root is 403 `read_only_workflow`, and then the server reads the saved
+    file, so its remaining order is 404 for the file, then 422
     `invalid_workflow`, then the params against the declaration, as 422
     `bad_params`: first a param the workflow does not declare, then a param it
     declares as `required` with neither a value in the call nor a `default`,
@@ -2182,7 +2188,23 @@ paths:
               example:
                 run_id: 20261024-0412-a7b3c
         '400':
-          $ref: '#/components/responses/BadRequest'
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The body is malformed (`bad_request`), or the `name` is not a
+            workflow name or a `library/<name>` (`bad_name`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                malformed:
+                  $ref: '#/components/examples/BadRequestError'
+                badLibraryName:
+                  value:
+                    error: The workflow name is not valid.
+                    code: bad_name
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
