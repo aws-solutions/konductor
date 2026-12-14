@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import createWrapper from '@cloudscape-design/components/test-utils/dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { BLANK_OUTCOME } from '../designer/core/outcome-text';
@@ -30,6 +31,18 @@ describe('IntentPanel', () => {
     fireEvent.change(box, { target: { value: 'W' } });
 
     expect(change).toHaveBeenCalledWith('W');
+  });
+
+  it('marks the blank ask wrong once the person leaves the field', () => {
+    const box = outcomeBox(BLANK_OUTCOME);
+
+    fireEvent.blur(box);
+
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      createWrapper(document.body).findFormField()?.findError()?.getElement()
+        .textContent,
+    ).toBe(BLANK_OUTCOME);
   });
 
   it('shows any other outcome as its value', () => {

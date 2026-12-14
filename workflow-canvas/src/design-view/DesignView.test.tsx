@@ -2737,6 +2737,40 @@ describe('DesignView, the intent', () => {
     expect(outcome?.getAttribute('title')).toBe(NO_OUTCOME);
   });
 
+  it('keeps a blank recipe calm, and refuses to save its ask as the outcome', async () => {
+    drawn({
+      document: {
+        ...HELLO_DOCUMENT,
+        text: HELLO_TEXT.replace(
+          'outcome: Add a greeting to the README',
+          `outcome: ${BLANK_OUTCOME}`,
+        ),
+        view: { ...HELLO_VIEW, intent: { outcome: BLANK_OUTCOME } },
+      },
+    });
+    await settle();
+    // Opening it is no step, so there is nothing to undo yet.
+    expect(isOff(button('Undo'))).toBe(true);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Add agent-/ }));
+    });
+    await settle();
+    await pickIntent();
+
+    expect(screen.queryByTestId('save-refused')).toBeNull();
+    expect(outcomeInput().getAttribute('aria-invalid')).not.toBe('true');
+    const save = button('Save');
+    expect(isOff(save)).toBe(true);
+    await act(async () => save.focus());
+    expect(
+      wrapper()
+        .findAllButtons()
+        .find((one) => one.getElement() === save)
+        ?.findDisabledReason()
+        ?.getElement().textContent,
+    ).toBe(BLANK_OUTCOME);
+  });
+
   it('opens the keys of the intent when its card is picked', async () => {
     drawn();
     await settle();

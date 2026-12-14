@@ -95,6 +95,19 @@ describe('outcomeError', () => {
   });
 });
 
+describe('outcomeError, the blank ask', () => {
+  it('counts the untouched blank ask as no outcome', () => {
+    expect(outcomeError(BLANK_OUTCOME)).toBe(BLANK_OUTCOME);
+  });
+
+  it('refuses to write the blank ask as the outcome', () => {
+    expect(withOutcome(TEXT, BLANK_OUTCOME)).toEqual({
+      ok: false,
+      reason: BLANK_OUTCOME,
+    });
+  });
+});
+
 describe('shownOutcome', () => {
   it('shows the blank starter ask as no outcome yet', () => {
     expect(shownOutcome(BLANK_OUTCOME)).toBe('');

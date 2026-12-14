@@ -24,9 +24,12 @@ export function shownOutcome(outcome: string): string {
   return outcome === BLANK_OUTCOME ? '' : outcome;
 }
 
-/** Why `outcome` cannot be the outcome of a recipe, or `undefined`. */
+/**
+ * Why `outcome` cannot be the outcome of a recipe, or `undefined`. It judges
+ * the value as the page shows it, so the untouched blank ask counts as empty.
+ */
 export function outcomeError(outcome: string): string | undefined {
-  if (outcome.trim() === '') return BLANK_OUTCOME;
+  if (shownOutcome(outcome).trim() === '') return BLANK_OUTCOME;
   if (/[\r\n]/.test(outcome)) return 'Write the outcome on one line.';
   return [...outcome].length > OUTCOME_LONGEST
     ? `Use at most ${OUTCOME_LONGEST} characters.`
