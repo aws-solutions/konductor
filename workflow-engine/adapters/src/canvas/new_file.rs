@@ -420,7 +420,8 @@ mod tests {
                         about_to_lock.send(()).unwrap()
                     })
                 });
-                told.recv().unwrap();
+                told.recv_timeout(std::time::Duration::from_secs(10))
+                    .expect("the send reached the start lock");
                 if ends {
                     run.status = RunStatus::Passed;
                     run.finished_at = Some(1_700_000_050_000);
