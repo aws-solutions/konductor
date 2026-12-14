@@ -16,7 +16,12 @@ const { spawn } = require('child_process');
 const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'fake-plant-kiro.config.json'), 'utf8'));
 const args = process.argv.slice(2);
 if (args[0] === '--version') { console.log('kiro-cli 9.9.9'); process.exit(0); }
-const probe = (name, value) => fs.writeFileSync(path.join(cfg.dir, name), JSON.stringify(value));
+// A probe file appears whole (a temp name, then a rename): a test reads it while this agent may still be writing (D-450).
+const probe = (name, value) => {
+  const file = path.join(cfg.dir, name);
+  fs.writeFileSync(file + '.' + process.pid + '.tmp', JSON.stringify(value));
+  fs.renameSync(file + '.' + process.pid + '.tmp', file);
+};
 probe('started.json', { pid: process.pid, args });
 const ev = (type, data) => console.log(JSON.stringify({ type, data }));
 const engine = args.includes('--agent-engine') && args[args.indexOf('--agent-engine') + 1] === 'v3' ? 'v3' : 'v2';

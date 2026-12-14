@@ -35,6 +35,8 @@ function run(root, extraEnv = {}) {
   delete env.BENCH_REQUIRE_ARM;
   // The CI workflow sets BENCH_CI=1 for the whole job; a case that does not ask for it must not inherit it.
   if (!('BENCH_CI' in extraEnv)) delete env.BENCH_CI;
+  // CI sets BENCH_TEST_PROGRESS for the outer run: an inner run that inherited it would truncate and overwrite that log (D-449).
+  if (!('BENCH_TEST_PROGRESS' in extraEnv)) delete env.BENCH_TEST_PROGRESS;
   if (!('KONDUCTOR_WS' in extraEnv)) delete env.KONDUCTOR_WS;
   if (!('BENCH_ARM_PYTHON' in extraEnv)) delete env.BENCH_ARM_PYTHON;
   if (!('BENCH_STRANDS_PYTHON' in extraEnv)) delete env.BENCH_STRANDS_PYTHON;
@@ -69,6 +71,19 @@ test('BENCH_CI=1 leaves out the test files bench/ci-skip.txt lists and says so; 
   const plain = run(root);
   assert.match(plain.stdout, /^ok \d+ - b$/m);
   assert.doesNotMatch(plain.stdout, /# CI:/);
+});
+
+test('a BENCH_TEST_PROGRESS the outer run sets (CI) does not reach these inner runs: they would truncate the CI progress log (D-449)', (t) => {
+  const { root } = fakeRepo(t, { nodeBody: NODE_OK, pyBody: PY_OK });
+  const outer = path.join(root, 'outer-progress.log');
+  const before = process.env.BENCH_TEST_PROGRESS;
+  process.env.BENCH_TEST_PROGRESS = outer;
+  try {
+    assert.equal(run(root).status, 0);
+  } finally {
+    if (before === undefined) delete process.env.BENCH_TEST_PROGRESS; else process.env.BENCH_TEST_PROGRESS = before;
+  }
+  assert.equal(fs.existsSync(outer), false, 'the inner run wrote to the outer run\'s progress log');
 });
 
 test('BENCH_TEST_PROGRESS=FILE also writes one line per started test to FILE (D-449), and the TAP stream on stdout is the same', (t) => {
