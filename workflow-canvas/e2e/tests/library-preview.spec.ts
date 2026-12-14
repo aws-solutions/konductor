@@ -23,6 +23,9 @@ test('shows a read-only preview with its description and no components, Add, Sav
       'Review a pull request for security, integrity, and schema risks.',
     ),
   ).toBeVisible();
+  await expect(page.getByTestId('read-only-note')).toContainText(
+    'Copy and edit this recipe to change it.',
+  );
   await expect(page.getByRole('region', { name: 'Components' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Add agent-/ })).toHaveCount(
     0,

@@ -220,6 +220,13 @@ function Findings({ diagnostics }: { diagnostics: readonly Finding[] }) {
 /** Why a stage cannot be deleted: a recipe runs nothing without one. */
 const LAST_STAGE_REASON = 'A recipe needs at least one stage.';
 
+/**
+ * What the read-only note adds by default. A recipe opened from the Library
+ * cannot be edited where it stands, so the note says the way on instead of
+ * only saying no.
+ */
+export const COPY_TO_CHANGE = 'Copy and edit this recipe to change it';
+
 /** The flow check as the pill on the floor bar words it. */
 const CHECK_WORDS: Readonly<Record<DraftStatus, string>> = {
   unchecked: 'Not checked yet',
@@ -287,6 +294,7 @@ export function DesignView({
   submittedText,
   controlsInPageHeader = false,
   onOutcome,
+  readOnlyNote = COPY_TO_CHANGE,
 }: {
   editor: Editor;
   /**
@@ -315,6 +323,8 @@ export function DesignView({
   controlsInPageHeader?: boolean;
   /** Told the outcome the intent card shows, so the page title can show it. */
   onOutcome?: (outcome: string) => void;
+  /** The way on that the read-only note gives. */
+  readOnlyNote?: string;
 }) {
   const { state } = editor;
   const headingId = useId();
@@ -1290,7 +1300,7 @@ export function DesignView({
         {!editable && (
           <Alert type="info" data-testid="read-only-note">
             {READ_ONLY_REASON} You can look at the stages and select one, but
-            not change them.
+            not change them. {readOnlyNote}.
           </Alert>
         )}
         {editable && frozen !== undefined && (

@@ -2,11 +2,12 @@
 import Box from '@cloudscape-design/components/box';
 import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
-import Input from '@cloudscape-design/components/input';
+import Input, { type InputProps } from '@cloudscape-design/components/input';
 import Modal from '@cloudscape-design/components/modal';
-import Select from '@cloudscape-design/components/select';
+import Select, { type SelectProps } from '@cloudscape-design/components/select';
 import SpaceBetween from '@cloudscape-design/components/space-between';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useOpenFocus } from '../chrome/use-open-focus';
 import type { DraftOutput } from '../designer/core/draft';
 import { pathValueError } from '../designer/core/link-validation';
 import { outputNameError } from '../designer/core/outputs-text';
@@ -23,7 +24,11 @@ const optionOf = ({ name, path }: DraftOutput) => ({
   description: path,
 });
 
-/** Chooses an existing output or declares the first output of a stage. */
+/**
+ * Chooses an existing output or declares the first output of a stage. The
+ * first field takes the keyboard on open, and each field's error shows once
+ * it is typed in.
+ */
 export function LinkOutputDialog({
   sourceName,
   targetName,
@@ -46,8 +51,14 @@ export function LinkOutputDialog({
   const creates = outputs.length === 0;
   const nameError = creates ? outputNameError(values.outputName) : undefined;
   const pathError = creates ? pathValueError(values.outputPath) : undefined;
-  const error = nameError ?? pathError;
-  useEffect(() => onError(error), [error, onError]);
+  const [nameTouched, setNameTouched] = useState(false);
+  const [pathTouched, setPathTouched] = useState(false);
+  const shownNameError = nameTouched ? nameError : undefined;
+  const shownPathError = pathTouched ? pathError : undefined;
+  const shownError = shownNameError ?? shownPathError;
+  useEffect(() => onError(shownError), [shownError, onError]);
+  const nameField = useOpenFocus<InputProps.Ref>(creates);
+  const outputSelect = useOpenFocus<SelectProps.Ref>(!creates);
   const chosen = outputs.find(({ name }) => name === values.outputName);
   const set = (change: Partial<LinkDialogValues>) =>
     onChange({ ...values, ...change });
@@ -77,26 +88,36 @@ export function LinkOutputDialog({
     >
       {creates ? (
         <SpaceBetween size="m">
-          <FormField label="Output name" errorText={nameError}>
+          <FormField label="Output name" errorText={shownNameError}>
             <Input
+              ref={nameField}
               value={values.outputName}
-              invalid={!!nameError}
+              placeholder="greeting"
+              invalid={!!shownNameError}
               autoComplete={false}
-              onChange={({ detail }) => set({ outputName: detail.value })}
+              onChange={({ detail }) => {
+                setNameTouched(true);
+                set({ outputName: detail.value });
+              }}
             />
           </FormField>
-          <FormField label="Output path" errorText={pathError}>
+          <FormField label="Output path" errorText={shownPathError}>
             <Input
               value={values.outputPath}
-              invalid={!!pathError}
+              placeholder="GREETING.md"
+              invalid={!!shownPathError}
               autoComplete={false}
-              onChange={({ detail }) => set({ outputPath: detail.value })}
+              onChange={({ detail }) => {
+                setPathTouched(true);
+                set({ outputPath: detail.value });
+              }}
             />
           </FormField>
         </SpaceBetween>
       ) : (
         <FormField label="Output">
           <Select
+            ref={outputSelect}
             selectedOption={chosen ? optionOf(chosen) : null}
             placeholder="Choose an output"
             options={outputs.map(optionOf)}

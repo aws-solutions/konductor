@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ConsoleLine, FollowedStage } from './run-follow';
+import { shownLines, type ConsoleLine, type FollowedStage } from './run-follow';
 
 // A stage can still print its first line only while the run goes on and the
 // stage has not finished.
@@ -51,9 +51,10 @@ export function panelLines(
   stage: FollowedStage,
   limit: number = PANEL_LINE_LIMIT,
 ): PanelLines {
-  const lines = limit <= 0 ? [] : stage.console.slice(-limit);
+  const shown = shownLines(stage);
+  const lines = limit <= 0 ? [] : shown.slice(-limit);
   return {
     lines,
-    dropped: stage.dropped || lines.length < stage.console.length,
+    dropped: stage.dropped || lines.length < shown.length,
   };
 }

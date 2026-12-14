@@ -10,9 +10,12 @@ export const NAME_RULE =
 /**
  * The error to show under a name, or nothing when the name fits the rule.
  * `empty` is what to say for no name at all, which each dialog words in its
- * own terms.
+ * own terms. A name that only its capitals break gets the lowercase name to
+ * use instead.
  */
 export function nameErrorOf(name: string, empty: string): string | undefined {
   if (name === '') return empty;
-  return NAME_PATTERN.test(name) ? undefined : NAME_RULE;
+  if (NAME_PATTERN.test(name)) return undefined;
+  const lower = name.toLowerCase();
+  return NAME_PATTERN.test(lower) ? `Use lowercase: ${lower}` : NAME_RULE;
 }
