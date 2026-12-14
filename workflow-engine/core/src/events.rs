@@ -390,6 +390,178 @@ pub fn clean_kept_text(raw: &str) -> String {
         .join("\n")
 }
 
+/// Key names whose value [`hide_named_secrets`] hides when `=`, `:` or a space follows them.
+const SECRET_KEYS: [&str; 9] = [
+    "password",
+    "passwd",
+    "token",
+    "secret",
+    "authorization",
+    "api_key",
+    "api-key",
+    "apikey",
+    "bearer",
+];
+
+/// Words that name how a credential is sent, so the word after them is the credential.
+const AUTH_SCHEMES: [&str; 2] = ["basic", "bearer"];
+
+/// Programs whose `-p` flag holds a password written right after it, as in `mysql -pHunter2`.
+const ATTACHED_PASSWORD_PROGRAMS: [&str; 4] = ["mysql", "mysqldump", "mysqladmin", "mariadb"];
+
+/// One line of what a tool was called on, with the secrets it names hidden and then [`clean_kept_text`] applied. A
+/// value after a key name such as `password` or `token`, the user part of a URL and its query values are hidden, and
+/// for a `command` also the password of `-u user:password` and of `mysql -pPassword`. The shapes [`redact_line`]
+/// hides cannot catch these: a password reads like any word.
+// shortcut: a key name followed by a space hides the next word even in `grep token src`; a parser per tool would not.
+pub fn clean_tool_summary(text: &str, is_command: bool) -> String {
+    let text = if is_command {
+        hide_password_flags(text)
+    } else {
+        text.to_string()
+    };
+    clean_kept_text(&hide_named_secrets(&hide_url_secrets(&text)))
+}
+
+fn is_value_end(byte: u8) -> bool {
+    byte.is_ascii_whitespace() || b"\"'&,;)]}".contains(&byte)
+}
+
+/// Hides the value after each key name in [`SECRET_KEYS`], and the credential after `Authorization: Bearer`.
+fn hide_named_secrets(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let lower = text.to_ascii_lowercase().into_bytes();
+    let value_end = |from: usize| {
+        (from..bytes.len())
+            .find(|&i| is_value_end(bytes[i]))
+            .unwrap_or(bytes.len())
+    };
+    let mut out = String::with_capacity(text.len());
+    let (mut copied, mut at) = (0, 0);
+    while at < bytes.len() {
+        let starts_word = at == 0 || !bytes[at - 1].is_ascii_alphanumeric();
+        let key = SECRET_KEYS.iter().find(|key| {
+            lower[at..].starts_with(key.as_bytes())
+                && !lower
+                    .get(at + key.len())
+                    .is_some_and(u8::is_ascii_alphanumeric)
+        });
+        let Some(key) = key.filter(|_| starts_word) else {
+            at += 1;
+            continue;
+        };
+        let after_key = at + key.len();
+        let mut start = after_key;
+        while start < bytes.len() && b"=: \"'".contains(&bytes[start]) {
+            start += 1;
+        }
+        if !bytes[after_key..start].iter().any(|b| b"=: ".contains(b))
+            || text[start..].starts_with(NOT_SHOWN)
+        {
+            at = start.max(at + 1);
+            continue;
+        }
+        let mut end = value_end(start);
+        if AUTH_SCHEMES
+            .iter()
+            .any(|scheme| lower[start..end] == *scheme.as_bytes())
+        {
+            start = end;
+            while start < bytes.len() && bytes[start] == b' ' {
+                start += 1;
+            }
+            end = value_end(start);
+        }
+        if end > start {
+            out.push_str(&text[copied..start]);
+            out.push_str(NOT_SHOWN);
+            copied = end;
+        }
+        at = end.max(at + 1);
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
+/// Hides the user part (`user:password@`) and each query value of every `scheme://` URL in `text`.
+fn hide_url_secrets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(scheme_end) = rest.find("://") {
+        let host_start = scheme_end + 3;
+        out.push_str(&rest[..host_start]);
+        rest = &rest[host_start..];
+        let url_end = rest
+            .bytes()
+            .position(|b| b.is_ascii_whitespace() || b"\"'".contains(&b))
+            .unwrap_or(rest.len());
+        let (url, after) = rest.split_at(url_end);
+        let host_end = url.find(['/', '?', '#']).unwrap_or(url.len());
+        let (authority, path) = url.split_at(host_end);
+        match authority.rfind('@') {
+            Some(at) => {
+                out.push_str(NOT_SHOWN);
+                out.push_str(&authority[at..]);
+            }
+            None => out.push_str(authority),
+        }
+        match path.split_once('?') {
+            Some((before, query)) => {
+                let (query, fragment) = query
+                    .split_once('#')
+                    .map_or((query, None), |(q, f)| (q, Some(f)));
+                out.push_str(before);
+                out.push('?');
+                let pairs: Vec<String> = query
+                    .split('&')
+                    .map(|pair| match pair.split_once('=') {
+                        Some((key, value)) if !value.is_empty() => format!("{key}={NOT_SHOWN}"),
+                        _ => pair.to_string(),
+                    })
+                    .collect();
+                out.push_str(&pairs.join("&"));
+                if let Some(fragment) = fragment {
+                    out.push('#');
+                    out.push_str(fragment);
+                }
+            }
+            None => out.push_str(path),
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Hides the password of `-u user:password` and `--user user:password`, and of `-pPassword` for the programs in
+/// [`ATTACHED_PASSWORD_PROGRAMS`]. `text` is one line whose words are split by single spaces.
+fn hide_password_flags(text: &str) -> String {
+    let program = text
+        .split(' ')
+        .next()
+        .unwrap_or("")
+        .rsplit('/')
+        .next()
+        .unwrap_or("");
+    let attached = ATTACHED_PASSWORD_PROGRAMS.contains(&program);
+    let mut words: Vec<String> = text.split(' ').map(str::to_string).collect();
+    for at in 0..words.len() {
+        if attached
+            && words[at].len() > 2
+            && words[at].starts_with("-p")
+            && !words[at].starts_with("--")
+        {
+            words[at] = format!("-p{NOT_SHOWN}");
+        }
+        if at > 0 && (words[at - 1] == "-u" || words[at - 1] == "--user") {
+            if let Some((user, _)) = words[at].split_once(':') {
+                words[at] = format!("{user}:{NOT_SHOWN}");
+            }
+        }
+    }
+    words.join(" ")
+}
+
 /// A tail that filled its cap may start inside a token, which would then be judged in part, so its first line goes.
 // shortcut: guesses a cut from the length (keep_tail moves the start up to 3 bytes), so a whole text of `cap - 3`
 // to `cap` bytes, such as a Claude result, loses its first line too. A flag from the launcher is exact.
@@ -1403,5 +1575,58 @@ mod tests {
             r#"{"at":"2026-10-24T04:12:05Z","n":2,"seq":3,"stage":"write","text":"hi","type":"console"}"#
         );
         assert_eq!(from_line(&line), None);
+    }
+
+    #[test]
+    fn a_tool_summary_hides_the_secrets_a_command_or_url_names() {
+        for (text, command, shown) in [
+            (
+                "curl -u admin:Hunter2 https://x.test",
+                true,
+                "curl -u admin:(not shown) https://x.test",
+            ),
+            ("mysql -pHunter2 shop", true, "mysql -p(not shown) shop"),
+            (
+                "curl -H 'Authorization: Bearer abc123def' https://x.test",
+                true,
+                "curl -H 'Authorization: Bearer (not shown)' https://x.test",
+            ),
+            (
+                "https://x.test/a?token=abc123",
+                false,
+                "https://x.test/a?token=(not shown)",
+            ),
+            ("load ?token=abc123", true, "load ?token=(not shown)"),
+            (
+                "DB_PASSWORD=Hunter2 ./run",
+                true,
+                "DB_PASSWORD=(not shown) ./run",
+            ),
+            (
+                "https://admin:Hunter2@x.test/a",
+                false,
+                "https://(not shown)@x.test/a",
+            ),
+            (
+                "https://x.test/find?q=hunter2&page=2",
+                false,
+                "https://x.test/find?q=(not shown)&page=(not shown)",
+            ),
+        ] {
+            assert_eq!(clean_tool_summary(text, command), shown, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_tool_summary_keeps_a_plain_path_and_an_email_address() {
+        for text in [
+            "cat /src/a.txt",
+            "mail a@b.com",
+            "mkdir -p out",
+            "tar -pxf a.tar",
+            "mysql -u root shop",
+        ] {
+            assert_eq!(clean_tool_summary(text, true), text);
+        }
     }
 }

@@ -1264,7 +1264,10 @@ directory or anything bigger is treated as not there, and a link is never follow
   an empty list. The runner passes no permission mode and no flag that skips permission checks, so a call that neither
   the flag nor your settings allow is denied, and your settings can still deny a tool in `tools`. The output is one JSON
   message per line. As it comes, each assistant text and each tool call (its name and at most 200 bytes of what it was
-  called on) is a record in the stage's output file, and under `flow view` also a live line on the canvas Console. A
+  called on) is a record in the stage's output file, and under `flow view` also a live line on the canvas Console. In
+  what a tool was called on, the value after a key name such as `password`, `token`, `secret`, `authorization`,
+  `api_key` or `bearer` is shown as `(not shown)`, and so are a URL's `user:password@` part and query values, and the
+  password of a command's `-u user:password` or `mysql -pPassword`. This is best effort too. A
   sub-agent's text is shown and kept with the stage's own, mixed in. Thinking and tool results are never shown or kept.
   A line over 64 KiB is cut, does not parse, and is kept as one `note` record with none of its text. The final message
   is the `result` field of the last `result` message. Output with no `result` message, or whose last one has no
