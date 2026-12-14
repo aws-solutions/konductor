@@ -14,9 +14,12 @@
  *   2. Every selected skill's SKILL.md is read. For `vote`, each rules.json is read and checked (rules-vote.js
  *      loadForVote): a rules file that fails a check, or was made from another SKILL.md, refuses the job before any
  *      call, because a seat would be shown a text that could reveal the skill.
- *   3. The projection (every pending call at the upper estimate, the p90, of its kind and model in the cost profile;
- *      for `rules` the worst case of all 3 calls per skill) must fit under max_usd with what the run has already spent
- *      or reserved. The ledger also refuses each call that would pass a limit.
+ *   3. The projection must fit under max_usd with what the run has already spent or reserved. It prices every
+ *      pending call at the ceiling the ledger reserves for it (call-ceiling.js): for `rules` all 3 calls of every
+ *      pending skill, the repairs at the largest repair prompt; for `vote` one try of every pending vote. A vote that
+ *      needs a retry can go past it, and the ledger then stops the job at max_usd. The ledger refuses each call that
+ *      would pass a limit. A skill whose SKILL.md makes the extract prompt too long for a call is refused here too.
+ *   The vote also needs exactly 3 judge seats, because its kept rule counts 2 of 3.
  *   4. Fresh credentials are exported once, and every call checks they are more than 3 minutes from expiry.
  *
  * Results. `done`: every skill has its rules (rules), or every rule has a finished vote from every seat (vote).
@@ -29,7 +32,7 @@ const fs = require('fs');
 
 const awsCredentials = require('./aws-credentials');
 const { rubricWriterModel } = require('./config');
-const { callCost } = require('./cost-profile');
+const { callCeiling, judgeMaxOutputTokens } = require('./call-ceiling');
 const { estimatedCallsLine, trackEstimatedCalls } = require('./jobs');
 const { isControlName } = require('./layout');
 const { createLedger, readLedger } = require('./ledger');
@@ -42,6 +45,13 @@ const { stopFor } = require('./checklist-job');
 
 /** Skills whose rules are extracted at once. Each holds one opencode process. */
 const EXTRACT_CONCURRENCY = 2;
+/**
+ * The timeout of an extract call: a writer reply of 12 rules on a long SKILL.md can take minutes, so the call gets at
+ * least 10 minutes, or judge_timeout_ms when that is longer.
+ */
+const EXTRACT_MIN_TIMEOUT_MS = 600000;
+/** The vote's kept rule (rules-vote.js keptFrom) counts 2 of 3, so the job needs exactly 3 judge seats. */
+const VOTE_SEATS = 3;
 const LISTED_PROBLEMS = 10;
 
 const roundUsd = (usd) => Number(Number(usd || 0).toFixed(4));
@@ -71,7 +81,18 @@ function readSkills(layout, skills) {
     }
     const file = layout.skillMd(skill);
     const skillMd = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    if (!skillMd.trim()) problems.push(`${skill}: no SKILL.md text at ${file}`);
+    if (!skillMd.trim()) {
+      problems.push(`${skill}: no SKILL.md text at ${file}`);
+      continue;
+    }
+    // Checked before any call: a skill whose repair prompt could not be sent would stop the job after others were paid.
+    const bytes =
+      Buffer.byteLength(extract.buildPrompt({ skill, skillMd }), 'utf8') +
+      extract.REPAIR_ALLOWANCE_BYTES;
+    if (bytes > opencode.MAX_PROMPT_BYTES)
+      problems.push(
+        `${skill}: SKILL.md is too long for the extract prompt (${bytes} bytes with the repair allowance, above the ${opencode.MAX_PROMPT_BYTES}-byte limit of a call)`,
+      );
     else inputs.push({ skill, skillMd });
   }
   return { inputs, problems };
@@ -95,7 +116,9 @@ function createCall({
       modelId,
       prompt,
       label: `${stage} ${job.skill}${job.rule ? ` ${job.rule.id} ${job.seat}` : ''} #${attempt}${meta && meta.repair ? ' repair' : ''}`,
-      timeoutMs: config.judge_timeout_ms,
+      timeoutMs: job.seat
+        ? opencode.judgeTimeoutMs(config, job.seat)
+        : Math.max(config.judge_timeout_ms, EXTRACT_MIN_TIMEOUT_MS),
       callKind,
       ...(job.seat ? { seat: job.seat } : {}),
       credentialGuard,
@@ -157,20 +180,37 @@ async function runWriter({
     return summary;
   }
 
-  // ---- what is pending, and what it costs at the upper estimate
+  // ---- what is pending, and what it costs at the ledger's ceiling: the amount the ledger reserves for each call
+  // (call-ceiling.js), so a job that passes this check is not stopped by its own reservations.
+  const ceilingOf = (callKind, modelId, prompt, seat) =>
+    callCeiling({
+      config,
+      callKind,
+      modelId,
+      prompt,
+      maxOutputTokens: judgeMaxOutputTokens(config, { seat, modelId }),
+    }).usd;
   let plan;
   if (step === 'rules') {
     const model = rubricWriterModel(config);
-    const p90 = callCost(config, 'writer', model).p90;
     const jobs = inputs.map((input) => ({ ...input, model }));
     const pending = jobs.filter(
       (job) => extract.skillState(layout, job.skill) === 'pending',
     );
+    // Every pending skill at its worst: the first call and ATTEMPTS - 1 repairs at the largest repair prompt.
+    const worstOf = (job) => {
+      const first = extract.buildPrompt(job);
+      const repair = `${first}${'x'.repeat(extract.REPAIR_ALLOWANCE_BYTES)}`;
+      return (
+        ceilingOf('writer', model, first) +
+        (extract.ATTEMPTS - 1) * ceilingOf('writer', model, repair)
+      );
+    };
     plan = {
       jobs: pending,
       done: jobs.length - pending.length,
       calls: pending.length * extract.ATTEMPTS,
-      projected: pending.length * extract.ATTEMPTS * p90,
+      projected: pending.reduce((sum, job) => sum + worstOf(job), 0),
     };
     summary.skills = jobs.map((job) => ({
       skill: job.skill,
@@ -178,6 +218,12 @@ async function runWriter({
     }));
   } else {
     const seats = vote.seatsOf(config);
+    if (seats.length !== VOTE_SEATS) {
+      summary.refused.push(
+        `the vote needs exactly ${VOTE_SEATS} judge seats, because a rule is kept on 2 of 3; the settings have ${seats.length} (${seats.map(({ seat }) => seat).join(', ') || 'none'})`,
+      );
+      return summary;
+    }
     const loadProblems = [];
     const loaded = [];
     for (const input of inputs) {
@@ -217,8 +263,20 @@ async function runWriter({
       seats,
       done: jobs.length - pending.length,
       calls: pending.length,
+      // One try per vote at its ceiling; a retry is booked by the ledger, which stops the job at max_usd.
       projected: pending.reduce(
-        (sum, job) => sum + callCost(config, 'judge', job.model).p90,
+        (sum, job) =>
+          sum +
+          ceilingOf(
+            'judge',
+            job.model,
+            vote.buildPrompt({
+              requestContext: job.requestContext,
+              scenarioHint: job.rule.scenario_hint,
+              outcome: job.rule.outcome,
+            }),
+            job.seat,
+          ),
         0,
       ),
     };
@@ -234,7 +292,7 @@ async function runWriter({
     projected_usd: roundUsd(plan.projected),
   });
   log(
-    `${step}: skills ${inputs.map((input) => input.skill).join(', ')}; ${plan.done} done, ${plan.calls} call(s) pending${step === 'rules' ? ' at most (3 per skill)' : ''}; upper estimate USD ${summary.projected_usd.toFixed(2)}`,
+    `${step}: skills ${inputs.map((input) => input.skill).join(', ')}; ${plan.done} done, ${plan.calls} call(s) pending${step === 'rules' ? ' at most (3 per skill)' : ''}; reserved at most USD ${summary.projected_usd.toFixed(2)}`,
   );
   if (dryRun) {
     summary.status = 'dry-run';
@@ -259,7 +317,7 @@ async function runWriter({
     const spentSoFar = runUsdSoFar(layout);
     if (spentSoFar + plan.projected > config.max_usd) {
       summary.refused.push(
-        `the upper estimate USD ${plan.projected.toFixed(2)} on top of USD ${spentSoFar.toFixed(2)} already spent or reserved in run ${layout.runId} is above max_usd ${config.max_usd}; raise it to approve, or select fewer skills`,
+        `the projection USD ${plan.projected.toFixed(2)} (every pending call at the ledger's ceiling) on top of USD ${spentSoFar.toFixed(2)} already spent or reserved in run ${layout.runId} is above max_usd ${config.max_usd}; raise it to approve, or select fewer skills`,
       );
       return summary;
     }
@@ -338,12 +396,14 @@ async function runWriter({
       );
       summary.results = {
         ...results,
+        failed: results.failed,
         kept: totals.reduce((sum, total) => sum + total.kept, 0),
         dropped: totals.reduce((sum, total) => sum + total.dropped, 0),
         pending: totals.reduce((sum, total) => sum + total.pending, 0),
       };
       summary.usd = roundUsd(results.usd);
-      summary.status = summary.results.pending ? 'partial' : 'done';
+      summary.status =
+        summary.results.pending || results.failed.length ? 'partial' : 'done';
     }
   } catch (error) {
     const stop = stopFor(error, runRedactor);
@@ -370,4 +430,10 @@ async function runWriter({
   return summary;
 }
 
-module.exports = { EXTRACT_CONCURRENCY, readSkills, runWriter };
+module.exports = {
+  EXTRACT_CONCURRENCY,
+  EXTRACT_MIN_TIMEOUT_MS,
+  VOTE_SEATS,
+  readSkills,
+  runWriter,
+};
