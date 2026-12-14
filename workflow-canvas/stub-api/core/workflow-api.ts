@@ -86,6 +86,8 @@ export class WorkflowApi {
    */
   private readonly trusted = new Map<string, string>();
   private otherRunStarted = false;
+  /** The param values each run started with, by run id, as the real server keeps them apart from the run state. */
+  private readonly runParams = new Map<string, Record<string, string>>();
 
   constructor(options: WorkflowApiOptions) {
     this.root = options.root;
@@ -171,7 +173,7 @@ export class WorkflowApi {
     const check = checkWorkflowText(file.text, target);
     if (!check.view) throw invalidWorkflow(check);
     const view = check.view;
-    resolveParams(params, view);
+    const values = resolveParams(params, view);
     const stageNames = view.stages.map((stage) => stage.name);
     if (this.trusted.get(target) !== file.hash) {
       throw trustRefusal(target, this.behavior.trustQuestion);
@@ -185,6 +187,7 @@ export class WorkflowApi {
       file.text,
       this.rootStore === this.store ? 'project' : 'user',
     );
+    this.runParams.set(runId, values);
     return { run_id: runId };
   }
 
@@ -210,7 +213,7 @@ export class WorkflowApi {
         'The server could not read or write its files.',
       );
     }
-    resolveParams(params, view);
+    const values = resolveParams(params, view);
     if ((view.intent.accept ?? []).some((check) => check.run !== undefined)) {
       throw trustRefusal(name, this.behavior.trustQuestion);
     }
@@ -223,6 +226,7 @@ export class WorkflowApi {
       text,
       'shipped',
     );
+    this.runParams.set(runId, values);
     return { run_id: runId };
   }
 
@@ -451,7 +455,8 @@ export class WorkflowApi {
     this.findOtherRun();
     const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
     if (!run) throw new ApiError('not_found', 'There is no run with this id.');
-    return run;
+    const params = this.runParams.get(runId);
+    return params ? { ...run, params: { ...params } } : run;
   }
 
   /**
@@ -632,11 +637,12 @@ function outputsOf(view: WorkflowView): Record<string, string[]> {
 // else. The HTTP layer has already checked the shape of each value, so what
 // is left needs the declaration: a name the file does not declare, and a
 // required param with neither a value nor a default. A name is matched as an
-// own key, so an inherited name such as `constructor` is undeclared.
+// own key, so an inherited name such as `constructor` is undeclared. It gives
+// the value of each param the run takes, the goal and defaults included.
 function resolveParams(
   params: Record<string, string>,
   view: WorkflowView,
-): void {
+): Record<string, string> {
   const declared = view.params ?? {};
   for (const name of Object.keys(params)) {
     if (name === 'goal' || Object.hasOwn(declared, name)) continue;
@@ -657,6 +663,13 @@ function resolveParams(
       );
     }
   }
+  const values: Record<string, string> = { goal: params.goal ?? '' };
+  for (const [name, param] of Object.entries(declared)) {
+    if (name === 'goal') continue;
+    const value = Object.hasOwn(params, name) ? params[name] : param.default;
+    if (value !== undefined) values[name] = value;
+  }
+  return values;
 }
 
 // Whether a stage of the workflow declares the output named. An own-key

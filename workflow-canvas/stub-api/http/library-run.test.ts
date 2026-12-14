@@ -41,7 +41,10 @@ describe('POST /api/run of a Library entry', () => {
     const run = await stub().client.get(`/api/runs/${runId}`);
     expectContract(run, 'GET', '/api/runs/{id}');
     expect(run.body).toMatchObject({
-      run: { workflow: 'k-code-review-workflow' },
+      run: {
+        workflow: 'k-code-review-workflow',
+        params: { goal: 'Review it' },
+      },
     });
     const entry = await stub().client.get(
       `/api/library/${encodeURIComponent(READY)}`,

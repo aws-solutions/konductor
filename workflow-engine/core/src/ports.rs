@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The ports the runner reaches the world through. The core defines them and the adapters crate implements them.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -331,6 +332,23 @@ pub trait RunStore {
     /// The copy that [`RunStore::write_workflow`] kept, or `None` when the run has none, as a run from before copies
     /// were kept does not.
     fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
+        let _ = run_id;
+        Ok(None)
+    }
+    /// Keeps the value of each param a run started with, the goal included, apart from its state. The runner calls it
+    /// once, before the first state is written. The values may hold secrets, so a store never logs them. A store that
+    /// keeps none leaves the default.
+    fn write_params(
+        &mut self,
+        run_id: &str,
+        params: &BTreeMap<String, String>,
+    ) -> Result<(), PortError> {
+        let _ = (run_id, params);
+        Ok(())
+    }
+    /// The values that [`RunStore::write_params`] kept, or `None` when the run has none, such as a run from before they
+    /// were kept.
+    fn read_params(&self, run_id: &str) -> Result<Option<BTreeMap<String, String>>, PortError> {
         let _ = run_id;
         Ok(None)
     }

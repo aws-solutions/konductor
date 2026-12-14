@@ -1351,7 +1351,11 @@ directory or anything bigger is treated as not there, and a link is never follow
   writes cut short. A failed append prints one `warning:` line on standard error for the run, naming the file and not its
   folder, and does not fail the run. The run folder also holds `workflow.yml` (mode 0600), the exact bytes of the
   workflow that the run's `workflow_hash` is the hash of, written just before the first state, for a run
-  started by `flow run` or by `flow view` alike. A run from before has none. While a session runs the state also holds `session_group`, its process group and
+  started by `flow run` or by `flow view` alike. A run from before has none. Beside it is `params.json` (mode 0600),
+  every param value the run started with, the goal included, written once just before the first state and kept out of
+  `state.json`. A value may be a secret, so it is never written to standard error or a log. It is kept as long as the
+  run folder. A start that was killed before its first state can leave a folder with `params.json` and no state, which
+  no command lists. While a session runs the state also holds `session_group`, its process group and
   the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
   sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
   keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on

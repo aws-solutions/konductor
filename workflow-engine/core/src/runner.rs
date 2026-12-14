@@ -35,7 +35,8 @@ pub struct Prepared {
     pub workflow: Workflow,
     pub goal: String,
     /// The value of each declared param that has one, `goal` included. A param with no value is not in the map, and
-    /// renders as nothing. The run state does not keep them.
+    /// renders as nothing. The run state does not keep them: [`start`] keeps them once, apart from it, through
+    /// [`RunStore::write_params`].
     pub params: BTreeMap<String, String>,
     /// The full text each stage's session is given, in stage order.
     pub prompts: Vec<String>,
@@ -598,11 +599,12 @@ fn begin(
         scope: prepared.scope.clone(),
         workflow_hash: prepared.workflow_hash().map(str::to_string),
     };
-    // The copy is written just before the first state, so a run that has a state has its workflow too. A run whose
-    // state is not written is discarded by the caller, copy and all.
+    // The copy and the params are written just before the first state, so a run that has a state has both. A run whose
+    // state is not written is discarded by the caller, copy, params and all.
     if let Some(text) = prepared.workflow_text() {
         store.write_workflow(run_id, text)?;
     }
+    store.write_params(run_id, &prepared.params)?;
     store.write_state(run_id, &run.to_text())?;
     Ok(Started {
         run,
