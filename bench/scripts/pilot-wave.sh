@@ -50,8 +50,8 @@ WAVES='1 t4 100 125 20
 11 t11 60 75 15
 12 t12 90 115 20'
 
-stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
-say() { printf '%s\n' "$*"; }
+# shellcheck source=wave-lib.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wave-lib.sh"
 
 usage() {
   say "usage: bash pilot-wave.sh WAVE [--prepare-only] [--tasks ID,ID] [--only-skipped-from DIR] [--ceiling N] [--run-limit N] [--out DIR] [--no-wait] | --list"

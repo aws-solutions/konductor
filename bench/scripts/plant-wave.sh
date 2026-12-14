@@ -87,8 +87,8 @@ CLAUDE_BIN=/opt/claude-code/$CLAUDE_VERSION/claude
 OPENCODE_BIN=/opt/opencode/$OPENCODE_VERSION/opencode
 CC_MODEL=us.anthropic.claude-sonnet-5-5
 
-stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
-say() { printf '%s\n' "$*"; }
+# shellcheck source=wave-lib.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/wave-lib.sh"
 
 usage() {
   say "usage: bash plant-wave.sh WAVE [--resume] [--budget-credits X] [--plan] [--prepare-only] [--wait] | --list"

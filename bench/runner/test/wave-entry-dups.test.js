@@ -18,10 +18,7 @@ const SCRIPTS = [
 ];
 // "name: file, file" for each function body found in more than one script, sorted. Cut it when a copy goes.
 // Same name is not a copy: run-2x2.sh and run-2x2-kiro.sh keep their own stage, judge and report bodies (D-46).
-const BASELINE = [
-  'say: scripts/pilot-wave.sh, scripts/plant-wave.sh',
-  'stop: scripts/pilot-wave.sh, scripts/plant-wave.sh',
-];
+const BASELINE = [];
 
 /**
  * The top-level functions of a shell script as { name, body }. A function starts at `name() {` at the start of a line;
