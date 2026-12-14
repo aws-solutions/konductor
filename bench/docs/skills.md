@@ -117,6 +117,13 @@ skill:code-review: wrote the prompt to /tmp/ops/scenarios/skill-code-review.trig
 dry run: no model call was made and no credits were spent; 1 call(s) would be made for 10 should-trigger and 10 near-miss tasks per skill. Prompts are in /tmp/ops/scenarios
 ```
 
+Every Konductor skill already has 20 hand-reviewed requests (half should load it, half are near misses) in
+`bench/skill-evals/skills/<skill>/queries.json`. For the proxy test you need no draft call: `cap import --from
+bench/skill-evals/skills/<skill>/queries.json --cap skill:<skill> --out <out-dir>` (free) writes the draft file `cap trigger
+--queries` reads, and `cap trigger ... --mode proxy --dry-run` prints the number of model calls and the cost before you pay.
+On Kiro CLI the proxy makes two calls per query and repeat (one writes the find_skills arguments, one picks), so 20 queries at
+3 repeats is 120 calls, about 11 credits per skill at 0.09 a call.
+
 Without `--dry-run` it makes one model call (under 1 credit, **paid**) and writes a draft marked unreviewed. Edit it,
 then score it. `cap select --requests FILE` scores a draft set on the stub, and its result is labelled draft, so it
 never opens the whole-skill call. Other ways to test loading:
