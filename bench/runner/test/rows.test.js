@@ -597,7 +597,7 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
   assert.match(measured, /^amazon-ergo doc small 7 /m, 'the reserve (7) is the measured worst and fits the cap');
 });
 
-test('row 61 retests frontend-development on 12 new held-out tasks: arms without, old, v1, v2, 2 reps, three non-Claude judges, waiting for the owner', () => {
+test('row 61 retests frontend-development on 12 new held-out tasks: arms without, old, v1, v2, 2 reps, three non-Claude judges, approved by the owner (12-14 about 04:35 UTC)', () => {
   const { loadConfig } = require('../../../scripts/bench/lib/config');
   const { createLayout } = require('../../../scripts/bench/lib/layout');
   const { loadBaseline } = require('../../../scripts/bench/lib/baseline');
@@ -605,7 +605,7 @@ test('row 61 retests frontend-development on 12 new held-out tasks: arms without
   const r = loadRows(REAL_ROWS).find((x) => x.id === '61');
   const repo = path.join(__dirname, '..', '..', '..');
   assert.equal(r.checkout, 'r61-bench');
-  assert.equal(r.approved, null);
+  assert.equal(r.approved, "owner 12-14 about 04:35 UTC: 'Approve row 61 cap 186 cr + $5'");
   assert.deepEqual(r.continueOnExit, [3]);
   assert.ok(r.caps.some((c) => c.unit === 'credits') && r.caps.some((c) => c.unit === 'USD'));
   const flag = (e, f) => e[e.indexOf(f) + 1];
