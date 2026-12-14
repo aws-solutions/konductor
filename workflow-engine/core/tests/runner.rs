@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use common::NoFiles;
 use workflow_core::checks::Project;
-use workflow_core::events::stage_records;
+use workflow_core::events::stage_file;
 use workflow_core::limits::{
     KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
     STAGE_TIME_LIMIT_MS,
@@ -504,7 +504,7 @@ fn a_session_that_does_not_start_is_session_failed() {
 // --- kept stage output ---------------------------------------------------------------------------------------------
 
 #[test]
-fn a_passed_and_a_blocked_stage_each_keep_their_final_message_and_stderr_tail() {
+fn a_passed_and_a_blocked_stage_each_keep_their_prompt_final_message_and_stderr_tail() {
     let passing = Reply {
         errors: "warning: slow network\n".to_string(),
         ..reply(SUCCESS)
@@ -526,13 +526,17 @@ fn a_passed_and_a_blocked_stage_each_keep_their_final_message_and_stderr_tail() 
             StageStatus::Pending
         ]
     );
-    let expected = |reply: &Reply| {
-        stage_records(&SessionOutcome {
-            end: reply.end.clone(),
-            final_message: reply.message.clone(),
-            errors_tail: reply.errors.clone(),
-            notes: Vec::new(),
-        })
+    let prompts = prepared(&["plan", "build", "ship"]).prompts;
+    let expected = |index: usize, reply: &Reply| {
+        stage_file(
+            &prompts[index],
+            &SessionOutcome {
+                end: reply.end.clone(),
+                final_message: reply.message.clone(),
+                errors_tail: reply.errors.clone(),
+                notes: Vec::new(),
+            },
+        )
     };
     assert_eq!(
         store.outputs,
@@ -541,17 +545,21 @@ fn a_passed_and_a_blocked_stage_each_keep_their_final_message_and_stderr_tail() 
                 run.run_id.clone(),
                 0,
                 "plan".to_string(),
-                expected(&passing)
+                expected(0, &passing)
             ),
             (
                 run.run_id.clone(),
                 1,
                 "build".to_string(),
-                expected(&failing)
+                expected(1, &failing)
             ),
         ]
     );
     for (_, _, _, text) in &store.outputs {
+        assert!(
+            text.starts_with(r#"{"kind":"prompt","text":"Goal: Ship it."#),
+            "{text}"
+        );
         assert!(text.contains(r#"{"kind":"final","text":"#), "{text}");
         assert!(text.contains(r#"{"kind":"stderr","text":"#), "{text}");
     }

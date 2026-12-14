@@ -215,7 +215,7 @@ export interface RunSummary {
 
 /** One line of a stage's output file. */
 export interface StageOutputRecord {
-  /** `final`, `stderr`, `note` or `cut`, or a kind of a later server, which is shown as plain text. */
+  /** `prompt`, `final`, `stderr`, `note` or `cut`, or a kind of a later server, which is shown as plain text. */
   kind: string;
   text: string;
 }

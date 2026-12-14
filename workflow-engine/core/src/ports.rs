@@ -335,7 +335,8 @@ pub trait RunStore {
         let _ = run_id;
         Ok(None)
     }
-    /// Keeps what the session of a stage gave back, as the JSON Lines that [`crate::events::stage_records`] builds.
+    /// Keeps the prompt of a stage and what its session gave back, as the JSON Lines that [`crate::events::stage_file`]
+    /// builds.
     /// `index` is the stage's place in run order from 0. The runner calls it once, when the session ends. A store that
     /// keeps no output leaves the default. A store reports its own failure; the runner goes on without the output.
     fn write_stage_output(

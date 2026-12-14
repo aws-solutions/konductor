@@ -269,6 +269,86 @@ fn a_run_leaves_an_events_file_with_a_line_for_each_transition() {
     assert!(!stdout(&output).contains("events"), "{}", stdout(&output));
 }
 
+/// Every file under `dir` that holds `needle`, as paths.
+fn files_holding(dir: &Path, needle: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return found;
+    };
+    for entry in entries.map(|e| e.unwrap()) {
+        let path = entry.path();
+        if entry.file_type().unwrap().is_dir() {
+            found.extend(files_holding(&path, needle));
+        } else if String::from_utf8_lossy(&std::fs::read(&path).unwrap()).contains(needle) {
+            found.push(path);
+        }
+    }
+    found
+}
+
+#[test]
+fn each_stage_file_starts_with_its_cleaned_prompt_and_no_log_or_terminal_holds_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new("stage-prompt");
+    let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+    let goal = format!("Shout PROMPTMARKER7 with {key}");
+    let script = project.write("script.json", &passing_script());
+    let hash = project.trust_hash("hello-plan").expect("trust hash");
+    let output = project
+        .command(&[
+            "flow",
+            "run",
+            "hello-plan",
+            "--harness",
+            "fake",
+            "--fake-script",
+            script.to_str().unwrap(),
+            "--goal",
+            &goal,
+            "--trust",
+            &hash,
+        ])
+        .env("KONDUCTOR_LOG", "debug")
+        .output()
+        .expect("spawn konductor");
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    for text in [stdout(&output), stderr(&output)] {
+        assert!(
+            !text.contains("PROMPTMARKER7") && !text.contains("You are stage"),
+            "{text}"
+        );
+    }
+    // The invocation log keeps the command line, `--goal` included, so only the text the prompt adds is looked for.
+    assert!(!files_holding(&project.home, "argv=").is_empty());
+    assert_eq!(
+        files_holding(&project.home, "You are stage"),
+        Vec::<PathBuf>::new()
+    );
+
+    let state = project.only_state();
+    let stages = project.root.join(format!(
+        ".konductor/runs/{}/stages",
+        state["run_id"].as_str().unwrap()
+    ));
+    let mut elsewhere = files_holding(&project.root, "You are stage");
+    elsewhere.retain(|path| !path.starts_with(&stages));
+    assert_eq!(elsewhere, Vec::<PathBuf>::new());
+    for name in ["0-plan.jsonl", "1-implement.jsonl"] {
+        let path = stages.join(name);
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "{mode:o}");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let first: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+        assert_eq!(first["kind"], "prompt", "{text}");
+        let prompt = first["text"].as_str().unwrap();
+        assert!(
+            prompt.starts_with("Goal: Shout PROMPTMARKER7 with (not shown)\n"),
+            "{prompt}"
+        );
+        assert!(!text.contains(&key[..8]), "{text}");
+    }
+}
+
 #[test]
 fn a_run_keeps_the_exact_bytes_of_its_workflow_next_to_its_state() {
     use std::os::unix::fs::PermissionsExt;
