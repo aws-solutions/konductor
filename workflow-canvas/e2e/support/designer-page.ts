@@ -40,10 +40,7 @@ export class DesignerPage {
     this.name = page.getByRole('textbox', { name: 'name', exact: true });
     this.agent = page.getByRole('button', { name: /^agent / });
     this.prompt = page.getByRole('textbox', { name: 'prompt', exact: true });
-    this.promptFile = page.getByRole('textbox', {
-      name: 'prompt_file',
-      exact: true,
-    });
+    this.promptFile = page.getByTestId('read-only-prompt_file');
     this.add = page.getByRole('button', { name: /^Add agent-/ });
     this.remove = page.getByRole('button', { name: 'Delete stage' });
     this.save = page.getByRole('button', { name: 'Save', exact: true });

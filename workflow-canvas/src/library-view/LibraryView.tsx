@@ -40,7 +40,7 @@ export const COPY_AND_EDIT = 'Copy and edit';
 /** Its name when the copy opens on Run, after Start from Library. */
 export const COPY_AND_RUN = 'Copy and run';
 
-/** The read-only tray note, in the words of the copy button beside it. */
+/** The way on that the read-only note gives, in the words of the copy button. */
 function copyNoteOf(copyAction: string): string {
   return copyAction === COPY_AND_RUN
     ? `${COPY_AND_RUN} this recipe to run it`
@@ -447,6 +447,7 @@ export function LibraryView({
           <SpaceBetween size="m">
             <Header
               variant="h2"
+              description={opened.entry.summary}
               actions={
                 <SpaceBetween direction="horizontal" size="xs">
                   <Button ref={backButton} onClick={backToList}>

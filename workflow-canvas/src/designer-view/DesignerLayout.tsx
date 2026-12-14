@@ -24,6 +24,7 @@ import type {
   DraftParam,
 } from '../designer/core/draft';
 import { YamlPane, type MarkedStage } from './YamlPane';
+import { useMediaQuery } from '../chrome/use-media-query';
 import { inTextField } from './in-text-field';
 import type { AgentOption, FieldValues, StageFieldRule } from './field-rules';
 import './designer-layout.css';
@@ -60,11 +61,16 @@ export interface LayoutStage {
   readonly linkDisabledReason?: string;
   /** The `agent` of the stage when it was loaded, before any edit. */
   readonly originalAgent?: string;
-  /** The keys that cannot be changed yet; they are shown as they are. */
+  /** The keys the page shows but does not edit; they are plain text. */
   readonly readOnlyKeys?: readonly string[];
+  /** Whether every other key is read-only for now, such as over a raw edit. */
+  readonly locked?: boolean;
   /** A line to show under a key, after its rule. */
   readonly notes?: Readonly<Record<string, string>>;
 }
+
+/** Where the Designer drops to one column; `designer-layout.css` uses it too. */
+export const NARROW_LAYOUT = '(max-width: 900px)';
 
 const YAML_TAB = 'yaml';
 const PROPERTIES_TAB = 'properties';
@@ -78,13 +84,14 @@ const EDITABLE =
   'input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled]), button:not([disabled])';
 
 /**
- * The Designer in three columns: the components on the left (`children`),
- * the drawing in the middle, and a side column on the right with a YAML tab
- * and a Properties tab. Each column is a landmark, so a screen reader can
- * jump to one without tabbing through the others. The side column folds with
- * a button. Cloudscape `Tabs` carries the tabs, with every panel kept mounted
- * so neither loses its scroll or its form state on a switch. It takes data
- * and callbacks only; it fetches and saves nothing.
+ * The Designer in three columns: the components on the left (`children`;
+ * with none, the column is left out), the drawing in the middle, and a side
+ * column on the right with a YAML tab and a Properties tab. Each column is a
+ * landmark, so a screen reader can jump to one without tabbing through the
+ * others. The side column folds with a button. Cloudscape `Tabs` carries the
+ * tabs, with every panel kept mounted so neither loses its scroll or its form
+ * state on a switch. It takes data and callbacks only; it fetches and saves
+ * nothing.
  *
  * `openProperties` counts the times the page has asked for the keys of a
  * stage, as choosing one in the drawing does: each time it goes up, the
@@ -200,6 +207,10 @@ export function DesignerLayout({
 }) {
   const id = useId();
   const [tab, setTab] = useState<string>(YAML_TAB);
+  // One column below 900 pixels, as the stylesheet has it. The drawing then
+  // comes first in the page itself, so the order on screen stays the
+  // keyboard order.
+  const narrow = useMediaQuery(NARROW_LAYOUT);
   const [folded, setFolded] = useState(false);
   const propertiesPanel = useRef<HTMLDivElement>(null);
   const yamlPanel = useRef<HTMLDivElement>(null);
@@ -291,6 +302,7 @@ export function DesignerLayout({
         originalAgent={stage.originalAgent}
         values={stage.values}
         {...(stage.readOnlyKeys ? { readOnlyKeys: stage.readOnlyKeys } : {})}
+        {...(stage.locked ? { locked: true } : {})}
         {...(stage.notes ? { notes: stage.notes } : {})}
         onChange={onStageChange}
       />
@@ -431,14 +443,22 @@ export function DesignerLayout({
       stageProperties
     );
 
+  const components = children ? (
+    <section className="wf-layout-left" aria-label="Components">
+      {children}
+    </section>
+  ) : null;
   return (
-    <div className="wf-layout" data-folded={folded ? 'true' : undefined}>
-      <section className="wf-layout-left" aria-label="Components">
-        {children}
-      </section>
+    <div
+      className="wf-layout"
+      data-folded={folded ? 'true' : undefined}
+      data-no-left={children ? undefined : 'true'}
+    >
+      {!narrow && components}
       <section className="wf-layout-drawing" aria-label="Drawing">
         {drawing}
       </section>
+      {narrow && components}
       <aside className="wf-layout-side" aria-label="Side panel">
         <div className="wf-layout-fold">
           <Button
