@@ -1810,7 +1810,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.23.0');
+      expect(info.version).toBe('1.28.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2486,10 +2486,25 @@ describe('workflow canvas API contract', () => {
       });
     });
 
-    it('names the three harnesses, one of them for tests', () => {
-      expect(schema('Harness')['enum']).toEqual(['kiro-cli', 'claude', 'fake']);
+    it('names the five harnesses, the two ACP ones that flow run records and one for tests', () => {
+      expect(schema('Harness')['enum']).toEqual([
+        'kiro-cli',
+        'claude',
+        'kiro-cli-acp',
+        'claude-acp',
+        'fake',
+      ]);
+      expect(String(schema('Harness')['description'])).toMatch(
+        /`kiro-cli-acp` and\s+`claude-acp` run it through an ACP adapter/,
+      );
       expect(String(schema('Harness')['description'])).toMatch(
         /`fake` is for tests only/,
+      );
+    });
+
+    it('says that version 1.28.0 only adds the two ACP harness names', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.28\.0 only adds two values to `Harness`: `kiro-cli-acp` and `claude-acp`, the names that `konductor flow run` records for a run whose stages go through an ACP adapter\./,
       );
     });
 
