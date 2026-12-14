@@ -627,7 +627,7 @@ test('row 46b writes the 23 group-e baselines against today\'s main 715c8f2d8 (1
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 3105, unit: 'credits' }]);
 });
 
-test('row 63 is a new clean run as row 9 on today\'s konductor main, judged as row 48 by luna, Ergo and grok, in its own study folder, waiting for the owner', () => {
+test('row 63 is a new clean run as row 9 on today\'s konductor main, judged as row 48 by luna, Ergo and grok, in its own study folder, approved by the owner 12-14', () => {
   const rows = loadRows(REAL_ROWS);
   const [r48, r] = ['48', '63'].map((id) => rows.find((x) => x.id === id));
   assert.equal(r.checkout, 'r63-clean');
@@ -635,8 +635,8 @@ test('row 63 is a new clean run as row 9 on today\'s konductor main, judged as r
   assert.equal(r.script, r48.script);
   assert.deepEqual([r.args, r.planArgs], [['full'], ['full', '--plan']]);
   assert.deepEqual(r.env, { STD_REPS: '2', ARM_FROM: main, PANEL: r48.env.PANEL, JUDGE_PARALLEL: '2' });
-  assert.deepEqual(r.caps.map((c) => [c.name, c.unit]), [['CAP', 'credits'], ['JUDGE_CAP', 'USD'], ['JUDGE_CAP_CREDITS', 'credits']]);
-  assert.equal(r.approved, null);
+  assert.deepEqual(r.caps.map((c) => [c.name, c.value, c.unit]), [['CAP', 6120, 'credits'], ['JUDGE_CAP', 14, 'USD'], ['JUDGE_CAP_CREDITS', 4460, 'credits']], 'runs 6,120 + judges 4,460 = 10,580 credits, + $14');
+  assert.equal(r.approved, "owner 12-14: 'Approve row 63 cap 10,580 cr + $14' (runs CAP 6,120 credits; judges JUDGE_CAP_CREDITS 4,460 credits + JUDGE_CAP 14 USD)");
   assert.equal(r.detaches, true);
   const study = `/var/tmp/konductor-bench-${main.slice(0, 12)}`;
   assert.notEqual(study, '/var/tmp/konductor-bench-ab452a31e0a0', 'the 12-07 study folder is not touched');
