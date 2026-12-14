@@ -171,10 +171,13 @@ fn hello_plan_passes_through_the_real_run_store() {
         fs::read_to_string(project.path().join(".konductor/.gitignore")).unwrap(),
         "runs/\n"
     );
-    // The folder holds the state, its events and one output file for each stage, and no temporary file is left
-    // behind.
+    // The folder holds the state, its events, the params and one output file for each stage, and no temporary
+    // file is left behind.
     let dir = project.path().join(".konductor/runs").join(&run.run_id);
-    assert_eq!(file_names(&dir), ["events.jsonl", "stages", "state.json"]);
+    assert_eq!(
+        file_names(&dir),
+        ["events.jsonl", "params.json", "stages", "state.json"]
+    );
     assert_eq!(
         file_names(&dir.join("stages")),
         ["0-plan.jsonl", "1-implement.jsonl"]

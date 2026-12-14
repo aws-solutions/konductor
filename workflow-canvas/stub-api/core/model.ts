@@ -207,6 +207,8 @@ export interface Run {
   stages: Record<string, RunStage>;
   /** The state of each check of `intent.accept`, by id, with the ids sorted. */
   checks: Record<string, CheckState>;
+  /** Every param value the run started with, the goal included. Only `getRun` gives it. */
+  params?: Record<string, string>;
 }
 
 /** The answer of `getRunWorkflow`: what a run started from, and whether the file moved on. */

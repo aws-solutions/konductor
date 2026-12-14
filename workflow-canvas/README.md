@@ -135,7 +135,8 @@ runs), and never stores them.
 `GET /api/runs` lists the runs of the workflow, newest first, with each run's
 start and end time, harness, status and goal (cut to the goal limit, with
 `goal_truncated` saying so).
-`GET /api/runs/{id}` gives the whole goal. The session response also says which
+`GET /api/runs/{id}` gives the whole goal and every param value the run started with as
+`params`; the list gives neither in full. The session response also says which
 server it is: `konductor_version`, the `capabilities` it supports (the
 `operationId` of each operation, which is not renamed within an API major
 version) and its `limits` (text bytes, stages, outcome, prompt and goal
