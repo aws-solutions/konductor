@@ -3280,6 +3280,85 @@ fn startrun_takes_the_declared_params_and_refuses_the_rest_in_the_contract_order
     wait_for_status(&f, &run_id, "passed");
 }
 
+/// Starts a trusted run of `NEEDS_TOPIC` with `topic` and waits until it has passed.
+fn passed_run_with_topic(f: &Fixture, topic: &str) -> String {
+    write_root(f, NEEDS_TOPIC);
+    trust(f);
+    let mut params = Json::object();
+    params.insert("goal", Json::str("g"));
+    params.insert("topic", Json::str(topic));
+    let mut body = Json::object();
+    body.insert("params", params);
+    let started = call(f, "POST", "/api/run", Some(&body.compact()));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(f, &run_id, "passed");
+    run_id
+}
+
+#[test]
+fn getrun_gives_every_param_value_the_run_started_with_and_the_list_gives_none() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let topic = format!("SECRET-k9 \"quoted\"\n{}", "é".repeat(40_000));
+    let run_id = passed_run_with_topic(&f, &topic);
+    let run = wait_for_status(&f, &run_id, "passed");
+    let mut want = Json::object();
+    want.insert("goal", Json::str("g"));
+    want.insert("topic", Json::str(&topic));
+    want.insert("note", Json::str("none"));
+    assert_eq!(run.get("params"), Some(&want));
+    let list = call(&f, "GET", "/api/runs", None);
+    assert_eq!(list.status, 200, "{}", list.body);
+    assert!(!list.body.contains("SECRET-k9"), "{}", list.body);
+    assert!(!list.body.contains("\"params\""), "{}", list.body);
+    let state = fs::read_to_string(
+        f.project
+            .path()
+            .join(format!(".konductor/runs/{run_id}/state.json")),
+    )
+    .unwrap();
+    assert!(!state.contains("SECRET-k9"), "{state}");
+}
+
+#[test]
+fn getrun_reads_a_run_from_before_params_were_kept_with_no_params() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    write_run(
+        f.project.path(),
+        "20261024-0412-aaaaa",
+        "hello",
+        "g",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    let reply = call(&f, "GET", "/api/runs/20261024-0412-aaaaa", None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(reply.json().get("run").unwrap().get("params"), None);
+}
+
+/// A params file that cannot be read leaves the run readable, with no params.
+#[test]
+fn getrun_serves_a_run_whose_params_cannot_be_read_with_no_params() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = passed_run_with_topic(&f, "t");
+    let path = f
+        .project
+        .path()
+        .join(format!(".konductor/runs/{run_id}/params.json"));
+    fs::write(&path, "{\"topic\":5}").unwrap();
+    let reply = call(&f, "GET", &format!("/api/runs/{run_id}"), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(reply.json().get("run").unwrap().get("params"), None);
+}
+
 #[test]
 fn a_prompt_over_the_cap_is_bad_params_before_trust_and_before_the_harness() {
     let _serial = one_at_a_time();

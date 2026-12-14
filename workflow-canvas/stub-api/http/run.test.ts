@@ -243,6 +243,7 @@ describe('GET /api/runs/{id}', () => {
           review: { status: 'pending', outputs: [] },
         },
         checks: { 'readme-exists': 'deferred' },
+        params: { goal: 'Add a greeting to the README' },
       },
     });
   });
@@ -428,6 +429,7 @@ describe('a run that ends with a blocked stage', () => {
           'wrap-up': { status: 'pending', outputs: [] },
         },
         checks: { 'readme-exists': 'deferred' },
+        params: { goal: 'Add a greeting to the README' },
       },
     });
   });
@@ -634,6 +636,37 @@ describe('POST /api/run of a workflow that declares data', () => {
 
   it('takes the goal on its own, leaving the param to its default', async () => {
     expect((await stub().client.post(RUN, GOAL)).status).toBe(202);
+  });
+
+  it('gives every param value the run started with on a read of the run, defaults included', async () => {
+    const topic = `"quoted"\n${'\u00e9'.repeat(20_000)}\u{1f600}`;
+    const given = { params: { goal: 'g', topic } };
+    const first = await stub().client.post(RUN, given);
+    expect(first.status).toBe(202);
+    const { run_id } = first.body as { run_id: string };
+    const read = await stub().client.get(`/api/runs/${run_id}`);
+    expectContract(read, 'GET', RUNS);
+    expect((read.body as { run: { params: unknown } }).run.params).toEqual({
+      goal: 'g',
+      topic,
+    });
+    stub().clock.advance(DEFAULT_STAGE_MS * 3);
+    const second = await stub().client.post(RUN, GOAL);
+    expect(second.status).toBe(202);
+    const { run_id: other } = second.body as { run_id: string };
+    const defaulted = await stub().client.get(`/api/runs/${other}`);
+    expect((defaulted.body as { run: { params: unknown } }).run.params).toEqual(
+      { goal: GOAL.params.goal, topic: 'the README' },
+    );
+  });
+
+  it('keeps the param values out of the list of runs', async () => {
+    const body = { params: { goal: 'g', topic: 'PARAM-z7q2x' } };
+    expect((await stub().client.post(RUN, body)).status).toBe(202);
+    const list = await stub().client.get('/api/runs');
+    expect(list.status).toBe(200);
+    expect(JSON.stringify(list.body)).not.toContain('PARAM-z7q2x');
+    expect(JSON.stringify(list.body)).not.toContain('"params"');
   });
 
   it('takes a declared param of 65536 code points', async () => {
