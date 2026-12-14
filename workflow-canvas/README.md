@@ -133,7 +133,8 @@ run is active and for up to 60 seconds after `run_finished` (for at most 4 finis
 runs), and never stores them.
 `GET /api/runs` lists the runs of the workflow, newest first, with each run's
 start and end time, harness, status and goal (cut to the goal limit, with
-`goal_truncated` saying so). The session response also says which
+`goal_truncated` saying so).
+`GET /api/runs/{id}` gives the whole goal. The session response also says which
 server it is: `konductor_version`, the `capabilities` it supports (the
 `operationId` of each operation, which is not renamed within an API major
 version) and its `limits` (text bytes, stages, outcome, prompt and goal
@@ -245,7 +246,8 @@ recipe it showed. The screen offers four ways to start:
   server answers, the other choices and the places wait. With a server that
   cannot list them, the card shows the opened recipe only. With one that lists
   but cannot open them, it shows the `konductor flow view <name>` command for
-  each.
+  each. The Library lists the same recipes under **Yours**, so one can still
+  be opened after the first choice.
 
 The top bar shows the project folder the session names, as **Project:** and the
 path, read-only. A session with no project folder, or a server that names none,
@@ -291,24 +293,37 @@ can be changed and tried again. It goes as soon as any detail changes, because
 it was about the recipe it was given and not the one being typed.
 
 **New recipe** stays focusable but unavailable while a run is active, with the
-same reason as **Start from**. Opening a new recipe over unsaved changes asks
+same reason as the copy button. Opening a new recipe over unsaved changes asks
 first, in the words of what is opening.
 
 ## The Library
 
 The **Library** view lists recipes shipped by the server. Ready entries open
 read-only with the same Design drawing and YAML pane as a recipe file, and
-with the components tray greyed, saying to start from the recipe to edit it. **Start
-from** asks for a recipe name, copies the entry into the workflows folder,
-where recipes live, and
+with the components tray greyed, saying to copy the recipe to change or run
+it. **Copy and edit** asks for a recipe name, copies the entry into the
+workflows folder, where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
 come last, under **Upcoming**, and show what they are waiting for, with no
 button to open or copy them. A ready shipped
 source omits the top-level `name` key. The lookup id supplies its name, and the
-copy gets the name entered in **Start from** without rewriting the YAML. A valid
+copy gets the name entered in the copy dialog without rewriting the YAML. A valid
 empty response says that no shipped recipes are available. The contract
 allows at most 100 entries, 120 characters per title, and 240 characters per
 summary or planned reason.
+
+After **Start from Library** the copy button reads **Copy and run**, and the
+copy opens on Run.
+
+With a server that lists your recipes, **Yours** comes first. It is the list
+that **Open yours** shows on the start screen, with the same question before
+unsaved changes are dropped and the same greyed rows while a run is active.
+While one of them opens, the Library's other buttons wait too.
+
+The name field of each name dialog (Blank, the copy dialog, **New recipe**)
+takes the keyboard as the dialog opens. A field's error shows only once
+something is typed in it. A name that only its capitals break gets the
+lowercase name to use, such as "Use lowercase: test-run".
 
 If a copy gets no reply, a 408, 429 or 5xx, or an unreadable 200 response,
 the page reads both `GET /api/workflow` and the selected Library source. It
@@ -318,7 +333,7 @@ another tab is harmless because it has those same bytes. An edited or unrelated
 root, or either failed read, blocks editing and running until the page is
 reloaded. A non-retryable 4xx refusal is shown without a reconciliation read.
 
-**Start from** stays focusable but unavailable while a run is active. Its reason
+The copy button stays focusable but unavailable while a run is active. Its reason
 says that the workspace already has an active run. The server also refuses a
 copy in that state with 409 `already_running` and the active `run_id`; it creates
 no file and does not move the session root.
@@ -443,7 +458,7 @@ that the view puts on its controls:
 | --------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `listLibrary`         | The list is not asked for. In its place: "This version of Konductor does not have the recipe library yet." |
 | `getLibraryWorkflow`  | **Open** is greyed, focusable, with that reason.                                                           |
-| `copyLibraryWorkflow` | **Start from** and **Create copy** are greyed with that reason, and no copy dialog opens.                  |
+| `copyLibraryWorkflow` | The copy button and **Create copy** are greyed with that reason, and no copy dialog opens.                 |
 | `createWorkflow`      | **New recipe** is greyed with "This version of Konductor cannot create a recipe from the page yet."        |
 | `getRunEvents`        | The run is followed by reading `GET /api/runs/{id}`, and the view says no output of a stage is reported.   |
 
@@ -583,6 +598,7 @@ KONDUCTOR_CANVAS_DIR=/path/to/workflow-canvas/dist konductor flow view hello --h
 WC_API_TARGET=http://127.0.0.1:<port> npm run dev
 ```
 
+On a remote host, give `flow view` a port with `--port <n>` and tunnel it: see "On a remote host" in `cli/README.md`.
 Open `http://127.0.0.1:5173/#<code>` with the code that `flow view` printed. The code works once, for 60 seconds. A
 workflow that you save with changes needs `konductor flow trust <name>` again before a run, and the canvas shows the
 command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
@@ -910,8 +926,9 @@ While a card is dragged, a line across the gap between two cards, or under the
 last one, says where the new stage would land.
 
 A tray that cannot add a stage stays on the page, greyed, with that line
-saying why instead. On a read-only recipe it says **Start from this recipe to
-edit it**: the cards are the only sign that a recipe is something to build
+saying why instead. On a read-only recipe it says **Copy and edit this recipe
+to change it**, or **Copy and run this recipe to run it** after **Start from
+Library**: the cards are the only sign that a recipe is something to build
 from, so taking them away would leave nothing to say so. The words of a
 disabled control keep the muted text colour, which reaches AA on the page and
 on a card, so a greyed card still names its agent. The drawing in the
@@ -1029,7 +1046,7 @@ the box's own undo takes back the keystrokes.
   `prompt` keys, and for a file that uses a `<<` merge key.
 - **Outputs** edits each `stages[].outputs` declaration as a name and path row. Add and remove change only that stage's output mapping. Output names are checked against the contract before the writer runs. The writer changes scalar ranges in place, supports block and flow mappings, and refuses structural edits that could move a comment, anchor, alias, tag or duplicate key.
 - **Checks** opens from the intent card and edits `intent.accept` file and run checks. Run arguments use one line each; a blank line is a row error and holds Save back, since it would otherwise pass an empty argument the check really runs with, and an argument meant to be empty goes in through the YAML tab, which writes the whole file. A stage's **done_when** picker lists the declared check ids. Both writers change only their source ranges and refuse comments or YAML metadata they cannot keep safely. Each write is read back, and one whose values do not parse back as the ones typed is refused with the same kind of reason.
-- **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
+- **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path, with the keyboard on the name and each error shown once its field is typed in; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
 - **Move up** and **Move down** put the picked stage one place earlier or
   later in the run order, and say which step it went to. They are the keyboard
   path to the grip of a card, which drags to the same places. The stages run in the order they are listed, so a move
@@ -1295,6 +1312,11 @@ draws the floor of the one that is opened.
   like one this page started. Its outcome, its elapsed time and the stage it
   has at work or stopped at are its own, so those stay, and the sentence the
   page announces drops the count with them.
+- Once the run has ended, a line under the strip adds what the strip does not
+  say (`runEndText`): the paths the stages reported for a run that passed (the
+  first `END_PATHS_SHOWN`, then a count of the rest), or the reason sentence
+  of the stage that halted it. The line sits in `RunFloor`, so a past run
+  opened in the Runs place shows it too.
 - The **Agent view** down the side belongs to the picked stage. Its name, a
   pill with its state, the checks its `done_when` waits for, why it stopped the
   run, and the agent and harness that run it all stay above the tabs, so none
@@ -1307,12 +1329,17 @@ draws the floor of the one that is opened.
   the run reported no paths for it, since a run kept before the server
   reported paths reads as empty too. A stage that has not passed, or a run
   whose server sends no `outputs`, keeps the note under its declared outputs
-  that the run does not report which of them the stage left behind; **YAML** shows the
-  lines of the saved file that the stage takes up (`range`), read-only.
-  **Stages** is every stage of the recipe as a row, its kind icon, its name,
-  where it is, the latest line of its output and how long it worked, so a
-  person reaches any stage without hunting for its card in a long drawing. A
-  row picks that stage, exactly as clicking its card does. During a run each
+  that the run does not report which of them the stage left behind. Why a
+  stage stopped the run names what the run's own file declares: the output
+  paths for `OUTPUT_MISSING` and `OUTPUT_UNCHANGED`, the `done_when` ids for
+  `CHECK_FAILED`, as "one of these" when there are several, since the server
+  gives the reason and not the file or check. A run drawn against a file that
+  is not its own names none. **YAML** shows the lines of the saved file that
+  the stage takes up (`range`), read-only. **Stages** is every stage of the
+  recipe as a row, its kind icon, its name, where it is, the latest line of
+  its output while it works and how long it worked, so a person reaches any
+  stage without hunting for its card in a long drawing. A row picks that
+  stage, exactly as clicking its card does. During a run each
   row is a button, so the keyboard reaches them in the order they are shown;
   before a run the rows are plain items to read, except the one waiting for
   you, which opens what it waits for. Picking a row leaves the keyboard on
@@ -1329,10 +1356,12 @@ draws the floor of the one that is opened.
   anything. A stage with no keys to show belongs to a run drawn against the
   file as it is saved now, which is a run this page did not start and has no
   copy of, or to a run whose events name a stage the file does not have.
-- **Doing now** is the latest line the stage's harness printed, because the
-  run streams `console` events and nothing finer; for a stage that has printed
-  none it says where the stage is instead. **Time** is how long the stage has
-  been at work, from the `at` of its `stage_state` events (`watchStages`).
+- **Doing now** is the latest line the stage's harness printed while the
+  stage is at work, because the run streams `console` events and nothing
+  finer; for a stage that has ended, or printed none, it says where the stage
+  is instead. The Stages tab rows read the same. **Time** is how long the
+  stage has been at work, from the `at` of its `stage_state` events
+  (`watchStages`).
   A run read only through `GET /api/runs/{id}` has no stage times, so there
   `useStageClock` keeps what the page watched: a stage the page never saw
   start shows **Not watched** rather than a `0:00` it cannot claim, and a
@@ -1340,24 +1369,27 @@ draws the floor of the one that is opened.
   says the figure is counted from when it began watching. **Harness** is the one shown on the cards, with the same
   note when it is the current setting and not the run's own.
 - Under those tiles is the output the harness streams: live lines only,
-  read-only, with nothing to type into. It keeps at most `PANEL_LINE_LIMIT`
-  lines of that stage and says when an earlier one is not among them, so a
-  long stage cannot grow the page without end. It stays on its last line as
-  lines arrive, until the person scrolls up; a **Jump to latest** control then
-  appears, which puts it back and follows again. That control takes itself off
-  the page once the box follows again, whether by the jump, by a new stage
-  beginning, or by the lines no longer overflowing, so a keyboard on it moves
-  to the box of lines first rather than being left on the document body. A
+  read-only, with nothing to type into. The `KONDUCTOR_RESULT` line a stage
+  ends with is left out (`shownLines`), since the stage's state says what it
+  meant. A stage that stopped the run for `RESULT_INVALID` or `RESULT_FAILURE`
+  keeps the line, as that line is what went wrong. The output keeps at most
+  `PANEL_LINE_LIMIT` lines of that stage and says when an earlier one is not
+  among them, so a long stage cannot grow the page without end. It stays on its
+  last line as lines arrive, until the person scrolls up; a **Jump to latest**
+  control then appears, which puts it back and follows again. That control takes
+  itself off the page once the box follows again, whether by the jump, by a new
+  stage beginning, or by the lines no longer overflowing, so a keyboard on it
+  moves to the box of lines first rather than being left on the document body. A
   stage that has printed nothing has no box yet, so the keyboard goes to the
-  **Harness output** title instead. It jumps
-  with no animation, so it does not move against a reduced motion setting.
-  Another stage, and another run of the same stage, start the box at their own
-  last line and following, so a box scrolled up in one run does not offer to
-  jump over the empty output of the next. There is no console dock along the
-  foot: the lines on the cards and the lines here are the same `console`
-  events of the one run the page follows, so neither fetches anything and one
-  rule says what an empty output means. The box of lines is the same code pane
-  the tabs use, so it keeps that pane's colours, edge and keyboard ring.
+  **Harness output** title instead. It jumps with no animation, so it does not
+  move against a reduced motion setting. Another stage, and another run of the
+  same stage, start the box at their own last line and following, so a box
+  scrolled up in one run does not offer to jump over the empty output of the
+  next. There is no console dock along the foot: the lines on the cards and the
+  lines here are the same `console` events of the one run the page follows, so
+  neither fetches anything and one rule says what an empty output means. The box
+  of lines is the same code pane the tabs use, so it keeps that pane's colours,
+  edge and keyboard ring.
 - **Run** in the page header opens the goal panel, which closes on Escape and
   on a click outside it and puts the keyboard in the Goal box when it opens.
   The **Run** in it calls `POST /api/run` with the goal and the other input
@@ -1408,7 +1440,8 @@ draws the floor of the one that is opened.
   that `App` keeps outside the views, so it is announced while the Design view
   is open too; the line itself is not a live region, or the change would be
   heard twice. For a halted run it ends with the sentence of the blocked
-  stage's reason, or the code when the page does not know it.
+  stage's reason, with the files or checks it names when the file is the
+  run's own, or the code when the page does not know it.
 - **Checks N/M** on the floor bar counts the checks the run has verified out
   of all the recipe declares in `intent.accept`, and opens the list of them.
   Before a run reports a state, a check is **Deferred**. The page reads
@@ -1814,14 +1847,12 @@ byte-identical on different machines and in CI. CI regenerates them, uploads
 that set as the `screenshots` artifact, and fails when it differs from the
 committed files.
 
-`next-run-trust-required.png` is the one exception. With the dialog open, an
-arm64 host draws the dimmed page in the tiles next to the dialog one level of
-colour off from CI, which runs on x86-64. The committed file is the one CI
-draws, so on an arm64 host take it from the `screenshots` artifact of a CI run
-instead of committing your own.
-
-The three New recipe captures have a dialog open too, so the same rule holds
-for them.
+Captures with a dialog open, such as `next-run-trust-required.png` and the
+three New recipe ones, are the exception. With a dialog open, an arm64 host
+draws the dimmed page in the tiles next to the dialog one level of colour off
+from CI, which runs on x86-64. The committed file is the one CI draws, so on
+an arm64 host take it from the `screenshots` artifact of a CI run instead of
+committing your own.
 
 The comparison is byte-exact, so CI fails if a committed screenshot differs by
 even one byte. After a toolchain bump (Playwright, Chromium, fonts or Node), run

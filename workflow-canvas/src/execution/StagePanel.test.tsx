@@ -10,8 +10,11 @@ import type { FollowedStage } from './core/run-follow';
 import type { StageSpans } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
 
-const reasonSentence = (code: string) =>
-  code === 'TIMEOUT' ? 'The stage ran out of time.' : undefined;
+const SENTENCES: Record<string, string> = {
+  TIMEOUT: 'The stage ran out of time.',
+  OUTPUT_MISSING: 'A file is missing.',
+};
+const reasonSentence = (code: string) => SENTENCES[code];
 
 /** The panel with the chosen tab held above it, as the run floor holds it. */
 function Panel(
@@ -42,6 +45,7 @@ function renderPanel({
   spans = { draft: { startedAt: 2_000 } },
   nowMs = 9_000,
   outputReason,
+  ofThisRun = true,
 }: {
   stage?: FollowedStage;
   workflow?: WorkflowView;
@@ -53,6 +57,7 @@ function renderPanel({
   spans?: StageSpans;
   nowMs?: number;
   outputReason?: string;
+  ofThisRun?: boolean;
 } = {}) {
   return render(
     <Panel
@@ -62,6 +67,7 @@ function renderPanel({
       harnessOfThisRun={harnessOfThisRun}
       runJoined={runJoined}
       text={text}
+      ofThisRun={ofThisRun}
       runId="20261024-0412-a7b3c"
       runFinished={runFinished}
       outputReason={outputReason}
@@ -225,6 +231,40 @@ describe('StagePanel', () => {
       'Blocked',
     );
     expect(within(head).getByText('The stage ran out of time.')).toBeTruthy();
+  });
+
+  const WITH_OUTPUT: WorkflowView = {
+    ...HELLO_VIEW,
+    stages: HELLO_VIEW.stages.map((one) =>
+      one.name === 'draft'
+        ? { ...one, outputs: { greeting: 'GREETING.md', notes: 'NOTES.md' } }
+        : one,
+    ),
+  };
+
+  it('names the outputs the run file declares in why the stage stopped', () => {
+    renderPanel({
+      stage: stageOf({ status: 'blocked', reason: 'OUTPUT_MISSING' }),
+      workflow: WITH_OUTPUT,
+      runFinished: true,
+    });
+
+    expect(
+      screen.getByText(
+        'A file is missing. The file is one of these: GREETING.md, NOTES.md.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('names no output from a file that is not the run file', () => {
+    renderPanel({
+      stage: stageOf({ status: 'blocked', reason: 'OUTPUT_MISSING' }),
+      workflow: WITH_OUTPUT,
+      runFinished: true,
+      ofThisRun: false,
+    });
+
+    expect(screen.getByText('A file is missing.')).toBeTruthy();
   });
 
   it('shows the checks the stage waits for above the tabs', () => {
