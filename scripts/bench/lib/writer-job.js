@@ -304,14 +304,24 @@ async function runWriter({
     return summary;
   }
   if (!plan.calls) {
-    if (step === 'vote')
-      for (const entry of plan.loaded)
-        vote.writeSummary({
-          layout,
-          skill: entry.skill,
-          loaded: entry.loaded,
-          seats: plan.seats,
-        });
+    try {
+      if (step === 'vote')
+        for (const entry of plan.loaded)
+          vote.writeSummary({
+            layout,
+            skill: entry.skill,
+            loaded: entry.loaded,
+            seats: plan.seats,
+          });
+    } catch (error) {
+      if (!(error instanceof extract.WriterWriteError)) throw error;
+      summary.stop = {
+        kind: 'io',
+        message: redact(String(error.message), { maxChars: 400 }),
+      };
+      summary.status = 'stopped';
+      return summary;
+    }
     summary.status = 'done';
     return summary;
   }
@@ -390,6 +400,9 @@ async function runWriter({
         now: stamp,
         ...writer,
       });
+      // Recorded before the summary files are written, so a failed write still reports what was paid.
+      summary.results = results;
+      summary.usd = roundUsd(results.usd);
       const totals = plan.loaded.map(
         (entry) =>
           vote.writeSummary({

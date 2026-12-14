@@ -16,8 +16,10 @@
  *
  * A call that fails is sorted with retry.js classifyError: a credential failure stops the whole job (it is fatal), a
  * provider block or a call that can never work ends the skill at once, and any other failure takes the next attempt.
- * A breaker counts skills whose every call failed: SYSTEMIC_AFTER of them in a row stop the job, because the backend
- * is down and every further call would be paid for nothing.
+ * A breaker counts skills that got no reply at all: SYSTEMIC_AFTER of them in a row stop the job, because the backend
+ * is down and every further call would be paid for nothing. A skill that ended on a provider block does not count
+ * and does not reset the streak, because the provider answered; one that ended on a call that can never work counts.
+ * A file that cannot be written is fatal: no new call starts, and the calls already in flight finish.
  */
 'use strict';
 
@@ -58,13 +60,13 @@ const REASON_CHARS = 400;
 const RAW_TEXT_CHARS = 20000;
 /** Characters of a rejected reply that a repair prompt carries back. */
 const REPAIR_REPLY_CHARS = 12000;
-/**
- * Bytes a repair call adds to the first prompt at most: the rejected reply (REPAIR_REPLY_CHARS characters, up to 3
- * bytes each), the listed problems and the framing lines. A skill is extracted only when its first prompt plus this
- * fits under the prompt limit, so no call of the skill can be refused for its size.
- */
 /** Characters of one listed problem in a repair prompt; a problem may quote the model's own text. */
 const PROBLEM_CHARS = 300;
+/**
+ * Bytes a repair call adds to the first prompt at most: the rejected reply (REPAIR_REPLY_CHARS characters, up to 3
+ * bytes each), the listed problems (PROBLEM_CHARS each) and the framing lines. A skill is extracted only when its
+ * first prompt plus this fits under the prompt limit, so no call of the skill can be refused for its size.
+ */
 const REPAIR_ALLOWANCE_BYTES =
   REPAIR_REPLY_CHARS * 3 + LISTED_PROBLEMS * PROBLEM_CHARS * 3 + 2000;
 
@@ -154,14 +156,14 @@ const maskEvidence = (text) =>
   String(text)
     .replace(/(?<![0-9])[0-9]{12}(?![0-9])/g, '<12-digit number>')
     .replace(
-      /(?:\/local)?\/home\/[^\s"'\/]+|\/Users\/[^\s"'\/]+|[A-Za-z]:\\{1,2}Users\\{1,2}[^\s"'\\]+/g,
+      /(?:\/local)?\/home\/[^\s"'\/]+|\/Users\/[^\s"'\/]+|[A-Za-z]:\\{1,4}[Uu][Ss][Ee][Rr][Ss]\\{1,4}[^\s"'\\]+/g,
       '<home>',
     );
 
-/** Writes `text` to `file` through a temporary file, so a reader never sees half a file. */
 /**
- * A file of the writer could not be written (a full disk, a folder that is not writable). It is fatal: every further
- * call would be paid for and its result lost, so the step stops at once. writer-job.js reports it as an I/O stop.
+ * A file of the writer could not be written (a full disk, a folder that is not writable). It is fatal: a further call
+ * would be paid for and its result lost, so no new call starts; the calls already in flight finish and are booked.
+ * writer-job.js reports it as an I/O stop.
  */
 class WriterWriteError extends Error {
   constructor(file, cause) {
@@ -503,7 +505,8 @@ async function extractSkill({
           ts: now().toISOString(),
         }),
       );
-      if (fs.existsSync(paths.failed)) fs.rmSync(paths.failed);
+      if (fs.existsSync(paths.failed))
+        guardWrite(paths.failed, () => fs.rmSync(paths.failed));
       return {
         skill,
         status: 'written',
@@ -540,10 +543,9 @@ async function extractSkill({
 /**
  * Runs the extract step for `jobs` ([{ skill, skillMd }]), `concurrency` skills at a time. A skill that already has a
  * rules file is skipped without a call. Returns { written, exists, failed: [{ skill, reason }], usd }. A fatal error
- * (credentials, a spend stop, a ledger error, a file that cannot be written, SYSTEMIC_AFTER skills in a row with no
- * reply that are not a provider block; a call that can never work counts) stops the step and
- * is thrown after the calls in flight finish; files already written are kept, and the error carries `partial` with
- * the results so far.
+ * (credentials, a spend stop, a ledger error, a file that cannot be written, or SYSTEMIC_AFTER skills in a row with
+ * no reply, see the file header) stops the step. It is thrown after the calls in flight finish; files already
+ * written are kept, and the error carries `partial` with the results so far, the USD of every call made included.
  */
 async function runExtract({
   jobs,
@@ -563,14 +565,19 @@ async function runExtract({
       log(`${job.skill}: rules.json is on disk; skipped, no call`);
       return;
     }
+    // Spend is added per call, so a call paid just before a fatal error is still in `partial`.
+    const countedCall = async (...callArgs) => {
+      const result = await call(...callArgs);
+      results.usd += Number(result.usd) || 0;
+      return result;
+    };
     const outcome = await extractSkill({
       job,
       layout,
-      call,
+      call: countedCall,
       redactor,
       ...options,
     });
-    results.usd += outcome.usd;
     if (outcome.status === 'written') {
       results.written.push(job.skill);
       breaker.recordSuccess();

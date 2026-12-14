@@ -107,9 +107,12 @@ function loadForVote({ layout, skill, skillMd }) {
   } catch (error) {
     throw new VoteInputError(skill, [printable(error.message)]);
   }
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    throw new VoteInputError(skill, [
+      'rules.json is not a rules object; move it aside and run the rules job again',
+    ]);
   // checkRulesData also refuses another SKILL.md's rules; this message says what to do, so its own is left out.
-  const madeElsewhere =
-    Boolean(data) && data.skill_md_sha256 !== sha256(skillMd);
+  const madeElsewhere = data.skill_md_sha256 !== sha256(skillMd);
   const problems = madeElsewhere
     ? [
         'rules.json was made from another SKILL.md than the one at hand; move it aside and run the rules job again',
@@ -181,12 +184,20 @@ function keptFrom(votes) {
   return endorse >= 2 && styleOnly < 2;
 }
 
-/** The finished vote in `file` for the rules with hash `rulesSha256`, or null (missing, failed, or another rules file). */
-function readVote(file, rulesSha256) {
+/**
+ * The finished vote in `file` for the rules with hash `rulesSha256` by `model`, or null: missing, failed, made for
+ * other rules bytes, or made by another model than the seat has now (a changed seat votes again).
+ */
+function readVote(file, rulesSha256, model) {
   if (!fs.existsSync(file)) return null;
   try {
     const record = parseJson(fs.readFileSync(file, 'utf8'), file);
-    if (!record || record.error || record.rules_sha256 !== rulesSha256)
+    if (
+      !record ||
+      record.error ||
+      record.rules_sha256 !== rulesSha256 ||
+      (model !== undefined && record.model !== model)
+    )
       return null;
     const { vote } = record;
     if (
@@ -216,7 +227,7 @@ function planVotes({ layout, skill, loaded, seats }) {
         seat,
         model,
         file,
-        done: readVote(file, loaded.rulesSha256) !== null,
+        done: readVote(file, loaded.rulesSha256, model) !== null,
       });
     }
   return jobs;
@@ -258,10 +269,11 @@ function voteRecord({ job, attempt, result, vote, usd, now, redactor }) {
 /**
  * Runs the votes of `jobs` that are not done. `call(job, attempt, prompt)` returns { ok, text, usd, ms, error }
  * (createVoteCall). `widths` is { seat: width }, `defaultWidth` the width of any other seat. Returns
- * { written, failed: [{ skill, rule, seat, reason }], usd }. Each seat has a breaker of its own, so one seat that is
- * down stops the step after `systemicAfter` failed votes in a row on it, whatever the other seats do. A fatal error
- * stops every seat from starting more votes; it is thrown once the calls in flight on every seat have finished, with
- * `partial` holding the results, so a vote that was paid for is always counted.
+ * { written, failed: [{ skill, rule, seat, reason }], usd }. Each seat has a breaker of its own: `systemicAfter`
+ * failed retries in a row on one seat stop the step, whatever the other seats do. A failed first try does not count,
+ * and any reply resets the streak. A fatal error stops every seat from starting more votes; it is thrown once the
+ * calls in flight on every seat have finished, with `partial` holding the results, so a vote that was paid for is
+ * always counted.
  */
 async function runVotes({
   jobs,
@@ -321,8 +333,11 @@ async function runVotes({
           redactor,
         });
         // Counted per call, so a seat that is down stops after a few calls, not after a burst of whole votes.
-        if (kind !== 'refusal')
-          breakerOf(job.seat).recordFailure(`${job.seat}: ${record.error}`);
+        // A failed retry counts: a first try can fail in a short burst that the waits before the retries outlast.
+        if (kind !== 'refusal' && attempt > 1)
+          breakerOf(job.seat).recordFailure(
+            `${job.seat}: a retry failed: ${record.error}`,
+          );
         if (kind === 'refusal' || kind === 'permanent') break;
         continue;
       }
@@ -390,10 +405,11 @@ function summarize({ layout, skill, loaded, seats }) {
   const rules = loaded.data.rules.map((rule) => {
     const votes = {};
     const pending = [];
-    for (const { seat } of seats) {
+    for (const { seat, model } of seats) {
       const record = readVote(
         voteFile(paths, rule.id, seat),
         loaded.rulesSha256,
+        model,
       );
       if (record) votes[seat] = { ...record.vote, model: record.model };
       else pending.push(seat);
@@ -469,7 +485,7 @@ function renderList(summary) {
  * The vote summary of a skill, for a step that builds on the kept rules: vote.json, but only when it was made from
  * the exact rules.json bytes on disk now (`rules_sha256`) and from `skillMd`, and has no pending rule. An edit to
  * rules.json after the vote leaves the old vote.json in place until the next vote job; this reader refuses it, so the
- * kept flags of other rules are never read as current. The task writer step reads the votes through it. Throws
+ * kept flags of other rules are never read as current. It is for the task writer step that follows. Throws
  * VoteInputError naming the reason.
  */
 function loadVoteSummary({ layout, skill, skillMd }) {
@@ -491,7 +507,8 @@ function loadVoteSummary({ layout, skill, skillMd }) {
     !summary ||
     typeof summary !== 'object' ||
     !summary.totals ||
-    typeof summary.totals !== 'object'
+    typeof summary.totals !== 'object' ||
+    !Array.isArray(summary.rules)
   )
     problems.push('vote.json is not a vote summary; run the vote job again');
   else if (summary.rules_sha256 !== rulesSha256)
