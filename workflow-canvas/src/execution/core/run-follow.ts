@@ -71,6 +71,29 @@ export type RunEvent =
  */
 export const CONSOLE_LINES_PER_RUN = 1000;
 
+/**
+ * Whether a console line is the result line a stage ends with, by the prefix
+ * the engine looks for.
+ */
+export function isResultLine(text: string): boolean {
+  return text.startsWith('KONDUCTOR_RESULT ');
+}
+
+// The reasons a person needs the result line itself to see what went wrong.
+const RESULT_REASONS: readonly string[] = ['RESULT_INVALID', 'RESULT_FAILURE'];
+
+/**
+ * The console lines of `stage` the page shows. The result line is left out,
+ * as the stage's state says what it meant, unless the stage blocked on it.
+ */
+export function shownLines(stage: FollowedStage): readonly ConsoleLine[] {
+  const blockedOnResult =
+    stage.status === 'blocked' && RESULT_REASONS.includes(stage.reason ?? '');
+  return blockedOnResult
+    ? stage.console
+    : stage.console.filter((line) => !isResultLine(line.text));
+}
+
 /** One console line of a stage. */
 export interface ConsoleLine {
   readonly n: number;
