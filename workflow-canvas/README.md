@@ -1638,7 +1638,9 @@ to Canvas returns to the canvas view it was left from.
   before a reload names none. A refusal shows in the page's words with the
   fix, never the raw code, and the list of runs is read again. An ask is
   still followed when the person moves on, but not after another recipe
-  opened. While a run is going, Resume is off with its reason.
+  opened or while a start of the page's own is in flight; a late answer or
+  refusal is then said in the page's live region, with the run's id. While
+  a run is going, Resume is off with its reason.
 
 ## Theme
 

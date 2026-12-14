@@ -540,12 +540,11 @@ export function App({
             : {})}
           runActive={nextRun.active}
           onResumed={(resumed) => {
-            if (!nextRunner.followRun(resumed.runId)) return false;
             setResumes((held) => ({
               ...held,
               [resumed.runId]: resumed.resumedFrom,
             }));
-            return true;
+            return nextRunner.followRun(resumed.runId);
           }}
           onAnnounce={setLibraryAnnouncement}
         />

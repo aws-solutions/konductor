@@ -41,7 +41,7 @@ export function useRunResume({
   readonly resume: ResumeRun | undefined;
   readonly runId: string | undefined;
   readonly onResumed: (resumed: Resumed, stillOpen: boolean) => void;
-  readonly onRefusedLate?: (refusal: ResumeRefusal) => void;
+  readonly onRefusedLate?: (refusal: ResumeRefusal, runId: string) => void;
 }): RunResume {
   const [held, setHeld] = useState<Held>();
   const inFlight = useRef<AbortController>(undefined);
@@ -81,7 +81,7 @@ export function useRunResume({
       },
       (error: unknown) => {
         if (inFlight.current !== controller) {
-          toldLate.current?.(resumeRefusalOf(error));
+          toldLate.current?.(resumeRefusalOf(error), runId);
           return;
         }
         inFlight.current = undefined;

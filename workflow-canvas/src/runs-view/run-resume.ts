@@ -51,11 +51,12 @@ export const RESUME_STARTED_ELSEWHERE = 'A new run was started';
 /**
  * The error of a resume answered after another recipe opened: the server
  * started `runId`, but for the recipe open before, so this page does not
- * follow it.
+ * follow it. It is a `RunStartUnsure` because this page cannot follow or
+ * check that run, though the server did start it.
  */
 export function resumedForEarlierRecipe(runId: string): RunStartUnsure {
   return new RunStartUnsure(
-    `The server started a new run, ${runId}, for the earlier recipe. Open that recipe again to find it under Runs.`,
+    `It is run ${runId}, of the recipe open before. Open that recipe again to find it under Runs.`,
   );
 }
 
@@ -64,7 +65,7 @@ export function resumedForEarlierRecipe(runId: string): RunStartUnsure {
  * not take it up, because a start of its own was in flight.
  */
 export function notFollowedSentence(resumed: Resumed): string {
-  return `The server started the new run ${resumed.runId}, but the page was starting another run, so it does not follow it. Go back to All runs to find it.`;
+  return `The server started the new run ${resumed.runId} while the page was starting a run of its own, so the page did not switch to it. Find it under All runs.`;
 }
 
 /** What the page says once the new run is followed. */

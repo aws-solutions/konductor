@@ -27,7 +27,7 @@ import {
 import type { NextPorts } from './next-ui/next-http';
 import { fakeNextPorts } from './test-support/next-ports';
 import { STOP_ASKING, STOP_REQUESTED } from './run-view/run-stop';
-import type { Resumed } from './runs-view/run-resume';
+import { notFollowedSentence, type Resumed } from './runs-view/run-resume';
 import type { LoadResult } from './workflow/load-workflow';
 
 const settled = (result: LoadResult) => Promise.resolve(result);
@@ -1782,11 +1782,168 @@ describe('App, a resume answered after another recipe opened', () => {
     await act(async () => answer({ runId: NEW_ID, resumedFrom: HALTED_ID }));
     // Said in the live region, since the Runs place that asked is gone.
     expect(screen.getByTestId('run-live-status').textContent).toBe(
-      `A new run was started. The server started a new run, ${NEW_ID}, for the earlier recipe. Open that recipe again to find it under Runs.`,
+      `Run ${HALTED_ID}: A new run was started. It is run ${NEW_ID}, of the recipe open before. Open that recipe again to find it under Runs.`,
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
 
     expect(remembered).toBeUndefined();
     expect(await screen.findByTestId('run-stages-only')).toBeTruthy();
+  });
+});
+
+describe('App, a resume answered while a start of its own is in flight', () => {
+  it('says it does not follow a resumed run while its own start is in flight', async () => {
+    let answer: (resumed: Resumed) => void = () => {};
+    const events = new HeldEvents();
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      listRuns: async () => [
+        {
+          run_id: HALTED_ID,
+          started_at: '2026-10-24T04:12:05Z',
+          status: 'halted',
+          goal: 'Old goal',
+          goal_truncated: false,
+        },
+      ],
+      startRun: vi.fn(() => new Promise<string>(() => {})),
+      resumeRun: vi.fn(
+        () =>
+          new Promise<Resumed>((ok) => {
+            answer = ok;
+          }),
+      ),
+    });
+    const base = loaded(HELLO_DOCUMENT);
+    render(
+      <App
+        load={Promise.resolve(
+          base.ok
+            ? {
+                ...base,
+                workflow: {
+                  ...base.workflow,
+                  capabilities: RESUME_CAPABILITIES,
+                },
+              }
+            : base,
+        )}
+        nextPortsFor={() => next}
+        scheduler={new EventWaits()}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open run ${HALTED_ID}` }),
+    );
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () =>
+      events.answer(
+        eventsAnswer(
+          [
+            passed(1, 'draft'),
+            blocked(2, 'review', 'STOPPED'),
+            finished(3, 'halted'),
+          ],
+          { done: true },
+        ),
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Canvas' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    startRunFromHeader();
+    await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(1));
+
+    const resumed = { runId: NEW_ID, resumedFrom: HALTED_ID };
+    await act(async () => answer(resumed));
+    expect(liveStatus()).toBe(notFollowedSentence(resumed));
+  });
+
+  it('keeps the Resumed from link when its own start joins the resumed run', async () => {
+    let answer: (resumed: Resumed) => void = () => {};
+    let refuseStart: (error: unknown) => void = () => {};
+    const events = new HeldEvents();
+    const halted = {
+      run_id: HALTED_ID,
+      started_at: '2026-10-24T04:12:05Z',
+      status: 'halted' as const,
+      goal: 'Old goal',
+      goal_truncated: false,
+    };
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      listRuns: async () => [
+        { ...halted, run_id: NEW_ID, status: 'running' as const },
+        halted,
+      ],
+      startRun: vi.fn(
+        () =>
+          new Promise<string>((_ok, no) => {
+            refuseStart = no;
+          }),
+      ),
+      resumeRun: vi.fn(
+        () =>
+          new Promise<Resumed>((ok) => {
+            answer = ok;
+          }),
+      ),
+    });
+    const base = loaded(HELLO_DOCUMENT);
+    render(
+      <App
+        load={Promise.resolve(
+          base.ok
+            ? {
+                ...base,
+                workflow: {
+                  ...base.workflow,
+                  capabilities: RESUME_CAPABILITIES,
+                },
+              }
+            : base,
+        )}
+        nextPortsFor={() => next}
+        scheduler={new EventWaits()}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open run ${HALTED_ID}` }),
+    );
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () =>
+      events.answer(
+        eventsAnswer(
+          [
+            passed(1, 'draft'),
+            blocked(2, 'review', 'STOPPED'),
+            finished(3, 'halted'),
+          ],
+          { done: true },
+        ),
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Canvas' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    startRunFromHeader();
+    await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(1));
+    await act(async () => answer({ runId: NEW_ID, resumedFrom: HALTED_ID }));
+    // The server holds the resumed run, so the page's own start joins it.
+    await act(async () =>
+      refuseStart(new RunAlreadyActive('A run is going.', NEW_ID)),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open run ${NEW_ID}` }),
+    );
+    expect(
+      (await screen.findByTestId('runs-resumed-from')).textContent,
+    ).toContain(HALTED_ID);
   });
 });

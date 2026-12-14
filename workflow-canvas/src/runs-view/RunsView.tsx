@@ -439,9 +439,9 @@ export function RunsView({
     moveFocus.current = { to: 'row', runId };
     setOpened(undefined);
   };
-  // The new run takes the place of the one that was resumed, and the focus
-  // goes to its region, as Open sends it, because Resume goes with the old
-  // run's head.
+  // The new run takes the place of the one that was resumed when the page
+  // follows it, and the focus goes to its region, as Open sends it, because
+  // Resume goes with the old run's head.
   const resume = useRunResume({
     resume: resumeRun,
     runId: opened,
@@ -456,8 +456,9 @@ export function RunsView({
     },
     // The run changed or the place was left, so this is said in the live
     // region only, and the list is read again for any run it hid.
-    onRefusedLate: (refusal) => {
-      onAnnounce?.(refusalAnnouncement(refusal));
+    // It names the run, since another may be on screen by now.
+    onRefusedLate: (refusal, runId) => {
+      onAnnounce?.(`Run ${runId}: ${refusalAnnouncement(refusal)}`);
       refreshRuns();
     },
   });

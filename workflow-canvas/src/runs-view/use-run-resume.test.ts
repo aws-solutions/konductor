@@ -127,6 +127,7 @@ describe('useRunResume', () => {
       expect.objectContaining({
         sentence: expect.stringContaining('may have started'),
       }),
+      OLD_ID,
     );
     expect(result.current.state).toEqual({ kind: 'idle' });
   });

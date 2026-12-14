@@ -16,7 +16,9 @@ import {
 import {
   RESUME_ASKING,
   RESUME_REFUSED,
+  RESUME_STARTED_ELSEWHERE,
   RESUME_WHILE_GOING,
+  resumedForEarlierRecipe,
   notFollowedSentence,
   refusalAnnouncement,
   resumeRefusalOf,
@@ -390,7 +392,7 @@ describe('RunsView, Resume', () => {
     const error = new ApiError('No answer.', 0);
     await act(async () => refuse(error));
     expect(onAnnounce).toHaveBeenLastCalledWith(
-      refusalAnnouncement(resumeRefusalOf(error)),
+      `Run ${HALTED_ID}: ${refusalAnnouncement(resumeRefusalOf(error))}`,
     );
     expect(refreshRuns.mock.calls.length).toBe(before + 1);
     expect(screen.queryByTestId('runs-resume-error')).toBeNull();
@@ -411,5 +413,19 @@ describe('RunsView, Resume', () => {
     expect(onAnnounce).not.toHaveBeenCalledWith(resumedSentence(resumed));
     expect(refreshRuns.mock.calls.length).toBe(before + 1);
     expect(screen.queryByRole('region', { name: `Run ${NEW_ID}` })).toBeNull();
+  });
+
+  it('heads the alert of a run started for the earlier recipe with its own header', async () => {
+    const resumeRun = vi.fn<ResumeRun>(() =>
+      Promise.reject(resumedForEarlierRecipe(NEW_ID)),
+    );
+    const { events } = drawn({ resumeRun });
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    await settle();
+    const alert = screen.getByTestId('runs-resume-error');
+    expect(alert.textContent).toContain(RESUME_STARTED_ELSEWHERE);
+    expect(alert.textContent).not.toContain(RESUME_REFUSED);
+    expect(alert.textContent).toContain(NEW_ID);
   });
 });

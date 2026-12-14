@@ -78,7 +78,7 @@ describe('resumeRefusalOf', () => {
     expect(error.name).toBe('RunStartUnsure');
     expect(refusal.header).toBe(RESUME_STARTED_ELSEWHERE);
     expect(refusal.sentence).toContain('20261024-0501-k3m9q');
-    expect(refusal.sentence).toContain('earlier recipe');
+    expect(refusal.sentence).toContain('of the recipe open before');
     expect(refusalAnnouncement(refusal)).toMatch(
       new RegExp(`^${RESUME_STARTED_ELSEWHERE}\\. `),
     );
