@@ -140,6 +140,8 @@ info:
     Version 1.18.0 only adds: the session gains `project_root`, and the
     operations `listWorkflows` and `openWorkflow`. The path `/api/workflows`
     takes `GET` as well as `POST`, so its 405 answer lists both.
+    Version 1.23.0 only adds: a run gains `goal`, the whole goal it started
+    with. A client that does not read it is not affected.
     Version 1.27.0 only adds: `startRun` takes the `library/<name>` of a
     ready Library entry and runs it as it ships, and the session lists the
     capability `startLibraryRun` when it does. Every other name that is not
@@ -2432,6 +2434,7 @@ paths:
                       run_id: 20261024-0412-a7b3c
                       workflow: hello
                       harness: kiro-cli
+                      goal: Add a greeting to the README
                       status: running
                       started_at: '2026-10-24T04:12:05Z'
                       finished_at: null
@@ -2454,6 +2457,7 @@ paths:
                       run_id: 20261024-0412-a7b3c
                       workflow: hello
                       harness: kiro-cli
+                      goal: Add a greeting to the README
                       status: passed
                       started_at: '2026-10-24T04:12:05Z'
                       finished_at: '2026-10-24T04:13:41Z'
@@ -2476,6 +2480,7 @@ paths:
                       run_id: 20261024-0412-a7b3c
                       workflow: hello
                       harness: kiro-cli
+                      goal: Add a greeting to the README
                       status: halted
                       started_at: '2026-10-24T04:12:05Z'
                       finished_at: '2026-10-24T04:12:49Z'
@@ -2812,6 +2817,7 @@ paths:
                   run_id: 20261024-0412-a7b3c
                   workflow: hello
                   harness: kiro-cli
+                  goal: Add a greeting to the README
                   status: running
                   started_at: '2026-10-24T04:12:05Z'
                   finished_at: null
@@ -4064,8 +4070,8 @@ components:
             when the run took that, as for a run another program started. It
             may be empty, for a run that used a workflow's empty default goal. It is cut to at most `goal_chars` of
             the session's `limits`, at a character boundary, with nothing
-            added. It is in this answer only, which needs the session token,
-            and the server never writes it to a log.
+            added. `GET /api/runs/{id}` gives it whole. Both answers need the
+            session token, and the server never writes it to a log.
         goal_truncated:
           type: boolean
           description: True when `goal` was cut, so it is shorter than the goal the run was started with.
@@ -4249,6 +4255,7 @@ components:
           run_id,
           workflow,
           harness,
+          goal,
           status,
           started_at,
           finished_at,
@@ -4277,6 +4284,15 @@ components:
           $ref: '#/components/schemas/Name'
         harness:
           $ref: '#/components/schemas/Harness'
+        goal:
+          type: string
+          description: |
+            The whole goal the run was started with: the goal the caller gave,
+            or the workflow's default goal when the run took that. It is not
+            cut, so it may be longer than the `goal` of the run in
+            `GET /api/runs`. It is empty for a run that used an empty default
+            goal, and for a run from before the goal was kept or whose goal could
+            not be read. The server never writes it to a log.
         status:
           $ref: '#/components/schemas/RunStatus'
         started_at:

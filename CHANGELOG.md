@@ -179,6 +179,7 @@ reference.
 - A freshly opened canvas page asks how to start: Blank (name only), Copy from Library, Start from Library, or keep the opened recipe.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
+- `GET /api/runs/{id}` gives a run's whole goal as `goal`, on the real server and the stub (contract version 1.23.0).
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.27.0).
 
 ### Changed
@@ -216,15 +217,18 @@ reference.
 - The workflow canvas Stop run button asks the server to stop the run when its session lists `stopRun`.
 - The workflow canvas keeps the Run panel and the checks list inside a narrow window, and scrolls the Run panel when the window is short.
 - The workflow canvas Library lists ready recipes first and planned ones last, under Upcoming, with no buttons.
+- The workflow canvas Library lists your recipes under Yours and calls its copy button Copy and edit (Copy and run after Start from Library); name dialogs open on their first field and show errors only after typing.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`
   after upgrading, even at the same version, writes every file again instead of reporting "already at version", and
   local edits to installed agent and skill files are overwritten. Later runs at the same version skip as before,
   except for a target whose last run failed, which writes again.
+- The canvas run names the files or checks a blocked stage declares, ends with the paths it reported or why it halted, and hides the raw result line unless the stage stopped on it.
 
 ### Security
 
+- The invocation log in `~/.konductor/logs/konductor.log` no longer records the values of `--goal` and `--param`.
 - `konductor flow run` no longer takes the `.konductor/manifest` of a repository as proof that an installed agent,
   command or skill file is unchanged. `konductor install` and `konductor update` now record the hash of each file they
   write in the install index in your home folder, and only those records leave a file out of the trust hash, so a

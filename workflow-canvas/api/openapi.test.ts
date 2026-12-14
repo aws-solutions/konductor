@@ -1274,6 +1274,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.23.0 only adds the whole goal of a run', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.23\.0 only adds: a run gains `goal`, the whole goal it started with\. A client that does not read it is not affected\./,
+      );
+    });
+
     it('says that version 1.27.0 only adds a run of a Library entry', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.27\.0 only adds: `startRun` takes the `library\/<name>` of a ready Library entry and runs it as it ships, and the session lists the capability `startLibraryRun` when it does\. Every other name that is not the root is still `read_only_workflow`/,
@@ -2299,6 +2305,19 @@ describe('workflow canvas API contract', () => {
       );
       expect(spec.components.schemas['RunSummary']!['required']).toContain(
         'goal_truncated',
+      );
+    });
+
+    it('gives a run its whole goal, uncut and possibly empty, and never logged', () => {
+      const run = spec.components.schemas['Run']!;
+      expect(run['required']).toContain('goal');
+      const goal = (run['properties'] as Record<string, Schema>)['goal']!;
+      expect(goal['maxLength']).toBeUndefined();
+      expect(goal['minLength']).toBeUndefined();
+      expect(valueMatchesSchema(goal, '')).toBe(true);
+      expect(valueMatchesSchema(goal, 'x'.repeat(5000))).toBe(true);
+      expect(words(goal['description'] as string)).toMatch(
+        /It is not cut.*empty for a run that used an empty default goal, and for a run from before the goal was kept or whose goal could not be read\. The server never writes it to a log\./,
       );
     });
 

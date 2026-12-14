@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useRef } from 'react';
 import '../execution/announcements.css';
-import type { ReasonSentence } from '../execution/core/stage-detail';
+import {
+  reasonText,
+  type ReasonSentence,
+} from '../execution/core/stage-detail';
 import type { RunLifecycle } from '../run-view/run-start';
 
 /**
@@ -28,7 +31,7 @@ export function NextRunAnnouncements({
   const runStatus =
     run.reason === undefined
       ? run.status
-      : `${run.status} ${reasonSentence(run.reason) ?? run.reason}`;
+      : `${run.status} ${reasonText(run.reason, reasonSentence, run.declared) ?? run.reason}`;
   const seen = useRef({
     announcement,
     runStatus,

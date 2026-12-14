@@ -5,8 +5,8 @@ import { ApiError } from '../api/api';
 import type { LocalRecipe, WorkflowDocument } from '../api/types';
 import { ROOT_UNCERTAIN_CODE } from '../next-ui/next-http';
 import { HELLO_DOCUMENT } from '../test-support/fixtures';
-import { StartScreen, type YoursPorts } from './StartScreen';
-import { ROOT_MOVING } from './YourRecipes';
+import { StartScreen } from './StartScreen';
+import { ROOT_MOVING, type YoursPorts } from './YourRecipes';
 
 const RECIPES: LocalRecipe[] = [
   {
