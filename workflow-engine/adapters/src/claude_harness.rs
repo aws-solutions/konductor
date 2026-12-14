@@ -46,7 +46,9 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use workflow_core::events::{clean_kept_text, cut_line, ConsoleTap, ConsoleTaps};
+use workflow_core::events::{
+    clean_kept_text, clean_tool_summary, cut_line, ConsoleTap, ConsoleTaps,
+};
 use workflow_core::input::{OpenStage, StageInputs, TurnEnd, Turns, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_KEPT_STREAM_BYTES;
@@ -332,10 +334,10 @@ fn block_record(block: &Json) -> Option<StreamRecord> {
             let summary = block.get("input").and_then(|input| {
                 SUMMARY_FIELDS
                     .iter()
-                    .find_map(|field| input.get(field)?.as_str())
+                    .find_map(|field| Some((*field, input.get(field)?.as_str()?)))
             });
             let text = match summary {
-                Some(summary) => format!("{name}: {}", tool_summary(summary)),
+                Some((field, summary)) => format!("{name}: {}", tool_summary(field, summary)),
                 None => name.to_string(),
             };
             (StreamKind::Tool, text)
@@ -345,11 +347,15 @@ fn block_record(block: &Json) -> Option<StreamRecord> {
     (!text.trim().is_empty()).then_some(StreamRecord { kind, text })
 }
 
-/// `text` on one line, cleaned and then cut to [`MAX_TOOL_SUMMARY_BYTES`], so the cut never leaves part of a secret to
-/// be judged alone.
-fn tool_summary(text: &str) -> String {
+/// `text` of the input `field` on one line, cleaned and then cut to [`MAX_TOOL_SUMMARY_BYTES`], so the cut never leaves
+/// part of a secret to be judged alone.
+fn tool_summary(field: &str, text: &str) -> String {
     let one_line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    cut_line(&clean_kept_text(&one_line), MAX_TOOL_SUMMARY_BYTES).to_string()
+    cut_line(
+        &clean_tool_summary(&one_line, field == "command"),
+        MAX_TOOL_SUMMARY_BYTES,
+    )
+    .to_string()
 }
 
 /// The console lines of a record: each line of an agent's text, and one marked line for anything else.
@@ -1718,6 +1724,23 @@ mod tests {
         let summary = records[0].text.strip_prefix("Bash: ").unwrap();
         assert!(summary.len() <= 200, "{}", summary.len());
         assert!(!summary.contains(&key[..6]), "{summary}");
+    }
+
+    #[test]
+    fn a_tool_call_line_hides_a_password_only_a_command_names_as_one() {
+        let tool = |field: &str, text: &str| {
+            format!(
+                "{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{{\"{field}\":\"{text}\"}}}}]}}}}"
+            )
+        };
+        assert_eq!(
+            stream_records(&tool("command", "mysql -pHunter2")),
+            [record(StreamKind::Tool, "Bash: mysql -p(not shown)")]
+        );
+        assert_eq!(
+            stream_records(&tool("description", "mysql -pHunter2")),
+            [record(StreamKind::Tool, "Bash: mysql -pHunter2")]
+        );
     }
 
     #[test]

@@ -35,6 +35,24 @@ describe('NextRunAnnouncements', () => {
     expect(screen.getByTestId('run-live-status').textContent).toBe(expected);
   });
 
+  it('names the files the run file declares for the stage that halted it', () => {
+    render(
+      <NextRunAnnouncements
+        run={{
+          active: false,
+          status: 'Run halted at draft. 0 of 2 stages passed.',
+          reason: 'OUTPUT_MISSING',
+          declared: { outputs: ['GREETING.md', 'NOTES.md'], checks: [] },
+        }}
+        reasonSentence={(code) => `Said ${code}.`}
+      />,
+    );
+
+    expect(screen.getByTestId('run-live-status').textContent).toBe(
+      'Run halted at draft. 0 of 2 stages passed. Said OUTPUT_MISSING. The file is one of these: GREETING.md, NOTES.md.',
+    );
+  });
+
   it('uses the page announcement in the existing status channel', () => {
     render(
       <NextRunAnnouncements

@@ -7,7 +7,7 @@ import { RunDrawing } from './RunDrawing';
 import { RunProgressStrip } from './RunProgressStrip';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
 import { StagesList } from './StagesList';
-import { runFileNote, shownStage } from './core/run-floor';
+import { runEndText, runFileNote, shownStage } from './core/run-floor';
 import { stageReported, type FollowedRun } from './core/run-follow';
 import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
@@ -201,6 +201,7 @@ export function RunFloor({
     ],
   );
   const fileNote = runFileNote(run, workflowOfThisRun, workflowChanged);
+  const endText = runEndText(run, workflow, workflowOfThisRun, reasonSentence);
   return (
     <div className="wf-floor">
       <div className="wf-floor-drawing">
@@ -227,6 +228,11 @@ export function RunFloor({
                     workflowOfThisRun ? progress : withoutStageCount(progress)
                   }
                 />
+              )}
+              {endText !== undefined && (
+                <p className="wf-floor-end" data-testid="run-end-line">
+                  {endText}
+                </p>
               )}
             </>
           }

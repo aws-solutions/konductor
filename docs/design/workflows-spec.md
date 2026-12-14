@@ -330,9 +330,11 @@ running anything. The summary lists:
 
 Later slices extend this list as they add commands, connections and reached workflows.
 
-**At `flow view`.** `flow view <name>` on a workflow that needs confirmation, with a terminal, shows the same summary
-and asks the same question before it starts the server. On yes, it records trust. On no, or without a terminal, the
-canvas still opens, and a Run gets `trust_required`.
+**At `flow view`.** `flow view [<name>]` on a named workflow that needs confirmation, with a terminal, shows the same
+summary and asks the same question before it starts the server. On yes, it records trust. On no, or without a terminal,
+the canvas still opens, and a Run gets `trust_required`. With no name, nothing is open and no question is asked; a
+workflow opened later from the page is not trusted either, so its Run gets the same question as a named one: with a
+terminal the Run asks first, and without one (or when the question cannot be asked) it gets `trust_required`.
 
 **Without a terminal.** A workflow that needs confirmation exits 77 and names the two ways to proceed:
 `konductor flow trust <name>`, or `--trust <hash>` on the command, also settable as `KONDUCTOR_TRUST=<hash>`. A
@@ -392,7 +394,7 @@ the first-release rules until the runner's design decides ([deferred](#deferred-
 | `flow verify <run-id> [--trust hash]`                                            | Runs the checks in `intent.accept` of the run's workflow     | yes         |
 | `flow trust <name> [--yes]`                                                      | Shows the summary, asks, and records trust                   | no          |
 | `flow trust --revoke <name>`                                                     | Removes the record of one workflow                           | no          |
-| `flow view <name> [--harness h]`                                                 | Starts the canvas, asking first if the workflow is untrusted | no          |
+| `flow view [<name>] [--harness h]`                                               | Starts the canvas, asking first if the workflow is untrusted | no          |
 
 `flow build` and `flow verify <name> --workspace` belong to [slice 14](workflows-exports.md#commands).
 

@@ -232,6 +232,7 @@ describe('GET /api/runs/{id}', () => {
         run_id: runId,
         workflow: 'hello',
         harness: 'kiro-cli',
+        goal: 'Add a greeting to the README',
         status: 'running',
         started_at: '2026-10-24T04:12:05Z',
         finished_at: null,
@@ -266,6 +267,24 @@ describe('GET /api/runs/{id}', () => {
         exit_code: 0,
       },
     });
+  });
+
+  it('gives the goal the run started with', async () => {
+    const goal = 'é'.repeat(2047) + '😀';
+    const reply = await stub().client.post(RUN, { params: { goal } });
+    expectContract(reply, 'POST', RUN);
+    const { run_id } = reply.body as { run_id: string };
+    const read = await stub().client.get(`/api/runs/${run_id}`);
+    expectContract(read, 'GET', RUNS);
+    expect((read.body as { run: { goal: string } }).run.goal).toBe(goal);
+  });
+
+  it('gives the goal as it was sent, with its spaces and line breaks', async () => {
+    const goal = '  Add a greeting\nto the README  ';
+    const reply = await stub().client.post(RUN, { params: { goal } });
+    const { run_id } = reply.body as { run_id: string };
+    const read = await stub().client.get(`/api/runs/${run_id}`);
+    expect((read.body as { run: { goal: string } }).run.goal).toBe(goal);
   });
 
   it('stays readable after the run has finished', async () => {
@@ -326,6 +345,24 @@ describe('POST /api/run for a workflow that is not trusted', () => {
   });
 });
 
+describe('POST /api/run while a person answers in the terminal of flow view', () => {
+  const pending = useStub({ root: 'pending' });
+  const declined = useStub({ root: 'declined' });
+
+  it('answers trust_pending and trust_declined, with no fix, as the contract shows them', async () => {
+    const open = await pending().client.post(RUN, GOAL);
+    expectContract(open, 'POST', RUN);
+    expect(open.status).toBe(409);
+    expect(open.body).toEqual(responseExample('POST', RUN, 409, 'pending'));
+    const no = await declined().client.post(RUN, GOAL);
+    expectContract(no, 'POST', RUN);
+    expect(no.status).toBe(409);
+    expect(no.body).toEqual(responseExample('POST', RUN, 409, 'declined'));
+    expect(open.body).not.toHaveProperty('fix');
+    expect(no.body).not.toHaveProperty('fix');
+  });
+});
+
 describe('POST /api/run when another program holds the workspace', () => {
   const stub = useStub({ root: 'busy' });
 
@@ -375,6 +412,7 @@ describe('a run that ends with a blocked stage', () => {
         run_id: runId,
         workflow: 'blocked',
         harness: 'kiro-cli',
+        goal: 'Add a greeting to the README',
         status: 'halted',
         started_at: '2026-10-24T04:12:05Z',
         finished_at: '2026-10-24T04:12:11Z',
@@ -702,11 +740,14 @@ describe('POST /api/run when a declared output is left unwritten', () => {
       run: { status: string; stages: Record<string, unknown> };
     };
     expect(run.status).toBe('halted');
-    expect(run.stages['draft']).toEqual({
+    const { detail, ...stage } = run.stages['draft'] as { detail?: unknown };
+    expect(stage).toEqual({
       status: 'blocked',
       reason: 'OUTPUT_MISSING',
       outputs: [],
     });
+    // The stub sends no detail yet. The real server names the file.
+    expect([undefined, 'DESIGN.md: not there']).toContain(detail);
   });
 });
 

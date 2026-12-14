@@ -29,7 +29,7 @@ pub struct Snapshot {
 }
 
 /// An output that failed, with the code the stage is blocked with and a line for a person. The line names the path
-/// and what was wrong with it. It goes to the terminal and a log and is never stored.
+/// and what was wrong with it. It goes to the terminal and a log, and the blocked stage keeps it cleaned and cut.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failure {
     pub reason: Reason,

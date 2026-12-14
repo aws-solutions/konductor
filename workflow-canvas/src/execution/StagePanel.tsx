@@ -11,7 +11,11 @@ import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
 import { formatElapsed } from './core/run-progress';
 import { stageElapsedMs, type StageSpans } from './core/stage-clock';
-import { stagePanelView, type StagePanelView } from './core/stage-panel';
+import {
+  stageDeclared,
+  stagePanelView,
+  type StagePanelView,
+} from './core/stage-panel';
 import type { StageRow } from './core/stage-rows';
 import { doingNowText, type ReasonSentence } from './core/stage-detail';
 import './stage-panel.css';
@@ -350,6 +354,7 @@ export function StagePanel({
         checks={checks}
         focusRequest={focusRequest}
         reasonSentence={reasonSentence}
+        declared={ofThisRun ? stageDeclared(workflow, stage.name) : undefined}
       />
       {keys !== undefined && (
         <p className="wf-stage-agent-line">

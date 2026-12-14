@@ -211,6 +211,35 @@ fn a_run_check_gets_its_arguments_as_they_are() {
         .all(|s| *s == CheckState::Verified));
 }
 
+/// A `run` check goes through the same launcher as a session, so a tool in a folder that a relative `PATH` entry names
+/// (such as `node_modules/.bin`) is not found by name.
+#[test]
+fn a_run_check_does_not_find_a_tool_in_a_relative_path_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let _serial = one_at_a_time();
+    let project = TempDir::new("check-relative-path");
+    let tool = project.write("bin/konductor-relative-tool", b"#!/bin/sh\n");
+    fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
+    // `bin` is relative to the project, where the check starts, and comes before the absolute folders.
+    let search = std::env::join_paths(["bin", "/usr/bin", "/bin"]).unwrap();
+    let setup = Setup {
+        launcher: SystemLauncher::with_grace_ms(200).with_session_path(search),
+        ..Setup::default()
+    };
+    let ended = run_in(
+        project.path(),
+        workflow(
+            vec![run_check(
+                "absent",
+                &["sh", "-c", "! command -v konductor-relative-tool"],
+            )],
+            &["absent"],
+        ),
+        setup,
+    );
+    assert_eq!(ended.run.status, RunStatus::Passed, "{:?}", ended.reported);
+}
+
 #[test]
 fn a_run_check_starts_in_the_project_root() {
     let _serial = one_at_a_time();
