@@ -163,6 +163,9 @@ info:
     the session may be left out. `root` was always there before, so a client
     that read it as always present treats a session without it as having no
     workflow open. A server that always has a root answers as before.
+    Version 1.31.0 only adds: a blocked stage of a run, and the `stage_state`
+    event that blocks it, may have `detail`. A client that does not read it is
+    not affected.
     Version 1.32.0 only adds: a run read through `GET /api/runs/{id}` gains
     `params`, every param value it started with. A client that does not read
     it is not affected.
@@ -375,6 +378,11 @@ info:
     - `STOPPED`: the run was asked to stop while this stage ran, or before it
       started. A program older than this one reads a run with this reason as
       unreadable and leaves out its `stage_state` event.
+
+    A blocked stage may also have a `detail`, text for a person that says what
+    blocked it when the runner has it, such as the declared file that is
+    missing, or the check that failed and the last lines it printed. A run
+    from before it was kept has none.
 
     A blocked stage ends the run as `halted`, with `exit_code` 1 in this
     version. The stages after it stay `pending`. When every stage has passed,
@@ -3997,17 +4005,38 @@ components:
         Why a stage is `blocked`, as a stable code. The list under **How a run
         goes** says when each is used. A later release may add reasons, so a
         client treats an unknown reason like any other blocked stage.
+    StageDetail:
+      type: string
+      minLength: 1
+      maxLength: 4096
+      description: |
+        What blocked a stage, for a person: the line the runner had for it,
+        such as `DESIGN.md: not there` for `OUTPUT_MISSING`, or for
+        `CHECK_FAILED` the check, how it ended and the last lines it printed,
+        each on a line of its own. At most 4096 bytes (bytes, not
+        characters), cut so that no character is split. Colour codes are
+        gone, other control characters are spaces (a tab in a check's
+        output reads `?`), a format character or a line or paragraph
+        separator reads `?`, and each value that looks like a secret reads
+        `(not shown)`, as in a console line. That is best effort: it can
+        miss a secret that does not look like one. Only a `blocked` stage
+        has it, and only when the runner had a line: a stage blocked by
+        `RESULT_MISSING` has none. A run from before it was kept has none.
+      examples: ['DESIGN.md: not there']
     RunStage:
       type: object
       required: [status, outputs]
       description: |
         The state of one stage. A `blocked` stage has a `reason`, and no other
+        stage has one. A `blocked` stage may have a `detail`, and no other
         stage has one. Every stage has `outputs`.
       properties:
         status:
           $ref: '#/components/schemas/StageStatus'
         reason:
           $ref: '#/components/schemas/StageReason'
+        detail:
+          $ref: '#/components/schemas/StageDetail'
         outputs:
           $ref: '#/components/schemas/StageOutputs'
       allOf:
@@ -4023,6 +4052,7 @@ components:
           else:
             properties:
               reason: false
+              detail: false
         - if:
             properties:
               status:
@@ -4161,9 +4191,10 @@ components:
       required: [seq, run_id, at, type, stage, status]
       description: |
         A stage moved to a new status. A stage starts `pending`, which has no
-        event. A `blocked` stage has a `reason`, as in a run. An event with the
-        status `passed` has `outputs`, the paths the stage's result reported, as
-        in a run, and no other event has it.
+        event. A `blocked` stage has a `reason`, as in a run, and may have the
+        `detail` of the run's stage. An event with the status `passed` has
+        `outputs`, the paths the stage's result reported, as in a run, and no
+        other event has it.
       properties:
         seq:
           $ref: '#/components/schemas/EventSeq'
@@ -4184,6 +4215,8 @@ components:
             `pending`, because a stage never moves back to `pending`.
         reason:
           $ref: '#/components/schemas/StageReason'
+        detail:
+          $ref: '#/components/schemas/StageDetail'
         outputs:
           $ref: '#/components/schemas/StageOutputs'
       allOf:
@@ -4199,6 +4232,7 @@ components:
           else:
             properties:
               reason: false
+              detail: false
         - if:
             properties:
               status:

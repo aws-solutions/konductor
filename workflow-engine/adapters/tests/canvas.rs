@@ -3500,6 +3500,7 @@ fn dead_run(project: &Path) -> String {
                     StageStatus::Pending
                 },
                 reported_outputs: Vec::new(),
+                detail: None,
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -3561,6 +3562,7 @@ fn write_run_on(
                 StageStatus::Running
             },
             reported_outputs: Vec::new(),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -4744,6 +4746,7 @@ fn put_run_with(
                 name: name.to_string(),
                 status,
                 reported_outputs: Vec::new(),
+                detail: None,
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -5494,6 +5497,7 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
             name: "write".to_string(),
             status: StageStatus::Passed,
             reported_outputs: paths(&["DRAFT.md"]),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -5525,6 +5529,63 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
     );
 }
 
+#[test]
+fn a_blocked_stage_serves_its_detail_on_the_run_and_its_event_and_a_passed_one_serves_none() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let id = "20261024-0412-ddddd";
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    fs::create_dir(store.runs_dir().join(id)).unwrap();
+    let mut run = state_with_reported(
+        id,
+        StageStatus::Blocked(workflow_core::Reason::OutputMissing),
+        &[],
+    );
+    run.stages[0].detail = Some("DESIGN.md: not there".to_string());
+    run.stages.insert(
+        0,
+        StageState {
+            name: "plan".to_string(),
+            status: StageStatus::Passed,
+            reported_outputs: Vec::new(),
+            detail: Some("a passed stage keeps none".to_string()),
+        },
+    );
+    store.write_state(id, &run.to_text()).unwrap();
+    let reply = call(&f, "GET", &format!("/api/runs/{id}"), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let stages = reply
+        .json()
+        .get("run")
+        .and_then(|r| r.get("stages"))
+        .cloned()
+        .unwrap();
+    let detail_of = |stage: &Json| {
+        stage
+            .get("detail")
+            .and_then(Json::as_str)
+            .map(str::to_string)
+    };
+    assert_eq!(
+        detail_of(stages.get("write").unwrap()).as_deref(),
+        Some("DESIGN.md: not there"),
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        detail_of(stages.get("plan").unwrap()),
+        None,
+        "{}",
+        reply.body
+    );
+    let events = follow(f.port, f.token.as_ref().unwrap(), id);
+    for event in &events {
+        let want = (kind_of(event) == "write blocked").then_some("DESIGN.md: not there");
+        assert_eq!(detail_of(event).as_deref(), want, "{}", event.compact());
+    }
+    assert!(events.iter().any(|e| kind_of(e) == "write blocked"));
+}
+
 fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run {
     let ended = status != StageStatus::Running;
     Run {
@@ -5544,6 +5605,7 @@ fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run 
             name: "write".to_string(),
             status,
             reported_outputs: paths(reported),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {

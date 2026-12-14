@@ -1389,6 +1389,12 @@ describe('workflow canvas API contract', () => {
       expect(at('Version 1.30.0 adds')).toBeGreaterThan(at('Version 1.29.0'));
     });
 
+    it('says that version 1.31.0 only adds the detail of a blocked stage', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.31\.0 only adds: a blocked stage of a run, and the `stage_state` event that blocks it, may have `detail`\. A client that does not read it is not affected\./,
+      );
+    });
+
     it('says that version 1.32.0 only adds the params of a run', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.32\.0 only adds: a run read through `GET \/api\/runs\/\{id\}` gains `params`, every param value it started with\. A client that does not read it is not affected\./,
@@ -1533,6 +1539,41 @@ describe('workflow canvas API contract', () => {
           false,
         );
       }
+    });
+
+    it('gives only a blocked stage and its event a detail of at most 4096 characters', () => {
+      const stage = schema('RunStage');
+      const event = spec.components.schemas['StageStateEvent']!;
+      const base = {
+        seq: 4,
+        run_id: '20261024-0412-a7b3c',
+        at: '2026-10-24T04:12:49Z',
+        type: 'stage_state',
+        stage: 'write',
+      };
+      const blocked = { status: 'blocked', reason: 'OUTPUT_MISSING' };
+      const detail = 'DESIGN.md: not there';
+      const cases: [Schema, object, boolean][] = [
+        [stage, { ...blocked, outputs: [], detail }, true],
+        [stage, { ...blocked, outputs: [] }, true],
+        [stage, { ...blocked, outputs: [], detail: 'x'.repeat(4096) }, true],
+        [stage, { ...blocked, outputs: [], detail: 'x'.repeat(4097) }, false],
+        [stage, { ...blocked, outputs: [], detail: '' }, false],
+        [stage, { status: 'passed', outputs: [], detail }, false],
+        [stage, { status: 'running', outputs: [], detail }, false],
+        [event, { ...base, ...blocked, detail }, true],
+        [event, { ...base, ...blocked }, true],
+        [event, { ...base, status: 'passed', outputs: [], detail }, false],
+        [event, { ...base, status: 'running', detail }, false],
+      ];
+      for (const [target, value, ok] of cases) {
+        expect(valueMatchesSchema(target, value), JSON.stringify(value)).toBe(
+          ok,
+        );
+      }
+      expect(words(String(schema('StageDetail')['description']))).toMatch(
+        /At most 4096 bytes \(bytes, not characters\), cut so that no character is split\..*each value that looks like a secret reads `\(not shown\)`, as in a console line\..*A run from before it was kept has none\./,
+      );
     });
 
     it('says that version 1.17.12 only adds getRunWorkflow and the workflow_not_kept code', () => {
