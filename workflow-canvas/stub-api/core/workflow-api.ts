@@ -154,15 +154,17 @@ export class WorkflowApi {
   }
 
   /**
-   * Starts a run of the saved root workflow and returns its id. The refusals
-   * come in the order of the contract: the file, the workflow, the params,
-   * trust, a run that is active, the harness. The workflow is trusted only
-   * while the file still has the bytes it had when the stub started.
+   * Starts a run of the saved root workflow, or of a `library/<name>` as it
+   * ships, and returns its id. The refusals come in the order of the
+   * contract: the file, the workflow, the params, trust, a run that is
+   * active, the harness. The root is trusted only while its file still has
+   * the bytes it had when the stub started.
    */
   startRun(
     name: string | undefined,
     params: Record<string, string>,
   ): { run_id: string } {
+    if (name?.startsWith('library/')) return this.startLibraryRun(name, params);
     const target = this.writableName(name);
     const file = this.rootStore.read(target);
     if (!file) {
@@ -176,6 +178,60 @@ export class WorkflowApi {
     if (this.trusted.get(target) !== file.hash) {
       throw trustRefusal(target, this.behavior.trustQuestion);
     }
+    this.refuseBusyOrNoHarness();
+    const runId = this.runs.start(
+      target,
+      stageNames,
+      params.goal ?? '',
+      this.planOfRun(view),
+      file.text,
+      this.rootStore === this.store ? 'project' : 'user',
+    );
+    this.runParams.set(runId, values);
+    return { run_id: runId };
+  }
+
+  /**
+   * Runs a ready Library entry from the text it ships with. Nothing is
+   * written and the root stays, but a workflow must be open. The stub's
+   * repository has no tool configuration, so only a `run` check makes it
+   * need trust.
+   */
+  private startLibraryRun(
+    name: string,
+    params: Record<string, string>,
+  ): { run_id: string } {
+    // The format of the name, then whether a workflow is open, then the entry.
+    if (!/^library\/[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw badName();
+    this.open();
+    const { text } = this.readyLibrary(name);
+    const target = name.slice('library/'.length);
+    const view = checkWorkflowText(text, target).view;
+    if (!view) {
+      throw new ApiError(
+        'io_error',
+        'The server could not read or write its files.',
+      );
+    }
+    const values = resolveParams(params, view);
+    if ((view.intent.accept ?? []).some((check) => check.run !== undefined)) {
+      throw trustRefusal(name, this.behavior.trustQuestion);
+    }
+    this.refuseBusyOrNoHarness();
+    const runId = this.runs.start(
+      target,
+      view.stages.map((stage) => stage.name),
+      params.goal ?? '',
+      { checks: checksOf(view), outputs: outputsOf(view) },
+      text,
+      'shipped',
+    );
+    this.runParams.set(runId, values);
+    return { run_id: runId };
+  }
+
+  // The last refusals of a start, in the contract's order: a run that is active, then the harness.
+  private refuseBusyOrNoHarness(): void {
     this.findOtherRun();
     const active = this.runs.activeRunId();
     if (active) {
@@ -196,16 +252,6 @@ export class WorkflowApi {
         },
       );
     }
-    const runId = this.runs.start(
-      target,
-      stageNames,
-      params.goal ?? '',
-      this.planOfRun(view),
-      file.text,
-      this.rootStore === this.store ? 'project' : 'user',
-    );
-    this.runParams.set(runId, values);
-    return { run_id: runId };
   }
 
   /** The runs of the root, newest first: the stub keeps every run it played. */

@@ -17,9 +17,8 @@ test('creates a blank recipe from its name and opens it on Design', async ({
   await dialog.getByLabel('Recipe name').fill('start-blank-e2e');
   await dialog.getByRole('button', { name: 'Create' }).click();
 
-  await expect(canvas.title.locator('.wf-title-file')).toHaveText(
-    'start-blank-e2e',
-  );
+  // The blank outcome is an ask, so the recipe name is the whole title.
+  await expect(canvas.title).toHaveText('start-blank-e2e');
   await expect(page.getByRole('tab', { name: 'Design' })).toBeFocused();
   await expect(page.getByTestId('node-stage-agent-1')).toBeVisible();
 });

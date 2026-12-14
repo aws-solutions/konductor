@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.32.0
+  version: 1.33.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -169,6 +169,11 @@ info:
     Version 1.32.0 only adds: a run read through `GET /api/runs/{id}` gains
     `params`, every param value it started with. A client that does not read
     it is not affected.
+    Version 1.33.0 only adds: `startRun` takes the `library/<name>` of a
+    ready Library entry and runs it as it ships, and the session lists the
+    capability `startLibraryRun` when it does. Every other name that is not
+    the root is still `read_only_workflow`, so no call that worked answers
+    differently.
 
     **Conventions**
 
@@ -222,6 +227,9 @@ info:
       is in the query of a `GET` or in the body of a `PUT` or `POST`. A `name`
       that is left out is the root. A `name` given more than once in a query is
       400 `bad_name`, and a query parameter other than `name` is ignored.
+      `POST /api/run` also takes the `library/<name>` of a Library entry on a
+      server that lists `startLibraryRun`. Any other `name` with a `/` is
+      400 `bad_name`.
 
     **Order of checks.** A call is refused by the first check below that it
     fails: `Host`, the path (404 `not_found`), the method (405
@@ -238,9 +246,13 @@ info:
     character, a key that is not a param name, a value that is not a string, and a value over its own limit are all
     422 `bad_params` (400 `bad_request` for a value that is not a string)
     before anything about the run is looked at. `POST /api/run` has no text in
-    its body: after the body, a malformed `name` is 400 `bad_name`, a `name`
-    other than the root is 403 `read_only_workflow`, and then the server reads
-    the saved file, so its remaining order is 404 for the file, then 422
+    its body: after the body, a malformed `name` is 400 `bad_name`. A
+    `library/<name>` then reads no saved file: with no workflow open it is
+    409 `no_workflow_open` (below), then 404 `not_found` for an entry that is
+    not in the Library and 422 `not_available` for a planned one, and then it
+    goes on to the params below. Any other `name` that is not
+    the root is 403 `read_only_workflow`, and then the server reads the saved
+    file, so its remaining order is 404 for the file, then 422
     `invalid_workflow`, then the params against the declaration, as 422
     `bad_params`: first a param the workflow does not declare, then a param it
     declares as `required` with neither a value in the call nor a `default`,
@@ -782,6 +794,7 @@ paths:
                   - createWorkflow
                   - listWorkflows
                   - openWorkflow
+                  - startLibraryRun
                 project_root: ~/work/app
                 limits:
                   text_bytes: 262144
@@ -2185,17 +2198,35 @@ paths:
       operationId: startRun
       summary: Start a run
       description: |
-        Starts a run of `name`, which must be the current root, and returns
-        with its id, at once unless the workflow is not trusted and
-        `flow view` can ask a person, which can take up to 12 seconds. `name` is optional for backward compatibility and
-        otherwise defaults to the root. A stale page names the workflow it
+        Starts a run of `name`, which must be the current root or a
+        `library/<name>` (below), and returns with its id, at once unless the
+        workflow is not trusted and `flow view` can ask a person, which can
+        take up to 12 seconds. `name` is optional for backward compatibility
+        and otherwise defaults to the root. A stale page names the workflow it
         still shows and gets 403 `read_only_workflow` before anything starts.
-        The run works from the file as last saved, so a client saves first, and
-        the params are read against that file: the goal, and a value for each
-        param it declares. A param left out takes its `default`. A save after
-        this call does not change the run. Follow the run with
-        `GET /api/runs/{id}`. Only one run can be active at a time in a
-        workspace. See **How a run goes** for what the run does.
+
+        A server that lists `startLibraryRun` also takes the `library/<name>`
+        of a Library entry. A ready entry runs from the text it ships with,
+        as `konductor flow run library/<name>` runs it: no file is written,
+        the root stays where it is, and a move of the root does not refuse
+        the run. A workflow must still be open: with none, a `library/<name>`
+        is 409 `no_workflow_open` too. An entry that is not in the Library is
+        404 `not_found`, a planned one is 422 `not_available`, and a
+        `library/` name whose rest is not a name is 400 `bad_name`. Trust
+        follows the rule for a shipped workflow: the run needs it only when the
+        workflow has a `run` check or the repository has tool configuration
+        files. `fix`, and the
+        question in the terminal of `flow view`, name `library/<name>`, and a
+        yes records trust under that name. The run's `workflow` is the
+        `<name>` without `library/`, and `GET /api/runs/{id}/workflow`
+        compares it with the Library entry. `listRuns` lists the runs of the
+        root, so it lists a Library run only when the root has the same name.
+        A run of the root works from the file as last saved, so a client saves
+        first. The params are read against the workflow that runs: the goal,
+        and a value for each param it declares. A param left out takes its
+        `default`. A save after this call does not change the run. Follow the
+        run with `GET /api/runs/{id}`. Only one run can be active at a time in
+        a workspace. See **How a run goes** for what the run does.
       tags: [Run]
       requestBody:
         required: true
@@ -2220,7 +2251,23 @@ paths:
               example:
                 run_id: 20261024-0412-a7b3c
         '400':
-          $ref: '#/components/responses/BadRequest'
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The body is malformed (`bad_request`), or the `name` is not a
+            workflow name or a `library/<name>` (`bad_name`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                malformed:
+                  $ref: '#/components/examples/BadRequestError'
+                badLibraryName:
+                  value:
+                    error: The workflow name is not valid.
+                    code: bad_name
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2228,9 +2275,9 @@ paths:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
           description: |
-            The `name` is not the current root (`read_only_workflow`), or the
-            `Host` or `Origin` is refused. A name mismatch starts nothing and
-            tells the person to reload.
+            The `name` is not the current root and not a `library/<name>`
+            (`read_only_workflow`), or the `Host` or `Origin` is refused. A
+            name mismatch starts nothing and tells the person to reload.
           content:
             application/json:
               schema:
@@ -2249,14 +2296,21 @@ paths:
           description: |
             The root workflow has not been saved yet, so there is nothing to
             run, or its file is not a plain readable file of at most 262144
-            bytes of UTF-8 (see **The file**).
+            bytes of UTF-8 (see **The file**), or a `library/<name>` is not in
+            the Library.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-              example:
-                error: The workflow has not been saved yet.
-                code: not_found
+              examples:
+                notSaved:
+                  value:
+                    error: The workflow has not been saved yet.
+                    code: not_found
+                notInLibrary:
+                  value:
+                    error: There is no library workflow with this name.
+                    code: not_found
         '405':
           $ref: '#/components/responses/MethodNotAllowedPost'
         '409':
@@ -2325,7 +2379,8 @@ paths:
             over 2048 characters or another value over 65536, a value with a
             NUL character, a param the workflow does not declare, a param it
             declares as `required` with neither a value here nor a `default`,
-            or a rendered stage prompt over 102400 bytes.
+            or a rendered stage prompt over 102400 bytes. A `library/<name>`
+            of a planned entry is `not_available`.
           content:
             application/json:
               schema:
@@ -2341,6 +2396,10 @@ paths:
                   value:
                     error: The goal is longer than 2048 characters.
                     code: bad_params
+                planned:
+                  value:
+                    error: This library workflow is not available yet.
+                    code: not_available
         '500':
           $ref: '#/components/responses/StorageFailure'
   /api/runs:
@@ -3805,7 +3864,11 @@ components:
             renamed within an API major version. A server of this version
             lists every operation in this document. A later server may list
             operations this document does not have, and a client ignores the
-            ones it does not know.
+            ones it does not know. The list also holds the name of each
+            feature of an operation that a server has, which a client checks
+            before it uses the feature: `startLibraryRun` means `startRun`
+            takes the `library/<name>` of a ready Library entry. A client that
+            does not find it does not offer such a run.
         limits:
           $ref: '#/components/schemas/SessionLimits'
         project_root:
@@ -3919,8 +3982,13 @@ components:
       required: [params]
       properties:
         name:
-          $ref: '#/components/schemas/Name'
-          description: The workflow the page shows. It defaults to the current root.
+          oneOf:
+            - $ref: '#/components/schemas/Name'
+            - $ref: '#/components/schemas/LibraryName'
+          description: |
+            The workflow the page shows. It defaults to the current root. A
+            `library/<name>` is a Library entry to run as it ships, on a
+            server that lists `startLibraryRun`.
         params:
           type: object
           required: [goal]
