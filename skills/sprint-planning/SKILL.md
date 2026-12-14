@@ -77,7 +77,8 @@ Rules:
 - Track running total of points as tasks are added
 - Warn when approaching capacity (≥80%)
 - Alert when exceeding capacity
-- Display remaining capacity after each task added: `Sprint: {used}/{capacity} pts ({remaining} remaining)`
+- Display remaining capacity after each task added: `Sprint: {used}/{capacity} pts ({remaining} remaining)`, followed by `partial - known estimates only` while any in-scope task is `needs estimate`
+- While the tally is partial, report every threshold (the 80% warning, the stretch line, a rollover total) as "at least X%"
 - In a written plan, show that tally line by line in the order tasks are added, mark the task where usage first reaches 80%, and check each person's load against their own capacity as well as the team total
 - Leave a little slack: stop around 80 to 90% and list the next items as stretch work, unless the user asks to fill the sprint
 
@@ -95,7 +96,7 @@ For a sprint tracked in Asana, follow the rollover procedure in `references/asan
 2. Check that the next sprint exists; create it if it does not
 3. Present the rollover plan (task name, assignee, points) and ask the user to confirm
 4. Move each incomplete task, with its subtasks, to the next sprint
-5. Recalculate the next sprint's capacity, counting the carried-over points
+5. Recalculate the next sprint's capacity, counting the carried-over points; keep the `partial - known estimates only` label when a carried task has no estimate
 
 ### Batch Approval
 
