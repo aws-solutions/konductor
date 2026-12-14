@@ -21,7 +21,7 @@ import type { LibraryEntry, WorkflowDocument } from '../api/types';
 import { COPY_TO_CHANGE, DesignView } from '../design-view/DesignView';
 import type { Scheduler } from '../execution/core';
 import { timerScheduler } from '../execution/timer-scheduler';
-import type { NextPorts } from '../next-ui/next-http';
+import type { LibraryDocument, NextPorts } from '../next-ui/next-http';
 import { useEditor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import { nameErrorOf } from './name-rule';
@@ -263,7 +263,7 @@ export function LibraryView({
    * Takes an opened entry to Run, to run it as it ships. Without it there is
    * no Run, as on a server that cannot run a Library recipe.
    */
-  onRun?: (document: WorkflowDocument) => void;
+  onRun?: (document: LibraryDocument) => void;
   scheduler?: Scheduler;
 }) {
   const movingReason = moving ? ROOT_MOVING : undefined;
@@ -276,7 +276,7 @@ export function LibraryView({
   const upcoming = entries.filter((entry) => entry.status === 'planned');
   const [opened, setOpened] = useState<{
     entry: LibraryEntry;
-    document?: WorkflowDocument;
+    document?: LibraryDocument;
     failure?: string;
   }>();
   const [copying, setCopying] = useState<LibraryEntry>();

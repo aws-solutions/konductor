@@ -108,6 +108,14 @@ function startUnsureOf(error: unknown): RunStartUnsure | undefined {
     : undefined;
 }
 
+/**
+ * A ready shipped workflow opened read-only, with its inputs read from the
+ * same answer, so the recipe drawn and the recipe run are one text.
+ */
+export interface LibraryDocument extends WorkflowDocument {
+  readonly extras: WorkflowExtras;
+}
+
 /** How long one of these calls may take before the page gives up on it. */
 export const NEXT_REQUEST_TIMEOUT_MS = 15_000;
 
@@ -122,18 +130,13 @@ export interface NextPorts {
   /** Lists the shipped workflows. */
   readonly listLibrary: (signal?: AbortSignal) => Promise<LibraryEntry[]>;
   /**
-   * Reads the default goal, params and checks of a ready shipped workflow,
-   * as `loadExtras` reads them of the root, for a run of it as it ships.
+   * Opens one ready shipped workflow read-only, with the default goal, params
+   * and checks read from the same answer, for a run of it as it ships.
    */
-  readonly loadLibraryExtras: (
-    name: string,
-    signal?: AbortSignal,
-  ) => Promise<WorkflowExtras>;
-  /** Opens one ready shipped workflow read-only. */
   readonly getLibrary: (
     name: string,
     signal?: AbortSignal,
-  ) => Promise<WorkflowDocument>;
+  ) => Promise<LibraryDocument>;
   /** Copies a ready shipped workflow under a new name. */
   readonly copyLibrary: (
     name: string,
@@ -761,17 +764,17 @@ export function createNextPorts(
       agentsOf(await send('/api/agents', {}, signal)),
     listLibrary: async (signal) =>
       libraryOf(await send('/api/library', {}, signal)),
-    // shortcut: reads the entry again for its extras; reuse the opened answer if the read grows.
-    loadLibraryExtras: async (name, signal) =>
-      parseWorkflowExtras(
-        await send(`/api/library/${encodeURIComponent(name)}`, {}, signal),
-      ),
-    getLibrary: async (name, signal) =>
-      checkedDocumentOf(
-        await send(`/api/library/${encodeURIComponent(name)}`, {}, signal),
-        name,
-        true,
-      ),
+    getLibrary: async (name, signal) => {
+      const body = await send(
+        `/api/library/${encodeURIComponent(name)}`,
+        {},
+        signal,
+      );
+      return {
+        ...checkedDocumentOf(body, name, true),
+        extras: parseWorkflowExtras(body),
+      };
+    },
     copyLibrary: (name, as, signal) =>
       moveRoot(
         as,

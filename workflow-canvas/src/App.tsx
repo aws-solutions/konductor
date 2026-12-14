@@ -44,12 +44,8 @@ import {
   LibraryView,
 } from './library-view/LibraryView';
 import { TrustNote } from './library-view/TrustNote';
-import {
-  useLibraryExtras,
-  type LibraryExtras,
-} from './library-view/use-library-extras';
 import type { WorkflowDocument } from './api/types';
-import type { NextPorts } from './next-ui/next-http';
+import type { LibraryDocument, NextPorts } from './next-ui/next-http';
 import { NextRunAnnouncements } from './next-ui/NextRunAnnouncements';
 import { oneCheck } from './next-ui/one-check';
 import { useNextData, type NextData } from './next-ui/use-next-data';
@@ -121,7 +117,9 @@ const NO_RUN_PORTS: RunViewPorts = {
 };
 
 /** What the page knows about the workflow's declared params. */
-function paramsState(next: LibraryExtras): ParamsState {
+function paramsState(
+  next: Pick<NextData, 'extras' | 'ready' | 'failure'>,
+): ParamsState {
   if (next.failure !== undefined) {
     return { kind: 'failed', reason: next.failure };
   }
@@ -279,22 +277,19 @@ export function App({
   const [runFocus, setRunFocus] = useState(0);
   const [libraryPick, setLibraryPick] = useState<{
     of: LoadedWorkflow;
-    document: WorkflowDocument;
+    document: LibraryDocument;
   }>();
   const libraryRun =
     libraryPick && libraryPick.of === source && libraryPick.document.view
       ? {
           name: libraryPick.document.name,
+          extras: libraryPick.document.extras,
           source: {
             view: libraryPick.document.view,
             text: libraryPick.document.text ?? '',
           },
         }
       : undefined;
-  const libraryExtras = useLibraryExtras(
-    libraryRun ? nextPorts?.loadLibraryExtras : undefined,
-    libraryRun?.name,
-  );
   // The outcome the Design view draws, kept with the load it is of so a
   // title never shows the outcome of the recipe open before.
   const [drawn, setDrawn] = useState<{ of: unknown; outcome: string }>();
@@ -311,7 +306,9 @@ export function App({
   // The header names what the view on show is of: on Run, a Library recipe
   // taken there to run as it ships.
   const shownRun = view === 'execution' ? libraryRun : undefined;
-  const runInputs = libraryRun ? libraryExtras : next;
+  const runInputs = libraryRun
+    ? { extras: libraryRun.extras, ready: true }
+    : next;
   // The file as it is saved now. The run controller keeps a copy of it the
   // moment this page asks for a run, and that copy is what the run is
   // followed and drawn against: a save while the start is in flight, or while
@@ -518,7 +515,7 @@ export function App({
           copyAction={landing === 'execution' ? COPY_AND_RUN : COPY_AND_EDIT}
           {...(libraryRunServed(capabilities)
             ? {
-                onRun: (picked: WorkflowDocument) => {
+                onRun: (picked: LibraryDocument) => {
                   setLibraryPick({ of: source, document: picked });
                   setStarting(false);
                   setLanding('designer');

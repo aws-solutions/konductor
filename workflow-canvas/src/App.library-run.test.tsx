@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { WorkflowDocument } from './api/types';
+import type { LibraryDocument } from './next-ui/next-http';
 import { RunNeedsTrust } from './execution/core';
 import type { NextPorts } from './next-ui/next-http';
 import {
@@ -22,7 +23,9 @@ import { FAKE_EXTRAS, fakeNextPorts } from './test-support/next-ports';
 const LIBRARY_NAME = 'library/k-adversarial-pull-request-review';
 const RUN_LABEL = 'Run Adversarial pull request review as it is';
 
-const LIBRARY_DOCUMENT: WorkflowDocument = {
+const LIBRARY_EXTRAS = { ...FAKE_EXTRAS, goalDefault: 'Review the diff' };
+
+const LIBRARY_DOCUMENT: LibraryDocument = {
   ...HELLO_DOCUMENT,
   name: LIBRARY_NAME,
   readOnly: true,
@@ -31,9 +34,14 @@ const LIBRARY_DOCUMENT: WorkflowDocument = {
     intent: { ...HELLO_VIEW.intent, outcome: 'Review a pull request' },
     stages: [stageViewOf('ingest', 'k-developer')],
   },
+  extras: LIBRARY_EXTRAS,
 };
 
-const LIBRARY_EXTRAS = { ...FAKE_EXTRAS, goalDefault: 'Review the diff' };
+/** The Library entry's answer with other inputs, as one read gives both. */
+const libraryWith = (extras: LibraryDocument['extras']) => async () => ({
+  ...LIBRARY_DOCUMENT,
+  extras,
+});
 
 const LIBRARY_CAPABILITIES = [
   'getWorkflow',
@@ -57,8 +65,7 @@ function libraryPorts(over: Partial<NextPorts> = {}): NextPorts {
         status: 'ready',
       },
     ],
-    getLibrary: async () => LIBRARY_DOCUMENT,
-    loadLibraryExtras: vi.fn(async () => LIBRARY_EXTRAS),
+    getLibrary: vi.fn(async () => LIBRARY_DOCUMENT),
     ...over,
   });
 }
@@ -120,12 +127,7 @@ describe('App, a Library recipe run as it ships', () => {
       screen.getByRole('tab', { name: 'Run' }).getAttribute('aria-selected'),
     ).toBe('true');
     expect(titleFile()).toBe(LIBRARY_NAME);
-    await vi.waitFor(() =>
-      expect(next.loadLibraryExtras).toHaveBeenCalledWith(
-        LIBRARY_NAME,
-        expect.anything(),
-      ),
-    );
+    expect(next.getLibrary).toHaveBeenCalledTimes(1);
     startRunFromHeader();
 
     await vi.waitFor(() =>
@@ -141,10 +143,10 @@ describe('App, a Library recipe run as it ships', () => {
 
   it('asks for the params the Library recipe declares, not the ones of the open recipe', async () => {
     const next = libraryPorts({
-      loadLibraryExtras: vi.fn(async () => ({
+      getLibrary: libraryWith({
         ...FAKE_EXTRAS,
         params: [{ name: 'pr-number', required: true }],
-      })),
+      }),
     });
     renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
     await openLibraryEntry();
@@ -169,7 +171,6 @@ describe('App, a Library recipe run as it ships', () => {
     await vi.waitFor(() =>
       expect(screen.getByTestId('run-open-goal')).toBeTruthy(),
     );
-    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
     startRunFromHeader();
 
     expect((await screen.findByTestId('trust-command')).textContent).toBe(
@@ -192,7 +193,7 @@ describe('App, a Library recipe run as it ships', () => {
     expect(
       screen.getByRole('button', { name: 'Back to Library' }),
     ).toBeTruthy();
-    expect(next.loadLibraryExtras).not.toHaveBeenCalled();
+    expect(titleFile()).toBeUndefined();
   });
 
   it('leaves the start screen for Run when the Library was reached from it', async () => {
@@ -287,7 +288,6 @@ describe('App, a Library recipe run as it ships', () => {
     renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
     await openLibraryEntry();
     fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
-    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
     startRunFromHeader();
     await screen.findByTestId('run-stage-panel');
 
@@ -349,7 +349,6 @@ describe('App, a Library recipe run as it ships', () => {
     renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
     await openLibraryEntry();
     fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
-    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
     startRunFromHeader();
     await screen.findByTestId('run-stage-panel');
     fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
@@ -400,13 +399,13 @@ describe('App, a Library recipe run as it ships', () => {
   it('counts the checks the Library recipe declares, not the ones of the open recipe', async () => {
     renderApp(
       libraryPorts({
-        loadLibraryExtras: vi.fn(async () => ({
+        getLibrary: libraryWith({
           ...LIBRARY_EXTRAS,
           checks: {
             declared: [{ id: 'report-written', kind: 'file' as const }],
             doneWhen: {},
           },
-        })),
+        }),
       }),
       [...LIBRARY_CAPABILITIES, 'startLibraryRun'],
     );
@@ -426,7 +425,6 @@ describe('App, a Library recipe run as it ships', () => {
     renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
     await openLibraryEntry();
     fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
-    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
     startRunFromHeader();
     await screen.findByTestId('run-stage-panel');
     fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
@@ -449,7 +447,6 @@ describe('App, a Library recipe run as it ships', () => {
     renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
     await openLibraryEntry();
     fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
-    await vi.waitFor(() => expect(next.loadLibraryExtras).toHaveBeenCalled());
     startRunFromHeader();
     await screen.findByTestId('run-stage-panel');
     fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
@@ -467,5 +464,31 @@ describe('App, a Library recipe run as it ships', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
 
     expect(titleFile()).toBe('hello');
+  });
+
+  it('asks for the inputs of the entry as last opened when it is picked again', async () => {
+    let goal = 'Review the diff';
+    const next = libraryPorts({
+      getLibrary: vi.fn(async () => ({
+        ...LIBRARY_DOCUMENT,
+        extras: { ...LIBRARY_EXTRAS, goalDefault: goal },
+      })),
+    });
+    renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await openLibraryEntry();
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+    goal = 'Review the newer diff';
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Open Adversarial pull request review',
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: RUN_LABEL }));
+    fireEvent.click(screen.getByTestId('run-open-goal'));
+
+    expect(
+      (screen.getByRole('textbox', { name: 'Goal' }) as HTMLInputElement).value,
+    ).toBe('Review the newer diff');
   });
 });
