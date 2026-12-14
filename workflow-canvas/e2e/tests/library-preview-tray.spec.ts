@@ -21,7 +21,7 @@ test('keeps the tray on a read-only preview, greyed, with the way on', async ({
   await expect(tray).toBeVisible();
   await expect(tray).toHaveAttribute('data-dead', 'true');
   await expect(canvas.page.getByTestId('tray-hint')).toHaveText(
-    'Start from this recipe to edit it',
+    'Copy and edit this recipe to change it',
   );
   await expect(
     tray.getByRole('button', { name: /k-developer/ }),

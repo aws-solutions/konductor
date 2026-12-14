@@ -15,6 +15,7 @@ const RULES: PurityRules = {
   allowedPackages: new Set([
     '../execution/core/run-history',
     '../execution/core/run-progress',
+    '../execution/core/stage-detail',
     '../execution/core/timestamp',
   ]),
   allowedNames: {},

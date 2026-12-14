@@ -8,7 +8,7 @@
 //! [`MAX_CHECK_RUN_MS`], so a run never spends more than that on checks.
 //!
 //! What goes to the state is the check's word, `verified` or `deferred`. What a failed check printed goes to a person
-//! as part of the detail line, never to the state.
+//! as part of the detail line, which the blocked stage keeps cleaned and cut.
 
 use crate::limits::{ECHO_LINES, ECHO_WIDTH, MAX_CHECK_RUN_MS};
 use crate::model::{Check, CheckKind, Stage, Workflow};
@@ -109,19 +109,21 @@ pub fn ids_to_run(stage: &Stage) -> Vec<&str> {
     ids
 }
 
-/// The last [`ECHO_LINES`] lines of `text`, each cut to [`ECHO_WIDTH`] characters and made safe to print. A program of
-/// the repo wrote them, so a control character in one must not reach the terminal.
+/// The last [`ECHO_LINES`] lines of `text`, each cleaned as a console line is, cut to [`ECHO_WIDTH`] characters and made
+/// safe to print. A program of the repo wrote them, so a control character in one must not reach the terminal.
 pub fn echo(text: &str) -> Vec<String> {
     let lines: Vec<&str> = text.lines().collect();
     let start = lines.len().saturating_sub(ECHO_LINES);
     lines[start..]
         .iter()
         .map(|line| {
+            // Cleaned before the cut, so a cut cannot leave part of a secret too short to judge.
+            let line = crate::events::redact_line(line);
             let cut: String = if line.chars().count() > ECHO_WIDTH {
                 let head: String = line.chars().take(ECHO_WIDTH - 3).collect();
                 format!("{head}...")
             } else {
-                (*line).to_string()
+                line
             };
             plain_long(&cut)
         })
@@ -188,6 +190,12 @@ pub fn run_check(
             // The launcher merges the two streams in the order they were written, so `errors` is empty. A launcher that
             // keeps them apart gives standard output first, and its last line must not run into the first of the other.
             let mut both = launched.output.clone();
+            // A full output was cut at its front, so its first line may start inside a secret too short to judge.
+            if both.len() + 3 >= crate::limits::MAX_CHECK_OUTPUT_BYTES {
+                both = both
+                    .split_once('\n')
+                    .map_or_else(String::new, |(_, rest)| rest.to_string());
+            }
             if !both.is_empty() && !both.ends_with('\n') {
                 both.push('\n');
             }

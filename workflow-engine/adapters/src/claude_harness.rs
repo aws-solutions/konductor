@@ -47,7 +47,9 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use workflow_core::events::{clean_kept_text, cut_line, ConsoleTap, ConsoleTaps};
+use workflow_core::events::{
+    clean_kept_text, clean_tool_summary, cut_line, ConsoleTap, ConsoleTaps,
+};
 use workflow_core::input::{OpenStage, StageInputs, TurnEnd, Turns, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_KEPT_STREAM_BYTES;
@@ -338,10 +340,10 @@ fn block_record(block: &Json) -> Option<StreamRecord> {
             let summary = block.get("input").and_then(|input| {
                 SUMMARY_FIELDS
                     .iter()
-                    .find_map(|field| input.get(field)?.as_str())
+                    .find_map(|field| Some((*field, input.get(field)?.as_str()?)))
             });
             let text = match summary {
-                Some(summary) => format!("{name}: {}", tool_summary(summary)),
+                Some((field, summary)) => format!("{name}: {}", tool_summary(field, summary)),
                 None => name.to_string(),
             };
             (StreamKind::Tool, text)
@@ -351,11 +353,15 @@ fn block_record(block: &Json) -> Option<StreamRecord> {
     (!text.trim().is_empty()).then_some(StreamRecord { kind, text })
 }
 
-/// `text` on one line, cleaned and then cut to [`MAX_TOOL_SUMMARY_BYTES`], so the cut never leaves part of a secret to
-/// be judged alone.
-fn tool_summary(text: &str) -> String {
+/// `text` of the input `field` on one line, cleaned and then cut to [`MAX_TOOL_SUMMARY_BYTES`], so the cut never leaves
+/// part of a secret to be judged alone.
+fn tool_summary(field: &str, text: &str) -> String {
     let one_line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    cut_line(&clean_kept_text(&one_line), MAX_TOOL_SUMMARY_BYTES).to_string()
+    cut_line(
+        &clean_tool_summary(&one_line, field == "command"),
+        MAX_TOOL_SUMMARY_BYTES,
+    )
+    .to_string()
 }
 
 /// The console lines of a record: each line of an agent's text, and one marked line for anything else.
@@ -397,6 +403,8 @@ struct Kept {
     /// one. Each turn ends with one `result`, so fewer results than turns plus one means the last turn has none.
     results: usize,
     typed_turns: usize,
+    /// How many typed-session `result` lines were cut before their result string ended, so their outputs are lost.
+    cut_turns: usize,
 }
 
 impl Kept {
@@ -446,7 +454,7 @@ impl Kept {
             self.cut_reply = read_head_result(line);
         }
         if self.turns.is_some() && is_result_line(line, cut) {
-            // A cut line is read from the start the launcher kept, so a long reply still gives its outputs.
+            // A cut line gives its outputs only when its result string ends inside the kept start.
             let reply = if cut {
                 read_head_result(line)
             } else {
@@ -455,8 +463,13 @@ impl Kept {
             if let Some(Reply::Result(text)) = &reply {
                 self.keep_turn_outputs(text);
             }
+            if cut && !matches!(reply, Some(Reply::Result(_) | Reply::Failed(_))) {
+                self.cut_turns += 1;
+            }
             self.results += 1;
             if let Some(turns) = &self.turns {
+                // shortcut: a cut line whose start does not reach is_error counts as a turn that worked. Keep the
+                // line's last bytes too if failed long turns show up.
                 // A turn that failed sends nothing more, so its queued messages are given back as unsent.
                 let end = if matches!(reply, Some(Reply::Failed(_))) {
                     turns.turn_failed()
@@ -922,9 +935,21 @@ impl Harness for ClaudeHarness<'_> {
                 None,
             );
         }
+        if kept.cut_turns > 0 {
+            let count = kept.cut_turns;
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!(
+                    "stage `{stage}`: {count} typed turn(s) printed a result too long to read, so their outputs are not known."
+                ),
+                None,
+            );
+        }
         // Each turn ends with one `result`, so a typed session with fewer results than turns has none for its last
         // turn, and the reply read from the output would be an earlier turn's.
-        let last_turn_unanswered = typed_session && kept.results < kept.typed_turns + 1;
+        let last_turn_unanswered =
+            typed_session && kept.typed_turns > 0 && kept.results < kept.typed_turns + 1;
         if last_turn_unanswered {
             kept.cut_reply = None;
             tell(
@@ -1210,6 +1235,55 @@ mod tests {
             pipe.0.lock().unwrap().len(),
             2,
             "the cut line ended the turn"
+        );
+    }
+
+    #[test]
+    fn a_long_reply_cut_inside_its_result_gives_no_outputs_and_is_counted() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let text = format!(
+            "{}\nKONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": [\"ONE.txt\"]}}",
+            "x".repeat(70_000)
+        );
+        let line = real_order_result(&text, "");
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert!(kept.turn_outputs.is_empty());
+        assert_eq!(kept.cut_turns, 1, "the lost outputs are counted for a note");
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the cut line ended the turn"
+        );
+    }
+
+    #[test]
+    fn a_cut_error_result_whose_start_ends_before_is_error_counts_as_a_turn_that_worked() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let line = format!(
+            "{{\"type\":\"result\",\"permission_denials\":[\"{}\"],\"is_error\":true,\"result\":\"it broke\"}}",
+            "z".repeat(70_000)
+        );
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the kept start cannot say it failed, so the next turn is sent"
         );
     }
 
@@ -1667,6 +1741,23 @@ mod tests {
         let summary = records[0].text.strip_prefix("Bash: ").unwrap();
         assert!(summary.len() <= 200, "{}", summary.len());
         assert!(!summary.contains(&key[..6]), "{summary}");
+    }
+
+    #[test]
+    fn a_tool_call_line_hides_a_password_only_a_command_names_as_one() {
+        let tool = |field: &str, text: &str| {
+            format!(
+                "{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{{\"{field}\":\"{text}\"}}}}]}}}}"
+            )
+        };
+        assert_eq!(
+            stream_records(&tool("command", "mysql -pHunter2")),
+            [record(StreamKind::Tool, "Bash: mysql -p(not shown)")]
+        );
+        assert_eq!(
+            stream_records(&tool("description", "mysql -pHunter2")),
+            [record(StreamKind::Tool, "Bash: mysql -pHunter2")]
+        );
     }
 
     #[test]
