@@ -60,7 +60,7 @@ Each split feature should:
 - **User Stories**: [US-2, US-4, US-5]
 - **Key Components**: [API endpoints, data models, services involved]
 - **Dependencies**: [External dependencies or shared interfaces]
-- **Engineer**: [Assigned or TBD]
+- **Engineer**: [As for Feature 1]
 
 ## Shared Interfaces
 
