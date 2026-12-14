@@ -18,7 +18,8 @@ use workflow_core::rules::{
 };
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{
-    check_param, end_abandoned, plan_resume, prepare, sweep_abandoned, ResumeRefusal, SweptGroup,
+    check_param, end_abandoned, plan_resume, prepare, same_stages, sweep_abandoned, ResumeRefusal,
+    SweptGroup,
 };
 use workflow_core::time::{format_timestamp, is_run_id};
 use workflow_core::trust::sha256_hex;
@@ -491,19 +492,28 @@ pub(super) fn start_run_with(
         prepared: &prepared,
         events: &shared.events,
     };
-    let run_id = launch(shared, &request, Some(began_on.generation))?;
+    // A create holds `starts` while it moves the root, so a start that waited for it sees the move here.
+    let unmoved = || {
+        if shared.root().generation == began_on.generation {
+            Ok(())
+        } else {
+            Err(stale_root())
+        }
+    };
+    let run_id = launch(shared, &request, &unmoved)?;
     let mut body = Json::object();
     body.insert("run_id", Json::str(&run_id));
     Ok(Reply { status: 202, body })
 }
 
 /// The part of a start that `startRun` and `resumeRun` share: the server's own checks, then the entry, which reads trust
-/// again, takes the workspace lock and looks for the harness. `generation` is the root the call began on, for a start of
-/// the root, which a create may have moved in the meantime. Gives the id of the new run.
+/// again, takes the workspace lock and looks for the harness. `recheck` runs each time `starts` is taken, before the
+/// entry, so what the caller checked before it waited still holds once no other start can run. Gives the id of the new
+/// run.
 fn launch(
     shared: &Shared,
     request: &StartRequest,
-    generation: Option<u64>,
+    recheck: &dyn Fn() -> Result<(), ApiError>,
 ) -> Result<String, ApiError> {
     let name = request.name;
     // A refusal for trust is put to the person at the terminal once, with no lock held, and the start is then tried
@@ -515,10 +525,7 @@ fn launch(
             .starts
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // A create holds this lock while it moves the root, so a start that waited for it sees the move here.
-        if generation.is_some_and(|generation| shared.root().generation != generation) {
-            return Err(stale_root());
-        }
+        recheck()?;
         // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock
         // before it looks for a live run, so a start either finishes before that or is refused here.
         if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
@@ -949,8 +956,11 @@ fn cannot_resume(reason: &str, message: impl Into<String>) -> ApiError {
 /// bytes, an active run and the harness. The new run is a run of its own that names the old one in `resumed_from`, and
 /// the old run is not changed.
 ///
-/// shortcut: the outputs are hashed before the start takes the workspace lock, so a program that writes them in the
-/// moment between is not seen. Check them again under the lock if a run from a terminal ever resumes.
+/// The plan is made again under `starts`, once no run holds the workspace, so a run that ended while the resume waited,
+/// or that was still writing when it came in, cannot have changed a carried output unseen.
+///
+/// shortcut: a `flow run` from a terminal that starts and ends between that second plan and the entry's look at the
+/// lock is not seen. Plan again inside the entry, under the workspace lock, if that window ever matters.
 pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, ApiError> {
     only_fields(body, &["from_stage"])?;
     let from_stage = text_of(body, "from_stage")?;
@@ -981,6 +991,10 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
         .workflow
         .clone()
         .ok_or_else(|| io_error("the workflow was not resolved"))?;
+    // The stage list belongs to the kept workflow, so it is checked before the params, in the contract's order.
+    if !same_stages(&old, &workflow) {
+        return Err(refused(ResumeRefusal::StagesDiffer));
+    }
     let not_kept = |message: &str| cannot_resume("params_not_kept", message);
     let mut params = match store.read_params(run_id) {
         Ok(Some(params)) => params,
@@ -1001,7 +1015,7 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
     let mut files = ProjectDir::new(&shared.config.project_root);
     let resume = plan_resume(&old, &prepared.workflow, from_stage.as_deref(), &mut files)
         .map_err(refused)?;
-    prepared.resume_from(resume);
+    prepared.resume_from(resume.clone());
     let name = found.reference(&old.workflow);
     let request = StartRequest {
         name: &name,
@@ -1010,7 +1024,23 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
         prepared: &prepared,
         events: &shared.events,
     };
-    let new_id = launch(shared, &request, None)?;
+    let workflow = &prepared.workflow;
+    let unchanged = || {
+        // A run that holds the workspace can still write a carried output and end before the entry looks at the lock.
+        super::new_file::refuse_while_running(shared)?;
+        let now = read_run(&store, run_id)
+            .map_err(io_error)?
+            .ok_or_else(missing)?;
+        let mut files = ProjectDir::new(&shared.config.project_root);
+        match plan_resume(&now, workflow, from_stage.as_deref(), &mut files) {
+            Ok(again) if again == resume => Ok(()),
+            // A plan that differs means the halted run's state was rewritten in the wait. No reason names that, and
+            // the run is no longer the halted run the resume was asked for, so `not_halted` is the closest.
+            Ok(_) => Err(refused(ResumeRefusal::NotHalted)),
+            Err(refusal) => Err(refused(refusal)),
+        }
+    };
+    let new_id = launch(shared, &request, &unchanged)?;
     let mut body = Json::object();
     body.insert("run_id", Json::str(&new_id));
     body.insert("resumed_from", Json::str(run_id));
@@ -1284,6 +1314,7 @@ mod outputs_tests {
             name: "write".to_string(),
             status,
             reported_outputs: reported.iter().map(|p| p.to_string()).collect(),
+            detail: None,
         }
     }
 

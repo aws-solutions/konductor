@@ -3501,6 +3501,7 @@ fn dead_run(project: &Path) -> String {
                     StageStatus::Pending
                 },
                 reported_outputs: Vec::new(),
+                detail: None,
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -3564,6 +3565,7 @@ fn write_run_on(
                 StageStatus::Running
             },
             reported_outputs: Vec::new(),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -4749,6 +4751,7 @@ fn put_run_with(
                 name: name.to_string(),
                 status,
                 reported_outputs: Vec::new(),
+                detail: None,
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -5501,6 +5504,7 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
             name: "write".to_string(),
             status: StageStatus::Passed,
             reported_outputs: paths(&["DRAFT.md"]),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -5534,6 +5538,63 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
     );
 }
 
+#[test]
+fn a_blocked_stage_serves_its_detail_on_the_run_and_its_event_and_a_passed_one_serves_none() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let id = "20261024-0412-ddddd";
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    fs::create_dir(store.runs_dir().join(id)).unwrap();
+    let mut run = state_with_reported(
+        id,
+        StageStatus::Blocked(workflow_core::Reason::OutputMissing),
+        &[],
+    );
+    run.stages[0].detail = Some("DESIGN.md: not there".to_string());
+    run.stages.insert(
+        0,
+        StageState {
+            name: "plan".to_string(),
+            status: StageStatus::Passed,
+            reported_outputs: Vec::new(),
+            detail: Some("a passed stage keeps none".to_string()),
+        },
+    );
+    store.write_state(id, &run.to_text()).unwrap();
+    let reply = call(&f, "GET", &format!("/api/runs/{id}"), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let stages = reply
+        .json()
+        .get("run")
+        .and_then(|r| r.get("stages"))
+        .cloned()
+        .unwrap();
+    let detail_of = |stage: &Json| {
+        stage
+            .get("detail")
+            .and_then(Json::as_str)
+            .map(str::to_string)
+    };
+    assert_eq!(
+        detail_of(stages.get("write").unwrap()).as_deref(),
+        Some("DESIGN.md: not there"),
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        detail_of(stages.get("plan").unwrap()),
+        None,
+        "{}",
+        reply.body
+    );
+    let events = follow(f.port, f.token.as_ref().unwrap(), id);
+    for event in &events {
+        let want = (kind_of(event) == "write blocked").then_some("DESIGN.md: not there");
+        assert_eq!(detail_of(event).as_deref(), want, "{}", event.compact());
+    }
+    assert!(events.iter().any(|e| kind_of(e) == "write blocked"));
+}
+
 fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run {
     let ended = status != StageStatus::Running;
     Run {
@@ -5553,6 +5614,7 @@ fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run 
             name: "write".to_string(),
             status,
             reported_outputs: paths(reported),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -9502,7 +9564,7 @@ fn state_path(f: &Fixture, run_id: &str, file: &str) -> PathBuf {
 /// harness wrote the file would have left it.
 fn passed_write_with_output(f: &Fixture, run_id: &str, text: &str) {
     let path = state_path(f, run_id, "state.json");
-    let mut run = Run::from_text(&fs::read_to_string(&path).unwrap()).unwrap();
+    let mut run = run_state(f.project.path(), run_id);
     run.stages[0].status = StageStatus::Passed;
     run.stages[1].status = StageStatus::Blocked(workflow_core::Reason::SessionFailed);
     run.output_hashes = BTreeMap::from([(
@@ -9669,7 +9731,7 @@ fn resumerun_refuses_when_a_carried_output_changed_or_kept_no_hash() {
     fs::remove_file(f.project.path().join("OUT.md")).unwrap();
     fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
     let state = state_path(&f, &old, "state.json");
-    let mut run = Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
+    let mut run = run_state(f.project.path(), &old);
     let hashes = std::mem::take(&mut run.output_hashes);
     fs::write(&state, run.to_text()).unwrap();
     assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_not_kept");
@@ -9718,7 +9780,7 @@ fn resumerun_reads_the_workflow_from_the_place_the_run_started_from() {
     let f = signed_in();
     let old = halted_at_review(&f, HELLO);
     let state = state_path(&f, &old, "state.json");
-    let mut run = Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
+    let mut run = run_state(f.project.path(), &old);
     run.scope = Some("user".to_string());
     fs::write(&state, run.to_text()).unwrap();
     fs::write(user_file(&f, &run.workflow), HELLO).unwrap();
@@ -10131,4 +10193,207 @@ fn with_nothing_open_the_library_the_runs_and_the_workflows_of_the_project_answe
         "{}",
         run_workflow.body
     );
+}
+
+/// A carried output that changes while the resume waits for `starts` is seen: the plan is made again once the other start
+/// has let go.
+#[test]
+fn resumerun_plans_again_once_no_other_start_runs_and_sees_an_output_changed_in_the_wait() {
+    let _serial = one_at_a_time();
+    let (f, release) = gated_fixture();
+    release.send(()).unwrap();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    f.entry.harness_missing.store(true, Ordering::SeqCst);
+    let entered = f.entry.entered.load(Ordering::SeqCst);
+    std::thread::scope(|scope| {
+        // This start holds `starts` inside the entry until the gate opens, and is then refused.
+        let holder = scope.spawn(|| call(&f, "POST", "/api/run", Some(run_body())));
+        wait_until("the other start to be in the entry", || {
+            f.entry.entered.load(Ordering::SeqCst) == entered + 1
+        });
+        let resumed = scope.spawn(|| resume(&f, &old, "{}"));
+        // The resume has made its first plan by now and waits for `starts`.
+        std::thread::sleep(Duration::from_millis(500));
+        fs::write(f.project.path().join("OUT.md"), "v2").unwrap();
+        release.send(()).unwrap();
+        assert_eq!(holder.join().unwrap().code(), "harness_unavailable");
+        // A resume that reached the entry would need the gate again.
+        let _ = release.send(());
+        assert_eq!(
+            refused_for(&resumed.join().unwrap()),
+            (
+                409,
+                "cannot_resume".to_string(),
+                "outputs_changed".to_string()
+            )
+        );
+    });
+}
+
+/// A run whose stages are not the workflow's and whose params are gone is refused for the workflow, which the contract
+/// checks first.
+#[test]
+fn resumerun_refuses_a_changed_stage_list_before_it_reads_the_params() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let mut run = run_state(f.project.path(), &old);
+    run.stages[1].name = "check".to_string();
+    fs::write(state_path(&f, &old, "state.json"), run.to_text()).unwrap();
+    fs::remove_file(state_path(&f, &old, "params.json")).unwrap();
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")),
+        (
+            409,
+            "cannot_resume".to_string(),
+            "workflow_changed".to_string()
+        )
+    );
+}
+
+#[test]
+fn resumerun_gives_the_carried_stage_its_events_first_and_then_runs_the_rest() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    // A carried stage starts no session, so a `write` that ran again would block on this reply.
+    f.entry
+        .replies
+        .lock()
+        .unwrap()
+        .insert("write".to_string(), "no result".to_string());
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let kinds: Vec<String> = follow(f.port, f.token.as_deref().unwrap(), &new_id)
+        .iter()
+        .map(kind_of)
+        .filter(|kind| !kind.starts_with("console"))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "write running",
+            "write passed",
+            "review running",
+            "review passed",
+            "run_finished passed"
+        ]
+    );
+}
+
+#[test]
+fn resumerun_is_refused_as_a_start_is_while_another_run_holds_the_workspace_or_the_harness_is_missing(
+) {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    f.entry.harness_missing.store(true, Ordering::SeqCst);
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code()),
+        (409, "harness_unavailable".to_string()),
+        "{}",
+        reply.body
+    );
+    let other = OtherOwner::start(f.project.path(), "20261024-0412-a7b3c");
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code()),
+        (409, "already_running".to_string()),
+        "{}",
+        reply.body
+    );
+    drop(other);
+    assert_eq!(f.entry.seen.lock().unwrap().len(), 1, "no run was started");
+}
+
+/// A run that still reads `running` but whose owner is gone is ended by the resume's read, as by any read, and then
+/// resumed.
+#[test]
+fn resumerun_ends_a_running_run_whose_owner_is_gone_and_resumes_it() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let mut run = run_state(f.project.path(), &old);
+    run.status = RunStatus::Running;
+    run.finished_at = None;
+    run.exit_code = None;
+    run.stages[1].status = StageStatus::Running;
+    run.owner = Owner {
+        pid: 4_000_000,
+        started: "2026-01-01T00:00:00Z".to_string(),
+    };
+    fs::write(state_path(&f, &old, "state.json"), run.to_text()).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let ended = run_state(f.project.path(), &old);
+    assert_eq!(ended.status, RunStatus::Halted);
+    assert_eq!(
+        ended.stages[1].status,
+        StageStatus::Blocked(workflow_core::Reason::SessionFailed)
+    );
+}
+
+/// A run that holds the workspace while the resume plans again can still write a carried output and end before the
+/// entry looks at the lock. The resume must not start on the old plan.
+#[test]
+fn resumerun_is_refused_while_another_run_holds_the_workspace_as_it_plans_again() {
+    let _serial = one_at_a_time();
+    let (f, release) = gated_fixture();
+    release.send(()).unwrap();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    let mut other = Some(OtherOwner::start(f.project.path(), "20261024-0412-a7b3c"));
+    let entered = f.entry.entered.load(Ordering::SeqCst);
+    let reply = std::thread::scope(|scope| {
+        let resumed = scope.spawn(|| resume(&f, &old, "{}"));
+        wait_until("the resume to answer or reach the entry", || {
+            resumed.is_finished() || f.entry.entered.load(Ordering::SeqCst) > entered
+        });
+        if !resumed.is_finished() {
+            // The other run writes the carried output as its last act and lets go of the workspace.
+            fs::write(f.project.path().join("OUT.md"), "v2").unwrap();
+            drop(other.take());
+            release.send(()).unwrap();
+        }
+        resumed.join().unwrap()
+    });
+    drop(other);
+    assert_ne!(reply.status, 202, "{}", reply.body);
+    assert_eq!(reply.code(), "already_running", "{}", reply.body);
+}
+
+/// A resume asks the trust question as a start does, and each answer maps as it does for a start.
+#[test]
+fn resumerun_asks_the_trust_question_as_a_start_does() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    fs::remove_file(f.home.path().join(".konductor/trust.json")).unwrap();
+    play(&f, Arc::new(|_| TrustAnswer::No));
+    assert_eq!(resume(&f, &old, "{}").code(), "trust_declined");
+    play(&f, Arc::new(|_| TrustAnswer::Busy));
+    assert_eq!(resume(&f, &old, "{}").code(), "trust_pending");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    let trust = trusting(f.home.path().to_path_buf(), f.entry.repo_key());
+    play(
+        &f,
+        Arc::new(move |request| {
+            seen.lock().unwrap().push(request.name.to_string());
+            trust(request)
+        }),
+    );
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    assert_eq!(*asked.lock().unwrap(), ["hello"]);
 }

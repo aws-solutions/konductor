@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use crate::checks::{gate_stage, CheckBudget, Project};
+use crate::events::stage_detail;
 use crate::evidence;
 use crate::limits::{
     MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
@@ -146,6 +147,16 @@ impl ResumeRefusal {
     }
 }
 
+/// Whether `run` has the stages of `workflow`, by name and in order.
+pub fn same_stages(run: &Run, workflow: &Workflow) -> bool {
+    run.stages.len() == workflow.stages.len()
+        && run
+            .stages
+            .iter()
+            .zip(&workflow.stages)
+            .all(|(kept, stage)| kept.name == stage.name)
+}
+
 /// The rules of a resume of `old`, a run of `workflow`. The new run starts at `from_stage`, or at the first stage that
 /// did not pass, and never after it. Each declared output of a stage before the start must still hash to what was kept
 /// when the last stage before the start that declares it passed, as `files` shows it now.
@@ -158,13 +169,7 @@ pub fn plan_resume(
     if old.status != RunStatus::Halted {
         return Err(ResumeRefusal::NotHalted);
     }
-    let same_stages = old.stages.len() == workflow.stages.len()
-        && old
-            .stages
-            .iter()
-            .zip(&workflow.stages)
-            .all(|(kept, stage)| kept.name == stage.name);
-    if !same_stages {
+    if !same_stages(old, workflow) {
         return Err(ResumeRefusal::StagesDiffer);
     }
     let first = old
@@ -756,6 +761,7 @@ fn begin(
                     name: stage.name.clone(),
                     status: StageStatus::Pending,
                     reported_outputs: Vec::new(),
+                    detail: None,
                 })
             })
             .collect(),
@@ -799,8 +805,9 @@ fn begin(
 /// stage a resume carried, is not run again.
 ///
 /// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
-/// runner has one. The line is never stored. Returns when the run has `passed` or `halted`. A store error stops the run
-/// and is returned; the run then reads as `halted` on the next start, which takes the lock this run gave back.
+/// runner has one. The stage keeps that line as its `detail`, cleaned and cut. Returns when the run has `passed` or
+/// `halted`. A store error stops the run and is returned; the run then reads as `halted` on the next start, which takes
+/// the lock this run gave back.
 pub fn execute(
     run: &mut Run,
     prepared: &Prepared,
@@ -882,6 +889,7 @@ pub fn execute(
             }
             Err((reason, detail)) => {
                 run.halt(index, reason, clock.now_ms());
+                run.stages[index].detail = detail.as_deref().and_then(stage_detail);
                 store.write_state(&run.run_id, &run.to_text())?;
                 report(&run.stages[index], detail.as_deref());
                 return Ok(());

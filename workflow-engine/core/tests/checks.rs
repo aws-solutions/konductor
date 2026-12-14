@@ -478,6 +478,66 @@ fn a_failed_check_names_its_id_and_the_end_of_its_output_in_the_detail() {
 }
 
 #[test]
+fn a_failed_check_is_kept_on_its_stage_with_secrets_hidden_and_a_passed_stage_keeps_none() {
+    let secret = "ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3z";
+    let outcome = run_workflow(
+        workflow(
+            vec![
+                run_check_kind("lint", &["make", "lint"]),
+                run_check_kind("tests-pass", &["make", "test"]),
+            ],
+            vec![stage("plan", &["lint"]), stage("build", &["tests-pass"])],
+        ),
+        World {
+            steps: vec![
+                exits(0),
+                Step {
+                    end: LaunchEnd::Exited(2),
+                    output: format!("token={secret}\nFAILED: widget\n"),
+                    errors: String::new(),
+                    takes_ms: 5,
+                },
+            ],
+            ..World::default()
+        },
+    );
+    let kept = "check tests-pass: exit 2\n  token=(not shown)\n  FAILED: widget";
+    assert_eq!(outcome.run.stages[0].detail, None);
+    assert_eq!(outcome.run.stages[1].detail.as_deref(), Some(kept));
+    let text = &outcome.store.states[&outcome.run.run_id];
+    assert!(!text.contains(secret), "{text}");
+    let read = Run::from_text(text).expect("a state");
+    assert_eq!(read.stages[1].detail.as_deref(), Some(kept));
+    assert!(!outcome.reported[1].1.as_deref().unwrap().contains(secret));
+}
+
+#[test]
+fn a_secret_that_crosses_the_echo_cut_and_colour_codes_never_reach_the_detail() {
+    let key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+    let outcome = run_workflow(
+        workflow(
+            vec![run_check_kind("tests-pass", &["make", "test"])],
+            vec![stage("build", &["tests-pass"])],
+        ),
+        World {
+            steps: vec![Step {
+                end: LaunchEnd::Exited(1),
+                output: format!("{} {key}\n\u{1b}[31mFAILED\u{1b}[0m\n", "x".repeat(175)),
+                errors: String::new(),
+                takes_ms: 5,
+            }],
+            ..World::default()
+        },
+    );
+    let detail = outcome.run.stages[0].detail.as_deref().expect("a detail");
+    assert!(!detail.contains("wJalrXUtnFEMI"), "{detail}");
+    assert!(
+        detail.contains("FAILED") && !detail.contains("[31m"),
+        "{detail}"
+    );
+}
+
+#[test]
 fn the_last_line_of_standard_output_does_not_run_into_the_first_of_standard_error() {
     let outcome = run_workflow(
         workflow(
@@ -872,4 +932,28 @@ fn the_group_of_a_check_is_swept_by_the_next_start_after_a_killed_owner() {
     assert_eq!(sweeper.ended, [4242]);
     assert_eq!(started.swept.len(), 1);
     assert_eq!(started.swept[0].run_id, abandoned.run_id);
+}
+
+#[test]
+fn the_first_line_of_an_output_cut_at_its_front_never_reaches_the_detail() {
+    let fragment = "/bPxRfiCYEXAMPLEKEY";
+    let long = "x".repeat(workflow_core::limits::MAX_CHECK_OUTPUT_BYTES - fragment.len() - 9);
+    let output = format!("{fragment}\n{long}\nFAILED\n");
+    let outcome = run_workflow(
+        workflow(
+            vec![run_check_kind("tests-pass", &["make", "test"])],
+            vec![stage("build", &["tests-pass"])],
+        ),
+        World {
+            steps: vec![Step {
+                end: LaunchEnd::Exited(1),
+                output,
+                errors: String::new(),
+                takes_ms: 5,
+            }],
+            ..World::default()
+        },
+    );
+    let detail = outcome.run.stages[0].detail.as_deref().expect("a detail");
+    assert!(!detail.contains(fragment), "{detail}");
 }
