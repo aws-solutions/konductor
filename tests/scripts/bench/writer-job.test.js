@@ -398,3 +398,157 @@ test('a vote with nothing left to do whose summary cannot be written stops as io
     assert.equal(result.last.results.kept, null);
     assert.deepEqual(result.last.results.failed, []);
   }));
+
+// ---- the tasks job ----------------------------------------------------------------------------------------------
+
+const writerFixture = require('./writer-fixture');
+
+/** A fixture copy with the made-up skill of the writer fixture, whose SKILL.md has enough sections for a set. */
+async function withTaskSkill(callback) {
+  return helpers.withTmpAsync(async (dir) => {
+    fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
+    fs.mkdirSync(path.join(dir, 'skills', writerFixture.SKILL), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(dir, 'skills', writerFixture.SKILL, 'SKILL.md'),
+      writerFixture.SKILL_MD,
+    );
+    await callback(dir);
+  });
+}
+const taskArgs = (name, dir, extra = []) => [
+  name,
+  '--skills',
+  writerFixture.SKILL,
+  '--run',
+  'stub-writer',
+  '--provider',
+  'stub',
+  '--root',
+  dir,
+  ...extra,
+];
+
+test('rules, vote and tasks on the stub write two batches that the baseline emitter accepts; a rerun makes no call', () =>
+  withTaskSkill(async (dir) => {
+    for (const step of ['rules', 'vote'])
+      assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+    const dry = await runJob(taskArgs('tasks', dir, ['--dry-run']));
+    assert.equal(dry.code, 0, dry.err);
+    const folder = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+    );
+    assert.ok(
+      !fs.existsSync(path.join(folder, 'approval.json')),
+      'a dry run writes no approval',
+    );
+    const result = await runJob(taskArgs('tasks', dir));
+    assert.equal(result.code, 0, result.err);
+    assert.deepEqual(
+      result.last.results.written.map((entry) => entry.batch),
+      ['w1', 'w2'],
+    );
+    assert.equal(
+      JSON.parse(fs.readFileSync(path.join(folder, 'approval.json'), 'utf8'))
+        .auto,
+      true,
+    );
+    const {
+      emitBaseline,
+    } = require('../../../scripts/bench/lib/rules-baseline');
+    const read = (name) =>
+      JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'));
+    const emitted = emitBaseline({
+      skill: writerFixture.SKILL,
+      skillMd: writerFixture.SKILL_MD,
+      rules: read('rules.json'),
+      votes: read('vote.json'),
+      batches: ['w1', 'w2'].map((batch) => {
+        const written = read(`tasks/${batch}.json`);
+        return {
+          batch,
+          tasks: written.tasks,
+          model: written.model,
+          skillsVersion: 'test',
+          generatedAt: written.generated_at,
+        };
+      }),
+    });
+    assert.deepEqual(
+      emitted.files.map((file) => file.name),
+      [
+        'rules.json',
+        'tasks-w1.json',
+        'tasks-w1.buckets.json',
+        'tasks-w2.json',
+        'tasks-w2.buckets.json',
+      ],
+    );
+    const again = await runJob(taskArgs('tasks', dir));
+    assert.equal(again.code, 0);
+    assert.equal(again.last.pending, 0);
+  }));
+
+test('tasks waits for the owner when a rule is flagged, and runs once the owner approves', () =>
+  withTaskSkill(async (dir) => {
+    assert.equal((await runJob(taskArgs('rules', dir))).code, 0);
+    // openai rejects r02, so it is kept by 2 of 3 seats and flagged.
+    const judgeCall = async (callArgs) =>
+      callArgs.seat === 'openai' && callArgs.label.includes('-r02 ')
+        ? {
+            ok: true,
+            text: JSON.stringify({
+              endorse: false,
+              style_only: false,
+              reason: 'Not always.',
+            }),
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    assert.equal((await runJob(taskArgs('vote', dir), { judgeCall })).code, 0);
+    const waiting = await runJob(taskArgs('tasks', dir));
+    assert.equal(waiting.code, 1, waiting.err);
+    assert.match(waiting.out, /owner must approve/);
+    const folder = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+    );
+    assert.ok(
+      fs
+        .readFileSync(path.join(folder, 'approval.md'), 'utf8')
+        .includes(`${writerFixture.SKILL}-r02`),
+    );
+    const file = path.join(folder, 'approval.json');
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        ...JSON.parse(fs.readFileSync(file, 'utf8')),
+        approved: true,
+      }),
+    );
+    const approved = await runJob(taskArgs('tasks', dir));
+    assert.equal(approved.code, 0, approved.err);
+  }));
+
+test('tasks refuses a skill with no vote, and one with too few sections, before any call', () =>
+  withTaskSkill(async (dir) => {
+    assert.equal((await runJob(taskArgs('rules', dir))).code, 0);
+    const noVote = await runJob(taskArgs('tasks', dir));
+    assert.equal(noVote.code, 1);
+    assert.match(noVote.out, /cannot get tasks/);
+    for (const step of ['rules', 'vote'])
+      assert.equal((await runJob(args(step, dir))).code, 0, step);
+    const { judgeCall, seen } = failingSeat('none', '');
+    const fewSections = await runJob(args('tasks', dir), { judgeCall });
+    assert.equal(fewSections.code, 1);
+    assert.match(fewSections.out, /section\(s\) to target/);
+    assert.equal(seen.length, 0);
+  }));

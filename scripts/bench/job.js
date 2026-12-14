@@ -8,9 +8,10 @@
  *   node scripts/bench/job.js judge --scale items|outcome --skills a,b [--ladder <file>] [same options]
  *   node scripts/bench/job.js rules --skills a,b [same options]
  *   node scripts/bench/job.js vote --skills a,b [same options]
+ *   node scripts/bench/job.js tasks --skills a,b [same options]
  *
  * `pairs` makes the subject runs (lib/pairs.js), `checklists` the request-only checklists of reading A
- * (lib/checklist-job.js), `judge` the judgments of one reading (lib/judge-job.js), and `rules` and `vote` the two
+ * (lib/checklist-job.js), `judge` the judgments of one reading (lib/judge-job.js), and `rules`, `vote` and `tasks` the
  * steps of the rules writer (lib/writer-job.js). Each SPENDS MONEY unless
  * --dry-run is given. The options are read and checked by the same function the launcher uses (lib/launch.js
  * parseJobCommand). The job prints one line per event, then a last line that is one JSON object:
@@ -20,7 +21,7 @@
  *   judge        { job, run_id, skills, status, exit_code, stop, scale, jobs, done, pending, waiting, not_loaded,
  *                  ineligible, other_arm_unusable, blocked, remaining, excluded, tasks_counted, tasks, results, usd,
  *                  skipped }
- *   rules, vote  { job, run_id, skills, status, exit_code, stop, step, done, pending, results, usd }
+ *   rules, vote, tasks  { job, run_id, skills, status, exit_code, stop, step, done, pending, results, usd }
  * Every printed line passes through the redactor.
  *
  * `--provider stub` swaps the claude and opencode processes for the stub provider (lib/stub-provider.js): no model,
@@ -179,9 +180,10 @@ async function writerJob(request, { dryRun, print, writerOptions }) {
     log: print,
     ...writerOptions,
   });
-  for (const { skill, rule, seat, reason } of summary.results.failed || [])
+  for (const { skill, batch, rule, seat, reason } of summary.results.failed ||
+    [])
     print(
-      `failed: ${[skill, rule, seat].filter(Boolean).join(' ')}: ${reason}`,
+      `failed: ${[skill, batch, rule, seat].filter(Boolean).join(' ')}: ${reason}`,
     );
   return {
     summary,
@@ -328,7 +330,7 @@ async function main(
         ? await checklistsJob(request, { dryRun, print, checklistOptions })
         : job === 'judge'
           ? await judgeJob(request, { dryRun, print, judgeOptions })
-          : job === 'rules' || job === 'vote'
+          : job === 'rules' || job === 'vote' || job === 'tasks'
             ? await writerJob(request, { dryRun, print, writerOptions })
             : await pairsJob(request, { dryRun, print, pairsOptions });
     for (const reason of summary.refused) print(`refused: ${reason}`);

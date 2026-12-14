@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The rules writer's two paid jobs, `rules` and `vote`, around rules-extract.js and rules-vote.js.
+ * The rules writer's three paid jobs, `rules`, `vote` and `tasks`, around rules-extract.js, rules-vote.js and
+ * rules-tasks.js.
  *
  *   rules   one writer call per skill (the checklist writer's model, rubricWriterModel), plus up to 2 repair or
  *           retry calls, writes bench/out/writer/<skill>/rules.json
  *   vote    one judge call per rule and judge seat, writes the votes, vote.json and rule-list.md beside it
+ *   tasks   one writer call per batch of tasks (two batches per skill), plus up to 2 repair or retry calls, writes
+ *           tasks/<batch>.json; before the first call it writes the owner's approval list (rules-approval.js) and
+ *           waits until the owner approves it
  *
- * Both are PAID unless --dry-run or the stub provider is used. The writer folder is shared by every run id: a skill's
+ * All three are PAID unless --dry-run or the stub provider is used. The writer folder is shared by every run id: a skill's
  * rules and votes do not belong to one run, and the ledger still books each call under the run that made it.
  *
  * Order of work, the same for both:
@@ -44,7 +48,9 @@ const { createLedger, readLedger } = require('./ledger');
 const opencode = require('./opencode');
 const { createRedactor, redact } = require('./redact');
 const { bookedUsd } = require('./request-checklist');
+const approval = require('./rules-approval');
 const extract = require('./rules-extract');
+const tasksStep = require('./rules-tasks');
 const vote = require('./rules-vote');
 const { stopFor } = require('./checklist-job');
 
@@ -123,6 +129,8 @@ function createCall({
   credentials,
   callKind,
   stage,
+  minTimeoutMs = EXTRACT_MIN_TIMEOUT_MS,
+  maxOutputTokens,
 }) {
   return async (job, attempt, prompt, meta) => {
     const modelId = job.model;
@@ -131,12 +139,13 @@ function createCall({
       config,
       modelId,
       prompt,
-      label: `${stage} ${job.skill}${job.rule ? ` ${job.rule.id} ${job.seat}` : ''} #${attempt}${meta && meta.repair ? ' repair' : ''}`,
+      label: `${stage} ${job.skill}${job.batch ? ` ${job.batch}` : ''}${job.rule ? ` ${job.rule.id} ${job.seat}` : ''} #${attempt}${meta && meta.repair ? ' repair' : ''}`,
       timeoutMs: job.seat
         ? opencode.judgeTimeoutMs(config, job.seat)
-        : Math.max(config.judge_timeout_ms, EXTRACT_MIN_TIMEOUT_MS),
+        : Math.max(config.judge_timeout_ms, minTimeoutMs),
       callKind,
       ...(job.seat ? { seat: job.seat } : {}),
+      ...(maxOutputTokens ? { maxOutputTokens } : {}),
       credentialGuard,
       credentials,
     });
@@ -171,9 +180,9 @@ async function runWriter({
   now = Date.now,
   writer = {},
 }) {
-  if (step !== 'rules' && step !== 'vote')
+  if (!['rules', 'vote', 'tasks'].includes(step))
     throw new TypeError(
-      `runWriter: step must be rules or vote, got ${JSON.stringify(step)}`,
+      `runWriter: step must be rules, vote or tasks, got ${JSON.stringify(step)}`,
     );
   const summary = {
     status: 'refused',
@@ -198,16 +207,20 @@ async function runWriter({
 
   // ---- what is pending, and what it costs at the ledger's ceiling: the amount the ledger reserves for each call
   // (call-ceiling.js), so a job that passes this check is not stopped by its own reservations.
-  const ceilingOf = (callKind, modelId, prompt, seat) =>
+  const ceilingOf = (callKind, modelId, prompt, seat, maxOutputTokens) =>
     callCeiling({
       config,
       callKind,
       modelId,
       prompt,
-      maxOutputTokens: judgeMaxOutputTokens(config, { seat, modelId }),
+      maxOutputTokens:
+        maxOutputTokens ?? judgeMaxOutputTokens(config, { seat, modelId }),
     }).usd;
   let plan;
-  if (step === 'rules') {
+  if (step === 'tasks') {
+    plan = planTasks({ layout, config, inputs, dryRun, ceilingOf, summary });
+    if (!plan) return summary;
+  } else if (step === 'rules') {
     const model = rubricWriterModel(config);
     const jobs = inputs.map((input) => ({ ...input, model }));
     const pending = jobs.filter(
@@ -308,7 +321,7 @@ async function runWriter({
     projected_usd: roundUsd(plan.projected),
   });
   log(
-    `${step}: skills ${inputs.map((input) => input.skill).join(', ')}; ${plan.done} done, ${plan.calls} call(s) pending${step === 'rules' ? ' at most (3 per skill)' : ''}; reserved at most USD ${summary.projected_usd.toFixed(2)}`,
+    `${step}: skills ${inputs.map((input) => input.skill).join(', ')}; ${plan.done} done, ${plan.calls} call(s) pending${step === 'vote' ? '' : ` at most (3 per ${step === 'rules' ? 'skill' : 'batch'})`}; reserved at most USD ${summary.projected_usd.toFixed(2)}`,
   );
   if (dryRun) {
     summary.status = 'dry-run';
@@ -377,7 +390,28 @@ async function runWriter({
       credentials,
     };
     const stamp = () => new Date(now());
-    if (step === 'rules') {
+    if (step === 'tasks') {
+      const call = createCall({
+        ...callOptions,
+        callKind: 'writer',
+        stage: tasksStep.STAGE,
+        minTimeoutMs: tasksStep.TASKS_MIN_TIMEOUT_MS,
+        maxOutputTokens: tasksStep.TASKS_MAX_OUTPUT_TOKENS,
+      });
+      const results = await tasksStep.runTasks({
+        skills: plan.jobs,
+        layout,
+        call,
+        concurrency: EXTRACT_CONCURRENCY,
+        log: (line) => log(`  ${line}`),
+        redactor: runRedactor,
+        now: stamp,
+        ...writer,
+      });
+      summary.results = results;
+      summary.usd = roundUsd(results.usd);
+      summary.status = results.failed.length ? 'partial' : 'done';
+    } else if (step === 'rules') {
       const call = createCall({
         ...callOptions,
         callKind: 'writer',
@@ -475,6 +509,129 @@ async function runWriter({
     log(`${step}: ${estimatedCallsLine(summary.estimated)}`);
   return summary;
 }
+
+/**
+ * The plan of the tasks step, or null when the job is refused (the reasons are in `summary.refused`). Each skill must
+ * load (rules-tasks.js loadForTasks) and be approved; the approval files are written for a skill that has none, then
+ * the job waits for the owner. A dry run writes nothing, so it reports a missing approval and goes on.
+ */
+function planTasks({ layout, config, inputs, dryRun, ceilingOf, summary }) {
+  const model = rubricWriterModel(config);
+  const problems = [];
+  const waiting = [];
+  const entries = [];
+  for (const { skill, skillMd } of inputs) {
+    let input;
+    try {
+      input = tasksStep.loadForTasks({
+        layout,
+        skill,
+        skillMd,
+        targetSections: config.target_sections || {},
+      });
+    } catch (error) {
+      if (!(error instanceof tasksStep.TaskInputError)) throw error;
+      problems.push(
+        ...error.problems
+          .slice(0, LISTED_PROBLEMS)
+          .map((problem) => `${skill}: ${problem}`),
+      );
+      continue;
+    }
+    const pendingBatches = tasksStep.BATCHES.filter(
+      (batch) => tasksStep.batchState(layout, skill, batch) === 'pending',
+    );
+    if (pendingBatches.length) {
+      try {
+        if (!dryRun)
+          approval.ensureApproval({ layout, skill, summary: input.votes });
+        approval.assertApproved({ layout, skill });
+      } catch (error) {
+        if (!(error instanceof approval.ApprovalError)) throw error;
+        if (dryRun || error.pending) waiting.push(error.message);
+        else problems.push(error.message);
+        if (!dryRun) continue;
+      }
+    }
+    entries.push({ skill, input, model, pendingBatches });
+  }
+  if (problems.length) {
+    summary.refused.push(
+      'a skill cannot get tasks; no call was made',
+      ...problems,
+    );
+    return null;
+  }
+  if (waiting.length && !dryRun) {
+    summary.refused.push(
+      'the owner must approve the flagged rules first; no call was made',
+      ...waiting,
+    );
+    return null;
+  }
+  for (const message of waiting) summary.warnings.push(message);
+  // Every pending batch at its worst: ATTEMPTS calls at the largest repair prompt. A second batch's list of first-batch
+  // situations is not known yet, so it is priced at its largest size.
+  const avoidAllowance = 'x'.repeat(checksAvoidBytes());
+  const worstOf = (entry, batch) => {
+    const prompt = `${tasksStep.buildPrompt(entry.input, { batch })}${batch === tasksStep.BATCHES[0] ? '' : avoidAllowance}`;
+    const repair = `${prompt}${'x'.repeat(tasksStep.REPAIR_ALLOWANCE_BYTES)}`;
+    return (
+      ceilingOf(
+        'writer',
+        model,
+        prompt,
+        undefined,
+        tasksStep.TASKS_MAX_OUTPUT_TOKENS,
+      ) +
+      (tasksStep.ATTEMPTS - 1) *
+        ceilingOf(
+          'writer',
+          model,
+          repair,
+          undefined,
+          tasksStep.TASKS_MAX_OUTPUT_TOKENS,
+        )
+    );
+  };
+  const tooLong = [];
+  for (const entry of entries) {
+    const bytes =
+      Buffer.byteLength(
+        tasksStep.buildPrompt(entry.input, { batch: tasksStep.BATCHES[0] }),
+        'utf8',
+      ) +
+      checksAvoidBytes() +
+      tasksStep.REPAIR_ALLOWANCE_BYTES;
+    if (bytes > opencode.MAX_PROMPT_BYTES)
+      tooLong.push(
+        `${entry.skill}: the task prompt is too long for a call (${bytes} bytes with the repair allowance, above the ${opencode.MAX_PROMPT_BYTES}-byte limit)`,
+      );
+  }
+  if (tooLong.length) {
+    summary.refused.push(...tooLong);
+    return null;
+  }
+  const pending = entries.flatMap((entry) =>
+    entry.pendingBatches.map((batch) => ({ entry, batch })),
+  );
+  summary.skills = entries.map((entry) => ({
+    skill: entry.skill,
+    pending: entry.pendingBatches,
+  }));
+  return {
+    jobs: entries.filter((entry) => entry.pendingBatches.length),
+    done: entries.length * tasksStep.BATCHES.length - pending.length,
+    calls: pending.length * tasksStep.ATTEMPTS,
+    projected: pending.reduce(
+      (sum, { entry, batch }) => sum + worstOf(entry, batch),
+      0,
+    ),
+  };
+}
+
+/** Bytes the first batch's situations add to the second batch's prompt at most: a header and one line per task. */
+const checksAvoidBytes = () => 1000 + 8 * 400;
 
 module.exports = {
   EXTRACT_CONCURRENCY,
