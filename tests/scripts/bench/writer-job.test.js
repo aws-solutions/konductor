@@ -9,17 +9,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const job = require('../../../scripts/bench/job');
+const { stubJobOptions } = require('../../../scripts/bench/lib/stub-provider');
+const writerJob = require('../../../scripts/bench/lib/writer-job');
 const helpers = require('./helpers');
 
 const SKILLS = 'brew-log,pantry-note';
 
-async function runJob(argv) {
+async function runJob(argv, writerOptions = {}) {
   let out = '';
   let err = '';
-  const code = await job.main(argv, {
-    out: (text) => (out += text),
-    err: (text) => (err += text),
-  });
+  const code = await job.main(
+    argv,
+    {
+      out: (text) => (out += text),
+      err: (text) => (err += text),
+    },
+    { writerOptions },
+  );
   const lines = out.trim().split('\n');
   return { code, out, err, last: JSON.parse(lines.at(-1) || '{}') };
 }
@@ -143,4 +149,163 @@ test('a control skill is refused, and a projection above max_usd refuses the job
     assert.equal(tooDear.code, 1);
     assert.match(tooDear.out, /above max_usd/);
     assert.ok(!fs.existsSync(path.join(dir, 'bench', 'out', 'writer')));
+  }));
+
+const stubCall = stubJobOptions().writerOptions.judgeCall;
+/** A judgeCall that fails for `seat` with `error` and otherwise answers as the stub; it records every call's arguments. */
+function failingSeat(seat, error) {
+  const seen = [];
+  const judgeCall = async (callArgs) => {
+    seen.push(callArgs);
+    if (callArgs.seat === seat) return { ok: false, text: '', error, ms: 1 };
+    return stubCall(callArgs);
+  };
+  return { judgeCall, seen };
+}
+
+/** A fixture copy with its rules written by the stub. */
+async function withRules(callback) {
+  return helpers.withTmpAsync(async (dir) => {
+    fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
+    const rules = await runJob(args('rules', dir));
+    assert.equal(rules.code, 0, rules.err);
+    await callback(dir);
+  });
+}
+
+test('a vote that fails every try ends partial (exit 3), names the vote, and keeps the last line', () =>
+  withRules(async (dir) => {
+    const { judgeCall } = failingSeat(
+      'xai',
+      'the provider blocked the response',
+    );
+    const result = await runJob(args('vote', dir), { judgeCall });
+    assert.equal(result.code, 3, result.err);
+    assert.equal(result.last.status, 'partial');
+    assert.equal(result.last.results.failed.length, 16);
+    assert.match(result.out, /failed: brew-log brew-log-r01 xai: /);
+  }));
+
+test('a seat that is down stops the vote as systemic (exit 9) with the last line printed', () =>
+  withRules(async (dir) => {
+    const { judgeCall } = failingSeat('xai', 'socket hang up');
+    const result = await runJob(args('vote', dir), { judgeCall });
+    assert.equal(result.code, 9, result.err);
+    assert.equal(result.last.stop.kind, 'systemic');
+  }));
+
+test('a credential failure stops the vote (exit 4)', () =>
+  withRules(async (dir) => {
+    const { judgeCall } = failingSeat(
+      'anthropic',
+      'ExpiredTokenException: the security token included in the request is expired',
+    );
+    const result = await runJob(args('vote', dir), { judgeCall });
+    assert.equal(result.code, 4, result.err);
+    assert.equal(result.last.stop.kind, 'credentials');
+  }));
+
+test('a vote call gets its seat timeout and no reasoning effort; an extract call gets at least 10 minutes', () =>
+  helpers.withTmpAsync(async (dir) => {
+    fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
+    const settings = path.join(dir, 'timeouts.json');
+    fs.writeFileSync(
+      settings,
+      JSON.stringify(
+        helpers.settingsWith({
+          judge_timeout_ms: 240000,
+          judge_timeout_ms_by_seat: { xai: 720000 },
+        }),
+      ),
+    );
+    const { judgeCall, seen } = failingSeat('none', '');
+    const extra = ['--config', settings];
+    assert.equal(
+      (await runJob(args('rules', dir, extra), { judgeCall })).code,
+      0,
+    );
+    assert.ok(
+      seen.every(
+        (callArgs) => callArgs.timeoutMs === writerJob.EXTRACT_MIN_TIMEOUT_MS,
+      ),
+    );
+    seen.length = 0;
+    assert.equal(
+      (await runJob(args('vote', dir, extra), { judgeCall })).code,
+      0,
+    );
+    assert.ok(seen.length > 0);
+    for (const callArgs of seen) {
+      assert.equal(
+        callArgs.timeoutMs,
+        callArgs.seat === 'xai' ? 720000 : 240000,
+      );
+      assert.ok(
+        !('reasoningEffort' in callArgs) || callArgs.reasoningEffort == null,
+      );
+    }
+  }));
+
+test('vote refuses settings without exactly three judge seats, before any call', () =>
+  withRules(async (dir) => {
+    for (const [name, judges, extraSettings] of [
+      [
+        'one',
+        { openai: undefined, xai: undefined },
+        {
+          judge_timeout_ms_by_seat: { xai: undefined },
+          judge_max_output_tokens_by_seat: {
+            openai: undefined,
+            xai: undefined,
+          },
+          judge_concurrency_by_seat: { xai: undefined },
+        },
+      ],
+      ['four', { extra: 'us.example.model-four' }, {}],
+    ]) {
+      const settings = path.join(dir, `${name}.json`);
+      fs.writeFileSync(
+        settings,
+        JSON.stringify(
+          helpers.settingsWith({ models: { judges }, ...extraSettings }),
+        ),
+      );
+      const { judgeCall, seen } = failingSeat('none', '');
+      const result = await runJob(args('vote', dir, ['--config', settings]), {
+        judgeCall,
+      });
+      assert.equal(result.code, 1, `${name}: ${result.err}`);
+      assert.match(result.out, /exactly 3 judge seats/);
+      assert.equal(seen.length, 0);
+    }
+  }));
+
+test('rules refuses a SKILL.md too long for the extract prompt before any call', () =>
+  helpers.withTmpAsync(async (dir) => {
+    fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
+    const file = path.join(dir, 'skills', 'pantry-note', 'SKILL.md');
+    fs.appendFileSync(
+      file,
+      `\n${'Keep the pantry list tidy and short. '.repeat(3000)}\n`,
+    );
+    const { judgeCall, seen } = failingSeat('none', '');
+    const result = await runJob(args('rules', dir), { judgeCall });
+    assert.equal(result.code, 1, result.err);
+    assert.match(result.out, /too long for the extract prompt/);
+    assert.equal(seen.length, 0);
+  }));
+
+test('the README example limits cover the projection of a fixture skill', () =>
+  withRules(async (dir) => {
+    const rulesDry = await runJob(args('rules', dir, ['--dry-run']));
+    const voteDry = await runJob(
+      args('vote', dir, ['--dry-run', '--max-usd', '12']),
+    );
+    assert.equal(voteDry.code, 0, voteDry.err);
+    assert.ok(rulesDry.code === 0);
+    const projected = Number(
+      /reserved at most USD ([0-9.]+)/.exec(voteDry.out)[1],
+    );
+    // Two fixture skills hold 16 rules; the README example covers one skill of 12.
+    assert.ok((projected / 16) * 12 < 12, `16 rules need USD ${projected}`);
   }));

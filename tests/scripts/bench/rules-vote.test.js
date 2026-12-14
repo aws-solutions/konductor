@@ -195,7 +195,13 @@ test('a second run votes only what is missing, and an edit to rules.json voids e
       sleep: noSleep,
       systemicAfter: 100,
     });
-    assert.equal(results.failed, loaded.data.rules.length);
+    assert.equal(results.failed.length, loaded.data.rules.length);
+    assert.deepEqual(Object.keys(results.failed[0]).sort(), [
+      'reason',
+      'rule',
+      'seat',
+      'skill',
+    ]);
     const pending = vote.summarize({
       layout,
       skill: fixture.SKILL,
@@ -247,10 +253,11 @@ test('an unreadable reply is tried again, and three of them leave the vote faile
     }));
     const results = await vote.runVotes({ jobs, call, sleep: noSleep });
     assert.equal(seen.length, vote.ATTEMPTS);
-    assert.equal(results.failed, 1);
+    assert.equal(results.failed.length, 1);
     const record = JSON.parse(fs.readFileSync(jobs[0].file, 'utf8'));
     assert.equal(record.error, 'the reply is not a vote');
     assert.equal(record.raw_text, 'maybe');
+    assert.equal(record.usd, 0.03, 'the record holds the cost of all 3 tries');
     assert.equal(vote.readVote(jobs[0].file, loaded.rulesSha256), null);
   }));
 
@@ -341,3 +348,131 @@ test('seatsOf lists the judge seats of the settings in order', () => {
     ],
   );
 });
+
+test('a fatal error on one seat is thrown only after the other seats finish their calls, and those votes count', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote
+      .planVotes({ layout, skill: fixture.SKILL, loaded, seats: SEATS })
+      .filter((job) => job.rule.id === `${fixture.SKILL}-r01`);
+    const call = async (job) => {
+      if (job.seat === 'anthropic')
+        return {
+          ok: false,
+          text: '',
+          usd: 0,
+          error:
+            'ExpiredTokenException: the security token included in the request is expired',
+        };
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return reply(true);
+    };
+    await assert.rejects(
+      vote.runVotes({ jobs, call, sleep: noSleep }),
+      (error) => {
+        assert.equal(error.kind, 'credential');
+        assert.equal(error.partial.written, 2);
+        return true;
+      },
+    );
+    const slow = jobs.find((job) => job.seat === 'xai');
+    assert.ok(
+      fs.existsSync(slow.file),
+      'the slow seat wrote its vote before the error was thrown',
+    );
+  }));
+
+test('one seat that is down trips its own breaker even while the other seats answer', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const { call, seen } = votingCall((job) =>
+      job.seat === 'xai'
+        ? { ok: false, text: '', usd: 0, error: 'socket hang up' }
+        : reply(true),
+    );
+    await assert.rejects(
+      vote.runVotes({ jobs, call, sleep: noSleep, systemicAfter: 3 }),
+      (error) =>
+        error.name === 'SystemicFailureError' && /xai/.test(error.message),
+    );
+    const xaiCalls = seen.filter(({ job }) => job.seat === 'xai').length;
+    assert.ok(
+      xaiCalls <= 3 * vote.ATTEMPTS,
+      `the dead seat made ${xaiCalls} calls`,
+    );
+  }));
+
+test('loadVoteSummary returns a finished vote of the current rules and refuses one made from other bytes or with a pending rule', () =>
+  withRules(async (layout, paths) => {
+    const loaded = load(layout);
+    assert.throws(
+      () =>
+        vote.loadVoteSummary({
+          layout,
+          skill: fixture.SKILL,
+          skillMd: fixture.SKILL_MD,
+        }),
+      /run the rules and vote jobs first/,
+    );
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const partial = votingCall((job) =>
+      job.seat === 'xai'
+        ? { ok: false, text: '', usd: 0, error: 'socket hang up' }
+        : reply(true),
+    );
+    await vote.runVotes({
+      jobs,
+      call: partial.call,
+      sleep: noSleep,
+      systemicAfter: 100,
+    });
+    vote.writeSummary({ layout, skill: fixture.SKILL, loaded, seats: SEATS });
+    assert.throws(
+      () =>
+        vote.loadVoteSummary({
+          layout,
+          skill: fixture.SKILL,
+          skillMd: fixture.SKILL_MD,
+        }),
+      /no finished vote/,
+    );
+    const rest = votingCall(() => reply(true));
+    await vote.runVotes({
+      jobs: vote.planVotes({
+        layout,
+        skill: fixture.SKILL,
+        loaded,
+        seats: SEATS,
+      }),
+      call: rest.call,
+      sleep: noSleep,
+    });
+    vote.writeSummary({ layout, skill: fixture.SKILL, loaded, seats: SEATS });
+    const summary = vote.loadVoteSummary({
+      layout,
+      skill: fixture.SKILL,
+      skillMd: fixture.SKILL_MD,
+    });
+    assert.equal(summary.totals.kept, 8);
+    fs.writeFileSync(paths.rules, `${JSON.stringify(loaded.data)}\n`);
+    assert.throws(
+      () =>
+        vote.loadVoteSummary({
+          layout,
+          skill: fixture.SKILL,
+          skillMd: fixture.SKILL_MD,
+        }),
+      /other rules\.json bytes/,
+    );
+  }));

@@ -57,7 +57,7 @@ const KEPT_RULE =
 const REASON_CHARS = 600;
 const ERROR_CHARS = 400;
 const RAW_TEXT_CHARS = 2000;
-/** A rule id or seat name that goes into a file name. */
+/** A rule id, which goes into a vote file's name. Seat names are checked by config.js. */
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 
 /** A rules file that cannot be voted on. `problems` lists every reason. */
@@ -112,10 +112,11 @@ function loadForVote({ layout, skill, skillMd }) {
   } catch (error) {
     throw new VoteInputError(skill, [printable(error.message)]);
   }
+  // checkRulesData does not compare skill_md_sha256: the vote needs rules written from this exact SKILL.md.
   const problems = [];
   if (data && data.skill_md_sha256 !== sha256(skillMd))
     problems.push(
-      'rules.json was made from another SKILL.md than the one at hand; extract it again',
+      'rules.json was made from another SKILL.md than the one at hand; move it aside and run the rules job again',
     );
   const check = checkRulesData({ skill, data, skillMd });
   problems.push(...check.errors);
@@ -220,8 +221,8 @@ function planVotes({ layout, skill, loaded, seats }) {
   return jobs;
 }
 
-/** The record of one vote call, for its file. */
-function voteRecord({ job, attempt, result, vote, now, redactor }) {
+/** The record of one vote, for its file. `usd` is the cost of every try of the vote, not only the last. */
+function voteRecord({ job, attempt, result, vote, usd, now, redactor }) {
   return {
     skill: job.skill,
     rule_id: job.rule.id,
@@ -230,7 +231,7 @@ function voteRecord({ job, attempt, result, vote, now, redactor }) {
     rules_sha256: job.rulesSha256,
     attempt,
     vote: vote || null,
-    usd: Number(Number(result.usd || 0).toFixed(6)),
+    usd: Number(Number(usd ?? result.usd ?? 0).toFixed(6)),
     ms: result.ms ?? null,
     error: result.ok
       ? vote
@@ -254,8 +255,10 @@ function voteRecord({ job, attempt, result, vote, now, redactor }) {
 /**
  * Runs the votes of `jobs` that are not done. `call(job, attempt, prompt)` returns { ok, text, usd, ms, error }
  * (createVoteCall). `widths` is { seat: width }, `defaultWidth` the width of any other seat. Returns
- * { written, failed, usd }. A fatal error stops every seat; it is thrown after the calls in flight finish, with
- * `partial` holding the results so far.
+ * { written, failed: [{ skill, rule, seat, reason }], usd }. Each seat has a breaker of its own, so one seat that is
+ * down stops the step after `systemicAfter` failed votes in a row on it, whatever the other seats do. A fatal error
+ * stops every seat from starting more votes; it is thrown once the calls in flight on every seat have finished, with
+ * `partial` holding the results, so a vote that was paid for is always counted.
  */
 async function runVotes({
   jobs,
@@ -270,11 +273,22 @@ async function runVotes({
   log = () => {},
   redactor = redact,
 }) {
-  const results = { written: 0, failed: 0, usd: 0 };
-  const breaker = createBreaker({ after: systemicAfter, redact: redactor });
+  const results = { written: 0, failed: [], usd: 0 };
+  const breakers = new Map();
+  const breakerOf = (seat) => {
+    if (!breakers.has(seat))
+      breakers.set(
+        seat,
+        createBreaker({ after: systemicAfter, redact: redactor }),
+      );
+    return breakers.get(seat);
+  };
   const pools = createPools({ widths, defaultWidth });
   const work = async (job) => {
     let record = null;
+    let voteUsd = 0;
+    // A block means the provider answered, so it says nothing about the backend being down (as in retry.js).
+    let blocked = false;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       if (attempt > 1) await sleep(delayMs(attempt));
       const result = await call(
@@ -287,6 +301,7 @@ async function runVotes({
         }),
       );
       results.usd += Number(result.usd) || 0;
+      voteUsd += Number(result.usd) || 0;
       if (!result.ok) {
         const kind = classifyError(new Error(String(result.error || '')));
         if (kind === 'credential')
@@ -300,28 +315,44 @@ async function runVotes({
           attempt,
           result,
           vote: null,
+          usd: voteUsd,
           now,
           redactor,
         });
+        blocked = kind === 'refusal';
         if (kind === 'refusal' || kind === 'permanent') break;
         continue;
       }
       const vote = parseVote(result.text);
-      record = voteRecord({ job, attempt, result, vote, now, redactor });
+      record = voteRecord({
+        job,
+        attempt,
+        result,
+        vote,
+        usd: voteUsd,
+        now,
+        redactor,
+      });
       if (vote) break;
     }
     writeAtomic(job.file, jsonText(record));
     const label = `${job.skill} ${job.rule.id} ${job.seat}`;
     if (record.vote) {
       results.written += 1;
-      breaker.recordSuccess();
+      breakerOf(job.seat).recordSuccess();
       log(
         `${label}: endorse=${record.vote.endorse} style_only=${record.vote.style_only}`,
       );
     } else {
-      results.failed += 1;
+      results.failed.push({
+        skill: job.skill,
+        rule: job.rule.id,
+        seat: job.seat,
+        reason: record.error,
+      });
       log(`${label}: no vote: ${record.error}`);
-      breaker.recordFailure(record.error);
+      if (!blocked)
+        breakerOf(job.seat).recordFailure(`${job.seat}: ${record.error}`);
     }
   };
   const bySeat = new Map();
@@ -330,11 +361,14 @@ async function runVotes({
     bySeat.get(job.seat).push(job);
   }
   try {
-    const settled = await Promise.all(
+    // allSettled: a seat that stops first must not end the step while another seat still has paid calls in flight.
+    const settled = await Promise.allSettled(
       [...bySeat].map(([seat, list]) => pools.run(seat, list, work)),
     );
-    for (const entries of settled)
-      for (const entry of entries) if (entry.error) throw entry.error;
+    const rejected = settled.find((outcome) => outcome.status === 'rejected');
+    if (rejected) throw rejected.reason;
+    for (const outcome of settled)
+      for (const entry of outcome.value) if (entry.error) throw entry.error;
   } catch (error) {
     results.usd = Number(results.usd.toFixed(6));
     error.partial = results;
@@ -430,6 +464,43 @@ function renderList(summary) {
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
+/**
+ * The vote summary of a skill, for a step that builds on the kept rules: vote.json, but only when it was made from
+ * the exact rules.json bytes on disk now (`rules_sha256`) and from `skillMd`, and has no pending rule. An edit to
+ * rules.json after the vote leaves the old vote.json in place until the next vote job; this reader refuses it, so the
+ * kept flags of other rules are never read as current. Throws VoteInputError naming the reason.
+ */
+function loadVoteSummary({ layout, skill, skillMd }) {
+  const paths = writerPaths(layout, skill);
+  const file = summaryFile(paths);
+  if (!fs.existsSync(paths.rules) || !fs.existsSync(file))
+    throw new VoteInputError(skill, [
+      'no rules.json or vote.json; run the rules and vote jobs first',
+    ]);
+  const rulesSha256 = sha256(fs.readFileSync(paths.rules, 'utf8'));
+  let summary;
+  try {
+    summary = parseJson(fs.readFileSync(file, 'utf8'), file);
+  } catch (error) {
+    throw new VoteInputError(skill, [printable(error.message)]);
+  }
+  const problems = [];
+  if (!summary || summary.rules_sha256 !== rulesSha256)
+    problems.push(
+      'vote.json was made from other rules.json bytes than the file on disk; run the vote job again',
+    );
+  else if (summary.skill_md_sha256 !== sha256(skillMd))
+    problems.push(
+      'vote.json was made from another SKILL.md than the one at hand',
+    );
+  else if (summary.totals.pending)
+    problems.push(
+      `${summary.totals.pending} rule(s) have no finished vote from every seat; run the vote job again`,
+    );
+  if (problems.length) throw new VoteInputError(skill, problems);
+  return summary;
+}
+
 /** Writes vote.json and rule-list.md for a skill and returns the summary. */
 function writeSummary(options) {
   const summary = summarize(options);
@@ -459,4 +530,5 @@ module.exports = {
   summarize,
   renderList,
   writeSummary,
+  loadVoteSummary,
 };
