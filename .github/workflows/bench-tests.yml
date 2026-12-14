@@ -64,4 +64,17 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Run the bench tests
+        # One line per started test goes to a file as well (bench/scripts/test-progress-reporter.js, D-449), so a runner lost
+        # mid-run (D-449: 87cac3cdf) still leaves the test it was in.
+        env:
+          BENCH_TEST_PROGRESS: ${{ runner.temp }}/bench-test-progress.log
         run: bash bench/scripts/test.sh --tap
+
+      - name: Upload the progress log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bench-test-progress
+          path: ${{ runner.temp }}/bench-test-progress.log
+          if-no-files-found: ignore
+          retention-days: 14

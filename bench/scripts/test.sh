@@ -75,6 +75,12 @@ if [ "${BENCH_CI:-}" = 1 ] && [ -f bench/ci-skip.txt ]; then
   done
   echo "# CI: $ci_skipped test file(s) skipped, listed in bench/ci-skip.txt"
 fi
+# BENCH_TEST_PROGRESS=FILE (CI sets it, D-449): also write one line per started test to FILE, so a runner lost mid-run leaves the
+# last test it was in. A second reporter needs a destination for each reporter, so the main one is named too.
+if [ -n "${BENCH_TEST_PROGRESS:-}" ]; then
+  [ "${#REPORTER[@]}" != 0 ] || REPORTER=(--test-reporter=spec)
+  REPORTER+=(--test-reporter-destination=stdout "--test-reporter=$HERE/test-progress-reporter.js" "--test-reporter-destination=$BENCH_TEST_PROGRESS")
+fi
 env -u NODE_TEST_CONTEXT node --test --test-concurrency=1 "${REPORTER[@]}" \
   "${NODE_TESTS[@]}" 2>&1 | tee "$LOGS/node.log" || node_code=$?
 py_code=0

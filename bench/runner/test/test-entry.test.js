@@ -71,6 +71,20 @@ test('BENCH_CI=1 leaves out the test files bench/ci-skip.txt lists and says so; 
   assert.doesNotMatch(plain.stdout, /# CI:/);
 });
 
+test('BENCH_TEST_PROGRESS=FILE also writes one line per started test to FILE (D-449), and the TAP stream on stdout is the same', (t) => {
+  const { root } = fakeRepo(t, { nodeBody: NODE_OK, pyBody: PY_OK });
+  const log = path.join(root, 'progress.log');
+  const plain = run(root);
+  const r = run(root, { BENCH_TEST_PROGRESS: log });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const lines = fs.readFileSync(log, 'utf8').trimEnd().split('\n');
+  assert.ok(lines.some((l) => / bench\/runner\/test\/a\.test\.js :: a$/.test(l)), lines.join('\n'));
+  assert.ok(lines.some((l) => / bench\/skilleval\/test\/b\.test\.js :: b$/.test(l)));
+  assert.ok(lines.every((l) => /^\d{4}-\d\d-\d\dT/.test(l)));
+  assert.match(r.stdout, /^ok \d+ - a$/m);
+  assert.equal(r.stdout.split('\n').filter((l) => /^(ok|not ok) /.test(l)).length, plain.stdout.split('\n').filter((l) => /^(ok|not ok) /.test(l)).length);
+});
+
 test('the skip trap: an arm Python is present and a node arm test skips, so the run fails', (t) => {
   const { root, armPy } = fakeRepo(t, { nodeBody: "test('arm', { skip: 'no Python with mujoco and cedarpy' }, () => {});", pyBody: PY_OK });
   const r = run(root, { BENCH_ARM_PYTHON: armPy });

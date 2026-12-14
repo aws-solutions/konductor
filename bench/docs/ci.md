@@ -20,6 +20,11 @@ that touches `bench/**`, on the branch `feat/bench-pilot-nk` only. It has a read
 | Shellcheck on the kit scripts | the kit has 44 warnings (D-426) | the test checks errors only until D-426 is done |
 | Files in `bench/ci-skip.txt` | need the owner's host (real docker, the pinned kiro-cli) and do not skip themselves | `BENCH_CI=1` leaves them out; the file gives each reason. It is empty: every case above skips itself |
 
+**The progress log (D-449).** The run step sets `BENCH_TEST_PROGRESS`, and `test.sh` then also writes one line per started test
+(time, file, test name) to that file with `bench/scripts/test-progress-reporter.js`. The workflow uploads it as the artifact
+`bench-test-progress` with `if: always()`. When a runner is lost in the middle of a run (the log of the step is then never
+stored), the last line of the artifact names the test it was in. Locally: `BENCH_TEST_PROGRESS=/var/tmp/progress.log bash bench/scripts/test.sh`.
+
 The checkout has the full git history (`fetch-depth: 0`): some tests read `HEAD~1` and a frozen study's commits.
 
 Run the same thing on your host with `BENCH_CI=1 bash bench/scripts/test.sh`. A test that fails only on the runner goes into
