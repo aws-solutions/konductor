@@ -41,8 +41,8 @@ rerun() {  # rerun [env...] -- [args]: the rerun wrapper with every path pointed
 mkdir -p "$(dirname "$V1")"
 author() { env FAKE_KP_LOG="$T/setup-calls" FAKE_KP_FAIL=t14 FAKE_KP_NOFIX=t14 "$KEEP" node "$WT/bench/runner/bench.js" cap unit-author \
   --kind context --unit k-orchestrator-shared --work "$T/v1work" --ledger "$T/v1ledger.jsonl" --cap 120 --out "$V1" \
-  --kiro-bin "$FAKE" --auth-db "$T/auth.sqlite3" --repo-root "$WT" "$@" > "$T/setup.out" 2>&1; }
-author; author --sign-off "stub owner"
+  --kiro-bin "$FAKE" --kiro-sha "$FAKE_SHA" --auth-db "$T/auth.sqlite3" --repo-root "$WT" "$@" > "$T/setup.out" 2>&1; }   # the fake's sha is the pin (D-312)
+author; [ $? = 2 ] || bad "setup: v1 write (want exit 2: t14 dropped)"; author --sign-off "stub owner" || bad "setup: v1 sign-off"
 env KP_PILOT_WORK="$T/work" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" KP_BASELINES="$V1DIR" KP_PILOT_RUN=kp-pilot-2 \
   KP_PILOT_LEDGER="$T/work/unit-ledger.jsonl" KP_PILOT_LOCK="$T/kp.lock" FAKE_KP_LOG="$T/setup-calls" "$KEEP" \
   bash "$WT/bench/cap/pilot/run-pilot.sh" --cap 100000 > "$T/setup.out" 2>&1 \
@@ -80,7 +80,7 @@ rerun bash "$SELF/run-pilot-v2-rerun.sh"; rc=$?
 [ "$rc" = 0 ] && grep -q "^done: the record is" "$T/out" && ok "paid path finishes on the fake" || { bad "paid rc $rc"; tail -n 20 "$T/out"; }
 [ "$(grep -v whoami "$T/calls" | grep -c ' answer ')" = 30 ] && ok "30 answers: both arms of the 15 unit tasks, no control answer" || bad "answers $(grep -v whoami "$T/calls" | grep -c ' answer ')"
 spent=$(node -e 'console.log(require("fs").readFileSync(process.argv[1],"utf8").split("\n").filter(Boolean).reduce((s,l)=>s+JSON.parse(l).counted,0))' "$T/work/v2-rerun-ledger.jsonl")
-[ "$spent" -le 3240 ] && ok "spent $spent counted, within 3,240" || bad "spent $spent"
+awk -v s="$spent" 'BEGIN { exit !(s <= 3240) }' && ok "spent $spent counted, within 3,240" || bad "spent $spent"
 rec="$T/work/runs/kp-pilot-3/stage-4/context-k-orchestrator-shared.json"
 node -e 'const r=require(process.argv[1]);process.exit(/role line "You orchestrate a team of specialist agents\."/.test(r.claim)&&r.quick.controls.passed&&r.baseline.source.version===2?0:1)' "$rec" \
   && ok "the record names the role line and v2, and both controls passed" || bad "record: $rec"
