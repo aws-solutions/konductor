@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.28.0
+  version: 1.34.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -140,10 +140,33 @@ info:
     Version 1.18.0 only adds: the session gains `project_root`, and the
     operations `listWorkflows` and `openWorkflow`. The path `/api/workflows`
     takes `GET` as well as `POST`, so its 405 answer lists both.
-    Version 1.24.0 only adds: a run read through `GET /api/runs/{id}` gains
+    Version 1.23.0 only adds: a run gains `goal`, the whole goal it started
+    with. A client that does not read it is not affected.
+    Version 1.28.0 only adds two values to `Harness`: `kiro-cli-acp` and
+    `claude-acp`, the names that `konductor flow run` records for a run whose
+    stages go through an ACP adapter. A run of that kind was already listed and
+    read with that name, so the enum now says what a server sends. No request
+    takes a new value, and no call that worked answers differently.
+    Version 1.29.0 adds: `POST /api/run` can take up to 12 seconds to answer
+    while a person answers a question in the terminal of `konductor flow view`,
+    and the codes `trust_pending` and `trust_declined`. A client gives that
+    call at least 15 seconds. A client with a shorter timeout can see its call
+    abort, and the page then says it is not known whether the run started. A
+    client that does not know the codes treats them like any other 409. The
+    question shows the text of the workflow, and a yes trusts that text. The
+    goal and the params of a Run are not part of it, so a later Run of the same
+    bytes with other values asks nothing. A question that would take more than
+    200 rows plus the closing three lines, or 16 KiB, is not asked, and the
+    answer is `trust_required`. While a question is open, every other start is
+    answered `trust_pending`.
+    Version 1.30.0 adds the error code `no_workflow_open` (409), and `root` of
+    the session may be left out. `root` was always there before, so a client
+    that read it as always present treats a session without it as having no
+    workflow open. A server that always has a root answers as before.
+    Version 1.32.0 only adds: a run read through `GET /api/runs/{id}` gains
     `params`, every param value it started with. A client that does not read
     it is not affected.
-    Version 1.28.0 only adds: the operation `resumeRun`, the error code
+    Version 1.34.0 only adds: the operation `resumeRun`, the error code
     `cannot_resume` with its `reason`, and `resumed_from` on a run that a
     resume started. A client that does not call `resumeRun` is not affected.
 
@@ -204,7 +227,8 @@ info:
     fails: `Host`, the path (404 `not_found`), the method (405
     `method_not_allowed`), `Origin` (and `Sec-Fetch-Site`), the bearer token (all but
     `POST /api/session`), `Content-Type`, body size, the body's shape (JSON,
-    fields, types), `name` format, `name` is the root, `base_hash` format, the
+    fields, types), `name` format, `name` is the root (with no workflow open:
+    409 `no_workflow_open`, whatever the name), `base_hash` format, the
     workflow text (413 over the limit, then 422 for errors), and last the state
     of the file or of the run (404, 409). For `createWorkflow` and a Library
     copy that state begins with a session that has no project folder (409
@@ -222,10 +246,21 @@ info:
     declares as `required` with neither a value in the call nor a `default`,
     then a rendered stage prompt over 102400 bytes. After the params come 409
     `trust_required`, then 409 `already_running`, then 409
-    `harness_unavailable`. A workflow that is not trusted is refused before
+    `harness_unavailable`. `trust_pending` and `trust_declined` come at the
+    same step as `trust_required`, and take its place when `flow view` asks a
+    person. A workflow that is not trusted is refused before
     anything about the runs is looked at, so a refused call neither
     reveals nor touches the state of a run. These orders are normative, so that
     two servers answer one bad call with one status.
+    With no workflow open, the check `name` is the root is 409
+    `no_workflow_open` for `getWorkflow`, `saveWorkflow`, `checkWorkflow` and
+    `startRun`. It comes after the `name` format (for `startRun` also after the
+    body and the shape of its `params`), and before 403 and 404 about the
+    name, before the `base_hash` format (400 `bad_hash`), and before the
+    413 and 422 checks of the text in `saveWorkflow` and `checkWorkflow`. For
+    `startRun` it also comes before 409 `trust_required`, `trust_pending` and
+    `trust_declined`: with no workflow open there is nothing to trust, so
+    nothing is asked in the terminal of `flow view` and nothing is trusted.
 
     **Session.** The server is started with a one-time launch code, which
     whoever started it gives to the client. The server prints a launch address
@@ -259,6 +294,11 @@ info:
     `name` is 403 `read_only_workflow`, performs no write or run, and tells the
     person to reload. A page that still shows the earlier root sends its shown
     name and receives that refusal after another page copies a Library entry.
+    With no workflow open there is no root: `GET /api/workflow`, PUT
+    `/api/workflow`, `POST /api/validate` and `POST /api/run` are 409
+    `no_workflow_open`, whatever the `name` is, and `GET /api/runs` is an empty
+    list. A `name` that is not a valid name is still 400 `bad_name` first.
+    Opening, copying or creating a workflow makes it the root.
     A missing `name` means the current root for backward compatibility. The
     root may not have a file yet: a file is created by the first save with a
     `base_hash` of `null`. A Library copy is refused with 409
@@ -368,7 +408,9 @@ info:
     sentence that holds the exact command between backticks, such as
     `konductor flow trust hello-plan`. That command is the only text between
     backticks in `fix`. This contract has no operation that grants trust, and
-    the canvas never grants it or moves a trust record. A save that changes the
+    no call of this contract grants trust or moves a trust record. A person can
+    confirm in the terminal of `konductor flow view`, which asks when a Run
+    needs it and has a terminal. The page cannot answer that question. A save that changes the
     bytes of the workflow ends its trust: the server writes the file and leaves
     the record as it is, so the file no longer matches it, and the next run
     answers `trust_required`. This holds for every change, a prompt, a param,
@@ -923,6 +965,8 @@ paths:
               example:
                 error: There is no workflow with this name.
                 code: not_found
+        '409':
+          $ref: '#/components/responses/NoWorkflowOpen'
         '405':
           $ref: '#/components/responses/MethodNotAllowedGetPut'
         '500':
@@ -1046,7 +1090,8 @@ paths:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
           description: |
-            The file changed since `base_hash`, or `base_hash` is `null` and
+            No workflow is open (`no_workflow_open`, with `fix`), whatever `name` says. Otherwise the file changed
+            since `base_hash`, or `base_hash` is `null` and
             the file exists, or `base_hash` is a hash and the file does not
             exist. `current_hash` is the hash of the file now, and is left out
             when there is no file.
@@ -2123,6 +2168,8 @@ paths:
               examples:
                 readOnly:
                   $ref: '#/components/examples/ReadOnlyError'
+        '409':
+          $ref: '#/components/responses/NoWorkflowOpen'
         '405':
           $ref: '#/components/responses/MethodNotAllowedPost'
         '413':
@@ -2134,8 +2181,9 @@ paths:
       operationId: startRun
       summary: Start a run
       description: |
-        Starts a run of `name`, which must be the current root, and returns at
-        once with its id. `name` is optional for backward compatibility and
+        Starts a run of `name`, which must be the current root, and returns
+        with its id, at once unless the workflow is not trusted and
+        `flow view` can ask a person, which can take up to 12 seconds. `name` is optional for backward compatibility and
         otherwise defaults to the root. A stale page names the workflow it
         still shows and gets 403 `read_only_workflow` before anything starts.
         The run works from the file as last saved, so a client saves first, and
@@ -2212,9 +2260,12 @@ paths:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
           description: |
-            The workflow is not trusted, or was changed by a save after it was
+            No workflow is open (`no_workflow_open`, with `fix`), which is checked before the rest. Otherwise the
+            workflow is not trusted, or was changed by a save after it was
             trusted (`trust_required`, with `fix` naming the command to run in
-            a terminal), another run is active in the
+            a terminal), a question about it is open in the terminal of
+            `flow view` (`trust_pending`) or was answered no there
+            (`trust_declined`, with no `fix`), another run is active in the
             workspace (`already_running`, with the `run_id` of that run), or the
             harness is not installed or not signed in (`harness_unavailable`,
             with `fix` saying what to do, or the harness is `fake` and the
@@ -2229,6 +2280,19 @@ paths:
                     error: The workflow is not trusted yet.
                     code: trust_required
                     fix: Run `konductor flow trust hello` in a terminal, then try again.
+                unanswered:
+                  value:
+                    error: The trust question was not answered in time.
+                    code: trust_required
+                    fix: Run `konductor flow trust hello` in a terminal, then try again.
+                pending:
+                  value:
+                    error: A trust question is already open in the terminal of flow view.
+                    code: trust_pending
+                declined:
+                  value:
+                    error: The workflow was not trusted in the terminal of flow view.
+                    code: trust_declined
                 busy:
                   value:
                     error: A run is already active in this workspace.
@@ -2280,6 +2344,7 @@ paths:
       operationId: listRuns
       summary: List the past runs of the workflow
       description: |
+        With no workflow open there is no root, so the list is empty: `{"runs": []}`, not a refusal.
         Returns the runs of the root workflow, newest first, so a client can
         show the history of its runs. A row has the run's id, the time it
         started and the time it finished (`null` while it runs), its harness,
@@ -2385,6 +2450,7 @@ paths:
                       run_id: 20261024-0412-a7b3c
                       workflow: hello
                       harness: kiro-cli
+                      goal: Add a greeting to the README
                       status: running
                       started_at: '2026-10-24T04:12:05Z'
                       finished_at: null
@@ -2407,6 +2473,7 @@ paths:
                       run_id: 20261024-0412-a7b3c
                       workflow: hello
                       harness: kiro-cli
+                      goal: Add a greeting to the README
                       params:
                         goal: Add a greeting to the README
                       status: passed
@@ -2431,6 +2498,7 @@ paths:
                       run_id: 20261024-0412-a7b3c
                       workflow: hello
                       harness: kiro-cli
+                      goal: Add a greeting to the README
                       status: halted
                       started_at: '2026-10-24T04:12:05Z'
                       finished_at: '2026-10-24T04:12:49Z'
@@ -2767,6 +2835,7 @@ paths:
                   run_id: 20261024-0412-a7b3c
                   workflow: hello
                   harness: kiro-cli
+                  goal: Add a greeting to the README
                   status: running
                   started_at: '2026-10-24T04:12:05Z'
                   finished_at: null
@@ -2918,7 +2987,9 @@ paths:
           description: |
             The run cannot be resumed, and `reason` says why, or the new run
             was refused as `startRun` refuses one: `trust_required`,
-            `already_running` or `harness_unavailable`.
+            `trust_pending`, `trust_declined`, `already_running` or
+            `harness_unavailable`. A trust refusal is asked in the terminal of
+            `flow view` first, as for `startRun`.
           content:
             application/json:
               schema:
@@ -3127,6 +3198,20 @@ components:
           example:
             error: The workflow file cannot be used.
             code: not_found
+    NoWorkflowOpen:
+      headers:
+        X-Konductor-Api:
+          $ref: '#/components/headers/XKonductorApi'
+      description: |
+        No workflow is open, so there is no root to address. `fix` says how to open one.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: No workflow is open. Open or create one first.
+            code: no_workflow_open
+            fix: Open one of your workflows, copy one from the Library, or make a new one.
   examples:
     MethodNotAllowedError:
       summary: The path does not accept the method
@@ -3804,7 +3889,6 @@ components:
       type: object
       required:
         - token
-        - root
         - harness
         - api_version
         - konductor_version
@@ -3816,6 +3900,10 @@ components:
           minLength: 1
           description: Send this as the bearer token on every other call.
         root:
+          description: |
+            The workflow that is open, which the load, save, check and run calls address. It is left out when no
+            workflow is open, as for `flow view` with no name, and a client then shows a start screen with no
+            document. It is not `null`.
           $ref: '#/components/schemas/Name'
         harness:
           $ref: '#/components/schemas/Harness'
@@ -4033,9 +4121,12 @@ components:
           $ref: '#/components/schemas/RunId'
     Harness:
       type: string
-      enum: [kiro-cli, claude, fake]
+      enum: [kiro-cli, claude, kiro-cli-acp, claude-acp, fake]
       description: |
-        The program that runs each stage's agent. `fake` is for tests only, and
+        The program that runs each stage's agent. `kiro-cli-acp` and
+        `claude-acp` run it through an ACP adapter of that tool: `konductor
+        flow run` records them for such a run, so a run in the list or one
+        that is read can name them. `fake` is for tests only, and
         a server that was not started for tests answers `harness_unavailable`
         for it.
     StageStatus:
@@ -4158,8 +4249,8 @@ components:
             when the run took that, as for a run another program started. It
             may be empty, for a run that used a workflow's empty default goal. It is cut to at most `goal_chars` of
             the session's `limits`, at a character boundary, with nothing
-            added. It is in this answer only, which needs the session token,
-            and the server never writes it to a log.
+            added. `GET /api/runs/{id}` gives it whole. Both answers need the
+            session token, and the server never writes it to a log.
         goal_truncated:
           type: boolean
           description: True when `goal` was cut, so it is shorter than the goal the run was started with.
@@ -4343,6 +4434,7 @@ components:
           run_id,
           workflow,
           harness,
+          goal,
           status,
           started_at,
           finished_at,
@@ -4371,6 +4463,15 @@ components:
           $ref: '#/components/schemas/Name'
         harness:
           $ref: '#/components/schemas/Harness'
+        goal:
+          type: string
+          description: |
+            The whole goal the run was started with: the goal the caller gave,
+            or the workflow's default goal when the run took that. It is not
+            cut, so it may be longer than the `goal` of the run in
+            `GET /api/runs`. It is empty for a run that used an empty default
+            goal, and for a run from before the goal was kept or whose goal could
+            not be read. The server never writes it to a log.
         status:
           $ref: '#/components/schemas/RunStatus'
         started_at:
@@ -4424,11 +4525,12 @@ components:
             value is whole, as it was given, so while the workflow is
             unchanged this object can be sent again as the `params` of
             `POST /api/run`, unless its goal is empty, which a run from a
-            workflow's empty default goal has. Only `GET /api/runs/{id}` gives
-            it: the list and the answer of `stopRun` do not. It is absent for a
-            run from before params were kept, and for one whose kept params
-            could not be read. A value may be a secret: the server keeps it in
-            a file only the owner can read and never writes it to a log.
+            workflow's empty default goal has. Its `goal` is the run's `goal`.
+            Only `GET /api/runs/{id}` gives it: the list and the answer of
+            `stopRun` do not. It is absent for a run from before params were
+            kept, and for one whose kept params could not be read. A value may
+            be a secret: the server keeps it in a file only the owner can read
+            and never writes it to a log.
         resumed_from:
           $ref: '#/components/schemas/RunId'
           description: |
@@ -4510,11 +4612,14 @@ components:
         - cannot_resume
         - harness_unavailable
         - trust_required
+        - trust_pending
+        - trust_declined
         - too_large
         - invalid_workflow
         - bad_params
         - not_available
         - no_project
+        - no_workflow_open
         - workflow_not_kept
         - io_error
     Error:
@@ -4568,6 +4673,6 @@ components:
         fix:
           type: string
           description: |
-            With `harness_unavailable`, `trust_required` and `no_project`. What
+            With `harness_unavailable`, `trust_required`, `no_project` and `no_workflow_open`. What
             to do about it, so the sentence depends on the cause. For
             `trust_required` it holds the exact command between backticks.

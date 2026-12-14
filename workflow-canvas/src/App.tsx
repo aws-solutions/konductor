@@ -39,7 +39,11 @@ import {
 } from './execution/core';
 import { timerScheduler } from './execution/timer-scheduler';
 import type { SwapRisk } from './launch/swap-guard';
-import { LibraryView } from './library-view/LibraryView';
+import {
+  COPY_AND_EDIT,
+  COPY_AND_RUN,
+  LibraryView,
+} from './library-view/LibraryView';
 import { TrustNote } from './library-view/TrustNote';
 import type { WorkflowDocument } from './api/types';
 import type { NextPorts } from './next-ui/next-http';
@@ -56,6 +60,7 @@ import {
   type ResumeRun,
 } from './runs-view/run-resume';
 import { StartScreen } from './start-view/StartScreen';
+import type { YoursPorts } from './start-view/YourRecipes';
 import { viewTabId } from './chrome/ModeSwitch';
 import {
   useRunController,
@@ -462,6 +467,23 @@ export function App({
   const confirmRootMove = (what: string) =>
     !unsaved ||
     window.confirm(`Opening ${what} drops unsaved changes. Continue?`);
+  // Your recipes, as the start screen and the Library both list them.
+  const yours: YoursPorts | undefined =
+    nextPorts && source && serves(capabilities, 'listWorkflows')
+      ? {
+          list: nextPorts.listWorkflows,
+          ...(serves(capabilities, 'openWorkflow')
+            ? { open: nextPorts.openWorkflow }
+            : {}),
+          ...(nextRun.active ? { openRefusal: ACTIVE_RUN_REASON } : {}),
+          beforeOpen: confirmRootMove,
+          onMoving: setRootMoving,
+          onOpened: (document: WorkflowDocument) => {
+            setLibraryAnnouncement(`${document.name} opened.`);
+            openMovedRoot({ source, document }, 'designer');
+          },
+        }
+      : undefined;
   const libraryView: PageView<ViewId> = {
     id: 'library',
     label: 'Library',
@@ -476,6 +498,9 @@ export function App({
           {...(libraryReasons === undefined ? {} : { library: libraryReasons })}
           {...(createReason === undefined ? {} : { createReason })}
           beforeRootMove={confirmRootMove}
+          {...(yours === undefined ? {} : { yours })}
+          moving={rootMoving}
+          copyAction={landing === 'execution' ? COPY_AND_RUN : COPY_AND_EDIT}
           onAnnounce={setLibraryAnnouncement}
           onRootUncertain={(message) => {
             setRootBlocked(message);
@@ -600,23 +625,7 @@ export function App({
           setStarting(false);
           setLanding('designer');
         }}
-        {...(serves(capabilities, 'listWorkflows')
-          ? {
-              yours: {
-                list: nextPorts.listWorkflows,
-                ...(serves(capabilities, 'openWorkflow')
-                  ? { open: nextPorts.openWorkflow }
-                  : {}),
-                ...(nextRun.active ? { openRefusal: ACTIVE_RUN_REASON } : {}),
-                beforeOpen: confirmRootMove,
-                onMoving: setRootMoving,
-                onOpened: (document: WorkflowDocument) => {
-                  setLibraryAnnouncement(`${document.name} opened.`);
-                  openMovedRoot({ source, document }, 'designer');
-                },
-              },
-            }
-          : {})}
+        {...(yours === undefined ? {} : { yours })}
         moving={rootMoving}
       />
     ) : undefined;

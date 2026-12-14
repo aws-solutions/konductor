@@ -271,7 +271,13 @@ Example lines:
 2026-08-13T20:13:52Z argv=["konductor", "install"] exit_code=0
 2026-08-13T20:14:11Z argv=["konductor", "doctor"] exit_code=0
 2026-08-13T20:15:02Z argv=["konductor", "doctor"] exit_code=0
+2026-08-13T20:16:40Z argv=["konductor", "flow", "run", "review", "--goal", "<hidden>", "--param=<hidden>"] exit_code=0
 ```
+
+The values of `--goal` and `--param` are logged as `<hidden>`, because they are text you type and
+can hold a secret. The flag names stay. Lines written by older versions still hold those values.
+To clear them, run `: > ~/.konductor/logs/konductor.log`. A mistyped flag is not hidden, so its
+value is logged as typed.
 
 The restrictive permissions are deliberate: argument vectors can contain paths and config keys
 you may consider sensitive. Modes are re-pinned on every call, so a pre-existing world-readable
