@@ -102,8 +102,9 @@ Exit codes
   0   done (or dry run)          1   refused                3   partial
   4   stop: credentials          5   stop: spend            6   stop: ledger
   7   stop: security             8   stop: wrong model      9   stop: systemic
-  10  stop: setup             74  stop: a writer file cannot be written (rules, vote)
-  64  usage error  66  missing input  70  internal error  74  I/O error
+  10  stop: setup
+  64  usage error  66  missing input  70  internal error
+  74  I/O error; for rules and vote with a last line, a writer file cannot be written (stop io)
 
 Start a job in the background with scripts/bench/launch.js. See scripts/bench/README.md.
 `;

@@ -14,6 +14,14 @@ const { bucketTable } = require('../../../scripts/bench/lib/rules-task-checks');
 const fixture = require('./writer-fixture');
 const helpers = require('./helpers');
 
+const canTestPermissions =
+  process.platform !== 'win32' && process.getuid?.() !== 0;
+const permissionSkip = {
+  skip: canTestPermissions
+    ? false
+    : 'a permission test needs a user who cannot write everywhere, and Windows ignores chmod',
+};
+
 const SEATS = [
   { seat: 'anthropic', model: 'model-a' },
   { seat: 'openai', model: 'model-b' },
@@ -509,29 +517,37 @@ test('a blocked vote makes one call; a reason that holds a secret is redacted', 
     assert.ok(!fs.readFileSync(second.file, 'utf8').includes(secret));
   }));
 
-test('a votes folder that cannot be written stops the step with a fatal WriterWriteError', () =>
-  withRules(async (layout, paths) => {
-    const loaded = load(layout);
-    const jobs = vote.planVotes({
-      layout,
-      skill: fixture.SKILL,
-      loaded,
-      seats: SEATS,
-    });
-    const votes = require('node:path').join(paths.dir, 'votes');
-    fs.mkdirSync(votes);
-    fs.chmodSync(votes, 0o555);
-    try {
-      const { call, seen } = votingCall(() => reply(true));
-      await assert.rejects(
-        vote.runVotes({ jobs, call, sleep: noSleep }),
-        (error) => error.name === 'WriterWriteError' && Boolean(error.partial),
-      );
-      assert.ok(seen.length <= SEATS.length, `${seen.length} calls were made`);
-    } finally {
-      fs.chmodSync(votes, 0o755);
-    }
-  }));
+test(
+  'a votes folder that cannot be written stops the step with a fatal WriterWriteError',
+  permissionSkip,
+  () =>
+    withRules(async (layout, paths) => {
+      const loaded = load(layout);
+      const jobs = vote.planVotes({
+        layout,
+        skill: fixture.SKILL,
+        loaded,
+        seats: SEATS,
+      });
+      const votes = require('node:path').join(paths.dir, 'votes');
+      fs.mkdirSync(votes);
+      fs.chmodSync(votes, 0o555);
+      try {
+        const { call, seen } = votingCall(() => reply(true));
+        await assert.rejects(
+          vote.runVotes({ jobs, call, sleep: noSleep }),
+          (error) =>
+            error.name === 'WriterWriteError' && Boolean(error.partial),
+        );
+        assert.ok(
+          seen.length <= SEATS.length,
+          `${seen.length} calls were made`,
+        );
+      } finally {
+        fs.chmodSync(votes, 0o755);
+      }
+    }),
+);
 
 test('loadVoteSummary refuses a vote.json that is not a summary', () =>
   withRules(async (layout, paths) => {
@@ -545,4 +561,76 @@ test('loadVoteSummary refuses a vote.json that is not a summary', () =>
         }),
       /not a vote summary/,
     );
+  }));
+
+test('a burst of failed first tries on a wide seat does not trip its breaker; the retries finish the votes', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const { call } = votingCall((job, attempt) =>
+      job.seat === 'xai' && attempt === 1
+        ? {
+            ok: false,
+            text: '',
+            usd: 0,
+            error: 'ThrottlingException: Rate exceeded',
+          }
+        : reply(true),
+    );
+    const results = await vote.runVotes({
+      jobs,
+      call,
+      sleep: noSleep,
+      widths: { xai: 8 },
+      systemicAfter: 2,
+    });
+    assert.equal(results.written, jobs.length);
+    assert.deepEqual(results.failed, []);
+  }));
+
+test('a vote counts only for the model the seat has now', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    await vote.runVotes({
+      jobs,
+      call: votingCall(() => reply(true)).call,
+      sleep: noSleep,
+    });
+    const changed = SEATS.map((entry) =>
+      entry.seat === 'openai' ? { ...entry, model: 'model-b2' } : entry,
+    );
+    const again = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: changed,
+    });
+    assert.deepEqual(
+      [...new Set(again.filter((job) => !job.done).map((job) => job.seat))],
+      ['openai'],
+    );
+    const summary = vote.summarize({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: changed,
+    });
+    assert.equal(summary.totals.pending, loaded.data.rules.length);
+  }));
+
+test('a rules.json that is not an object is refused with a message that says what to do', () =>
+  withRules(async (layout, paths) => {
+    fs.writeFileSync(paths.rules, '[]\n');
+    assert.throws(() => load(layout), /not a rules object; move it aside/);
   }));
