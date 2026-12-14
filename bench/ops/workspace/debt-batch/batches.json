@@ -89,7 +89,7 @@
       "needs": [
         "kiro"
       ],
-      "script": "run-debt-p5.sh",
+      "script": "run-debt-p3.sh p5",
       "after": "KP"
     },
     {

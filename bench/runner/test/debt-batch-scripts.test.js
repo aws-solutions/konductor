@@ -54,7 +54,12 @@ function world({ queue = 'finished', r = 'done', t = 'done', steps = 8 } = {}) {
   return { d, env };
 }
 
-const run = (script, env, args = ['--foreground']) => spawnSync('bash', [path.join(WS, script), ...args], { env, encoding: 'utf8' });
+// Owner scripts folded into another one (DEBT D-352, D-447) keep their old name here: it runs the host script with the mode first.
+const FOLDED = { 'run-debt-p5.sh': ['run-debt-p3.sh', 'p5'] };
+const run = (script, env, args = ['--foreground']) => {
+  const [host, ...mode] = FOLDED[script] ?? [script];
+  return spawnSync('bash', [path.join(WS, host), ...mode, ...args], { env, encoding: 'utf8' });
+};
 /**
  * A PATH that holds every command of the current PATH except `name`: a folder of links to each entry of each PATH
  * folder, the first one winning, skipping `name`. Dropping the folders that hold `name` would also drop bash, env and
@@ -165,7 +170,7 @@ function realCopy() {
 }
 
 // The batches and their scripts, P1 to P7, the two plant checks (CC, OC), the Claude Code arms resume (CA) and keep-or-prune stages 2 to 4 (KP).
-const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p5.sh', P6: 'run-debt-p6.sh', P7: 'run-debt-p7.sh', CC: 'run-cc-plant.sh', OC: 'run-oc-plant.sh', CA: 'run-cc-arms-resume.sh', KP: 'run-skill-keep-prune.sh stages' };
+const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p3.sh p5', P6: 'run-debt-p6.sh', P7: 'run-debt-p7.sh', CC: 'run-cc-plant.sh', OC: 'run-oc-plant.sh', CA: 'run-cc-arms-resume.sh', KP: 'run-skill-keep-prune.sh stages' };
 
 const NO_PINNED_KIRO = !fs.existsSync('/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli') && 'the pinned kiro-cli (/var/tmp/k2x2/bin/kiro-cli-3.7.0) is not on this machine; the real start stops at its check';
 test('lib: the real detached start of P1 to P7, CC and OC passes the D-332 guard in its child and reaches the wait loop', { skip: NO_PINNED_KIRO || false }, async () => {
