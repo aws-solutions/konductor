@@ -2,8 +2,9 @@
 //! The canvas server: the HTTP adapter that answers the operations of `workflow-canvas/api/openapi.yaml` from the
 //! engine, and serves the built page.
 //!
-//! It adds no port to the core. It binds the loopback address only, whatever the caller asks, checks the `Host` and
-//! `Origin` of every request, and needs the session token on every call but the one that makes it. A caller that holds
+//! It adds no port to the core. It binds the loopback address only, whatever the caller asks: a caller may name the port
+//! (`CanvasConfig::port`) and never the address. It checks the `Host` and `Origin` of every request, and needs the
+//! session token on every call but the one that makes it. A caller that holds
 //! the launch code gets the token once, within 60 seconds.
 //!
 //! What starts a run is not here: the command that starts the server passes a [`RunEntry`], which is the entry that
@@ -124,6 +125,8 @@ pub struct CanvasConfig {
     pub konductor_version: String,
     /// The folder of the built page.
     pub page_dir: PathBuf,
+    /// The port of `127.0.0.1` to listen on. `None` lets the system pick one. The address is never a choice.
+    pub port: Option<u16>,
     pub launch_code: String,
     pub entry: Arc<dyn RunEntry>,
     /// The clock of the server. The hub of console lines counts the keep time of a finished run on it too.
@@ -145,6 +148,10 @@ pub enum CanvasError {
     Page(String),
     /// The port could not be bound.
     Bind(std::io::Error),
+    /// The port the caller named could not be bound: another program holds it, the port needs more rights, or the
+    /// system refused for another reason. The error carries the cause. Only the bind call itself gives this, so that
+    /// the message can tell the person to pick another port.
+    PortBind(u16, std::io::Error),
 }
 
 pub(crate) struct Active {
@@ -258,12 +265,11 @@ impl CanvasServer {
         copy
     }
 
-    /// Binds `127.0.0.1` on a port the system picks and starts answering. The launch window opens now, so the caller
-    /// prints [`CanvasServer::launch_address`] at once.
+    /// Binds `127.0.0.1` on the port that `config.port` names, or on one the system picks, and starts answering. The
+    /// launch window opens now, so the caller prints [`CanvasServer::launch_address`] at once.
     pub fn start(config: CanvasConfig) -> Result<CanvasServer, CanvasError> {
         let pages = pages::Pages::open(config.page_dir.clone()).map_err(CanvasError::Page)?;
-        let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-            .map_err(CanvasError::Bind)?;
+        let listener = bind_loopback(config.port)?;
         listener.set_nonblocking(true).map_err(CanvasError::Bind)?;
         let port = listener.local_addr().map_err(CanvasError::Bind)?.port();
         let gate = guards::SessionGate::new(config.launch_code.clone(), config.clock.now_ms());
@@ -357,6 +363,29 @@ impl CanvasServer {
     }
 }
 
+/// Binds the loopback address, on `port` or on one the system picks. This is the only place a listener is made, and the
+/// address is a constant: a caller can name the port and never the address.
+fn bind_loopback(port: Option<u16>) -> Result<TcpListener, CanvasError> {
+    TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port.unwrap_or(0))))
+        .map_err(|error| bind_error(port, error))
+}
+
+/// A bind that failed. Only a port that was named gives `PortBind`: a bind that fails with no named port is a plain `Bind`
+/// error.
+fn bind_error(port: Option<u16>, error: std::io::Error) -> CanvasError {
+    match port {
+        Some(port) => CanvasError::PortBind(port, error),
+        None => CanvasError::Bind(error),
+    }
+}
+
+/// Whether `port` can be bound on the loopback address now, as the server will bind it. The listener is dropped at
+/// once. A caller uses it to refuse a port before it asks a person anything. The bind in [`CanvasServer::start`] is
+/// still the one that decides.
+pub fn probe_port(port: u16) -> Result<(), CanvasError> {
+    bind_loopback(Some(port)).map(drop)
+}
+
 /// Ends the process group that the live run recorded for its session, so that the run's own thread sees the session
 /// end and halts the run. The run is live, so this never looks for members by marker: that is for a run whose owner is
 /// dead ([`workflow_core::runner::sweep_abandoned`]), and the loop that calls this runs every 100 ms.
@@ -409,6 +438,13 @@ mod tests {
     const WORKFLOW: &str = "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Say hello\nstages:\n  - name: write\n    agent: k-developer\n";
 
     fn server(label: &str) -> (CanvasServer, Arc<Counting>, Scratch) {
+        server_on(label, None).expect("the server starts")
+    }
+
+    fn server_on(
+        label: &str,
+        port: Option<u16>,
+    ) -> Result<(CanvasServer, Arc<Counting>, Scratch), CanvasError> {
         let dir = Scratch::new(&format!("canvas-mod-{label}"));
         std::fs::create_dir_all(dir.join("project/.konductor/workflows")).unwrap();
         std::fs::create_dir_all(dir.join("page")).unwrap();
@@ -426,6 +462,7 @@ mod tests {
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),
             page_dir: dir.join("page"),
+            port,
             launch_code: "code".to_string(),
             entry: entry.clone(),
             clock: Arc::new(SystemClock),
@@ -433,9 +470,184 @@ mod tests {
             owner_check: OWNER_CHECK,
             max_waits_per_run: MAX_WAITS_PER_RUN,
             max_waits_in_all: MAX_WAITS_IN_ALL,
-        })
-        .unwrap();
-        (server, entry, dir)
+        })?;
+        Ok((server, entry, dir))
+    }
+
+    /// A port that was free a moment ago: bound on port 0, read, dropped.
+    fn free_port() -> u16 {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        listener.local_addr().unwrap().port()
+    }
+
+    /// Starts a server on a free port. Another program may take the port between the pick and the bind, so a failed
+    /// bind picks again. This is a race with other programs, not with the code under test, and it takes no time.
+    fn server_on_a_free_port(label: &str) -> (u16, CanvasServer, Scratch) {
+        for _ in 0..50 {
+            let port = free_port();
+            if let Ok((server, _, dir)) = server_on(label, Some(port)) {
+                return (port, server, dir);
+            }
+        }
+        panic!("no free port could be bound in 50 tries");
+    }
+
+    /// The status line of the answer to `GET /` with the given `Host`.
+    fn status_for_host(port: u16, host: &str) -> String {
+        status_for_request(
+            port,
+            &format!("GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"),
+        )
+    }
+
+    /// The status line of the answer to a request that is sent as written.
+    fn status_for_request(port: u16, request: &str) -> String {
+        use std::io::{Read, Write};
+        let mut stream = std::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+        stream.write_all(request.as_bytes()).unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        answer.lines().next().unwrap_or_default().to_string()
+    }
+
+    #[test]
+    fn a_named_port_is_the_port_that_is_bound_and_that_the_server_reports() {
+        let (port, server, _dir) = server_on_a_free_port("named-port");
+        assert_eq!(server.port(), port);
+        assert!(server
+            .launch_address()
+            .starts_with(&format!("http://127.0.0.1:{port}/#")));
+        server.stop(Duration::ZERO);
+    }
+
+    #[test]
+    fn a_named_port_binds_the_loopback_address_and_no_other() {
+        let (port, server, _dir) = server_on_a_free_port("loopback-only");
+        // The kernel's own list of listeners says which address the socket has, not what the code meant to ask for.
+        #[cfg(target_os = "linux")]
+        assert_eq!(listening_addresses(port), vec!["0100007F".to_string()]);
+        // Asked on a non-loopback local address of this machine, nothing answers. There may be none, so the check only
+        // runs for an address the machine has.
+        if let Some(other) = non_loopback_ipv4() {
+            assert!(
+                std::net::TcpStream::connect_timeout(
+                    &SocketAddr::from((other, port)),
+                    Duration::from_millis(500)
+                )
+                .is_err(),
+                "the server answered on {other}"
+            );
+        }
+        server.stop(Duration::ZERO);
+    }
+
+    /// The local addresses, as the kernel writes them (`0100007F` is 127.0.0.1, `00000000` is every address), of the
+    /// IPv4 sockets that listen on `port`.
+    #[cfg(target_os = "linux")]
+    fn listening_addresses(port: u16) -> Vec<String> {
+        let table = std::fs::read_to_string("/proc/net/tcp").unwrap();
+        let suffix = format!(":{port:04X}");
+        table
+            .lines()
+            .skip(1)
+            .filter_map(|line| {
+                let mut fields = line.split_whitespace().skip(1);
+                let (local, state) = (fields.next()?, fields.nth(1)?);
+                // State 0A is LISTEN.
+                (state == "0A" && local.ends_with(&suffix))
+                    .then(|| local.trim_end_matches(&suffix).to_string())
+            })
+            .collect()
+    }
+
+    /// An IPv4 address of this machine that is not loopback, found without sending anything: a UDP socket "connected"
+    /// to a documentation address sends no packet and shows the local address the system would use.
+    fn non_loopback_ipv4() -> Option<Ipv4Addr> {
+        let socket = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+        socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).ok()?;
+        match socket.local_addr().ok()?.ip() {
+            std::net::IpAddr::V4(ip) if !ip.is_loopback() => Some(ip),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_port_that_is_held_is_refused_naming_the_port_and_leaves_the_holder_alone() {
+        let holder = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = holder.local_addr().unwrap().port();
+        match server_on("held-port", Some(port)) {
+            Err(CanvasError::PortBind(named, _)) => assert_eq!(named, port),
+            Err(other) => panic!("expected PortBind, got {other:?}"),
+            Ok(_) => panic!("a held port was bound"),
+        }
+        assert!(matches!(probe_port(port), Err(CanvasError::PortBind(p, _)) if p == port));
+        // The holder still listens, and a client reaches it: the failed bind did not take its place.
+        assert!(std::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_ok());
+        let (_, _) = holder.accept().expect("the holder got the connection");
+    }
+
+    /// The cross-user case: another program holds the port on every address, not only on loopback. Linux refuses a bind
+    /// beside a listener, so this is tested there only.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_port_held_on_every_address_is_refused() {
+        let holder = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
+        let port = holder.local_addr().unwrap().port();
+        assert!(matches!(
+            probe_port(port),
+            Err(CanvasError::PortBind(p, _)) if p == port
+        ));
+        assert!(matches!(
+            bind_loopback(Some(port)),
+            Err(CanvasError::PortBind(..))
+        ));
+    }
+
+    #[test]
+    fn a_bind_that_fails_is_a_port_bind_error_only_when_a_port_was_named() {
+        let failure = || std::io::Error::from(std::io::ErrorKind::AddrInUse);
+        assert!(matches!(
+            bind_error(Some(8123), failure()),
+            CanvasError::PortBind(8123, _)
+        ));
+        assert!(matches!(bind_error(None, failure()), CanvasError::Bind(_)));
+        // And a bind that works with no named port is a listener on a port the system picked.
+        assert!(bind_loopback(None).is_ok());
+    }
+
+    #[test]
+    fn with_a_named_port_only_the_host_of_that_port_is_accepted() {
+        let (port, server, _dir) = server_on_a_free_port("host-of-port");
+        let other = if port == u16::MAX { port - 1 } else { port + 1 };
+        assert!(status_for_host(port, &format!("127.0.0.1:{port}")).contains("200"));
+        assert!(status_for_host(port, &format!("127.0.0.1:{other}")).contains("403"));
+        assert!(status_for_host(port, &format!("localhost:{other}")).contains("403"));
+        // The name of the host is as good as its number, with the same port.
+        assert!(status_for_host(port, &format!("localhost:{port}")).contains("200"));
+        server.stop(Duration::ZERO);
+    }
+
+    #[test]
+    fn with_a_named_port_only_the_origin_of_that_port_is_accepted() {
+        let (port, server, _dir) = server_on_a_free_port("origin-of-port");
+        let other = if port == u16::MAX { port - 1 } else { port + 1 };
+        let post = |origin: &str| {
+            status_for_request(
+                port,
+                &format!(
+                    "POST /api/session HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: {origin}\r\n\
+                     Content-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+                ),
+            )
+        };
+        let wrong_port = post(&format!("http://127.0.0.1:{other}"));
+        assert!(wrong_port.contains("403"), "{wrong_port}");
+        let wrong_host = post(&format!("http://localhost:{other}"));
+        assert!(wrong_host.contains("403"), "{wrong_host}");
+        // Its own origin passes the check: the body is `{}`, with no code, so it is refused for that and not for this.
+        let own = post(&format!("http://127.0.0.1:{port}"));
+        assert!(!own.contains("403"), "{own}");
+        server.stop(Duration::ZERO);
     }
 
     fn run_body() -> json::Json {

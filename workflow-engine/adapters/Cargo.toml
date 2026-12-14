@@ -24,10 +24,19 @@ workflow-core = { path = "../core" }
 libc = "=0.2.189"
 
 # Safe wrappers for `pidfd_open` and `pidfd_send_signal`, so a process found by its marker is signalled through a handle
-# that pins it, and a pid that is reused cannot receive the signal. Linux only, no libc backend. The same version as the
-# CLI's lock file.
-[target.'cfg(target_os = "linux")'.dependencies]
-rustix = { version = "=1.1.6", default-features = false, features = ["process", "std"] }
+# that pins it, and a pid that is reused cannot receive the signal. On Linux it has no libc backend. The terminal uses
+# the same crate for `tcflush`, `tcgetattr`, `tcgetpgrp`, `poll`, `fstat` and a read of file descriptor 0, all safe,
+# because this crate forbids unsafe code. The same version as the CLI's lock file.
+[target.'cfg(unix)'.dependencies.rustix]
+version = "=1.1.6"
+default-features = false
+features = ["event", "fs", "process", "std", "stdio", "termios"]
+
+# A pseudo terminal for the terminal tests, and the calls that make it the controlling terminal of a child.
+[target.'cfg(target_os = "linux")'.dev-dependencies.rustix]
+version = "=1.1.6"
+default-features = false
+features = ["fs", "process", "pty", "std", "stdio", "termios"]
 
 # The test oracle that reads agent front matter as YAML 1.2 with anchors and aliases resolved. The same version as the
 # core crate's, so the lock file gains no package.

@@ -222,15 +222,17 @@ Run checks: none
 Files the trust hash covers:
   .konductor/workflows/hello-plan.yml (the workflow)
 
-Trust this workflow and run it? To confirm, type 8bb804da (the first 8 characters of the trust hash). Anything else cancels: 8bb804da
+Summary of 'hello-plan' above: 14 lines, trust hash 8bb804da.
+
+Trust 'hello-plan' (8bb804da) and run it? [y/N] y
 stage plan: passed
 stage implement: passed
 run 20261210-1738-3xbk4: passed (harness: fake, no agent ran)
 ```
 
-The first run asks before it does anything. That is the trust question, explained in the next section. Type the
-first 8 characters of the hash that your own screen shows, then press Enter. The run id on your screen is
-different from the one above.
+The first run asks before it does anything. That is the trust question, explained in the next section. Type `y` or
+`yes`, then press Enter. Anything else is no. The command drops keys you pressed before the question was on screen,
+so wait for the question to appear. The run id on your screen is different from the one above.
 
 ```bash
 cat .konductor/runs/<run-id>/state.json
@@ -338,8 +340,8 @@ konductor flow: The workflow `hello-plan` is not trusted, and there is no termin
 
 There are two ways to go on.
 
-**Trust it in a terminal.** `flow trust` prints the same summary you saw in section 4 and asks you to type the
-first 8 characters of the hash. A bare `y` does not confirm.
+**Trust it in a terminal.** `flow trust` prints the same summary you saw in section 4 and asks you to answer `y` or
+`yes`. Anything else is no.
 
 ```bash
 konductor flow trust hello-plan
@@ -361,7 +363,9 @@ Run checks: none
 Files the trust hash covers:
   .konductor/workflows/hello-plan.yml (the workflow)
 
-Trust this workflow and run it? To confirm, type 8bb804da (the first 8 characters of the trust hash). Anything else cancels: 8bb804da
+Summary of 'hello-plan' above: 14 lines, trust hash 8bb804da.
+
+Trust 'hello-plan' (8bb804da)? [y/N] y
 Trusted `hello-plan` (8bb804da18626effd35794f8ec9b4a168ffa0e5c92bb508617cfac21ac82bd56).
 ```
 
