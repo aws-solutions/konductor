@@ -1088,7 +1088,7 @@ konductor flow verify <run-id> [--trust <hash>] [--json]
 konductor flow stop <run-id> [--json]
 konductor flow trust <name> [--yes]
 konductor flow trust --revoke <name>
-konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers]
+konductor flow view <name> [--harness <kiro-cli|claude|fake>] [--fake-script <path>] [--end-leftovers] [--port <n>]
 ```
 
 A workflow is a YAML file, `<name>.yml`, that lists the stages of a piece of work and the agent that does each one.
@@ -1336,17 +1336,26 @@ directory or anything bigger is treated as not there, and a link is never follow
   `--json` the envelope's `code` tells them apart: `already_running` (with `run_id` and `pid`) or `lock_unreadable`.
 
 
-- `flow trust <name>` shows what the workflow will run and asks you to confirm it. To confirm, you type the first 8
-  characters of the trust hash, which the summary shows. A bare `y` does not confirm, so a key pressed before the
-  summary was on screen cannot trust a workflow you have not read. On a match it records the workflow's trust hash. On a
-  workflow that is already trusted at its current hash it says so and exits 0; `--yes` records it again without the
-  summary or the question. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
+- `flow trust <name>` shows what the workflow will run and asks you to confirm it: `Trust 'plan' (8bb804da)? [y/N]`,
+  with the workflow name and the first 8 characters of its trust hash. Only `y` or `yes`, in any case, confirms.
+  Anything else is no. The command shows the question first and then drops the input that was already waiting and the
+  input that arrives in the next 500 ms, so a key pressed before the question was on screen does not answer it. That
+  lowers the risk and does not remove it. On a slow remote terminal (ssh, mosh), input still in flight after the
+  500 ms can arrive later and answer the question, so do not type ahead there and read the question before you answer.
+  A `y` followed by Ctrl-D with no line end is not an answer: the line must end with Enter, and a partial line at the
+  end of the input is no. If something you typed in those 500 ms was dropped, the terminal says so. A terminal that
+  is not in line mode, a process that is not in the foreground of its terminal, and a command whose input and output
+  are different terminals cannot be asked, and the command exits 77 as it does without a terminal, naming which of
+  these it was. On yes it records the workflow's
+  trust hash. On a workflow that is already trusted at its current hash it says so and exits 0; `--yes` records it
+  again without the summary or the question. `flow run` and `flow verify` ask the same way, with `and run it` and
+  `and verify it` after the name. `flow trust --revoke <name>` removes the record. On a workflow that needs no trust (see
   below), `flow trust` says so, exits 0 and writes nothing. There is no repo-wide form.
 
 - `flow view <name>` starts the workflow canvas, a page that edits, checks, saves and runs one workflow, and makes a new
   one in the project's `.konductor/workflows/` (a session with no project folder answers `no_project`; with no git
   folder and no `.konductor/`, the working folder is the project), on the loopback
-  address (`127.0.0.1`, a port the system picks, never another address) and prints one line:
+  address (`127.0.0.1`, a port the system picks or the one that `--port` names, never another address) and prints one line:
   `http://127.0.0.1:<port>/#<code>`. Open it in a browser. It opens no browser itself. The code is in the fragment,
   which a browser never sends to a server. It works once and for 60 seconds, so open the address at once, or stop the
   command with Ctrl+C and start it again. The code is not in the process list or in any log line. Every call to the
@@ -1412,6 +1421,24 @@ directory or anything bigger is treated as not there, and a link is never follow
   $ konductor flow view hello-plan --harness fake --fake-script script.json
   http://127.0.0.1:34227/#d5f803450de8a39b039fc7a1d5e265e2e4d21fddcf3445438c184c0fe3496b32
   ```
+
+  **On a remote host.** `--port <n>` (1 to 65535) makes the server listen on that port of `127.0.0.1` and no other
+  address, and there is no flag for one. Without it the system picks a port. A port that cannot be bound exits `74`,
+  names the port and prints no launch address, and before the trust question is asked, so a taken port costs you no
+  answer. Open the tunnel first, then start `flow view`, because the launch code is good for one use and lasts 60
+  seconds from the moment it is printed. Use the same number on both sides of the tunnel. The server accepts only the
+  `Host` of its own port, so a tunnel with two numbers gets 403 `forbidden_host`:
+
+  ```text
+  $ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8123:127.0.0.1:8123 <host>
+  ```
+
+  Then on the host, `konductor flow view <name> --port 8123`, and open the printed address in the browser on your own
+  machine. Pick a port that nobody uses. If another user of the host holds it, `flow view` exits `74`. If another user
+  of your own machine holds it, `ssh` stops with an error because of `ExitOnForwardFailure=yes`. If `ssh` did not stop,
+  do not open the printed address: the launch code is in that address, and whatever listens on that port on your
+  machine could read it. That a held port is refused is tested on Linux only. On macOS and BSD a program that listens
+  on all addresses on the same port does not stop a bind to `127.0.0.1`, so pick an unused port there too.
 
 **Trust.** A project workflow runs only after you confirm it, once for each workflow. So does any workflow with a
 `run` check, in every scope, because the check starts a program with your rights. The summary shows each command whole.
@@ -1627,8 +1654,8 @@ when none or both runner harnesses are installed, or a stage agent that the harn
 `65` when the workflow has errors, `74` when the trust record cannot be kept or changed (no usable home folder, a file
 error, or a record that is damaged or from a newer Konductor; a record that cannot be read only trusts nothing), or when
 `flow run`, `flow trust`, `flow verify` or `flow stop` needs `HOME` and it is unset or not an absolute path, or when
-`flow view` has no page folder or cannot bind its port, `75` when the workspace lock refuses the run, and `77` when the
-workflow is not trusted and you did not confirm it, there was no terminal, or `--trust` did not match, or when the
+`flow view` has no page folder or cannot bind its port (with `--port`, the message names the port), `75` when the
+workspace lock refuses the run, and `77` when the workflow is not trusted and you did not confirm it, there was no terminal, or `--trust` did not match, or when the
 project root would be the home folder.
 
 

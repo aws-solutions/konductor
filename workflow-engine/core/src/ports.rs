@@ -451,10 +451,35 @@ pub trait TrustStore {
 pub trait Terminal {
     /// Whether a person can be asked. A run with no terminal must not wait for an answer.
     fn is_available(&self) -> bool;
-    /// Shows `summary`, asks `question` and gives `true` only when the person types `code`, ignoring case and the
-    /// space around it. Anything else, an empty answer and the end of the input included, is no. A code to type, and
-    /// not a bare yes, means that a key pressed before the summary was on screen cannot confirm it.
-    fn confirm(&mut self, summary: &str, question: &str, code: &str) -> bool;
+    /// Why nobody can be asked, as a clause that fits after "and": `None` when a person can be asked. The default says
+    /// that there is no terminal, which is all that a terminal that only knows yes or no can say.
+    fn why_unavailable(&self) -> Option<&'static str> {
+        (!self.is_available()).then_some("there is no terminal to ask")
+    }
+    /// Writes `summary` and then `question` to the person and makes sure both are on screen.
+    fn show(&mut self, summary: &str, question: &str);
+    /// Drops the input that is waiting, and the input that arrives soon after, so that a key pressed before the
+    /// question was on screen cannot answer it. Called after `show` and before `read_answer`. This lowers the risk
+    /// and does not remove it: input that is still on its way after the drop has ended can be read as the answer.
+    fn discard_pending_input(&mut self);
+    /// Reads one line of the answer, without its line end. `None` when the input has ended or cannot be read.
+    fn read_answer(&mut self) -> Option<String>;
+
+    /// Shows `summary` and `question` and gives `true` only when the person answers yes. The input is dropped after the
+    /// question is shown, because a question that is not on screen yet cannot be answered, and before the answer is
+    /// read, so that nothing typed earlier is. A terminal that does not override this method gets the order from here.
+    fn confirm(&mut self, summary: &str, question: &str) -> bool {
+        self.show(summary, question);
+        self.discard_pending_input();
+        self.read_answer().is_some_and(|answer| is_yes(&answer))
+    }
+}
+
+/// Whether `answer` is a yes: `y` or `yes` in any case, with the space and the line end (`\n` or `\r\n`) around it
+/// ignored. Anything else is no, a longer word that starts with `y` included.
+pub fn is_yes(answer: &str) -> bool {
+    let answer = answer.trim();
+    answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes")
 }
 
 /// A harness that runs agent stages. The tools of an agent are defined differently for each one.
@@ -534,6 +559,115 @@ mod tests {
     use super::*;
 
     const MARKER: &str = "0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn y_and_yes_in_any_case_confirm() {
+        for answer in [
+            "y",
+            "Y",
+            "yes",
+            "YES",
+            "Yes",
+            "yEs\n",
+            " yes \r\n",
+            "y\r\n",
+            "\ty\n",
+        ] {
+            assert!(is_yes(answer), "{answer:?}");
+        }
+    }
+
+    #[test]
+    fn anything_else_declines() {
+        for answer in [
+            "",
+            "\n",
+            "n",
+            "N",
+            "no",
+            "ye",
+            "yep",
+            "yes please",
+            "y\ty",
+            "yy",
+            "y n",
+            "yes.",
+            "\u{ff59}",
+            "1",
+        ] {
+            assert!(!is_yes(answer), "{answer:?}");
+        }
+    }
+
+    /// A terminal that records the order of the calls and answers from a line.
+    struct Recording {
+        calls: Vec<&'static str>,
+        answer: Option<&'static str>,
+    }
+
+    impl Terminal for Recording {
+        fn is_available(&self) -> bool {
+            true
+        }
+        fn show(&mut self, _summary: &str, _question: &str) {
+            self.calls.push("show");
+        }
+        fn discard_pending_input(&mut self) {
+            self.calls.push("discard");
+        }
+        fn read_answer(&mut self) -> Option<String> {
+            self.calls.push("read");
+            self.answer.map(str::to_string)
+        }
+    }
+
+    #[test]
+    fn confirm_shows_then_drops_the_input_then_reads_and_only_a_yes_confirms() {
+        for (answer, expected) in [
+            (Some("y"), true),
+            (Some("Yes"), true),
+            (Some("n"), false),
+            (Some(""), false),
+            (Some("yep"), false),
+            (None, false),
+        ] {
+            let mut terminal = Recording {
+                calls: Vec::new(),
+                answer,
+            };
+            assert_eq!(
+                terminal.confirm("summary", "question? "),
+                expected,
+                "{answer:?}"
+            );
+            assert_eq!(terminal.calls, ["show", "discard", "read"]);
+        }
+    }
+
+    /// A terminal that gives no reason says there is no terminal, and one that can be asked gives none.
+    #[test]
+    fn the_default_reason_for_a_terminal_that_cannot_be_asked_is_that_there_is_none() {
+        struct Closed;
+        impl Terminal for Closed {
+            fn is_available(&self) -> bool {
+                false
+            }
+            fn show(&mut self, _: &str, _: &str) {}
+            fn discard_pending_input(&mut self) {}
+            fn read_answer(&mut self) -> Option<String> {
+                None
+            }
+        }
+        assert_eq!(
+            Closed.why_unavailable(),
+            Some("there is no terminal to ask")
+        );
+        let open = Recording {
+            calls: Vec::new(),
+            answer: None,
+        };
+        assert_eq!(open.why_unavailable(), None);
+    }
 
     fn record(text: &str) -> Option<ProcessGroup> {
         ProcessGroup::from_json(&json::parse(text).unwrap())
