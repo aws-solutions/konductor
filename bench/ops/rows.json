@@ -614,6 +614,18 @@
         ["checklists","--skills","frontend-development","--run","k61-v2-r2","--config","worktrees/r61-bench/bench/ops/row61/config-v2-r2.json","--root","worktrees/r61-bench"],
         ["judge","--scale","outcome","--skills","frontend-development","--run","k61-v2-r2","--config","worktrees/r61-bench/bench/ops/row61/config-v2-r2.json","--root","worktrees/r61-bench"]
       ]
+    },
+    {
+      "id": "62", "title": "selection-test pilot (owner 12-14, skill loading): cap trigger --mode proxy, 1 repeat, on the 20 reviewed requests (10 should load, 10 near misses, bench/skill-evals) of code-review, program-planning, trade-off-evaluator and decision-research (row 50: 0 of 23 loads); on Kiro CLI the proxy makes 2 model calls a query, so 40 calls a skill; one trigger report a skill under /var/tmp/konductor-row62; no judge, no run",
+      "checkout": "r62-bench", "script": "bench/runner/bench.js", "args": ["{each}"], "planArgs": ["{each}", "--dry-run"],
+      "caps": [{ "via": "fixed", "value": 32, "unit": "credits" }], "approved": null,
+      "note": "Price: 40 calls a skill (20 queries x 1 repeat x 2). Measured: a proxy call cost 0.106 credits on average (24 calls, 2.54 credits, 2026-11-19; cap-playbook says about 0.09; the dry run's flat 0.1 gives 4.0 a skill). Expected 4.24 a skill, 16.96 for four. No per-call proxy ledger is stored, so the p90 of one call is taken as 1.81 x the mean (0.192): the ratio of p90 to mean of the Kiro one-turn answer calls of row 59, 1.773 over 0.979. p90 a skill 40 x 0.192 = 7.7, rounded up to 8; four skills 32. The proxy stops launching calls once spent reaches the budget (3 calls in flight, so it can pass by about 0.5). The flat 15 credits a call of the debt-paid engine does not apply: these are cap trigger's own calls. The pinned kiro-cli 3.7.0 is passed with --kiro-bin; cap trigger checks no sha256 for it (DEBT D-451). Free first: bench run-row 62 --plan.",
+      "each": [
+        ["cap","trigger","--cap","skill:code-review","--mode","proxy","--queries","worktrees/r62-bench/bench/skill-evals/skills/code-review/queries.json","--reps","1","--base","main","--repo-root","worktrees/r62-bench","--budget-credits","8","--kiro-bin","/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli","--out","/var/tmp/konductor-row62/code-review"],
+        ["cap","trigger","--cap","skill:program-planning","--mode","proxy","--queries","worktrees/r62-bench/bench/skill-evals/skills/program-planning/queries.json","--reps","1","--base","main","--repo-root","worktrees/r62-bench","--budget-credits","8","--kiro-bin","/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli","--out","/var/tmp/konductor-row62/program-planning"],
+        ["cap","trigger","--cap","skill:trade-off-evaluator","--mode","proxy","--queries","worktrees/r62-bench/bench/skill-evals/skills/trade-off-evaluator/queries.json","--reps","1","--base","main","--repo-root","worktrees/r62-bench","--budget-credits","8","--kiro-bin","/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli","--out","/var/tmp/konductor-row62/trade-off-evaluator"],
+        ["cap","trigger","--cap","skill:decision-research","--mode","proxy","--queries","worktrees/r62-bench/bench/skill-evals/skills/decision-research/queries.json","--reps","1","--base","main","--repo-root","worktrees/r62-bench","--budget-credits","8","--kiro-bin","/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli","--out","/var/tmp/konductor-row62/decision-research"]
+      ]
     }
   ]
 }

@@ -723,3 +723,41 @@ test('the CLI: run-row 3 --plan runs a real stub script from the checkout with t
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, new RegExp(`stub ws=${s.ws} args=--plan --cap 30`));
 });
+
+test('row 62 is the selection-test pilot: cap trigger --mode proxy, 1 repeat, per skill, no new script, fixed cap = the per-skill budgets, not approved yet', () => {
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '62');
+  assert.ok(r, 'row 62 is in the registry');
+  assert.equal(r.checkout, 'r62-bench');
+  assert.equal(r.script, 'bench/runner/bench.js', 'the existing entry, no new script file');
+  assert.equal(r.approved, null, 'the cap waits for the owner');
+  assert.deepEqual(r.args, ['{each}'], 'no {caps}: the cap is fixed and each entry carries its own --budget-credits');
+  assert.deepEqual(r.planArgs, ['{each}', '--dry-run']);
+  assert.equal(r.caps.length, 1);
+  assert.deepEqual([r.caps[0].via, r.caps[0].unit], ['fixed', 'credits']);
+  const flag = (e, f) => e[e.indexOf(f) + 1];
+  const skills = ['code-review', 'program-planning', 'trade-off-evaluator', 'decision-research'];
+  assert.deepEqual(r.each.map((e) => flag(e, '--cap')), skills.map((s) => `skill:${s}`));
+  const repo = path.join(__dirname, '..', '..', '..');
+  let sum = 0;
+  for (const [i, e] of r.each.entries()) {
+    assert.deepEqual(e.slice(0, 2), ['cap', 'trigger']);
+    assert.equal(flag(e, '--mode'), 'proxy');
+    assert.equal(flag(e, '--reps'), '1');
+    assert.equal(flag(e, '--base'), 'main');
+    assert.equal(flag(e, '--repo-root'), 'worktrees/r62-bench');
+    assert.equal(flag(e, '--kiro-bin'), '/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli', 'the pinned build');
+    assert.equal(flag(e, '--out'), `/var/tmp/konductor-row62/${skills[i]}`, 'outside home');
+    const queries = flag(e, '--queries');
+    assert.equal(queries, `worktrees/r62-bench/bench/skill-evals/skills/${skills[i]}/queries.json`);
+    assert.ok(fs.existsSync(path.join(repo, queries.replace('worktrees/r62-bench/', ''))), `${queries} is in the repository`);
+    assert.match(flag(e, '--budget-credits'), /^[1-9]\d*$/);
+    assert.ok(!e.includes('--dry-run'), 'the dry run comes from planArgs only');
+    sum += Number(flag(e, '--budget-credits'));
+  }
+  assert.equal(r.caps[0].value, sum, 'the row cap is the sum of the per-skill budgets');
+  const cmds = buildCommands(r, { ws: '/ws', plan: true });
+  assert.equal(cmds.length, 4);
+  assert.equal(cmds[0].args[0], '/ws/worktrees/r62-bench/bench/runner/bench.js');
+  assert.ok(cmds.every((c) => c.args.at(-1) === '--dry-run'));
+  assert.ok(buildCommands(r, { ws: '/ws', plan: false }).every((c) => !c.args.includes('--dry-run')));
+});
