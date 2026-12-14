@@ -67,8 +67,8 @@ function formatChecks(checks) {
   }
   const ready = !checks.some((c) => c.required && !c.ok);
   lines.push('', ready
-    ? 'Next: bench quickstart --run (the free toy plant walkthrough, about a minute), then bench init-agent --kind cli|strands --out DIR for your own agent.'
-    : 'Fix the missing required pieces above, then run bench quickstart again.');
+    ? 'Next, from the repository root:\n  node bench/runner/bench.js quickstart --run   (the free toy plant walkthrough, about a minute)\n  node bench/runner/bench.js init-agent --kind cli --family <family> --out DIR   (a starter for a command-line agent)\n  node bench/runner/bench.js init-agent --kind strands --out DIR   (a starter for a Strands agent)'
+    : 'Fix the missing required pieces above, then run node bench/runner/bench.js quickstart again.');
   return `${lines.join('\n')}\n`;
 }
 

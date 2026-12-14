@@ -86,7 +86,9 @@ test('the agent programs it looks for are the ones the harness descriptors decla
 
 test('formatChecks: one line per check, the fix under each miss, and a Next line that fits the result', () => {
   const ok = formatChecks(checkList(probe()));
-  assert.match(ok, /--run/);
+  assert.match(ok, /node bench\/runner\/bench\.js quickstart --run/);
+  assert.match(ok, /node bench\/runner\/bench\.js init-agent --kind cli --family <family> --out DIR/);
+  assert.match(ok, /node bench\/runner\/bench\.js init-agent --kind strands --out DIR/);
   assert.doesNotMatch(ok, /missing/i);
   const bad = formatChecks(checkList(probe({ nodeVersion: '18.0.0' })));
   assert.match(bad, /fix: .*Node 22/);
