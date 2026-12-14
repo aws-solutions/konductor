@@ -79,6 +79,9 @@ pub struct StartedRun {
 #[derive(Debug)]
 pub enum StartRefusal {
     TrustRequired,
+    /// A trust question is open at the terminal, so no other run starts until it is answered: a run would write to the
+    /// terminal that the person is reading.
+    TrustPending,
     /// The workflow cannot be trusted where it is, and no command helps. The text says what to do instead, for the
     /// `fix` of the answer.
     TrustImpossible(String),
@@ -98,15 +101,67 @@ pub enum StartRefusal {
 /// an active run, the harness. A run that starts holds the workspace lock until its thread ends.
 pub trait RunEntry: Send + Sync {
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal>;
+
+    /// Asks a person at the terminal of the server whether to trust the workflow in `request`, after `start` refused
+    /// with [`StartRefusal::TrustRequired`]. It runs while no start lock is held and can take up to a question's time
+    /// limit. A [`TrustAnswer::Yes`] means the trust record is written, and the server calls `start` once more with
+    /// the same request. The default asks nothing.
+    fn ask_to_trust(&self, request: &StartRequest) -> TrustAnswer {
+        let _ = request;
+        TrustAnswer::Unavailable
+    }
+
+    /// Takes the one place for a question, for a start that `start` refused with [`StartRefusal::TrustRequired`]. The
+    /// server calls it while it still holds the lock for starts, so any other start, which needs that lock, finds the
+    /// place taken and is refused with [`StartRefusal::TrustPending`] from then on, also during the checks that come
+    /// before the question is shown. `None` means another question has the place. The place is let go when the value
+    /// is dropped, however the question ends. The default has no such place.
+    fn begin_question(&self) -> Option<QuestionSlot> {
+        Some(Box::new(()))
+    }
+}
+
+/// The place for a question at the terminal, held from the refusal for trust to the end of the question.
+pub type QuestionSlot = Box<dyn Send>;
+
+/// What asking at the terminal came to. Only `Yes` and `No` are an answer of a person; each other value is a reason
+/// that no one answered, and the call that asked is refused as if nothing had been asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustAnswer {
+    /// The person trusted the workflow, and the record is written.
+    Yes,
+    /// The person declined, now or earlier in this session.
+    No,
+    /// The time limit ran out with no answer.
+    TimedOut,
+    /// The server is stopping or the terminal was interrupted.
+    Cancelled,
+    /// What the question has to show is longer than a terminal question may be.
+    TooLong,
+    /// A question went unanswered a moment ago, so none is asked yet.
+    Cooldown,
+    /// Another call has a question open.
+    Busy,
+    /// A run or a verify holds the workspace lock, so nothing is asked.
+    Locked,
+    /// There is no terminal to ask, or no way to record the answer.
+    Unavailable,
+}
+
+/// A workflow that a session has open: its name, the folder of workflows that holds it, and the scope that folder
+/// stands for.
+#[derive(Debug, Clone)]
+pub struct OpenRoot {
+    pub name: String,
+    pub source: FileSource,
+    pub scope: Scope,
 }
 
 /// What a server needs.
 pub struct CanvasConfig {
-    /// The workflow the session opens. Only the root can be loaded, saved, checked and run, and a create moves it.
-    pub root: String,
-    /// The folder of workflows that holds it, and the scope that folder stands for.
-    pub source: FileSource,
-    pub scope: Scope,
+    /// The workflow the session opens, or `None` for a session with nothing open, which a create, a copy or an open
+    /// fills. Only the root can be loaded, saved, checked and run, and a create moves it.
+    pub root: Option<OpenRoot>,
     /// Where a new file goes: the project's workflow folder, whatever folder the root came from, or the sentence that
     /// tells the user how to get one when the session has no project.
     pub new_files: Result<FileSource, String>,
@@ -159,15 +214,34 @@ pub(crate) struct Active {
     pub handle: JoinHandle<()>,
 }
 
-/// The workflow the session is on. A create moves all of it at once.
+/// The workflow the session is on, if any. A create moves all of it at once.
 #[derive(Debug, Clone)]
 pub(crate) struct Root {
-    pub name: String,
-    pub source: FileSource,
-    pub scope: Scope,
-    /// Counts the moves. A call that began on an earlier root compares it, because two roots can have the same name,
-    /// source and scope, and a file source has no equality.
+    /// `None` until a create, a copy or an open gives the session a workflow.
+    pub open: Option<OpenRoot>,
+    /// Counts the moves, from nothing to a workflow too. A call that began on an earlier root compares it, because two
+    /// roots can have the same name, source and scope, and a file source has no equality.
     pub generation: u64,
+}
+
+impl Root {
+    /// The open workflow, or the 409 that says there is none. Every call that needs a root asks here, at the place of
+    /// the contract's "`name` is the root" check.
+    pub(crate) fn require(&self) -> Result<&OpenRoot, api::ApiError> {
+        self.open.as_ref().ok_or_else(|| {
+            api::ApiError::new("no_workflow_open").with(
+                "fix",
+                workflow_core::json::Json::str(
+                    "Open one of your workflows, copy one from the Library, or make a new one.",
+                ),
+            )
+        })
+    }
+
+    /// The name of the open workflow.
+    pub(crate) fn name(&self) -> Option<&str> {
+        self.open.as_ref().map(|open| open.name.as_str())
+    }
 }
 
 pub struct Shared {
@@ -275,9 +349,7 @@ impl CanvasServer {
         let gate = guards::SessionGate::new(config.launch_code.clone(), config.clock.now_ms());
         let events = RunEvents::new(config.clock.clone());
         let root = Root {
-            name: config.root.clone(),
-            source: config.source.clone(),
-            scope: config.scope,
+            open: config.root.clone(),
             generation: 0,
         };
         let shared = Arc::new(Shared {
@@ -452,9 +524,11 @@ mod tests {
         std::fs::write(dir.join("project/.konductor/workflows/hello.yml"), WORKFLOW).unwrap();
         let entry = Arc::new(Counting(AtomicUsize::new(0)));
         let server = CanvasServer::start(CanvasConfig {
-            root: "hello".to_string(),
-            source: FileSource::under(&dir.join("project")),
-            scope: Scope::Project,
+            root: Some(OpenRoot {
+                name: "hello".to_string(),
+                source: FileSource::under(&dir.join("project")),
+                scope: Scope::Project,
+            }),
             new_files: Ok(FileSource::under(&dir.join("project"))),
             library: Box::leak(Box::new(Library::none())),
             project_root: dir.join("project"),

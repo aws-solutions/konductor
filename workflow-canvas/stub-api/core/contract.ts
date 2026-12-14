@@ -2,7 +2,7 @@
 
 /** Values that api/openapi.yaml fixes for this version of the API. */
 export const API_VERSION = 1;
-/** What the session reports. The contract also names `claude` and `fake`. */
+/** What the session reports. The contract also names `claude`, `kiro-cli-acp`, `claude-acp` and `fake`. */
 export const HARNESS = 'kiro-cli';
 export const MAX_TEXT_BYTES = 262_144;
 export const MAX_GOAL_CHARS = 2048;

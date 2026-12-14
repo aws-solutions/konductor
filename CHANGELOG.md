@@ -19,6 +19,10 @@ reference.
   be bound exits `74` and names the port, before the trust question is asked. `0` and anything that is not 1 to 65535 is a
   usage error (`64`). The launch code, the `Host` and `Origin` checks and the session token do not change. No contract
   change.
+- `konductor flow view` with no name starts the server with no workflow open: nothing is looked up and no trust
+  question is asked. The session leaves out `root`, `getWorkflow`, `saveWorkflow`, `checkWorkflow` and `startRun` answer
+  409 `no_workflow_open`, and `listRuns` answers an empty list, until a workflow is opened, copied or made (contract
+  version 1.30.0).
 - `workflow-canvas/`, a browser UI for designing and running workflows (Vite, React, Cloudscape), with CI.
 - Playwright end-to-end tests and screenshots for `workflow-canvas/`, run in CI.
 - HTTP API contract for the workflow canvas (`workflow-canvas/api/openapi.yaml`), checked by `npm run api:lint`.
@@ -180,8 +184,24 @@ reference.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 - `GET /api/runs/{id}` gives a run's whole goal as `goal`, on the real server and the stub (contract version 1.23.0).
-- A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.24.0).
-- `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.28.0).
+- `konductor flow run --harness kiro-cli-acp` and `--harness claude-acp` run each stage in an ACP adapter,
+  `kiro-cli acp` or `claude-agent-acp`, over newline-delimited JSON on its standard input and output (ACP version 1).
+  Neither is ever chosen without its name, and the CLI harnesses stay the default. The runner answers each permission
+  request from the allow rules of the agent file only, by the one-time option, and a refused request blocks the stage
+  with `SESSION_FAILED` and names the tool. Rules that Kiro keeps in its own stores are applied by Kiro first. A session
+  that does not run as the stage's agent fails the stage, and so does a stage during which the adapter rewrites the
+  agent file. Kiro builds that rewrite a writable agent file at session start therefore fail every `kiro-cli-acp` stage,
+  and a read-only agent file avoids it. For Claude Code the runner sets the permission mode `default` and reads project
+  settings only. Ctrl-C, SIGTERM and SIGHUP end the adapter's process group and halt the run, as on the CLI harnesses. A
+  missing adapter ends the run as a missing CLI does, and an adapter that serves only ACP version 2 is refused.
+  `konductor doctor` has a row for each adapter and warns below `kiro-cli` 3.5.0 and `claude-agent-acp` 0.108.1. The
+  adapter, the `--version` probe of `doctor`, and the sessions of the `kiro-cli` and `claude` harnesses run with a
+  `PATH` of the absolute folders only, so a file of the project cannot stand in for the `node` of an adapter or CLI
+  script. This covers every harness and the `run` checks, so a `run: npm test` check no longer finds
+  `node_modules/.bin` through a relative `PATH` entry. The canvas contract (1.28.0) lists `kiro-cli-acp` and
+  `claude-acp` as values of `Harness`.
+- A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
+- `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.34.0).
 
 ### Changed
 
@@ -195,6 +215,23 @@ reference.
   that is not in the foreground of its terminal, and a command whose input and output are different terminals cannot
   be asked, and the command exits 77 as it does without a terminal, naming which of these it was. `--yes` and
   `--trust <hash>` are unchanged.
+- A Run from the canvas page of a workflow that is not trusted puts the trust question to the terminal of `flow view`,
+  where it used to answer `trust_required` at once. The terminal shows the summary and also every stage's prompt in full
+  with its `{run.<param>}` references unfilled, the params with their defaults and each stage's outcome, with control
+  and bidi characters written as `\u{..}` escapes, and every line the page wrote starts with `| `. A `y` trusts that
+  text, as `flow trust` does. The goal and params of each Run are filled in later and are listed apart under a heading
+  that says a `y` does not cover them, so a later Run of the same file with another goal asks nothing. The terminal
+  then asks `Trust 'plan' (8bb804da) and run it? [y/N]`. A question that would take more than 200 rows (long lines
+  count as the rows they wrap to, and three or more blank lines, or identical ones, show as one marker) plus the
+  closing three lines, or 16 KiB, is not asked; the page gets `trust_required` and the terminal says to run
+  `konductor flow trust`. You have
+  12 seconds to answer. A `y` records the trust and the Run starts, so the page waits up to 12 seconds on that call. A
+  `n` is `trust_declined` and the same file is not asked about again in that `flow view`. No answer, Ctrl+C, a closed
+  terminal, a terminal that cannot be asked, and a run or verify that holds the workspace lock all leave today's
+  `trust_required`. After an unanswered question nothing is asked for 10 seconds, and after three refusals or
+  unanswered questions nothing more is asked in that `flow view`. Any other start while a question is open gets
+  `trust_pending` and starts nothing. The canvas API contract is version 1.29.0 and adds the codes `trust_pending` and
+  `trust_declined`.
 - `library/k-adversarial-pull-request-review` writes its `Passes run:` line in the SOP's exact shape.
 - `library/k-code-review-workflow` reviews each file's contents when it has to scan a folder instead of a diff.
 - `library/k-codebase-analysis` takes `focus_areas` and reports only the sections it names.
@@ -229,6 +266,7 @@ reference.
 
 ### Security
 
+- The invocation log in `~/.konductor/logs/konductor.log` no longer records the values of `--goal` and `--param`.
 - `konductor flow run` no longer takes the `.konductor/manifest` of a repository as proof that an installed agent,
   command or skill file is unchanged. `konductor install` and `konductor update` now record the hash of each file they
   write in the install index in your home folder, and only those records leave a file out of the trust hash, so a

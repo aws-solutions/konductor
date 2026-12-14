@@ -122,7 +122,10 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'cannot_resume',
     'harness_unavailable',
     'trust_required',
+    'trust_pending',
+    'trust_declined',
     'no_project',
+    'no_workflow_open',
   ],
   '413': ['too_large'],
   '422': ['invalid_workflow', 'bad_params', 'not_available'],
@@ -1268,6 +1271,51 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.29.0 lets a run start wait up to 12 seconds for a person and adds two 409 codes', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.29\.0 adds: `POST \/api\/run` can take up to 12 seconds to answer while a person answers a question in the terminal of `konductor flow view`, and the codes `trust_pending` and `trust_declined`\. A client gives that call at least 15 seconds\. A client with a shorter timeout can see its call abort, and the page then says it is not known whether the run started\. A client that does not know the codes treats them like any other 409/,
+      );
+      expect(description).toMatch(
+        /A client that does not know the codes treats them like any other 409\. The question shows the text of the workflow, and a yes trusts that text\. The goal and the params of a Run are not part of it, so a later Run of the same bytes with other values asks nothing\. A question that would take more than 200 rows plus the closing three lines, or 16 KiB, is not asked, and the answer is `trust_required`\. While a question is open, every other start is answered `trust_pending`\./,
+      );
+      const run = spec.paths['/api/run']?.['post'] as unknown as {
+        description: string;
+      };
+      expect(words(run.description)).toMatch(
+        /returns with its id, at once unless the workflow is not trusted and `flow view` can ask a person, which can take up to 12 seconds/,
+      );
+    });
+
+    it('puts trust_pending and trust_declined at the step of trust_required, with no fix for either', () => {
+      expect(words(spec.info.description)).toMatch(
+        /`trust_pending` and `trust_declined` come at the same step as `trust_required`, and take its place when `flow view` asks a person/,
+      );
+      const body = jsonBodyOf(spec, 'POST /api/run', '409');
+      expect(namedExample(body, 'pending')).toEqual({
+        error: 'A trust question is already open in the terminal of flow view.',
+        code: 'trust_pending',
+      });
+      expect(namedExample(body, 'declined')).toEqual({
+        error: 'The workflow was not trusted in the terminal of flow view.',
+        code: 'trust_declined',
+      });
+      const unanswered = namedExample(body, 'unanswered');
+      expect(unanswered['code']).toBe('trust_required');
+      expect(unanswered['error']).toBe(
+        'The trust question was not answered in time.',
+      );
+      expect(unanswered['fix']).toBe(
+        'Run `konductor flow trust hello` in a terminal, then try again.',
+      );
+      const codes = (
+        spec.components.schemas['ErrorCode'] as unknown as { enum: string[] }
+      ).enum;
+      expect(codes).toEqual(
+        expect.arrayContaining(['trust_pending', 'trust_declined']),
+      );
+    });
+
     it('says that version 1.18.0 only adds the project root and the two calls of your workflows', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.18\.0 only adds: the session gains `project_root`, and the operations `listWorkflows` and `openWorkflow`/,
@@ -1280,15 +1328,79 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('says that version 1.24.0 only adds the params of a run', () => {
+    it('says that version 1.30.0 adds no_workflow_open and lets the session leave out root', () => {
       expect(words(spec.info.description)).toMatch(
-        /Version 1\.24\.0 only adds: a run read through `GET \/api\/runs\/\{id\}` gains `params`, every param value it started with\. A client that does not read it is not affected\./,
+        /Version 1\.30\.0 adds the error code `no_workflow_open` \(409\), and `root` of the session may be left out/,
       );
     });
 
-    it('says that version 1.28.0 only adds resumeRun, cannot_resume and resumed_from', () => {
+    it('makes the root of a session optional, and a root that is there a name', () => {
+      const session = spec.components.schemas['SessionResponse']!;
+      expect(session['required']).not.toContain('root');
+      const property = (session['properties'] as Record<string, Schema>)[
+        'root'
+      ]!;
+      expect(valueMatchesSchema(property, 'hello')).toBe(true);
+      expect(valueMatchesSchema(property, null)).toBe(false);
+    });
+
+    it('names no_workflow_open in the 409 of all four calls that need a root, and lists it as an error code', () => {
+      const calls = [
+        'GET /api/workflow',
+        'PUT /api/workflow',
+        'POST /api/validate',
+        'POST /api/run',
+      ];
+      for (const call of calls) {
+        const [method, path] = call.split(' ') as [string, string];
+        const answer =
+          spec.paths[path]?.[method.toLowerCase()]?.responses?.['409'];
+        // The answer is the description of the 409, or a shared answer with an example that has the code and a `fix`.
+        expect(JSON.stringify(answer), call).toContain('no_workflow_open');
+      }
+      for (const call of ['GET /api/workflow', 'POST /api/validate']) {
+        const [method, path] = call.split(' ') as [string, string];
+        const answer =
+          spec.paths[path]?.[method.toLowerCase()]?.responses?.['409'];
+        expect(JSON.stringify(answer), call).toContain('"fix"');
+      }
+      const errorCode = spec.components.schemas['ErrorCode']!;
+      expect(errorCode['enum']).toContain('no_workflow_open');
+    });
+
+    it('puts the 409 of a session with no workflow in the order of checks, before the hash and the text', () => {
+      const text = words(spec.info.description);
+      expect(text).toMatch(
+        /`name` is the root \(with no workflow open: 409 `no_workflow_open`, whatever the name\), `base_hash` format, the workflow text/,
+      );
+      expect(text).toMatch(
+        /before 403 and 404 about the name, before the `base_hash` format \(400 `bad_hash`\), and before the 413 and 422 checks of the text/,
+      );
+    });
+
+    it('puts no_workflow_open before the trust refusals, and tells the versions in order', () => {
+      const text = words(spec.info.description);
+      expect(text).toMatch(
+        /For `startRun` it also comes before 409 `trust_required`, `trust_pending` and `trust_declined`: with no workflow open there is nothing to trust, so nothing is asked in the terminal of `flow view` and nothing is trusted/,
+      );
+      const at = (needle: string): number => text.indexOf(needle);
+      expect(at('Version 1.23.0 only adds')).toBeGreaterThan(-1);
+      expect(at('Version 1.28.0 only adds')).toBeGreaterThan(
+        at('Version 1.23.0'),
+      );
+      expect(at('Version 1.29.0 adds')).toBeGreaterThan(at('Version 1.28.0'));
+      expect(at('Version 1.30.0 adds')).toBeGreaterThan(at('Version 1.29.0'));
+    });
+
+    it('says that version 1.32.0 only adds the params of a run', () => {
       expect(words(spec.info.description)).toMatch(
-        /Version 1\.28\.0 only adds: the operation `resumeRun`, the error code `cannot_resume` with its `reason`, and `resumed_from` on a run that a resume started\. A client that does not call `resumeRun` is not affected\./,
+        /Version 1\.32\.0 only adds: a run read through `GET \/api\/runs\/\{id\}` gains `params`, every param value it started with\. A client that does not read it is not affected\./,
+      );
+    });
+
+    it('says that version 1.34.0 only adds resumeRun, cannot_resume and resumed_from', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.34\.0 only adds: the operation `resumeRun`, the error code `cannot_resume` with its `reason`, and `resumed_from` on a run that a resume started\. A client that does not call `resumeRun` is not affected\./,
       );
     });
 
@@ -1835,7 +1947,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.28.0');
+      expect(info.version).toBe('1.34.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2530,10 +2642,25 @@ describe('workflow canvas API contract', () => {
       });
     });
 
-    it('names the three harnesses, one of them for tests', () => {
-      expect(schema('Harness')['enum']).toEqual(['kiro-cli', 'claude', 'fake']);
+    it('names the five harnesses, the two ACP ones that flow run records and one for tests', () => {
+      expect(schema('Harness')['enum']).toEqual([
+        'kiro-cli',
+        'claude',
+        'kiro-cli-acp',
+        'claude-acp',
+        'fake',
+      ]);
+      expect(String(schema('Harness')['description'])).toMatch(
+        /`kiro-cli-acp` and\s+`claude-acp` run it through an ACP adapter/,
+      );
       expect(String(schema('Harness')['description'])).toMatch(
         /`fake` is for tests only/,
+      );
+    });
+
+    it('says that version 1.28.0 only adds the two ACP harness names', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.28\.0 only adds two values to `Harness`: `kiro-cli-acp` and `claude-acp`, the names that `konductor flow run` records for a run whose stages go through an ACP adapter\./,
       );
     });
 
@@ -2615,7 +2742,10 @@ describe('workflow canvas API contract', () => {
 
     it('ends the trust of a workflow with any save that changes its bytes', () => {
       const description = words(spec.info.description);
-      expect(description).toMatch(/never grants it or moves a trust record/);
+      expect(description).toMatch(
+        /no call of this contract grants trust or moves a trust record\. A person can confirm in the terminal of `konductor flow view`, which asks when a Run needs it and has a terminal\. The page cannot answer that question/,
+      );
+      expect(description).not.toMatch(/never grants it/);
       expect(description).toMatch(
         /A save that changes the bytes of the workflow ends its trust/,
       );
