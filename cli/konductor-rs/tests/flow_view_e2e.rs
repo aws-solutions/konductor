@@ -513,6 +513,57 @@ fn a_canvas_run_that_leaves_no_output_logs_the_file_and_tells_the_page_only_the_
     assert!(log.contains("stage note: NOTE.md: not there"), "{log}");
 }
 
+/// A run read through the canvas carries its whole goal, and the server's standard error never holds it.
+#[test]
+fn a_canvas_run_gives_the_page_its_goal_and_keeps_it_out_of_the_log() {
+    let project = Project::new("goal");
+    let trusted = project.run(&["flow", "trust", "hello-plan", "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let mut view = project.view();
+    view.sign_in();
+    let mut stderr = view.child.stderr.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    let goal = "Write the plan for GOAL-7f3kq";
+    let start = serde_json::json!({"params": {"goal": goal}}).to_string();
+    let (status, _, body) = view.call("POST", "/api/run", Some(&start));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    let run = loop {
+        let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            break json["run"].clone();
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(run["status"], "passed", "{run}");
+    assert_eq!(run["goal"], goal, "{run}");
+    let (status, _, body) = view.call("GET", "/api/runs", None);
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("GOAL-7f3kq"), "{body}");
+    assert_eq!(view.stop("HUP").code(), Some(0));
+    let log = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("standard error was read to its end");
+    assert!(!log.contains("GOAL-7f3kq"), "{log}");
+}
+
 /// Starts `flow view` on a project that holds `workflow` as `name`, with the fake harness and a script whose stage
 /// `note` writes `NOTE.md`. The workflow is trusted. Standard error is read on a thread, and its text comes on the
 /// channel when the server ends.
