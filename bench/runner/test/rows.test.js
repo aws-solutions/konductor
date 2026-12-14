@@ -209,6 +209,16 @@ test('a pinSkills row also waits until a file of the ref holds a named text, for
   assert.equal(state(null).state, 'waiting', 'a file the ref does not have waits');
 });
 
+test('a row that waits for a row and for its pinned text names both waits (12-14: 56-b2 waits for 56-b1 and the precedence clause)', () => {
+  const text = 'A loaded skill gives method and checks, not the deliverable.';
+  const pin = { checkout: 'skills', ref: 'origin/main', prs: [644], contains: [{ file: 'context/k-core-rules.md', text }] };
+  const s = setUp([row('56-b1'), row('56-b2', { needs: ['56-b1'], pinSkills: pin })]);
+  const { git } = stubGit(['a (#644)']);
+  const g = (dir, args) => (args[0] === 'show' ? { status: 0, stdout: '# Core rules\n' } : git(dir, args));
+  const st = rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [], git: g }).get('56-b2');
+  assert.deepEqual([st.state, st.why], ['waiting', `waits for row 56-b1; waits for "${text}" in context/k-core-rules.md merged into origin/main (worktrees/skills); --override-merged starts without it`]);
+});
+
 test('run-row of a pinSkills row fetches the ref, refuses while a PR is missing, and with all merged moves the skills checkout to the ref and records its sha', () => {
   const pin = { checkout: 'skills', ref: 'origin/main', prs: [644] };
   const s = setUp([row('56a', { pinSkills: pin })]);

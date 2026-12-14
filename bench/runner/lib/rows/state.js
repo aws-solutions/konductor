@@ -151,13 +151,16 @@ function statusLine(row, ctx) {
   return text ? text.split('\n')[0].trim() : '';
 }
 
-/** The first reason a row cannot start yet (a row it needs, or a file), or null. */
+/**
+ * Every reason a row cannot start yet, joined by '; ' (a row it needs, a file, then its pinned skill tree), or null. All
+ * are named so a plan shows what is left after the row it needs ends (12-14: 56-b2 also waits for the precedence clause).
+ */
 function waitingFor(row, ctx, done) {
   const open = (row.needs || []).filter((n) => !done.has(n));
-  if (open.length) return `waits for row ${open.join(', ')}`;
   const file = (row.needsFile || []).find((f) => !fs.existsSync(expand(f.path, row, ctx.ws)));
-  if (file) return `waits for: ${file.why}`;
-  return row.pinSkills && !ctx.overrideMerged ? pinReason(row, ctx.ws, ctx.git) : null;
+  const pin = row.pinSkills && !ctx.overrideMerged ? pinReason(row, ctx.ws, ctx.git) : null;
+  const why = [open.length ? `waits for row ${open.join(', ')}` : null, file ? `waits for: ${file.why}` : null, pin].filter(Boolean);
+  return why.length ? why.join('; ') : null;
 }
 
 /**
