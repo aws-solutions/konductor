@@ -393,6 +393,20 @@ test('rows that share one script and start with {each} are told apart by checkou
   assert.deepEqual(view([]), { 54: 'ready', '55a': 'ready', 55: 'ready' });
 });
 
+test('a job is matched to its row by real path: KONDUCTOR_WS and the job may spell the folder differently (/home and /local/home)', () => {
+  const s = setUp([]);
+  const alias = path.join(mkScratch('rows-alias-'), 'ws');
+  fs.symlinkSync(s.ws, alias);
+  const rows = [row('54', { checkout: 'r54-bench', script: 'scripts/bench/job.js', args: ['{each}', '--root', '{CO}'], each: [['judge', '--run', 'main-r1']] })];
+  const job = (ws) => ({ pid: 77, cmd: ['node', path.join(ws, 'worktrees', 'r54-bench', 'scripts/bench/job.js'), 'judge', '--run', 'main-r1'] });
+  fs.mkdirSync(path.join(s.ws, 'worktrees', 'r54-bench', 'scripts', 'bench'), { recursive: true });
+  fs.writeFileSync(path.join(s.ws, 'worktrees', 'r54-bench', 'scripts', 'bench', 'job.js'), '');
+  for (const [ws, jobWs] of [[alias, s.ws], [s.ws, alias], [alias, alias], [s.ws, s.ws]]) {
+    assert.equal(rowStates(rows, { ws, procs: [job(jobWs)] }).get('54').state, 'running', `ws ${ws}, job under ${jobWs}`);
+  }
+  assert.equal(rowStates(rows, { ws: alias, procs: [{ pid: 77, cmd: ['node', '/other/worktrees/r54-bench/scripts/bench/job.js', 'judge', '--run', 'main-r1'] }] }).get('54').state, 'ready');
+});
+
 test('a job started by a row\'s live run record is that row, not an earlier row with the same script and run ids (12-14: 54e shown as 54)', () => {
   const s = setUp([]);
   const each = (id, runs) => row(id, { checkout: 'r54-bench', script: 'scripts/bench/job.js', args: ['{each}', '--root', '{CO}'], each: runs.map((r) => ['judge', '--run', r]) });

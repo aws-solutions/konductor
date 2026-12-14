@@ -87,10 +87,18 @@ function matcher(row) {
  * job of another row or another checkout is not taken for this one.
  */
 function isEachJob(row, proc, ws) {
-  const script = path.join(checkoutDir(row, ws), row.script);
+  const script = realOr(path.join(checkoutDir(row, ws), row.script));
   const runs = new Set(row.each.filter((entry) => entry.includes('--run')).map((entry) => entry[entry.indexOf('--run') + 1]));
   const at = proc.cmd.indexOf('--run');
-  return proc.cmd.includes(script) && at >= 0 && runs.has(proc.cmd[at + 1]);
+  const name = path.basename(row.script);
+  // By real path: KONDUCTOR_WS and the job's own command line may spell one folder two ways (/home and /local/home, D-452).
+  const hasScript = proc.cmd.some((c) => path.basename(c) === name && realOr(c) === script);
+  return hasScript && at >= 0 && runs.has(proc.cmd[at + 1]);
+}
+
+/** The real path of `p` (links resolved), or `p` resolved as written when it does not exist. */
+function realOr(p) {
+  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
 }
 
 /** The first process that matches the row: every word of its matcher is in the process's command line. */
