@@ -148,6 +148,7 @@ function cmdRunRow(opts, deps = {}) {
     if (opts.parallel !== undefined && !(row.overrides || {}).parallel) return refuse([`row ${row.id} has no --parallel override`]);
     const cmds = row.blocked || !row.script ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
     const why = refusals(row, c, opts);
+    if ((row.eachOff || []).length) out(`row ${row.id}: ${row.eachOff.length} each entries parked (eachOff), not run; move them back to each to run them`);
     if (opts.plan) {
       if (!cmds.length) return refuse(why);
       const exit = runAll(cmds, c.ws, { ...deps, out });

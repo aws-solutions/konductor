@@ -484,6 +484,18 @@ test('an each-row with continueOnExit runs on past those exit codes, stops at an
   assert.throws(() => loadRows((() => { fs.writeFileSync(s.rowsFile, JSON.stringify({ rows: [row('9', { continueOnExit: [0] })] })); return s.rowsFile; })()), /continueOnExit/);
 });
 
+test('eachOff parks each entries: they are not run by a start or a --plan, the plan says how many are parked, and a bad eachOff is refused (12-13: row 59 part b)', () => {
+  const s = setUp([row('59', { script: 'bench/x.js', args: ['{each}'], planArgs: ['{each}', '--dry-run'], each: [['a'], ['b']], eachOff: [['c'], ['d'], ['e']] })]);
+  fs.writeFileSync(path.join(s.ws, 'worktrees', 'co', 'bench', 'x.js'), '');
+  assert.equal(cmdRunRow({ _: ['59'], plan: true }, s.deps), 0);
+  assert.deepEqual(s.calls.map((c) => c.args.slice(1)), [['a', '--dry-run'], ['b', '--dry-run']]);
+  assert.match(s.lines.join('\n'), /row 59: 3 each entries parked \(eachOff\), not run; move them back to each to run them/);
+  s.calls.length = 0;
+  assert.equal(cmdRunRow({ _: ['59'] }, s.deps), 0);
+  assert.deepEqual(s.calls.map((c) => c.args.slice(1)), [['a'], ['b']]);
+  assert.throws(() => loadRows((() => { fs.writeFileSync(s.rowsFile, JSON.stringify({ rows: [row('9', { eachOff: ['x'] })] })); return s.rowsFile; })()), /eachOff must be a list of arg lists/);
+});
+
 test('--plan runs the plan args, not the paid ones, starts even where a start would refuse, writes no record, and prints the gate verdict', () => {
   const s = setUp([row('1', { approved: null, planArgs: ['--plan', '{caps}'] })]);
   assert.equal(cmdRunRow({ _: ['1'], plan: true }, s.deps), 0);
@@ -594,15 +606,17 @@ test('row 59 runs only the v3 arm (fa2025d1b, 0ffd0de40), reads the stored row 5
   assert.deepEqual(r.caps, [{ via: 'fixed', value: 107, unit: 'credits' }, { via: 'fixed', value: 6, unit: 'USD' }]);
   assert.deepEqual(r.continueOnExit, [3]);
   const flag = (e, f) => e[e.indexOf(f) + 1];
-  const runs = r.each.map((e) => flag(e, '--run'));
+  const all = [...r.each, ...r.eachOff];
+  const runs = all.map((e) => flag(e, '--run'));
   assert.ok(runs.every((run) => /^k59-(sp|td)-v3-r[12]$/.test(run)), 'no stored arm (k57-*, k-main-*) is asked again');
   const partB = (e) => /config-b-/.test(flag(e, '--config'));
-  const jobs = r.each.map((e) => `${e[0]} ${partB(e) ? 'B' : 'A'} ${flag(e, '--run')}`);
+  assert.ok(r.each.every((e) => !partB(e)) && r.eachOff.every(partB), '12-13: part b is parked (eachOff), part a runs');
+  const jobs = all.map((e) => `${e[0]} ${partB(e) ? 'B' : 'A'} ${flag(e, '--run')}`);
   assert.equal(jobs.filter((j) => j.startsWith('pairs A')).length, 4, 'reading A: 4 answer runs on the held-out tasks');
   assert.equal(jobs.filter((j) => j.startsWith('pairs B')).length, 4, 'reading B: 4 answer runs on the stored rules tasks');
   assert.equal(jobs.filter((j) => j.startsWith('judge')).length, 8);
   const repo = path.join(__dirname, '..', '..', '..');
-  for (const e of r.each) {
+  for (const e of all) {
     const items = partB(e);
     if (e[0] === 'judge') assert.equal(flag(e, '--scale'), items ? 'items' : 'outcome');
     assert.equal(flag(e, '--root'), items ? 'worktrees/r55-bench' : 'worktrees/r57-bench');
@@ -615,6 +629,7 @@ test('row 59 runs only the v3 arm (fa2025d1b, 0ffd0de40), reads the stored row 5
     assert.equal(config.shared_control_run, items ? `k-main-r${rep}` : `k57-main-r${rep}`, 'without and old come from the stored run of the same rep');
     assert.equal(config.subject_backend, 'kiro');
     assert.equal(config.subject_concurrency, 1, 'one answer at a time: the cap holds one 15-credit reserve, not three (12-13 stop, exit 5)');
+    assert.equal(config.kiro_cap_credits, items ? 239 : 330, '27 credits of cap moved from the r55 ledger to the r57 ledger; the row total stays 107');
     assert.deepEqual(Object.keys(config.models.judges).sort(), ['deepseek', 'grok', 'luna']);
     assert.equal(config.read_b_stale_rules, items);
     assert.equal(config.baselines_root, items ? null : 'bench/heldout/r57');

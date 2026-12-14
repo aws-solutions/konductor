@@ -33,7 +33,7 @@
     "grok": 2
   },
   "judge_backend_by_seat": {},
-  "kiro_cap_credits": 303,
+  "kiro_cap_credits": 330,
   "skills_root": "../r59-td-v3",
   "only_tasks": null,
   "shared_control_run": "k57-main-r1",
