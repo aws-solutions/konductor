@@ -391,6 +391,8 @@ struct Kept {
     /// one. Each turn ends with one `result`, so fewer results than turns plus one means the last turn has none.
     results: usize,
     typed_turns: usize,
+    /// How many typed-session `result` lines were cut before their result string ended, so their outputs are lost.
+    cut_turns: usize,
 }
 
 impl Kept {
@@ -440,7 +442,7 @@ impl Kept {
             self.cut_reply = read_head_result(line);
         }
         if self.turns.is_some() && is_result_line(line, cut) {
-            // A cut line is read from the start the launcher kept, so a long reply still gives its outputs.
+            // A cut line gives its outputs only when its result string ends inside the kept start.
             let reply = if cut {
                 read_head_result(line)
             } else {
@@ -448,6 +450,9 @@ impl Kept {
             };
             if let Some(Reply::Result(text)) = &reply {
                 self.keep_turn_outputs(text);
+            }
+            if cut && !matches!(reply, Some(Reply::Result(_) | Reply::Failed(_))) {
+                self.cut_turns += 1;
             }
             self.results += 1;
             if let Some(turns) = &self.turns {
@@ -905,6 +910,17 @@ impl Harness for ClaudeHarness<'_> {
                 None,
             );
         }
+        if kept.cut_turns > 0 {
+            let count = kept.cut_turns;
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!(
+                    "stage `{stage}`: {count} typed turn(s) printed a result too long to read, so their outputs are not known."
+                ),
+                None,
+            );
+        }
         // Each turn ends with one `result`, so a typed session with fewer results than turns has none for its last
         // turn, and the reply read from the output would be an earlier turn's.
         let last_turn_unanswered = typed_session && kept.results < kept.typed_turns + 1;
@@ -1189,6 +1205,32 @@ mod tests {
         assert!(line.len() > 70_000);
         kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
         assert_eq!(kept.turn_outputs, ["ONE.txt"]);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the cut line ended the turn"
+        );
+    }
+
+    #[test]
+    fn a_long_reply_cut_inside_its_result_gives_no_outputs_and_is_counted() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let text = format!(
+            "{}\nKONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": [\"ONE.txt\"]}}",
+            "x".repeat(70_000)
+        );
+        let line = real_order_result(&text, "");
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert!(kept.turn_outputs.is_empty());
+        assert_eq!(kept.cut_turns, 1, "the lost outputs are counted for a note");
         assert_eq!(
             pipe.0.lock().unwrap().len(),
             2,
