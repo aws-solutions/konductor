@@ -1274,7 +1274,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   top-level `result` string is complete there. Otherwise the reply reads as above, and the stderr line says the output
   was truncated. A session that exited with another status stays a failure. A last `result` message with
   `"is_error": true` is `SESSION_FAILED` whatever the exit status, with its text on stderr, secret-looking values
-  hidden. A failed session also shows the last 4 KiB of its standard error under the failure line, as on `kiro-cli`.
+  hidden as best effort (a short or dotted secret can still show). A failed session also shows the last 4 KiB of its
+  standard error under the failure line, as on `kiro-cli`.
   Claude Code looks for `.claude/agents` in the project root, in each folder above it up to the git top folder (the
   nearest wins), and then in your home folder, and the catalog that checks the stages looks in the same places and in
   the same order. If a stage's agent is in none of them, `flow run` exits `64` before the first stage, in the same way
