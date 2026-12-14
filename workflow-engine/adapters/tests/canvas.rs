@@ -31,7 +31,7 @@ use workflow_adapters::{
     Scope, Script, SimulatedClock, Status, SystemClock, SystemLauncher,
 };
 use workflow_core::checks::Project;
-use workflow_core::input::{LinePipe, StageInputs, TurnEnd, UserLines};
+use workflow_core::input::{LinePipe, PipeClosed, StageInputs, TurnEnd, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::model::{Check, CheckKind};
 use workflow_core::ports::{
@@ -143,8 +143,9 @@ struct Typed {
 struct Lines(Arc<Mutex<Vec<String>>>);
 
 impl LinePipe for Lines {
-    fn write_line(&mut self, line: &str) {
+    fn write_line(&mut self, line: &str) -> Result<(), PipeClosed> {
         self.0.lock().unwrap().push(line.to_string());
+        Ok(())
     }
 }
 
@@ -8977,6 +8978,9 @@ fn the_body_is_checked_before_the_run_and_a_command_like_text_is_input_command()
             input_body(&over),
             input_body(&"é".repeat(8 * 1024 + 1)),
             input_body("a\u{0}b"),
+            input_body(""),
+            input_body("  \n\t"),
+            input_body("\u{200b}\u{feff}"),
         ] {
             let reply = call(&held.f, "POST", &input_path(id, "write"), Some(&body));
             assert_code(&reply, 400, "bad_request");

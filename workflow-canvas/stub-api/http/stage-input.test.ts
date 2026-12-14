@@ -62,6 +62,9 @@ describe('POST /api/runs/{id}/stages/{stage}/input', () => {
         { text: 'a'.repeat(16 * 1024 + 1) },
         { text: 'é'.repeat(8 * 1024 + 1) },
         { text: 'a\u0000b' },
+        { text: '' },
+        { text: '  \n\t' },
+        { text: '\u200B\uFEFF' },
       ]) {
         expectError(await send(stub(), id, 'draft', body), 400, 'bad_request');
       }

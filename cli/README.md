@@ -1234,9 +1234,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   exit status other than 0, or cannot start, prints one line on stderr with the stage and the status, and under it the
   last 4 KiB of the session's own standard error, cut to printable text, so that a missing login or an unsupported flag
   shows. That text goes to the terminal with no redaction of secret-looking values. The stage's output file in the
-  run folder keeps it too, cleaned. The run state never holds it. A session that passes the stage limit gets a
-  terminate signal for its whole process group, then a kill after 10 seconds, and its stage is `blocked` with
-  `TIMEOUT`.
+  run folder keeps it too, cleaned as best effort (see below). The run state never holds it. A session that passes the
+  stage limit gets a terminate signal for its whole process group, then a kill after 10 seconds, and its stage is
+  `blocked` with `TIMEOUT`.
 
   The session is started under `timeout -k 10s <limit> <program> <args>`, with `gtimeout` used where that is the name
   (GNU coreutils on macOS, `brew install coreutils`). Both are looked up on `PATH`, in absolute folders only, and so is `kiro-cli` (also for `doctor`), so a file in
@@ -1274,7 +1274,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   top-level `result` string is complete there. Otherwise the reply reads as above, and the stderr line says the output
   was truncated. A session that exited with another status stays a failure. A last `result` message with
   `"is_error": true` is `SESSION_FAILED` whatever the exit status, with its text on stderr, secret-looking values
-  hidden. A failed session also shows the last 4 KiB of its standard error under the failure line, as on `kiro-cli`.
+  hidden as best effort (a short or dotted secret can still show). A failed session also shows the last 4 KiB of its
+  standard error under the failure line, as on `kiro-cli`.
   A stage with `typed_input: true` takes no typed messages under `flow run`, and runs as above, with one note. In a run
   that `flow view` started, it runs as `claude -p --input-format stream-json ... --permission-prompts none`, with the
   prompt and each typed message on standard input (Claude Code 2.1.259 or later), and the canvas server takes the
@@ -1427,7 +1428,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   ```
 
 **Trust.** A project workflow runs only after you confirm it, once for each workflow. So does any workflow with a
-`run` check, in every scope, because the check starts a program with your rights. The summary shows each command whole.
+`run` check, in every scope, because the check starts a program with your rights, and any workflow with a stage that
+sets `typed_input: true`, because typing lets a person give a running agent a new prompt. Without a terminal, the
+refusal says which of these applies. The summary shows each command whole.
 A program named by a relative path is marked "a program in the project". The loader refuses a `..` part in the
 program, but it reads only the text of the first word, so a link inside the repository can still point outside it.
 Read the command and not only the mark. Any other user workflow needs no confirmation, unless the

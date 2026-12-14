@@ -28,8 +28,8 @@
 // Interrupts: on Kiro CLI and on Claude Code, SIGINT, SIGTERM and SIGHUP end the running session's process group
 // through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any halted run.
 //
-// Trust: a project workflow, any workflow with a `run` check, and any workflow in a repository that has tool
-// configuration files, runs only after the user confirmed its trust hash. The hash is made from the bytes the loader
+// Trust: a project workflow, any workflow with a `run` check or a `typed_input` stage, and any workflow in a repository
+// that has tool configuration files, runs only after the user confirmed its trust hash (`trust_reasons`). The hash is made from the bytes the loader
 // parsed (`workflow_core::trust`). The record is `~/.konductor/trust.json`.
 
 use std::collections::BTreeMap;
@@ -57,8 +57,8 @@ use workflow_core::ports::{AgentCatalog, Harness, RunLock, Runner, Terminal, Tru
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError};
 use workflow_core::trust::{
-    ambiguous_agents, decide, needs_trust, render_summary, AmbiguousAgent, ConfigFile,
-    SummaryInput, TrustInputs, UnreadableConfig, Verdict,
+    ambiguous_agents, decide, needs_trust, render_summary, trust_reasons, AmbiguousAgent,
+    ConfigFile, SummaryInput, TrustInputs, UnreadableConfig, Verdict,
 };
 use workflow_core::{check_text, parse_reference, Checked, Reference, ReferenceError};
 
@@ -1973,22 +1973,11 @@ fn gate(
         }
         Verdict::Unconfirmed if !ports.terminal.is_available() => {
             let mut why = String::new();
-            if subject
-                .checked
-                .workflow
-                .as_ref()
-                .is_some_and(workflow_core::Workflow::has_run_check)
-            {
-                why.push_str(
-                    " The workflow has a `run` check, which starts a program with your rights, so it needs this in \
-                     every scope.",
-                );
-            }
-            if !assessment.config.is_empty() {
-                why.push_str(
-                    " This repository has tool configuration files that a headless run loads, so every workflow in it \
-                     needs this.",
-                );
+            let reasons =
+                trust_reasons(false, subject.checked.workflow.as_ref(), &assessment.config);
+            for sentence in reasons.iter().filter_map(|reason| reason.sentence()) {
+                why.push(' ');
+                why.push_str(sentence);
             }
             // After an upgrade the install recorded no hashes, so say why every workflow is asked about. Under `--json`
             // this is one more sentence of `message`; no field is added.

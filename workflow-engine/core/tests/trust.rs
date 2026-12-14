@@ -14,7 +14,8 @@ use workflow_core::ports::{
 };
 use workflow_core::runner::{judge, GuardedHarness};
 use workflow_core::trust::{
-    decide, needs_trust, render_summary, ConfigFile, SummaryInput, TrustInputs, Verdict,
+    decide, needs_trust, render_summary, trust_reasons, ConfigFile, SummaryInput, TrustInputs,
+    TrustReason, Verdict,
 };
 use workflow_core::trust::{plain, sha256_hex};
 use workflow_core::Reason;
@@ -861,6 +862,32 @@ fn a_workflow_with_a_typed_input_stage_needs_trust_in_every_scope_and_the_summar
         "{}",
         summary_for(&typed)
     );
+}
+
+#[test]
+fn the_reasons_name_each_rule_once_in_order_and_needs_trust_is_any_of_them() {
+    let mut both = workflow_with(vec![run_check("tests-pass", &["make", "test"])]);
+    both.stages[0].typed_input = true;
+    let config = [config(".mcp.json", b"")];
+    assert_eq!(
+        trust_reasons(true, Some(&both), &config),
+        [
+            TrustReason::ProjectWorkflow,
+            TrustReason::RunCheck,
+            TrustReason::TypedInput,
+            TrustReason::ToolConfig
+        ]
+    );
+    assert!(trust_reasons(false, Some(&workflow_with(Vec::new())), &[]).is_empty());
+    assert!(!needs_trust(false, Some(&workflow_with(Vec::new())), &[]));
+    assert_eq!(TrustReason::ProjectWorkflow.sentence(), None);
+    for reason in [
+        TrustReason::RunCheck,
+        TrustReason::TypedInput,
+        TrustReason::ToolConfig,
+    ] {
+        assert!(reason.sentence().is_some(), "{reason:?}");
+    }
 }
 
 #[test]

@@ -558,6 +558,16 @@ describe('workflow canvas API contract', () => {
       expect(found).toEqual(OPERATIONS);
     });
 
+    it('gives every operation a 500, except the two that read no run store', () => {
+      const none = ['createSession', 'listWorkflows'];
+      for (const { method, path, operation } of listOperations(spec)) {
+        const has = Object.keys(operation.responses ?? {}).includes('500');
+        expect(has, `${method} ${path}`).toBe(
+          !none.includes(operation.operationId ?? ''),
+        );
+      }
+    });
+
     it('gives every operation an operationId and a summary', () => {
       for (const { method, path, operation } of listOperations(spec)) {
         expect(operation.operationId, `${method} ${path}`).toBeTruthy();
@@ -2463,6 +2473,12 @@ describe('workflow canvas API contract', () => {
       expect(
         valueMatchesSchema(request, { name: 'library/hello', params }),
       ).toBe(false);
+    });
+
+    it('takes no empty typed message', () => {
+      const request = schema('StageInputRequest');
+      expect(valueMatchesSchema(request, { text: 'a' })).toBe(true);
+      expect(valueMatchesSchema(request, { text: '' })).toBe(false);
     });
 
     it('documents root changes and stale-page refusal', () => {

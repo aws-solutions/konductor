@@ -162,6 +162,12 @@ export const MAX_INPUT_BYTES = 16 * 1024;
 const COMMAND_LIKE =
   /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*\/|(^|[^\p{Alphabetic}\p{N}])@/u;
 
+/**
+ * A typed message with nothing in it but white space and characters a reader
+ * shows as nothing, as the engine reads it.
+ */
+const BLANK_INPUT = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*$/u;
+
 const readText = object<{ text: string }>({ text: string });
 
 /**
@@ -178,6 +184,9 @@ export function readStageInputRequest(body: unknown): { text: string } {
       'bad_request',
       'A typed message must be at most 16384 bytes of UTF-8 and hold no NUL character.',
     );
+  }
+  if (BLANK_INPUT.test(text)) {
+    throw new ApiError('bad_request', 'A typed message must not be blank.');
   }
   if (COMMAND_LIKE.test(text)) {
     throw new ApiError(

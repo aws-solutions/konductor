@@ -174,9 +174,9 @@ reference.
 - A freshly opened canvas page asks how to start: Blank (name only), Copy from Library, Start from Library, or keep the opened recipe.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
-- The newest 20 runs keep each stage's final message and standard error tail in `stages/`, secret-looking values hidden.
+- The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
 - `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
-- A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs, sent with `POST /api/runs/{id}/stages/{stage}/input` in a run that `flow view` started.
+- A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs, sent with `POST /api/runs/{id}/stages/{stage}/input` in a run that `flow view` started; such a workflow always needs trust, and a headless refusal says so.
 - The canvas Agent tab has a box to type to a running stage that sets `typed_input: true`.
 
 ### Changed
@@ -213,7 +213,7 @@ reference.
 
 ### Fixed
 
-- A secret-looking value next to a control character is now hidden on the canvas Console too.
+- A secret-looking value next to a control character is now hidden on the canvas Console too; the hiding is best effort and can miss a short or dotted secret.
 
 ### Security
 
