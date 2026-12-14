@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.31.0
+  version: 1.36.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -166,6 +166,8 @@ info:
     Version 1.31.0 only adds: a blocked stage of a run, and the `stage_state`
     event that blocks it, may have `detail`. A client that does not read it is
     not affected.
+    Version 1.36.0 only adds the optional `stages[].typed_input` key and the
+    `Stage.typed_input` field. A client that does not read it is not affected.
 
     **Conventions**
 

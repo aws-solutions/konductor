@@ -1395,6 +1395,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.36.0 only adds the typed input key', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.36\.0 only adds the optional `stages\[\]\.typed_input` key and the `Stage\.typed_input` field\. A client that does not read it is not affected\./,
+      );
+    });
+
     it('makes the project root of a session an optional display string', () => {
       const session = spec.components.schemas['SessionResponse']!;
       expect(session['required']).not.toContain('project_root');
@@ -1963,7 +1969,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.31.0');
+      expect(info.version).toBe('1.36.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
