@@ -374,6 +374,8 @@ test('a vote.json that cannot be written after the votes still reports what was 
     assert.equal(result.last.stop.kind, 'io');
     assert.equal(result.last.results.written, 48);
     assert.ok(result.last.usd > 0);
+    assert.equal(result.last.results.kept, null);
+    assert.equal(result.last.results.pending, null);
   }));
 
 test('a vote with nothing left to do whose summary cannot be written stops as io, not as an internal error', () =>
