@@ -719,7 +719,7 @@ On a failure the line is `{"error": "...", "exit_code": N}`. A failed write (the
 | 6        | stop: the ledger cannot be read or its lock cannot be taken                                                                                                                                          |
 | 7        | stop: security (the secret sweep found a credential value or the canary in stored text)                                                                                                              |
 | 8        | stop: the first run was answered by another model than the subject model                                                                                                                             |
-| 9        | stop: systemic, 4 subject runs, checklists or judgments in a row whose every call failed                                                                                                             |
+| 9        | stop: systemic, 4 subject runs, checklists or judgments in a row whose every call failed; for `rules` 4 skills in a row with no reply, for `vote` 4 votes in a row on one seat with no reply         |
 | 10       | stop: the first run was invalid for another reason than the skill or the model (setup)                                                                                                               |
 | 74       | for `rules` and `vote`, also a stop (`io`): a file of the rules writer could not be written; the last line is still printed. A 74 with no last line is an I/O error of the job itself, as for `plan` |
 | 64       | usage error (a `--ladder` file that cannot be read or fails its audit is one); 66, 70 and 74 as for `plan`                                                                                           |
@@ -870,7 +870,8 @@ node scripts/bench/launch.js vote --skills my-skill --run w1 --max-usd 12
 - Each vote records the SHA-256 of the exact `rules.json` bytes it voted on. An edit to the file voids every vote, and the next `vote` job votes again.
 - `vote` refuses a rules file that fails a check or was made from another `SKILL.md`, before any call, because a seat would be shown text that could reveal the skill.
 - Control skills are refused: their rules are written by hand and committed.
-- The vote stops as systemic (exit 9) after 4 failed retries in a row on one seat; a failed first try does not count, and any reply resets the count.
+- `vote` stops as systemic (exit 9) after 4 votes in a row on one seat that got no reply on any try, as the judge job counts judgments. A vote that ended on a call that can never work counts; a provider block neither counts nor resets the count; any reply resets it. `rules` stops after 4 skills in a row with no reply, counted the same way.
+- On a stop, the last line of `vote` gives `kept`, `dropped` and `pending` as `null`.
 - A vote counts only for the seat model it was made by: a changed model in `models.judges` votes that seat again.
 - Run one writer job per skill at a time. The writer folder is shared by every run id and has no lock, so two jobs on the same skill under different run ids both pay for the same calls.
 - In the last line, `done` and `pending` are counted when the job plans its work: for `rules` the skills already done and the calls that may be made, for `vote` the finished votes and the votes to make. `results` is empty when there was nothing to do.

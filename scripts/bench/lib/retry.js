@@ -106,11 +106,13 @@ const retryDelayMs = (attempt, { baseMs = BASE_MS, maxMs = MAX_MS } = {}) =>
 
 /**
  * Counts calls in a row that failed every try. recordFailure() throws SystemicFailureError at `after`; recordSuccess() resets.
+ * `unit` names what is counted in that error's message (default: calls).
  * The message of that error passes through `redact` (default: the module redactor).
  */
 function createBreaker({
   after = SYSTEMIC_AFTER,
   redact: redactMessage = redact,
+  unit = 'calls',
 } = {}) {
   let streak = 0;
   return {
@@ -120,7 +122,7 @@ function createBreaker({
     recordFailure(message) {
       if (++streak >= after)
         throw new SystemicFailureError(
-          `${streak} calls in a row failed every try (last: ${redactMessage(message, { maxChars: MESSAGE_CHARS })}). The backend or the credentials are likely at fault; not retrying. Work the caller already stored is kept.`,
+          `${streak} ${unit} in a row failed every try (last: ${redactMessage(message, { maxChars: MESSAGE_CHARS })}). The backend or the credentials are likely at fault; not retrying. Work the caller already stored is kept.`,
         );
     },
     get streak() {

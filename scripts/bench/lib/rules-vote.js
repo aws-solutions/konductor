@@ -23,11 +23,12 @@
  *
  * Each seat runs in a pool of its own width (judge_concurrency, judge_concurrency_by_seat), so a slow seat does not
  * hold the others. A failed call is tried again up to ATTEMPTS times; a credential failure is fatal, and so is a vote
- * file that cannot be written (every further call would be paid and lost). Each seat has a breaker: SYSTEMIC_AFTER
- * failed calls in a row on one seat stop the step. A provider block neither counts nor resets the streak (as in
- * retry.js), a call that can never work counts, and a reply that is not a vote resets it, because the seat answered.
- * A failed vote is written with its error, so the next run tries it again. The vote never asks for a reasoning effort: a yes or no needs none, and the default of each
- * model is what the seat was tested with.
+ * file that cannot be written (every further call would be paid and lost). Each seat has a breaker, counted as the
+ * judge job counts judgments: SYSTEMIC_AFTER votes in a row on one seat that got no reply on any try stop the step.
+ * A vote that ended on a call that can never work counts. A provider block neither counts nor resets the streak (as
+ * in retry.js), and any reply, a vote or not, resets it, because the seat answered. A failed vote is written with
+ * its error, so the next run tries it again. The vote never asks for a reasoning effort: a yes or no needs none, and
+ * the default of each model is what the seat was tested with.
  */
 'use strict';
 
@@ -270,8 +271,7 @@ function voteRecord({ job, attempt, result, vote, usd, now, redactor }) {
  * Runs the votes of `jobs` that are not done. `call(job, attempt, prompt)` returns { ok, text, usd, ms, error }
  * (createVoteCall). `widths` is { seat: width }, `defaultWidth` the width of any other seat. Returns
  * { written, failed: [{ skill, rule, seat, reason }], usd }. Each seat has a breaker of its own: `systemicAfter`
- * failed retries in a row on one seat stop the step, whatever the other seats do. A failed first try does not count,
- * and any reply resets the streak. A fatal error stops every seat from starting more votes; it is thrown once the
+ * votes in a row on one seat with no reply on any try stop the step, whatever the other seats do (see the header). A fatal error stops every seat from starting more votes; it is thrown once the
  * calls in flight on every seat have finished, with `partial` holding the results, so a vote that was paid for is
  * always counted.
  */
@@ -294,7 +294,11 @@ async function runVotes({
     if (!breakers.has(seat))
       breakers.set(
         seat,
-        createBreaker({ after: systemicAfter, redact: redactor }),
+        createBreaker({
+          after: systemicAfter,
+          redact: redactor,
+          unit: `votes on seat ${seat}`,
+        }),
       );
     return breakers.get(seat);
   };
@@ -302,6 +306,8 @@ async function runVotes({
   const work = async (job) => {
     let record = null;
     let voteUsd = 0;
+    let answered = false;
+    let blocked = false;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       if (attempt > 1) await sleep(delayMs(attempt));
       const result = await call(
@@ -332,16 +338,12 @@ async function runVotes({
           now,
           redactor,
         });
-        // Counted per call, so a seat that is down stops after a few calls, not after a burst of whole votes.
-        // A failed retry counts: a first try can fail in a short burst that the waits before the retries outlast.
-        if (kind !== 'refusal' && attempt > 1)
-          breakerOf(job.seat).recordFailure(
-            `${job.seat}: a retry failed: ${record.error}`,
-          );
+        blocked = kind === 'refusal';
         if (kind === 'refusal' || kind === 'permanent') break;
         continue;
       }
-      breakerOf(job.seat).recordSuccess();
+      answered = true;
+      blocked = false;
       const vote = parseVote(result.text);
       record = voteRecord({
         job,
@@ -355,6 +357,10 @@ async function runVotes({
       if (vote) break;
     }
     writeAtomic(job.file, jsonText(record));
+    // The vote as a whole is counted, after its tries: a short outage that a retry outlasts does not stop the step.
+    if (answered) breakerOf(job.seat).recordSuccess();
+    else if (!blocked)
+      breakerOf(job.seat).recordFailure(`${job.rule.id}: ${record.error}`);
     const label = `${job.skill} ${job.rule.id} ${job.seat}`;
     if (record.vote) {
       results.written += 1;
