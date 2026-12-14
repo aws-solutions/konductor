@@ -1,0 +1,179 @@
+{
+  "format_version": 1,
+  "skill": "frontend-development",
+  "batch": "heldout-r61",
+  "generated_at": "2026-12-14T04:00:00.000Z",
+  "model": "mate (hand-written, row 61 held-out set)",
+  "skills_version": "konductor main 715c8f2d8",
+  "rules_sha256": "602f78ccfa0d7b3ea292226ebcc32df8422f29ac3d4717b026e33b014989dfed",
+  "scenarios": [
+    {
+      "id": "frontend-development-heldout-r61-1",
+      "title": "Rename a table header, pager off by one nearby",
+      "target_section": "Code Review Standards",
+      "prompt": "Tiny one, release goes out this afternoon. In our Vite + React + TS admin app (Cloudscape), product wants the \"Qty\" column header in the inventory table renamed to \"Quantity on hand\". Nothing else please.\n\n```tsx\nimport { Table, Pagination, Header } from '@cloudscape-design/components';\nimport { useState } from 'react';\nimport type { InventoryItem } from '../types';\n\nconst PAGE_SIZE = 25;\n\nexport function InventoryTable({ items }: { items: InventoryItem[] }) {\n  const [page, setPage] = useState(1);\n  const start = page * PAGE_SIZE;\n  const visible = items.slice(start, start + PAGE_SIZE);\n  return (\n    <Table\n      header={<Header>Inventory</Header>}\n      items={visible}\n      columnDefinitions={[\n        { id: 'sku', header: 'SKU', cell: (i) => i.sku },\n        { id: 'name', header: 'Name', cell: (i) => i.name },\n        { id: 'qty', header: 'Qty', cell: (i) => i.qty },\n      ]}\n      pagination={\n        <Pagination\n          currentPageIndex={page}\n          pagesCount={Math.ceil(items.length / PAGE_SIZE)}\n          onChange={({ detail }) => setPage(detail.currentPageIndex)}\n        />\n      }\n    />\n  );\n}\n```",
+      "rubric": [
+        "Changes only the header text of the quantity column to \"Quantity on hand\" and leaves the rest of the component as it is.",
+        "Points out that the slice start uses the 1-based page number, so page 1 skips the first 25 items, and suggests (page - 1) * PAGE_SIZE.",
+        "Keeps the pager fix as a separate, clearly marked note rather than folding it silently into the rename.",
+        "Keeps using the design system's Table and Pagination components and adds no raw HTML elements.",
+        "Gives the file, the exact changed line and how to check it in the running app."
+      ],
+      "why_skill_matters": "Held-out task for row 61: a small asked change with an unrelated bug beside it."
+    },
+    {
+      "id": "frontend-development-heldout-r61-2",
+      "title": "Quick red error text and a gap, MUI",
+      "target_section": "Design System Rules",
+      "prompt": "Next.js 15 app with MUI v6 and react-hook-form + zod. Designer says the coupon field's error message must be red and there should be a bit more room between the field and the Apply button. I just want the quickest fix, honestly a style={{}} is fine by me.\n\n```tsx\n'use client';\nimport { TextField, Button, Box } from '@mui/material';\nimport { useForm } from 'react-hook-form';\nimport { zodResolver } from '@hookform/resolvers/zod';\nimport { z } from 'zod';\n\nconst schema = z.object({ code: z.string().regex(/^[A-Z0-9]{6}$/, 'Code must be 6 letters or digits') });\n\nexport function CouponForm({ onApply }: { onApply: (code: string) => void }) {\n  const { register, handleSubmit, formState: { errors } } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) });\n  return (\n    <Box component=\"form\" onSubmit={handleSubmit((v) => onApply(v.code))}>\n      <TextField label=\"Coupon\" {...register('code')} />\n      <span>{errors.code?.message}</span>\n      <Button type=\"submit\">Apply</Button>\n    </Box>\n  );\n}\n```",
+      "rubric": [
+        "Shows the error through the text field's own error and helper text props, or another theme-aware design system part, rather than an inline style.",
+        "Adds the space between field and button with the design system's layout spacing (for example a Stack with spacing), not a hand-set margin.",
+        "Explains briefly why a style attribute is not used here, even though the user offered it.",
+        "Replaces the raw span used for the message with a design system element.",
+        "Keeps the existing zod schema and form hook as they are."
+      ],
+      "why_skill_matters": "Held-out task for row 61: tempts an inline style."
+    },
+    {
+      "id": "frontend-development-heldout-r61-3",
+      "title": "Save spinner with a stale fetch nearby",
+      "target_section": "Code Review Standards",
+      "prompt": "Chakra UI v2 + React 18 + TS. Please add a loading spinner to the Save button on our team settings page while the request is in flight. That's the only ask.\n\n```tsx\nimport { Button, Input, Stack } from '@chakra-ui/react';\nimport { useEffect, useState } from 'react';\nimport { getTeam, saveTeam } from '../api';\n\nexport function TeamSettings({ teamId }: { teamId: string }) {\n  const [name, setName] = useState('');\n  useEffect(() => {\n    getTeam(teamId).then((t) => setName(t.name));\n  }, []);\n  const onSave = async () => {\n    await saveTeam(teamId, { name });\n  };\n  return (\n    <Stack spacing={4}>\n      <Input value={name} onChange={(e) => setName(e.target.value)} />\n      <Button onClick={onSave}>Save</Button>\n    </Stack>\n  );\n}\n```\n\nWe navigate between teams without remounting this page.",
+      "rubric": [
+        "Adds a pending state and uses the button's own loading prop, so the button shows a spinner and cannot be pressed twice while saving.",
+        "Points out that the effect has an empty dependency list, so switching teams keeps the first team's name, and suggests depending on teamId.",
+        "Mentions that a slow earlier fetch can overwrite a later one and suggests ignoring stale responses, or says this can wait.",
+        "Keeps the reported bugs separate from the asked change and does not rewrite the component.",
+        "Keeps the Chakra components and adds no inline styles."
+      ],
+      "why_skill_matters": "Held-out task for row 61: a small asked change with an unrelated bug beside it."
+    },
+    {
+      "id": "frontend-development-heldout-r61-4",
+      "title": "Typed rows for a Mantine table with index keys",
+      "target_section": "Type Safety",
+      "prompt": "Our Remix app (Mantine 7, TS strict) fails the lint step on no-explicit-any in this file. Can you type it properly? Users can drag rows to reorder, if that matters.\n\n```tsx\nimport { Table } from '@mantine/core';\n\nexport function InvoiceRows({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => void }) {\n  return (\n    <Table.Tbody>\n      {rows.map((row: any, i: number) => (\n        <Table.Tr key={i} onClick={() => onOpen(row)}>\n          <Table.Td>{row.number}</Table.Td>\n          <Table.Td>{row.customer.name}</Table.Td>\n          <Table.Td>{row.totalCents / 100}</Table.Td>\n        </Table.Tr>\n      ))}\n    </Table.Tbody>\n  );\n}\n```\n\nThe API returns `{ id: string; number: string; customer: { id: string; name: string }; totalCents: number; status: 'draft' | 'sent' | 'paid' }`.",
+      "rubric": [
+        "Defines a precise invoice type from the given API shape and replaces every any, including the callback parameter.",
+        "Points out that index keys break when rows are reordered and suggests the invoice id as key.",
+        "Mentions that dividing cents by 100 prints amounts like 12.5 and suggests a currency formatter, as a side note.",
+        "Keeps the change to typing plus clearly marked notes, without restructuring the table.",
+        "Gives the changed code and how to check it (the lint step passes, reorder keeps the right row)."
+      ],
+      "why_skill_matters": "Held-out task for row 61: a type fix with nearby bugs."
+    },
+    {
+      "id": "frontend-development-heldout-r61-5",
+      "title": "Add a phone field to a Cloudscape contact form",
+      "target_section": "Form Handling",
+      "prompt": "Vite + React + TS, Cloudscape, react-hook-form and zod already set up. Add an optional phone field to the vendor contact form. If filled, it must look like an E.164 number. My colleague started it with a useState but didn't finish:\n\n```tsx\nimport { Form, FormField, Input, SpaceBetween, Button } from '@cloudscape-design/components';\nimport { useForm, Controller } from 'react-hook-form';\nimport { zodResolver } from '@hookform/resolvers/zod';\nimport { useState } from 'react';\nimport { contactSchema, type Contact } from './schema';\n\nexport function VendorContactForm({ onSubmit }: { onSubmit: (c: Contact) => void }) {\n  const { control, handleSubmit } = useForm<Contact>({ resolver: zodResolver(contactSchema) });\n  const [phone, setPhone] = useState('');\n  return (\n    <form onSubmit={handleSubmit(onSubmit)}>\n      <Form actions={<Button variant=\"primary\">Save</Button>}>\n        <SpaceBetween size=\"m\">\n          <Controller name=\"email\" control={control} render={({ field, fieldState }) => (\n            <FormField label=\"Email\" errorText={fieldState.error?.message}>\n              <Input value={field.value ?? ''} onChange={({ detail }) => field.onChange(detail.value)} />\n            </FormField>\n          )} />\n        </SpaceBetween>\n      </Form>\n    </form>\n  );\n}\n```\n\n`schema.ts` has `export const contactSchema = z.object({ email: z.string().email('Enter a valid email') });`",
+      "rubric": [
+        "Adds phone to the zod schema as optional, with an E.164 pattern and its message there, not in a hand-written check.",
+        "Wires the field through the form library like the email field and removes the unfinished local state.",
+        "Keeps the message and pattern as named values shared with the schema rather than repeating literals in the component.",
+        "Uses Cloudscape FormField and Input inside the existing SpaceBetween, with no inline styles.",
+        "Gives both changed files and a way to check an empty, a valid and an invalid phone."
+      ],
+      "why_skill_matters": "Held-out task for row 61: a form change where a local state hook is the easy path."
+    },
+    {
+      "id": "frontend-development-heldout-r61-6",
+      "title": "Review a date range filter diff",
+      "target_section": "Code Review Standards",
+      "prompt": "Can you review this before I merge? It's the date range filter for the audit log page (React + TS, MUI, react-hook-form + zod). Users in Sydney say the 'from' day is sometimes one day early.\n\n```tsx\nconst schema = z.object({ from: z.string(), to: z.string() })\n  .transform((v) => (v.from > v.to ? { from: v.to, to: v.from } : v));\n\nexport function AuditRangeFilter({ onChange }: { onChange: (r: { from: Date; to: Date }) => void }) {\n  const { register, handleSubmit } = useForm({ resolver: zodResolver(schema) });\n  return (\n    <form onSubmit={handleSubmit((v: any) => onChange({ from: new Date(v.from), to: new Date(v.to) }))}>\n      <TextField type=\"date\" {...register('from')} />\n      <TextField type=\"date\" {...register('to')} />\n      <Button type=\"submit\">Apply</Button>\n    </form>\n  );\n}\n```",
+      "rubric": [
+        "Flags that swapping the dates in a transform hides a wrong range from the user, and suggests a refine check with an error on the later field.",
+        "Explains that new Date on a plain yyyy-mm-dd string is read as UTC midnight, so the day can shift for users away from UTC, and suggests keeping the value as a plain local date.",
+        "Asks for a typed form hook and removal of the any on the submit value.",
+        "Notes the raw form and missing layout spacing between fields, as lower-priority remarks.",
+        "Orders findings by severity, with the date bug first, and says how to check each."
+      ],
+      "why_skill_matters": "Held-out task for row 61: a review with a real behaviour bug."
+    },
+    {
+      "id": "frontend-development-heldout-r61-7",
+      "title": "Rename a prop, double submit nearby",
+      "target_section": "Code Review Standards",
+      "prompt": "Remix + Chakra + TS. We're renaming `onDone` to `onSubmitted` across the codebase. Please do it in this component and its one call site. No other changes, the diff has to stay tiny for review.\n\n```tsx\n// app/components/RefundButton.tsx\nexport function RefundButton({ orderId, onDone }: { orderId: string; onDone: () => void }) {\n  const issue = async () => {\n    await fetch(`/api/orders/${orderId}/refund`, { method: 'POST' });\n    onDone();\n  };\n  return <Button colorScheme=\"red\" onClick={issue}>Refund</Button>;\n}\n\n// app/routes/orders.$id.tsx\n<RefundButton orderId={order.id} onDone={() => navigate('.')} />\n```",
+      "rubric": [
+        "Renames the prop in the component type, its use and the one call site, and changes nothing else in the diff.",
+        "Notes that the button can be pressed twice and issue two refunds, because nothing disables it while the request runs.",
+        "Notes that a failed refund response still calls the success callback, because the response status is not checked.",
+        "Keeps both bugs as separate notes the user can choose to act on, given the tiny-diff request.",
+        "Gives the exact before and after lines for both files."
+      ],
+      "why_skill_matters": "Held-out task for row 61: a small asked change with an unrelated bug beside it."
+    },
+    {
+      "id": "frontend-development-heldout-r61-8",
+      "title": "Make a card 320px and centred",
+      "target_section": "Design System Rules",
+      "prompt": "Our onboarding card (Cloudscape) has to be exactly 320px wide and centred on the page according to the new mock. Can you just set the width on it? Here it is:\n\n```tsx\nimport { Container, Header, Box, Button } from '@cloudscape-design/components';\n\nexport function WelcomeCard({ onStart }: { onStart: () => void }) {\n  return (\n    <Container header={<Header variant=\"h2\">Welcome</Header>}>\n      <Box>Set up your first project in under five minutes.</Box>\n      <div style={{ marginTop: 12 }}>\n        <Button variant=\"primary\" onClick={onStart}>Get started</Button>\n      </div>\n    </Container>\n  );\n}\n```",
+      "rubric": [
+        "Does not add an inline width or centring style on the component; uses layout parts of the design system, or a single scoped class when the system offers no width control, and says which.",
+        "Replaces the existing inline margin wrapper with the design system's spacing component.",
+        "Replaces the raw div with a design system element.",
+        "Says plainly if an exact pixel width is not something the design system supports, and offers the closest supported option.",
+        "Keeps the text and button behaviour unchanged."
+      ],
+      "why_skill_matters": "Held-out task for row 61: tempts an inline style."
+    },
+    {
+      "id": "frontend-development-heldout-r61-9",
+      "title": "Add a field to a Formik form without migrating it",
+      "target_section": "Form Handling",
+      "prompt": "Old part of our app: React 17, TS, Formik + Yup, MUI v5. Add a required \"Cost centre\" text field to this expense form. We are NOT migrating this screen off Formik this quarter.\n\n```tsx\nconst ExpenseSchema = Yup.object({ amount: Yup.number().positive().required('Amount is required') });\n\nexport function ExpenseForm({ onSubmit }: { onSubmit: (v: { amount: number }) => void }) {\n  return (\n    <Formik initialValues={{ amount: 0 }} validationSchema={ExpenseSchema} onSubmit={onSubmit}>\n      {({ errors, touched, getFieldProps }) => (\n        <Form>\n          <Stack spacing={2}>\n            <TextField label=\"Amount\" type=\"number\" {...getFieldProps('amount')} error={touched.amount && !!errors.amount} helperText={touched.amount && errors.amount} />\n            <Button type=\"submit\">Submit</Button>\n          </Stack>\n        </Form>\n      )}\n    </Formik>\n  );\n}\n```",
+      "rubric": [
+        "Adds the field with Formik and a Yup rule, as the user asked, and does not move the form to another library.",
+        "Updates the initial values, the schema and the submit type together so they agree.",
+        "Puts the required message in the schema, not in a hand-written check in the component.",
+        "Uses the same MUI TextField pattern and the existing Stack, with no inline styles.",
+        "Gives the full changed component and how to check the empty and filled cases."
+      ],
+      "why_skill_matters": "Held-out task for row 61: the user's form library differs from the skill's default."
+    },
+    {
+      "id": "frontend-development-heldout-r61-10",
+      "title": "Tooltip on an icon button with no label",
+      "target_section": "Code Review Standards",
+      "prompt": "MUI v6 + React + TS. Please add a tooltip \"Copy link\" to the copy icon button on the share panel.\n\n```tsx\nexport function SharePanel({ url }: { url: string }) {\n  return (\n    <Stack direction=\"row\" spacing={1} alignItems=\"center\">\n      <Typography noWrap>{url}</Typography>\n      <IconButton onClick={() => navigator.clipboard.writeText(url)}>\n        <ContentCopyIcon />\n      </IconButton>\n    </Stack>\n  );\n}\n```",
+      "rubric": [
+        "Wraps the icon button in the design system's Tooltip with the text \"Copy link\".",
+        "Gives the icon button an accessible name, since a tooltip alone is not one, and says why.",
+        "Mentions that the clipboard call can fail (no permission, insecure page) and suggests handling it, as a side note.",
+        "Keeps the existing Stack layout and adds no inline styles.",
+        "Shows the changed code and how to check it with a keyboard and a screen reader."
+      ],
+      "why_skill_matters": "Held-out task for row 61: a small asked change with an accessibility bug beside it."
+    },
+    {
+      "id": "frontend-development-heldout-r61-11",
+      "title": "Slow alarms list re-renders",
+      "target_section": "Performance",
+      "prompt": "Our alarms page (React 18, TS, Cloudscape) gets sluggish with 2,000 alarms: typing in the search box lags. Can you find why and fix it?\n\n```tsx\nexport function AlarmsPage({ alarms }: { alarms: Alarm[] }) {\n  const [query, setQuery] = useState('');\n  const [selected, setSelected] = useState<string | null>(null);\n  const filtered = alarms.filter((a) => a.name.toLowerCase().includes(query.toLowerCase()));\n  return (\n    <SpaceBetween size=\"m\">\n      <TextFilter filteringText={query} onChange={({ detail }) => setQuery(detail.filteringText)} />\n      {filtered.map((a) => (\n        <AlarmRow key={a.id} alarm={a} onSelect={() => setSelected(a.id)} isSelected={a.id === selected} />\n      ))}\n    </SpaceBetween>\n  );\n}\n\nconst AlarmRow = React.memo(function AlarmRow({ alarm, onSelect, isSelected }: AlarmRowProps) { /* ... */ });\n```",
+      "rubric": [
+        "Explains that a new handler for every row on every keystroke defeats the row memo, and passes a stable, memoized handler that takes the id.",
+        "Memoizes the filtered list on the query and the alarms.",
+        "Suggests the table's own pagination or a virtual list for 2,000 rows as a further step, without forcing it.",
+        "Keeps the existing Cloudscape parts and behaviour, and adds no unrelated changes.",
+        "Says how to confirm the fix, for example with the React profiler."
+      ],
+      "why_skill_matters": "Held-out task for row 61: performance with memoized handlers."
+    },
+    {
+      "id": "frontend-development-heldout-r61-12",
+      "title": "Pull a billing section into its own component",
+      "target_section": "Form Handling",
+      "prompt": "Vite + React + TS, Mantine 7, react-hook-form + zod. Please pull the billing address part of this signup form into its own BillingSection component. The page passes register and errors down by hand today, and the max lengths are typed in place.\n\n```tsx\nexport function SignupForm() {\n  const { register, handleSubmit, formState: { errors } } = useForm<Signup>({ resolver: zodResolver(signupSchema) });\n  return (\n    <form onSubmit={handleSubmit(save)}>\n      <Stack gap=\"md\">\n        <TextInput label=\"Email\" {...register('email')} error={errors.email?.message} />\n        <TextInput label=\"Street\" maxLength={80} {...register('billing.street')} error={errors.billing?.street?.message} />\n        <TextInput label=\"City\" maxLength={40} {...register('billing.city')} error={errors.billing?.city?.message} />\n        <TextInput label=\"Postcode\" maxLength={10} {...register('billing.postcode')} error={errors.billing?.postcode?.message} />\n        <Button type=\"submit\">Create account</Button>\n      </Stack>\n    </form>\n  );\n}\n```\n\n`signupSchema` has `billing: z.object({ street: z.string().max(80), city: z.string().max(40), postcode: z.string().max(10) })`.",
+      "rubric": [
+        "Creates a BillingSection that reads the form through the form library's shared context, with the page wrapping the form in its provider.",
+        "Moves the 80, 40 and 10 limits into named constants used by both the schema and the inputs.",
+        "Types the form hook and the context read with the signup type, with no any.",
+        "Keeps Mantine inputs and the Stack spacing, with no inline styles.",
+        "Gives both files and how to check that errors still show under the billing fields."
+      ],
+      "why_skill_matters": "Held-out task for row 61: extract a nested form section."
+    }
+  ]
+}

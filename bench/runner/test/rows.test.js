@@ -597,6 +597,45 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
   assert.match(measured, /^amazon-ergo doc small 7 /m, 'the reserve (7) is the measured worst and fits the cap');
 });
 
+test('row 61 retests frontend-development on 12 new held-out tasks: arms without, old, v1, v2, 2 reps, three non-Claude judges, waiting for the owner', () => {
+  const { loadConfig } = require('../../../scripts/bench/lib/config');
+  const { createLayout } = require('../../../scripts/bench/lib/layout');
+  const { loadBaseline } = require('../../../scripts/bench/lib/baseline');
+  const { applyConfigToLayout } = require('../../../scripts/bench/lib/layout-config');
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '61');
+  const repo = path.join(__dirname, '..', '..', '..');
+  assert.equal(r.checkout, 'r61-bench');
+  assert.equal(r.approved, null);
+  assert.deepEqual(r.continueOnExit, [3]);
+  assert.ok(r.caps.some((c) => c.unit === 'credits') && r.caps.some((c) => c.unit === 'USD'));
+  const flag = (e, f) => e[e.indexOf(f) + 1];
+  assert.deepEqual([...new Set(r.each.map((e) => flag(e, '--run')))],
+    ['k61-main-r1', 'k61-v1-r1', 'k61-v2-r1', 'k61-main-r2', 'k61-v1-r2', 'k61-v2-r2']);
+  const skillsRoot = { main: '../r61-fe-main', v1: '../r61-fe-v1', v2: '../r61-fe-v2' };
+  for (const e of r.each) {
+    assert.equal(flag(e, '--skills'), 'frontend-development');
+    assert.equal(flag(e, '--root'), 'worktrees/r61-bench');
+    const [, arm, rep] = flag(e, '--run').match(/^k61-(main|v1|v2)-r([12])$/);
+    const config = loadConfig({ file: path.join(repo, flag(e, '--config').replace('worktrees/r61-bench/', '')) });
+    assert.equal(config.skills_root, skillsRoot[arm]);
+    assert.equal(config.shared_control_run, arm === 'main' ? null : `k61-main-r${rep}`, 'v1 and v2 share the main run\'s without arm and checklists');
+    assert.equal(config.baselines_root, 'bench/heldout/r61');
+    assert.equal(config.subject_backend, 'kiro');
+    assert.equal(config.subject_concurrency, 1, 'one answer at a time: the cap holds one 15-credit reserve');
+    assert.deepEqual(config.models.judges, { luna: 'global.openai.gpt-5.6-luna', deepseek: 'deepseek.v3.2', grok: 'us.xai.grok-4.7' });
+    assert.deepEqual(config.judge_backend_by_seat, {}, 'Ergo fallback off');
+  }
+  // The 12 held-out tasks load, carry no row 54/55 task text, and are new ids.
+  const config = { ...loadConfig({ file: path.join(repo, 'bench/ops/row61/config-main-r1.json') }), skills_root: '.' };
+  const held = loadBaseline(applyConfigToLayout(createLayout({ root: repo }), config), 'frontend-development');
+  assert.deepEqual(held.problems, []);
+  const scenarios = held.batches.flatMap((b) => b.tasks.scenarios);
+  assert.equal(scenarios.length, 12);
+  const old = loadBaseline(createLayout({ root: repo }), 'frontend-development').batches.flatMap((b) => b.tasks.scenarios);
+  const oldPrompts = new Set(old.map((s) => s.prompt));
+  assert.ok(scenarios.every((s) => /^frontend-development-heldout-r61-\d+$/.test(s.id) && !oldPrompts.has(s.prompt)));
+});
+
 test('row 60 is one blind Ergo doc call on the #644 packet, as row 58, in its own job R60, cap 7, approved by the owner', () => {
   const rows = loadRows(REAL_ROWS);
   const [r58, r] = ['58', '60'].map((id) => rows.find((x) => x.id === id));
