@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: Apache-2.0
+// The extract step of the rules writer, on a stub call: the prompt, the repair loop, never overwriting a rules file,
+// the evidence files, the stops, and the breaker.
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const extract = require('../../../scripts/bench/lib/rules-extract');
+const { createLayout } = require('../../../scripts/bench/lib/layout');
+const fixture = require('./writer-fixture');
+const helpers = require('./helpers');
+
+const goodReply = () => {
+  const { request_context: requestContext, rules } = fixture.rulesFile();
+  return JSON.stringify({ request_context: requestContext, rules });
+};
+const job = () => ({ skill: fixture.SKILL, skillMd: fixture.SKILL_MD });
+const ok = (text, usd = 0.02) => ({ ok: true, text, usd, ms: 5, error: null });
+const failed = (error, usd = 0) => ({ ok: false, text: '', usd, ms: 5, error });
+const noSleep = async () => {};
+
+/** A call that answers from `replies` in order and records what it was given. */
+function scriptedCall(replies) {
+  const seen = [];
+  const call = async (callJob, attempt, prompt, meta) => {
+    seen.push({ skill: callJob.skill, attempt, prompt, meta });
+    const next = replies[Math.min(seen.length - 1, replies.length - 1)];
+    return typeof next === 'function' ? next() : next;
+  };
+  return { call, seen };
+}
+
+const run = (layout, call, options = {}) =>
+  extract.runExtract({
+    jobs: [job()],
+    layout,
+    call,
+    sleep: noSleep,
+    ...options,
+  });
+
+test('the prompt holds the SKILL.md, the id range, the forbidden words and the body-only labels, and a repair adds the reply and problems', () => {
+  const skillMd = `${fixture.SKILL_MD}\nMark it PENDINGREVIEW when unsure.\n`;
+  const prompt = extract.buildPrompt({ skill: fixture.SKILL, skillMd });
+  assert.ok(prompt.includes('=== SKILL.md ===\n---\nname: zephyr-ledger'));
+  assert.ok(prompt.includes(`${fixture.SKILL}-r01 to ${fixture.SKILL}-r12`));
+  assert.ok(prompt.includes('konductor'));
+  assert.ok(prompt.includes('"PENDINGREVIEW"'));
+  assert.ok(!prompt.includes('previous reply was rejected'));
+  const repair = extract.buildPrompt(
+    { skill: fixture.SKILL, skillMd },
+    {
+      previous: {
+        text: '{"bad":1}',
+        problems: ['first problem', 'second problem'],
+      },
+    },
+  );
+  assert.ok(repair.includes('=== Your previous reply was rejected ==='));
+  assert.ok(repair.includes('- first problem\n- second problem'));
+  assert.ok(repair.includes('{"bad":1}'));
+});
+
+test('a repair prompt lists at most 40 problems and counts the rest', () => {
+  const problems = Array.from({ length: 45 }, (_, index) => `problem ${index}`);
+  const prompt = extract.buildPrompt(job(), {
+    previous: { text: 'x', problems },
+  });
+  assert.ok(prompt.includes('- problem 39'));
+  assert.ok(!prompt.includes('- problem 40'));
+  assert.ok(prompt.includes('- ... and 5 more'));
+});
+
+test('a good first reply writes rules.json, the check file and one call record', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const { call, seen } = scriptedCall([ok(goodReply())]);
+    const results = await run(layout, call);
+    assert.deepEqual(results.written, [fixture.SKILL]);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].meta, undefined);
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    const written = JSON.parse(fs.readFileSync(paths.rules, 'utf8'));
+    assert.deepEqual(written, fixture.rulesFile());
+    const check = JSON.parse(fs.readFileSync(paths.check, 'utf8'));
+    assert.deepEqual(check.counts, { useful: 5, generic: 2, style: 1 });
+    const record = JSON.parse(fs.readFileSync(paths.rawFile(1), 'utf8'));
+    assert.equal(record.accepted, true);
+    assert.equal(record.problems.length, 0);
+    assert.ok(!fs.existsSync(paths.failed));
+    assert.equal(results.usd, 0.02);
+  }));
+
+test('a reply with problems gets a repair call that carries it, and the repaired reply is written', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const { call, seen } = scriptedCall([
+      ok('not json at all'),
+      ok(goodReply()),
+    ]);
+    const results = await run(layout, call);
+    assert.deepEqual(results.written, [fixture.SKILL]);
+    assert.equal(seen.length, 2);
+    assert.deepEqual(seen[1].meta, { repair: true });
+    assert.ok(seen[1].prompt.includes('not json at all'));
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    const first = JSON.parse(fs.readFileSync(paths.rawFile(1), 'utf8'));
+    assert.equal(first.accepted, false);
+    assert.ok(first.problems.length > 0);
+    assert.equal(first.reply, 'not json at all');
+  }));
+
+test('three rejected replies leave no rules file and write the failed file; a later run goes on with the numbering', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const { call, seen } = scriptedCall([ok('{}')]);
+    const results = await run(layout, call);
+    assert.equal(seen.length, extract.ATTEMPTS);
+    assert.deepEqual(results.written, []);
+    assert.equal(results.failed[0].skill, fixture.SKILL);
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    assert.ok(!fs.existsSync(paths.rules));
+    assert.ok(fs.existsSync(paths.failed));
+    const again = scriptedCall([ok(goodReply())]);
+    await run(layout, again.call);
+    assert.ok(fs.existsSync(paths.rawFile(4)));
+    assert.ok(fs.existsSync(paths.rules));
+    assert.ok(!fs.existsSync(paths.failed));
+  }));
+
+test('a skill that has a rules file gets no call, and the file is never replaced', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    fs.mkdirSync(paths.dir, { recursive: true });
+    fs.writeFileSync(paths.rules, 'a person edited this\n');
+    const { call, seen } = scriptedCall([ok(goodReply())]);
+    const results = await run(layout, call);
+    assert.equal(seen.length, 0);
+    assert.deepEqual(results.exists, [fixture.SKILL]);
+    assert.equal(
+      fs.readFileSync(paths.rules, 'utf8'),
+      'a person edited this\n',
+    );
+  }));
+
+test('writeRulesFile refuses to replace a file that appeared between the check and the write', () =>
+  helpers.withTmp((dir) => {
+    const layout = createLayout({ root: dir });
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    fs.mkdirSync(paths.dir, { recursive: true });
+    fs.writeFileSync(paths.rules, 'kept\n');
+    const result = extract.writeRulesFile({
+      paths,
+      skill: fixture.SKILL,
+      data: fixture.rulesFile(),
+      skillMd: fixture.SKILL_MD,
+    });
+    assert.deepEqual(result, { written: false, reason: 'exists' });
+    assert.equal(fs.readFileSync(paths.rules, 'utf8'), 'kept\n');
+    assert.deepEqual(
+      fs.readdirSync(paths.dir).filter((name) => name.startsWith('.extract-')),
+      [],
+    );
+  }));
+
+test('writeRulesFile refuses data that fails the checks and leaves nothing behind', () =>
+  helpers.withTmp((dir) => {
+    const layout = createLayout({ root: dir });
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    const data = fixture.rulesFile();
+    data.rules[0].outcome = 'The konductor answer says who owns each choice.';
+    assert.throws(
+      () =>
+        extract.writeRulesFile({
+          paths,
+          skill: fixture.SKILL,
+          data,
+          skillMd: fixture.SKILL_MD,
+        }),
+      /fail their checks/,
+    );
+    assert.ok(!fs.existsSync(paths.rules));
+    assert.deepEqual(fs.readdirSync(paths.dir), []);
+  }));
+
+test('a credential failure stops the step at once and is fatal', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const { call, seen } = scriptedCall([
+      failed(
+        'ExpiredTokenException: the security token included in the request is expired',
+      ),
+    ]);
+    await assert.rejects(run(layout, call), (error) => {
+      assert.equal(error.name, 'CallError');
+      assert.equal(error.kind, 'credential');
+      assert.equal(error.fatal, true);
+      assert.ok(error.partial);
+      return true;
+    });
+    assert.equal(seen.length, 1);
+  }));
+
+test('a provider block ends the skill without a second call; a transient failure takes the next attempt', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const blocked = scriptedCall([failed('the provider blocked the response')]);
+    const results = await run(layout, blocked.call);
+    assert.equal(blocked.seen.length, 1);
+    assert.equal(results.failed.length, 1);
+    const other = createLayout({ root: path.join(dir, 'second') });
+    const flaky = scriptedCall([failed('socket hang up'), ok(goodReply())]);
+    const second = await run(other, flaky.call);
+    assert.equal(flaky.seen.length, 2);
+    assert.equal(
+      flaky.seen[1].meta,
+      undefined,
+      'a retry after a failed call is not a repair',
+    );
+    assert.deepEqual(second.written, [fixture.SKILL]);
+  }));
+
+test('skills with no reply at all trip the breaker; a skill whose replies fail their checks does not', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const jobs = ['alpha-one', 'alpha-two', 'alpha-three'].map((skill) => ({
+      skill,
+      skillMd: fixture.SKILL_MD,
+    }));
+    const down = scriptedCall([failed('socket hang up')]);
+    await assert.rejects(
+      extract.runExtract({
+        jobs,
+        layout,
+        call: down.call,
+        sleep: noSleep,
+        systemicAfter: 2,
+      }),
+      (error) => error.name === 'SystemicFailureError',
+    );
+    const other = createLayout({ root: path.join(dir, 'second') });
+    const rejected = scriptedCall([ok('{}')]);
+    const results = await extract.runExtract({
+      jobs,
+      layout: other,
+      call: rejected.call,
+      sleep: noSleep,
+      systemicAfter: 2,
+    });
+    assert.equal(results.failed.length, 3);
+  }));
+
+test('a reply that holds a secret is redacted in its call record', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const secret = 'AKIAIOSFODNN7EXAMPLE';
+    const { call } = scriptedCall([ok(`key ${secret}`)]);
+    await run(layout, call);
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    const text = fs.readFileSync(paths.rawFile(1), 'utf8');
+    assert.ok(!text.includes(secret));
+  }));
