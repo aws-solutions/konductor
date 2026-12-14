@@ -745,7 +745,9 @@ test('row 62 is the selection-test pilot: cap trigger --mode proxy, 1 repeat, pe
     assert.equal(flag(e, '--reps'), '1');
     assert.equal(flag(e, '--base'), 'main');
     assert.equal(flag(e, '--repo-root'), 'worktrees/r62-bench');
+    const pin = require('../../cap/creditledger.js').kiroPin();
     assert.equal(flag(e, '--kiro-bin'), '/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli', 'the pinned build');
+    assert.deepEqual([flag(e, '--kiro-bin'), flag(e, '--kiro-sha')], [pin.bin, pin.sha], 'the pin of bench/ops/lib.sh, which cap trigger checks (D-451)');
     assert.equal(flag(e, '--out'), `/var/tmp/konductor-row62/${skills[i]}`, 'outside home');
     const queries = flag(e, '--queries');
     assert.equal(queries, `worktrees/r62-bench/bench/skill-evals/skills/${skills[i]}/queries.json`);
