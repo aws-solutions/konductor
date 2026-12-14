@@ -1131,6 +1131,26 @@ mod tests {
     }
 
     #[test]
+    fn the_question_for_a_library_run_names_and_records_its_library_name() {
+        let prepared = prepared_with(&[("review.md", "Check the plan.")], TWO_STAGES);
+        let hash = "ab12cd34".repeat(8);
+        let offer = offer(
+            "library/k-plan",
+            "/repo",
+            &hash,
+            None,
+            "Workflow: library/k-plan\n",
+            &prepared,
+        );
+        assert_eq!(offer.name, "library/k-plan");
+        let shown = offer.shown.unwrap();
+        assert!(
+            shown.starts_with("First use of 'library/k-plan'."),
+            "{shown}"
+        );
+    }
+
+    #[test]
     fn the_question_for_a_page_run_shows_every_prompt_in_full() {
         let prepared = prepared_with(
             &[("review.md", "SECOND-PROMPT-FROM-A-FILE. Check the plan.")],
