@@ -33,7 +33,8 @@ pub enum InputRefusal {
     InputOff,
     /// The stage already chose to end, so nothing more reaches it.
     StageEnding,
-    /// The stage has had [`MAX_TYPED_TURNS`] typed turns, or [`MAX_QUEUED_MESSAGES`] wait for the next one.
+    /// The stage has had [`MAX_TYPED_TURNS`] typed turns, or [`MAX_QUEUED_MESSAGES`] or [`MAX_TURN_BYTES`] wait for the
+    /// next one.
     InputLimit,
     /// The message starts with `/`, or has an `@` that does not follow a letter or digit, which the harness could read
     /// as a command, a saved prompt or a file to attach.
@@ -135,7 +136,7 @@ pub fn is_command_like(text: &str) -> bool {
 }
 
 /// Whether `text` holds nothing but white space and [`is_invisible`] characters.
-fn is_blank(text: &str) -> bool {
+pub fn is_blank(text: &str) -> bool {
     text.chars().all(|c| c.is_whitespace() || is_invisible(c))
 }
 

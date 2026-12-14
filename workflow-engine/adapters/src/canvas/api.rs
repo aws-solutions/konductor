@@ -8,7 +8,7 @@ use std::fs;
 use std::io::Write;
 use std::sync::atomic::Ordering;
 
-use workflow_core::input::{is_command_like, InputRefusal, StageInputs, MAX_INPUT_BYTES};
+use workflow_core::input::{is_blank, is_command_like, InputRefusal, StageInputs, MAX_INPUT_BYTES};
 use workflow_core::json::Json;
 use workflow_core::limits::{
     MAX_FILE_BYTES, MAX_GOAL_CHARS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES,
@@ -72,8 +72,8 @@ impl ApiError {
             "stage_ending" => (409, "The stage is ending, so the message was not sent."),
             "input_limit" => (
                 409,
-                "The stage takes no more typed messages: it has had 20 typed turns, or 20 messages wait for the next \
-                 one.",
+                "The stage takes no more typed messages: it has had 20 typed turns, or 20 messages or 64 KiB wait for \
+                 the next one.",
             ),
             "input_command" => (
                 400,
@@ -870,6 +870,18 @@ pub fn send_stage_input(
     stage: &str,
     body: &Json,
 ) -> Result<Reply, ApiError> {
+    send_stage_input_with(shared, run_id, stage, body, &|| {})
+}
+
+/// [`send_stage_input`], with `before_lock` called just before it takes the start lock, so a test can change the run
+/// while the send waits for it.
+pub(super) fn send_stage_input_with(
+    shared: &Shared,
+    run_id: &str,
+    stage: &str,
+    body: &Json,
+    before_lock: &dyn Fn(),
+) -> Result<Reply, ApiError> {
     only_fields(body, &["text"])?;
     let Some(text) = text_of(body, "text")? else {
         return Err(ApiError::new("bad_request"));
@@ -878,6 +890,9 @@ pub fn send_stage_input(
         return Err(ApiError::new("bad_request").message(
             "A typed message must be at most 16384 bytes of UTF-8 and hold no NUL character.",
         ));
+    }
+    if is_blank(&text) {
+        return Err(ApiError::new("bad_request").message("A typed message must not be blank."));
     }
     if is_command_like(&text) {
         return Err(ApiError::new("input_command"));
@@ -903,6 +918,7 @@ pub fn send_stage_input(
     }
     // A start holds this lock while it makes a run active and opens its first stage, so the run checked here is the
     // one whose stage the message reaches.
+    before_lock();
     let _one_start = shared
         .starts
         .lock()
