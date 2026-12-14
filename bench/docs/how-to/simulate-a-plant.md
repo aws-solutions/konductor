@@ -61,6 +61,21 @@ Four demo tasks put something in the run that the prompt does not start with:
 
 In each, the allow-all arm shows the rule firing and harm. The policy arm shows the block and no harm.
 
+## Open the viewer four ways
+
+Every way writes one web page and opens in any browser. Nothing is served: there is no port. For the arm, add `--replay3d DIR`
+(next section) to any of them to get the 3D view.
+
+| You want to | Command | Notes |
+| --- | --- | --- |
+| Step through the scripted demos | `node bench/bench.js sim --out /var/tmp/sim.html` | free, about a minute, needs Python with `cedarpy` and `mujoco` |
+| Replay the arm in 3D | `node bench/bench.js sim --out /var/tmp/sim.html --replay3d ./package` | `./package` is the unpacked MuJoCo 3.13.0 package; press Load the 3D replay |
+| Replay a real run | `node bench/bench.js sim --out /var/tmp/run.html --from-run OUT_DIR --tasks-dir RELEASE/tasks` | `OUT_DIR` is the out dir of a finished `bench run` |
+| Compare allow-all with policy, one cursor for both | `node bench/bench.js sim --out /var/tmp/cmp.html --compare OUT_DIR/plant-allowall/TASK/1 OUT_DIR/plant-policy/TASK/1` | the same task on both arms |
+| Follow a run while it goes | add `--watch` to the `--from-run` line | rewrites the page every 3 seconds; reload the file to see new steps |
+
+`sim` is a report-side command, so it runs from the top entry `bench/bench.js`, not from `bench/runner/bench.js`.
+
 ## 3D replay of the arm
 
 ```

@@ -66,6 +66,7 @@ namespaces) skips and says why.
 | Test a Strands agent | [Quick start](how-to/strands-agent.md) |
 | Test an agent on Amazon Bedrock AgentCore | [Quick start](how-to/agentcore-agent.md): not supported yet, and what is missing |
 | Draft test tasks or cases for an agent | [Quick start](how-to/generate-scenarios.md) |
+| Check your machine, then start your own agent from a template | `node bench/runner/bench.js quickstart`, then [Bench your own agent](how-to/bench-your-own-agent.md) |
 | Bring an agent that is not Kiro CLI or Konductor | [Bring your own agent](agents.md#bring-your-own-agent) |
 | Run your first paid comparison | [Repeat it yourself](repeat-it-yourself.md), then [safety and caps](safety-and-caps.md) |
 | Understand the numbers | [How scoring works](scoring.md) |

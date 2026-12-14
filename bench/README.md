@@ -45,6 +45,10 @@ is an arm too: `name=agent:<manifest.json>` or `name=plugin:<folder>`, see
 [Test your own agent](docs/how-to/test-your-own-agent.md) (free worked example, stub agent). Guide 5 also takes an outside
 skill (`--skill-from`). The limits are in [Method: the agent under test](docs/method.md#the-agent-under-test).
 
+Start with [Bench your own agent](docs/how-to/bench-your-own-agent.md): `node bench/runner/bench.js quickstart` checks your
+machine, and `init-agent` writes a starter folder. [Plant use cases](docs/how-to/plant-use-cases.md) says which plant, which
+safety rules, and how your agent plugs into the gateway.
+
 Three pages are for teams outside Konductor (the third is [Test your own agent](docs/how-to/test-your-own-agent.md)):
 
 - [Method](docs/method.md): the evaluation method as rules with reasons, which you can adopt without our code, then
