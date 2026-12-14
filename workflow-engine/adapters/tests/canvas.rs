@@ -10258,6 +10258,12 @@ fn resumerun_gives_the_carried_stage_its_events_first_and_then_runs_the_rest() {
     let _serial = one_at_a_time();
     let f = signed_in();
     let old = halted_at_review(&f, HELLO);
+    // A carried stage starts no session, so a `write` that ran again would block on this reply.
+    f.entry
+        .replies
+        .lock()
+        .unwrap()
+        .insert("write".to_string(), "no result".to_string());
     let reply = resume(&f, &old, "{}");
     assert_eq!(reply.status, 202, "{}", reply.body);
     let new_id = reply
