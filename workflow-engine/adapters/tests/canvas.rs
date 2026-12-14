@@ -10335,3 +10335,33 @@ fn resumerun_ends_a_running_run_whose_owner_is_gone_and_resumes_it() {
         StageStatus::Blocked(workflow_core::Reason::SessionFailed)
     );
 }
+
+/// A run that holds the workspace while the resume plans again can still write a carried output and end before the
+/// entry looks at the lock. The resume must not start on the old plan.
+#[test]
+fn resumerun_is_refused_while_another_run_holds_the_workspace_as_it_plans_again() {
+    let _serial = one_at_a_time();
+    let (f, release) = gated_fixture();
+    release.send(()).unwrap();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    let mut other = Some(OtherOwner::start(f.project.path(), "20261024-0412-a7b3c"));
+    let entered = f.entry.entered.load(Ordering::SeqCst);
+    let reply = std::thread::scope(|scope| {
+        let resumed = scope.spawn(|| resume(&f, &old, "{}"));
+        wait_until("the resume to answer or reach the entry", || {
+            resumed.is_finished() || f.entry.entered.load(Ordering::SeqCst) > entered
+        });
+        if !resumed.is_finished() {
+            // The other run writes the carried output as its last act and lets go of the workspace.
+            fs::write(f.project.path().join("OUT.md"), "v2").unwrap();
+            drop(other.take());
+            release.send(()).unwrap();
+        }
+        resumed.join().unwrap()
+    });
+    drop(other);
+    assert_ne!(reply.status, 202, "{}", reply.body);
+    assert_eq!(reply.code(), "already_running", "{}", reply.body);
+}

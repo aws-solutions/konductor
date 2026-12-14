@@ -529,9 +529,7 @@ export class WorkflowApi {
         `The run can resume from \`${old.order[first] ?? ''}\` or an earlier stage, the first stage that did not pass.`,
       );
     }
-    if (this.trusted.get(old.workflow) !== sha256Hex(text)) {
-      throw trustRefusal(old.workflow, this.behavior.trustQuestion);
-    }
+    // The server looks for an active run before it plans again, so before trust.
     const active = this.runs.activeRunId();
     if (active) {
       throw new ApiError(
@@ -539,6 +537,9 @@ export class WorkflowApi {
         'A run is already active in this workspace.',
         { run_id: active },
       );
+    }
+    if (this.trusted.get(old.workflow) !== sha256Hex(text)) {
+      throw trustRefusal(old.workflow, this.behavior.trustQuestion);
     }
     if (this.behavior.harnessUnavailable) {
       throw new ApiError(

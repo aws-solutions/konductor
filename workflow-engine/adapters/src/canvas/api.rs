@@ -956,11 +956,11 @@ fn cannot_resume(reason: &str, message: impl Into<String>) -> ApiError {
 /// bytes, an active run and the harness. The new run is a run of its own that names the old one in `resumed_from`, and
 /// the old run is not changed.
 ///
-/// The plan is made again under `starts`, so a run that this server started and that ended while the resume waited
-/// cannot have changed a carried output unseen.
+/// The plan is made again under `starts`, once no run holds the workspace, so a run that ended while the resume waited,
+/// or that was still writing when it came in, cannot have changed a carried output unseen.
 ///
-/// shortcut: a run that `flow run` starts and ends in the moment between that second plan and the workspace lock is not
-/// seen. Plan again inside the entry, under the workspace lock, if that window ever matters.
+/// shortcut: a `flow run` from a terminal that starts and ends between that second plan and the entry's look at the
+/// lock is not seen. Plan again inside the entry, under the workspace lock, if that window ever matters.
 pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, ApiError> {
     only_fields(body, &["from_stage"])?;
     let from_stage = text_of(body, "from_stage")?;
@@ -1026,6 +1026,8 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
     };
     let workflow = &prepared.workflow;
     let unchanged = || {
+        // A run that holds the workspace can still write a carried output and end before the entry looks at the lock.
+        super::new_file::refuse_while_running(shared)?;
         let now = read_run(&store, run_id)
             .map_err(io_error)?
             .ok_or_else(missing)?;

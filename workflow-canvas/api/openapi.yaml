@@ -2931,7 +2931,8 @@ paths:
         for a name that is no stage), the outputs of the stages before the
         start (each 409 `cannot_resume` with its `reason`), and then what
         `startRun` checks: trust, read again on the kept workflow, an active
-        run and the harness.
+        run and the harness. An active run is checked once before the plan is
+        made again, and so comes before trust.
       tags: [Run]
       parameters:
         - name: id
