@@ -1346,14 +1346,26 @@ mod tests {
 
     #[test]
     fn a_line_to_an_input_whose_reader_is_gone_reports_that_it_did_not_arrive() {
-        let (reader, writer) = std::io::pipe().unwrap();
-        let mut input = input_writer(writer).unwrap();
-        let mut reader = reader;
+        // A closed pipe of its own would race other tests: a child they start holds the read end until it execs.
+        #[derive(Clone, Default)]
+        struct Input(Arc<Mutex<Vec<u8>>>, Arc<AtomicBool>);
+        impl Write for Input {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                if self.1.load(Ordering::SeqCst) {
+                    return Err(std::io::ErrorKind::BrokenPipe.into());
+                }
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let stdin = Input::default();
+        let mut input = input_writer(stdin.clone()).unwrap();
         assert_eq!(input.write_line("first"), Ok(()));
-        let mut got = [0u8; 6];
-        std::io::Read::read_exact(&mut reader, &mut got).unwrap();
-        assert_eq!(&got, b"first\n");
-        drop(reader);
+        assert_eq!(*stdin.0.lock().unwrap(), b"first\n");
+        stdin.1.store(true, Ordering::SeqCst);
         assert_eq!(input.write_line("second"), Err(PipeClosed));
         assert_eq!(input.write_line("third"), Err(PipeClosed));
     }
