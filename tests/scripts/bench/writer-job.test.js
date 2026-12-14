@@ -14,6 +14,13 @@ const writerJob = require('../../../scripts/bench/lib/writer-job');
 const helpers = require('./helpers');
 
 const SKILLS = 'brew-log,pantry-note';
+const canTestPermissions =
+  process.platform !== 'win32' && process.getuid?.() !== 0;
+const permissionSkip = {
+  skip: canTestPermissions
+    ? false
+    : 'a permission test needs a user who cannot write everywhere, and Windows ignores chmod',
+};
 
 async function runJob(argv, writerOptions = {}) {
   let out = '';
@@ -310,18 +317,80 @@ test('the README example limits cover the projection of a fixture skill', () =>
     assert.ok((projected / 16) * 12 < 12, `16 rules need USD ${projected}`);
   }));
 
-test('a votes folder that cannot be written stops the vote as io (exit 74) and still prints the last line', () =>
+test(
+  'a votes folder that cannot be written stops the vote as io (exit 74) and still prints the last line',
+  permissionSkip,
+  () =>
+    withRules(async (dir) => {
+      const votes = path.join(
+        dir,
+        'bench',
+        'out',
+        'writer',
+        'brew-log',
+        'votes',
+      );
+      fs.mkdirSync(votes);
+      fs.chmodSync(votes, 0o555);
+      try {
+        const { judgeCall, seen } = failingSeat('none', '');
+        const result = await runJob(args('vote', dir), { judgeCall });
+        assert.equal(result.code, 74, result.err);
+        assert.equal(result.last.stop.kind, 'io');
+        // No new call starts after the failed write; the calls in flight, at most one per worker, finish.
+        const settings = JSON.parse(
+          fs.readFileSync(path.join(dir, 'bench', 'config.json'), 'utf8'),
+        );
+        const width = (seat) =>
+          settings.judge_concurrency_by_seat[seat] ??
+          settings.judge_concurrency;
+        const workers = Object.keys(settings.models.judges).reduce(
+          (sum, seat) => sum + width(seat),
+          0,
+        );
+        assert.ok(
+          seen.length <= workers,
+          `${seen.length} calls were made, ${workers} workers`,
+        );
+      } finally {
+        fs.chmodSync(votes, 0o755);
+      }
+    }),
+);
+
+test('a vote.json that cannot be written after the votes still reports what was paid (exit 74)', () =>
   withRules(async (dir) => {
-    const votes = path.join(dir, 'bench', 'out', 'writer', 'brew-log', 'votes');
-    fs.mkdirSync(votes);
-    fs.chmodSync(votes, 0o555);
-    try {
-      const { judgeCall, seen } = failingSeat('none', '');
-      const result = await runJob(args('vote', dir), { judgeCall });
-      assert.equal(result.code, 74, result.err);
-      assert.equal(result.last.stop.kind, 'io');
-      assert.ok(seen.length < 24, `${seen.length} calls were made`);
-    } finally {
-      fs.chmodSync(votes, 0o755);
-    }
+    const summaryPath = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      'brew-log',
+      'vote.json',
+    );
+    fs.mkdirSync(summaryPath, { recursive: true });
+    const result = await runJob(args('vote', dir));
+    assert.equal(result.code, 74, result.err);
+    assert.equal(result.last.stop.kind, 'io');
+    assert.equal(result.last.results.written, 48);
+    assert.ok(result.last.usd > 0);
+  }));
+
+test('a vote with nothing left to do whose summary cannot be written stops as io, not as an internal error', () =>
+  withRules(async (dir) => {
+    assert.equal((await runJob(args('vote', dir))).code, 0);
+    const summaryPath = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      'brew-log',
+      'vote.json',
+    );
+    fs.rmSync(summaryPath);
+    fs.mkdirSync(summaryPath);
+    const result = await runJob(args('vote', dir));
+    assert.equal(result.code, 74, result.err);
+    assert.equal(result.last.stop.kind, 'io');
+    assert.equal(result.last.pending, 0);
   }));

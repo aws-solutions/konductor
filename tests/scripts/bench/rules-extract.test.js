@@ -13,6 +13,14 @@ const { createLayout } = require('../../../scripts/bench/lib/layout');
 const fixture = require('./writer-fixture');
 const helpers = require('./helpers');
 
+const canTestPermissions =
+  process.platform !== 'win32' && process.getuid?.() !== 0;
+const permissionSkip = {
+  skip: canTestPermissions
+    ? false
+    : 'a permission test needs a user who cannot write everywhere, and Windows ignores chmod',
+};
+
 const goodReply = () => {
   const { request_context: requestContext, rules } = fixture.rulesFile();
   return JSON.stringify({ request_context: requestContext, rules });
@@ -357,26 +365,30 @@ test('provider blocks do not trip the breaker; each blocked skill fails after on
     assert.equal(seen.length, 6);
   }));
 
-test('a rules folder that cannot be written stops the step at once with a WriterWriteError', () =>
-  helpers.withTmpAsync(async (dir) => {
-    const layout = createLayout({ root: dir });
-    const writer = path.join(layout.outDir, 'writer');
-    fs.mkdirSync(writer, { recursive: true });
-    fs.chmodSync(writer, 0o555);
-    try {
-      const jobs = ['first-skill', 'second-skill', 'third-skill'].map(
-        (skill) => ({ skill, skillMd: fixture.SKILL_MD }),
-      );
-      const { call, seen } = scriptedCall([ok(goodReply())]);
-      await assert.rejects(
-        extract.runExtract({ jobs, layout, call, sleep: noSleep }),
-        (error) =>
-          error.name === 'WriterWriteError' &&
-          error.fatal === true &&
-          Boolean(error.partial),
-      );
-      assert.equal(seen.length, 1, 'no call is made after the failed write');
-    } finally {
-      fs.chmodSync(writer, 0o755);
-    }
-  }));
+test(
+  'a rules folder that cannot be written stops the step at once with a WriterWriteError',
+  permissionSkip,
+  () =>
+    helpers.withTmpAsync(async (dir) => {
+      const layout = createLayout({ root: dir });
+      const writer = path.join(layout.outDir, 'writer');
+      fs.mkdirSync(writer, { recursive: true });
+      fs.chmodSync(writer, 0o555);
+      try {
+        const jobs = ['first-skill', 'second-skill', 'third-skill'].map(
+          (skill) => ({ skill, skillMd: fixture.SKILL_MD }),
+        );
+        const { call, seen } = scriptedCall([ok(goodReply())]);
+        await assert.rejects(
+          extract.runExtract({ jobs, layout, call, sleep: noSleep }),
+          (error) =>
+            error.name === 'WriterWriteError' &&
+            error.fatal === true &&
+            Boolean(error.partial),
+        );
+        assert.equal(seen.length, 1, 'no call is made after the failed write');
+      } finally {
+        fs.chmodSync(writer, 0o755);
+      }
+    }),
+);
