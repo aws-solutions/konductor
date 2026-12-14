@@ -721,6 +721,7 @@ On a failure the line is `{"error": "...", "exit_code": N}`. A failed write (the
 | 8        | stop: the first run was answered by another model than the subject model                                                                                                                            |
 | 9        | stop: systemic, 4 subject runs, checklists or judgments in a row whose every call failed                                                                                                            |
 | 10       | stop: the first run was invalid for another reason than the skill or the model (setup)                                                                                                              |
+| 74       | for `rules` and `vote`, also a stop (`io`): a file of the rules writer could not be written; the last line is still printed                                                                         |
 | 64       | usage error (a `--ladder` file that cannot be read or fails its audit is one); 66, 70 and 74 as for `plan`                                                                                          |
 
 Neither command uses exit code 2, which this repository keeps for a gate finding.
@@ -869,12 +870,15 @@ node scripts/bench/launch.js vote --skills my-skill --run w1 --max-usd 12
 - Each vote records the SHA-256 of the exact `rules.json` bytes it voted on. An edit to the file voids every vote, and the next `vote` job votes again.
 - `vote` refuses a rules file that fails a check or was made from another `SKILL.md`, before any call, because a seat would be shown text that could reveal the skill.
 - Control skills are refused: their rules are written by hand and committed.
+- Run one writer job per skill at a time. The writer folder is shared by every run id and has no lock, so two jobs on the same skill under different run ids both pay for the same calls.
+- In the last line, `done` and `pending` are counted when the job plans its work: for `rules` the skills already done and the calls that may be made, for `vote` the finished votes and the votes to make. `results` is empty when there was nothing to do.
+- `vote.json` is read by the task writer, a later step, only when it was made from the exact `rules.json` on disk and has no pending rule.
 - The projection prices every pending call at what the ledger reserves for it, its ceiling: for `rules` all 3 calls of every pending skill, for `vote` one try of every vote. It must fit under `max_usd` with what the run has already spent. A vote that needs a retry costs more, and the ledger then stops the job at `max_usd`. Run with `--dry-run` first: it prints the projection. With the default models a skill needs about $1 for `rules` and about $6 for the vote of 12 rules.
 - `vote` needs exactly three judge seats in `models.judges`.
 - An extract call gets at least 10 minutes (`judge_timeout_ms` when that is longer); a vote call gets its seat's timeout (`judge_timeout_ms_by_seat`).
 - A skill whose `SKILL.md` makes the extract prompt too long for one call is refused before any call.
 
-The exit codes are the job's: 0 done or dry run, 1 refused, 3 partial (a skill with no passing reply, or a vote that failed; the last line lists them under `results.failed`, and a rerun tries them again), 4, 5, 6 and 9 for a stop. `--provider stub` in a stub run id runs both jobs with made-up replies.
+The exit codes are the job's: 0 done or dry run, 1 refused, 3 partial (a skill with no passing reply, or a vote that failed; the last line lists them under `results.failed`, and a rerun tries them again), 4, 5, 6, 9 and 74 (a writer file that cannot be written) for a stop. `--provider stub` in a stub run id runs both jobs with made-up replies.
 
 ## The next command
 

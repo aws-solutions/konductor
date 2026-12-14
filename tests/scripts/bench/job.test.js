@@ -109,6 +109,7 @@ test('exit codes: done and dry run 0, refused 1, partial 3, and one code per sto
     model: 8,
     systemic: 9,
     setup: 10,
+    io: 74,
   };
   assert.deepEqual({ ...job.STOP_EXIT_CODES }, expected);
   for (const [kind, code] of Object.entries(expected))
@@ -117,7 +118,7 @@ test('exit codes: done and dry run 0, refused 1, partial 3, and one code per sto
       code,
     );
   assert.ok(!Object.values(job.STOP_EXIT_CODES).includes(2));
-  assert.equal(new Set(Object.values(job.STOP_EXIT_CODES)).size, 7);
+  assert.equal(new Set(Object.values(job.STOP_EXIT_CODES)).size, 8);
   assert.throws(
     () => job.exitCodeFor({ status: 'stopped', stop: { kind: 'other' } }),
     /unknown result/,

@@ -45,6 +45,7 @@
  *   8   stopped, model: the first run was answered by a model other than the subject model
  *   9   stopped, systemic: 4 subject runs, checklists or judgments in a row whose every call failed (a provider or
  *       credential problem)
+ *   74  stopped, io (rules and vote): a file of the rules writer could not be written; the calls made are booked
  *   10  stopped, setup: the first run was invalid for a reason that is neither the skill nor the model (a result that
  *       names no model, tools beyond the grant, a tool outside the grant that ran, the `without` arm loading the skill)
  *   64  usage error, 66 missing input, 70 internal error, 74 I/O error (as in bench.js)
@@ -77,6 +78,7 @@ const STOP_EXIT_CODES = Object.freeze({
   model: 8,
   systemic: 9,
   setup: 10,
+  io: 74,
 });
 const USAGE = `Usage: node scripts/bench/job.js <job> --skills <a,b> [options]
 
@@ -100,7 +102,7 @@ Exit codes
   0   done (or dry run)          1   refused                3   partial
   4   stop: credentials          5   stop: spend            6   stop: ledger
   7   stop: security             8   stop: wrong model      9   stop: systemic
-  10  stop: setup
+  10  stop: setup             74  stop: a writer file cannot be written (rules, vote)
   64  usage error  66  missing input  70  internal error  74  I/O error
 
 Start a job in the background with scripts/bench/launch.js. See scripts/bench/README.md.
