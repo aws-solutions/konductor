@@ -1274,8 +1274,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   called on) is a record in the stage's output file, and under `flow view` also a live line on the canvas Console. In
   what a tool was called on, the value after a key name such as `password`, `token`, `secret`, `authorization`,
   `api_key` or `bearer` is shown as `(not shown)`, and so are a URL's `user:password@` part and query values, and the
-  password of a command's `-u user:password` or `mysql -pPassword`. This is best effort too. A
-  sub-agent's text is shown and kept with the stage's own, mixed in. Thinking and tool results are never shown or kept.
+  password of a command's `-u user:password` or `mysql -pPassword`. This is best effort too. It can miss a password
+  written in a form it does not know, such as another program's password flag or a URL password that holds a `?`, and
+  in a command it can hide a plain word after `token` or `secret`, as in `grep token src`. A sub-agent's text is shown and kept with the stage's own, mixed in. Thinking and tool results are never shown or kept.
   A line over 64 KiB is cut, does not parse, and is kept as one `note` record with none of its text. The final message
   is the `result` field of the last `result` message. Output with no `result` message, or whose last one has no
   `result`, gives an empty final message and one line on stderr, and the exit status decides: not 0 is `SESSION_FAILED`,

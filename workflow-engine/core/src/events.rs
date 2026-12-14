@@ -438,25 +438,71 @@ const AUTH_SCHEMES: [&str; 2] = ["basic", "bearer"];
 const ATTACHED_PASSWORD_PROGRAMS: [&str; 4] = ["mysql", "mysqldump", "mysqladmin", "mariadb"];
 
 /// One line of what a tool was called on, with the secrets it names hidden and then [`clean_kept_text`] applied. A
-/// value after a key name such as `password` or `token`, the user part of a URL and its query values are hidden, and
-/// for a `command` also the password of `-u user:password` and of `mysql -pPassword`. The shapes [`redact_line`]
-/// hides cannot catch these: a password reads like any word.
-// shortcut: a key name followed by a space hides the next word even in `grep token src`; a parser per tool would not.
+/// value after a key name such as `password` or `token`, a `NAME=value` whose name holds one (`PGPASSWORD=`), the
+/// user part of a URL and its query values are hidden, and for a `command` also the password of `-u user:password`
+/// and of `mysql -pPassword`.
+/// The shapes [`redact_line`] hides cannot catch these: a password reads like any word.
+// shortcut: in a command a key name followed by a space hides the next word even in `grep token src`, and a value
+// split by an unquoted `,`, `&` or `;` shows its tail; a parser per tool would not.
 pub fn clean_tool_summary(text: &str, is_command: bool) -> String {
     let text = if is_command {
         hide_password_flags(text)
     } else {
         text.to_string()
     };
-    clean_kept_text(&hide_named_secrets(&hide_url_secrets(&text)))
+    clean_kept_text(&hide_named_secrets(
+        &hide_secret_assignments(&hide_url_secrets(&text)),
+        is_command,
+    ))
+}
+
+/// Parts of a variable name that mark its value as a secret, as in `PGPASSWORD`, `MYSQL_PWD` or `GH_TOKEN`.
+const SECRET_NAME_PARTS: [&str; 8] = [
+    "password",
+    "passwd",
+    "_pwd",
+    "token",
+    "secret",
+    "apikey",
+    "api_key",
+    "credential",
+];
+
+/// Hides the value of each `NAME=value` word whose name holds a part in [`SECRET_NAME_PARTS`], which a key name glued
+/// to a prefix (`PGPASSWORD=`) never matches as a word of its own.
+fn hide_secret_assignments(text: &str) -> String {
+    text.split(' ')
+        .map(|word| match word.split_once('=') {
+            Some((name, value))
+                if !value.is_empty()
+                    && !value.starts_with(NOT_SHOWN)
+                    && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                    && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    && SECRET_NAME_PARTS
+                        .iter()
+                        .any(|part| name.to_ascii_lowercase().contains(part)) =>
+            {
+                format!("{name}={NOT_SHOWN}")
+            }
+            _ => word.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn is_value_end(byte: u8) -> bool {
     byte.is_ascii_whitespace() || b"\"'&,;)]}".contains(&byte)
 }
 
-/// Hides the value after each key name in [`SECRET_KEYS`], and the credential after `Authorization: Bearer`.
-fn hide_named_secrets(text: &str) -> String {
+/// Hides the value after each key name in [`SECRET_KEYS`] (a space counts as `=` only when `space_counts`), a quoted
+/// value up to its closing quote, and an `Authorization:` value up to the next quote.
+fn hide_named_secrets(text: &str, space_counts: bool) -> String {
+    let separators: &[u8] = if space_counts { b"=: " } else { b"=:" };
+    let quote_end = |from: usize, quotes: &[u8]| {
+        (from..text.len())
+            .find(|&i| quotes.contains(&text.as_bytes()[i]))
+            .unwrap_or(text.len())
+    };
     let bytes = text.as_bytes();
     let lower = text.to_ascii_lowercase().into_bytes();
     let value_end = |from: usize| {
@@ -483,14 +529,27 @@ fn hide_named_secrets(text: &str) -> String {
         while start < bytes.len() && b"=: \"'".contains(&bytes[start]) {
             start += 1;
         }
-        if !bytes[after_key..start].iter().any(|b| b"=: ".contains(b))
-            || text[start..].starts_with(NOT_SHOWN)
+        let separator = &bytes[after_key..start];
+        if !separator.iter().any(|b| separators.contains(b)) || text[start..].starts_with(NOT_SHOWN)
         {
             at = start.max(at + 1);
             continue;
         }
-        let mut end = value_end(start);
-        if AUTH_SCHEMES
+        let quote = separator.last().filter(|b| b"\"'".contains(b)).copied();
+        let mut end = match quote {
+            Some(quote) => quote_end(start, &[quote]),
+            None => value_end(start),
+        };
+        if *key == "authorization" && separator.iter().any(|b| b"=:".contains(b)) {
+            // Any scheme (Bearer, token, Digest, AWS4-HMAC-SHA256) may follow, so the whole header value goes.
+            let scheme_end = value_end(start);
+            if bytes[start..scheme_end].iter().all(u8::is_ascii_alphabetic)
+                && bytes.get(scheme_end) == Some(&b' ')
+            {
+                start = scheme_end + 1;
+            }
+            end = quote_end(start, b"\"'");
+        } else if AUTH_SCHEMES
             .iter()
             .any(|scheme| lower[start..end] == *scheme.as_bytes())
         {
@@ -524,7 +583,13 @@ fn hide_url_secrets(text: &str) -> String {
             .position(|b| b.is_ascii_whitespace() || b"\"'".contains(&b))
             .unwrap_or(rest.len());
         let (url, after) = rest.split_at(url_end);
-        let host_end = url.find(['/', '?', '#']).unwrap_or(url.len());
+        // A password may hold an unencoded `/` or `#`, so a `user:` part may end at a later `@` before any query.
+        let userinfo_end = url[..url.find('?').unwrap_or(url.len())]
+            .rfind('@')
+            .filter(|&at| url[..at].contains(':'));
+        let host_end = userinfo_end
+            .map(|at| at + url[at..].find(['/', '?', '#']).unwrap_or(url.len() - at))
+            .unwrap_or_else(|| url.find(['/', '?', '#']).unwrap_or(url.len()));
         let (authority, path) = url.split_at(host_end);
         match authority.rfind('@') {
             Some(at) => {
@@ -564,16 +629,13 @@ fn hide_url_secrets(text: &str) -> String {
 /// Hides the password of `-u user:password` and `--user user:password`, and of `-pPassword` for the programs in
 /// [`ATTACHED_PASSWORD_PROGRAMS`]. `text` is one line whose words are split by single spaces.
 fn hide_password_flags(text: &str) -> String {
-    let program = text
-        .split(' ')
-        .next()
-        .unwrap_or("")
-        .rsplit('/')
-        .next()
-        .unwrap_or("");
-    let attached = ATTACHED_PASSWORD_PROGRAMS.contains(&program);
+    const USER_FLAGS: [&str; 4] = ["-u", "--user", "-U", "--proxy-user"];
+    let mut attached = false;
     let mut words: Vec<String> = text.split(' ').map(str::to_string).collect();
     for at in 0..words.len() {
+        // The program may come after `sudo`, `docker exec db` or `cd app &&`.
+        let program = words[at].rsplit('/').next().unwrap_or("");
+        attached |= ATTACHED_PASSWORD_PROGRAMS.contains(&program);
         if attached
             && words[at].len() > 2
             && words[at].starts_with("-p")
@@ -581,10 +643,28 @@ fn hide_password_flags(text: &str) -> String {
         {
             words[at] = format!("-p{NOT_SHOWN}");
         }
-        if at > 0 && (words[at - 1] == "-u" || words[at - 1] == "--user") {
-            if let Some((user, _)) = words[at].split_once(':') {
-                words[at] = format!("{user}:{NOT_SHOWN}");
-            }
+        let after_flag = at > 0 && USER_FLAGS.contains(&words[at - 1].as_str());
+        let (flag, value) = match USER_FLAGS
+            .iter()
+            .find_map(|flag| words[at].strip_prefix(flag).map(|value| (*flag, value)))
+        {
+            _ if after_flag => ("", words[at].as_str()),
+            Some((flag, value)) if !flag.starts_with("--") => (flag, value),
+            Some((flag, value)) => match value.strip_prefix('=') {
+                Some(value) => (flag, value),
+                None => continue,
+            },
+            None => continue,
+        };
+        if let Some((user, password)) = value.split_once(':') {
+            let close = password.chars().last().filter(|c| user.starts_with(*c));
+            let close = close.map(String::from).unwrap_or_default();
+            let eq = if flag.starts_with("--") && !after_flag {
+                "="
+            } else {
+                ""
+            };
+            words[at] = format!("{flag}{eq}{user}:{NOT_SHOWN}{close}");
         }
     }
     words.join(" ")
@@ -1691,6 +1771,104 @@ mod tests {
             "mkdir -p out",
             "tar -pxf a.tar",
             "mysql -u root shop",
+        ] {
+            assert_eq!(clean_tool_summary(text, true), text);
+        }
+    }
+
+    #[test]
+    fn a_tool_summary_hides_secrets_named_in_other_common_ways() {
+        for (text, command, shown) in [
+            (
+                "PGPASSWORD=Hunter2 psql -h db",
+                true,
+                "PGPASSWORD=(not shown) psql -h db",
+            ),
+            (
+                "MYSQL_PWD=Hunter2 mysql shop",
+                true,
+                "MYSQL_PWD=(not shown) mysql shop",
+            ),
+            (
+                "AWS_SECRET_ACCESS_KEY=Hunter2 aws s3 ls",
+                true,
+                "AWS_SECRET_ACCESS_KEY=(not shown) aws s3 ls",
+            ),
+            (
+                "sudo mysql -pHunter2 shop",
+                true,
+                "sudo mysql -p(not shown) shop",
+            ),
+            (
+                "docker exec db mysql -uroot -pHunter2",
+                true,
+                "docker exec db mysql -uroot -p(not shown)",
+            ),
+            ("curl -uadmin:Hunter2 x", true, "curl -uadmin:(not shown) x"),
+            (
+                "curl --user=admin:Hunter2 x",
+                true,
+                "curl --user=admin:(not shown) x",
+            ),
+            (
+                "curl -u 'admin:Hunter2' x",
+                true,
+                "curl -u 'admin:(not shown)' x",
+            ),
+            (
+                "curl --proxy-user p:Hunter2 x",
+                true,
+                "curl --proxy-user p:(not shown) x",
+            ),
+            (
+                "curl -H 'Authorization: token Hunter2' x",
+                true,
+                "curl -H 'Authorization: token (not shown)' x",
+            ),
+            (
+                "curl -H 'Authorization: Digest a=b, response=Hunter2' x",
+                true,
+                "curl -H 'Authorization: Digest (not shown)' x",
+            ),
+            (
+                "{\"authorization\":\"Bearer Hunter2\"}",
+                false,
+                "{\"authorization\":\"Bearer (not shown)\"}",
+            ),
+            (
+                "cmd --password \"Hunter 2\"",
+                true,
+                "cmd --password \"(not shown)\"",
+            ),
+            (
+                "https://admin:Hun/ter2@x.test/a",
+                false,
+                "https://(not shown)@x.test/a",
+            ),
+            (
+                "https://admin:Hun#ter2@x.test/a",
+                false,
+                "https://(not shown)@x.test/a",
+            ),
+        ] {
+            assert_eq!(clean_tool_summary(text, command), shown, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_tool_summary_hides_no_word_after_a_key_name_outside_a_command() {
+        for text in [
+            "Read the authorization flow docs",
+            "token bucket rate limit",
+            "a@b.com wrote x",
+        ] {
+            assert_eq!(clean_tool_summary(text, false), text);
+        }
+        for text in [
+            "PWD=/x ls",
+            "cd $(pwd) && ls",
+            "https://x.test/@me/a",
+            "docs:x@y",
         ] {
             assert_eq!(clean_tool_summary(text, true), text);
         }
