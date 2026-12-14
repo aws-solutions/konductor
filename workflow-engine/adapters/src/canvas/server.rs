@@ -749,6 +749,7 @@ mod tests {
             harness: "fake".to_string(),
             konductor_version: "0.0.0-test".to_string(),
             page_dir: dir.join("page"),
+            port: None,
             launch_code: "code".to_string(),
             entry: entry.clone(),
             clock: Arc::new(SystemClock),

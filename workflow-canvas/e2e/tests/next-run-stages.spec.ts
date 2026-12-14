@@ -73,7 +73,7 @@ test('lists every stage of a run with its state, latest line and time', async ({
   await canvas.stageTab('Stages').click();
 
   await expect(canvas.stageRow('draft')).toContainText('Passed');
-  await expect(canvas.stageRow('draft')).toContainText('Reading the goal');
+  await expect(canvas.stageRow('draft')).toContainText('Finished.');
   await expect(canvas.stageRow('review')).toContainText('Running');
   await expect(canvas.stageRow('review')).toContainText('Reading PLAN.md');
   // The page times what it watched, so the stage it saw work has a figure.
