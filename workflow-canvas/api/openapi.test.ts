@@ -1322,6 +1322,9 @@ describe('workflow canvas API contract', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.29\.0 only adds: the record kind `prompt` of a stage's output/,
       );
+      expect(words(spec.info.description)).toMatch(
+        /The prompt holds the goal and the param values, and is cleaned as the other records are\. That is best effort: it can miss a secret that does not look like one\./,
+      );
       const kind = (
         spec.components.schemas['StageOutputRecord']!['properties'] as Record<
           string,

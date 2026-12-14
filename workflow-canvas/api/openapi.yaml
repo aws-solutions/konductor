@@ -147,7 +147,9 @@ info:
     Version 1.29.0 only adds: the record kind `prompt` of a stage's output,
     which holds the prompt the stage's session was given. A client shows a
     kind it does not know as plain text, so one that does not know `prompt`
-    is not affected.
+    is not affected. The prompt holds the goal and the param values, and is
+    cleaned as the other records are. That is best effort: it can miss a
+    secret that does not look like one.
 
     **Conventions**
 
@@ -409,7 +411,8 @@ info:
     run keeps in one file the prompt the session was given, then what the
     session gave back: its final message, the tail of its standard error and
     the notes of the harness, with any value that looks like a secret
-    removed, as for a console line. The file is JSON
+    removed, as for a console line. That is best effort: it can miss a
+    secret that does not look like one. The file is JSON
     Lines, one record of `kind` and `text` per line, and `output_bytes` of
     the stage is its size. `GET /api/runs/{id}/stages/{stage}/output` reads
     whole records of it from a byte `offset`, and gives `next_offset` to read
