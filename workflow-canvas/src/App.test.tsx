@@ -1833,7 +1833,7 @@ describe('App, a resume answered after another recipe opened', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Start from Adversarial pull request review',
+        name: 'Copy and edit Adversarial pull request review',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
