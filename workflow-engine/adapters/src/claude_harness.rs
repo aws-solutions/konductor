@@ -456,6 +456,8 @@ impl Kept {
             }
             self.results += 1;
             if let Some(turns) = &self.turns {
+                // shortcut: a cut line whose start does not reach is_error counts as a turn that worked. Keep the
+                // line's last bytes too if failed long turns show up.
                 // A turn that failed sends nothing more, so its queued messages are given back as unsent.
                 let end = if matches!(reply, Some(Reply::Failed(_))) {
                     turns.turn_failed()
@@ -1235,6 +1237,29 @@ mod tests {
             pipe.0.lock().unwrap().len(),
             2,
             "the cut line ended the turn"
+        );
+    }
+
+    #[test]
+    fn a_cut_error_result_whose_start_ends_before_is_error_counts_as_a_turn_that_worked() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let line = format!(
+            "{{\"type\":\"result\",\"permission_denials\":[\"{}\"],\"is_error\":true,\"result\":\"it broke\"}}",
+            "z".repeat(70_000)
+        );
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the kept start cannot say it failed, so the next turn is sent"
         );
     }
 
