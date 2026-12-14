@@ -456,6 +456,11 @@ copy moves the session root to the new project recipe, which starts untrusted.
 Save, check, and run requests name the recipe the page shows; a stale page
 gets 403 `read_only_workflow`, changes nothing, and must reload. The Library
 runs against the stub until the workflow server implements those routes.
+A server that lists the capability `startLibraryRun` also takes
+`POST /api/run` with `name: library/<name>` of a ready entry and runs it as it
+ships, with no copy and no move of the root. It needs trust only when the
+recipe has a `run` check or the repository has tool configuration files. The
+page does not offer it yet.
 
 On a server that does not serve them, the page says so instead of calling
 them. The session's `capabilities` names every operation the server serves,

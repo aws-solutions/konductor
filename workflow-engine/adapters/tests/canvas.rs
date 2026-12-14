@@ -203,10 +203,16 @@ impl RunEntry for TestEntry {
             let _ = gate.lock().unwrap().recv();
         }
         let hash = request.checked.trust_inputs.hash(&[]);
-        let record = FileTrustStore::new(Some(&self.home)).recorded(&self.repo_key(), request.name);
-        // A file of the user's folder needs no confirmation where the repository has no tool configuration, as `flow
-        // run` decides.
-        let needs_trust = request.found.scope == Scope::Project;
+        let record = FileTrustStore::new(Some(&self.home))
+            .recorded(&self.repo_key(), &request.found.reference(request.name));
+        // A file of the user's folder and a Library entry need no confirmation where the repository has no tool
+        // configuration and the workflow has no `run` check, as `flow run` decides.
+        let needs_trust = request.found.scope == Scope::Project
+            || request
+                .checked
+                .workflow
+                .as_ref()
+                .is_some_and(workflow_core::Workflow::has_run_check);
         if needs_trust && !matches!(decide(&hash, record.as_deref(), None), Verdict::Trusted) {
             return Err(StartRefusal::TrustRequired);
         }
@@ -1702,6 +1708,7 @@ fn the_capabilities_are_the_operations_that_the_server_answers_and_no_others() {
         .collect();
     listed.sort_unstable();
     let mut served: Vec<&str> = SERVED.iter().map(|(id, _, _)| *id).collect();
+    served.push("startLibraryRun");
     served.sort_unstable();
     assert_eq!(listed, served);
     for (id, method, path) in SERVED {
@@ -9902,4 +9909,143 @@ fn with_nothing_open_the_library_the_runs_and_the_workflows_of_the_project_answe
         "{}",
         run_workflow.body
     );
+}
+
+fn library_run_body(name: &str) -> String {
+    format!("{{\"name\":\"{name}\",\"params\":{{\"goal\":\"Say hello\"}}}}")
+}
+
+/// A ready text with a `run` check, which needs trust wherever it is found.
+fn text_with_run_check() -> String {
+    shipped_text().replace(
+        "  outcome: Say hello\n",
+        "  outcome: Say hello\n  accept:\n    - id: ok\n      run: [\"true\"]\n",
+    )
+}
+
+#[test]
+fn startrun_runs_a_ready_library_entry_as_it_ships_and_leaves_the_root() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::Project, small_library());
+    let started = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some(&library_run_body("library/ready")),
+    );
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let run = wait_for_status(&f, &run_id, "passed");
+    assert_eq!(run.get("workflow").and_then(Json::as_str), Some("ready"));
+    let kept = call(&f, "GET", &format!("/api/runs/{run_id}/workflow"), None).json();
+    assert_eq!(
+        kept.get("text").and_then(Json::as_str),
+        Some(shipped_text().as_str())
+    );
+    assert_eq!(kept.get("changed"), Some(&Json::Bool(false)));
+    // The run needed no trust, wrote no workflow file and left the root where it was.
+    assert_eq!(root_of(&f), "hello");
+    assert_eq!(listing(&project_workflows(&f)), ["hello.yml"]);
+}
+
+#[test]
+fn startrun_refuses_a_library_name_that_is_not_a_ready_entry_and_starts_nothing() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::Project, small_library());
+    for (name, status, code) in [
+        ("library/apple", 422, "not_available"),
+        ("library/zlater", 422, "not_available"),
+        ("library/absent", 404, "not_found"),
+        ("library/", 400, "bad_name"),
+        ("library/Ready", 400, "bad_name"),
+        ("library/a/b", 400, "bad_name"),
+        ("library%2Fready", 400, "bad_name"),
+        ("other", 403, "read_only_workflow"),
+        ("ready", 403, "read_only_workflow"),
+    ] {
+        let reply = call(&f, "POST", "/api/run", Some(&library_run_body(name)));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (status, code),
+            "{name}"
+        );
+    }
+    assert_eq!(f.entry.entered.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_library_run_with_a_run_check_needs_trust_under_its_library_name() {
+    let _serial = one_at_a_time();
+    let text = text_with_run_check();
+    let library = Library::from_rows(vec![row("checked", Some(text.clone()))]).unwrap();
+    assert_eq!(library.get("checked").unwrap().status, Status::Ready);
+    let f = signed_in_library(Placement::Project, library);
+    let refused = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some(&library_run_body("library/checked")),
+    );
+    assert_eq!(
+        (refused.status, refused.code().as_str()),
+        (409, "trust_required"),
+        "{}",
+        refused.body
+    );
+    assert_eq!(
+        refused.json().get("fix").and_then(Json::as_str),
+        Some("Run `konductor flow trust library/checked` in a terminal, then try again.")
+    );
+    // A record under the bare name is another workflow's, so it does not count.
+    let hash = workflow_core::check_text("checked", &text, &FileSource::empty())
+        .trust_inputs
+        .hash(&[]);
+    let mut trusts = FileTrustStore::new(Some(f.home.path()));
+    trusts
+        .record(&f.entry.repo_key(), "checked", &hash)
+        .unwrap();
+    let again = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some(&library_run_body("library/checked")),
+    );
+    assert_eq!(again.code(), "trust_required");
+    trusts
+        .record(&f.entry.repo_key(), "library/checked", &hash)
+        .unwrap();
+    let started = call(
+        &f,
+        "POST",
+        "/api/run",
+        Some(&library_run_body("library/checked")),
+    );
+    assert_eq!(started.status, 202, "{}", started.body);
+}
+
+/// With nothing open a Library run is refused too: the format of the name first, then `no_workflow_open`, before the
+/// entry is looked up.
+#[test]
+fn with_nothing_open_a_library_run_is_no_workflow_open_after_the_name_format() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::NothingOpen, small_library());
+    for (name, status, code) in [
+        ("library/ready", 409, "no_workflow_open"),
+        ("library/absent", 409, "no_workflow_open"),
+        ("library/apple", 409, "no_workflow_open"),
+        ("library/Ready", 400, "bad_name"),
+    ] {
+        let reply = call(&f, "POST", "/api/run", Some(&library_run_body(name)));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (status, code),
+            "{name}"
+        );
+    }
+    assert_eq!(f.entry.entered.load(Ordering::SeqCst), 0);
 }
