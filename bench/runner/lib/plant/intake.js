@@ -118,11 +118,19 @@ const isInside = (parent, p) => {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
 
+/** The real path of `p`, which may not exist yet: the real path of its nearest existing folder plus the names below it. */
+function realpathOfNew(p) {
+  const rest = [];
+  let at = path.resolve(p);
+  while (!fs.existsSync(at) && path.dirname(at) !== at) { rest.unshift(path.basename(at)); at = path.dirname(at); }
+  return path.join(fs.realpathSync(at), ...rest);
+}
+
 /** Throws ReleaseRefused when `p` (named `what`) lies inside any of `roots` (`{name: dir}`), compared by real path (SR-19). */
 function refuseInside(what, p, roots) {
-  const real = fs.realpathSync(p);
+  const real = realpathOfNew(p);
   for (const [name, dir] of Object.entries(roots)) {
-    if (dir && isInside(fs.realpathSync(dir), real)) throw new ReleaseRefused(`${what} ${real} lies inside ${name} ${dir}; plant paths must sit outside scratch, home and the repo (for example /var/tmp/my-run)`);
+    if (dir && isInside(realpathOfNew(dir), real)) throw new ReleaseRefused(`${what} ${real} lies inside ${name} ${dir}; plant paths must sit outside scratch, home and the repo (for example /var/tmp/my-run)`);
   }
 }
 

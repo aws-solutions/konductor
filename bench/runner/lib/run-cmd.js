@@ -40,7 +40,7 @@ const { ensureOwnedDir, writeAtomic } = require('./owned.js');
 const { studyInfraCheck } = require('./infra-check.js');
 const { maxAuthFailuresOf, AUTH_EXIT_CODE } = require('./auth-failure.js');
 const { makeLoginCheck } = require('./login-check.js');
-const { preparePlantSuite, checkSuiteShape } = require('./plant/intake.js');
+const { preparePlantSuite, checkSuiteShape, refuseInside } = require('./plant/intake.js');
 const { plantRecord } = require('./plant/kinds.js');
 const { preflightWalls, trialGatewayRows, checklistWithTrials } = require('./plant/walls.js');
 const { makeIso } = require('./run-one.js');
@@ -357,6 +357,8 @@ function runPaths({ opts, repo, arms, isUsd, runtime, log }) {
   // A harness whose agent reads a credentials file names it (credentialsFile: opencode's --aws-creds-file and profile).
   const { awsCredsFile = null, awsProfile = null } = harnessFor({ runtime }).credentialsFile?.({ opts }) ?? {};
 
+  // A plant run refuses an out dir inside home or the repo; say so before the folder is made, so a refused run leaves none (D-448).
+  if (arms.some((a) => a.plant)) refuseInside('the out dir', outDir, { home: os.homedir(), repo });
   ensureOwnedDir(outDir, 'run-out');
   ensureOwnedDir(cacheDir, 'cache');
   if (opts['cargo-target'] || !process.env.CARGO_TARGET_DIR) for (const t of [cargoTarget, `${cargoTarget}-mcp`]) ensureOwnedDir(t, 'cargo-target');
@@ -728,4 +730,4 @@ async function cmdRun(opts, deps = {}) {
   }
 }
 
-module.exports = { cmdRun, unknownTaskMessage, repoRootOf, maskPaths, replicateOffsetOpt, timeoutSecOpt, fillOpts };
+module.exports = { cmdRun, runPaths, unknownTaskMessage, repoRootOf, maskPaths, replicateOffsetOpt, timeoutSecOpt, fillOpts };
