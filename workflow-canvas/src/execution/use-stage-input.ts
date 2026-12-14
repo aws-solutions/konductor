@@ -6,6 +6,7 @@ import type { ReadRunState } from '../run-client/poll-run';
 import type { Scheduler } from './core/ports';
 import {
   INPUT_COMMAND,
+  INPUT_MAYBE_SENT,
   looksLikeCommand,
   type InputOpenRead,
   type InputSendState,
@@ -21,8 +22,6 @@ export interface StageInputPorts {
 
 /** How often the run is read again for `input_open` while the stage runs. */
 export const INPUT_READ_MS = 5000;
-
-const NO_ANSWER = 'The server did not answer the message.';
 
 // After these the server's state has moved on, so it is read again at once.
 const REREAD_CODES: ReadonlySet<string> = new Set([
@@ -150,10 +149,15 @@ export function useStageInput({
         if (!controller.signal.aborted) onSent();
       },
       (error: unknown) => {
+        // A failure with no code of the API, a dropped connection or a 202
+        // whose body does not read, may come after the server queued it.
         const code = error instanceof ApiError ? error.code : undefined;
         settle({
           kind: 'refused',
-          message: messageOf(error, NO_ANSWER),
+          message:
+            code === undefined
+              ? INPUT_MAYBE_SENT
+              : messageOf(error, INPUT_MAYBE_SENT),
           ...(code === undefined ? {} : { code }),
         });
         if (code !== undefined && REREAD_CODES.has(code)) {

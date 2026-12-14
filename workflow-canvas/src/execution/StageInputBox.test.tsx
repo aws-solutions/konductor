@@ -18,6 +18,7 @@ import type { RunStageState } from './core/run-state';
 import {
   INPUT_COMMAND,
   INPUT_HARNESS_OFF,
+  INPUT_MAYBE_SENT,
   INPUT_NOT_RUNNING,
   INPUT_RECIPE_OFF,
   INPUT_CLOSED,
@@ -378,24 +379,48 @@ describe('the typed-message box of the Agent tab', () => {
     await waitFor(() => expect(statusLine().textContent).toBe(INPUT_SENT));
   });
 
-  it('keeps text typed while a message is in flight when it lands', async () => {
-    let land: (queued: number) => void = () => undefined;
-    const send = vi.fn(
-      () =>
-        new Promise<number>((resolve) => {
-          land = resolve;
-        }),
-    );
-    const { ports } = portsOf({ send });
-    await opened(ports);
-    type('one');
-    pressEnter();
-    type('one more thought');
-    await act(async () => land(0));
+  it.each([
+    ['drops only the sent part of', 'one more thought', ' more thought'],
+    ['keeps all of', 'another thought', 'another thought'],
+  ])(
+    '%s text typed while a message is in flight when it lands',
+    async (_, typed, left) => {
+      let land: (queued: number) => void = () => undefined;
+      const send = vi.fn(
+        () =>
+          new Promise<number>((resolve) => {
+            land = resolve;
+          }),
+      );
+      const { ports } = portsOf({ send });
+      await opened(ports);
+      type('one');
+      pressEnter();
+      type(typed);
+      await act(async () => land(0));
 
-    await waitFor(() => expect(statusLine().textContent).toBe(INPUT_SENT));
-    expect(box()).toHaveProperty('value', 'one more thought');
-  });
+      await waitFor(() => expect(statusLine().textContent).toBe(INPUT_SENT));
+      expect(box()).toHaveProperty('value', left);
+    },
+  );
+
+  it.each([
+    ['a dropped connection', new TypeError('Failed to fetch')],
+    ['a 202 whose body does not read', new ApiError('Bad reply.', 200)],
+  ])(
+    'says %s may have sent the message, and keeps the text',
+    async (_, error) => {
+      const { ports } = portsOf({ send: vi.fn(() => Promise.reject(error)) });
+      await opened(ports);
+      type('hello');
+      pressEnter();
+
+      await waitFor(() =>
+        expect(statusLine().textContent).toBe(INPUT_MAYBE_SENT),
+      );
+      expect(box()).toHaveProperty('value', 'hello');
+    },
+  );
 
   it('says a stage whose input closed after it was open is ending', async () => {
     let draft: RunStageState = OPEN_DRAFT;
@@ -514,6 +539,24 @@ describe('the typed-message box across stages and while off', () => {
         expect.anything(),
       ),
     );
+  });
+
+  it('shows an empty box for another stage, so a draft cannot go to it', async () => {
+    const { ports, readRunState, send, waits } = portsOf();
+    const view = renderPanel({ ports, workflow: BOTH_TYPED });
+    await waitFor(() => expect(box()).toHaveProperty('readOnly', false));
+    type('for draft');
+
+    readRunState.mockImplementation(() =>
+      Promise.resolve(movedOn({ status: 'running', inputOpen: true })),
+    );
+    view.redraw({ stage: stageOf({ name: 'review' }) });
+    await act(async () => waits.shift()?.());
+    await waitFor(() => expect(reviewBox()).toHaveProperty('readOnly', false));
+
+    expect(reviewBox()).toHaveProperty('value', '');
+    fireEvent.keyDown(reviewBox(), { key: 'Enter', keyCode: 13 });
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('sends nothing on Enter or Send once a refusal turned the box off', async () => {

@@ -1314,8 +1314,11 @@ draws the floor of the one that is opened.
   otherwise says why it is off. Enter sends and Shift+Enter adds a line. A
   message that starts with `/`, or has an `@` at its start or after a
   character that is not a letter or digit, is refused on the page with the
-  server's sentence, and any refusal shows the server's sentence. The text
-  shows in the output once, as the `[input]` lines the server streams back.
+  server's sentence, and any refusal shows the server's sentence. A dropped
+  connection, or a 202 whose body does not read, says the message may have
+  been sent, since the server may have queued it. The draft belongs to its
+  stage, so another stage shows an empty box. The text shows in the output
+  once, as the `[input]` lines the server streams back.
   **Output** lists the outputs the stage declares. For a
   stage that passed, it then lists the paths the stage reported, under
   **Reported when it passed**: the server keeps the stage's own report and

@@ -33,13 +33,18 @@ export type InputSendState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'sending' }
   | { readonly kind: 'sent'; readonly queued: number }
-  /** The page or the server refused it, with the server's sentence. */
+  /**
+   * The page or the server refused it, with the server's sentence, or the
+   * server gave no answer the page can read, which says it may have been sent.
+   */
   | {
       readonly kind: 'refused';
       readonly message: string;
       readonly code?: string;
     };
 
+export const INPUT_MAYBE_SENT =
+  'The server gave no answer the page can read, so the message may have been sent. Check the output above before you send it again.';
 export const INPUT_NOT_RUNNING =
   'The stage is not running, so it takes no message.';
 export const INPUT_RECIPE_OFF =

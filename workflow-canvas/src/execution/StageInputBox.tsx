@@ -38,7 +38,13 @@ export function StageInputBox({
   readonly harness: string;
   readonly nowMs: number;
 }) {
-  const [text, setText] = useState('');
+  // The draft is kept with the stage it was typed for, so a switch to another
+  // stage shows an empty box. A `key` on the box would do it too, but its
+  // unmount would abort a send in flight.
+  const draftKey = `${runId ?? ''}:${stage.name}`;
+  const [draft, setDraft] = useState({ key: draftKey, text: '' });
+  const text = draft.key === draftKey ? draft.text : '';
+  const setText = (next: string) => setDraft({ key: draftKey, text: next });
   const box = useRef<TextareaProps.Ref>(null);
   const noteId = useId();
   const input = useStageInput({
@@ -63,7 +69,16 @@ export function StageInputBox({
   const submit = () => {
     if (off !== undefined || sending || text.trim() === '') return;
     const sent = text;
-    input.submit(sent, () => setText((now) => (now === sent ? '' : now)));
+    const at = draftKey;
+    // Only the part that was sent goes, so text typed meanwhile stays and is
+    // not sent twice.
+    input.submit(sent, () =>
+      setDraft((now) =>
+        now.key === at && now.text.startsWith(sent)
+          ? { key: at, text: now.text.slice(sent.length) }
+          : now,
+      ),
+    );
     box.current?.focus();
   };
   return (
