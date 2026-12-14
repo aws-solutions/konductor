@@ -32,14 +32,14 @@ module.exports = `  node bench/runner/bench.js cap list [--base REF] [--cap ID,I
        --profile sets the replicates and the profile flag on the printed commands. With detailed, a skill plan also prints the scenario and known-answer
        controls steps and warns when it has fewer than 8 tasks. With a profile the printed run has no budget unless you pass --budget-credits)
   node bench/runner/bench.js cap draft --cap ID,ID [--n 24] [--model M] [--out DIR] [--base REF] [--model-cmd CMD] [--isolate auto|unshare|sandbox-exec|none]
-       [--kiro-bin PATH] [--auth-db FILE] [--hide DIR,DIR] [--repo-root DIR] [--bench-dir DIR]
+       [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db FILE] [--hide DIR,DIR] [--repo-root DIR] [--bench-dir DIR]
        (one tool-less model call per capability, in a scratch HOME and an empty directory: candidate trigger queries (about half should load,
        half should not, at least half of those near misses of a similar capability), task ideas and, for a SOP, its declared output sections.
        Writes DIR/drafts/<id>.json and .md for human review; assigns no splits; never writes into the repository. Costs credits)
   node bench/runner/bench.js cap import --from FILE --cap ID [--n 24] [--out DIR] [--repo-root DIR] [--bench-dir DIR]
        (reads a skill-creator style JSON array of { query, should_trigger } into the same draft format; should_trigger true is expect load, false is none)
   node bench/runner/bench.js cap scenarios --cap ID,ID [--mode lift|trigger] [--n N] [--seed-queries FILE] [--model M] [--model-cmd CMD] [--out DIR] [--base REF] (--budget-credits N | --dry-run)
-       [--isolate auto|unshare|sandbox-exec|none] [--kiro-bin PATH] [--auth-db FILE] [--hide DIR,DIR] [--repo-root DIR] [--bench-dir DIR]
+       [--isolate auto|unshare|sandbox-exec|none] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db FILE] [--hide DIR,DIR] [--repo-root DIR] [--bench-dir DIR]
        (drafts 8 to 30 task scenarios for each skill, at least three quarters where the skill should help and at least one where it should change nothing,
        one tool-less model call per skill in a scratch HOME. Writes DIR/scenarios/<id>.json and .md for human review and never writes into the repository.
        --dry-run writes only the prompt, calls no model, needs no login and spends no credits. --mode trigger instead drafts --n (8 to 10, default 10)
@@ -129,11 +129,11 @@ module.exports = `  node bench/runner/bench.js cap list [--base REF] [--cap ID,I
   node bench/runner/bench.js cap trigger --cap ID --mode proxy|live|runs [--from-runs DIR[,DIR]] [--split train|heldout|all] [--reps 3] [--harness kiro-cli|opencode] [--base REF]
        [--queries FILE] [--out DIR] [--model M] [--model-cmd CMD] [--from-run DIR] [--from-arm NAME] [--acting-agent A] [--concurrency N]
        [--crosscheck F] [--crosscheck-run DIR] [--budget-credits X] [--budget-usd X] [--run-credit-limit X [--run-credit-limit-mode hard|soft]] [--stop-on first-capability|first-load|end_turn]
-       [--max-tool-calls N] [--seed N] [--censored-floor X] [--dry-run] [--kiro-bin PATH] [--auth-db FILE] [--isolate auto|unshare|sandbox-exec|none]
+       [--max-tool-calls N] [--seed N] [--censored-floor X] [--dry-run] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db FILE] [--isolate auto|unshare|sandbox-exec|none]
        [--hide DIR,DIR] [--cache DIR] [--cargo-target DIR] [--cargo-online] [--agent-engine v2|v3] [--effort LEVEL] [--aws-creds-file FILE]
        [--aws-profile NAME] [--opencode-bin PATH] [--rg-bin PATH] [--repo-root DIR] [--bench-dir DIR] [--extra-tasks DIR,DIR] [--json] [--profile quick|detailed]
        (trigger precision, recall and F1 with Wilson intervals for one capability; queries come from the registry (train, heldout or both; the
-       reserve is never used) or from a draft file with --queries. proxy: tool-less model calls; on kiro-cli the model writes find_skills arguments,
+       reserve is never used) or from a draft file or a skill-creator eval set ([{ query, should_trigger }]) with --queries. A kiro-cli call needs the pinned build: --kiro-bin and --kiro-sha default to the pin in bench/ops/lib.sh, another sha256 stops before any call, and --dry-run prints the check. proxy: tool-less model calls; on kiro-cli the model writes find_skills arguments,
        the offline find_skills returns the candidates and a second call picks, so retrieval failures and judgment failures are reported separately;
        on opencode the skill index is in the prompt. The surface is the acting agent's skill filter from --from-run's recorded startupResources
        (arm --from-arm) or from the agent spec at --base. live: real runs of trigger tasks, stopped at the first load or delegation (first-load by

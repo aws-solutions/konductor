@@ -24,7 +24,7 @@ const { buildVariant, verifyInstalled, reachWarning, checkScratch } = require('.
 const { planCap } = require('./plan.js');
 const { guardInstalls } = require('./guard.js');
 const { ID_RE } = require('./registry.js');
-const { makeCapCaller, DEFAULT_MODEL } = require('./model.js');
+const { makeCapCaller, pinLine, DEFAULT_MODEL } = require('./model.js');
 const { draftCapability, importQueries, writeDraft } = require('./draft.js');
 const trig = require('./trigger.js');
 const { runProxy, summarizeProxy, proxySupported } = require('./proxy.js');
@@ -485,6 +485,7 @@ async function cmdTrigger(opts) {
       // kiro-cli asks twice per query and repeat (search words, then the pick); opencode once, with the index in the prompt.
       const calls = queries.length * reps * capRuntime(harness).capabilities.proxyCallsPerQuery;
       const cross = crossFraction > 0 ? ' The --crosscheck sample would also run live.' : '';
+      console.log(pinLine(opts));
       console.log(`dry run: proxy mode would make up to ${calls} model call(s) (${queries.length} queries x ${reps} rep(s)), about ${(calls * PROXY_CREDITS_PER_CALL).toFixed(1)} credits at about ${PROXY_CREDITS_PER_CALL} per call.${cross} No model call was made.`);
       return;
     }
@@ -611,6 +612,7 @@ async function cmdScenarios(opts) {
       }
     } finally { made.cleanup(); }
   } finally { b.cleanup(); }
+  if (dryRun) console.log(pinLine(opts));
   if (dryRun) console.log(`dry run: no model call was made and no credits were spent; ${ids.length} call(s) would be made for ${trigger ? `${n} should-trigger and ${n} near-miss tasks` : `${n} scenarios`} per skill. Prompts are in ${path.join(outDir, 'scenarios')}`);
   else console.log(`model ${model}; ${calls} call(s), ${credits.toFixed(3)} credits in total; review files are in ${path.join(outDir, 'scenarios')}; nothing was written into the repository`);
   process.exitCode = failed ? 1 : 0;
