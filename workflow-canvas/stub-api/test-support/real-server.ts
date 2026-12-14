@@ -49,7 +49,7 @@ export interface RealServer {
 
 export interface RealOptions {
   files?: Readonly<Record<string, string>>;
-  root?: string;
+  root?: string | null;
   behavior?: Behavior;
   launchCode: string;
   /** The first stage of a run waits on a pipe until `release()`. */
@@ -295,12 +295,18 @@ export async function startRealServer(
   bin: string,
   options: RealOptions,
 ): Promise<RealServer> {
-  const root = options.root ?? SAMPLE_ROOT;
-  const behavior = options.behavior ?? FIXTURES[root]?.behavior ?? {};
+  // `null` starts `flow view` with no name, so no workflow is open.
+  const root =
+    options.root === null ? undefined : (options.root ?? SAMPLE_ROOT);
+  const behavior =
+    options.behavior ??
+    (root === undefined ? undefined : FIXTURES[root]?.behavior) ??
+    {};
   // `flow view` of a name with no file is a usage error, so a root with no file
   // starts with a placeholder, which the test removes once the server is up.
-  const given = (options.files ?? SAMPLE_FILES)[root];
-  const original = given ?? placeholder(root);
+  const given =
+    root === undefined ? undefined : (options.files ?? SAMPLE_FILES)[root];
+  const original = root === undefined ? '' : (given ?? placeholder(root));
   const stages = stageNames(original);
   const blocked = behavior.blocks;
   // A stage that is blocked for an output declares one, which the fake leaves alone.
@@ -313,7 +319,10 @@ export async function startRealServer(
   let text = original;
   if (forOutput && blockedStage) text = withBlockedOutput(text, blockedStage);
   if (forCheck && blockedStage) text = withBlockedCheck(text, blockedStage);
-  const files = { ...(options.files ?? SAMPLE_FILES), [root]: text };
+  const files = {
+    ...(options.files ?? SAMPLE_FILES),
+    ...(root === undefined ? {} : { [root]: text }),
+  };
   const dir = mkdtempSync(join(tmpdir(), 'wc-real-server-'));
   const project = join(dir, 'project');
   const home = join(dir, 'home');
@@ -387,7 +396,7 @@ export async function startRealServer(
     // A harness that is not installed is one that no folder of the PATH has.
     ...(behavior.harnessUnavailable ? { PATH: '/usr/bin:/bin' } : {}),
   };
-  if (!behavior.untrusted) {
+  if (root !== undefined && !behavior.untrusted) {
     try {
       execFileSync(bin, ['flow', 'trust', root, '--yes'], {
         cwd: project,
@@ -409,11 +418,21 @@ export async function startRealServer(
   const holder = behavior.busy
     ? holdWorkspace(project, stages, text)
     : undefined;
-  const child = spawn(bin, ['flow', 'view', root, '--harness', harness], {
-    cwd: project,
-    env,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
+  const child = spawn(
+    bin,
+    [
+      'flow',
+      'view',
+      ...(root === undefined ? [] : [root]),
+      '--harness',
+      harness,
+    ],
+    {
+      cwd: project,
+      env,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
   const cleanup = () => {
     holder?.kill();
     rmSync(dir, { recursive: true, force: true });
@@ -428,7 +447,9 @@ export async function startRealServer(
     cleanup();
     throw error;
   });
-  if (given === undefined) rmSync(join(workflows, `${root}.yml`));
+  if (root !== undefined && given === undefined) {
+    rmSync(join(workflows, `${root}.yml`));
+  }
   const match = /^http:\/\/127\.0\.0\.1:(\d+)\/#(\S+)$/.exec(line);
   if (!match) throw new Error(`not a launch address: ${line}`);
   return {

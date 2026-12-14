@@ -148,6 +148,13 @@ Only one run is active per workspace, whichever process started it.
 `POST /api/run` answers `trust_required` for a workflow that is not trusted,
 with the command that the user runs in a terminal. The contract has no call
 that grants trust, and a save that changes the workflow's bytes ends its trust.
+`konductor flow view` can ask a person at its terminal when a Run needs trust, so
+`POST /api/run` can take up to 12 seconds to answer, and `trust_pending` and
+`trust_declined` are the codes for a question that is open and one that was
+answered no. The question shows the text of the workflow, and a yes trusts that
+text: the goal and params of each Run are not part of it, so a later Run of the
+same bytes with another goal asks nothing. A question over 200 rows plus the
+closing three lines, or 16 KiB, is not asked.
 
 The contract is the one source of truth for the API. Every server of the API
 follows it, so a change to the API starts as a change to this file. Responses
@@ -517,6 +524,9 @@ them pass. `GET /api/runs` lists the runs it played since it started. It runs
 one run at a time and
 never fails a stage.
 
+`STUB_NO_ROOT=1` starts the session with no workflow open, as `konductor flow view` with no name does: the session has no
+`root`, and the calls that need one answer 409 `no_workflow_open` until `POST /api/workflow/open` or a create makes one.
+
 `STUB_WORKFLOW` picks the workflow of the session, to show the other answers of
 `POST /api/run`. `untrusted` refuses a run with `trust_required`. `blocked`
 ends a run with a blocked stage and its `reason`, and the stage after it stays
@@ -588,7 +598,7 @@ a second run against the same server fails with a 401.
 
 ### Run the page against the Rust server
 
-`konductor flow view <name>` is the real server. It prints a launch address, `http://127.0.0.1:<port>/#<code>`, and
+`konductor flow view [<name>]` is the real server. It prints a launch address, `http://127.0.0.1:<port>/#<code>`, and
 serves the page from the folder named by `KONDUCTOR_CANVAS_DIR` (build it with `npm run build`, which makes `dist/`).
 To use the dev server or the e2e tests with it, give the origin to `WC_API_TARGET`. Start `flow view` from a project
 that has the workflow, a folder with `.konductor/workflows/hello.yml`:
@@ -1523,7 +1533,8 @@ draws the floor of the one that is opened.
   the dialog shows the sentence alone, as plain text. With a command to hand
   over it also says that a recipe is a workflow file, so the command's own word
   is explained where the two meet. The page never grants
-  trust: the person runs the command in a terminal. A save that changes the
+  trust: the person runs the command in a terminal, or answers the question
+  that `konductor flow view` asks there when a Run needs it. A save that changes the
   file ends its trust, so the next Run asks again. **Close** leaves the
   waiting-for-you pattern on the page and the rest of the view as it was; the
   notice opens the dialog again. A Run again that meets another
