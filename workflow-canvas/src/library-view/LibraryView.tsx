@@ -237,6 +237,7 @@ export function LibraryView({
   moving = false,
   copyAction = COPY_AND_EDIT,
   onRun,
+  runReason = activeRunReason,
   scheduler = timerScheduler,
 }: {
   ports: NextPorts;
@@ -264,6 +265,8 @@ export function LibraryView({
    * no Run, as on a server that cannot run a Library recipe.
    */
   onRun?: (document: LibraryDocument) => void;
+  /** Why Run is off; it defaults to `activeRunReason`. */
+  runReason?: string;
   scheduler?: Scheduler;
 }) {
   const movingReason = moving ? ROOT_MOVING : undefined;
@@ -463,11 +466,11 @@ export function LibraryView({
                     <Button
                       iconName="caret-right-filled"
                       ariaLabel={`Run ${opened.entry.title} as it is`}
-                      disabled={activeRunReason !== undefined}
-                      disabledReason={activeRunReason}
+                      disabled={runReason !== undefined}
+                      disabledReason={runReason}
                       onClick={() => {
                         const { document } = opened;
-                        if (document && activeRunReason === undefined)
+                        if (document && runReason === undefined)
                           onRun(document);
                       }}
                     >

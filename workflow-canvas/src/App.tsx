@@ -95,6 +95,10 @@ const LOADING_VIEWS: readonly { id: ViewId; label: string }[] = [
 
 const ACTIVE_RUN_REASON = 'A run is already active in this workspace.';
 
+// A run whose reads gave up may still be going; a Library pick would drop it.
+const FOLLOW_LOST_REASON =
+  'A run may still be going. Follow it again on Run before you start another.';
+
 // The file of a page with nothing loaded yet. The Run view is not drawn then,
 // so nothing reads it; it is one object so the run source stays still.
 const EMPTY_RUN_SOURCE = {
@@ -376,6 +380,11 @@ export function App({
   // up may still be going, so it stays until Follow again ends it.
   const offRun = view !== 'execution';
   const followLost = nextRunner.canFollowAgain;
+  const libraryRunReason = nextRun.active
+    ? ACTIVE_RUN_REASON
+    : followLost
+      ? FOLLOW_LOST_REASON
+      : undefined;
   useEffect(() => {
     if (offRun && !nextRun.active && !followLost) setLibraryPick(undefined);
   }, [offRun, nextRun.active, followLost]);
@@ -515,7 +524,11 @@ export function App({
           copyAction={landing === 'execution' ? COPY_AND_RUN : COPY_AND_EDIT}
           {...(libraryRunServed(capabilities)
             ? {
+                ...(libraryRunReason === undefined
+                  ? {}
+                  : { runReason: libraryRunReason }),
                 onRun: (picked: LibraryDocument) => {
+                  if (libraryRunReason !== undefined) return;
                   setLibraryPick({ of: source, document: picked });
                   setStarting(false);
                   setLanding('designer');

@@ -491,4 +491,31 @@ describe('App, a Library recipe run as it ships', () => {
       (screen.getByRole('textbox', { name: 'Goal' }) as HTMLInputElement).value,
     ).toBe('Review the newer diff');
   });
+
+  it('keeps Run off on the opened recipe while a run whose reads gave up may still be going', async () => {
+    const events = new HeldEvents();
+    const next = libraryPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+    });
+    renderApp(next, [...LIBRARY_CAPABILITIES, 'startLibraryRun']);
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    startRunFromHeader();
+    await screen.findByTestId('run-stage-panel');
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () => events.answer({ error: 'refused' }, 403));
+    expect(screen.getByRole('button', { name: 'Follow again' })).toBeTruthy();
+    await openLibraryEntry();
+
+    const run = await screen.findByRole('button', { name: RUN_LABEL });
+    expect(run.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(run);
+    expect(
+      screen.getByRole('button', { name: 'Back to Library' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Canvas' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    expect(titleFile()).toBe('hello');
+    expect(screen.getByRole('button', { name: 'Follow again' })).toBeTruthy();
+  });
 });
