@@ -10,6 +10,7 @@ import {
 import { reduce } from './edit-reducer';
 import { openDocument, type EditEvent, type EditState } from './edit-state';
 import { CHECK_RUN_BLANK_ERROR } from './checks-spots';
+import { BLANK_OUTCOME } from './outcome-text';
 import { listedOf, problemsFor } from './problems';
 import {
   canSave,
@@ -249,6 +250,25 @@ describe('textOf, across saves', () => {
 });
 
 describe('saveBlocker', () => {
+  it('refuses to save a blank recipe whose outcome is still the ask', () => {
+    let state = openDocument({
+      ...HELLO_DOCUMENT,
+      text: HELLO_TEXT.replace(
+        'outcome: Add a greeting to the README',
+        `outcome: ${BLANK_OUTCOME}`,
+      ),
+      view: {
+        ...HELLO_DOCUMENT.view!,
+        intent: { outcome: BLANK_OUTCOME },
+      },
+    })!;
+    state = reduce(state, AGENT_CHANGE)!;
+
+    expect(writeBlocker(state)).toBeUndefined();
+    expect(saveBlocker(state)).toBe(BLANK_OUTCOME);
+    expect(canSave(state)).toBe(false);
+  });
+
   it('says there is nothing to save when nothing changed', () => {
     expect(saveBlocker(run())).toBe('There are no changes to save.');
   });

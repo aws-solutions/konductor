@@ -43,8 +43,11 @@ export interface RunEventsPage {
 }
 
 export interface WorkflowApiOptions {
-  /** The one workflow that can be loaded, saved, checked and run. */
-  root: string;
+  /**
+   * The one workflow that can be loaded, saved, checked and run. Left out, no
+   * workflow is open, as for `flow view` with no name.
+   */
+  root?: string;
   /** The project folder, where the root starts and a new file goes. */
   store: WorkflowStore;
   /**
@@ -67,7 +70,7 @@ export interface WorkflowApiOptions {
  * contract's order and throws an `ApiError` for the first one that fails.
  */
 export class WorkflowApi {
-  root: string;
+  root: string | undefined;
   readonly projectRoot: string | undefined;
   private readonly store: WorkflowStore;
   private readonly userStore: WorkflowStore;
@@ -83,6 +86,8 @@ export class WorkflowApi {
    */
   private readonly trusted = new Map<string, string>();
   private otherRunStarted = false;
+  /** The param values each run started with, by run id, as the real server keeps them apart from the run state. */
+  private readonly runParams = new Map<string, Record<string, string>>();
 
   constructor(options: WorkflowApiOptions) {
     this.root = options.root;
@@ -94,14 +99,19 @@ export class WorkflowApi {
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
     this.agents = options.agents ?? AGENTS;
-    const startHash = this.rootStore.read(this.root)?.hash;
-    if (!this.behavior.untrusted && startHash)
+    const startHash =
+      this.root === undefined
+        ? undefined
+        : this.rootStore.read(this.root)?.hash;
+    if (this.root !== undefined && !this.behavior.untrusted && startHash)
       this.trusted.set(this.root, startHash);
   }
 
   loadWorkflow(name: string | undefined): WorkflowDocument {
-    const target = this.nameOrRoot(name);
-    if (target !== this.root) {
+    const given = this.checkedName(name);
+    const root = this.open();
+    const target = given ?? root;
+    if (target !== root) {
       throw new ApiError('not_found', 'There is no workflow with this name.');
     }
     const file = this.rootStore.read(target);
@@ -144,15 +154,17 @@ export class WorkflowApi {
   }
 
   /**
-   * Starts a run of the saved root workflow and returns its id. The refusals
-   * come in the order of the contract: the file, the workflow, the params,
-   * trust, a run that is active, the harness. The workflow is trusted only
-   * while the file still has the bytes it had when the stub started.
+   * Starts a run of the saved root workflow, or of a `library/<name>` as it
+   * ships, and returns its id. The refusals come in the order of the
+   * contract: the file, the workflow, the params, trust, a run that is
+   * active, the harness. The root is trusted only while its file still has
+   * the bytes it had when the stub started.
    */
   startRun(
     name: string | undefined,
     params: Record<string, string>,
   ): { run_id: string } {
+    if (name?.startsWith('library/')) return this.startLibraryRun(name, params);
     const target = this.writableName(name);
     const file = this.rootStore.read(target);
     if (!file) {
@@ -161,9 +173,65 @@ export class WorkflowApi {
     const check = checkWorkflowText(file.text, target);
     if (!check.view) throw invalidWorkflow(check);
     const view = check.view;
-    resolveParams(params, view);
+    const values = resolveParams(params, view);
     const stageNames = view.stages.map((stage) => stage.name);
-    if (this.trusted.get(target) !== file.hash) throw untrusted(target);
+    if (this.trusted.get(target) !== file.hash) {
+      throw trustRefusal(target, this.behavior.trustQuestion);
+    }
+    this.refuseBusyOrNoHarness();
+    const runId = this.runs.start(
+      target,
+      stageNames,
+      params.goal ?? '',
+      this.planOfRun(view),
+      file.text,
+      this.rootStore === this.store ? 'project' : 'user',
+    );
+    this.runParams.set(runId, values);
+    return { run_id: runId };
+  }
+
+  /**
+   * Runs a ready Library entry from the text it ships with. Nothing is
+   * written and the root stays, but a workflow must be open. The stub's
+   * repository has no tool configuration, so only a `run` check makes it
+   * need trust.
+   */
+  private startLibraryRun(
+    name: string,
+    params: Record<string, string>,
+  ): { run_id: string } {
+    // The format of the name, then whether a workflow is open, then the entry.
+    if (!/^library\/[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw badName();
+    this.open();
+    const { text } = this.readyLibrary(name);
+    const target = name.slice('library/'.length);
+    const view = checkWorkflowText(text, target).view;
+    if (!view) {
+      throw new ApiError(
+        'io_error',
+        'The server could not read or write its files.',
+      );
+    }
+    const values = resolveParams(params, view);
+    if ((view.intent.accept ?? []).some((check) => check.run !== undefined)) {
+      throw trustRefusal(name, this.behavior.trustQuestion);
+    }
+    this.refuseBusyOrNoHarness();
+    const runId = this.runs.start(
+      target,
+      view.stages.map((stage) => stage.name),
+      params.goal ?? '',
+      { checks: checksOf(view), outputs: outputsOf(view) },
+      text,
+      'shipped',
+    );
+    this.runParams.set(runId, values);
+    return { run_id: runId };
+  }
+
+  // The last refusals of a start, in the contract's order: a run that is active, then the harness.
+  private refuseBusyOrNoHarness(): void {
     this.findOtherRun();
     const active = this.runs.activeRunId();
     if (active) {
@@ -184,19 +252,12 @@ export class WorkflowApi {
         },
       );
     }
-    const runId = this.runs.start(
-      target,
-      stageNames,
-      params.goal ?? '',
-      this.planOfRun(view),
-      file.text,
-      this.rootStore === this.store ? 'project' : 'user',
-    );
-    return { run_id: runId };
   }
 
   /** The runs of the root, newest first: the stub keeps every run it played. */
   listRuns(limit: number): { runs: RunSummary[] } {
+    // With no workflow open there is no root, so no run belongs to it.
+    if (this.root === undefined) return { runs: [] };
     this.findOtherRun();
     return { runs: this.runs.list(this.root, limit) };
   }
@@ -207,13 +268,16 @@ export class WorkflowApi {
    * same run. It never ends.
    */
   private findOtherRun(): void {
-    if (!this.behavior.busy || this.otherRunStarted) return;
-    const file = this.rootStore.read(this.root);
-    const view = file && checkWorkflowText(file.text, this.root).view;
+    const root = this.root;
+    if (!this.behavior.busy || this.otherRunStarted || root === undefined) {
+      return;
+    }
+    const file = this.rootStore.read(root);
+    const view = file && checkWorkflowText(file.text, root).view;
     if (!view) return;
     this.otherRunStarted = true;
     const stageNames = view.stages.map((stage) => stage.name);
-    this.runs.start(this.root, stageNames, goalOfOther(view), {
+    this.runs.start(root, stageNames, goalOfOther(view), {
       neverEnds: true,
       checks: checksOf(view),
     });
@@ -391,7 +455,8 @@ export class WorkflowApi {
     this.findOtherRun();
     const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
     if (!run) throw new ApiError('not_found', 'There is no run with this id.');
-    return run;
+    const params = this.runParams.get(runId);
+    return params ? { ...run, params: { ...params } } : run;
   }
 
   /**
@@ -497,18 +562,36 @@ export class WorkflowApi {
       : { checks, outputs };
   }
 
-  // A missing name is the root; a malformed one is refused.
-  private nameOrRoot(name: string | undefined): string {
-    if (name === undefined) return this.root;
-    if (!isName(name)) {
+  // A missing name stays missing, which means the root; a malformed one is refused.
+  private checkedName(name: string | undefined): string | undefined {
+    if (name !== undefined && !isName(name)) {
       throw badName();
     }
     return name;
   }
 
+  /**
+   * The open workflow, or the 409 that says there is none. It comes after the
+   * format of the name and before the name is compared with the root.
+   */
+  private open(): string {
+    if (this.root === undefined) {
+      throw new ApiError(
+        'no_workflow_open',
+        'No workflow is open. Open or create one first.',
+        {
+          fix: 'Open one of your workflows, copy one from the Library, or make a new one.',
+        },
+      );
+    }
+    return this.root;
+  }
+
   private writableName(name: string | undefined): string {
-    const target = this.nameOrRoot(name);
-    if (target !== this.root) {
+    const given = this.checkedName(name);
+    const root = this.open();
+    const target = given ?? root;
+    if (target !== root) {
       throw new ApiError(
         'read_only_workflow',
         'The session root changed. Reload the page before saving, checking, or running.',
@@ -554,11 +637,12 @@ function outputsOf(view: WorkflowView): Record<string, string[]> {
 // else. The HTTP layer has already checked the shape of each value, so what
 // is left needs the declaration: a name the file does not declare, and a
 // required param with neither a value nor a default. A name is matched as an
-// own key, so an inherited name such as `constructor` is undeclared.
+// own key, so an inherited name such as `constructor` is undeclared. It gives
+// the value of each param the run takes, the goal and defaults included.
 function resolveParams(
   params: Record<string, string>,
   view: WorkflowView,
-): void {
+): Record<string, string> {
   const declared = view.params ?? {};
   for (const name of Object.keys(params)) {
     if (name === 'goal' || Object.hasOwn(declared, name)) continue;
@@ -579,6 +663,13 @@ function resolveParams(
       );
     }
   }
+  const values: Record<string, string> = { goal: params.goal ?? '' };
+  for (const [name, param] of Object.entries(declared)) {
+    if (name === 'goal') continue;
+    const value = Object.hasOwn(params, name) ? params[name] : param.default;
+    if (value !== undefined) values[name] = value;
+  }
+  return values;
 }
 
 // Whether a stage of the workflow declares the output named. An own-key
@@ -617,6 +708,28 @@ function untrusted(name: string): ApiError {
   return new ApiError('trust_required', 'The workflow is not trusted yet.', {
     fix: `Run \`konductor flow trust ${name}\` in a terminal, then try again.`,
   });
+}
+
+// A person at the terminal of `flow view` can have a question open about the
+// workflow, or have answered no. Neither has a `fix`: the person has the
+// answer in front of them.
+function trustRefusal(
+  name: string,
+  question: 'pending' | 'declined' | undefined,
+): ApiError {
+  if (question === 'pending') {
+    return new ApiError(
+      'trust_pending',
+      'A trust question is already open in the terminal of flow view.',
+    );
+  }
+  if (question === 'declined') {
+    return new ApiError(
+      'trust_declined',
+      'The workflow was not trusted in the terminal of flow view.',
+    );
+  }
+  return untrusted(name);
 }
 
 function invalidWorkflow(check: CheckResult): ApiError {

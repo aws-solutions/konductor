@@ -166,14 +166,14 @@ fn hello_plan_passes_through_the_real_run_store() {
         fs::read_to_string(project.path().join(".konductor/.gitignore")).unwrap(),
         "runs/\n"
     );
-    // The folder holds the state and its events, and no temporary file is left behind.
+    // The folder holds the state, its events and the params, and no temporary file is left behind.
     let mut names: Vec<String> =
         fs::read_dir(project.path().join(".konductor/runs").join(&run.run_id))
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
     names.sort();
-    assert_eq!(names, ["events.jsonl", "state.json"]);
+    assert_eq!(names, ["events.jsonl", "params.json", "state.json"]);
 }
 
 #[test]
@@ -938,7 +938,7 @@ fn a_stage_that_does_not_write_its_output_is_blocked_with_output_missing() {
         details,
         [("plan".to_string(), "DESIGN.md: not there".to_string())]
     );
-    // The state on disk holds the reason code and not the file name.
+    // The state on disk holds the reason code and the line that names the file.
     let text = fs::read_to_string(
         project
             .path()
@@ -947,7 +947,13 @@ fn a_stage_that_does_not_write_its_output_is_blocked_with_output_missing() {
             .join("state.json"),
     )
     .unwrap();
-    assert!(text.contains("OUTPUT_MISSING") && !text.contains("DESIGN.md"));
+    assert!(text.contains("OUTPUT_MISSING"), "{text}");
+    let kept = Run::from_text(&text).expect("a state");
+    assert_eq!(
+        kept.stages[0].detail.as_deref(),
+        Some("DESIGN.md: not there")
+    );
+    assert_eq!(kept.stages[1].detail, None);
 }
 
 #[test]

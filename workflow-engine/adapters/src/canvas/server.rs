@@ -204,6 +204,10 @@ pub(super) const OPERATIONS: &[&str] = &[
     "openWorkflow",
 ];
 
+/// The features of an operation that the session lists among its capabilities, after the operations. `startLibraryRun`:
+/// `startRun` takes the `library/<name>` of a ready Library entry.
+pub(super) const FEATURES: &[&str] = &["startLibraryRun"];
+
 /// What the router decided a path is.
 enum Route {
     Session,
@@ -680,7 +684,7 @@ mod tests {
 
     use super::super::guards::new_secret;
     use super::super::{
-        CanvasConfig, CanvasServer, RunEntry, StartRefusal, StartRequest, StartedRun,
+        CanvasConfig, CanvasServer, OpenRoot, RunEntry, StartRefusal, StartRequest, StartedRun,
     };
     use crate::clock::SystemClock;
     use crate::{FileSource, Scope};
@@ -729,9 +733,11 @@ mod tests {
         std::fs::write(dir.join("project/.konductor/workflows/hello.yml"), WORKFLOW).unwrap();
         let entry = Arc::new(Counting(AtomicUsize::new(0)));
         let server = CanvasServer::start(CanvasConfig {
-            root: "hello".to_string(),
-            source: FileSource::under(&dir.join("project")),
-            scope: Scope::Project,
+            root: Some(OpenRoot {
+                name: "hello".to_string(),
+                source: FileSource::under(&dir.join("project")),
+                scope: Scope::Project,
+            }),
             new_files: Ok(FileSource::under(&dir.join("project"))),
             // A test's own table, leaked so that it lives as long as a session may hold it.
             library: Box::leak(Box::new(
@@ -872,7 +878,7 @@ mod tests {
         let answer = answer_while_evicted(&server.shared, "POST", "/api/workflows", &token, &body);
         assert!(answer.is_none(), "no answer is made");
         assert!(!file.with_file_name("fresh.yml").exists());
-        assert_eq!(server.shared.root().name, "hello");
+        assert_eq!(server.shared.root().name(), Some("hello"));
         drop(server);
         let _ = std::fs::remove_dir_all(file.ancestors().nth(4).unwrap());
     }
@@ -891,7 +897,7 @@ mod tests {
         );
         assert!(answer.is_none(), "no answer is made");
         assert!(!file.with_file_name("mine.yml").exists());
-        assert_eq!(server.shared.root().name, "hello");
+        assert_eq!(server.shared.root().name(), Some("hello"));
         drop(server);
         let _ = std::fs::remove_dir_all(file.ancestors().nth(4).unwrap());
     }

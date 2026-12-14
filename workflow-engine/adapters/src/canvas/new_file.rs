@@ -17,7 +17,7 @@ use super::api::{
     document, invalid, io_error, only_fields, text_of, too_large_text, ApiError, Reply,
     VERIFYING_MESSAGE,
 };
-use super::{Root, Shared};
+use super::{OpenRoot, Root, Shared};
 
 /// `createWorkflow`: the checks of a save on the text, then the shared write.
 pub fn create_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
@@ -104,10 +104,12 @@ pub(super) fn adopt_with(
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *root = Root {
-            name: name.to_string(),
-            source: new_files.clone(),
-            // A new file is always a project file, so it needs trust whatever folder the old root came from.
-            scope: Scope::Project,
+            open: Some(OpenRoot {
+                name: name.to_string(),
+                source: new_files.clone(),
+                // A new file is always a project file, so it needs trust whatever folder the old root came from.
+                scope: Scope::Project,
+            }),
             generation: root.generation + 1,
         };
     }
@@ -186,6 +188,10 @@ mod tests {
 
     impl Session {
         fn new(label: &str, user_root: bool) -> Session {
+            Session::with_library(label, user_root, crate::shipped::Library::none())
+        }
+
+        fn with_library(label: &str, user_root: bool, library: crate::shipped::Library) -> Session {
             let dir = std::env::temp_dir()
                 .join(format!("canvas-new-file-{label}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
@@ -199,15 +205,17 @@ mod tests {
             let base = if user_root { &home } else { &project };
             std::fs::write(base.join(".konductor/workflows/hello.yml"), HELLO).unwrap();
             let server = CanvasServer::start(CanvasConfig {
-                root: "hello".to_string(),
-                source: FileSource::under(base),
-                scope: if user_root {
-                    Scope::User
-                } else {
-                    Scope::Project
-                },
+                root: Some(OpenRoot {
+                    name: "hello".to_string(),
+                    source: FileSource::under(base),
+                    scope: if user_root {
+                        Scope::User
+                    } else {
+                        Scope::Project
+                    },
+                }),
                 new_files: Ok(FileSource::under(&project)),
-                library: Box::leak(Box::new(crate::shipped::Library::none())),
+                library: Box::leak(Box::new(library)),
                 project_root: project.clone(),
                 home: Some(home.clone()),
                 harness: "fake".to_string(),
@@ -302,7 +310,7 @@ mod tests {
         let error = reply.err().expect("refused");
         assert_eq!((error.status, error.code), (409, "conflict"));
         assert_eq!(std::fs::read_to_string(&taken_file).unwrap(), "theirs");
-        assert_eq!(shared.root().name, "hello", "the root did not move");
+        assert_eq!(shared.root().name(), Some("hello"), "the root did not move");
 
         // A link that appears there is not followed, and its target is not written.
         #[cfg(unix)]
@@ -316,7 +324,7 @@ mod tests {
             });
             assert_eq!(reply.err().expect("refused").code, "conflict");
             assert_eq!(std::fs::read_to_string(&outside).unwrap(), "outside");
-            assert_eq!(shared.root().name, "hello");
+            assert_eq!(shared.root().name(), Some("hello"));
         }
     }
 
@@ -467,6 +475,35 @@ mod tests {
         }
     }
 
+    /// A Library run does not read the root, so a create that moves the root while the start waits does not refuse it.
+    #[test]
+    fn a_library_run_is_not_refused_by_a_move_of_the_root() {
+        let library = crate::shipped::Library::from_rows(vec![crate::shipped::Row {
+            stem: "ready".to_string(),
+            title: "Ready".to_string(),
+            summary: "Ready.".to_string(),
+            waits: None,
+            text: Some(HELLO.replace("name: hello\n", "")),
+        }])
+        .unwrap();
+        let session = Session::with_library("library-run-move", false, library);
+        let shared = session.shared();
+        let mut params = Json::object();
+        params.insert("goal", Json::str("x"));
+        let mut run = Json::object();
+        run.insert("name", Json::str("library/ready"));
+        run.insert("params", params);
+        let move_the_root = || {
+            create_workflow(&shared, &create_body("moved", &text_of_workflow("moved")))
+                .expect("the create works");
+        };
+        let refused = start_run_with(&shared, &run, &move_the_root)
+            .err()
+            .expect("the test entry starts nothing");
+        // The entry was reached: its storage refusal, not `read_only_workflow`.
+        assert_eq!((refused.status, refused.code), (500, "io_error"));
+    }
+
     /// An open that waits for `saves` already holds `starts`, the order a create takes them in, so the two cannot wait
     /// on each other.
     #[test]
@@ -582,16 +619,18 @@ mod tests {
         let session = Session::new("moves", true);
         let shared = session.shared();
         let before = shared.root();
+        let open = before.open.as_ref().expect("a workflow is open");
         assert_eq!(
-            (before.name.as_str(), before.scope, before.generation),
+            (open.name.as_str(), open.scope, before.generation),
             ("hello", Scope::User, 0)
         );
         create_workflow(&shared, &create_body("hello", &text_of_workflow("hello")))
             .expect("created");
         let after = shared.root();
+        let open = after.open.as_ref().expect("a workflow is open");
         // Same name as before, and the root is another file: the project's, which needs trust.
         assert_eq!(
-            (after.name.as_str(), after.scope, after.generation),
+            (open.name.as_str(), open.scope, after.generation),
             ("hello", Scope::Project, 1)
         );
         create_workflow(&shared, &create_body("next", &text_of_workflow("next"))).expect("created");
@@ -615,7 +654,7 @@ mod tests {
             only_in(&session.project.join(".konductor/workflows")),
             before
         );
-        assert_eq!(shared.root().name, "hello");
+        assert_eq!(shared.root().name(), Some("hello"));
         assert_eq!(shared.root().generation, generation);
     }
 }

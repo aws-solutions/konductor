@@ -63,6 +63,21 @@ fn ready_entry<'a>(shared: &'a Shared, stem: &str) -> Result<(&'a Entry, &'a str
     }
 }
 
+/// The stem of a `library/<name>` sent in a request body, where nothing is percent-encoded. `None` for a name without the
+/// prefix, and `bad_name` for one with the prefix and a stem that is not a name.
+pub(super) fn stem_of_body_name(name: &str) -> Result<Option<&str>, ApiError> {
+    match name.strip_prefix(PREFIX) {
+        None => Ok(None),
+        Some(stem) if is_name(stem) => Ok(Some(stem)),
+        Some(_) => Err(ApiError::new("bad_name")),
+    }
+}
+
+/// The text of a ready row, for a run of it as it ships.
+pub(super) fn ready_text<'a>(shared: &'a Shared, stem: &str) -> Result<&'a str, ApiError> {
+    ready_entry(shared, stem).map(|(_, text)| text)
+}
+
 /// `listLibrary`: every row, in the order of their names, without text. `waits` is only on a planned row.
 pub fn list_library(shared: &Shared) -> Result<Reply, ApiError> {
     let entries = shared

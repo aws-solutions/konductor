@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-export { INTENT_ID, buildGraph, stageNodeId } from './build-graph';
+export { INTENT_ID, NO_OUTCOME, buildGraph, stageNodeId } from './build-graph';
 export {
   MAX_LAYOUT_STAGES,
   NODE_GAP,

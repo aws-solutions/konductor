@@ -449,9 +449,9 @@ test('says why Delete does nothing while the recipe takes no change', async ({
 
   // The key is answered rather than swallowed: the reason is beside the arrow
   // and in the live region.
-  await expect(note(designer)).toContainText('typed over');
+  await expect(note(designer)).toContainText('You edited the YAML.');
   await expect(designer.page.getByTestId('designer-live')).toContainText(
-    'typed over',
+    'You edited the YAML.',
   );
   await expectOrder(designer, ['draft', 'review']);
 });
