@@ -212,7 +212,7 @@ reference.
 
 ### Fixed
 
-- A secret-looking value next to a control character is now hidden on the canvas Console too.
+- A secret-looking value next to a control character is now hidden on the canvas Console too; the hiding is best effort and can miss a short or dotted secret.
 
 ### Security
 
