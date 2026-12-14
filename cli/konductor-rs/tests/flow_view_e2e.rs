@@ -2187,6 +2187,60 @@ fn library_run(view: &View, name: &str) -> (u16, serde_json::Value) {
     (status, serde_json::from_str(&text).unwrap())
 }
 
+/// The fake-harness script for every stage of the shipped `library/<stem>`: each stage writes the files it declares
+/// and reports them, so the run can pass. `first` is added to the first stage's entry, such as a `wait_for`.
+fn write_library_script(project: &Project, stem: &str, first: &str) {
+    let text = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../workflow-engine/library/{stem}.yml")),
+    )
+    .unwrap();
+    let mut stages: Vec<(String, Vec<String>)> = Vec::new();
+    let mut in_outputs = false;
+    for line in text.lines() {
+        if let Some(name) = line.strip_prefix("  - name: ") {
+            stages.push((name.trim().to_string(), Vec::new()));
+            in_outputs = false;
+        } else if line == "    outputs:" {
+            in_outputs = true;
+        } else if in_outputs && line.starts_with("      ") && !line.starts_with("       ") {
+            let path = line.split_once(": ").expect("an output line").1.trim();
+            stages.last_mut().unwrap().1.push(path.to_string());
+        } else if !line.starts_with("      ") {
+            in_outputs = false;
+        }
+    }
+    assert!(!stages.is_empty(), "no stages read from {stem}");
+    let mut entries = serde_json::Map::new();
+    for (n, (stage, paths)) in stages.iter().enumerate() {
+        let result = serde_json::json!({"status": "success", "outputs": paths});
+        let mut entry = serde_json::json!({
+            "reply": format!("KONDUCTOR_RESULT {result}"),
+            "writes": paths.iter().map(|p| serde_json::json!({"path": p, "content": "text"})).collect::<Vec<_>>(),
+        });
+        if n == 0 && !first.is_empty() {
+            let more: serde_json::Value = serde_json::from_str(first).unwrap();
+            entry
+                .as_object_mut()
+                .unwrap()
+                .extend(more.as_object().unwrap().clone());
+        }
+        entries.insert(stage.clone(), entry);
+    }
+    std::fs::write(
+        &project.script,
+        serde_json::json!({"stages": entries}).to_string(),
+    )
+    .unwrap();
+}
+
+/// Waits until the run is no longer running, checks that it passed and gives it.
+fn passed_run(view: &View, run_id: &str) -> serde_json::Value {
+    let run = ended_run(view, run_id);
+    assert_eq!(run["status"], "passed", "{run}");
+    run
+}
+
 /// Waits until the run is no longer running and gives it.
 fn ended_run(view: &View, run_id: &str) -> serde_json::Value {
     let until = Instant::now() + Duration::from_secs(30);
@@ -2207,6 +2261,7 @@ fn ended_run(view: &View, run_id: &str) -> serde_json::Value {
 #[test]
 fn a_library_run_needs_no_trust_and_keeps_the_shipped_bytes_and_place() {
     let project = Project::new("library-run");
+    write_library_script(&project, "k-code-review-workflow", "");
     let mut view = project.view();
     let session = view.sign_in();
     assert!(session["capabilities"]
@@ -2216,7 +2271,7 @@ fn a_library_run_needs_no_trust_and_keeps_the_shipped_bytes_and_place() {
     let (status, json) = library_run(&view, "library/k-code-review-workflow");
     assert_eq!(status, 202, "{json}");
     let run_id = json["run_id"].as_str().unwrap().to_string();
-    let run = ended_run(&view, &run_id);
+    let run = passed_run(&view, &run_id);
     assert_eq!(run["workflow"], "k-code-review-workflow", "{run}");
     let state: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(
@@ -2268,6 +2323,7 @@ fn a_library_run_with_a_run_check_needs_trust_under_its_library_name() {
 #[test]
 fn a_library_run_in_a_repo_with_tool_configuration_reads_the_library_trust_record() {
     let project = Project::new("library-run-config");
+    write_library_script(&project, "k-code-review-workflow", "");
     std::fs::write(project.root.join(".mcp.json"), "{\"mcpServers\": {}}\n").unwrap();
     let mut view = project.view();
     view.sign_in();
@@ -2290,5 +2346,69 @@ fn a_library_run_in_a_repo_with_tool_configuration_reads_the_library_trust_recor
     );
     let (status, json) = library_run(&view, name);
     assert_eq!(status, 202, "{json}");
-    ended_run(&view, json["run_id"].as_str().unwrap());
+    passed_run(&view, json["run_id"].as_str().unwrap());
+}
+
+/// A change to the tool configuration while a trusted Library run waits in its first stage halts the run before its
+/// next stage, and the server's log names the trust command with `library/<name>`.
+#[test]
+fn a_library_run_halted_by_a_tool_configuration_change_names_the_library_trust_command() {
+    let project = Project::new("library-run-halt");
+    let fifo = project.root.join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let first = serde_json::json!({"wait_for": fifo.to_str().unwrap()}).to_string();
+    write_library_script(&project, "k-code-review-workflow", &first);
+    std::fs::write(project.root.join(".mcp.json"), "{\"mcpServers\": {}}\n").unwrap();
+    let name = "library/k-code-review-workflow";
+    let trusted = project.run(&["flow", "trust", name, "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let mut view = project.view();
+    view.sign_in();
+    let mut stderr = view.child.stderr.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    let (status, json) = library_run(&view, name);
+    assert_eq!(status, 202, "{json}");
+    let run_id = json["run_id"].as_str().unwrap().to_string();
+    // Opening the pipe for writing returns once the first session has it open, so its check before the session is
+    // past. Only then does the configuration change, and the next stage's check sees it.
+    let (opened_tx, opened_rx) = mpsc::channel();
+    let (go_tx, go_rx) = mpsc::channel::<()>();
+    let release = std::thread::spawn(move || {
+        let mut pipe = std::fs::OpenOptions::new().write(true).open(&fifo).unwrap();
+        opened_tx.send(()).unwrap();
+        go_rx.recv().unwrap();
+        pipe.write_all(b"go").unwrap();
+    });
+    opened_rx
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the first session opened its pipe");
+    std::fs::write(
+        project.root.join(".mcp.json"),
+        "{\"mcpServers\": {\"x\": {\"command\": \"x\"}}}\n",
+    )
+    .unwrap();
+    go_tx.send(()).unwrap();
+    release.join().unwrap();
+    let run = ended_run(&view, &run_id);
+    assert_eq!(run["status"], "halted", "{run}");
+    let _ = view.stop("TERM");
+    let log = rx.recv_timeout(Duration::from_secs(30)).unwrap();
+    assert!(
+        log.contains(&format!("run `konductor flow trust {name}`")),
+        "{log}"
+    );
 }
