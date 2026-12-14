@@ -33,7 +33,7 @@ use crate::run_lock::FileRunLock;
 use crate::run_store::{FileRunStore, RUNS_DIR};
 use crate::stop::{holder, StopMarker, STOP_FILE};
 
-use super::{Active, Root, Shared, StartRefusal, StartRequest};
+use super::{Active, OpenRoot, Root, Shared, StartRefusal, StartRequest, TrustAnswer};
 
 /// A refusal, with the status and fields that go with its code.
 #[derive(Debug)]
@@ -63,8 +63,17 @@ impl ApiError {
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
             "not_running" => (409, "The run is not running, so there is nothing to stop."),
+            "no_workflow_open" => (409, "No workflow is open. Open or create one first."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
+            "trust_pending" => (
+                409,
+                "A trust question is already open in the terminal of flow view.",
+            ),
+            "trust_declined" => (
+                409,
+                "The workflow was not trusted in the terminal of flow view.",
+            ),
             "no_project" => (
                 409,
                 "This session has no project folder to write in. Start `flow view` in a project, a folder that has a \
@@ -148,12 +157,12 @@ pub(super) fn only_fields(body: &Json, allowed: &[&str]) -> Result<(), ApiError>
     }
 }
 
-/// A `name` that is left out is the root. One that is not a name is `bad_name`.
-fn name_or_root(root: &Root, name: Option<String>) -> Result<String, ApiError> {
+/// A `name` that is left out stays left out. One that is not a name is `bad_name`. This is the format check only: it
+/// needs no root, so it comes before the question whether a workflow is open.
+fn valid_name(name: Option<String>) -> Result<Option<String>, ApiError> {
     match name {
-        None => Ok(root.name.clone()),
-        Some(name) if is_name(&name) => Ok(name),
-        Some(_) => Err(ApiError::new("bad_name")),
+        Some(name) if !is_name(&name) => Err(ApiError::new("bad_name")),
+        other => Ok(other),
     }
 }
 
@@ -163,10 +172,15 @@ fn stale_root() -> ApiError {
         .message("The session root changed. Reload the page before saving, checking, or running.")
 }
 
-fn writable_name(root: &Root, name: Option<String>) -> Result<String, ApiError> {
-    let target = name_or_root(root, name)?;
-    if target == root.name {
-        Ok(target)
+/// The "`name` is the root" check of a call that writes or runs: the name's format (400), then whether a workflow is
+/// open at all (409 `no_workflow_open`, whatever the name), then whether the name is the open one (403). Gives the open
+/// workflow and the name that was meant.
+fn writable_name(root: &Root, name: Option<String>) -> Result<(&OpenRoot, String), ApiError> {
+    let name = valid_name(name)?;
+    let open = root.require()?;
+    let target = name.unwrap_or_else(|| open.name.clone());
+    if target == open.name {
+        Ok((open, target))
     } else {
         Err(stale_root())
     }
@@ -180,7 +194,7 @@ enum RootFile {
 
 /// Reads the root file. A link, a directory, an oversize file and one that is not UTF-8 are 404, as the contract's
 /// "The file" says, and nothing is read through them.
-fn read_root(root: &Root) -> Result<RootFile, ApiError> {
+fn read_root(root: &OpenRoot) -> Result<RootFile, ApiError> {
     match root.source.try_workflow_bytes(&root.name) {
         Ok(None) => Ok(RootFile::Missing),
         Ok(Some(bytes)) => match decode_file(bytes.clone()) {
@@ -196,7 +210,7 @@ fn unusable_file() -> ApiError {
     ApiError::new("not_found").message("The workflow file cannot be used.")
 }
 
-fn check(root: &Root, name: &str, text: &str) -> Checked {
+fn check(root: &OpenRoot, name: &str, text: &str) -> Checked {
     check_text(name, text, &root.source)
 }
 
@@ -231,12 +245,14 @@ pub fn get_workflow(shared: &Shared, names: &[String]) -> Result<Reply, ApiError
     if names.len() > 1 {
         return Err(ApiError::new("bad_name"));
     }
-    let root = shared.root();
-    let target = name_or_root(&root, names.first().cloned())?;
+    let current = shared.root();
+    let name = valid_name(names.first().cloned())?;
+    let root = current.require()?;
+    let target = name.unwrap_or_else(|| root.name.clone());
     if target != root.name {
         return Err(ApiError::new("not_found").message("There is no workflow with this name."));
     }
-    match read_root(&root)? {
+    match read_root(root)? {
         RootFile::Missing => {
             let mut doc = Json::object();
             doc.insert("name", Json::str(&target));
@@ -249,7 +265,7 @@ pub fn get_workflow(shared: &Shared, names: &[String]) -> Result<Reply, ApiError
             ok(doc)
         }
         RootFile::There { bytes, text } => {
-            let checked = check(&root, &target, &text);
+            let checked = check(root, &target, &text);
             ok(document(&target, &bytes, &text, &checked))
         }
     }
@@ -278,10 +294,10 @@ pub fn check_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     only_fields(body, &["name", "text"])?;
     let text = text_of(body, "text")?.ok_or_else(|| ApiError::new("bad_request"))?;
     let name = text_of(body, "name")?;
-    let root = shared.root();
-    let target = writable_name(&root, name)?;
+    let current = shared.root();
+    let (root, target) = writable_name(&current, name)?;
     too_large_text(&text)?;
-    ok(check_response(&check(&root, &target, &text), &text))
+    ok(check_response(&check(root, &target, &text), &text))
 }
 
 /// `saveWorkflow`. Saves are one at a time, so the check of `base_hash` and the write are one step with respect to
@@ -305,12 +321,12 @@ pub(super) fn save_workflow_with(
         _ => return Err(ApiError::new("bad_request")),
     };
     let began_on = shared.root();
-    let target = writable_name(&began_on, text_of(body, "name")?)?;
+    let (began_open, target) = writable_name(&began_on, text_of(body, "name")?)?;
     if base_hash.as_deref().is_some_and(|h| !is_hash(h)) {
         return Err(ApiError::new("bad_hash"));
     }
     too_large_text(&text)?;
-    let checked = check(&began_on, &target, &text);
+    let checked = check(began_open, &target, &text);
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
@@ -320,11 +336,13 @@ pub(super) fn save_workflow_with(
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     // A create that moved the root while this save waited leaves it saving a file the page no longer shows.
-    let root = shared.root();
-    if root.generation != began_on.generation {
+    let moved = shared.root();
+    if moved.generation != began_on.generation {
         return Err(stale_root());
     }
-    let current = match read_root(&root)? {
+    // The generation is the same, so the root is the one this save began on.
+    let root = moved.require()?;
+    let current = match read_root(root)? {
         RootFile::Missing => None,
         RootFile::There { bytes, .. } => Some(bytes),
     };
@@ -349,7 +367,7 @@ pub(super) fn save_workflow_with(
         (None, None) => match source.write_workflow(&target, text.as_bytes(), true) {
             Ok(()) => {}
             Err(WriteError::Exists) => {
-                return Err(match read_root(&root) {
+                return Err(match read_root(root) {
                     Ok(RootFile::There { bytes, .. }) => {
                         conflict(Some(&bytes)).message("The file already exists.")
                     }
@@ -408,8 +426,22 @@ fn read_params(body: &Json) -> Result<(String, BTreeMap<String, String>), ApiErr
     Ok((goal.clone(), others))
 }
 
+/// What a trust question that nobody answered says.
+const UNANSWERED_MESSAGE: &str = "The trust question was not answered in time.";
+
+/// `trust_required` with the command that fixes it.
+fn trust_required(root: &str) -> ApiError {
+    ApiError::new("trust_required").with(
+        "fix",
+        Json::Str(format!(
+            "Run `konductor flow trust {root}` in a terminal, then try again."
+        )),
+    )
+}
+
 /// What `startRun` runs, and the name it runs under. A `library/<name>` is a ready Library entry, run from the text it
-/// ships with and leaving the root alone. Any other name must be the root, run from its saved file.
+/// ships with and leaving the root alone. Any other name must be the root, run from its saved file. Either way a
+/// workflow must be open (409 `no_workflow_open`), checked after the format of the name.
 fn run_target(
     shared: &Shared,
     began_on: &Root,
@@ -421,6 +453,7 @@ fn run_target(
         .transpose()?
         .flatten()
     {
+        began_on.require()?;
         let text = super::library::ready_text(shared, stem)?;
         let found = Found {
             scope: Scope::Shipped,
@@ -429,20 +462,21 @@ fn run_target(
         };
         return Ok((stem.to_string(), found));
     }
-    // A malformed `name` is `bad_name`, and a name other than the root is `read_only_workflow`.
-    writable_name(began_on, name)?;
-    let text = match read_root(began_on)? {
+    // A malformed `name` is `bad_name`, no open workflow is `no_workflow_open`, and a name other than the root is
+    // `read_only_workflow`.
+    let (open, _) = writable_name(began_on, name)?;
+    let text = match read_root(open)? {
         RootFile::Missing => {
             return Err(ApiError::new("not_found").message("The workflow has not been saved yet."))
         }
         RootFile::There { text, .. } => text,
     };
     let found = Found {
-        scope: began_on.scope,
+        scope: open.scope,
         text,
-        source: began_on.source.clone(),
+        source: open.source.clone(),
     };
-    Ok((began_on.name.clone(), found))
+    Ok((open.name.clone(), found))
 }
 
 /// `startRun`: the name, the file, the workflow, trust, an active run, the harness, in that order.
@@ -460,6 +494,8 @@ pub(super) fn start_run_with(
     let (goal, params) = read_params(body)?;
     let began_on = shared.root();
     let (name, found) = run_target(shared, &began_on, text_of(body, "name")?)?;
+    // What the trust record is keyed by and every trust answer names: `library/<name>` for a Library run.
+    let reference = found.reference(&name);
     let checked = check_text(&name, &found.text, &found.source);
     if !checked.is_valid() {
         return Err(invalid(&checked));
@@ -473,21 +509,6 @@ pub(super) fn start_run_with(
     let prepared = prepare(workflow, Some(&goal), &params)
         .map_err(|error| ApiError::new("bad_params").message(error.message()))?;
     before_lock();
-    // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
-    let _one_start = shared
-        .starts
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    // A create holds this lock while it moves the root, so a start of the root that waited for it sees the move here.
-    // A Library run does not read the root, so a move does not refuse it.
-    if found.scope != Scope::Shipped && shared.root().generation != began_on.generation {
-        return Err(stale_root());
-    }
-    // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock before
-    // it looks for a live run, so a start either finishes before that or is refused here.
-    if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err(io_error("a run was refused because the server is stopping"));
-    }
     let request = StartRequest {
         name: &name,
         checked: &checked,
@@ -495,7 +516,60 @@ pub(super) fn start_run_with(
         prepared: &prepared,
         events: &shared.events,
     };
-    match shared.config.entry.start(&request) {
+    // A refusal for trust is put to the person at the terminal once, with no lock held, and the start is then tried
+    // again with the same request, so the bytes that were shown are the bytes that run.
+    let mut asked = false;
+    let (_one_start, started) = loop {
+        // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
+        let one_start = shared
+            .starts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // A create holds this lock while it moves the root, so a start of the root that waited for it sees the move
+        // here. A Library run does not read the root, so a move does not refuse it.
+        if found.scope != Scope::Shipped && shared.root().generation != began_on.generation {
+            return Err(stale_root());
+        }
+        // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock
+        // before it looks for a live run, so a start either finishes before that or is refused here.
+        if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+            // A stop that came during a question leaves it unanswered: the page gets the answer of a question that
+            // nobody answered.
+            return Err(if asked {
+                trust_required(&reference)
+            } else {
+                io_error("a run was refused because the server is stopping")
+            });
+        }
+        match shared.config.entry.start(&request) {
+            Err(StartRefusal::TrustRequired) if !asked => {
+                // The place for the question is taken while `starts` is still held, so a start that comes after this
+                // one sees a question pending, also while the checks before the question run. The place is let go
+                // (the drop of `slot`) on every way out, before the start is tried again.
+                let slot = shared.config.entry.begin_question();
+                drop(one_start);
+                asked = true;
+                let Some(slot) = slot else {
+                    return Err(ApiError::new("trust_pending"));
+                };
+                let answer = shared.config.entry.ask_to_trust(&request);
+                drop(slot);
+                match answer {
+                    TrustAnswer::Yes => {}
+                    TrustAnswer::No => return Err(ApiError::new("trust_declined")),
+                    TrustAnswer::Busy => return Err(ApiError::new("trust_pending")),
+                    TrustAnswer::TimedOut | TrustAnswer::Cancelled => {
+                        return Err(
+                            trust_required(&reference).message(UNANSWERED_MESSAGE.to_string())
+                        )
+                    }
+                    _ => return Err(trust_required(&reference)),
+                }
+            }
+            result => break (one_start, result),
+        }
+    };
+    match started {
         Ok(started) => {
             let run_id = started.run_id.clone();
             *shared
@@ -512,13 +586,8 @@ pub(super) fn start_run_with(
         Err(StartRefusal::TrustImpossible(fix)) => {
             Err(ApiError::new("trust_required").with("fix", Json::Str(fix)))
         }
-        Err(StartRefusal::TrustRequired) => Err(ApiError::new("trust_required").with(
-            "fix",
-            Json::Str(format!(
-                "Run `konductor flow trust {}` in a terminal, then try again.",
-                found.reference(&name)
-            )),
-        )),
+        Err(StartRefusal::TrustRequired) => Err(trust_required(&reference)),
+        Err(StartRefusal::TrustPending) => Err(ApiError::new("trust_pending")),
         Err(StartRefusal::Verifying) => {
             Err(ApiError::new("already_running").message(VERIFYING_MESSAGE.to_string()))
         }
@@ -726,7 +795,36 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .map_err(io_error)?
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
-    ok(wrap(&run))
+    let mut answer = run_json(&run);
+    if let Some(params) = kept_params(&store, run_id) {
+        answer.insert("params", params);
+    }
+    let mut body = Json::object();
+    body.insert("run", answer);
+    ok(body)
+}
+
+/// The params a run kept, as `getRun` serves them. A run from before they were kept has none, and so does one whose
+/// file cannot be read: the run is still served, and standard error names the run and the cause but no value.
+fn kept_params(store: &FileRunStore, run_id: &str) -> Option<Json> {
+    match store.read_params(run_id) {
+        Ok(params) => params.map(|params| {
+            Json::Object(
+                params
+                    .into_iter()
+                    .map(|(name, value)| (name, Json::Str(value)))
+                    .collect(),
+            )
+        }),
+        Err(error) => {
+            let _ = writeln!(
+                std::io::stderr(),
+                "konductor flow view: run {run_id}: the kept params were not read: {}",
+                error.0
+            );
+            None
+        }
+    }
 }
 
 /// Where a run says its workflow was found.
@@ -910,7 +1008,12 @@ fn minute_of(run_id: &str) -> &str {
 pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> {
     let limit = read_limit(limits)?;
     let current = shared.root();
-    let root = &current.name;
+    // With no workflow open there is no root workflow, so no run belongs to it: an empty list, not a refusal.
+    let Some(root) = current.name() else {
+        let mut body = Json::object();
+        body.insert("runs", Json::Array(Vec::new()));
+        return ok(body);
+    };
     let mut rows = Vec::new();
     let mut store = shared.store().map_err(io_error)?;
     let runs_dir = store.as_ref().map(|store| store.runs_dir().to_path_buf());
@@ -1045,7 +1148,10 @@ pub fn create_session(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
         .ok_or_else(|| ApiError::new("invalid_code"))?;
     let mut session = Json::object();
     session.insert("token", Json::Str(token));
-    session.insert("root", Json::str(&shared.root().name));
+    // Left out when nothing is open, as `project_root` is left out when there is no project.
+    if let Some(name) = shared.root().name() {
+        session.insert("root", Json::str(name));
+    }
     session.insert("harness", Json::str(&shared.config.harness));
     session.insert("api_version", Json::number(1));
     session.insert(
@@ -1081,6 +1187,7 @@ mod outputs_tests {
             name: "write".to_string(),
             status,
             reported_outputs: reported.iter().map(|p| p.to_string()).collect(),
+            detail: None,
         }
     }
 

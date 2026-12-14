@@ -41,7 +41,10 @@ describe('POST /api/run of a Library entry', () => {
     const run = await stub().client.get(`/api/runs/${runId}`);
     expectContract(run, 'GET', '/api/runs/{id}');
     expect(run.body).toMatchObject({
-      run: { workflow: 'k-code-review-workflow' },
+      run: {
+        workflow: 'k-code-review-workflow',
+        params: { goal: 'Review it' },
+      },
     });
     const entry = await stub().client.get(
       `/api/library/${encodeURIComponent(READY)}`,
@@ -129,5 +132,19 @@ describe('the session of a server that runs Library entries', () => {
     expect(reply.body).toMatchObject({
       capabilities: expect.arrayContaining(['startLibraryRun']),
     });
+  });
+});
+
+describe('POST /api/run of a Library entry with no workflow open', () => {
+  const stub = useStub({ root: null });
+
+  it('checks the name format first, then says nothing is open', async () => {
+    expectError(await startLibrary(stub(), READY), 409, 'no_workflow_open');
+    expectError(
+      await startLibrary(stub(), 'library/k-absent'),
+      409,
+      'no_workflow_open',
+    );
+    expectError(await startLibrary(stub(), 'library/K-plan'), 400, 'bad_name');
   });
 });

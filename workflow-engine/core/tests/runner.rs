@@ -120,6 +120,10 @@ struct MemoryStore {
     copies: BTreeMap<String, (String, bool)>,
     /// Set to make every write of a copy fail.
     copy_fails: bool,
+    /// The params of each run, and whether the run had a state when they were written.
+    params: BTreeMap<String, (BTreeMap<String, String>, bool)>,
+    /// Set to make every write of the params fail.
+    params_fail: bool,
 }
 
 impl RunStore for MemoryStore {
@@ -134,6 +138,19 @@ impl RunStore for MemoryStore {
     }
     fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
         Ok(self.copies.get(run_id).map(|(text, _)| text.clone()))
+    }
+    fn write_params(
+        &mut self,
+        run_id: &str,
+        params: &BTreeMap<String, String>,
+    ) -> Result<(), PortError> {
+        if self.params_fail {
+            return Err(PortError(format!("{run_id} cannot keep its params")));
+        }
+        let had_state = matches!(self.states.get(run_id), Some(Some(_)));
+        self.params
+            .insert(run_id.to_string(), (params.clone(), had_state));
+        Ok(())
     }
     fn reserve(&mut self, prefix: &str) -> Result<String, PortError> {
         self.next += 1;
@@ -1229,6 +1246,48 @@ fn a_start_whose_copy_cannot_be_written_writes_no_state_and_leaves_no_run() {
 }
 
 #[test]
+fn a_start_keeps_every_param_value_before_the_first_state_and_the_state_holds_none() {
+    let workflow = declaring(
+        &[("topic", with_default("the README")), ("token", required())],
+        "{run.topic} {run.token}",
+    );
+    let prepared = prepare(
+        workflow,
+        Some("Ship it."),
+        &given(&[("token", "SECRET-k9")]),
+    )
+    .unwrap();
+    let mut store = MemoryStore::default();
+    let started = start_into(&prepared, &mut store).expect("start");
+    let (params, had_state) = store.params[&started.run.run_id].clone();
+    assert_eq!(
+        params,
+        given(&[
+            ("goal", "Ship it."),
+            ("topic", "the README"),
+            ("token", "SECRET-k9")
+        ])
+    );
+    assert!(!had_state, "the params are written before the first state");
+    let state = store.read_state(&started.run.run_id).unwrap().unwrap();
+    assert!(!state.contains("SECRET-k9"), "{state}");
+}
+
+#[test]
+fn a_start_whose_params_cannot_be_written_writes_no_state_and_leaves_no_run() {
+    let mut store = MemoryStore {
+        params_fail: true,
+        ..MemoryStore::default()
+    };
+    let Err(error) = start_into(&prepared(&["a"]), &mut store) else {
+        panic!("the start worked");
+    };
+    assert!(matches!(error, StartError::Port(_)));
+    assert!(store.writes.is_empty(), "no state was written");
+    assert!(store.states.is_empty(), "the reserved run was discarded");
+}
+
+#[test]
 fn an_abandoned_run_blocks_the_next_pending_stage_or_passes_when_every_stage_passed() {
     use StageStatus::{Blocked, Passed, Pending};
     let (mut store, old) = store_with_abandoned(owner(9, "gone"), &[Passed, Pending]);
@@ -1403,6 +1462,57 @@ fn a_state_document_with_no_reported_outputs_reads_with_none_for_every_stage() {
     let read = Run::from_text(&old).expect("an old document reads");
     assert!(read.stages.iter().all(|s| s.reported_outputs.is_empty()));
     assert_eq!(read.stages[0].status, run.stages[0].status);
+}
+
+#[test]
+fn only_a_blocked_stage_keeps_a_detail_and_a_document_from_before_reads_with_none() {
+    let (mut run, _, _) = run_through(&["plan", "build"], &[("plan", reply(SUCCESS))]);
+    let before = run.to_text();
+    run.stages[0].detail = Some("a passed stage keeps none".to_string());
+    run.stages[1].detail = Some("PLAN.md: not there".to_string());
+    let text = run.to_text();
+    assert_eq!(
+        text.replace("      \"detail\": \"PLAN.md: not there\",\n", ""),
+        before
+    );
+    let read = Run::from_text(&text).expect("a document reads");
+    assert_eq!(read.stages[0].detail, None);
+    assert_eq!(read.stages[1].detail.as_deref(), Some("PLAN.md: not there"));
+    // A document from before the detail was kept.
+    let old = Run::from_text(&before).expect("an old document reads");
+    assert!(old.stages.iter().all(|s| s.detail.is_none()));
+    // A detail on a stage that is not blocked, or one that is not a string, counts as none.
+    let on_passed = before.replace(
+        "\"status\": \"passed\"",
+        "\"detail\": \"x\",\n      \"status\": \"passed\"",
+    );
+    assert_ne!(on_passed, before);
+    assert_eq!(
+        Run::from_text(&on_passed).expect("reads").stages[0].detail,
+        None
+    );
+    let not_text = text.replace("\"PLAN.md: not there\"", "7");
+    assert_eq!(
+        Run::from_text(&not_text).expect("reads").stages[1].detail,
+        None
+    );
+}
+
+#[test]
+fn a_detail_edited_into_a_document_is_cleaned_and_cut_when_it_is_read() {
+    let (mut run, _, _) = run_through(&["plan", "build"], &[("plan", reply(SUCCESS))]);
+    run.stages[1].detail = Some("placeholder".to_string());
+    let text = run.to_text();
+    let secret = "ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3z";
+    let edited = text.replace("placeholder", &format!("token={secret}"));
+    let read = Run::from_text(&edited).expect("reads");
+    assert_eq!(read.stages[1].detail.as_deref(), Some("token=(not shown)"));
+    let long = text.replace("placeholder", &"é".repeat(3000));
+    let read = Run::from_text(&long).expect("reads");
+    assert_eq!(
+        read.stages[1].detail.as_deref(),
+        Some("é".repeat(2048).as_str())
+    );
 }
 
 #[test]
@@ -1921,8 +2031,11 @@ fn a_blocked_stage_is_never_written_passed_first() {
         details,
         [("a".to_string(), Some("X.md: not there".to_string()))]
     );
-    // The detail is for a person and is not in the state.
-    assert!(!store.writes.iter().any(|text| text.contains("X.md")));
+    // The stage keeps the line from the write that blocks it, and no earlier write has it.
+    let (last, earlier) = store.writes.split_last().unwrap();
+    let kept = Run::from_text(last).unwrap();
+    assert_eq!(kept.stages[0].detail.as_deref(), Some("X.md: not there"));
+    assert!(!earlier.iter().any(|text| text.contains("not there")));
     assert_eq!(run.status, RunStatus::Halted);
 }
 

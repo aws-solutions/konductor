@@ -114,9 +114,9 @@ use workflow_core::runner::keep_tail;
 /// How often the wait looks at the program and its group.
 const POLL: Duration = Duration::from_millis(20);
 /// How long after a kill the group gets to disappear before the end is reported as failed.
-const AFTER_KILL: Duration = Duration::from_secs(2);
+pub(crate) const AFTER_KILL: Duration = Duration::from_secs(2);
 /// A limit that is longer than a year is a year, so the number handed to `timeout` and the clock sum stay in range.
-const LONGEST_LIMIT: Duration = Duration::from_secs(365 * 24 * 3600);
+pub(crate) const LONGEST_LIMIT: Duration = Duration::from_secs(365 * 24 * 3600);
 /// The programs that stop another after a limit, in the order they are tried.
 const TIMEOUT_PROGRAMS: [&str; 2] = ["timeout", "gtimeout"];
 /// What to tell the user when no such program is found.
@@ -147,6 +147,8 @@ pub struct SystemLauncher {
     interrupt: Option<Arc<AtomicBool>>,
     /// The folders `timeout` is looked up in, as a `PATH` list. `None` is the `PATH` of this process at each launch.
     search: Option<OsString>,
+    /// The `PATH` value that a session's `PATH` is made from. `None` is the `PATH` of this process at each launch.
+    session_search: Option<OsString>,
     /// Where the `kill` program is looked for, instead of its usual places. `None` is the usual places.
     kill_search: Option<Vec<PathBuf>>,
     /// What the line printed when a stop begins says about a second signal.
@@ -186,6 +188,7 @@ impl SystemLauncher {
             grace: Duration::from_millis(ms),
             interrupt: None,
             search: None,
+            session_search: None,
             kill_search: None,
             second_signal: SECOND_SIGNAL_IGNORED,
             marker_source: marker::random_bytes,
@@ -268,6 +271,20 @@ impl SystemLauncher {
         self
     }
 
+    /// Makes a session's `PATH` from `path` (a `PATH` list) instead of from the `PATH` of this process. A test uses it
+    /// to give a session a relative folder without changing the environment of the whole process.
+    pub fn with_session_path(mut self, path: impl Into<OsString>) -> SystemLauncher {
+        self.session_search = Some(path.into());
+        self
+    }
+
+    /// The `PATH` list that a session's `PATH` is made from, before its relative folders are dropped.
+    pub(crate) fn session_search(&self) -> Option<OsString> {
+        self.session_search
+            .clone()
+            .or_else(|| std::env::var_os("PATH"))
+    }
+
     /// Whether a session's time limit is held by a program other than this one, so that it lasts if this process is
     /// killed. False when no `timeout` or `gtimeout` is found: the limit then lasts only as long as the owner.
     pub fn guards_limit(&self) -> bool {
@@ -280,7 +297,7 @@ impl SystemLauncher {
         self.timeout_program().map(|path| flavor_of(&path))
     }
 
-    fn timeout_program(&self) -> Option<PathBuf> {
+    pub(crate) fn timeout_program(&self) -> Option<PathBuf> {
         find_timeout(self.search.as_deref())
     }
 
@@ -291,10 +308,26 @@ impl SystemLauncher {
         self
     }
 
-    fn interrupted(&self) -> bool {
+    /// The grace period between the terminate signal and the kill.
+    pub(crate) fn grace(&self) -> Duration {
+        self.grace
+    }
+
+    /// Whether the interrupt flag is set.
+    pub(crate) fn interrupted(&self) -> bool {
         self.interrupt
             .as_ref()
             .is_some_and(|flag| flag.load(Ordering::SeqCst))
+    }
+
+    /// The interrupt flag this launcher looks at, for a caller that waits on its own and has to look at it too.
+    pub(crate) fn interrupt_flag(&self) -> Option<Arc<AtomicBool>> {
+        self.interrupt.clone()
+    }
+
+    /// The stop check this launcher looks at, for a caller that waits on its own and has to look at it too.
+    pub(crate) fn stop_check(&self) -> Option<StopCheck> {
+        self.stop.clone()
     }
 
     /// The identity of a process: the group it leads and its start time, or `None` if there is no such process.
@@ -315,7 +348,7 @@ struct Identity {
 }
 
 /// The bytes read from a program's standard output, the last `keep` of them.
-struct Tail {
+pub(crate) struct Tail {
     bytes: Vec<u8>,
     keep: usize,
     /// The first `keep_head` bytes of the stream, held apart from the tail so that a long output still has its start.
@@ -336,7 +369,7 @@ impl Tail {
         }
     }
 
-    fn text(&self, keep: usize) -> String {
+    pub(crate) fn text(&self, keep: usize) -> String {
         let text = String::from_utf8_lossy(&self.bytes).into_owned();
         keep_tail(&text, keep).to_string()
     }
@@ -409,7 +442,7 @@ impl LineSplitter {
 
 /// Reads `stream` on its own thread from the start, keeping its last `keep` bytes and its first `keep_head` bytes, so a chatty program never blocks on
 /// a full pipe. The receiver gets a message when the stream ends. `None` if the thread could not start.
-fn read_tail(
+pub(crate) fn read_tail(
     mut stream: impl Read + Send + 'static,
     name: &str,
     keep: usize,
@@ -524,6 +557,12 @@ impl SystemLauncher {
         command
             .args(launch.args)
             .current_dir(Path::new(launch.cwd))
+            // The program starts in the project, so a relative folder of `PATH` would let a file of the project stand
+            // in for the interpreter that a script of the program looks up by name.
+            .env(
+                "PATH",
+                absolute_path_entries(&self.session_search().unwrap_or_default()),
+            )
             .stdin(Stdio::null());
         // One pipe for both streams keeps what the program wrote in the order it wrote it, which two pipes read by two
         // threads cannot promise.
@@ -869,7 +908,7 @@ impl SystemLauncher {
     /// Sends the terminate signal to the group, waits the grace period for it to empty, then kills what is left. When
     /// `child` is the group's leader and this process started it, it is reaped as it ends: a leader that is a zombie
     /// still counts as a member of its group.
-    fn stop_group(&self, pgid: u32, mut child: Option<&mut std::process::Child>) {
+    pub(crate) fn stop_group(&self, pgid: u32, mut child: Option<&mut std::process::Child>) {
         let mut reap = |wait: bool| {
             if let Some(child) = child.as_deref_mut() {
                 if wait {
@@ -914,15 +953,15 @@ impl SystemLauncher {
 }
 
 /// `1.500s`: the form of a duration `timeout` reads. The part after the point keeps a limit below one second.
-fn seconds_arg(duration: Duration) -> String {
+pub(crate) fn seconds_arg(duration: Duration) -> String {
     format!("{}.{:03}s", duration.as_secs(), duration.subsec_millis())
 }
 
-fn duration_ms(duration: Duration) -> u64 {
+pub(crate) fn duration_ms(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
-fn unix_ms(time: SystemTime) -> u64 {
+pub(crate) fn unix_ms(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH).map_or(0, duration_ms)
 }
 
@@ -997,6 +1036,25 @@ pub fn find_program(names: &[&str], search: Option<&OsStr>) -> Option<PathBuf> {
     })
 }
 
+/// What `search`, a `PATH` value, holds in absolute folders, in its order, as a `PATH` value for a child process. A
+/// relative folder, including the empty entry that means the current folder, is dropped: the child starts in the
+/// project, so such an entry would let a file of the project stand in for a program that an interpreter line such as
+/// `#!/usr/bin/env node` looks up by name. [`find_program`] skips the same entries when it finds the program itself.
+/// With no absolute folder left, the value names one folder that does not exist, so the child finds nothing by name
+/// where an empty `PATH` could mean the current folder.
+pub fn absolute_path_entries(search: &OsStr) -> OsString {
+    let kept: Vec<PathBuf> = std::env::split_paths(search)
+        .filter(|folder| folder.is_absolute())
+        .collect();
+    if kept.is_empty() {
+        return OsString::from(NO_FOLDER);
+    }
+    std::env::join_paths(kept).unwrap_or_else(|_| OsString::from(NO_FOLDER))
+}
+
+/// The one folder of a `PATH` that has no absolute folder to give: it is absolute and holds nothing.
+const NO_FOLDER: &str = "/nonexistent";
+
 /// The absolute path of the program a bare `name` stands for, looked up in the absolute folders of `PATH` only. A
 /// relative folder is skipped, so a file of the project cannot stand in for a program such as `make`.
 pub fn find_check_program(name: &str) -> Option<String> {
@@ -1028,7 +1086,7 @@ fn find_timeout(search: Option<&OsStr>) -> Option<PathBuf> {
 
 /// Why `program` cannot be run from `cwd`, or `None` if it can. A name with a slash is a path from `cwd`; any other is
 /// looked up on `PATH`, as the system does when it starts a program.
-fn program_problem(program: &str, cwd: &Path) -> Option<String> {
+pub(crate) fn program_problem(program: &str, cwd: &Path) -> Option<String> {
     let found = if program.contains('/') {
         let path = cwd.join(program);
         if !path.exists() {
@@ -1057,16 +1115,16 @@ fn is_executable(path: &Path) -> bool {
 }
 
 #[cfg(unix)]
-fn make_group_leader(command: &mut Command) {
+pub(crate) fn make_group_leader(command: &mut Command) {
     use std::os::unix::process::CommandExt;
     command.process_group(0);
 }
 
 #[cfg(not(unix))]
-fn make_group_leader(_command: &mut Command) {}
+pub(crate) fn make_group_leader(_command: &mut Command) {}
 
 #[cfg(unix)]
-fn exit_status(status: &std::process::ExitStatus) -> i32 {
+pub(crate) fn exit_status(status: &std::process::ExitStatus) -> i32 {
     use std::os::unix::process::ExitStatusExt;
     status
         .code()
@@ -1075,7 +1133,7 @@ fn exit_status(status: &std::process::ExitStatus) -> i32 {
 }
 
 #[cfg(not(unix))]
-fn exit_status(status: &std::process::ExitStatus) -> i32 {
+pub(crate) fn exit_status(status: &std::process::ExitStatus) -> i32 {
     status.code().unwrap_or(1)
 }
 
@@ -1176,6 +1234,22 @@ fn ps_identity(pid: u32) -> Option<Identity> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_child_path_keeps_the_absolute_folders_in_order_and_drops_the_rest() {
+        let search = std::env::join_paths(["bin", "/usr/bin", "", ".", "/bin", "../x"]).unwrap();
+        assert_eq!(
+            absolute_path_entries(&search),
+            OsString::from("/usr/bin:/bin")
+        );
+        for none in ["", "bin", ".", "bin:."] {
+            assert_eq!(
+                absolute_path_entries(OsStr::new(none)),
+                OsString::from(NO_FOLDER),
+                "{none:?}"
+            );
+        }
+    }
 
     #[test]
     fn the_stat_line_is_read_from_the_last_parenthesis() {
