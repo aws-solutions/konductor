@@ -131,3 +131,17 @@ describe('the session of a server that runs Library entries', () => {
     });
   });
 });
+
+describe('POST /api/run of a Library entry with no workflow open', () => {
+  const stub = useStub({ root: null });
+
+  it('checks the name format first, then says nothing is open', async () => {
+    expectError(await startLibrary(stub(), READY), 409, 'no_workflow_open');
+    expectError(
+      await startLibrary(stub(), 'library/k-absent'),
+      409,
+      'no_workflow_open',
+    );
+    expectError(await startLibrary(stub(), 'library/K-plan'), 400, 'bad_name');
+  });
+});
