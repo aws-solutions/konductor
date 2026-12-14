@@ -157,7 +157,7 @@
       "needs": [
         "aws"
       ],
-      "script": "run-oc-plant.sh",
+      "script": "run-cc-plant.sh oc",
       "after": "CC"
     },
     {

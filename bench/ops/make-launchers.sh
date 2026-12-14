@@ -21,7 +21,7 @@ set -euo pipefail
 
 # Scripts folded into another one (DEBT D-352) keep their old launcher: REL=HOST:MODE makes the launcher at REL's path run
 # the versioned HOST with MODE as its first argument, so the old command line works unchanged.
-FOLDED=' workspace/sign-agent-baselines.sh=workspace/sign-spec-probes.sh:baselines workspace/run-plant-generator-pilot.sh=workspace/strands-counted-trial.sh:generator workspace/run-arm-test-on-head.sh=workspace/arm-signed-release-test-v2.sh:on-head workspace/arm-pose-two-host.sh=workspace/arm-signed-release-test-v2.sh:pose workspace/run-debt-p5.sh=workspace/run-debt-p3.sh:p5 workspace/run-debt-p7.sh=workspace/run-debt-p3.sh:p7 '
+FOLDED=' workspace/run-oc-plant.sh=workspace/run-cc-plant.sh:oc workspace/run-pilot-v2-rewrite.sh=workspace/run-pilot-v2-rerun.sh:rewrite workspace/sign-agent-baselines.sh=workspace/sign-spec-probes.sh:baselines workspace/run-plant-generator-pilot.sh=workspace/strands-counted-trial.sh:generator workspace/run-arm-test-on-head.sh=workspace/arm-signed-release-test-v2.sh:on-head workspace/arm-pose-two-host.sh=workspace/arm-signed-release-test-v2.sh:pose workspace/run-debt-p5.sh=workspace/run-debt-p3.sh:p5 workspace/run-debt-p7.sh=workspace/run-debt-p3.sh:p7 '
 # folded_of REL: "HOST MODE" when REL was folded into another script, else nothing
 folded_of() {
   local e

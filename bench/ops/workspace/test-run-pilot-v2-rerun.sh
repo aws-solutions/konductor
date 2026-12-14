@@ -51,7 +51,7 @@ rerun bash "$SELF/run-pilot-v2-rerun.sh" --plan; rc=$?
 [ "$rc" = 1 ] && grep -q "no baseline v2 at" "$T/out" && [ ! -e "$CLONE/.worktrees/$WT_B" ] && ok "no v2: it stops before any checkout or call" || { bad "no-v2 rc $rc"; tail -n 5 "$T/out"; }
 env KP_PIN_FILE="$T/rewrite-pin" KP_REF="$REF" KP_WT_NAME="$WT_A" KP_KIRO_BIN="$FAKE" KP_KIRO_SHA="$FAKE_SHA" KP_AUTH_DB="$T/auth.sqlite3" KP_PILOT_WORK="$T/v2work" \
   KP_BASELINES="$V2DIR" KP_LOG_ROOT="$T/logs" V2_LOCK="$T/v2.lock" KP_HEAVY_LOCK="$T/heavy.lock" V2_FROM="$V1" FAKE_KP_LOG="$T/setup-calls" "$KEEP" \
-  bash "$SELF/run-pilot-v2-rewrite.sh" > "$T/setup.out" 2>&1 || { bad "v2 rewrite"; tail -n 20 "$T/setup.out"; }
+  bash "$SELF/run-pilot-v2-rerun.sh" rewrite > "$T/setup.out" 2>&1 || { bad "v2 rewrite"; tail -n 20 "$T/setup.out"; }
 node -e 'const f=process.argv[1],fs=require("fs");const b=JSON.parse(fs.readFileSync(f));b.source.signedOffBy="stub owner";fs.writeFileSync(f,JSON.stringify(b,null,2))' "$V2"
 SHA=$(node -e 'const b=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(require("crypto").createHash("sha256").update(JSON.stringify(b.batches)).digest("hex"))' "$V2")
 

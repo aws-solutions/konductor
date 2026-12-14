@@ -90,7 +90,7 @@ test('the plan table lists every batch in order with its cap, time, host, plan c
   assert.match(t, /\| 7 \| P7 FW-30 pilot task rewrite \| D-224 \| 120 counted \|/);
   assert.match(t, /\| 7 \| P7 .*\| not started \|$/m);
   assert.match(t, /\| 8 \| CC Claude Code plant check \| D-340 \| USD 2 \|.*\| `run-cc-plant.sh --plan` \| not started \|/);
-  assert.match(t, /\| 9 \| OC OpenCode plant check \| D-341 \| USD 2 \|.*\| `run-oc-plant.sh --plan` \| not started \|/);
+  assert.match(t, /\| 9 \| OC OpenCode plant check \| D-341 \| USD 2 \|.*\| `run-cc-plant.sh oc --plan` \| not started \|/);
   assert.match(t, /\| 10 \| CA Claude Code arms resume \| D-346 \| USD 180 \|.*\| `run-cc-arms-resume.sh --plan` \| not started \|/);
   assert.match(t, /\| all \| 18 rows \| 3,420 counted \+ USD 193 \|/);
 });

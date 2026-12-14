@@ -55,7 +55,7 @@ function world({ queue = 'finished', r = 'done', t = 'done', steps = 8 } = {}) {
 }
 
 // Owner scripts folded into another one (DEBT D-352, D-447) keep their old name here: it runs the host script with the mode first.
-const FOLDED = { 'run-debt-p5.sh': ['run-debt-p3.sh', 'p5'], 'run-debt-p7.sh': ['run-debt-p3.sh', 'p7'] };
+const FOLDED = { 'run-debt-p5.sh': ['run-debt-p3.sh', 'p5'], 'run-debt-p7.sh': ['run-debt-p3.sh', 'p7'], 'run-oc-plant.sh': ['run-cc-plant.sh', 'oc'] };
 const run = (script, env, args = ['--foreground']) => {
   const [host, ...mode] = FOLDED[script] ?? [script];
   return spawnSync('bash', [path.join(WS, host), ...mode, ...args], { env, encoding: 'utf8' });
@@ -170,7 +170,7 @@ function realCopy() {
 }
 
 // The batches and their scripts, P1 to P7, the two plant checks (CC, OC), the Claude Code arms resume (CA) and keep-or-prune stages 2 to 4 (KP).
-const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p3.sh p5', P6: 'run-debt-p6.sh', P7: 'run-debt-p3.sh p7', CC: 'run-cc-plant.sh', OC: 'run-oc-plant.sh', CA: 'run-cc-arms-resume.sh', KP: 'run-skill-keep-prune.sh stages' };
+const SCRIPTS = { P1: 'run-debt-p1.sh', P2: 'run-debt-p2.sh', P3: 'run-debt-p3.sh', P4: 'run-debt-p4.sh', P5: 'run-debt-p3.sh p5', P6: 'run-debt-p6.sh', P7: 'run-debt-p3.sh p7', CC: 'run-cc-plant.sh', OC: 'run-cc-plant.sh oc', CA: 'run-cc-arms-resume.sh', KP: 'run-skill-keep-prune.sh stages' };
 
 const NO_PINNED_KIRO = !fs.existsSync('/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli') && 'the pinned kiro-cli (/var/tmp/k2x2/bin/kiro-cli-3.7.0) is not on this machine; the real start stops at its check';
 test('lib: the real detached start of P1 to P7, CC and OC passes the D-332 guard in its child and reaches the wait loop', { skip: NO_PINNED_KIRO || false }, async () => {
@@ -765,7 +765,7 @@ test('CC and OC: a binary off its pin, a refused read or a failed check stops th
   }
   for (const v of ['CC_CHECK_SH', 'OC_CHECK_SH', 'OPENCODE_BIN', 'OPENCODE_SHA', 'CLAUDE_BIN']) {
     for (const script of ['run-cc-plant.sh', 'run-oc-plant.sh']) {
-      const g = spawnSync('bash', [path.join(WS, script), '--plan'], { env: { ...process.env, [v]: 'x' }, encoding: 'utf8' });
+      const g = run(script, { ...process.env, [v]: 'x' }, ['--plan']);
       assert.equal(g.status, 2, `${script} ${v}`);
       assert.match(g.stderr, new RegExp(`refusing: ${v} is set`));
     }
