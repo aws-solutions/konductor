@@ -1034,6 +1034,8 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
         let mut files = ProjectDir::new(&shared.config.project_root);
         match plan_resume(&now, workflow, from_stage.as_deref(), &mut files) {
             Ok(again) if again == resume => Ok(()),
+            // A plan that differs means the halted run's state was rewritten in the wait. No reason names that, and
+            // the run is no longer the halted run the resume was asked for, so `not_halted` is the closest.
             Ok(_) => Err(refused(ResumeRefusal::NotHalted)),
             Err(refusal) => Err(refused(refusal)),
         }
