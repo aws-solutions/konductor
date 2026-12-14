@@ -619,6 +619,14 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
   assert.match(measured, /^amazon-ergo doc small 7 /m, 'the reserve (7) is the measured worst and fits the cap');
 });
 
+test('row 46b writes the 23 group-e baselines against today\'s main 715c8f2d8 (12-14), its approval unchanged', () => {
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '46b');
+  assert.deepEqual(r.args, ['--set', 'group-e', '--against', '715c8f2d8', '{caps}']);
+  assert.deepEqual(r.planArgs, ['--set', 'group-e', '--against', '715c8f2d8', '--dry-run']);
+  assert.equal(r.approved, 'owner 12-08 release freeze');
+  assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 3105, unit: 'credits' }]);
+});
+
 test('row 63 is a new clean run as row 9 on today\'s konductor main, judged as row 48 by luna, Ergo and grok, in its own study folder, waiting for the owner', () => {
   const rows = loadRows(REAL_ROWS);
   const [r48, r] = ['48', '63'].map((id) => rows.find((x) => x.id === id));

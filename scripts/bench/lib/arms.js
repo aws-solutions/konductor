@@ -159,12 +159,18 @@ function referenceMatchers(skill, plugin) {
  *
  * @returns {{ text: string, dropped: string[], cut: string[], loose: string[] }}
  */
-function stripSkillReferencesReport(text, skill, plugin = PLUGIN) {
+function stripSkillReferencesReport(text, skill, plugin = PLUGIN, otherSkills = []) {
   const source = String(text);
   const { token, mentions, refersToSkill, entryOfSkill } = referenceMatchers(
     skill,
     plugin,
   );
+  // "apply <skill> to verify claims and <other declared skill> to ...": the skill's own clause (its name, a few plain
+  // words, "and") is cut, so the other skill keeps its instruction (12-14: k-architect). Only a declared skill counts.
+  const others = otherSkills.filter((name) => name !== skill).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const clauseBefore = others.length
+    ? new RegExp(`${token}(?:\\s+[a-z]+){1,6}\\s+and\\s+(?=[\`*]*(?:${others.join('|')})\\b)`, 'i')
+    : null;
   const leadingEntry = new RegExp(
     `^(\\s*(?:[-*]\\s+|\\d+\\.\\s+)?)${token}\\s*(?:,\\s*|\\s+(?:and|or)\\s+)`,
     'i',
@@ -211,6 +217,11 @@ function stripSkillReferencesReport(text, skill, plugin = PLUGIN) {
       droppedIndent = null;
     }
     let line = original;
+    if (clauseBefore && !inFence && refersToSkill(line))
+      line = line.replace(clauseBefore, (match) => {
+        cut.push(match.trim());
+        return '';
+      });
     for (const entry of [leadingEntry, trailingEntry, entryBefore])
       if (refersToSkill(line))
         line = line.replace(entry, (match, lead) => {
@@ -606,7 +617,7 @@ function buildArms(
       path.join(agentsDir, agent + SPEC_SUFFIX),
       `config.description: every clause names ${targetSkill}, so the without arm of ${agent} would have no description; reword it so part of it does not name the skill`,
     );
-  const strippedPrompt = stripSkillReferencesReport(spec.prompt, targetSkill);
+  const strippedPrompt = stripSkillReferencesReport(spec.prompt, targetSkill, PLUGIN, withoutNames);
   const withoutDescription = strippedDescription.text;
   const context = contextBlock(contextFiles, targetSkill);
   const withoutPrompt = strippedPrompt.text + context.without + ANSWER_STYLE_RULE;

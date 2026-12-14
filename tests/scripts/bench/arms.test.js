@@ -1686,6 +1686,32 @@ test('lostSkillReferences names the other skill that a removed text mentions', (
   );
 });
 
+test('a line that gives two declared skills a clause each, "apply A to x and B to y", keeps B\'s clause in the without arm (12-14: k-architect, row 56-b2)', () => {
+  const line = '- After technical research → apply doc-accuracy-analyzer to verify claims and decision-research to surface prior art';
+  const r = arms.stripSkillReferencesReport(`Intro.\n${line}\nOutro.`, 'doc-accuracy-analyzer', undefined, ['decision-research']);
+  assert.equal(r.text, 'Intro.\n- After technical research → apply decision-research to surface prior art\nOutro.');
+  assert.deepEqual(r.dropped, []);
+  assert.deepEqual(arms.lostSkillReferences([...r.dropped, ...r.cut], ['decision-research']), [], 'decision-research keeps its instruction');
+  // Only another declared skill's clause is kept that way: with no declared skill after "and", the line is dropped as before.
+  assert.deepEqual(arms.stripSkillReferencesReport(line, 'doc-accuracy-analyzer').dropped, [line]);
+  helpers.withTmp((dir) => {
+    const repo = makeRepo(dir, { skills: ['doc-accuracy-analyzer', 'decision-research'], prompt: line });
+    helpers.write(path.join(dir, 'agents', 'k-architect.agent-spec.json'), {
+      name: 'k-architect',
+      config: { description: 'Fixture agent.', systemPrompt: `# Architect\n${line}` },
+      dependencies: { skills: { skillNames: ['doc-accuracy-analyzer', 'decision-research'] } },
+    });
+    const built = buildArms('doc-accuracy-analyzer', { ...repo, agent: 'k-architect' });
+    try {
+      const without = JSON.parse(built.agentsJson.without)['k-architect'].prompt;
+      assert.ok(without.includes('- After technical research → apply decision-research to surface prior art'));
+      assert.ok(!without.includes('doc-accuracy-analyzer'));
+    } finally {
+      arms.removeArms(built);
+    }
+  });
+});
+
 test('buildArms refuses a pair whose without prompt would lose the instruction about another declared skill, unless that is allowed', () => {
   helpers.withTmp((dir) => {
     const repo = makeRepo(dir, {
@@ -1815,11 +1841,10 @@ test('a sentence that starts with a pronoun right after a cut sentence goes with
 // skill of the same agent, and the whole entry goes with the skill, so the check refuses the pair. Read from the agent
 // specs of the merged tree (2026-12-04): main's specs changed since the list had one pair, `k-product-manager /
 // deliberation-panel`, which no longer refuses.
+// 12-14: four pairs left the list once a clause of another declared skill is kept ("apply A to x and B to y"): k-architect
+// and k-product-manager keep "apply decision-research to ...", the two mux orchestrators keep "Load `verification` before
+// reporting done." without delegation-protocol.
 const REFUSED_REAL_PAIRS = [
-  'k-architect / doc-accuracy-analyzer',
-  'k-product-manager / doc-accuracy-analyzer',
-  'konductor-cmux-orchestrator / delegation-protocol',
-  'konductor-mux-orchestrator / delegation-protocol',
   'konductor / verification',
 ];
 
@@ -1838,9 +1863,10 @@ function realPairs() {
 test('the real agent specs: only the pairs that are named lose another skill, and the others are not refused', () => {
   const refused = [];
   for (const { agent, skill, spec } of realPairs()) {
-    const prompt = stripSkillReferencesReport(spec.prompt, skill);
-    const description = stripDescriptionReport(spec.description, skill);
     const others = spec.skillNames.filter((name) => name !== skill);
+    // As buildArms does: the other declared skills are passed, so a clause of their own is kept.
+    const prompt = stripSkillReferencesReport(spec.prompt, skill, undefined, others);
+    const description = stripDescriptionReport(spec.description, skill);
     if (
       arms.lostSkillReferences(
         [...prompt.dropped, ...prompt.cut, ...description.dropped],

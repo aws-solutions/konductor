@@ -142,8 +142,8 @@
       "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 1035, "unit": "credits" }], "approved": "owner 12-08 release freeze"
     },
     {
-      "id": "46b", "title": "author 23 new skill baselines (group-e) from e2501685f", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
-      "args": ["--set", "group-e", "--against", "e2501685f", "{caps}"], "planArgs": ["--set", "group-e", "--against", "e2501685f", "--dry-run"],
+      "id": "46b", "title": "author 23 new skill baselines (group-e) from main 715c8f2d8 (moved from e2501685f on 12-14)", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
+      "args": ["--set", "group-e", "--against", "715c8f2d8", "{caps}"], "planArgs": ["--set", "group-e", "--against", "715c8f2d8", "--dry-run"],
       "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 3105, "unit": "credits" }], "approved": "owner 12-08 release freeze"
     },
     {
