@@ -1565,6 +1565,57 @@ fn a_state_document_with_no_reported_outputs_reads_with_none_for_every_stage() {
 }
 
 #[test]
+fn only_a_blocked_stage_keeps_a_detail_and_a_document_from_before_reads_with_none() {
+    let (mut run, _, _) = run_through(&["plan", "build"], &[("plan", reply(SUCCESS))]);
+    let before = run.to_text();
+    run.stages[0].detail = Some("a passed stage keeps none".to_string());
+    run.stages[1].detail = Some("PLAN.md: not there".to_string());
+    let text = run.to_text();
+    assert_eq!(
+        text.replace("      \"detail\": \"PLAN.md: not there\",\n", ""),
+        before
+    );
+    let read = Run::from_text(&text).expect("a document reads");
+    assert_eq!(read.stages[0].detail, None);
+    assert_eq!(read.stages[1].detail.as_deref(), Some("PLAN.md: not there"));
+    // A document from before the detail was kept.
+    let old = Run::from_text(&before).expect("an old document reads");
+    assert!(old.stages.iter().all(|s| s.detail.is_none()));
+    // A detail on a stage that is not blocked, or one that is not a string, counts as none.
+    let on_passed = before.replace(
+        "\"status\": \"passed\"",
+        "\"detail\": \"x\",\n      \"status\": \"passed\"",
+    );
+    assert_ne!(on_passed, before);
+    assert_eq!(
+        Run::from_text(&on_passed).expect("reads").stages[0].detail,
+        None
+    );
+    let not_text = text.replace("\"PLAN.md: not there\"", "7");
+    assert_eq!(
+        Run::from_text(&not_text).expect("reads").stages[1].detail,
+        None
+    );
+}
+
+#[test]
+fn a_detail_edited_into_a_document_is_cleaned_and_cut_when_it_is_read() {
+    let (mut run, _, _) = run_through(&["plan", "build"], &[("plan", reply(SUCCESS))]);
+    run.stages[1].detail = Some("placeholder".to_string());
+    let text = run.to_text();
+    let secret = "ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3z";
+    let edited = text.replace("placeholder", &format!("token={secret}"));
+    let read = Run::from_text(&edited).expect("reads");
+    assert_eq!(read.stages[1].detail.as_deref(), Some("token=(not shown)"));
+    let long = text.replace("placeholder", &"é".repeat(3000));
+    let read = Run::from_text(&long).expect("reads");
+    assert_eq!(
+        read.stages[1].detail.as_deref(),
+        Some("é".repeat(2048).as_str())
+    );
+}
+
+#[test]
 fn a_state_document_that_breaks_the_rules_does_not_read() {
     let (run, _, _) = run_through(&["plan"], &[("plan", reply(SUCCESS))]);
     let good = run.to_text();
@@ -2086,8 +2137,11 @@ fn a_blocked_stage_is_never_written_passed_first() {
         details,
         [("a".to_string(), Some("X.md: not there".to_string()))]
     );
-    // The detail is for a person and is not in the state.
-    assert!(!store.writes.iter().any(|text| text.contains("X.md")));
+    // The stage keeps the line from the write that blocks it, and no earlier write has it.
+    let (last, earlier) = store.writes.split_last().unwrap();
+    let kept = Run::from_text(last).unwrap();
+    assert_eq!(kept.stages[0].detail.as_deref(), Some("X.md: not there"));
+    assert!(!earlier.iter().any(|text| text.contains("not there")));
     assert_eq!(run.status, RunStatus::Halted);
 }
 

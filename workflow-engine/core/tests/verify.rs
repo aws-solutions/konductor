@@ -239,6 +239,7 @@ fn a_run(checks: &[(&str, CheckState)]) -> Run {
             name: "s".to_string(),
             status: StageStatus::Passed,
             reported_outputs: Vec::new(),
+            detail: None,
         }],
         checks: checks.iter().map(|(id, s)| (id.to_string(), *s)).collect(),
         owner: Owner {
