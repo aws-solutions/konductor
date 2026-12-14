@@ -925,7 +925,8 @@ impl Harness for ClaudeHarness<'_> {
         }
         // Each turn ends with one `result`, so a typed session with fewer results than turns has none for its last
         // turn, and the reply read from the output would be an earlier turn's.
-        let last_turn_unanswered = typed_session && kept.results < kept.typed_turns + 1;
+        let last_turn_unanswered =
+            typed_session && kept.typed_turns > 0 && kept.results < kept.typed_turns + 1;
         if last_turn_unanswered {
             kept.cut_reply = None;
             tell(
