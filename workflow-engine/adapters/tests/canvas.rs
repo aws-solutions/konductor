@@ -10132,3 +10132,40 @@ fn with_nothing_open_the_library_the_runs_and_the_workflows_of_the_project_answe
         run_workflow.body
     );
 }
+
+/// A carried output that changes while the resume waits for `starts` is seen: the plan is made again once the other start
+/// has let go.
+#[test]
+fn resumerun_plans_again_once_no_other_start_runs_and_sees_an_output_changed_in_the_wait() {
+    let _serial = one_at_a_time();
+    let (f, release) = gated_fixture();
+    release.send(()).unwrap();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    f.entry.harness_missing.store(true, Ordering::SeqCst);
+    let entered = f.entry.entered.load(Ordering::SeqCst);
+    std::thread::scope(|scope| {
+        // This start holds `starts` inside the entry until the gate opens, and is then refused.
+        let holder = scope.spawn(|| call(&f, "POST", "/api/run", Some(run_body())));
+        wait_until("the other start to be in the entry", || {
+            f.entry.entered.load(Ordering::SeqCst) == entered + 1
+        });
+        let resumed = scope.spawn(|| resume(&f, &old, "{}"));
+        // The resume has made its first plan by now and waits for `starts`.
+        std::thread::sleep(Duration::from_millis(500));
+        fs::write(f.project.path().join("OUT.md"), "v2").unwrap();
+        release.send(()).unwrap();
+        assert_eq!(holder.join().unwrap().code(), "harness_unavailable");
+        // A resume that reached the entry would need the gate again.
+        let _ = release.send(());
+        assert_eq!(
+            refused_for(&resumed.join().unwrap()),
+            (
+                409,
+                "cannot_resume".to_string(),
+                "outputs_changed".to_string()
+            )
+        );
+    });
+}
