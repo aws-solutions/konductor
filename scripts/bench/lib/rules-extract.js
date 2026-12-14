@@ -63,8 +63,10 @@ const REPAIR_REPLY_CHARS = 12000;
  * bytes each), the listed problems and the framing lines. A skill is extracted only when its first prompt plus this
  * fits under the prompt limit, so no call of the skill can be refused for its size.
  */
+/** Characters of one listed problem in a repair prompt; a problem may quote the model's own text. */
+const PROBLEM_CHARS = 300;
 const REPAIR_ALLOWANCE_BYTES =
-  REPAIR_REPLY_CHARS * 3 + LISTED_PROBLEMS * 300 + 2000;
+  REPAIR_REPLY_CHARS * 3 + LISTED_PROBLEMS * PROBLEM_CHARS * 3 + 2000;
 
 /**
  * Rewording examples: a sentence of some SKILL.md, and the outcome written for it. The outcome says what the answer
@@ -152,16 +154,45 @@ const maskEvidence = (text) =>
   String(text)
     .replace(/(?<![0-9])[0-9]{12}(?![0-9])/g, '<12-digit number>')
     .replace(
-      /(?:\/local)?\/home\/[^\s"'\/]+|\/Users\/[^\s"'\/]+|[A-Za-z]:\\Users\\[^\s"'\\]+/g,
+      /(?:\/local)?\/home\/[^\s"'\/]+|\/Users\/[^\s"'\/]+|[A-Za-z]:\\{1,2}Users\\{1,2}[^\s"'\\]+/g,
       '<home>',
     );
 
 /** Writes `text` to `file` through a temporary file, so a reader never sees half a file. */
+/**
+ * A file of the writer could not be written (a full disk, a folder that is not writable). It is fatal: every further
+ * call would be paid for and its result lost, so the step stops at once. writer-job.js reports it as an I/O stop.
+ */
+class WriterWriteError extends Error {
+  constructor(file, cause) {
+    super(
+      `cannot write ${file}: ${cause && cause.code ? cause.code : String(cause && cause.message)}`,
+    );
+    this.name = 'WriterWriteError';
+    this.file = file;
+    this.code = cause && cause.code;
+    this.fatal = true;
+  }
+}
+
+/** Runs `write`, turning a file-system error into a WriterWriteError for `file`. */
+function guardWrite(file, write) {
+  try {
+    return write();
+  } catch (error) {
+    if (error instanceof WriterWriteError) throw error;
+    throw new WriterWriteError(file, error);
+  }
+}
+
+/** Writes `text` to `file` through a temporary file, so a reader never sees half a file. Throws WriterWriteError. */
 function writeAtomic(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, text);
-  fs.renameSync(temporary, file);
+  guardWrite(file, () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temporary = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, text);
+    fs.renameSync(temporary, file);
+  });
 }
 
 /** The number of extract calls already on disk for the skill: a later run goes on with the numbering. */
@@ -254,7 +285,9 @@ function buildPrompt(input, { previous = null } = {}) {
       '',
       '=== Your previous reply was rejected ===',
       'These problems were found. Write the complete JSON object again with all of them fixed, and keep what was already right.',
-      ...problems.slice(0, LISTED_PROBLEMS).map((problem) => `- ${problem}`),
+      ...problems
+        .slice(0, LISTED_PROBLEMS)
+        .map((problem) => `- ${String(problem).slice(0, PROBLEM_CHARS)}`),
       ...(problems.length > LISTED_PROBLEMS
         ? [`- ... and ${problems.length - LISTED_PROBLEMS} more`]
         : []),
@@ -273,16 +306,19 @@ function buildPrompt(input, { previous = null } = {}) {
  * Writes rules.json for an accepted reply, never over a file that exists. The text is staged in a folder of its own,
  * read back and checked again with checkRulesData, so a file the vote would refuse is never put in place; the staged
  * file is then hard-linked to its name, which fails when the name is taken. Returns { written: true, file, text } or
- * { written: false, reason: 'exists' }. Throws when the staged text fails the checks.
+ * { written: false, reason: 'exists' }. Throws an Error when the staged text fails the checks, and WriterWriteError when
+ * a file cannot be written.
  */
 function writeRulesFile({ paths, skill, data, skillMd }) {
   if (fs.existsSync(paths.rules)) return { written: false, reason: 'exists' };
-  fs.mkdirSync(paths.dir, { recursive: true });
-  const stage = fs.mkdtempSync(path.join(paths.dir, '.extract-'));
+  const stage = guardWrite(paths.dir, () => {
+    fs.mkdirSync(paths.dir, { recursive: true });
+    return fs.mkdtempSync(path.join(paths.dir, '.extract-'));
+  });
   const staged = path.join(stage, 'rules.json');
   const text = jsonText(data);
   try {
-    fs.writeFileSync(staged, text);
+    guardWrite(staged, () => fs.writeFileSync(staged, text));
     const readBack = parseJson(fs.readFileSync(staged, 'utf8'), staged);
     const recheck = checkRulesData({ skill, data: readBack, skillMd });
     if (!recheck.ok)
@@ -299,7 +335,7 @@ function writeRulesFile({ paths, skill, data, skillMd }) {
       } catch (copyError) {
         if (copyError.code === 'EEXIST')
           return { written: false, reason: 'exists' };
-        throw copyError;
+        throw new WriterWriteError(paths.rules, copyError);
       }
     }
     return { written: true, file: paths.rules, text };
@@ -375,6 +411,7 @@ async function extractSkill({
   let previous = null;
   let usd = 0;
   let anyOk = false;
+  let lastKind = null;
   let lastReason = 'no call was made';
   const keep = (record) =>
     writeAtomic(paths.rawFile(record.call), jsonText(record));
@@ -412,6 +449,7 @@ async function extractSkill({
         }),
       );
       const kind = classifyError(new Error(String(result.error || '')));
+      lastKind = kind;
       lastReason = redactor(String(result.error || 'call failed'), {
         maxChars: REASON_CHARS,
       });
@@ -433,6 +471,7 @@ async function extractSkill({
       try {
         wrote = writeRulesFile({ paths, skill, data: check.data, skillMd });
       } catch (error) {
+        if (error instanceof WriterWriteError) throw error;
         problems = [String(error.message)];
       }
     }
@@ -494,13 +533,15 @@ async function extractSkill({
     calls: made,
     reason: lastReason,
     anyOk,
+    blocked: !anyOk && lastKind === 'refusal',
   };
 }
 
 /**
  * Runs the extract step for `jobs` ([{ skill, skillMd }]), `concurrency` skills at a time. A skill that already has a
  * rules file is skipped without a call. Returns { written, exists, failed: [{ skill, reason }], usd }. A fatal error
- * (credentials, a spend stop, a ledger error, SYSTEMIC_AFTER skills in a row with no reply at all) stops the step and
+ * (credentials, a spend stop, a ledger error, a file that cannot be written, SYSTEMIC_AFTER skills in a row with no
+ * reply that are not a provider block; a call that can never work counts) stops the step and
  * is thrown after the calls in flight finish; files already written are kept, and the error carries `partial` with
  * the results so far.
  */
@@ -543,9 +584,10 @@ async function runExtract({
     } else {
       results.failed.push({ skill: job.skill, reason: outcome.reason });
       log(`${job.skill}: NOT written: ${outcome.reason}`);
-      // Only a skill with no reply at all counts toward the breaker: a reply that fails its checks means the backend works.
+      // A reply that fails its checks means the backend works. A provider block also means it answered, so it
+      // neither counts nor resets the streak (as in retry.js). A skill with no reply for any other reason counts.
       if (outcome.anyOk) breaker.recordSuccess();
-      else breaker.recordFailure(outcome.reason);
+      else if (!outcome.blocked) breaker.recordFailure(outcome.reason);
     }
   };
   try {
@@ -564,6 +606,8 @@ module.exports = {
   STAGE,
   ATTEMPTS,
   REPAIR_ALLOWANCE_BYTES,
+  WriterWriteError,
+  writeAtomic,
   REWORDING,
   EXAMPLE_RULES,
   writerPaths,

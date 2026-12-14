@@ -476,3 +476,73 @@ test('loadVoteSummary returns a finished vote of the current rules and refuses o
       /other rules\.json bytes/,
     );
   }));
+
+test('a blocked vote makes one call; a reason that holds a secret is redacted', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const [first, second] = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const blocked = votingCall(() => ({
+      ok: false,
+      text: '',
+      usd: 0,
+      error: 'the provider blocked the response',
+    }));
+    await vote.runVotes({ jobs: [first], call: blocked.call, sleep: noSleep });
+    assert.equal(blocked.seen.length, 1);
+    const secret = 'AKIAIOSFODNN7EXAMPLE';
+    const leaky = votingCall(() => ({
+      ok: true,
+      text: JSON.stringify({
+        endorse: true,
+        style_only: false,
+        reason: `key ${secret}`,
+      }),
+      usd: 0,
+      error: null,
+    }));
+    await vote.runVotes({ jobs: [second], call: leaky.call, sleep: noSleep });
+    assert.ok(!fs.readFileSync(second.file, 'utf8').includes(secret));
+  }));
+
+test('a votes folder that cannot be written stops the step with a fatal WriterWriteError', () =>
+  withRules(async (layout, paths) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const votes = require('node:path').join(paths.dir, 'votes');
+    fs.mkdirSync(votes);
+    fs.chmodSync(votes, 0o555);
+    try {
+      const { call, seen } = votingCall(() => reply(true));
+      await assert.rejects(
+        vote.runVotes({ jobs, call, sleep: noSleep }),
+        (error) => error.name === 'WriterWriteError' && Boolean(error.partial),
+      );
+      assert.ok(seen.length <= SEATS.length, `${seen.length} calls were made`);
+    } finally {
+      fs.chmodSync(votes, 0o755);
+    }
+  }));
+
+test('loadVoteSummary refuses a vote.json that is not a summary', () =>
+  withRules(async (layout, paths) => {
+    fs.writeFileSync(vote.summaryFile(paths), '{"rules_sha256": "x"}\n');
+    assert.throws(
+      () =>
+        vote.loadVoteSummary({
+          layout,
+          skill: fixture.SKILL,
+          skillMd: fixture.SKILL_MD,
+        }),
+      /not a vote summary/,
+    );
+  }));

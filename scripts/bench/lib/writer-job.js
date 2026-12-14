@@ -11,20 +11,25 @@
  *
  * Order of work, the same for both:
  *   1. Control skills are refused: their rules are written by hand and committed with the bench.
- *   2. Every selected skill's SKILL.md is read. For `vote`, each rules.json is read and checked (rules-vote.js
- *      loadForVote): a rules file that fails a check, or was made from another SKILL.md, refuses the job before any
- *      call, because a seat would be shown a text that could reveal the skill.
+ *   2. Every selected skill's SKILL.md is read. A skill whose SKILL.md makes the extract prompt, with its largest
+ *      repair, too long for one call is refused. For `vote`, the settings must hold exactly 3 judge seats, because the
+ *      kept rule counts 2 of 3, and each rules.json is read and checked (rules-vote.js loadForVote): a rules file that
+ *      fails a check, or was made from another SKILL.md, refuses the job before any call, because a seat would be
+ *      shown a text that could reveal the skill.
  *   3. The projection must fit under max_usd with what the run has already spent or reserved. It prices every
  *      pending call at the ceiling the ledger reserves for it (call-ceiling.js): for `rules` all 3 calls of every
  *      pending skill, the repairs at the largest repair prompt; for `vote` one try of every pending vote. A vote that
  *      needs a retry can go past it, and the ledger then stops the job at max_usd. The ledger refuses each call that
- *      would pass a limit. A skill whose SKILL.md makes the extract prompt too long for a call is refused here too.
- *   The vote also needs exactly 3 judge seats, because its kept rule counts 2 of 3.
+ *      would pass a limit.
  *   4. Fresh credentials are exported once, and every call checks they are more than 3 minutes from expiry.
  *
  * Results. `done`: every skill has its rules (rules), or every rule has a finished vote from every seat (vote).
  * `partial`: a skill has no passing reply after its attempts, or a vote failed; a rerun tries them again. `stopped`:
- * credentials, a spend stop, a ledger that cannot be used, or a systemic failure; finished files are kept.
+ * credentials, a spend stop, a ledger that cannot be used, a writer file that cannot be written (`io`), or a systemic
+ * failure; finished files are kept.
+ *
+ * One writer job per skill at a time: the writer folder is shared by every run id and has no lock of its own, so two
+ * jobs on the same skill under different run ids would both pay for the same calls.
  */
 'use strict';
 
@@ -396,7 +401,6 @@ async function runWriter({
       );
       summary.results = {
         ...results,
-        failed: results.failed,
         kept: totals.reduce((sum, total) => sum + total.kept, 0),
         dropped: totals.reduce((sum, total) => sum + total.dropped, 0),
         pending: totals.reduce((sum, total) => sum + total.pending, 0),
@@ -406,7 +410,13 @@ async function runWriter({
         summary.results.pending || results.failed.length ? 'partial' : 'done';
     }
   } catch (error) {
-    const stop = stopFor(error, runRedactor);
+    const stop =
+      error instanceof extract.WriterWriteError
+        ? {
+            kind: 'io',
+            message: runRedactor(String(error.message), { maxChars: 400 }),
+          }
+        : stopFor(error, runRedactor);
     if (!stop) throw error;
     summary.stop = stop;
     summary.status = 'stopped';
@@ -414,15 +424,24 @@ async function runWriter({
       summary.results = error.partial;
       summary.usd = roundUsd(error.partial.usd);
     }
-    // Votes made before the stop still count: the summary files show them.
+    // Votes made before the stop still count: the summary files show them. When the stop is a write that failed,
+    // these writes may fail too; the stop is still reported.
     if (step === 'vote')
       for (const entry of plan.loaded)
-        vote.writeSummary({
-          layout,
-          skill: entry.skill,
-          loaded: entry.loaded,
-          seats: plan.seats,
-        });
+        try {
+          vote.writeSummary({
+            layout,
+            skill: entry.skill,
+            loaded: entry.loaded,
+            seats: plan.seats,
+          });
+        } catch (writeError) {
+          if (!(writeError instanceof extract.WriterWriteError))
+            throw writeError;
+          summary.warnings.push(
+            `${entry.skill}: vote.json was not written: ${writeError.message}`,
+          );
+        }
   }
   summary.estimated = estimatedCalls();
   if (summary.estimated)

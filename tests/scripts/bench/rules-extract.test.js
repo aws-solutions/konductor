@@ -308,3 +308,75 @@ test('a prompt above the call limit is never sent: the skill fails with the reas
     assert.equal(seen.length, 0);
     assert.match(results.failed[0].reason, /above the \d+-byte limit/);
   }));
+
+test('a Windows home path written inside JSON is masked too', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const { call } = scriptedCall([
+      ok('{"path": "C:\\\\Users\\\\bob\\\\notes"}'),
+    ]);
+    await run(layout, call);
+    const text = fs.readFileSync(
+      extract.writerPaths(layout, fixture.SKILL).rawFile(1),
+      'utf8',
+    );
+    assert.ok(!/Users\\+bob/.test(text), text);
+  }));
+
+test('a repair prompt clips each listed problem, so it stays inside the repair allowance', () => {
+  const first = extract.buildPrompt(job());
+  const problems = Array.from({ length: 60 }, () => 'q'.repeat(2000));
+  const repair = extract.buildPrompt(job(), {
+    previous: { text: 'r'.repeat(40000), problems },
+  });
+  assert.ok(!repair.includes('q'.repeat(301)));
+  assert.ok(
+    Buffer.byteLength(repair) - Buffer.byteLength(first) <=
+      extract.REPAIR_ALLOWANCE_BYTES,
+  );
+});
+
+test('provider blocks do not trip the breaker; each blocked skill fails after one call', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const jobs = Array.from({ length: 6 }, (_, index) => ({
+      skill: `blocked-${index}`,
+      skillMd: fixture.SKILL_MD,
+    }));
+    const { call, seen } = scriptedCall([
+      failed('the provider blocked the response'),
+    ]);
+    const results = await extract.runExtract({
+      jobs,
+      layout,
+      call,
+      sleep: noSleep,
+      systemicAfter: 4,
+    });
+    assert.equal(results.failed.length, 6);
+    assert.equal(seen.length, 6);
+  }));
+
+test('a rules folder that cannot be written stops the step at once with a WriterWriteError', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const writer = path.join(layout.outDir, 'writer');
+    fs.mkdirSync(writer, { recursive: true });
+    fs.chmodSync(writer, 0o555);
+    try {
+      const jobs = ['first-skill', 'second-skill', 'third-skill'].map(
+        (skill) => ({ skill, skillMd: fixture.SKILL_MD }),
+      );
+      const { call, seen } = scriptedCall([ok(goodReply())]);
+      await assert.rejects(
+        extract.runExtract({ jobs, layout, call, sleep: noSleep }),
+        (error) =>
+          error.name === 'WriterWriteError' &&
+          error.fatal === true &&
+          Boolean(error.partial),
+      );
+      assert.equal(seen.length, 1, 'no call is made after the failed write');
+    } finally {
+      fs.chmodSync(writer, 0o755);
+    }
+  }));
