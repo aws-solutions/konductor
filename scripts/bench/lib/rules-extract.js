@@ -45,6 +45,7 @@ const {
   createBreaker,
   retryDelayMs,
 } = require('./retry');
+const { MAX_PROMPT_BYTES } = require('./opencode');
 const { FORBIDDEN, descriptionOf, skillBody } = require('./writer-gates');
 
 /** Ledger stage of every call of this step. */
@@ -55,6 +56,15 @@ const ATTEMPTS = 3;
 const LISTED_PROBLEMS = 40;
 const REASON_CHARS = 400;
 const RAW_TEXT_CHARS = 20000;
+/** Characters of a rejected reply that a repair prompt carries back. */
+const REPAIR_REPLY_CHARS = 12000;
+/**
+ * Bytes a repair call adds to the first prompt at most: the rejected reply (REPAIR_REPLY_CHARS characters, up to 3
+ * bytes each), the listed problems and the framing lines. A skill is extracted only when its first prompt plus this
+ * fits under the prompt limit, so no call of the skill can be refused for its size.
+ */
+const REPAIR_ALLOWANCE_BYTES =
+  REPAIR_REPLY_CHARS * 3 + LISTED_PROBLEMS * 300 + 2000;
 
 /**
  * Rewording examples: a sentence of some SKILL.md, and the outcome written for it. The outcome says what the answer
@@ -132,6 +142,19 @@ function writerPaths(layout, skill) {
 }
 
 const jsonText = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
+/**
+ * Masks in stored evidence what the run redactor does not know as a secret: a 12-digit number (an account id has
+ * that shape) and a home folder path. The checks already refuse such text in a rules file; this keeps a rejected
+ * reply's copy on disk free of it too.
+ */
+const maskEvidence = (text) =>
+  String(text)
+    .replace(/(?<![0-9])[0-9]{12}(?![0-9])/g, '<12-digit number>')
+    .replace(
+      /(?:\/local)?\/home\/[^\s"'\/]+|\/Users\/[^\s"'\/]+|[A-Za-z]:\\Users\\[^\s"'\\]+/g,
+      '<home>',
+    );
 
 /** Writes `text` to `file` through a temporary file, so a reader never sees half a file. */
 function writeAtomic(file, text) {
@@ -237,7 +260,7 @@ function buildPrompt(input, { previous = null } = {}) {
         : []),
       '',
       '=== The rejected reply ===',
-      String(previous.text).trim(),
+      String(previous.text).trim().slice(0, REPAIR_REPLY_CHARS),
       '=== end of the rejected reply ===',
     );
   }
@@ -313,12 +336,16 @@ function callRecord({
       : redactor(String(result.error || 'call failed'), {
           maxChars: REASON_CHARS,
         }),
-    problems: problems ? problems.map(printable) : null,
+    problems: problems
+      ? problems.map((problem) => maskEvidence(printable(problem)))
+      : null,
     ...(result.ok
       ? {
-          reply: redactor(String(result.text || ''), {
-            maxChars: RAW_TEXT_CHARS,
-          }),
+          reply: maskEvidence(
+            redactor(String(result.text || ''), {
+              maxChars: RAW_TEXT_CHARS,
+            }),
+          ),
         }
       : {}),
     ts: now().toISOString(),
@@ -356,6 +383,12 @@ async function extractSkill({
       return { skill, status: 'exists', usd, calls: made };
     if (attempt > 1) await sleep(delayMs(attempt));
     const prompt = buildPrompt(job, { previous });
+    const bytes = Buffer.byteLength(prompt, 'utf8');
+    // writer-job.js refuses such a skill before any call; this guards a direct caller.
+    if (bytes > MAX_PROMPT_BYTES) {
+      lastReason = `the prompt is ${bytes} bytes, above the ${MAX_PROMPT_BYTES}-byte limit of a call`;
+      break;
+    }
     const result = await call(
       job,
       attempt,
@@ -530,6 +563,7 @@ async function runExtract({
 module.exports = {
   STAGE,
   ATTEMPTS,
+  REPAIR_ALLOWANCE_BYTES,
   REWORDING,
   EXAMPLE_RULES,
   writerPaths,

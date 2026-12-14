@@ -5,6 +5,8 @@
  *   node scripts/bench/launch.js pairs --skills a,b [--run <id>] [--max-usd N] [--config <file>] [--root <dir>] [--dry-run]
  *   node scripts/bench/launch.js checklists --skills a,b [--ladder <file>] [same options]
  *   node scripts/bench/launch.js judge --scale items|outcome --skills a,b [--ladder <file>] [same options]
+ *   node scripts/bench/launch.js rules --skills a,b [same options]
+ *   node scripts/bench/launch.js vote --skills a,b [same options]
  *
  * The job is `node scripts/bench/job.js` with the same, checked options (lib/launch.js). Its log and pid file are in
  * bench/out/<run-id>/jobs/ (lib/job-dir.js). A job that is already running for the same skills is not started again.

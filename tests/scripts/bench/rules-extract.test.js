@@ -264,3 +264,47 @@ test('a reply that holds a secret is redacted in its call record', () =>
     const text = fs.readFileSync(paths.rawFile(1), 'utf8');
     assert.ok(!text.includes(secret));
   }));
+
+test('stored evidence masks a 12-digit number and a home path', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const { call } = scriptedCall([
+      ok('account 123456789012 in /home/someone/notes and /Users/someone/x'),
+    ]);
+    await run(layout, call);
+    const text = fs.readFileSync(
+      extract.writerPaths(layout, fixture.SKILL).rawFile(1),
+      'utf8',
+    );
+    assert.ok(!text.includes('123456789012'));
+    assert.ok(!text.includes('/home/someone'));
+    assert.ok(!text.includes('/Users/someone'));
+    assert.ok(text.includes('<12-digit number>'));
+  }));
+
+test('a repair prompt carries back at most REPAIR_REPLY_CHARS of the rejected reply', () => {
+  const long = 'y'.repeat(30000);
+  const prompt = extract.buildPrompt(job(), {
+    previous: { text: long, problems: ['p'] },
+  });
+  assert.ok(!prompt.includes('y'.repeat(12001)));
+  assert.ok(prompt.includes('y'.repeat(12000)));
+});
+
+test('a prompt above the call limit is never sent: the skill fails with the reason and no call is made', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const { call, seen } = scriptedCall([ok(goodReply())]);
+    const huge = {
+      skill: fixture.SKILL,
+      skillMd: `${fixture.SKILL_MD}${'word '.repeat(30000)}`,
+    };
+    const results = await extract.runExtract({
+      jobs: [huge],
+      layout,
+      call,
+      sleep: noSleep,
+    });
+    assert.equal(seen.length, 0);
+    assert.match(results.failed[0].reason, /above the \d+-byte limit/);
+  }));

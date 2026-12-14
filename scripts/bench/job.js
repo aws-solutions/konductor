@@ -176,8 +176,10 @@ async function writerJob(request, { dryRun, print, writerOptions }) {
     log: print,
     ...writerOptions,
   });
-  for (const { skill, reason } of summary.results.failed || [])
-    if (skill) print(`failed: ${skill}: ${reason}`);
+  for (const { skill, rule, seat, reason } of summary.results.failed || [])
+    print(
+      `failed: ${[skill, rule, seat].filter(Boolean).join(' ')}: ${reason}`,
+    );
   return {
     summary,
     last: {
