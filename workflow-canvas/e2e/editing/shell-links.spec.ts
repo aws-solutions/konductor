@@ -81,6 +81,15 @@ test('drag with no output can be cancelled or confirmed in the dialog', async ({
   await dragLink(designer, 'draft', 'review');
   const dialog = designer.page.getByTestId('link-output-dialog');
   await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('textbox', { name: 'Output name' }),
+  ).toBeFocused();
+  for (const name of ['Output name', 'Output path']) {
+    await expect(dialog.getByRole('textbox', { name })).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  }
   await dialog.getByRole('textbox', { name: 'Output name' }).fill('Bad_Name');
   await expect(
     dialog.getByRole('textbox', { name: 'Output name' }),

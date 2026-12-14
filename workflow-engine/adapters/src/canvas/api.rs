@@ -538,6 +538,7 @@ fn run_json(run: &Run) -> Json {
         "run_id",
         "workflow",
         "harness",
+        "goal",
         "status",
         "started_at",
         "finished_at",

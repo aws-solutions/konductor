@@ -470,6 +470,7 @@ fn config_of(
         harness: "fake".to_string(),
         konductor_version: "1.2.3-test".to_string(),
         page_dir: page.to_path_buf(),
+        port: None,
         launch_code: CODE.to_string(),
         entry,
         clock,
@@ -3308,6 +3309,80 @@ fn listruns_lists_a_run_from_before_goals_were_kept_with_an_empty_goal() {
     assert_eq!(rows[0].get("goal_truncated"), Some(&Json::Bool(false)));
 }
 
+fn goal_of_run(f: &Fixture, id: &str) -> Option<Json> {
+    let reply = call(f, "GET", &format!("/api/runs/{id}"), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    reply
+        .json()
+        .get("run")
+        .and_then(|run| run.get("goal"))
+        .cloned()
+}
+
+#[test]
+fn getrun_gives_the_whole_goal_where_the_list_gives_it_cut() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let over = format!("{}😀", "é".repeat(2048));
+    write_run(
+        f.project.path(),
+        "20261024-0412-aaaaa",
+        "hello",
+        &over,
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    assert_eq!(
+        goal_of_run(&f, "20261024-0412-aaaaa"),
+        Some(Json::Str(over))
+    );
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(field(&rows[0], "goal"), "é".repeat(2048));
+}
+
+#[test]
+fn getrun_gives_an_empty_goal_as_empty() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    write_run(
+        f.project.path(),
+        "20261024-0412-aaaaa",
+        "hello",
+        "",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    assert_eq!(
+        goal_of_run(&f, "20261024-0412-aaaaa"),
+        Some(Json::Str(String::new()))
+    );
+}
+
+#[test]
+fn getrun_reads_a_run_from_before_goals_were_kept_with_an_empty_goal() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "gone",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    let state = project.join(".konductor/runs/20261024-0412-aaaaa/state.json");
+    let text = fs::read_to_string(&state)
+        .unwrap()
+        .replace("  \"goal\": \"gone\",\n", "");
+    assert!(!text.contains("goal"));
+    fs::write(&state, text).unwrap();
+    assert_eq!(
+        goal_of_run(&f, "20261024-0412-aaaaa"),
+        Some(Json::Str(String::new()))
+    );
+}
+
 /// The ids and start times of `count` runs, one to a minute, from midnight of 24 October 2026.
 fn runs_one_to_a_minute(count: usize) -> Vec<(String, String)> {
     (0..count)
@@ -3779,6 +3854,7 @@ fn a_run_answer_holds_one_check_state_for_each_check() {
             "checks",
             "exit_code",
             "finished_at",
+            "goal",
             "harness",
             "order",
             "run_id",
@@ -7073,6 +7149,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         harness: "fake".to_string(),
         konductor_version: "1.2.3-test".to_string(),
         page_dir: first._page.path().to_path_buf(),
+        port: None,
         launch_code: CODE.to_string(),
         entry,
         clock: Arc::new(SystemClock),
