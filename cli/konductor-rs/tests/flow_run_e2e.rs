@@ -399,9 +399,9 @@ fn a_run_with_a_param_and_a_declared_output_passes_and_blocks_without_the_file()
 }
 
 #[test]
-fn a_blocked_output_is_named_on_standard_error() {
+fn a_blocked_output_is_named_on_standard_error_and_kept_on_the_stage() {
     // One case for each way an output can be refused. The stage line is on standard output, and the file that blocked
-    // the stage is on standard error, never in the run state.
+    // the stage is on standard error and kept as the stage's `detail` in the run state.
     struct Case {
         label: &'static str,
         setup: fn(&Project),
@@ -470,20 +470,13 @@ fn a_blocked_output_is_named_on_standard_error() {
         )))
         .unwrap();
         assert!(state.contains(case.reason), "{}", case.label);
-        // Nothing of the line on standard error is stored: not the file, and not what was wrong with it.
-        for text in [
-            "NOTE.md",
-            "not there",
-            "not changed",
-            "is not a regular file",
-            "a link at",
-        ] {
-            assert!(
-                !state.contains(text),
-                "{}: {text} is in the state",
-                case.label
-            );
-        }
+        let state: serde_json::Value = serde_json::from_str(&state).unwrap();
+        assert_eq!(
+            state["stages"]["note"]["detail"].as_str(),
+            case.said.strip_prefix("stage note: "),
+            "{}",
+            case.label
+        );
     }
 }
 
@@ -1324,7 +1317,7 @@ fn a_failing_check_blocks_the_stage_and_halts_the_run() {
 }
 
 #[test]
-fn a_failed_check_is_named_on_standard_error_with_the_end_of_its_output_and_never_stored() {
+fn a_failed_check_is_named_on_standard_error_with_the_end_of_its_output_and_kept_on_the_stage() {
     let project = Project::new("checks-loud");
     // The program prints two lines and, on standard error, an escape sequence that would clear a screen.
     let text = hello_checks().replace(
@@ -1343,14 +1336,15 @@ fn a_failed_check_is_named_on_standard_error_with_the_end_of_its_output_and_neve
         "{err}"
     );
     assert!(!err.contains('\u{1b}'), "{err:?}");
-    let state_text = project.read(&format!(
-        ".konductor/runs/{}/state.json",
-        project.run_ids()[0]
-    ));
+    let state = project.only_state();
+    let detail = state["stages"]["note"]["detail"]
+        .as_str()
+        .unwrap_or_default();
     assert!(
-        !state_text.contains("boom") && !state_text.contains("exit 3"),
-        "{state_text}"
+        detail.starts_with("check note-has-text: exit 3\n  compiling\n  boom\n"),
+        "{detail:?}"
     );
+    assert!(!detail.contains('\u{1b}'), "{detail:?}");
 }
 
 #[test]
