@@ -2,7 +2,8 @@
 // The parts of api/openapi.yaml that the page reads.
 
 /** The harnesses that the contract names. `fake` is for tests only. */
-export type KnownHarness = 'kiro-cli' | 'claude' | 'fake';
+export type KnownHarness =
+  'kiro-cli' | 'claude' | 'kiro-cli-acp' | 'claude-acp' | 'fake';
 
 /**
  * The program that runs each stage's agent: one the contract names, or any

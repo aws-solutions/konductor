@@ -19,6 +19,7 @@ import { attentionFor, type Attention } from '../execution/core/attention';
 import type { FollowedRun } from '../execution/core/run-follow';
 import type { RunSummaryRow } from '../execution/core/run-history';
 import { rowOf } from '../execution/core/runs-place';
+import { stageDeclared } from '../execution/core/stage-panel';
 import type { StageSpans } from '../execution/core/stage-clock';
 import { useStageClock } from '../execution/use-stage-clock';
 import type { ReadEvents } from '../run-client/follow-run-events';
@@ -482,11 +483,20 @@ export function useRunController({
     status === 'failed' ||
     gone ||
     (ports.readEvents === undefined && ports.readRunState === undefined);
+  const blockedDeclared =
+    runSource.ofThisRun && progress?.blocked
+      ? stageDeclared(runSource.source.view, progress.blocked.name)
+      : undefined;
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',
     ...(progress?.outcome === 'halted' && progress.blocked?.reason !== undefined
-      ? { reason: progress.blocked.reason }
+      ? {
+          reason: progress.blocked.reason,
+          ...(blockedDeclared === undefined
+            ? {}
+            : { declared: blockedDeclared }),
+        }
       : {}),
     // A refusal the person is waited on for is announced as the attention
     // sentence alone: one message, in the page's own words. The server's

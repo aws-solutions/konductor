@@ -2,6 +2,7 @@
 import type { StageRunCard, StageSpec, WorkflowSpec } from '../../graph';
 import type { WorkflowView } from '../../api/types';
 import {
+  shownLines,
   stageReported,
   type FollowedRun,
   type FollowedStage,
@@ -43,8 +44,9 @@ export function stageRunCard(
   outputUnreported = false,
 ): StageRunCard {
   const done = doneOf(stage);
-  const held = stage.console.slice(-CARD_CONSOLE_LINES);
-  const dropped = stage.dropped || stage.console.length > held.length;
+  const shown = shownLines(stage);
+  const held = shown.slice(-CARD_CONSOLE_LINES);
+  const dropped = stage.dropped || shown.length > held.length;
   const lines = held.map(({ text }) => text);
   return {
     state: stage.status,

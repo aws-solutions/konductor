@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use crate::checks::{gate_stage, CheckBudget, Project};
-use crate::events::stage_file;
+use crate::events::{stage_detail, stage_file};
 use crate::evidence;
 use crate::limits::{
     KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES,
@@ -216,17 +216,7 @@ pub fn prepare(
             None => {}
         }
     }
-    // A reference to an output renders as the path the stage declares for it, never as the file's content.
-    let outputs: BTreeMap<(String, String), String> = workflow
-        .stages
-        .iter()
-        .flat_map(|stage| {
-            stage
-                .outputs
-                .iter()
-                .map(|(name, path)| ((stage.name.clone(), name.clone()), path.clone()))
-        })
-        .collect();
+    let outputs = declared_outputs(&workflow);
     let rendering = Values {
         params: &values,
         outputs: &outputs,
@@ -261,6 +251,49 @@ pub fn prepare(
         scope: None,
         kept: None,
     })
+}
+
+/// A reference to an output renders as the path the stage declares for it, never as the file's content.
+fn declared_outputs(workflow: &Workflow) -> BTreeMap<(String, String), String> {
+    workflow
+        .stages
+        .iter()
+        .flat_map(|stage| {
+            stage
+                .outputs
+                .iter()
+                .map(|(name, path)| ((stage.name.clone(), name.clone()), path.clone()))
+        })
+        .collect()
+}
+
+/// The prompt of each stage as [`prepare`] renders it, with the goal and every param left as the reference that names
+/// it: `{run.goal}` stays `{run.goal}` and `{run.topic}` stays `{run.topic}`. This is the text that a person can
+/// approve for the workflow itself, because no goal and no param value of a run is in it. A reference to an output is
+/// filled as in [`prepare`], since its path is declared in the file.
+pub fn unfilled_prompts(workflow: &Workflow) -> Vec<String> {
+    let mut values: BTreeMap<String, String> = workflow
+        .params
+        .keys()
+        .map(|name| (name.clone(), format!("{{run.{name}}}")))
+        .collect();
+    values.insert("goal".to_string(), "{run.goal}".to_string());
+    let outputs = declared_outputs(workflow);
+    let rendering = Values {
+        params: &values,
+        outputs: &outputs,
+    };
+    (0..workflow.stages.len())
+        .map(|index| {
+            rendered_runner_prompt(
+                "{run.goal}",
+                &workflow.intent.outcome,
+                &workflow.stages,
+                index,
+                &rendering,
+            )
+        })
+        .collect()
 }
 
 /// Why a run did not start.
@@ -552,6 +585,7 @@ fn begin(
                 name: stage.name.clone(),
                 status: StageStatus::Pending,
                 reported_outputs: Vec::new(),
+                detail: None,
             })
             .collect(),
         checks: workflow
@@ -594,8 +628,9 @@ fn begin(
 /// session gave back nothing, has none.
 ///
 /// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
-/// runner has one. The line is never stored. Returns when the run has `passed` or `halted`. A store error stops the run
-/// and is returned; the run then reads as `halted` on the next start, which takes the lock this run gave back.
+/// runner has one. The stage keeps that line as its `detail`, cleaned and cut. Returns when the run has `passed` or
+/// `halted`. A store error stops the run and is returned; the run then reads as `halted` on the next start, which takes
+/// the lock this run gave back.
 pub fn execute(
     run: &mut Run,
     prepared: &Prepared,
@@ -673,6 +708,7 @@ pub fn execute(
             }
             Err((reason, detail)) => {
                 run.halt(index, reason, clock.now_ms());
+                run.stages[index].detail = detail.as_deref().and_then(stage_detail);
                 store.write_state(&run.run_id, &run.to_text())?;
                 report(&run.stages[index], detail.as_deref());
                 return Ok(());

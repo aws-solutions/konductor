@@ -208,6 +208,8 @@ export interface Run {
   run_id: string;
   workflow: string;
   harness: string;
+  /** The whole goal, where the list cuts it. */
+  goal: string;
   status: RunStatus;
   started_at: string;
   finished_at: string | null;
