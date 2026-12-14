@@ -1,0 +1,343 @@
+// SPDX-License-Identifier: Apache-2.0
+// The vote step of the rules writer, on a stub call: the blind prompt, the vote parser, the kept rule, binding to the
+// exact rules bytes, resume, the stops, and the summary the baseline emitter reads.
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const extract = require('../../../scripts/bench/lib/rules-extract');
+const vote = require('../../../scripts/bench/lib/rules-vote');
+const { createLayout } = require('../../../scripts/bench/lib/layout');
+const { bucketTable } = require('../../../scripts/bench/lib/rules-task-checks');
+const fixture = require('./writer-fixture');
+const helpers = require('./helpers');
+
+const SEATS = [
+  { seat: 'anthropic', model: 'model-a' },
+  { seat: 'openai', model: 'model-b' },
+  { seat: 'xai', model: 'model-c' },
+];
+const noSleep = async () => {};
+const reply = (endorse, styleOnly = false) => ({
+  ok: true,
+  text: JSON.stringify({ endorse, style_only: styleOnly, reason: 'Because.' }),
+  usd: 0.01,
+  ms: 3,
+  error: null,
+});
+
+/** A layout with the fixture's rules.json written by the extract step. */
+function withRules(callback) {
+  return helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    extract.writeRulesFile({
+      paths,
+      skill: fixture.SKILL,
+      data: fixture.rulesFile(),
+      skillMd: fixture.SKILL_MD,
+    });
+    await callback(layout, paths);
+  });
+}
+
+const load = (layout) =>
+  vote.loadForVote({ layout, skill: fixture.SKILL, skillMd: fixture.SKILL_MD });
+
+/** A call that votes by `decide(job)` and records each job and prompt. */
+function votingCall(decide) {
+  const seen = [];
+  const call = async (job, attempt, prompt) => {
+    seen.push({ job, attempt, prompt });
+    return decide(job, attempt);
+  };
+  return { call, seen };
+}
+
+test('the vote prompt holds the request context, the hint and the outcome, and no other text of the rules file', () => {
+  const rules = fixture.rulesFile();
+  const rule = rules.rules[0];
+  const prompt = vote.buildPrompt({
+    requestContext: rules.request_context,
+    scenarioHint: rule.scenario_hint,
+    outcome: rule.outcome,
+  });
+  assert.ok(prompt.includes(rules.request_context));
+  assert.ok(prompt.includes(rule.scenario_hint));
+  assert.ok(prompt.includes(rule.outcome));
+  // The class word is not checked: the fixed question text says "useful" for every rule.
+  for (const hidden of [fixture.SKILL, rule.source_quote, rule.id])
+    assert.ok(!prompt.includes(hidden), `the prompt shows ${hidden}`);
+  if (rule.why) assert.ok(!prompt.includes(rule.why));
+});
+
+test('parseVote reads a vote in a code fence and refuses any other shape', () => {
+  assert.deepEqual(
+    vote.parseVote(
+      '```json\n{"endorse": true, "style_only": false, "reason": " ok "}\n```',
+    ),
+    { endorse: true, style_only: false, reason: 'ok' },
+  );
+  for (const text of [
+    '',
+    'yes',
+    '{"endorse": "true", "style_only": false, "reason": "x"}',
+    '{"endorse": true, "reason": "x"}',
+    '{"endorse": true, "endorse": false, "style_only": false, "reason": "x"}',
+  ])
+    assert.equal(vote.parseVote(text), null, text);
+});
+
+test('keptFrom: 2 of 3 endorse and fewer than 2 style only', () => {
+  const votes = (endorse, styleOnly) =>
+    endorse.map((value, index) => ({
+      endorse: value,
+      style_only: styleOnly[index],
+    }));
+  assert.equal(
+    vote.keptFrom(votes([true, true, false], [false, false, false])),
+    true,
+  );
+  assert.equal(
+    vote.keptFrom(votes([true, false, false], [false, false, false])),
+    false,
+  );
+  assert.equal(
+    vote.keptFrom(votes([true, true, true], [true, true, false])),
+    false,
+  );
+  assert.equal(
+    vote.keptFrom(votes([true, true, true], [true, false, false])),
+    true,
+  );
+});
+
+test('loadForVote refuses a missing file, a file from another SKILL.md and a file with a leak', () =>
+  withRules(async (layout, paths) => {
+    assert.equal(load(layout).data.skill, fixture.SKILL);
+    assert.throws(
+      () =>
+        vote.loadForVote({
+          layout,
+          skill: fixture.SKILL,
+          skillMd: `${fixture.SKILL_MD}x`,
+        }),
+      /another SKILL\.md/,
+    );
+    const data = fixture.rulesFile();
+    data.rules[1].scenario_hint = 'A konductor user lists follow-up actions.';
+    fs.writeFileSync(paths.rules, `${JSON.stringify(data, null, 2)}\n`);
+    assert.throws(
+      () => load(layout),
+      (error) => error.name === 'VoteInputError',
+    );
+    fs.rmSync(paths.rules);
+    assert.throws(() => load(layout), /run the extract step first/);
+  }));
+
+test('a full vote writes one file per rule and seat, and the summary feeds the bucket table', () =>
+  withRules(async (layout, paths) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    assert.equal(jobs.length, loaded.data.rules.length * SEATS.length);
+    const dropped = `${fixture.SKILL}-r08`;
+    const { call } = votingCall((job) => reply(job.rule.id !== dropped));
+    const results = await vote.runVotes({ jobs, call, sleep: noSleep });
+    assert.equal(results.written, jobs.length);
+    const summary = vote.writeSummary({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    assert.equal(summary.totals.kept, loaded.data.rules.length - 1);
+    assert.equal(summary.totals.dropped, 1);
+    assert.equal(summary.rules_sha256, loaded.rulesSha256);
+    const table = bucketTable({
+      skill: fixture.SKILL,
+      rules: loaded.data,
+      votes: summary,
+    });
+    assert.equal(table.get(dropped).kept, false);
+    const list = fs.readFileSync(vote.listFile(paths), 'utf8');
+    assert.ok(list.includes('## Kept'));
+    assert.ok(list.includes(`- **${dropped}**`));
+    assert.ok(
+      JSON.parse(fs.readFileSync(vote.summaryFile(paths), 'utf8')).rules
+        .length === 8,
+    );
+  }));
+
+test('a second run votes only what is missing, and an edit to rules.json voids every vote', () =>
+  withRules(async (layout, paths) => {
+    let loaded = load(layout);
+    const first = votingCall((job) =>
+      job.seat === 'xai'
+        ? { ok: false, text: '', usd: 0, error: 'socket hang up' }
+        : reply(true),
+    );
+    const firstJobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const results = await vote.runVotes({
+      jobs: firstJobs,
+      call: first.call,
+      sleep: noSleep,
+      systemicAfter: 100,
+    });
+    assert.equal(results.failed, loaded.data.rules.length);
+    const pending = vote.summarize({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    assert.equal(pending.totals.pending, loaded.data.rules.length);
+    assert.deepEqual(pending.rules[0].pending, ['xai']);
+    assert.equal(pending.rules[0].kept, null);
+
+    const second = votingCall(() => reply(true));
+    const secondJobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    await vote.runVotes({
+      jobs: secondJobs,
+      call: second.call,
+      sleep: noSleep,
+    });
+    assert.ok(second.seen.every(({ job }) => job.seat === 'xai'));
+    assert.equal(second.seen.length, loaded.data.rules.length);
+
+    // Same rules, other bytes: the hash changes, so no earlier vote counts.
+    fs.writeFileSync(paths.rules, `${JSON.stringify(loaded.data)}\n`);
+    loaded = load(layout);
+    const afterEdit = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    assert.ok(afterEdit.every((job) => !job.done));
+  }));
+
+test('an unreadable reply is tried again, and three of them leave the vote failed with the reply kept', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote
+      .planVotes({ layout, skill: fixture.SKILL, loaded, seats: SEATS })
+      .slice(0, 1);
+    const { call, seen } = votingCall(() => ({
+      ok: true,
+      text: 'maybe',
+      usd: 0.01,
+      error: null,
+    }));
+    const results = await vote.runVotes({ jobs, call, sleep: noSleep });
+    assert.equal(seen.length, vote.ATTEMPTS);
+    assert.equal(results.failed, 1);
+    const record = JSON.parse(fs.readFileSync(jobs[0].file, 'utf8'));
+    assert.equal(record.error, 'the reply is not a vote');
+    assert.equal(record.raw_text, 'maybe');
+    assert.equal(vote.readVote(jobs[0].file, loaded.rulesSha256), null);
+  }));
+
+test('a credential failure is fatal and writes no vote for that call', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const { call } = votingCall(() => ({
+      ok: false,
+      text: '',
+      usd: 0,
+      error:
+        'ExpiredTokenException: the security token included in the request is expired',
+    }));
+    await assert.rejects(
+      vote.runVotes({ jobs, call, sleep: noSleep }),
+      (error) =>
+        error.kind === 'credential' &&
+        error.fatal === true &&
+        Boolean(error.partial),
+    );
+    assert.ok(jobs.every((job) => !fs.existsSync(job.file)));
+  }));
+
+test('votes that fail every try trip the breaker', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const { call } = votingCall(() => ({
+      ok: false,
+      text: '',
+      usd: 0,
+      error: 'socket hang up',
+    }));
+    await assert.rejects(
+      vote.runVotes({ jobs, call, sleep: noSleep, systemicAfter: 3 }),
+      (error) => error.name === 'SystemicFailureError',
+    );
+  }));
+
+test('each seat runs inside its own width', () =>
+  withRules(async (layout) => {
+    const loaded = load(layout);
+    const jobs = vote.planVotes({
+      layout,
+      skill: fixture.SKILL,
+      loaded,
+      seats: SEATS,
+    });
+    const running = { anthropic: 0, openai: 0, xai: 0 };
+    const most = { anthropic: 0, openai: 0, xai: 0 };
+    const call = async (job) => {
+      running[job.seat] += 1;
+      most[job.seat] = Math.max(most[job.seat], running[job.seat]);
+      await new Promise((resolve) => setImmediate(resolve));
+      running[job.seat] -= 1;
+      return reply(true);
+    };
+    await vote.runVotes({
+      jobs,
+      call,
+      sleep: noSleep,
+      widths: { xai: 4 },
+      defaultWidth: 2,
+    });
+    assert.deepEqual(most, { anthropic: 2, openai: 2, xai: 4 });
+  }));
+
+test('seatsOf lists the judge seats of the settings in order', () => {
+  assert.deepEqual(
+    vote.seatsOf({
+      models: { judges: { anthropic: 'a', openai: 'b', xai: 'c' } },
+    }),
+    [
+      { seat: 'anthropic', model: 'a' },
+      { seat: 'openai', model: 'b' },
+      { seat: 'xai', model: 'c' },
+    ],
+  );
+});
