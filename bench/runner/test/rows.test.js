@@ -93,7 +93,12 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
     const x = r[id];
     // The precedence clause (mate/pr-skill-precedence 72157f520, k-core-rules.md) changes every skill's behaviour, so the
     // C rows also wait for it; its PR is not open yet and its commit subjects changed, so it is named by its own text.
-    assert.deepEqual(x.pinSkills, { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646], contains: [{ file: 'context/k-core-rules.md', text: 'A loaded skill gives method and checks, not the deliverable.' }] }, `${id}: with-skill text from main after the fixes`);
+    // 12-14 (owner): #645 and #646 wait for another engineer's review, so a batch whose skills those PRs do not touch
+    // (56a, 56-b1) runs on today's main, pinned by its sha; 56-b2 (frontend-development) and 56-b3 (sprint-planning,
+    // task-decomposition) keep waiting for the merges and the clause.
+    const waits = { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646], contains: [{ file: 'context/k-core-rules.md', text: 'A loaded skill gives method and checks, not the deliverable.' }] };
+    const today = { checkout: 'r56-skills', ref: '715c8f2d820585523534d5839d36cd46e3194183', prs: [] };
+    assert.deepEqual(x.pinSkills, ['56a', '56-b1'].includes(id) ? today : waits, `${id}: with-skill text from main`);
     assert.equal(x.checkout, 'r56-bench');
     for (const e of x.each) {
       assert.match(arg(e, '--run'), /^k56-r[12]$/, `${id}: one run folder per rep, so every batch is read with the controls of 56a`);
@@ -112,7 +117,8 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   let dollars = 0;
   for (const id of ids) {
     assert.deepEqual(r[id].caps.map((c) => c.unit), ['credits', 'USD']);
-    assert.equal(r[id].approved, null, `${id}: caps wait for the owner`);
+    if (id === '56-b4') assert.equal(r[id].approved, null, '56-b4 waits for its baselines and the owner');
+    else assert.match(r[id].approved, /^owner 12-14 about 15:00 UTC: 'approved and lets start each one'/, `${id}: approved by the owner`);
     credits += r[id].caps[0].value;
     dollars += r[id].caps[1].value;
     const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row56', `config-${id}.json`), 'utf8'));
@@ -213,6 +219,22 @@ test('run-row of a pinSkills row fetches the ref, refuses while a PR is missing,
   assert.ok(merged.calls.some((c) => c.slice(1).join(' ') === 'checkout --detach origin/main'), 'the skills checkout is moved to the ref');
   assert.deepEqual(record(s.ws, '56a').skills, { checkout: 'skills', ref: 'origin/main', sha: 'f00dfee', override: false });
   assert.equal(s.calls.length, 1);
+});
+
+test('a pinSkills ref may be a commit sha: nothing is fetched, the commit must exist, and with no PRs the row is ready (12-14: 56a on today\'s main)', () => {
+  const sha = '715c8f2d820585523534d5839d36cd46e3194183';
+  const pin = { checkout: 'skills', ref: sha, prs: [] };
+  const s = setUp([row('56a', { pinSkills: pin })]);
+  const ok = stubGit([], '715c8f2');
+  assert.equal(cmdRunRow({ _: ['56a'] }, { ...s.deps, git: ok.git }), 0);
+  const verbs = ok.calls.map((c) => c.slice(1).join(' '));
+  assert.ok(!verbs.some((v) => v.startsWith('fetch')), 'a sha is not fetched');
+  assert.ok(verbs.includes(`cat-file -e ${sha}^{commit}`), 'the commit is checked first');
+  assert.ok(verbs.includes(`checkout --detach ${sha}`));
+  assert.deepEqual(record(s.ws, '56a').skills, { checkout: 'skills', ref: sha, sha: '715c8f2', override: false });
+  const gone = (dir, args) => (args[0] === 'cat-file' ? { status: 128, stdout: '', stderr: 'fatal: Not a valid object name' } : ok.git(dir, args));
+  assert.equal(cmdRunRow({ _: ['56a'], again: true }, { ...s.deps, git: gone }), 1);
+  assert.match(s.lines.join('\n'), /commit 715c8f2d8205 is not in worktrees\/skills/);
 });
 
 test('run-row --override-merged starts a pinSkills row with a PR still missing and records the override; --plan only fetches and never moves the checkout', () => {

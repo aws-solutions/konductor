@@ -2,7 +2,7 @@
 'use strict';
 
 // A row's pinned skill tree (row field pinSkills {checkout, ref, prs}). The row's "with skill" text is read from the worktree
-// <workspace>/worktrees/<checkout>, which a start moves to `ref` (for example origin/main), and the row waits until every pull
+// <workspace>/worktrees/<checkout>, which a start moves to `ref` (origin/main, or a commit sha), and the row waits until every pull
 // request in `prs` is merged into that ref. A merge is found by its commit message: "(#N)" (a squash merge) or "Merge pull
 // request #N" (a merge commit). `contains` (optional, [{file, text}]) names a fix whose PR is not open yet by a sentence
 // the merged file must hold. The owner can start without a missing merge with --override-merged; the record says so.
@@ -47,9 +47,17 @@ function pinReason(row, ws, git = runGit) {
   return texts.length ? `waits for ${texts.map((t) => `"${t.text}" in ${t.file}`).join(', ')} ${tail}` : null;
 }
 
-/** Fetches the ref's branch from its remote (origin/main: git fetch origin main); throws when git fails. */
+/**
+ * Fetches the ref's branch from its remote (origin/main: git fetch origin main); throws when git fails. A ref that is a
+ * commit sha (12-14: 56a on today's main) is not fetched; the commit must already be in the skills checkout.
+ */
 function fetchPin(row, ws, git = runGit) {
   const { ref } = row.pinSkills;
+  if (/^[0-9a-f]{7,40}$/.test(ref)) {
+    const r = git(pinDir(row, ws), ['cat-file', '-e', `${ref}^{commit}`]);
+    if (r.status !== 0) throw new Error(`commit ${ref.slice(0, 12)} is not in worktrees/${row.pinSkills.checkout}: fetch it there first`);
+    return;
+  }
   const at = ref.indexOf('/');
   const r = git(pinDir(row, ws), ['fetch', ref.slice(0, at), ref.slice(at + 1)]);
   if (r.status !== 0) throw new Error(`git fetch for ${ref} in worktrees/${row.pinSkills.checkout} failed: ${(r.stderr || '').trim()}`);
