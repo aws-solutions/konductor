@@ -315,7 +315,7 @@ describe('App, a Library recipe run as it ships', () => {
     expect(screen.queryByTestId('unsaved-note')).toBeNull();
   });
 
-  it('runs the copy, not the Library pick, once Start from has opened one', async () => {
+  it('runs the copy, not the Library pick, once Copy and edit has opened one', async () => {
     const copy: WorkflowDocument = {
       ...HELLO_DOCUMENT,
       name: 'review-copy',
@@ -330,7 +330,7 @@ describe('App, a Library recipe run as it ships', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Library' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Start from Adversarial pull request review',
+        name: 'Copy and edit Adversarial pull request review',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
