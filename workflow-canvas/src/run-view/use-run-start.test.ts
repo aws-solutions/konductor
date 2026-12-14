@@ -44,8 +44,12 @@ describe('useRunStart, a run a resume started', () => {
     const port = { start: vi.fn() };
     const { result } = renderHook(() => useRunStart({ port, memory }));
 
-    act(() => result.current.adopt(NEW_ID));
+    let took: boolean | undefined;
+    act(() => {
+      took = result.current.adopt(NEW_ID);
+    });
 
+    expect(took).toBe(true);
     expect(result.current.start).toEqual({
       kind: 'going',
       runId: NEW_ID,
@@ -60,7 +64,11 @@ describe('useRunStart, a run a resume started', () => {
     const { result } = renderHook(() => useRunStart({ port }));
 
     act(() => result.current.begin(GOAL_ONLY));
-    act(() => result.current.adopt(NEW_ID));
+    let took: boolean | undefined;
+    act(() => {
+      took = result.current.adopt(NEW_ID);
+    });
+    expect(took).toBe(false);
     expect(result.current.start).toEqual({ kind: 'starting' });
     await act(async () => settle(RUN_ID));
     expect(result.current.start).toMatchObject({ runId: RUN_ID });

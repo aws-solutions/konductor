@@ -52,6 +52,7 @@ import {
   RESUME_ASKING,
   RESUME_REFUSED,
   RESUME_WHILE_GOING,
+  notFollowedSentence,
   resumedSentence,
   type Resumed,
   type ResumeRun,
@@ -255,7 +256,7 @@ function OpenedRun({
       {refused && (
         <Alert
           type="error"
-          header={RESUME_REFUSED}
+          header={refused.refusal.header ?? RESUME_REFUSED}
           data-testid="runs-resume-error"
         >
           <MessageText text={refused.refusal.sentence} />
@@ -395,8 +396,12 @@ export function RunsView({
   resumes?: Readonly<Record<string, string>>;
   /** Whether a run of this recipe is going, which keeps Resume off. */
   runActive?: boolean;
-  /** Told of the new run once a resume is taken, so the page follows it. */
-  onResumed?: (resumed: Resumed) => void;
+  /**
+   * Told of the new run once a resume is taken, so the page follows it. It
+   * answers whether the page did, which it does not while a start of its own
+   * is in flight.
+   */
+  onResumed?: (resumed: Resumed) => boolean;
   /** Says a sentence in the page's live region. */
   onAnnounce?: (text: string) => void;
 }) {
@@ -441,9 +446,19 @@ export function RunsView({
     resume: resumeRun,
     runId: opened,
     onResumed: (resumed, stillOpen) => {
-      onResumed?.(resumed);
+      if (onResumed?.(resumed) === false) {
+        onAnnounce?.(notFollowedSentence(resumed));
+        refreshRuns();
+        return;
+      }
       onAnnounce?.(resumedSentence(resumed));
       if (stillOpen) open(resumed.runId);
+    },
+    // The run changed or the place was left, so this is said in the live
+    // region only, and the list is read again for any run it hid.
+    onRefusedLate: (refusal) => {
+      onAnnounce?.(refusalAnnouncement(refusal));
+      refreshRuns();
     },
   });
   const resumeState = resume.state;

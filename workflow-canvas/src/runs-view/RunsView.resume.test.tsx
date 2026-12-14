@@ -17,6 +17,9 @@ import {
   RESUME_ASKING,
   RESUME_REFUSED,
   RESUME_WHILE_GOING,
+  notFollowedSentence,
+  refusalAnnouncement,
+  resumeRefusalOf,
   resumedSentence,
   type Resumed,
   type ResumeRun,
@@ -64,14 +67,17 @@ function drawn({
   resumes,
   runActive = false,
   runs = RUNS,
+  follows = true,
 }: {
   resumeRun?: ResumeRun;
   resumes?: Readonly<Record<string, string>>;
   runActive?: boolean;
   runs?: readonly RunSummaryRow[];
+  /** What the page answers when it is handed the new run. */
+  follows?: boolean;
 } = {}) {
   const events = new HeldEvents();
-  const onResumed = vi.fn();
+  const onResumed = vi.fn(() => follows);
   const onAnnounce = vi.fn();
   const refreshRuns = vi.fn();
   const view = render(
@@ -365,5 +371,45 @@ describe('RunsView, Resume', () => {
     expect(screen.queryByTestId('runs-resume-error')).toBeNull();
     fireEvent.click(resumeButton()!);
     expect(resumeRun).toHaveBeenCalledTimes(2);
+  });
+
+  it('says a refusal that comes after All runs, and reads the list again', async () => {
+    let refuse: (error: unknown) => void = () => {};
+    const resumeRun = vi.fn<ResumeRun>(
+      () =>
+        new Promise((_ok, no) => {
+          refuse = no;
+        }),
+    );
+    const { events, onAnnounce, refreshRuns } = drawn({ resumeRun });
+    await openHalted(events);
+    fireEvent.click(resumeButton()!);
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await settle();
+    const before = refreshRuns.mock.calls.length;
+    const error = new ApiError('No answer.', 0);
+    await act(async () => refuse(error));
+    expect(onAnnounce).toHaveBeenLastCalledWith(
+      refusalAnnouncement(resumeRefusalOf(error)),
+    );
+    expect(refreshRuns.mock.calls.length).toBe(before + 1);
+    expect(screen.queryByTestId('runs-resume-error')).toBeNull();
+  });
+
+  it('says the page does not follow a run it was handed during a start of its own', async () => {
+    const resumed = { runId: NEW_ID, resumedFrom: HALTED_ID };
+    const resumeRun = vi.fn<ResumeRun>(() => Promise.resolve(resumed));
+    const { events, onAnnounce, refreshRuns } = drawn({
+      resumeRun,
+      follows: false,
+    });
+    await openHalted(events);
+    const before = refreshRuns.mock.calls.length;
+    fireEvent.click(resumeButton()!);
+    await settle();
+    expect(onAnnounce).toHaveBeenLastCalledWith(notFollowedSentence(resumed));
+    expect(onAnnounce).not.toHaveBeenCalledWith(resumedSentence(resumed));
+    expect(refreshRuns.mock.calls.length).toBe(before + 1);
+    expect(screen.queryByRole('region', { name: `Run ${NEW_ID}` })).toBeNull();
   });
 });

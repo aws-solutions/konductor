@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   resumeRefusalOf,
+  type ResumeRefusal,
   type Resumed,
   type ResumeRun,
   type RunResumeState,
@@ -27,23 +28,28 @@ export interface RunResume {
  * new run to `onResumed`. The server may have started the new run already,
  * so an ask is not aborted when the run changes or on unmount: its state is
  * dropped, and a new run it started is still handed on, with `stillOpen`
- * false.
+ * false. A refusal that comes after the run changed goes to `onRefusedLate`,
+ * since a refusal with no answer may hide a run that started.
  */
 export function useRunResume({
   resume,
   runId,
   onResumed,
+  onRefusedLate,
 }: {
   /** `undefined` for a server that does not serve the call. */
   readonly resume: ResumeRun | undefined;
   readonly runId: string | undefined;
   readonly onResumed: (resumed: Resumed, stillOpen: boolean) => void;
+  readonly onRefusedLate?: (refusal: ResumeRefusal) => void;
 }): RunResume {
   const [held, setHeld] = useState<Held>();
   const inFlight = useRef<AbortController>(undefined);
   const told = useRef(onResumed);
+  const toldLate = useRef(onRefusedLate);
   useEffect(() => {
     told.current = onResumed;
+    toldLate.current = onRefusedLate;
   });
   useEffect(
     () => () => {
@@ -74,7 +80,10 @@ export function useRunResume({
         told.current(resumed, stillOpen);
       },
       (error: unknown) => {
-        if (inFlight.current !== controller) return;
+        if (inFlight.current !== controller) {
+          toldLate.current?.(resumeRefusalOf(error));
+          return;
+        }
         inFlight.current = undefined;
         setHeld({
           runId,

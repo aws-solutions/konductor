@@ -4,6 +4,8 @@ import { ApiError } from '../api/api';
 import {
   refusalAnnouncement,
   RESUME_REFUSED,
+  RESUME_STARTED_ELSEWHERE,
+  resumedForEarlierRecipe,
   resumeRefusalOf,
 } from './run-resume';
 
@@ -68,6 +70,18 @@ describe('resumeRefusalOf', () => {
     expect(refusal.sentence).toContain('started the new run');
     expect(refusal.sentence).not.toContain('did not answer');
     expect(refusal.fix).toBe('Go back to All runs to find it.');
+  });
+
+  it('says a run started for the earlier recipe, with its id, under its own header', () => {
+    const error = resumedForEarlierRecipe('20261024-0501-k3m9q');
+    const refusal = resumeRefusalOf(error);
+    expect(error.name).toBe('RunStartUnsure');
+    expect(refusal.header).toBe(RESUME_STARTED_ELSEWHERE);
+    expect(refusal.sentence).toContain('20261024-0501-k3m9q');
+    expect(refusal.sentence).toContain('earlier recipe');
+    expect(refusalAnnouncement(refusal)).toMatch(
+      new RegExp(`^${RESUME_STARTED_ELSEWHERE}\\. `),
+    );
   });
 
   it('says that no answer may still have started a run', () => {

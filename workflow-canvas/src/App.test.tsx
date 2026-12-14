@@ -1780,6 +1780,10 @@ describe('App, a resume answered after another recipe opened', () => {
     await screen.findByRole('heading', { level: 1, name: /review-copy/ });
 
     await act(async () => answer({ runId: NEW_ID, resumedFrom: HALTED_ID }));
+    // Said in the live region, since the Runs place that asked is gone.
+    expect(screen.getByTestId('run-live-status').textContent).toBe(
+      `A new run was started. The server started a new run, ${NEW_ID}, for the earlier recipe. Open that recipe again to find it under Runs.`,
+    );
     fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
 
     expect(remembered).toBeUndefined();

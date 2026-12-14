@@ -110,4 +110,42 @@ describe('useRunResume', () => {
     act(() => result.current.ask());
     expect(result.current.state).toEqual({ kind: 'idle' });
   });
+
+  it('hands a refusal that comes after the run changed to onRefusedLate', async () => {
+    const { resume, refuse } = held();
+    const onRefusedLate = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ runId }) =>
+        useRunResume({ resume, runId, onResumed: vi.fn(), onRefusedLate }),
+      { initialProps: { runId: OLD_ID } },
+    );
+
+    act(() => result.current.ask());
+    rerender({ runId: OTHER_ID });
+    await act(async () => refuse(new ApiError('No answer.', 0)));
+    expect(onRefusedLate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sentence: expect.stringContaining('may have started'),
+      }),
+    );
+    expect(result.current.state).toEqual({ kind: 'idle' });
+  });
+
+  it('keeps a refusal of the open run off onRefusedLate', async () => {
+    const { resume, refuse } = held();
+    const onRefusedLate = vi.fn();
+    const { result } = renderHook(() =>
+      useRunResume({
+        resume,
+        runId: OLD_ID,
+        onResumed: vi.fn(),
+        onRefusedLate,
+      }),
+    );
+
+    act(() => result.current.ask());
+    await act(async () => refuse(new ApiError('No answer.', 0)));
+    expect(onRefusedLate).not.toHaveBeenCalled();
+    expect(result.current.state.kind).toBe('refused');
+  });
 });

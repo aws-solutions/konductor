@@ -51,7 +51,10 @@ import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { stopAnnouncement } from './run-view/run-stop';
 import { RunsView } from './runs-view/RunsView';
-import type { ResumeRun } from './runs-view/run-resume';
+import {
+  resumedForEarlierRecipe,
+  type ResumeRun,
+} from './runs-view/run-resume';
 import { StartScreen } from './start-view/StartScreen';
 import { viewTabId } from './chrome/ModeSwitch';
 import {
@@ -337,7 +340,7 @@ export function App({
     return (runId, signal) =>
       nextPorts.resumeRun(runId, signal).then((resumed) => {
         if (runPortsNow.current !== askedUnder) {
-          throw new Error('The run was resumed for the recipe open before.');
+          throw resumedForEarlierRecipe(resumed.runId);
         }
         return resumed;
       });
@@ -537,11 +540,12 @@ export function App({
             : {})}
           runActive={nextRun.active}
           onResumed={(resumed) => {
+            if (!nextRunner.followRun(resumed.runId)) return false;
             setResumes((held) => ({
               ...held,
               [resumed.runId]: resumed.resumedFrom,
             }));
-            nextRunner.followRun(resumed.runId);
+            return true;
           }}
           onAnnounce={setLibraryAnnouncement}
         />

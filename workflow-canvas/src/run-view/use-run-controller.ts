@@ -210,8 +210,11 @@ export interface RunController {
   paramTyped(name: string, text: string): void;
   /** Starts a run with the goal and the params in the boxes. */
   startRun(): void;
-  /** Follows a run that a resume started, in place of the one followed now. */
-  followRun(runId: string): void;
+  /**
+   * Follows a run that a resume started, in place of the one followed now,
+   * and says whether it did: not while a start of the page's own is in flight.
+   */
+  followRun(runId: string): boolean;
   /** The last start refused because the workflow is not trusted. */
   readonly trust: TrustRefused | undefined;
   /**

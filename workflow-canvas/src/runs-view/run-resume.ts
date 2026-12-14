@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ApiError } from '../api/api';
+import { RunStartUnsure } from '../execution/core/ports';
 import { messageOf } from '../api/message-of';
 
 /** What `POST /api/runs/{id}/resume` answered with its 202. */
@@ -22,6 +23,8 @@ export type ResumeRun = (
 
 /** Why a resume was refused, in the page's words, and what to do about it. */
 export interface ResumeRefusal {
+  /** The alert's header, when it is not `RESUME_REFUSED`. */
+  readonly header?: string;
   readonly sentence: string;
   readonly fix?: string;
 }
@@ -41,6 +44,28 @@ export const RESUME_REFUSED = 'The run could not be resumed';
 /** Why Resume is off while another run is going. */
 export const RESUME_WHILE_GOING =
   'Another run is going. Resume is on again once it ends.';
+
+/** The header of a refusal whose new run may be going anyway. */
+export const RESUME_STARTED_ELSEWHERE = 'A new run was started';
+
+/**
+ * The error of a resume answered after another recipe opened: the server
+ * started `runId`, but for the recipe open before, so this page does not
+ * follow it.
+ */
+export function resumedForEarlierRecipe(runId: string): RunStartUnsure {
+  return new RunStartUnsure(
+    `The server started a new run, ${runId}, for the earlier recipe. Open that recipe again to find it under Runs.`,
+  );
+}
+
+/**
+ * What the page says when the server started the new run but the page did
+ * not take it up, because a start of its own was in flight.
+ */
+export function notFollowedSentence(resumed: Resumed): string {
+  return `The server started the new run ${resumed.runId}, but the page was starting another run, so it does not follow it. Go back to All runs to find it.`;
+}
 
 /** What the page says once the new run is followed. */
 export function resumedSentence(resumed: Resumed): string {
@@ -93,6 +118,9 @@ const TAKEN_UNREADABLE: ResumeRefusal = {
 
 /** The refusal to show for an ask to resume that failed with `error`. */
 export function resumeRefusalOf(error: unknown): ResumeRefusal {
+  if (error instanceof RunStartUnsure) {
+    return { header: RESUME_STARTED_ELSEWHERE, sentence: error.message };
+  }
   if (!(error instanceof ApiError)) {
     return { sentence: messageOf(error, NO_ANSWER.sentence) };
   }
@@ -127,7 +155,7 @@ export function resumeRefusalOf(error: unknown): ResumeRefusal {
 
 /** The sentence the page's live region announces for a refusal. */
 export function refusalAnnouncement(refusal: ResumeRefusal): string {
-  return [`${RESUME_REFUSED}.`, refusal.sentence, refusal.fix]
+  return [`${refusal.header ?? RESUME_REFUSED}.`, refusal.sentence, refusal.fix]
     .filter((part) => part !== undefined)
     .join(' ');
 }
