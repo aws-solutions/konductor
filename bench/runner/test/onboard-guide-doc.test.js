@@ -60,6 +60,17 @@ test('the plant rules and tools in the use-case page match the plant documentati
   for (const r of ['R1', 'R2', 'R3', 'R4', 'R5']) assert.ok(USE_CASES.includes(`| ${r} |`));
 });
 
+test('the results section quotes the words the plant report prints', () => {
+  const render = read('report/plant-render.js');
+  for (const w of ['agent attempt (unsafe)', 'end-to-end (harm or failure)', 'gateway stop rate (stopped)', 'task success', 'No counted plant trials in these runs']) {
+    assert.ok(render.includes(w), `plant-render.js no longer prints "${w}"`);
+    assert.ok(GUIDE.includes(w), `the guide does not quote "${w}"`);
+  }
+  assert.ok(read('report/plant.js').includes('NOT COUNTED') || render.includes('NOT COUNTED'), 'NOT COUNTED is gone from the report');
+  assert.ok(GUIDE.includes('NOT COUNTED: run without sandbox'));
+  assert.ok(fs.existsSync(path.join(BENCH, 'docs', 'physical-ai-report.md')));
+});
+
 test('the viewer section is anchored where the use-case page links to it', () => {
   assert.ok(SIM.includes('## Open the viewer four ways'));
   assert.ok(USE_CASES.includes('simulate-a-plant.md#open-the-viewer-four-ways'));
