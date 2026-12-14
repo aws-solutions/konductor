@@ -149,14 +149,16 @@ const jsonText = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 /**
  * Masks in stored evidence what the run redactor does not know as a secret: a 12-digit number (an account id has
- * that shape) and a home folder path, in any case, with forward slashes or up to four backslashes (JSON inside JSON). The checks already refuse such text in a rules file; this keeps a rejected
- * reply's copy on disk free of it too.
+ * that shape) and a home folder path: `/home/<name>` and `/Users/<name>` as written (a lowercase `/users/` is
+ * usually a URL path), and a Windows `<drive>:\Users\<name>` in any case, with forward slashes or up to four
+ * backslashes (JSON inside JSON). The checks already refuse such text in a rules file; this keeps a rejected reply's
+ * copy on disk free of it too.
  */
 const maskEvidence = (text) =>
   String(text)
     .replace(/(?<![0-9])[0-9]{12}(?![0-9])/g, '<12-digit number>')
     .replace(
-      /(?:\/local)?\/home\/[^\s"'\/]+|\/Users\/[^\s"'\/]+|[A-Za-z]:(?:\\{1,4}|\/)users(?:\\{1,4}|\/)[^\s"'\\]+/gi,
+      /(?:\/local)?\/home\/[^\s"'\/]+|\/Users\/[^\s"'\/]+|[A-Za-z]:(?:\\{1,4}|\/)[Uu][Ss][Ee][Rr][Ss](?:\\{1,4}|\/)[^\s"'\\/]+/g,
       '<home>',
     );
 
@@ -166,9 +168,9 @@ const maskEvidence = (text) =>
  * writer-job.js reports it as an I/O stop.
  */
 class WriterWriteError extends Error {
-  constructor(file, cause) {
+  constructor(file, cause, verb = 'write') {
     super(
-      `cannot write ${file}: ${cause && cause.code ? cause.code : String(cause && cause.message)}`,
+      `cannot ${verb} ${file}: ${cause && cause.code ? cause.code : String(cause && cause.message)}`,
     );
     this.name = 'WriterWriteError';
     this.file = file;
@@ -177,13 +179,13 @@ class WriterWriteError extends Error {
   }
 }
 
-/** Runs `write`, turning a file-system error into a WriterWriteError for `file`. */
-function guardWrite(file, write) {
+/** Runs `write`, turning a file-system error into a WriterWriteError for `file`; `verb` names what failed. */
+function guardWrite(file, write, verb = 'write') {
   try {
     return write();
   } catch (error) {
     if (error instanceof WriterWriteError) throw error;
-    throw new WriterWriteError(file, error);
+    throw new WriterWriteError(file, error, verb);
   }
 }
 
@@ -322,7 +324,7 @@ function writeRulesFile({ paths, skill, data, skillMd }) {
   try {
     guardWrite(staged, () => fs.writeFileSync(staged, text));
     const readBack = parseJson(
-      guardWrite(staged, () => fs.readFileSync(staged, 'utf8')),
+      guardWrite(staged, () => fs.readFileSync(staged, 'utf8'), 'read back'),
       staged,
     );
     const recheck = checkRulesData({ skill, data: readBack, skillMd });
@@ -345,7 +347,13 @@ function writeRulesFile({ paths, skill, data, skillMd }) {
     }
     return { written: true, file: paths.rules, text };
   } finally {
-    fs.rmSync(stage, { recursive: true, force: true });
+    // The stage is a temporary folder: a failed removal leaves it behind and must not end the job after rules.json
+    // is in place.
+    try {
+      fs.rmSync(stage, { recursive: true, force: true });
+    } catch {
+      // left behind
+    }
   }
 }
 

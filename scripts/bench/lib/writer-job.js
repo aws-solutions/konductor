@@ -61,6 +61,17 @@ const LISTED_PROBLEMS = 10;
 
 const roundUsd = (usd) => Number(Number(usd || 0).toFixed(4));
 
+/** The results of a vote that stopped: the rule counts are unknown, so they are null, and every key is there. */
+const stoppedVoteResults = (results = {}) => ({
+  written: 0,
+  failed: [],
+  usd: 0,
+  ...results,
+  kept: null,
+  dropped: null,
+  pending: null,
+});
+
 /** The default credential source: a fresh `aws configure export-credentials` for the configured profile. */
 const exportForConfig = (config) =>
   awsCredentials.exportCredentials({
@@ -320,6 +331,7 @@ async function runWriter({
         message: redact(String(error.message), { maxChars: 400 }),
       };
       summary.status = 'stopped';
+      summary.results = stoppedVoteResults();
       return summary;
     }
     summary.status = 'done';
@@ -438,16 +450,7 @@ async function runWriter({
       summary.usd = roundUsd(error.partial.usd);
     }
     // A stop leaves the rule counts unknown; the keys stay, so every last line of `vote` has the same shape.
-    if (step === 'vote')
-      summary.results = {
-        written: 0,
-        failed: [],
-        usd: 0,
-        ...summary.results,
-        kept: null,
-        dropped: null,
-        pending: null,
-      };
+    if (step === 'vote') summary.results = stoppedVoteResults(summary.results);
     // Votes made before the stop still count: the summary files show them. When the stop is a write that failed,
     // these writes may fail too; the stop is still reported.
     if (step === 'vote')
