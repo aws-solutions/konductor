@@ -14,6 +14,11 @@ reference.
 
 ### Added
 
+- `konductor flow view <name> --port <n>` listens on port `n` of `127.0.0.1` instead of a port the system picks, for use
+  over `ssh -L` on a remote host. The address is always `127.0.0.1`, and there is no flag to change it. A port that cannot
+  be bound exits `74` and names the port, before the trust question is asked. `0` and anything that is not 1 to 65535 is a
+  usage error (`64`). The launch code, the `Host` and `Origin` checks and the session token do not change. No contract
+  change.
 - `workflow-canvas/`, a browser UI for designing and running workflows (Vite, React, Cloudscape), with CI.
 - Playwright end-to-end tests and screenshots for `workflow-canvas/`, run in CI.
 - HTTP API contract for the workflow canvas (`workflow-canvas/api/openapi.yaml`), checked by `npm run api:lint`.
@@ -178,6 +183,16 @@ reference.
 
 ### Changed
 
+- `flow run`, `flow trust` and `flow verify` ask `Trust 'plan' (8bb804da)? [y/N]`, and a `y` or `yes` confirms, where
+  they asked you to type the first 8 characters of the trust hash. `flow run` and `flow verify` add `and run it` or
+  `and verify it` after the name, and `flow trust` does not, because it runs nothing. The question names the workflow
+  and the first 8 characters of its hash. After it is shown, the command drops the input that was already waiting and the input that
+  arrives in the next 500 ms, and then reads one line. That lowers the risk that a key pressed earlier answers it and
+  does not remove it: input still on its way after that, such as over a slow ssh link, can still arrive and count. If
+  something you typed in that time was dropped, the terminal says so. A terminal that is not in line mode, a command
+  that is not in the foreground of its terminal, and a command whose input and output are different terminals cannot
+  be asked, and the command exits 77 as it does without a terminal, naming which of these it was. `--yes` and
+  `--trust <hash>` are unchanged.
 - `library/k-adversarial-pull-request-review` writes its `Passes run:` line in the SOP's exact shape.
 - `library/k-code-review-workflow` reviews each file's contents when it has to scan a folder instead of a diff.
 - `library/k-codebase-analysis` takes `focus_areas` and reports only the sections it names.
