@@ -29,9 +29,10 @@ const BLOCKS = [
   ['cap', require('./cap.js')],
   ['calibrate', require('./calibrate.js')],
   ['plugins', require('./plugins.js')],
-  ['list-arms', require('./list-arms.js')],
   ['quickstart', require('./quickstart.js')],
   ['init-agent', require('./init-agent.js')],
+  // list-arms stays last: the arm syntax printed after the blocks belongs to it (cli-args.test.js reads the flags per block).
+  ['list-arms', require('./list-arms.js')],
 ];
 
 const CLOSING = 'An unknown flag is an error (exit 2) and nothing runs. --help and -h print this text.';

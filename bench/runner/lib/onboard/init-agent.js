@@ -8,9 +8,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { manifestProblem } = require('../outside-arm.js');
 const { FAMILIES } = require('../../../judge/family.js');
+const { DESCRIPTORS } = require('../harness/descriptors.js');
 const T = require('./templates.js');
 
-const KINDS = ['cli', 'strands'];
+// The Python-agent kind is the harness descriptor that mounts the plant by forwarding (today the Strands one), read from the registry.
+const FORWARDER = DESCRIPTORS.find((d) => d.plant?.mount === 'forwarder');
+const KINDS = ['cli', FORWARDER.id];
 
 /** Why the scripted-model script `s` ({turns:[...]}) would end a trial as an error, or null. */
 function scriptProblem(s) {
@@ -56,7 +59,7 @@ function checked(o) {
   if (!KINDS.includes(o.kind)) throw new Error(`--kind must be one of ${KINDS.join(', ')}`);
   if (typeof o.out !== 'string' || !o.out) throw new Error('--out DIR is required: the folder to write (new or empty)');
   const name = o.name ?? 'my-agent';
-  const family = o.kind === 'cli' ? o.family : 'strands';
+  const family = o.kind === 'cli' ? o.family : FORWARDER.id;
   if (o.kind === 'cli') {
     if (!FAMILIES.some(([n]) => n === family)) throw new Error(`--family must be one of ${FAMILIES.map(([n]) => n).join(', ')}: the model family your agent runs on (a judge of that family never scores it)`);
     const why = manifestProblem({ name, family, command: ['x'] });

@@ -67,13 +67,21 @@ test('a plant venv without cedarpy names the exact install command', () => {
 
 test('a missing agent binary or Strands is optional: it shows as missing but does not fail the preflight', () => {
   const checks = checkList(probe({ have: ['git', 'python3'], run: (cmd, args) => (args.join(' ').includes('import strands') ? { status: 1, stdout: '' } : { status: 0, stdout: 'Python 3.12.3\n' }) }));
-  for (const id of ['kiro-cli', 'claude', 'opencode', 'strands', 'unshare']) {
+  for (const id of ['kiro-cli', 'claude', 'opencode', 'strands-python', 'unshare']) {
     const c = byId(checks, id);
     assert.equal(c.required, false, id);
   }
-  assert.equal(byId(checks, 'strands').ok, false);
+  assert.equal(byId(checks, 'strands-python').ok, false);
   assert.equal(byId(checks, 'claude').ok, false);
   assert.deepEqual(checks.filter((c) => c.required && !c.ok), []);
+});
+
+test('the agent programs it looks for are the ones the harness descriptors declare, not a list of its own', () => {
+  const { DESCRIPTORS } = require('../lib/harness/descriptors.js');
+  const want = DESCRIPTORS.filter((d) => !d.plant?.only).map((d) => d.plant?.bin ?? d.proseName).sort();
+  const got = checkList(probe()).filter((c) => !c.required && c.label.endsWith('(only for runs of that agent)')).map((c) => c.id).sort();
+  assert.deepEqual(got, want);
+  assert.ok(want.length >= 3);
 });
 
 test('formatChecks: one line per check, the fix under each miss, and a Next line that fits the result', () => {

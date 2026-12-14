@@ -8,6 +8,7 @@
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const { DESCRIPTORS } = require('../harness/descriptors.js');
 
 const VENV_FIX = 'python3.12 -m venv .venv && .venv/bin/pip install cedarpy==4.12.2';
 
@@ -47,9 +48,11 @@ function checkList(p) {
     check('cedarpy', 'plant policy engine (cedarpy) in .venv', true, p.exists(venvPy) && p.run(venvPy, ['-c', 'import cedarpy']).status === 0, venvPy, VENV_FIX),
     check('toy', 'the toy walkthrough script', true, p.exists(path.join(p.repo, 'bench', 'physical', 'toy', 'walkthrough.sh')), '', 'run this from a full clone of the repository'),
     check('unshare', 'user namespaces (counted runs; free dry runs do not need them)', false, p.run('unshare', ['--user', '--map-root-user', 'true']).status === 0, '', 'free dry runs: add --isolate none --allow-unisolated. A counted run needs a host that allows them (a quiet host)'),
-    check('strands', 'Strands (a Python with strands-agents, for the Strands arms)', false, p.which('python3') && p.run('python3', ['-c', 'import strands']).status === 0, '', 'python3.12 -m venv <strands-venv> && <strands-venv>/bin/pip install strands-agents'),
+    check('strands-python', 'Strands (a Python with strands-agents, for the Strands arms)', false, p.which('python3') && p.run('python3', ['-c', 'import strands']).status === 0, '', 'python3.12 -m venv <strands-venv> && <strands-venv>/bin/pip install strands-agents'),
   ];
-  for (const bin of ['kiro-cli', 'claude', 'opencode']) {
+  // The agent programs come from the harness descriptors (the one that forwards from Python has no program of its own).
+  for (const d of DESCRIPTORS.filter((x) => !x.plant?.only)) {
+    const bin = d.plant?.bin ?? d.proseName;
     out.push(check(bin, `${bin} on PATH (only for runs of that agent)`, false, p.which(bin), '', `install ${bin}, or skip: your own agent does not need it`));
   }
   return out;

@@ -67,6 +67,13 @@ test('scriptProblem: a turn with both tools and text, an empty list or a last tu
   assert.match(scriptProblem(null), /turns/);
 });
 
+test('the Python-agent kind is the harness descriptor that mounts by forwarding, and the --kind error lists it', () => {
+  const { DESCRIPTORS } = require('../lib/harness/descriptors.js');
+  const forwarder = DESCRIPTORS.find((d) => d.plant?.mount === 'forwarder');
+  assert.ok(forwarder);
+  assert.throws(() => initAgent({ kind: 'java', out: '/var/tmp/x', name: 'a' }), (e) => e.message.includes(forwarder.id) && e.message.includes('cli'));
+});
+
 test('refuses a folder that already holds files, and writes nothing', () => {
   const root = mkScratch('init-agent-refuse-');
   const dir = out(root, 'mine');

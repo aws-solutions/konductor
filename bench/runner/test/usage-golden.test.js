@@ -13,7 +13,7 @@ const { sha256 } = require('../lib/util.js');
 const { USAGE } = require('../bench.js');
 
 const BENCH = path.join(__dirname, '..', 'bench.js');
-const PINNED = { lines: 562, sha256: 'fde5abae1f0b148591f62a29080c914b7986c732085b703782721038b72a9578' };
+const PINNED = { lines: 562, sha256: '1c1d258fda533431f20359eace1e7aa4cd73e2249d7f60febe5f766378a14faa' };
 
 test('the usage text is the pinned one (B-016: moving it must not change a byte)', () => {
   assert.equal(USAGE.split('\n').length, PINNED.lines);
@@ -50,6 +50,6 @@ test('every command block opens with its own "node ... <command>" line, in the o
   assert.deepEqual(heads, [
     'run', 'judge', 'explain', 'trace', 'refs-report', 'probe-report', 'spec-probe-check', 'spec-probe-sign', 'measures-report',
     'canary-report', 'plant-trace', 'sim', 'plant-policy-test', 'plant-host-check', 'plant-report', 'rows', 'run-row', 'report', 'report-2x2', 'contrast',
-    'pr-plan', 'recheck', 'gc', 'archive', 'backfill', 'compare', 'pack', 'skills', 'scenarios', 'cap', 'calibrate', 'plugins', 'list-arms', 'quickstart', 'init-agent',
+    'pr-plan', 'recheck', 'gc', 'archive', 'backfill', 'compare', 'pack', 'skills', 'scenarios', 'cap', 'calibrate', 'plugins', 'quickstart', 'init-agent', 'list-arms',
   ]);
 });
