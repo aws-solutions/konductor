@@ -395,4 +395,6 @@ test('a vote with nothing left to do whose summary cannot be written stops as io
     assert.equal(result.code, 74, result.err);
     assert.equal(result.last.stop.kind, 'io');
     assert.equal(result.last.pending, 0);
+    assert.equal(result.last.results.kept, null);
+    assert.deepEqual(result.last.results.failed, []);
   }));
