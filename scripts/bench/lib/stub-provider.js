@@ -201,8 +201,65 @@ const labelsFor = (answer, count) =>
     answer.includes(FULL_ANSWER_MARK) || index === 0 ? 'MET' : 'MISSING',
   );
 
+/**
+ * The stub extract reply: rules made from the first eight bullet lines of the SKILL.md in the prompt. Each quote is
+ * a line of the skill; every text a seat sees is plain and names nothing of it. The first is generic, the rest useful.
+ */
+function extractReply(prompt) {
+  const skillMd =
+    /=== SKILL\.md ===\n([\s\S]*?)\n=== end of SKILL\.md ===/.exec(prompt)[1];
+  const skill = /^Skill name: (\S+)$/m.exec(prompt)[1];
+  const quotes = skillMd
+    .split('\n')
+    .map((line) => line.replace(/^\s*[-*]\s+/, '').trim())
+    .filter(
+      (line, index, lines) =>
+        line.length >= 20 &&
+        !line.startsWith('#') &&
+        !line.includes(':') &&
+        lines.indexOf(line) === index,
+    )
+    .slice(0, 8);
+  while (quotes.length < 8)
+    quotes.push(quotes[quotes.length % Math.max(quotes.length, 1)]);
+  const words = [
+    'first',
+    'second',
+    'third',
+    'fourth',
+    'fifth',
+    'sixth',
+    'seventh',
+    'eighth',
+  ];
+  return JSON.stringify({
+    request_context:
+      'A request to write a short entry that someone will read later.',
+    rules: quotes.map((quote, index) => ({
+      id: `${skill}-r${String(index + 1).padStart(2, '0')}`,
+      source_quote: quote,
+      class: index === 0 ? 'generic' : 'useful',
+      outcome: `The answer meets the ${words[index]} point a careful reader expects here.`,
+      why: 'A reader would otherwise miss what they needed.',
+      scenario_hint: 'Any request to write a short entry for later reading.',
+    })),
+  });
+}
+
 /** The stub writer's or judge's reply to `prompt`. */
 function replyTo(prompt) {
+  if (prompt.startsWith('You extract the candidate rules of one skill'))
+    return extractReply(prompt);
+  if (
+    prompt.includes(
+      'Question: Would a careful expert want an answer to this kind of request to meet this outcome?',
+    )
+  )
+    return JSON.stringify({
+      endorse: true,
+      style_only: false,
+      reason: 'stub vote',
+    });
   const asked = /^Write (?:exactly )?(\d+) checklist items\.$/m.exec(prompt);
   if (asked && prompt.includes('=== END OF REQUEST ==='))
     return JSON.stringify({
@@ -306,6 +363,12 @@ function stubJobOptions({ now = Date.now } = {}) {
       readVersion: async () => STUB_VERSION,
       now,
       retry: { sleep: async () => {}, baseMs: 0 },
+    },
+    writerOptions: {
+      judgeCall,
+      getCredentials,
+      now,
+      writer: { sleep: async () => {}, delayMs: () => 0 },
     },
   };
 }

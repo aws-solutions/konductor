@@ -73,6 +73,16 @@ const JOBS = Object.freeze({
     ladder: true,
     scale: true,
   }),
+  rules: Object.freeze({
+    summary: 'rules writer: extract the candidate rules of each skill (paid)',
+    ladder: false,
+    scale: false,
+  }),
+  vote: Object.freeze({
+    summary: 'rules writer: three blind seats vote on each rule (paid)',
+    ladder: false,
+    scale: false,
+  }),
 });
 
 /** A launch that is valid but cannot start now: another live job holds one of its skills, or the lock is busy. */
