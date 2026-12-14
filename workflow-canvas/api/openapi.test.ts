@@ -1420,6 +1420,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.32.0 only adds the params of a run', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.32\.0 only adds: a run read through `GET \/api\/runs\/\{id\}` gains `params`, every param value it started with\. A client that does not read it is not affected\./,
+      );
+    });
+
     it('says that version 1.36.0 only adds the typed input key', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.36\.0 only adds the optional `stages\[\]\.typed_input` key and the `Stage\.typed_input` field\. A client that does not read it is not affected\./,
@@ -2485,6 +2491,25 @@ describe('workflow canvas API contract', () => {
       expect(words(goal['description'] as string)).toMatch(
         /It is not cut.*empty for a run that used an empty default goal, and for a run from before the goal was kept or whose goal could not be read\. The server never writes it to a log\./,
       );
+    });
+
+    it('gives a run its params as an optional map of param names to whole strings, never logged', () => {
+      const run = spec.components.schemas['Run']!;
+      expect(run['required']).not.toContain('params');
+      const params = (run['properties'] as Record<string, Schema>)['params']!;
+      expect(valueMatchesSchema(params, { goal: 'g', pr_url: '' })).toBe(true);
+      expect(valueMatchesSchema(params, { goal: 'x'.repeat(70_000) })).toBe(
+        true,
+      );
+      expect(valueMatchesSchema(params, { goal: 5 })).toBe(false);
+      expect(valueMatchesSchema(params, { 'Bad Name': 'x' })).toBe(false);
+      expect(words(params['description'] as string)).toMatch(
+        /Only `GET \/api\/runs\/\{id\}` gives it.*absent for a run from before params were kept.*never writes it to a log\./,
+      );
+      const summary = spec.components.schemas['RunSummary']!;
+      expect(
+        (summary['properties'] as Record<string, Schema>)['params'],
+      ).toBeUndefined();
     });
 
     it('accepts an empty goal in a run of the list', () => {
