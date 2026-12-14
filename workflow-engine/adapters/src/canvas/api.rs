@@ -763,7 +763,36 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .map_err(io_error)?
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
-    ok(wrap(&run))
+    let mut answer = run_json(&run);
+    if let Some(params) = kept_params(&store, run_id) {
+        answer.insert("params", params);
+    }
+    let mut body = Json::object();
+    body.insert("run", answer);
+    ok(body)
+}
+
+/// The params a run kept, as `getRun` serves them. A run from before they were kept has none, and so does one whose
+/// file cannot be read: the run is still served, and standard error names the run and the cause but no value.
+fn kept_params(store: &FileRunStore, run_id: &str) -> Option<Json> {
+    match store.read_params(run_id) {
+        Ok(params) => params.map(|params| {
+            Json::Object(
+                params
+                    .into_iter()
+                    .map(|(name, value)| (name, Json::Str(value)))
+                    .collect(),
+            )
+        }),
+        Err(error) => {
+            let _ = writeln!(
+                std::io::stderr(),
+                "konductor flow view: run {run_id}: the kept params were not read: {}",
+                error.0
+            );
+            None
+        }
+    }
 }
 
 /// Where a run says its workflow was found.

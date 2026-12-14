@@ -1360,7 +1360,11 @@ directory or anything bigger is treated as not there, and a link is never follow
   writes cut short. A failed append prints one `warning:` line on standard error for the run, naming the file and not its
   folder, and does not fail the run. The run folder also holds `workflow.yml` (mode 0600), the exact bytes of the
   workflow that the run's `workflow_hash` is the hash of, written just before the first state, for a run
-  started by `flow run` or by `flow view` alike. A run from before has none. When a stage's session ends, passed or
+  started by `flow run` or by `flow view` alike. A run from before has none. Beside it is `params.json` (mode 0600),
+  every param value the run started with, the goal included, written once just before the first state and kept out of
+  `state.json`. A value may be a secret, so it is never written to standard error or a log. It is kept as long as the
+  run folder. A start that was killed before its first state can leave a folder with `params.json` and no state, which
+  no command lists. When a stage's session ends, passed or
   blocked, `stages/<index>-<stage>.jsonl` in the run folder (mode 0600, in a 0700 folder) keeps its final message (the
   last 1 MiB), its standard error tail and the harness notes, as JSON Lines with secret-looking values shown as
   `(not shown)`. A session that gave back nothing writes no file. This is best effort: a secret that does not look like

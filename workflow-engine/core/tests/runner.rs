@@ -130,6 +130,10 @@ struct MemoryStore {
     copies: BTreeMap<String, (String, bool)>,
     /// Set to make every write of a copy fail.
     copy_fails: bool,
+    /// The params of each run, and whether the run had a state when they were written.
+    params: BTreeMap<String, (BTreeMap<String, String>, bool)>,
+    /// Set to make every write of the params fail.
+    params_fail: bool,
     /// Each stage output kept: run id, stage index, stage name and the records.
     outputs: Vec<(String, usize, String, String)>,
     /// Set to make every write of a stage output fail.
@@ -150,6 +154,19 @@ impl RunStore for MemoryStore {
     }
     fn read_workflow(&self, run_id: &str) -> Result<Option<String>, PortError> {
         Ok(self.copies.get(run_id).map(|(text, _)| text.clone()))
+    }
+    fn write_params(
+        &mut self,
+        run_id: &str,
+        params: &BTreeMap<String, String>,
+    ) -> Result<(), PortError> {
+        if self.params_fail {
+            return Err(PortError(format!("{run_id} cannot keep its params")));
+        }
+        let had_state = matches!(self.states.get(run_id), Some(Some(_)));
+        self.params
+            .insert(run_id.to_string(), (params.clone(), had_state));
+        Ok(())
     }
     fn reserve(&mut self, prefix: &str) -> Result<String, PortError> {
         self.next += 1;
@@ -1385,6 +1402,48 @@ fn a_start_whose_copy_cannot_be_written_writes_no_state_and_leaves_no_run() {
         ..MemoryStore::default()
     };
     let Err(error) = start_into(&prepared, &mut store) else {
+        panic!("the start worked");
+    };
+    assert!(matches!(error, StartError::Port(_)));
+    assert!(store.writes.is_empty(), "no state was written");
+    assert!(store.states.is_empty(), "the reserved run was discarded");
+}
+
+#[test]
+fn a_start_keeps_every_param_value_before_the_first_state_and_the_state_holds_none() {
+    let workflow = declaring(
+        &[("topic", with_default("the README")), ("token", required())],
+        "{run.topic} {run.token}",
+    );
+    let prepared = prepare(
+        workflow,
+        Some("Ship it."),
+        &given(&[("token", "SECRET-k9")]),
+    )
+    .unwrap();
+    let mut store = MemoryStore::default();
+    let started = start_into(&prepared, &mut store).expect("start");
+    let (params, had_state) = store.params[&started.run.run_id].clone();
+    assert_eq!(
+        params,
+        given(&[
+            ("goal", "Ship it."),
+            ("topic", "the README"),
+            ("token", "SECRET-k9")
+        ])
+    );
+    assert!(!had_state, "the params are written before the first state");
+    let state = store.read_state(&started.run.run_id).unwrap().unwrap();
+    assert!(!state.contains("SECRET-k9"), "{state}");
+}
+
+#[test]
+fn a_start_whose_params_cannot_be_written_writes_no_state_and_leaves_no_run() {
+    let mut store = MemoryStore {
+        params_fail: true,
+        ..MemoryStore::default()
+    };
+    let Err(error) = start_into(&prepared(&["a"]), &mut store) else {
         panic!("the start worked");
     };
     assert!(matches!(error, StartError::Port(_)));
