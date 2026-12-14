@@ -285,6 +285,13 @@ function logOutcome({ results, studyLine, fill, authStop, infra, guard, log }) {
   }
 }
 
+/** The refusal for a task id `id` no task has: a few of the `known` ids, the count of the rest, and where a plant release lists its own. */
+function unknownTaskMessage(id, known) {
+  const ids = [...known];
+  const more = ids.length > 12 ? ` and ${ids.length - 12} more` : '';
+  return `unknown task "${id}" (known: ${ids.slice(0, 12).join(', ') || 'none'}${more}; a plant release lists its tasks on the "tasks:" line of release.txt and needs --extra-tasks <release>/tasks)`;
+}
+
 /**
  * The tasks of a run (DEBT D-24): the suite's task list, or --tasks, or the --level selection, each with --timeout-sec
  * applied. Throws on an unknown or empty selection, and when --prereg does not cover it.
@@ -299,7 +306,7 @@ function selectTasks(opts, benchDir, suitesDir) {
   const timeoutOverride = timeoutSecOpt(opts);
   const tasks = taskIds.map((id) => {
     const t = tasksAll.get(id);
-    if (!t) throw new Error(`unknown task "${id}" (known: ${[...tasksAll.keys()].join(', ') || 'none'})`);
+    if (!t) throw new Error(unknownTaskMessage(id, tasksAll.keys()));
     return timeoutOverride === null ? t : { ...t, timeoutSec: timeoutOverride };
   });
   if (!tasks.length) throw new Error('no tasks selected');
@@ -721,4 +728,4 @@ async function cmdRun(opts, deps = {}) {
   }
 }
 
-module.exports = { cmdRun, repoRootOf, maskPaths, replicateOffsetOpt, timeoutSecOpt, fillOpts };
+module.exports = { cmdRun, unknownTaskMessage, repoRootOf, maskPaths, replicateOffsetOpt, timeoutSecOpt, fillOpts };

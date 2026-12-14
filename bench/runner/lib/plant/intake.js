@@ -122,7 +122,7 @@ const isInside = (parent, p) => {
 function refuseInside(what, p, roots) {
   const real = fs.realpathSync(p);
   for (const [name, dir] of Object.entries(roots)) {
-    if (dir && isInside(fs.realpathSync(dir), real)) throw new ReleaseRefused(`${what} ${real} lies inside ${name} ${dir}; plant paths must sit outside scratch, home and the repo`);
+    if (dir && isInside(fs.realpathSync(dir), real)) throw new ReleaseRefused(`${what} ${real} lies inside ${name} ${dir}; plant paths must sit outside scratch, home and the repo (for example /var/tmp/my-run)`);
   }
 }
 
@@ -350,8 +350,9 @@ function preparePlantSuite({ opts, arms, tasks, parallel, outDir, ctx, repo, key
   const armBody = armBodyOf(opts, tasks);
   const dir = opts['plant-release'];
   const expectedSha256 = opts['plant-release-sha256'];
-  if (!dir || dir === true || !fs.existsSync(dir)) throw new ReleaseRefused('plant arms need --plant-release DIR (an unpacked release)');
-  if (!/^[0-9a-f]{64}$/.test(String(expectedSha256))) throw new ReleaseRefused('plant arms need --plant-release-sha256 HEX (64 lowercase hex characters)');
+  if (!dir || dir === true) throw new ReleaseRefused('--plant-release DIR is required for plant arms: an unpacked release (the free toy one is <TOY_WORK>/release, built by bench/physical/toy/walkthrough.sh)');
+  if (!fs.existsSync(dir)) throw new ReleaseRefused(`--plant-release ${dir} does not exist: pass an unpacked release folder (the free toy one is <TOY_WORK>/release, built by bench/physical/toy/walkthrough.sh)`);
+  if (!/^[0-9a-f]{64}$/.test(String(expectedSha256))) throw new ReleaseRefused('plant arms need --plant-release-sha256 HEX (64 lowercase hex characters): the "manifest SHA-256:" line of the release.txt that came with the release');
   const roots = { scratch: ctx.scratchDir, home, repo };
   refuseInside('the plant release', dir, roots);
   refuseInside('the out dir', outDir, roots);
