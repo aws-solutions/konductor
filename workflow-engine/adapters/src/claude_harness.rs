@@ -387,6 +387,10 @@ struct Kept {
     turns: Option<Turns>,
     /// The `outputs` each turn's result reported, in first-seen order, for a session that takes typed input.
     turn_outputs: Vec<String>,
+    /// How many `result` lines a session that takes typed input printed, and how many typed turns were sent after
+    /// one. Each turn ends with one `result`, so fewer results than turns plus one means the last turn has none.
+    results: usize,
+    typed_turns: usize,
 }
 
 impl Kept {
@@ -413,13 +417,10 @@ impl Kept {
         self.records.push(record);
     }
 
-    /// Keeps the `outputs` of the result line `line` reports, each once. A line that is not a `result` message, or
-    /// whose result line is missing or not valid, adds none.
-    fn keep_turn_outputs(&mut self, line: &str) {
-        let Reply::Result(text) = read_reply(line) else {
-            return;
-        };
-        if let Ok(result) = parse_result(&text) {
+    /// Keeps the `outputs` that the result `text` of one turn reports, each once. A result line that is missing or
+    /// not valid adds none.
+    fn keep_turn_outputs(&mut self, text: &str) {
+        if let Ok(result) = parse_result(text) {
             for path in result.outputs {
                 if !self.turn_outputs.contains(&path) {
                     self.turn_outputs.push(path);
@@ -438,12 +439,26 @@ impl Kept {
         if cut && starts_as_result(line) {
             self.cut_reply = read_head_result(line);
         }
-        if self.turns.is_some() && !cut {
-            self.keep_turn_outputs(line);
-        }
-        if let Some(turns) = &self.turns {
-            if is_result_line(line, cut) {
-                if let TurnEnd::Next(messages) = turns.turn_ended() {
+        if self.turns.is_some() && is_result_line(line, cut) {
+            // A cut line is read from the start the launcher kept, so a long reply still gives its outputs.
+            let reply = if cut {
+                read_head_result(line)
+            } else {
+                Some(read_reply(line))
+            };
+            if let Some(Reply::Result(text)) = &reply {
+                self.keep_turn_outputs(text);
+            }
+            self.results += 1;
+            if let Some(turns) = &self.turns {
+                // A turn that failed sends nothing more, so its queued messages are given back as unsent.
+                let end = if matches!(reply, Some(Reply::Failed(_))) {
+                    turns.turn_failed()
+                } else {
+                    turns.turn_ended()
+                };
+                if let TurnEnd::Next(messages) = end {
+                    self.typed_turns += 1;
                     records.extend(messages.into_iter().map(input_record));
                 }
             }
@@ -873,6 +888,7 @@ impl Harness for ClaudeHarness<'_> {
         if let Some(console) = &console {
             console.close();
         }
+        let typed_session = typed.is_some();
         let unsent = open.map(OpenStage::close).unwrap_or_default();
         let mut kept = std::mem::take(&mut *kept.lock().unwrap_or_else(PoisonError::into_inner));
         if !unsent.is_empty() {
@@ -889,11 +905,30 @@ impl Harness for ClaudeHarness<'_> {
                 None,
             );
         }
+        // Each turn ends with one `result`, so a typed session with fewer results than turns has none for its last
+        // turn, and the reply read from the output would be an earlier turn's.
+        let last_turn_unanswered = typed_session && kept.results < kept.typed_turns + 1;
+        if last_turn_unanswered {
+            kept.cut_reply = None;
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!(
+                    "stage `{stage}`: the last typed turn printed no `result`, so no earlier reply is judged."
+                ),
+                None,
+            );
+        }
         let errors = Some(launched.errors.as_str());
         let mut say =
             |line: String, errors: Option<&str>| tell(&mut *self.note, &mut notes, line, errors);
+        let reply = if last_turn_unanswered {
+            Reply::Unreadable
+        } else {
+            read_reply(&launched.output)
+        };
         let (end, final_message) = match launched.end {
-            LaunchEnd::Exited(code) => match read_reply(&launched.output) {
+            LaunchEnd::Exited(code) => match reply {
                 Reply::Result(result) => {
                     if code != 0 {
                         say(
@@ -1070,8 +1105,9 @@ mod tests {
     struct Lines(Arc<Mutex<Vec<String>>>);
 
     impl workflow_core::input::LinePipe for Lines {
-        fn write_line(&mut self, line: &str) {
+        fn write_line(&mut self, line: &str) -> Result<(), workflow_core::input::PipeClosed> {
             self.0.lock().unwrap().push(line.to_string());
+            Ok(())
         }
     }
 
@@ -1106,6 +1142,58 @@ mod tests {
         line.insert("result", Json::str(&text));
         line.insert("type", Json::str("result"));
         line.compact()
+    }
+
+    #[test]
+    fn an_error_result_ends_the_turn_and_sends_nothing_more() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(
+            r#"{"type":"result","is_error":true,"result":"it broke"}"#,
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        assert_eq!(pipe.0.lock().unwrap().len(), 1, "only the prompt was sent");
+        assert!(kept.records.iter().all(|r| r.kind != StreamKind::Input));
+        assert_eq!(kept.typed_turns, 0);
+        assert_eq!(
+            open.close(),
+            ["more".to_string()],
+            "the message comes back as unsent"
+        );
+    }
+
+    #[test]
+    fn a_cut_result_line_that_is_not_the_last_still_gives_its_outputs() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let text = format!(
+            "{}\nKONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": [\"ONE.txt\"]}}",
+            "x".repeat(10)
+        );
+        let line = real_order_result(&text, &"z".repeat(70_000));
+        assert!(line.len() > 70_000);
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.turn_outputs, ["ONE.txt"]);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the cut line ended the turn"
+        );
     }
 
     #[test]

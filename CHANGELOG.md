@@ -176,7 +176,7 @@ reference.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, secret-looking values hidden.
 - `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
-- A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs; engine side only, no route calls it yet.
+- A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs; such a workflow always needs trust, and a headless refusal says so. Engine side only, no route calls it yet.
 
 ### Changed
 

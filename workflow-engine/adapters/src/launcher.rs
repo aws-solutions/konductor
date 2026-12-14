@@ -104,7 +104,7 @@ use crate::members::{self, ProcessTable, Waits};
 use crate::stop::{StopCheck, STOP_POLL};
 use workflow_core::checks::CheckPorts;
 use workflow_core::events::ConsoleTap;
-use workflow_core::input::{LinePipe, UserLines};
+use workflow_core::input::{LinePipe, PipeClosed, UserLines};
 use workflow_core::limits::{
     CHECK_TIME_LIMIT_MS, KILL_GRACE_MS, MAX_CHECK_RUN_MS, MAX_SESSION_STDERR_BYTES,
 };
@@ -452,28 +452,42 @@ fn read_tail(
     Some((tail, finished))
 }
 
+/// How long a write of one line waits to hear that it reached the session's input.
+const INPUT_WRITE_WAIT: Duration = Duration::from_secs(2);
+
 /// A session's standard input, written on a thread of its own, so a session that stops reading never blocks the caller.
-/// The input ends when the [`UserLines`] that holds it is closed or dropped.
-struct ThreadedInput(mpsc::Sender<String>);
+/// Each line waits up to [`INPUT_WRITE_WAIT`] for the thread to say whether it was written. The input ends when the
+/// [`UserLines`] that holds it is closed or dropped.
+struct ThreadedInput(mpsc::Sender<(String, mpsc::Sender<bool>)>);
 
 impl LinePipe for ThreadedInput {
-    fn write_line(&mut self, line: &str) {
-        // A session that has ended reads nothing more, so a failed send loses nothing it would have read.
-        let _ = self.0.send(format!("{line}\n"));
+    fn write_line(&mut self, line: &str) -> Result<(), PipeClosed> {
+        let (done, written) = mpsc::channel();
+        self.0
+            .send((format!("{line}\n"), done))
+            .map_err(|_| PipeClosed)?;
+        match written.recv_timeout(INPUT_WRITE_WAIT) {
+            Ok(true) => Ok(()),
+            Ok(false) | Err(mpsc::RecvTimeoutError::Disconnected) => Err(PipeClosed),
+            // shortcut: a session that has not read its input for this long counts as reached, since the line is
+            // still on its way; a later failure is then not seen. Upgrade if a stalled reader shows in practice.
+            Err(mpsc::RecvTimeoutError::Timeout) => Ok(()),
+        }
     }
 }
 
-fn input_writer(mut stdin: std::process::ChildStdin) -> Option<ThreadedInput> {
-    let (send, lines) = mpsc::channel::<String>();
+fn input_writer(mut stdin: impl Write + Send + 'static) -> Option<ThreadedInput> {
+    let (send, lines) = mpsc::channel::<(String, mpsc::Sender<bool>)>();
     thread::Builder::new()
         .name("session-input".to_string())
         .spawn(move || {
-            for line in lines {
-                if stdin
+            for (line, done) in lines {
+                let ok = stdin
                     .write_all(line.as_bytes())
                     .and_then(|()| stdin.flush())
-                    .is_err()
-                {
+                    .is_ok();
+                let _ = done.send(ok);
+                if !ok {
                     break;
                 }
             }
@@ -1254,6 +1268,20 @@ mod tests {
             launcher.group_state(&group),
             GroupState::Unknown(_)
         ));
+    }
+
+    #[test]
+    fn a_line_to_an_input_whose_reader_is_gone_reports_that_it_did_not_arrive() {
+        let (reader, writer) = std::io::pipe().unwrap();
+        let mut input = input_writer(writer).unwrap();
+        let mut reader = reader;
+        assert_eq!(input.write_line("first"), Ok(()));
+        let mut got = [0u8; 6];
+        std::io::Read::read_exact(&mut reader, &mut got).unwrap();
+        assert_eq!(&got, b"first\n");
+        drop(reader);
+        assert_eq!(input.write_line("second"), Err(PipeClosed));
+        assert_eq!(input.write_line("third"), Err(PipeClosed));
     }
 
     #[test]
