@@ -513,6 +513,57 @@ fn a_canvas_run_that_leaves_no_output_logs_the_file_and_tells_the_page_only_the_
     assert!(log.contains("stage note: NOTE.md: not there"), "{log}");
 }
 
+/// A run read through the canvas carries its whole goal, and the server's standard error never holds it.
+#[test]
+fn a_canvas_run_gives_the_page_its_goal_and_keeps_it_out_of_the_log() {
+    let project = Project::new("goal");
+    let trusted = project.run(&["flow", "trust", "hello-plan", "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let mut view = project.view();
+    view.sign_in();
+    let mut stderr = view.child.stderr.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    let goal = "Write the plan for GOAL-7f3kq";
+    let start = serde_json::json!({"params": {"goal": goal}}).to_string();
+    let (status, _, body) = view.call("POST", "/api/run", Some(&start));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    let run = loop {
+        let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            break json["run"].clone();
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(run["status"], "passed", "{run}");
+    assert_eq!(run["goal"], goal, "{run}");
+    let (status, _, body) = view.call("GET", "/api/runs", None);
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("GOAL-7f3kq"), "{body}");
+    assert_eq!(view.stop("HUP").code(), Some(0));
+    let log = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("standard error was read to its end");
+    assert!(!log.contains("GOAL-7f3kq"), "{log}");
+}
+
 /// Starts `flow view` on a project that holds `workflow` as `name`, with the fake harness and a script whose stage
 /// `note` writes `NOTE.md`. The workflow is trusted. Standard error is read on a thread, and its text comes on the
 /// channel when the server ends.
@@ -1935,6 +1986,246 @@ fn the_session_shows_a_project_under_home_with_a_tilde_and_lists_and_opens_a_use
     assert!(body.contains("\"name\":\"mine\""), "{body}");
 }
 
+/// A port that was free a moment ago: bound on port 0, read, dropped.
+fn free_port() -> u16 {
+    std::net::TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+#[test]
+fn a_named_port_is_the_port_of_the_launch_address_and_a_second_view_on_it_exits_74_naming_it() {
+    let project = Project::new("port");
+    let port = free_port();
+    let port_text = port.to_string();
+    let mut view = project.view_with(&[
+        "flow",
+        "view",
+        "hello-plan",
+        "--harness",
+        "fake",
+        "--port",
+        &port_text,
+    ]);
+    assert_eq!(view.port, port);
+    assert!(
+        view.line.starts_with(&format!("http://127.0.0.1:{port}/#")),
+        "{}",
+        view.line
+    );
+    assert_eq!(view.sign_in()["root"], "hello-plan");
+    // A second one on the same port ends with 74, says which port, and prints no launch address.
+    let second = project.run(&[
+        "flow",
+        "view",
+        "hello-plan",
+        "--harness",
+        "fake",
+        "--port",
+        &port_text,
+    ]);
+    assert_eq!(code_of(&second), 74);
+    let stderr = String::from_utf8_lossy(&second.stderr);
+    assert!(
+        stderr.contains(&format!("127.0.0.1:{port}")) && stderr.contains("Pick another port"),
+        "{stderr}"
+    );
+    assert!(second.stdout.is_empty(), "no launch line");
+    // The first server is untouched by the failed second one.
+    assert_eq!(view.call("GET", "/api/workflow", None).0, 200);
+    assert_eq!(view.stop("TERM").code(), Some(0));
+}
+
+#[test]
+fn a_port_held_by_another_program_exits_74_and_without_a_port_the_system_picks() {
+    let project = Project::new("port-held");
+    let holder = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = holder.local_addr().unwrap().port().to_string();
+    let output = project.run(&[
+        "flow",
+        "view",
+        "hello-plan",
+        "--harness",
+        "fake",
+        "--port",
+        &port,
+    ]);
+    assert_eq!(
+        code_of(&output),
+        74,
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stderr).contains(&format!("127.0.0.1:{port}")));
+    // Nothing else changes: with no `--port` a free port is picked.
+    let view = project.view();
+    assert_ne!(view.port.to_string(), port);
+    assert_eq!(view.stop("TERM").code(), Some(0));
+}
+
+#[test]
+fn port_values_that_are_not_a_port_are_usage_errors() {
+    let project = Project::new("port-usage");
+    for value in ["0", "65536", "-1", "x", ""] {
+        let output = project.run(&[
+            "flow",
+            "view",
+            "hello-plan",
+            "--harness",
+            "fake",
+            "--port",
+            value,
+        ]);
+        assert_eq!(code_of(&output), 64, "--port {value:?}");
+    }
+}
+
+/// `flow view hello-plan --harness fake --port <port>` under `script`, which gives it a pseudo-terminal, so that the
+/// trust question can be asked. Standard input and output are the pipes of `script`.
+#[cfg(target_os = "linux")]
+fn view_under_a_terminal(project: &Project, port: u16) -> Child {
+    let inner = project.command(&[
+        "flow",
+        "view",
+        "hello-plan",
+        "--harness",
+        "fake",
+        "--port",
+        &port.to_string(),
+    ]);
+    // `script -e` gives the exit code of the program, and `-f` writes at once.
+    let mut line = String::new();
+    for part in std::iter::once(inner.get_program()).chain(inner.get_args()) {
+        line.push('\'');
+        line.push_str(&part.to_string_lossy().replace('\'', "'\\''"));
+        line.push_str("' ");
+    }
+    let mut command = Command::new("script");
+    command
+        .args(["-qefc", &line, "/dev/null"])
+        .current_dir(&project.root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (name, value) in inner.get_envs() {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
+    command.spawn().expect("spawn script (util-linux)")
+}
+
+/// Reads from the terminal until `needle` has been shown, and returns everything shown so far. Ends at the end of the
+/// output as well, so a program that never shows it gives a red test and not a test that waits.
+#[cfg(target_os = "linux")]
+fn read_until(out: &mut impl Read, needle: &str) -> String {
+    let mut shown = Vec::new();
+    let mut chunk = [0u8; 256];
+    while !String::from_utf8_lossy(&shown).contains(needle) {
+        match out.read(&mut chunk) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => shown.extend_from_slice(&chunk[..n]),
+        }
+    }
+    String::from_utf8_lossy(&shown).into_owned()
+}
+
+/// Every path under `dir`, as text, so that two listings can be compared. A folder that is not there lists as empty.
+#[cfg(target_os = "linux")]
+fn tree_of(dir: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&next) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            found.push(entry.path().display().to_string());
+            if entry.path().is_dir() {
+                pending.push(entry.path());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The question of the trust gate is asked in a terminal, so this one runs the program under `script`.
+///
+/// First the control: on a free port the question is shown, and its answer is read from the screen. Then the same
+/// command on a held port, with that confirming answer already waiting on its input. The held port must end the command
+/// before the question, so the question is not on the screen, the answer is not read, and the trust store is as it was.
+/// (The answer is the confirming one: the first 8 characters of the trust hash. A bare `y` does not confirm here.)
+#[cfg(target_os = "linux")]
+#[test]
+fn a_held_port_ends_the_command_before_the_trust_question_and_records_nothing() {
+    let project = Project::new("port-before-question");
+
+    // Control: with a port that is free, the question is asked.
+    let mut control = view_under_a_terminal(&project, free_port());
+    let mut stdin = control.stdin.take().unwrap();
+    let mut screen = control.stdout.take().unwrap();
+    // One read to the end of the question: a second read for its tail could wait on text this one already took.
+    let shown = read_until(&mut screen, "cancels:");
+    assert!(
+        shown.contains("To confirm, type "),
+        "the control did not show the question, so this test cannot tell: {shown}"
+    );
+    let code: String = shown
+        .split("To confirm, type ")
+        .nth(1)
+        .expect("the code follows the question")
+        .chars()
+        .take(8)
+        .collect();
+    assert!(
+        code.len() == 8 && code.chars().all(|c| c.is_ascii_hexdigit()),
+        "the code in the question: {shown}"
+    );
+    // A no, so that the control records nothing either. The server then starts; ^C on the terminal ends it.
+    stdin.write_all(b"no\n").unwrap();
+    let started = read_until(&mut screen, "http://127.0.0.1:");
+    assert!(
+        started.contains("http://127.0.0.1:"),
+        "the control did not start: {started}"
+    );
+    stdin.write_all(&[3]).unwrap();
+    drop(stdin);
+    let _ = control.wait();
+
+    // The held port, with the confirming answer waiting before any question is put.
+    let before = tree_of(&project.home.join(".konductor"));
+    let holder = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = holder.local_addr().unwrap().port();
+    let mut held = view_under_a_terminal(&project, port);
+    held.stdin
+        .take()
+        .unwrap()
+        .write_all(format!("{code}\n").as_bytes())
+        .unwrap();
+    let output = held.wait_with_output().unwrap();
+    let shown = String::from_utf8_lossy(&output.stdout).into_owned()
+        + &String::from_utf8_lossy(&output.stderr);
+    assert_eq!(code_of(&output), 74, "{shown}");
+    assert!(shown.contains(&format!("127.0.0.1:{port}")), "{shown}");
+    assert!(
+        !shown.contains("To confirm, type"),
+        "the trust question was asked first: {shown}"
+    );
+    assert_eq!(
+        tree_of(&project.home.join(".konductor")),
+        before,
+        "the trust store was changed"
+    );
+    assert!(
+        !project.home.join(".konductor/trust.json").exists(),
+        "a trust record was made"
+    );
+}
+
 /// A `POST /api/run` of `name`, with a goal and the `objective` that `k-plan` requires.
 fn library_run(view: &View, name: &str) -> (u16, serde_json::Value) {
     let params = if name == "library/k-plan" {
@@ -1945,6 +2236,60 @@ fn library_run(view: &View, name: &str) -> (u16, serde_json::Value) {
     let body = serde_json::json!({"name": name, "params": params}).to_string();
     let (status, _, text) = view.call("POST", "/api/run", Some(&body));
     (status, serde_json::from_str(&text).unwrap())
+}
+
+/// The fake-harness script for every stage of the shipped `library/<stem>`: each stage writes the files it declares
+/// and reports them, so the run can pass. `first` is added to the first stage's entry, such as a `wait_for`.
+fn write_library_script(project: &Project, stem: &str, first: &str) {
+    let text = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../workflow-engine/library/{stem}.yml")),
+    )
+    .unwrap();
+    let mut stages: Vec<(String, Vec<String>)> = Vec::new();
+    let mut in_outputs = false;
+    for line in text.lines() {
+        if let Some(name) = line.strip_prefix("  - name: ") {
+            stages.push((name.trim().to_string(), Vec::new()));
+            in_outputs = false;
+        } else if line == "    outputs:" {
+            in_outputs = true;
+        } else if in_outputs && line.starts_with("      ") && !line.starts_with("       ") {
+            let path = line.split_once(": ").expect("an output line").1.trim();
+            stages.last_mut().unwrap().1.push(path.to_string());
+        } else if !line.starts_with("      ") {
+            in_outputs = false;
+        }
+    }
+    assert!(!stages.is_empty(), "no stages read from {stem}");
+    let mut entries = serde_json::Map::new();
+    for (n, (stage, paths)) in stages.iter().enumerate() {
+        let result = serde_json::json!({"status": "success", "outputs": paths});
+        let mut entry = serde_json::json!({
+            "reply": format!("KONDUCTOR_RESULT {result}"),
+            "writes": paths.iter().map(|p| serde_json::json!({"path": p, "content": "text"})).collect::<Vec<_>>(),
+        });
+        if n == 0 && !first.is_empty() {
+            let more: serde_json::Value = serde_json::from_str(first).unwrap();
+            entry
+                .as_object_mut()
+                .unwrap()
+                .extend(more.as_object().unwrap().clone());
+        }
+        entries.insert(stage.clone(), entry);
+    }
+    std::fs::write(
+        &project.script,
+        serde_json::json!({"stages": entries}).to_string(),
+    )
+    .unwrap();
+}
+
+/// Waits until the run is no longer running, checks that it passed and gives it.
+fn passed_run(view: &View, run_id: &str) -> serde_json::Value {
+    let run = ended_run(view, run_id);
+    assert_eq!(run["status"], "passed", "{run}");
+    run
 }
 
 /// Waits until the run is no longer running and gives it.
@@ -1967,6 +2312,7 @@ fn ended_run(view: &View, run_id: &str) -> serde_json::Value {
 #[test]
 fn a_library_run_needs_no_trust_and_keeps_the_shipped_bytes_and_place() {
     let project = Project::new("library-run");
+    write_library_script(&project, "k-code-review-workflow", "");
     let mut view = project.view();
     let session = view.sign_in();
     assert!(session["capabilities"]
@@ -1976,7 +2322,7 @@ fn a_library_run_needs_no_trust_and_keeps_the_shipped_bytes_and_place() {
     let (status, json) = library_run(&view, "library/k-code-review-workflow");
     assert_eq!(status, 202, "{json}");
     let run_id = json["run_id"].as_str().unwrap().to_string();
-    let run = ended_run(&view, &run_id);
+    let run = passed_run(&view, &run_id);
     assert_eq!(run["workflow"], "k-code-review-workflow", "{run}");
     let state: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(
@@ -2028,6 +2374,7 @@ fn a_library_run_with_a_run_check_needs_trust_under_its_library_name() {
 #[test]
 fn a_library_run_in_a_repo_with_tool_configuration_reads_the_library_trust_record() {
     let project = Project::new("library-run-config");
+    write_library_script(&project, "k-code-review-workflow", "");
     std::fs::write(project.root.join(".mcp.json"), "{\"mcpServers\": {}}\n").unwrap();
     let mut view = project.view();
     view.sign_in();
@@ -2050,5 +2397,69 @@ fn a_library_run_in_a_repo_with_tool_configuration_reads_the_library_trust_recor
     );
     let (status, json) = library_run(&view, name);
     assert_eq!(status, 202, "{json}");
-    ended_run(&view, json["run_id"].as_str().unwrap());
+    passed_run(&view, json["run_id"].as_str().unwrap());
+}
+
+/// A change to the tool configuration while a trusted Library run waits in its first stage halts the run before its
+/// next stage, and the server's log names the trust command with `library/<name>`.
+#[test]
+fn a_library_run_halted_by_a_tool_configuration_change_names_the_library_trust_command() {
+    let project = Project::new("library-run-halt");
+    let fifo = project.root.join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let first = serde_json::json!({"wait_for": fifo.to_str().unwrap()}).to_string();
+    write_library_script(&project, "k-code-review-workflow", &first);
+    std::fs::write(project.root.join(".mcp.json"), "{\"mcpServers\": {}}\n").unwrap();
+    let name = "library/k-code-review-workflow";
+    let trusted = project.run(&["flow", "trust", name, "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+    let mut view = project.view();
+    view.sign_in();
+    let mut stderr = view.child.stderr.take().unwrap();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = stderr.read_to_string(&mut text);
+        let _ = tx.send(text);
+    });
+    let (status, json) = library_run(&view, name);
+    assert_eq!(status, 202, "{json}");
+    let run_id = json["run_id"].as_str().unwrap().to_string();
+    // Opening the pipe for writing returns once the first session has it open, so its check before the session is
+    // past. Only then does the configuration change, and the next stage's check sees it.
+    let (opened_tx, opened_rx) = mpsc::channel();
+    let (go_tx, go_rx) = mpsc::channel::<()>();
+    let release = std::thread::spawn(move || {
+        let mut pipe = std::fs::OpenOptions::new().write(true).open(&fifo).unwrap();
+        opened_tx.send(()).unwrap();
+        go_rx.recv().unwrap();
+        pipe.write_all(b"go").unwrap();
+    });
+    opened_rx
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the first session opened its pipe");
+    std::fs::write(
+        project.root.join(".mcp.json"),
+        "{\"mcpServers\": {\"x\": {\"command\": \"x\"}}}\n",
+    )
+    .unwrap();
+    go_tx.send(()).unwrap();
+    release.join().unwrap();
+    let run = ended_run(&view, &run_id);
+    assert_eq!(run["status"], "halted", "{run}");
+    let _ = view.stop("TERM");
+    let log = rx.recv_timeout(Duration::from_secs(30)).unwrap();
+    assert!(
+        log.contains(&format!("run `konductor flow trust {name}`")),
+        "{log}"
+    );
 }

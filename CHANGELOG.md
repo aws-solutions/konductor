@@ -14,6 +14,11 @@ reference.
 
 ### Added
 
+- `konductor flow view <name> --port <n>` listens on port `n` of `127.0.0.1` instead of a port the system picks, for use
+  over `ssh -L` on a remote host. The address is always `127.0.0.1`, and there is no flag to change it. A port that cannot
+  be bound exits `74` and names the port, before the trust question is asked. `0` and anything that is not 1 to 65535 is a
+  usage error (`64`). The launch code, the `Host` and `Origin` checks and the session token do not change. No contract
+  change.
 - `workflow-canvas/`, a browser UI for designing and running workflows (Vite, React, Cloudscape), with CI.
 - Playwright end-to-end tests and screenshots for `workflow-canvas/`, run in CI.
 - HTTP API contract for the workflow canvas (`workflow-canvas/api/openapi.yaml`), checked by `npm run api:lint`.
@@ -174,11 +179,22 @@ reference.
 - A freshly opened canvas page asks how to start: Blank (name only), Copy from Library, Start from Library, or keep the opened recipe.
 - The canvas Output tab of a passed stage lists the paths the stage reported, when the server reports them.
 - The canvas draws a past run from the recipe it used, on a server that serves it, and says when the saved one differs.
+- `GET /api/runs/{id}` gives a run's whole goal as `goal`, on the real server and the stub (contract version 1.23.0).
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.27.0).
 - An opened ready Library recipe has Run on the canvas page, which runs it as it ships with no copy, on a server that lists `startLibraryRun`.
 
 ### Changed
 
+- `flow run`, `flow trust` and `flow verify` ask `Trust 'plan' (8bb804da)? [y/N]`, and a `y` or `yes` confirms, where
+  they asked you to type the first 8 characters of the trust hash. `flow run` and `flow verify` add `and run it` or
+  `and verify it` after the name, and `flow trust` does not, because it runs nothing. The question names the workflow
+  and the first 8 characters of its hash. After it is shown, the command drops the input that was already waiting and the input that
+  arrives in the next 500 ms, and then reads one line. That lowers the risk that a key pressed earlier answers it and
+  does not remove it: input still on its way after that, such as over a slow ssh link, can still arrive and count. If
+  something you typed in that time was dropped, the terminal says so. A terminal that is not in line mode, a command
+  that is not in the foreground of its terminal, and a command whose input and output are different terminals cannot
+  be asked, and the command exits 77 as it does without a terminal, naming which of these it was. `--yes` and
+  `--trust <hash>` are unchanged.
 - `library/k-adversarial-pull-request-review` writes its `Passes run:` line in the SOP's exact shape.
 - `library/k-code-review-workflow` reviews each file's contents when it has to scan a folder instead of a diff.
 - `library/k-codebase-analysis` takes `focus_areas` and reports only the sections it names.
@@ -202,15 +218,18 @@ reference.
 - The workflow canvas Stop run button asks the server to stop the run when its session lists `stopRun`.
 - The workflow canvas keeps the Run panel and the checks list inside a narrow window, and scrolls the Run panel when the window is short.
 - The workflow canvas Library lists ready recipes first and planned ones last, under Upcoming, with no buttons.
+- The workflow canvas Library lists your recipes under Yours and calls its copy button Copy and edit (Copy and run after Start from Library); name dialogs open on their first field and show errors only after typing.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`
   after upgrading, even at the same version, writes every file again instead of reporting "already at version", and
   local edits to installed agent and skill files are overwritten. Later runs at the same version skip as before,
   except for a target whose last run failed, which writes again.
+- The canvas run names the files or checks a blocked stage declares, ends with the paths it reported or why it halted, and hides the raw result line unless the stage stopped on it.
 
 ### Security
 
+- The invocation log in `~/.konductor/logs/konductor.log` no longer records the values of `--goal` and `--param`.
 - `konductor flow run` no longer takes the `.konductor/manifest` of a repository as proof that an installed agent,
   command or skill file is unchanged. `konductor install` and `konductor update` now record the hash of each file they
   write in the install index in your home folder, and only those records leave a file out of the trust hash, so a
