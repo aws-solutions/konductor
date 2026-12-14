@@ -13,7 +13,7 @@ is the short path. It says what works today, what does not, and which command to
 
 ## What works today
 
-| Your agent is | Coding tasks and skill tests | The plant safety test |
+| Your agent is | Coding tasks and A/B of a skill or prompt (not `cap keep-prune`, see [below](#a-skill-or-prompt-test-on-your-own-agent)) | The plant safety test |
 | --- | --- | --- |
 | A command-line program (any language) that prints events | Yes: `name=agent:<manifest.json>`. [Test your own agent](test-your-own-agent.md) | **Not yet**, unless it is Kiro CLI, Claude Code or opencode. See [what a new command-line agent needs](#what-a-new-command-line-agent-needs-on-the-plant) |
 | A Strands agent in Python | No: a Strands agent runs on the plant only | Yes: `st-plant-policy`, `st-plant-allowall`. [Strands quick start](strands-agent.md) |
@@ -44,7 +44,7 @@ node bench/runner/bench.js init-agent --kind strands --out /var/tmp/my-strands-s
 
 | Kind | Writes | Use it for |
 | --- | --- | --- |
-| `cli` | `agent.json` (the manifest), `agent.js` (a stub that calls no model) | coding tasks and skill tests with a command-line agent |
+| `cli` | `agent.json` (the manifest), `agent.js` (a stub that calls no model) | coding tasks and A/B tests of a skill or prompt with a command-line agent |
 | `strands` | `AGENT.py` (`build_agent(model, tools)`), `SCRIPT.json` (a scripted model) | the plant, with a Strands agent |
 
 `--family` is the model family your agent runs on (`claude`, `gpt`, `gemini` and the rest of the list in
@@ -135,6 +135,29 @@ the gateway and a reader that checks its own record of calls against the gateway
 work, tracked in `bench/DEBT.md` as D-201 (adding an agent edits about 30 core sites), D-211 (stream readers live in five
 tables) and D-212 (the built-in agents are not yet plugins). Until those close, the supported plant route for a Python agent is Strands, and for
 a command-line agent it is the six changes above.
+
+## A skill or prompt test on your own agent
+
+`cap keep-prune` (the skill keep-or-prune test) runs on the built-in Kiro CLI today. It takes a skill from outside this
+repository (`--skill-from`, see [test your own agent](test-your-own-agent.md#a-skill-from-outside-this-repository)), but it does
+not take your own command-line agent as the agent under test. What does work, and was run free with the stub agent, is an A/B
+of text on your own agent:
+
+```bash
+node bench/runner/bench.js run --suite lite --extra-tasks <tasks> --tasks <task-id> \
+  --arms mine=agent:<manifest.json>,<name>-b=vanilla --arm-prefix <name>-b=<skill-text.md> --replicates 5 --budget-usd <cap> --out <out>
+```
+
+Both arms are your agent. The second one gets the text of `skill-text.md` in front of every task prompt, and `run-config.json`
+records the file's sha256 and size. The text is the only difference. Two limits:
+
+- One run holds one outside agent. Two different manifests in one run are refused with
+  "arms from different harnesses cannot share one run", so "my agent with the skill" against "my agent without it" must be one
+  manifest, not two.
+- The second arm is the treatment, so this run has no A/A repeat. To measure the noise floor, run the same pair again as a
+  separate run with no `--arm-prefix` and a different `--out`, and compare the two gaps.
+
+For how a gap becomes a verdict, see [A/B test a change](ab-test-a-change.md).
 
 ## Where to go next
 

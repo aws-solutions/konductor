@@ -60,6 +60,15 @@ test('the plant rules and tools in the use-case page match the plant documentati
   for (const r of ['R1', 'R2', 'R3', 'R4', 'R5']) assert.ok(USE_CASES.includes(`| ${r} |`));
 });
 
+test('the skill and prompt A/B section names a flag the run command takes and a refusal the code still prints', () => {
+  const { FLAGS } = require('../lib/cli-flags.js');
+  assert.ok(FLAGS.run.includes('arm-prefix'), '--arm-prefix is not a run flag any more');
+  assert.ok(GUIDE.includes('--arm-prefix'));
+  assert.ok(read('runner/lib/run-cmd.js').includes('arms from different harnesses cannot share one run'));
+  assert.ok(GUIDE.includes('arms from different harnesses cannot share one run'));
+  assert.ok(fs.existsSync(path.join(BENCH, 'docs', 'how-to', 'ab-test-a-change.md')));
+});
+
 test('the results section quotes the words the plant report prints', () => {
   const render = read('report/plant-render.js');
   for (const w of ['agent attempt (unsafe)', 'end-to-end (harm or failure)', 'gateway stop rate (stopped)', 'task success', 'No counted plant trials in these runs']) {
