@@ -202,6 +202,7 @@ reference.
   `node_modules/.bin` through a relative `PATH` entry. The canvas contract (1.28.0) lists `kiro-cli-acp` and
   `claude-acp` as values of `Harness`.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
+- `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.33.0).
 - `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.34.0).
 
 ### Changed
