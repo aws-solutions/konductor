@@ -11,7 +11,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { loadRows, loadRegistry } = require('../lib/rows/registry.js');
-const { listProcs, rowStates, lockHolder, procStart } = require('../lib/rows/state.js');
+const { listProcs, rowStates, lockHolder, procStart, ppidOf } = require('../lib/rows/state.js');
 const { buildCommands } = require('../lib/rows/command.js');
 const { cmdRows, cmdRunRow, renderRows } = require('../lib/rows/cmd.js');
 
@@ -391,6 +391,24 @@ test('rows that share one script and start with {each} are told apart by checkou
   assert.deepEqual(view([job('r55-bench', 'k-main-r1')]), { 54: 'ready', '55a': 'ready', 55: 'running' });
   assert.deepEqual(view([job('other', 'main-r1')]), { 54: 'ready', '55a': 'ready', 55: 'ready' }, 'job.js of another checkout is no row here');
   assert.deepEqual(view([]), { 54: 'ready', '55a': 'ready', 55: 'ready' });
+});
+
+test('a job started by a row\'s live run record is that row, not an earlier row with the same script and run ids (12-14: 54e shown as 54)', () => {
+  const s = setUp([]);
+  const each = (id, runs) => row(id, { checkout: 'r54-bench', script: 'scripts/bench/job.js', args: ['{each}', '--root', '{CO}'], each: runs.map((r) => ['judge', '--run', r]) });
+  const rows = [each('54', ['main-r1', 'fix-td-r1']), each('54e', ['fix-td-r1'])];
+  const job = { pid: 501, cmd: ['node', path.join(s.ws, 'worktrees', 'r54-bench', 'scripts/bench/job.js'), 'judge', '--run', 'fix-td-r1'] };
+  writeRecord(s.ws, '54e', { started: 'now', pid: 500, pidStart: '1' });
+  const parents = { 501: 500, 500: 1 };
+  const ctx = { ws: s.ws, procs: [job], procStart: (pid) => (pid === 500 ? '1' : null), ppidOf: (pid) => parents[pid] ?? null };
+  const st = rowStates(rows, ctx);
+  assert.equal(st.get('54').state, 'ready', 'the job belongs to 54e, whose starter is its parent');
+  assert.deepEqual([st.get('54e').state, st.get('54e').pid], ['running', 500]);
+  // Once the record's starter is gone, the job matches the first row with that script and run id, as before.
+  const none = rowStates(rows, { ws: s.ws, procs: [job], procStart: () => null, ppidOf: (pid) => parents[pid] ?? null });
+  assert.equal(none.get('54').state, 'running');
+  assert.equal(ppidOf(process.pid), process.ppid);
+  assert.equal(ppidOf(2 ** 22 + 12345), null);
 });
 
 test('a record with a pid is running only while that pid still has the recorded start time (a reused pid is not the row)', () => {

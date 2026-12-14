@@ -57,6 +57,23 @@ function procStart(pid, root = '/proc') {
   return stat ? stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] : null;
 }
 
+/** The parent pid of a process (field 4 of /proc/PID/stat), or null when it is gone. */
+function ppidOf(pid, root = '/proc') {
+  const stat = readTextOrNull(path.join(root, String(pid), 'stat'));
+  return stat ? Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]) : null;
+}
+
+/**
+ * The id of the row whose live starter (`starters`: row id -> pid) is `pid` or one of its parents, else null. Rows that share a
+ * script and checkout (54 and 54e both run job.js with the same run ids) are told apart by who started the job.
+ */
+function startedBy(pid, starters, parentOf) {
+  for (let p = pid, hops = 0; p && p > 1 && hops < 64; p = parentOf(p), hops++) {
+    for (const [id, s] of starters) if (s === p) return id;
+  }
+  return null;
+}
+
 /** The words a process of this row has in its command line: its `running.cmd`, else the script name and the first plain argument. */
 function matcher(row) {
   if (row.running) return row.running.cmd;
@@ -87,7 +104,10 @@ function runningProc(row, procs, ws) {
 /** The pid that runs the row now, or null: its lock file when the row names one, else a process with its script in the command line. */
 function runningPid(row, ctx) {
   if (row.running && row.running.lock) return (ctx.lockHolder || lockHolder)(expand(row.running.lock, row, ctx.ws));
-  const proc = runningProc(row, ctx.procs, ctx.ws);
+  // A job another row's live record started is that row's, even when its command line also fits this row.
+  const starters = ctx.starters || new Map();
+  const mine = ctx.procs.filter((p) => { const by = startedBy(p.pid, starters, ctx.ppidOf || ppidOf); return by === null || by === row.id; });
+  const proc = runningProc(row, mine, ctx.ws);
   return proc ? proc.pid : null;
 }
 
@@ -106,10 +126,11 @@ function doneByFile(row, ctx) {
 
 /** Running, done or stopped from the machine alone; null when nothing says the row has started. */
 function startedState(row, ctx) {
-  const pid = runningPid(row, ctx);
-  if (pid) return { state: 'running', why: `pid ${pid}`, pid };
+  // The row's own run record (started by `bench run-row`, not ended, its starter alive) comes first; a process match is the fallback.
   const rec = readRecord(ctx.ws, row.id);
   if (rec && starterAlive(rec, ctx)) return { state: 'running', why: `pid ${rec.pid}`, pid: rec.pid };
+  const pid = runningPid(row, ctx);
+  if (pid) return { state: 'running', why: `pid ${pid}`, pid };
   if (doneByFile(row, ctx) || (rec && rec.exit === 0 && !row.detaches)) return { state: 'done', why: '' };
   if (rec && row.detaches && rec.exit === 0) return { state: 'stopped', why: `${statusLine(row, ctx) || 'the launcher detached the job and the job has not finished'}; a rerun resumes` };
   if (rec) return { state: 'stopped', why: rec.exit === undefined ? 'interrupted; a rerun resumes' : `exit ${rec.exit}; a rerun resumes` };
@@ -136,8 +157,14 @@ function waitingFor(row, ctx, done) {
  * needs, or a pull request its pinned skill tree waits for), stopped (started before and ended without success; a rerun resumes),
  * ready. ctx: {ws, procs, alive?, git? (stub for pin.js), overrideMerged? (the owner's --override-merged)}.
  */
-function rowStates(rows, ctx) {
+function rowStates(rows, ctx0) {
   const out = new Map();
+  const starters = new Map();
+  for (const r of rows) {
+    const rec = readRecord(ctx0.ws, r.id);
+    if (rec && starterAlive(rec, ctx0)) starters.set(r.id, rec.pid);
+  }
+  const ctx = { ...ctx0, starters };
   for (const r of rows) out.set(r.id, startedState(r, ctx) || { state: 'ready', why: '' });
   const done = new Set([...out].filter(([, v]) => v.state === 'done').map(([k]) => k));
   for (const r of rows) {
@@ -154,4 +181,4 @@ function rowStates(rows, ctx) {
   return out;
 }
 
-module.exports = { listProcs, rowStates, runningProc, lockHolder, procStart, readRecord, writeRecord, stateDir };
+module.exports = { listProcs, rowStates, runningProc, lockHolder, procStart, ppidOf, readRecord, writeRecord, stateDir };
