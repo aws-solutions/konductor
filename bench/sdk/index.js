@@ -33,6 +33,7 @@ module.exports = Object.freeze({
     agentFile: part('runner/lib/plant/agent-file.js', ['MCP_CONFIG_REL', 'OPENCODE_CONFIG_REL', 'AGENT_NAME', 'SERVER_NAME', 'plantPrompt']),
     strandsAdapter: part('runner/lib/plant/strands-adapter.js', ['launcherForCwd', 'pythonArgs']),
     strandsCensus: part('runner/lib/plant/strands-census.js', ['preflightStrands']),
+    fakeScript: part('runner/lib/plant/fake-script.js', ['fakeScriptProblem']),
     bedrockModels: part('physical/strands/plant_strands/bedrock_models.json', ['models', 'pricesSource', 'region']),
   }),
   armConfig: part('runner/lib/arm-config.js', ['writeArmConfig']),

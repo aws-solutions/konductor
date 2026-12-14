@@ -152,6 +152,9 @@ const flagValueOf = (opts, name) => (opts[name] && opts[name] !== true ? opts[na
  * (DEBT D-24). `state.charged` is read live, so the cap's `left()` falls as the command spends.
  */
 function setUpRun(ctx, { opts, config, stModel, stCreds, budgetCredits, state, log }) {
+  const fake = /^fake:(.+)$/.exec(String(config.model));
+  const why = fake && require('../../sdk').plant.fakeScript.fakeScriptProblem(fake[1]);
+  if (why) throw new Error(`--model fake:<script>: ${why}`);
   ctx.strands = resolveStrands({ python: flagValueOf(opts, 'strands-python') ?? 'python3', agentFile: flagValueOf(opts, 'strands-agent') });
   if (stCreds) Object.assign(ctx, { awsCreds: stCreds, strandsSpend: { capUsd: budgetCredits, left: () => budgetCredits - state.charged } });
   const credsNote = stCreds ? `${stModel.region}, keys of profile ${stCreds.profile}, hard spend cap $${budgetCredits} for the command` : 'no credentials passed';

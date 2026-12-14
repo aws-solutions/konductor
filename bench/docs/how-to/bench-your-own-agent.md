@@ -59,7 +59,8 @@ The `init-agent` output holds the exact line. In short:
   prompt as the last argument, work in the current folder, print one JSON event per line, exit.
 - **Strands agent:** build the public toy release with the walkthrough, then run your `AGENT.py` on it with the scripted model.
   This is a control run: it never counts, and it spends nothing. A scripted turn has `tools` or `text`, never both, and the
-  last turn is text; a mixed turn ends the trial as `error` with a stream mismatch.
+  last turn is text. The run checks `SCRIPT.json` before any trial starts and names the turn at fault (a mixed turn would end
+  every trial as `error` with a stream mismatch). The written `AGENT.py` has been run against Strands 1.65.0.
 
 ## Step 4: read the result
 

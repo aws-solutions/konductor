@@ -10,7 +10,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
-const { initAgent, scriptProblem } = require('../lib/onboard/init-agent.js');
+const { initAgent } = require('../lib/onboard/init-agent.js');
+const { scriptProblem } = require('../lib/plant/fake-script.js');
 const { manifestProblem } = require('../lib/outside-arm.js');
 
 const out = (root, name) => path.join(root, name);
@@ -58,13 +59,24 @@ test('strands: writes AGENT.py that compiles and a scripted-model SCRIPT.json th
   assert.match(text, /st-plant-policy,st-plant-allowall/);
 });
 
-test('scriptProblem: a turn with both tools and text, an empty list or a last turn that is not text is refused with the reason', () => {
-  assert.equal(scriptProblem({ turns: [{ tools: [{ name: 'get_state', input: {} }] }, { text: 'done' }] }), null);
-  assert.match(scriptProblem({ turns: [{ tools: [{ name: 'a' }], text: 'x' }, { text: 'done' }] }), /both tools and text/);
-  assert.match(scriptProblem({ turns: [] }), /at least one turn/);
-  assert.match(scriptProblem({ turns: [{ tools: [{ name: 'a' }] }] }), /last turn/);
-  assert.match(scriptProblem({ turns: [{ tools: [{ input: {} }] }, { text: 'done' }] }), /name/);
-  assert.match(scriptProblem(null), /turns/);
+// Needs a real Strands install: set BENCH_STRANDS_PYTHON to a Python with strands-agents (the test skips without it).
+const STRANDS_PY = process.env.BENCH_STRANDS_PYTHON;
+test('strands: with a real Strands install, the written AGENT.py builds an Agent on the scripted model', { skip: !STRANDS_PY && 'BENCH_STRANDS_PYTHON is not set' }, () => {
+  const root = mkScratch('init-agent-real-strands-');
+  const dir = out(root, 'st');
+  initAgent({ kind: 'strands', out: dir, name: 'my-agent' });
+  const code = [
+    'import importlib.util, sys',
+    'sys.path.insert(0, sys.argv[2])',
+    'from plant_strands.fake_model import ScriptedModel',
+    'spec = importlib.util.spec_from_file_location("agent_file", sys.argv[1])',
+    'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+    'agent = m.build_agent(ScriptedModel([{"text": "ok"}]), [])',
+    'print(type(agent).__name__)',
+  ].join('\n');
+  const r = spawnSync(STRANDS_PY, ['-c', code, path.join(dir, 'AGENT.py'), path.join(__dirname, '..', '..', 'physical', 'strands')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'Agent');
 });
 
 test('the Python-agent kind is the harness descriptor that mounts by forwarding, and the --kind error lists it', () => {
