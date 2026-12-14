@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::events::stage_detail;
 use crate::json::{self, Json};
 use crate::ports::{Owner, ProcessGroup};
 use crate::result::Reason;
@@ -77,6 +78,9 @@ pub struct StageState {
     pub status: StageStatus,
     /// The paths the stage's result reported. Empty until it passes.
     pub reported_outputs: Vec<String>,
+    /// What blocked the stage, for a person, as [`stage_detail`] cleans it. Only a blocked stage has one, and only
+    /// when the runner had a line for it.
+    pub detail: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -165,6 +169,9 @@ impl Run {
             object.insert("status", Json::str(stage.status.as_str()));
             if let StageStatus::Blocked(reason) = stage.status {
                 object.insert("reason", Json::str(reason.as_str()));
+                if let Some(detail) = &stage.detail {
+                    object.insert("detail", Json::str(detail));
+                }
             }
             stages.insert(&stage.name, object);
             if !stage.reported_outputs.is_empty() {
@@ -260,10 +267,20 @@ impl Run {
                     .map(|p| p.as_str().map(str::to_string))
                     .collect::<Option<Vec<_>>>()?,
             };
+            // A document from before the detail was kept has none. One that cannot be read counts as none, and one that
+            // was edited by hand is cleaned again, so what is served keeps the rules.
+            let detail = match status {
+                StageStatus::Blocked(_) => entry
+                    .get("detail")
+                    .and_then(Json::as_str)
+                    .and_then(stage_detail),
+                _ => None,
+            };
             stages.push(StageState {
                 name: name.to_string(),
                 status,
                 reported_outputs,
+                detail,
             });
         }
         let mut checks = BTreeMap::new();

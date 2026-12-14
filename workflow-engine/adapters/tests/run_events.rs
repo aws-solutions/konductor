@@ -57,6 +57,7 @@ fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Ru
                 name: name.to_string(),
                 status: *status,
                 reported_outputs: Vec::new(),
+                detail: None,
             })
             .collect(),
         checks: BTreeMap::new(),

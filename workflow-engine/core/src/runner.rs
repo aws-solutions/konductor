@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use crate::checks::{gate_stage, CheckBudget, Project};
+use crate::events::stage_detail;
 use crate::evidence;
 use crate::limits::{
     MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
@@ -760,6 +761,7 @@ fn begin(
                     name: stage.name.clone(),
                     status: StageStatus::Pending,
                     reported_outputs: Vec::new(),
+                    detail: None,
                 })
             })
             .collect(),
@@ -803,8 +805,9 @@ fn begin(
 /// stage a resume carried, is not run again.
 ///
 /// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
-/// runner has one. The line is never stored. Returns when the run has `passed` or `halted`. A store error stops the run
-/// and is returned; the run then reads as `halted` on the next start, which takes the lock this run gave back.
+/// runner has one. The stage keeps that line as its `detail`, cleaned and cut. Returns when the run has `passed` or
+/// `halted`. A store error stops the run and is returned; the run then reads as `halted` on the next start, which takes
+/// the lock this run gave back.
 pub fn execute(
     run: &mut Run,
     prepared: &Prepared,
@@ -886,6 +889,7 @@ pub fn execute(
             }
             Err((reason, detail)) => {
                 run.halt(index, reason, clock.now_ms());
+                run.stages[index].detail = detail.as_deref().and_then(stage_detail);
                 store.write_state(&run.run_id, &run.to_text())?;
                 report(&run.stages[index], detail.as_deref());
                 return Ok(());

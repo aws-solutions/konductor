@@ -440,9 +440,9 @@ fn a_bad_param_is_answered_before_trust_on_the_real_entry() {
 }
 
 /// A stage that leaves its declared output behind blocks a canvas run, and what blocked it goes to the log of the
-/// server (its standard error) and not to the page: the run the page reads holds the reason code and nothing else.
+/// server (its standard error) and to the page, as the stage's `detail` next to the reason code.
 #[test]
-fn a_canvas_run_that_leaves_no_output_logs_the_file_and_tells_the_page_only_the_code() {
+fn a_canvas_run_that_leaves_no_output_logs_the_file_and_tells_the_page_the_detail() {
     let project = Project::new("blocked-output");
     let data =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-engine/examples/hello-data.yml");
@@ -502,12 +502,10 @@ fn a_canvas_run_that_leaves_no_output_logs_the_file_and_tells_the_page_only_the_
         run["run"]["stages"]["note"]["reason"], "OUTPUT_MISSING",
         "{answer}"
     );
-    for text in ["NOTE.md", "not there"] {
-        assert!(
-            !answer.contains(text),
-            "{text} is in the page's answer: {answer}"
-        );
-    }
+    assert_eq!(
+        run["run"]["stages"]["note"]["detail"], "NOTE.md: not there",
+        "{answer}"
+    );
     assert_eq!(view.stop("HUP").code(), Some(0));
     let log = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
     assert!(log.contains("stage note: NOTE.md: not there"), "{log}");
@@ -683,10 +681,10 @@ fn checks_example() -> String {
     std::fs::read_to_string(path).unwrap()
 }
 
-/// A canvas run whose `run` check fails: the page gets the reason code, and the check, how it ended and the end of its
-/// output go to the log of the server.
+/// A canvas run whose `run` check fails: the check, how it ended and the end of its output go to the log of the server,
+/// and to the page as the stage's `detail` next to the reason code.
 #[test]
-fn a_canvas_run_with_a_failing_check_logs_the_check_and_tells_the_page_only_the_code() {
+fn a_canvas_run_with_a_failing_check_logs_the_check_and_tells_the_page_the_detail() {
     let project = Project::new("failing-check");
     let workflow = checks_example().replace(
         "run: [test, -s, NOTE.md]",
@@ -715,9 +713,10 @@ fn a_canvas_run_with_a_failing_check_logs_the_check_and_tells_the_page_only_the_
     assert_eq!(run["run"]["stages"]["note"]["reason"], "CHECK_FAILED");
     assert_eq!(run["run"]["checks"]["note-exists"], "verified");
     assert_eq!(run["run"]["checks"]["note-has-text"], "deferred");
-    for text in ["widget-broke", "exit 4", "note-has-text: exit"] {
-        assert!(!answer.contains(text), "{text} is in the answer: {answer}");
-    }
+    assert_eq!(
+        run["run"]["stages"]["note"]["detail"], "check note-has-text: exit 4\n  widget-broke",
+        "{answer}"
+    );
     // A run from the canvas keeps where its workflow was found and a hash of the file, as `flow run` does.
     let state: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(
