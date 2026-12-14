@@ -124,7 +124,7 @@
       "needs": [
         "kiro"
       ],
-      "script": "run-debt-p7.sh"
+      "script": "run-debt-p3.sh p7"
     },
     {
       "id": "CC",

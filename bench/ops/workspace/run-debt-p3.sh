@@ -22,6 +22,16 @@
 # Two more batches are modes of this script (DEBT D-352, D-447): the first argument names the mode, the old launcher names stay
 # (make-launchers.sh FOLDED). Each mode sets its own BATCH and keeps its own plan, run and cap in batches.json.
 #
+#   bash run-debt-p3.sh p7 [--plan | --foreground]   paid batch P7, the FW-30 rewrite of the keep-prune pilot tasks (DEBT D-224),
+#       signed 2026-12-01, cap 120 counted credits (FW-30 only); starts after batch P6. One step, run-fw30-rewrite.sh: deepseek-3.2
+#       writes the 12 rewrites and 4 new tasks of briefs-fw30.json, glm-5 reviews, at most 8 calls; its own checkout, lock, heavy
+#       lock and ledger (/var/tmp/konductor-fw30/author-ledger.jsonl, counted here). The reserve (Fable, 2026-12-01): the rewrite
+#       refuses a call when its ledger spend + 15 passes FW30_CAP, so this mode sets FW30_CAP = 120 - (M - 15), M the highest
+#       measured cost of this call kind for either family (the 'unit-author' lines of debt-paid/measured.txt, or the highest real
+#       cost in the rewrite's ledger). When 120 cannot hold one call with that reserve it stops; the cap is never raised. Exit 2
+#       (a task dropped, a draft baseline written) ends the step too: dropped tasks are recorded, never fixed by hand. Not in this
+#       batch: D-172 (its 8,760 pilot ran on 2026-11-23 and waits for a person's sign-off; stage 2 needs a new plan and cap).
+#
 #   bash run-debt-p3.sh p5 [--plan | --foreground]   paid batch P5, the T13 authoring batch (DEBT D-255), signed 2026-12-01, cap 360
 #       counted credits; starts after batch CA (P4 -> CC -> OC -> CA -> P5). Two debt-paid engine jobs, as P3 (worst case per call
 #       from measured.txt): D-255 240 (a write call and a recheck by another family for each of 6 new T13 tasks, from the briefs in
@@ -68,6 +78,48 @@ NEEDS=kiro
     engine_step D-255-map
   }
   DB_CMD=p5
+  db_main "$@"
+  exit $?
+fi
+
+if [ "${1:-}" = p7 ]; then
+  shift
+  # The debt-batch test wants BATCH at the start of a line (debt-batch.test.js).
+BATCH=P7
+NEEDS=kiro
+  HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+  . "$HERE/debt-batch/lib.sh"
+  FW30_SH=${FW30_SH:-$HERE/run-fw30-rewrite.sh}
+  FW30_WORK=${FW30_WORK:-/var/tmp/konductor-fw30}
+  WORST=15
+  # The spend is the FW-30 ledger: one JSON line per reservation and settle, field counted (lib.sh spent_of reads it).
+  DB_PAIDCALL_LEDGERS=$FW30_WORK/author-ledger.jsonl
+  # reserve: M, the worst case of one FW-30 call by either family (see the header).
+  reserve() { unit_author_reserve "$FW30_WORK/author-ledger.jsonl"; }
+  fw30_cap() { echo $(($(bj cap "$BATCH" credits) - ($(reserve) - 15))); }
+  fw30() {
+    local rc=0
+    FW30_CAP=$(fw30_cap) KP_PILOT_WORK=$FW30_WORK bash "$FW30_SH" || rc=$?
+    [ "$rc" = 2 ] && { echo "some tasks were dropped (exit 2): the draft baseline records them; the step is done"; return 0; }
+    return "$rc"
+  }
+  batch_plan() {
+    echo "step fw30: the FW-30 rewrite (D-224), deepseek-3.2 writes and glm-5 reviews, at most 8 calls"
+    echo "reserve: $(reserve) (the highest measured glm-5 or deepseek-3.2 cost of this call kind); FW30_CAP $(fw30_cap), so a call starts only while spend + $(reserve) fits $(bj cap "$BATCH" credits)"
+    echo "forecast: 8 calls at 15 counted at least, at most 120; ledger $FW30_WORK/author-ledger.jsonl (spent $(spent_of credits) now)"
+    echo "the rewrite's own free dry run: KONDUCTOR_WS=<workspace> bash $FW30_SH --dry-run"
+    echo "not in this batch: D-172 (its 8,760 pilot ran on 2026-11-23 and waits for a person's sign-off; stage 2 needs a new plan and cap)"
+  }
+  batch_run() {
+    : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
+    export KONDUCTOR_WS
+    if [ ! -e "$DB/steps/fw30.done" ]; then
+      [ "$(fw30_cap)" -ge 15 ] || stop "the cap $(bj cap "$BATCH" credits) cannot hold one call with the reserve $(reserve); nothing started (the cap is not raised)"
+      need_left credits "$WORST" "one FW-30 call"; db_quiet
+    fi
+    db_step fw30 fw30
+  }
+  DB_CMD=p7
   db_main "$@"
   exit $?
 fi

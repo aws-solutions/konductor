@@ -100,6 +100,7 @@ test('a folded script keeps its launcher: the host script runs with the mode fir
     ['run-arm-test-on-head.sh', 'workspace/arm-signed-release-test-v2.sh', 'on-head'],
     ['arm-pose-two-host.sh', 'workspace/arm-signed-release-test-v2.sh', 'pose'],
     ['run-debt-p5.sh', 'workspace/run-debt-p3.sh', 'p5'],
+    ['run-debt-p7.sh', 'workspace/run-debt-p3.sh', 'p7'],
   ];
   const env = { ...process.env, KONDUCTOR_OPS: stub };
   delete env.KONDUCTOR_WS;
