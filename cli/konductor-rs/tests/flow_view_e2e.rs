@@ -633,6 +633,57 @@ fn a_canvas_run_gives_the_page_its_goal_and_keeps_it_out_of_the_log() {
     assert!(!log.contains("GOAL-7f3kq"), "{log}");
 }
 
+/// A canvas run keeps its param values and gives them back through `getRun`, and the server's standard error never
+/// holds one: not while the run goes, and not when the kept file cannot be read.
+#[test]
+fn a_canvas_run_gives_back_its_params_and_keeps_them_out_of_the_log() {
+    let project = Project::new("params");
+    let workflow = "format: konductor/1\nname: hello-secret\nversion: 0.1.0\nintent:\n  outcome: A note is written.\nparams:\n  token:\n    required: true\nstages:\n  - name: note\n    agent: k-developer\n    prompt: Use {run.token}.\n";
+    let (view, rx) = view_of_a_workflow_with_checks(&project, "hello-secret", workflow);
+    let start = serde_json::json!({"params": {"goal": "g", "token": "PARAM-z7q2x"}}).to_string();
+    let (status, _, body) = view.call("POST", "/api/run", Some(&start));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(30);
+    let run = loop {
+        let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            break json["run"].clone();
+        }
+        assert!(Instant::now() < until, "the run never ended");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(run["status"], "passed", "{run}");
+    assert_eq!(
+        run["params"],
+        serde_json::json!({"goal": "g", "token": "PARAM-z7q2x"})
+    );
+    let (status, _, body) = view.call("GET", "/api/runs", None);
+    assert_eq!(status, 200, "{body}");
+    assert!(!body.contains("PARAM-z7q2x"), "{body}");
+    let kept = project
+        .root
+        .join(format!(".konductor/runs/{run_id}/params.json"));
+    std::fs::write(&kept, r#"{"token":"PARAM-z7q2x","n":1}"#).unwrap();
+    let (status, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+    assert_eq!(status, 200, "{body}");
+    assert!(!body.contains("PARAM-z7q2x"), "{body}");
+    assert_eq!(view.stop("HUP").code(), Some(0));
+    let log = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("standard error was read to its end");
+    assert!(
+        log.contains("the kept params were not read"),
+        "the unreadable file is told: {log}"
+    );
+    assert!(!log.contains("PARAM-z7q2x"), "{log}");
+}
+
 /// Starts `flow view` on a project that holds `workflow` as `name`, with the fake harness and a script whose stage
 /// `note` writes `NOTE.md`. The workflow is trusted. Standard error is read on a thread, and its text comes on the
 /// channel when the server ends.

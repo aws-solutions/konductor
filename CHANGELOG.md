@@ -201,6 +201,7 @@ reference.
   script. This covers every harness and the `run` checks, so a `run: npm test` check no longer finds
   `node_modules/.bin` through a relative `PATH` entry. The canvas contract (1.28.0) lists `kiro-cli-acp` and
   `claude-acp` as values of `Harness`.
+- A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
 - The canvas API reads a stage's kept output by byte offset (`getStageOutput`), and each stage of a run gives `output_bytes`.
 - A stage's kept output starts with the prompt its session was given, as `prompt` records, with a best-effort pass that hides secret-looking values.

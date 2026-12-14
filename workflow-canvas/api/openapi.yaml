@@ -166,6 +166,9 @@ info:
     Version 1.31.0 only adds: a blocked stage of a run, and the `stage_state`
     event that blocks it, may have `detail`. A client that does not read it is
     not affected.
+    Version 1.32.0 only adds: a run read through `GET /api/runs/{id}` gains
+    `params`, every param value it started with. A client that does not read
+    it is not affected.
     Version 1.35.0 only adds: the operation `getStageOutput` and the error
     code `no_output`, and a stage of a run gains `output_bytes`. A client that
     does not call `getStageOutput` is not affected, and one that sees
@@ -2451,7 +2454,8 @@ paths:
       summary: Get the status of a run
       description: |
         Returns the state of a run, live or finished. Poll this about once a
-        second until the run `status` is `passed` or `halted`.
+        second until the run `status` is `passed` or `halted`. Only this
+        answer gives the run's `params`.
       tags: [Run]
       parameters:
         - name: id
@@ -2503,6 +2507,8 @@ paths:
                       workflow: hello
                       harness: kiro-cli
                       goal: Add a greeting to the README
+                      params:
+                        goal: Add a greeting to the README
                       status: passed
                       started_at: '2026-10-24T04:12:05Z'
                       finished_at: '2026-10-24T04:13:41Z'
@@ -4596,6 +4602,24 @@ components:
             disk say the same thing. A check the server has run and that passed
             is `verified`, and every other one is `deferred`, a check that
             failed included: the `reason` of the blocked stage says why.
+        params:
+          type: object
+          propertyNames:
+            $ref: '#/components/schemas/ParamName'
+          additionalProperties:
+            type: string
+          description: |
+            Every param value the run started with, by name: the goal, each
+            value the caller gave and the default of each param left out. A
+            value is whole, as it was given, so while the workflow is
+            unchanged this object can be sent again as the `params` of
+            `POST /api/run`, unless its goal is empty, which a run from a
+            workflow's empty default goal has. Its `goal` is the run's `goal`.
+            Only `GET /api/runs/{id}` gives it: the list and the answer of
+            `stopRun` do not. It is absent for a run from before params were
+            kept, and for one whose kept params could not be read. A value may
+            be a secret: the server keeps it in a file only the owner can read
+            and never writes it to a log.
       allOf:
         - if:
             properties:
