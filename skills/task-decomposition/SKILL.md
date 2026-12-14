@@ -52,7 +52,7 @@ Each split feature should:
 - **Key Components**: [API endpoints, data models, services involved]
 - **Dependencies**: [External dependencies or shared interfaces]
 - **Engineer**: [Assigned from the people the user named; if only a team size is given, Engineer 1 to Engineer N (names TBD); TBD alone only when the team size is unknown]
-- **Tasks** (when the user asks for tasks, a schedule or estimates): [ordered tasks, each with an estimate and a one-line done condition; use the user's estimates. A task with none is marked `needs estimate`, unless the user asked for estimates or a schedule: then give a `planning estimate` for it]
+- **Tasks** (when the user asks for tasks, a schedule or estimates): [ordered tasks, each with an estimate and a one-line done condition; keep the user's estimates as given. A task with none is marked `needs estimate`, unless the user asked for estimates or a schedule: then give a `planning estimate` for it]
 
 ## Feature 2: [Feature Name]
 
@@ -92,7 +92,7 @@ Each split feature should:
 
 - More than 2 features share the same data model (consider a shared-interfaces feature)
 - A feature is too large (>2 weeks for one engineer), unless the user's time frame makes longer features unavoidable. Split it, but keep the user's estimates: the parts must add up to them. Say so if you change one, and why.
-- The request gives people, weeks or estimates, and the split does not check capacity (people × weeks against summed estimates, with what to cut) or give the critical path in weeks. For a schedule, spread the features over the requested weeks and say which week the first usable end-to-end version is ready
+- The request gives people, weeks or estimates, and the split does not check capacity (people × weeks against the sum of the user's estimates only, with what to cut; `planning estimate` values as a separate labelled subtotal; `needs estimate` tasks left out of the sum, with a note naming them) or give the critical path in weeks. For a schedule, spread the features over the requested weeks and say which week the first usable end-to-end version is ready
 - A feature is too small (<2 days of work — consider merging)
 
 **SUGGESTION:**
