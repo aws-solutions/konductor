@@ -10371,3 +10371,29 @@ fn resumerun_is_refused_while_another_run_holds_the_workspace_as_it_plans_again(
     assert_ne!(reply.status, 202, "{}", reply.body);
     assert_eq!(reply.code(), "already_running", "{}", reply.body);
 }
+
+/// A resume asks the trust question as a start does, and each answer maps as it does for a start.
+#[test]
+fn resumerun_asks_the_trust_question_as_a_start_does() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    fs::remove_file(f.home.path().join(".konductor/trust.json")).unwrap();
+    play(&f, Arc::new(|_| TrustAnswer::No));
+    assert_eq!(resume(&f, &old, "{}").code(), "trust_declined");
+    play(&f, Arc::new(|_| TrustAnswer::Busy));
+    assert_eq!(resume(&f, &old, "{}").code(), "trust_pending");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    let trust = trusting(f.home.path().to_path_buf(), f.entry.repo_key());
+    play(
+        &f,
+        Arc::new(move |request| {
+            seen.lock().unwrap().push(request.name.to_string());
+            trust(request)
+        }),
+    );
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    assert_eq!(*asked.lock().unwrap(), ["hello"]);
+}
