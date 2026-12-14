@@ -22,7 +22,7 @@ use crate::rules::{
 use crate::source::WorkflowSource;
 use crate::source_map::SourceMap;
 use crate::trust::TrustInputs;
-use crate::yaml::{load, Entry, Map, Node, ScalarKind};
+use crate::yaml::{load, Entry, Map, Node};
 
 /// The result of checking one workflow.
 #[derive(Debug)]
@@ -713,7 +713,7 @@ impl<'a> Checker<'a> {
 
     fn read_typed_input(&mut self, entry: &Entry, at: &[Seg]) -> Option<bool> {
         match &entry.value {
-            Node::Scalar(scalar) if scalar.kind == ScalarKind::Bool => Some(scalar.text == "true"),
+            Node::Scalar(scalar) if scalar.as_bool().is_some() => scalar.as_bool(),
             _ => {
                 let message = "`typed_input` must be `true` or `false`.";
                 self.report(Code::WrongType, at, entry.value_span(), message);

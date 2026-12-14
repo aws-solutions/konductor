@@ -236,6 +236,49 @@ fn a_four_part_version_takes_typed_input() {
 }
 
 #[test]
+fn a_last_typed_turn_with_no_result_is_not_judged_on_the_turn_before() {
+    let _serial = one_at_a_time();
+    let lab = Lab::new();
+    let go = lab.log("go");
+    let turn = format!(
+        "if [ \"$n\" = 1 ]; then touch '{}'; while [ ! -e '{}' ]; do sleep 0.02; done; fi; if [ \"$n\" = 2 ]; then exit 0; fi",
+        lab.log("turn1").display(),
+        go.display()
+    );
+    let program = lab.program("2.2.0", &turn, 1);
+    let inputs = StageInputs::new();
+    let sender = {
+        let inputs = inputs.clone();
+        let ready = lab.log("turn1");
+        std::thread::spawn(move || {
+            wait_for(&ready);
+            let answer = inputs.send("plan", "one more thing");
+            fs::write(&go, "").unwrap();
+            answer
+        })
+    };
+    let (outcomes, notes) = run(
+        &lab,
+        &program,
+        Some(inputs),
+        &[session("plan", "the prompt", 20_000, true)],
+    );
+    assert_eq!(sender.join().unwrap(), Ok(0));
+    let outcome = &outcomes[0];
+    assert_eq!(outcome.end, SessionEnd::Exited(0));
+    assert_eq!(outcome.final_message, "", "turn 1's reply is not judged");
+    assert!(judge(outcome).is_err());
+    assert!(
+        notes
+            .borrow()
+            .iter()
+            .any(|n| n.contains("the last typed turn printed no `result`")),
+        "{:?}",
+        notes.borrow()
+    );
+}
+
+#[test]
 fn a_message_typed_during_a_turn_starts_one_more_turn_which_is_judged() {
     let _serial = one_at_a_time();
     let lab = Lab::new();

@@ -31,7 +31,7 @@ use workflow_adapters::{
     Scope, Script, SimulatedClock, Status, SystemClock, SystemLauncher,
 };
 use workflow_core::checks::Project;
-use workflow_core::input::{LinePipe, StageInputs, TurnEnd, UserLines};
+use workflow_core::input::{LinePipe, PipeClosed, StageInputs, TurnEnd, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::model::{Check, CheckKind};
 use workflow_core::ports::{
@@ -143,8 +143,9 @@ struct Typed {
 struct Lines(Arc<Mutex<Vec<String>>>);
 
 impl LinePipe for Lines {
-    fn write_line(&mut self, line: &str) {
+    fn write_line(&mut self, line: &str) -> Result<(), PipeClosed> {
         self.0.lock().unwrap().push(line.to_string());
+        Ok(())
     }
 }
 

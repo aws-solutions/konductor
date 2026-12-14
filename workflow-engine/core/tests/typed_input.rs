@@ -29,6 +29,15 @@ fn a_stage_takes_typed_input_only_when_the_file_says_true() {
     assert!(!read(VALID));
     assert!(!read(&with_typed_input("false")));
     assert!(read(&with_typed_input("true")));
+    // Every spelling of a boolean the YAML core schema takes reads the same, as the canvas stub reads it.
+    for (text, on) in [
+        ("True", true),
+        ("TRUE", true),
+        ("False", false),
+        ("FALSE", false),
+    ] {
+        assert_eq!(read(&with_typed_input(text)), on, "{text}");
+    }
 }
 
 #[test]

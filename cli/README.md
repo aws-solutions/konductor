@@ -1427,7 +1427,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   ```
 
 **Trust.** A project workflow runs only after you confirm it, once for each workflow. So does any workflow with a
-`run` check, in every scope, because the check starts a program with your rights. The summary shows each command whole.
+`run` check, in every scope, because the check starts a program with your rights, and any workflow with a stage that
+sets `typed_input: true`, because typing lets a person give a running agent a new prompt. Without a terminal, the
+refusal says which of these applies. The summary shows each command whole.
 A program named by a relative path is marked "a program in the project". The loader refuses a `..` part in the
 program, but it reads only the text of the first word, so a link inside the repository can still point outside it.
 Read the command and not only the mark. Any other user workflow needs no confirmation, unless the

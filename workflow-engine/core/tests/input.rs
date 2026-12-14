@@ -1,51 +1,66 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Typed input across threads: a message sent while a turn ends is either in the next turn or refused, never lost.
+//! Typed input across threads: a message sent while turns end is either in a turn, given back by `close`, or refused,
+//! never lost.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Barrier, Mutex};
 
-use workflow_core::input::{InputRefusal, LinePipe, StageInputs, TurnEnd, UserLines};
+use workflow_core::input::{InputRefusal, LinePipe, PipeClosed, StageInputs, TurnEnd, UserLines};
 
 #[derive(Clone, Default)]
 struct Captured(Arc<Mutex<Vec<String>>>);
 
 impl LinePipe for Captured {
-    fn write_line(&mut self, line: &str) {
+    fn write_line(&mut self, line: &str) -> Result<(), PipeClosed> {
         self.0.lock().unwrap().push(line.to_string());
+        Ok(())
     }
 }
 
 #[test]
-fn a_message_racing_the_end_of_a_turn_joins_the_next_turn_or_gets_stage_ending() {
-    let (mut delivered_count, mut refused_count) = (0, 0);
-    for _ in 0..500 {
+fn messages_racing_turn_ends_are_each_in_a_turn_given_back_or_refused() {
+    const SENDS: usize = 30;
+    let (mut accepted_total, mut refused_total) = (0, 0);
+    for _ in 0..300 {
         let inputs = StageInputs::new();
         let open = inputs.open("plan", true);
         let pipe = Captured::default();
         open.attach(UserLines::new(Box::new(pipe.clone())), "prompt");
+        let start = Arc::new(Barrier::new(2));
         let sender = {
-            let inputs = inputs.clone();
-            std::thread::spawn(move || inputs.send("plan", "raced"))
+            let (inputs, start) = (inputs.clone(), Arc::clone(&start));
+            std::thread::spawn(move || {
+                start.wait();
+                let mut accepted = Vec::new();
+                for n in 0..SENDS {
+                    let text = format!("m{n}");
+                    match inputs.send("plan", &text) {
+                        Ok(_) => accepted.push(text),
+                        Err(InputRefusal::StageEnding | InputRefusal::InputLimit) => {}
+                        Err(other) => panic!("{other:?}"),
+                    }
+                }
+                accepted
+            })
         };
-        let first = open.turns().turn_ended();
-        let answer = sender.join().unwrap();
-        let second = open.turns().turn_ended();
-        let raced = vec!["raced".to_string()];
-        let delivered = first == TurnEnd::Next(raced.clone()) || second == TurnEnd::Next(raced);
-        let lines = pipe.0.lock().unwrap().len();
-        match answer {
-            Ok(0) => {
-                assert!(delivered, "{first:?} {second:?}");
-                assert_eq!(lines, 2);
-                delivered_count += 1;
-            }
-            Err(InputRefusal::StageEnding) => {
-                assert!(!delivered, "{first:?} {second:?}");
-                assert_eq!(lines, 1);
-                refused_count += 1;
-            }
-            other => panic!("{other:?}"),
+        let turns = open.turns();
+        start.wait();
+        let mut sent: Vec<String> = Vec::new();
+        let mut next_turns = 0;
+        while let TurnEnd::Next(messages) = turns.turn_ended() {
+            next_turns += 1;
+            sent.extend(messages);
         }
-        assert!(open.close().is_empty());
+        let accepted = sender.join().unwrap();
+        let unsent = open.close();
+        let mut returned = sent.clone();
+        returned.extend(unsent);
+        assert_eq!(
+            accepted, returned,
+            "every accepted message is sent or given back, in order"
+        );
+        assert_eq!(pipe.0.lock().unwrap().len(), 1 + next_turns);
+        accepted_total += accepted.len();
+        refused_total += SENDS - accepted.len();
     }
-    assert_eq!(delivered_count + refused_count, 500);
+    assert_eq!(accepted_total + refused_total, 300 * SENDS);
 }
