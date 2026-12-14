@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { RunSummaryRow } from '../execution/core/run-history';
+import type { StageDeclared } from '../execution/core/stage-detail';
 import type { RunParams } from './run-params';
 
 /**
@@ -305,6 +306,11 @@ export interface RunLifecycle {
   readonly status: string;
   /** The reason code of the blocked stage after a halted run. */
   readonly reason?: string;
+  /**
+   * What the run's own file declares for that stage, so the announcement
+   * names its files or checks. Absent when the file drawn is not the run's.
+   */
+  readonly declared?: StageDeclared;
   /** Why the run could not be started or followed, if that happened. */
   readonly error?: string;
   /**

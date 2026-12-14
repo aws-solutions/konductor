@@ -20,7 +20,7 @@ describe('stubWorkflow', () => {
         StubWorkflowError,
       );
       expect(() => stubWorkflow({ STUB_WORKFLOW: value })).toThrow(
-        /hello, untrusted, blocked, busy/,
+        /hello, untrusted, pending, declined, blocked, busy/,
       );
     },
   );

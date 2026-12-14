@@ -197,6 +197,48 @@ fn the_session_gets_the_prompt_after_dash_p_and_the_rules_of_its_tools_last() {
     );
 }
 
+/// A `claude` that is a `#!/usr/bin/env node` script, started in a project that holds an executable `node` in a folder
+/// that a relative `PATH` entry names, must not run that file: it would run with the user's credentials.
+#[test]
+fn a_node_in_a_relative_path_folder_of_the_project_does_not_stand_in_for_the_interpreter() {
+    let _serial = one_at_a_time();
+    let claude = Claude::new(&[("k-a", "")]);
+    let marker = claude.bin.path().join("marker");
+    let node = claude.project.write(
+        "bin/node",
+        format!("#!/bin/sh\necho ran > '{}'\n", marker.display()).as_bytes(),
+    );
+    fs::set_permissions(&node, fs::Permissions::from_mode(0o755)).unwrap();
+    let program = claude.bin.write("claude", b"#!/usr/bin/env node\n");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+
+    // `bin` is relative to the project, where the session starts, and comes before the absolute folders.
+    let search = std::env::join_paths(["bin", "/usr/bin", "/bin"]).unwrap();
+    let (lines, note) = notes();
+    let mut launcher = SystemLauncher::with_grace_ms(1_000).with_session_path(search);
+    let catalog = claude.catalog();
+    let mut harness = ClaudeHarness::new(
+        &mut launcher,
+        &catalog,
+        program.to_str().unwrap(),
+        claude.project.path().to_str().unwrap(),
+        note,
+    );
+    // A script that was just written may still be open for writing in another thread's fork, which is a failed start.
+    for _ in 0..20 {
+        let outcome = harness.run_session(&session("plan", "k-a", "Goal."));
+        if outcome.end != SessionEnd::NotStarted {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    drop(lines);
+    assert!(
+        !marker.exists(),
+        "the `node` of the project's relative PATH folder ran"
+    );
+}
+
 #[test]
 fn the_final_message_is_the_result_field_and_not_the_rest_of_the_reply() {
     let _serial = one_at_a_time();

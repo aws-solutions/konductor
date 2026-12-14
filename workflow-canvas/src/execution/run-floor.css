@@ -87,6 +87,11 @@
   color: var(--wf-floor-text-muted);
 }
 
+/* How the run ended, under the progress strip in the floor bar. */
+.wf-floor-end {
+  margin: 4px 0 0;
+}
+
 /*
  * The list of the recipe's stages, where the Agent view goes once there is a
  * run to open one on. It carries the panel's own shell, so the side of the

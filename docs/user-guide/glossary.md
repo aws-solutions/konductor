@@ -114,8 +114,8 @@ message each other. All routing flows through the hub.
 ### Invocation log
 
 `~/.konductor/logs/konductor.log`. One line per **CLI** invocation, recording an ISO-8601 UTC
-timestamp, the argument vector, and the exit code. Directory mode `0700`, file mode `0600`. No
-rotation. **Fail-open**.
+timestamp, the argument vector (with the values of `--goal` and `--param` hidden), and the exit
+code. Directory mode `0700`, file mode `0600`. No rotation. **Fail-open**.
 
 ### Kiro CLI
 

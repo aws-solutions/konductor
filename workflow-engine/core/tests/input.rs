@@ -19,7 +19,7 @@ impl LinePipe for Captured {
 #[test]
 fn messages_racing_turn_ends_are_each_in_a_turn_given_back_or_refused() {
     const SENDS: usize = 30;
-    let (mut accepted_total, mut refused_total) = (0, 0);
+    let mut raced = 0;
     for _ in 0..300 {
         let inputs = StageInputs::new();
         let open = inputs.open("plan", true);
@@ -59,8 +59,9 @@ fn messages_racing_turn_ends_are_each_in_a_turn_given_back_or_refused() {
             "every accepted message is sent or given back, in order"
         );
         assert_eq!(pipe.0.lock().unwrap().len(), 1 + next_turns);
-        accepted_total += accepted.len();
-        refused_total += SENDS - accepted.len();
+        if next_turns > 0 {
+            raced += 1;
+        }
     }
-    assert_eq!(accepted_total + refused_total, 300 * SENDS);
+    assert!(raced > 0, "no round sent a typed turn, so nothing raced");
 }

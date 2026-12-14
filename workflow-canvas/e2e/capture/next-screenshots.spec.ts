@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../support/editing-fixtures';
 import {
   openDeclaringChecks,
+  openDeclaringOutputs,
   openDeclaringParams,
   openTypingOn,
   openWith,
@@ -142,6 +143,56 @@ test('capture your recipes and the project folder on the start screen in the dar
   await saveFullPageScreenshot(page, 'next-start-yours-dark');
 });
 
+// The same recipes under Yours in the Library, once the start screen is gone.
+async function openLibraryYours(page: Page): Promise<WorkflowCanvasPage> {
+  const canvas = await openStartScreen(page, sessionWithProject());
+  await page.getByRole('button', { name: 'Keep editing hello' }).click();
+  await canvas.selectTab('Library');
+  await expect(page.getByRole('list', { name: 'Your recipes' })).toBeVisible();
+  return canvas;
+}
+
+test('capture your recipes in the Library', async ({ page }) => {
+  await openLibraryYours(page);
+
+  await saveFullPageScreenshot(page, 'next-library-yours');
+});
+
+test('capture your recipes in the Library in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openLibraryYours(page);
+  await canvas.switchTheme();
+
+  await saveFullPageScreenshot(page, 'next-library-yours-dark');
+});
+
+// A name typed with capitals, which the Blank dialog answers with the
+// lowercase name to use.
+async function nameBlankWithCapitals(page: Page) {
+  await page.getByRole('button', { name: 'Start blank' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Blank recipe' });
+  await dialog.getByLabel('Recipe name').fill('Test-Run');
+  await expect(dialog.getByText('Use lowercase: test-run')).toBeVisible();
+}
+
+test('capture the Blank dialog naming the lowercase name', async ({ page }) => {
+  await openStartScreen(page);
+  await nameBlankWithCapitals(page);
+
+  await saveFullPageScreenshot(page, 'next-start-blank-capitals');
+});
+
+test('capture the Blank dialog naming the lowercase name in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openStartScreen(page);
+  await canvas.switchTheme();
+  await nameBlankWithCapitals(page);
+
+  await saveFullPageScreenshot(page, 'next-start-blank-capitals-dark');
+});
+
 // A real copy would move the root of the one stub session that every other
 // capture reads, so the copy is answered with the Library entry under its new
 // name.
@@ -169,9 +220,13 @@ async function startFromLibraryOnRun(canvas: WorkflowCanvasPage) {
   });
   await page.getByRole('button', { name: 'Start from Library' }).click();
   await page
-    .getByRole('button', { name: 'Start from Adversarial pull request review' })
+    .getByRole('button', {
+      name: 'Copy and run Adversarial pull request review',
+    })
     .click();
-  const dialog = page.getByRole('dialog', { name: 'Start from this recipe' });
+  const dialog = page.getByRole('dialog', {
+    name: 'Copy and run this recipe',
+  });
   await dialog.getByLabel('Recipe name').fill(COPY_NAME);
   await dialog.getByRole('button', { name: 'Create copy' }).click();
   await expect(page.getByText('Trust it before the first run')).toBeVisible();
@@ -433,6 +488,36 @@ test('capture a drawn data link', async ({ canvas }) => {
   );
 
   await saveFullPageScreenshot(canvas.page, 'next-design-links-draw');
+});
+
+// The dialog as it opens: no error yet, examples in the empty fields.
+async function openLinkDialog(canvas: WorkflowCanvasPage) {
+  await canvas.page.getByTestId('node-stage-review').click();
+  await canvas.page.getByTestId('node-stage-draft').click();
+  await canvas.page.getByRole('button', { name: 'Link output to...' }).click();
+  await canvas.page.getByRole('menuitem', { name: 'review' }).click();
+  const dialog = canvas.page.getByTestId('link-output-dialog');
+  await expect(
+    dialog.getByRole('textbox', { name: 'Output name' }),
+  ).toBeFocused();
+}
+
+test('capture the data-link dialog as it opens', async ({ canvas }) => {
+  await openLinkDialog(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-design-link-dialog-open');
+});
+
+test('capture the data-link dialog as it opens in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await openLinkDialog(canvas);
+
+  await saveFullPageScreenshot(
+    canvas.page,
+    'next-design-link-dialog-open-dark',
+  );
 });
 
 test('capture the data-link creation dialog', async ({ canvas }) => {
@@ -994,6 +1079,78 @@ test('capture the Run view after a stage stopped the run', async ({
   await expect(canvas.runStatus).toContainText('Run halted at review.');
 
   await saveFullPageScreenshot(canvas.page, 'next-run-halted');
+});
+
+// A run that `draft` halted for a file it declares and did not leave behind.
+async function captureBlockedStage(
+  page: Page,
+  name: string,
+  dark = false,
+): Promise<void> {
+  const canvas = await openDeclaringOutputs(page);
+  if (dark) await canvas.switchTheme();
+  await answerRunWith(
+    page,
+    [blocked(1, 'draft', 'OUTPUT_MISSING'), runFinished(2, 'halted')],
+    [runRow('halted')],
+  );
+  await canvas.startRun();
+  await expect(page.getByTestId('run-end-line')).toContainText(
+    'The file is one of these: GREETING.md, NOTES.md.',
+  );
+
+  await saveFullPageScreenshot(page, name);
+}
+
+test('capture a blocked stage naming the files it declares', async ({
+  page,
+}) => {
+  await captureBlockedStage(page, 'next-run-blocked-outputs');
+});
+
+test('capture a blocked stage naming the files it declares in the dark mode', async ({
+  page,
+}) => {
+  await captureBlockedStage(page, 'next-run-blocked-outputs-dark', true);
+});
+
+// A run that passed, with the line that says how it ended. Each stage ends
+// with its result line, which the page does not show.
+async function capturePassedEnd(
+  canvas: WorkflowCanvasPage,
+  name: string,
+): Promise<void> {
+  const result = (paths: string) =>
+    `KONDUCTOR_RESULT {"status": "success", "outputs": [${paths}]}`;
+  await answerRunWith(canvas.page, [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Writing README.md'),
+    consoleLine(3, 'draft', 2, result('"README.md"')),
+    passedWithOutputs(4, 'draft', ['README.md']),
+    running(5, 'review'),
+    consoleLine(6, 'review', 1, 'Checking the greeting is clear'),
+    consoleLine(7, 'review', 2, result('')),
+    passedWithOutputs(8, 'review', []),
+    runPassed(9),
+  ]);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.page.getByTestId('run-end-line')).toHaveText(
+    'Paths reported: README.md.',
+  );
+
+  await saveFullPageScreenshot(canvas.page, name);
+}
+
+test('capture the end-of-run line of a passed run', async ({ canvas }) => {
+  await capturePassedEnd(canvas, 'next-run-end-passed');
+});
+
+test('capture the end-of-run line of a passed run in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await capturePassedEnd(canvas, 'next-run-end-passed-dark');
 });
 
 // The Runs place. The run answers with fixed replies, so the list row, the

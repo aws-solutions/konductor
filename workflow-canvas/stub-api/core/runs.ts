@@ -294,6 +294,7 @@ export class RunSimulator {
       run_id: run.runId,
       workflow: run.workflow,
       harness: HARNESS,
+      goal: run.goal,
       status: !done ? 'running' : halted ? 'halted' : 'passed',
       started_at: formatTimestamp(run.startedAt),
       finished_at: done ? formatTimestamp(this.finishTime(run)) : null,
