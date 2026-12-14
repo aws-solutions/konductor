@@ -544,3 +544,42 @@ fn an_output_the_first_stage_kept_no_hash_of_resumes_when_a_later_carried_stage_
     let plan = plan_resume(&run, &flow, None, &mut FilesPort(&world.files));
     assert_eq!(plan.map(|resume| resume.from), Ok(2));
 }
+
+/// Files of given sizes, each hashed only when the probe allows that size, as the real port does.
+struct Sized(BTreeMap<String, u64>);
+
+impl ProjectFiles for Sized {
+    fn probe(&mut self, path: &str, max_hash_bytes: u64) -> Probe {
+        match self.0.get(path) {
+            None => Probe::Absent,
+            Some(&size) => Probe::File {
+                size,
+                modified_ns: Some(1),
+                hash: (max_hash_bytes > 0 && size <= max_hash_bytes)
+                    .then(|| format!("hash-of-{path}")),
+            },
+        }
+    }
+}
+
+#[test]
+fn a_passed_stage_keeps_no_hash_of_a_file_over_16_mib_or_past_64_mib_of_its_outputs() {
+    const MIB: u64 = 1024 * 1024;
+    let mut files = Sized(BTreeMap::from([
+        ("big.bin".to_string(), 16 * MIB + 1),
+        ("a.bin".to_string(), 16 * MIB),
+        ("b.bin".to_string(), 16 * MIB),
+        ("c.bin".to_string(), 16 * MIB),
+        ("d.bin".to_string(), 16 * MIB),
+        ("e.bin".to_string(), 1),
+    ]));
+    let kept = workflow_core::evidence::hashes(
+        &mut files,
+        &[
+            "big.bin", "a.bin", "b.bin", "c.bin", "d.bin", "e.bin", "gone.bin",
+        ],
+    );
+    // 16 MiB is the most one file may be, and the four that fit use the 64 MiB of the stage.
+    let names: Vec<&str> = kept.keys().map(String::as_str).collect();
+    assert_eq!(names, ["a.bin", "b.bin", "c.bin", "d.bin"]);
+}

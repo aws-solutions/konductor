@@ -9502,7 +9502,7 @@ fn state_path(f: &Fixture, run_id: &str, file: &str) -> PathBuf {
 /// harness wrote the file would have left it.
 fn passed_write_with_output(f: &Fixture, run_id: &str, text: &str) {
     let path = state_path(f, run_id, "state.json");
-    let mut run = Run::from_text(&fs::read_to_string(&path).unwrap()).unwrap();
+    let mut run = run_state(f.project.path(), run_id);
     run.stages[0].status = StageStatus::Passed;
     run.stages[1].status = StageStatus::Blocked(workflow_core::Reason::SessionFailed);
     run.output_hashes = BTreeMap::from([(
@@ -9669,7 +9669,7 @@ fn resumerun_refuses_when_a_carried_output_changed_or_kept_no_hash() {
     fs::remove_file(f.project.path().join("OUT.md")).unwrap();
     fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
     let state = state_path(&f, &old, "state.json");
-    let mut run = Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
+    let mut run = run_state(f.project.path(), &old);
     let hashes = std::mem::take(&mut run.output_hashes);
     fs::write(&state, run.to_text()).unwrap();
     assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_not_kept");
@@ -9718,7 +9718,7 @@ fn resumerun_reads_the_workflow_from_the_place_the_run_started_from() {
     let f = signed_in();
     let old = halted_at_review(&f, HELLO);
     let state = state_path(&f, &old, "state.json");
-    let mut run = Run::from_text(&fs::read_to_string(&state).unwrap()).unwrap();
+    let mut run = run_state(f.project.path(), &old);
     run.scope = Some("user".to_string());
     fs::write(&state, run.to_text()).unwrap();
     fs::write(user_file(&f, &run.workflow), HELLO).unwrap();
@@ -10188,5 +10188,88 @@ fn resumerun_refuses_a_changed_stage_list_before_it_reads_the_params() {
             "cannot_resume".to_string(),
             "workflow_changed".to_string()
         )
+    );
+}
+
+#[test]
+fn resumerun_gives_the_carried_stage_its_events_first_and_then_runs_the_rest() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let kinds: Vec<String> = follow(f.port, f.token.as_deref().unwrap(), &new_id)
+        .iter()
+        .map(kind_of)
+        .filter(|kind| !kind.starts_with("console"))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "write running",
+            "write passed",
+            "review running",
+            "review passed",
+            "run_finished passed"
+        ]
+    );
+}
+
+#[test]
+fn resumerun_is_refused_as_a_start_is_while_another_run_holds_the_workspace_or_the_harness_is_missing(
+) {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    f.entry.harness_missing.store(true, Ordering::SeqCst);
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code()),
+        (409, "harness_unavailable".to_string()),
+        "{}",
+        reply.body
+    );
+    let other = OtherOwner::start(f.project.path(), "20261024-0412-a7b3c");
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code()),
+        (409, "already_running".to_string()),
+        "{}",
+        reply.body
+    );
+    drop(other);
+    assert_eq!(f.entry.seen.lock().unwrap().len(), 1, "no run was started");
+}
+
+/// A run that still reads `running` but whose owner is gone is ended by the resume's read, as by any read, and then
+/// resumed.
+#[test]
+fn resumerun_ends_a_running_run_whose_owner_is_gone_and_resumes_it() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let mut run = run_state(f.project.path(), &old);
+    run.status = RunStatus::Running;
+    run.finished_at = None;
+    run.exit_code = None;
+    run.stages[1].status = StageStatus::Running;
+    run.owner = Owner {
+        pid: 4_000_000,
+        started: "2026-01-01T00:00:00Z".to_string(),
+    };
+    fs::write(state_path(&f, &old, "state.json"), run.to_text()).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let ended = run_state(f.project.path(), &old);
+    assert_eq!(ended.status, RunStatus::Halted);
+    assert_eq!(
+        ended.stages[1].status,
+        StageStatus::Blocked(workflow_core::Reason::SessionFailed)
     );
 }
