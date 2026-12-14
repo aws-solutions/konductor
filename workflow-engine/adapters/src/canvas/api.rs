@@ -18,7 +18,8 @@ use workflow_core::rules::{
 };
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{
-    check_param, end_abandoned, plan_resume, prepare, sweep_abandoned, ResumeRefusal, SweptGroup,
+    check_param, end_abandoned, plan_resume, prepare, same_stages, sweep_abandoned, ResumeRefusal,
+    SweptGroup,
 };
 use workflow_core::time::{format_timestamp, is_run_id};
 use workflow_core::trust::sha256_hex;
@@ -990,6 +991,10 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
         .workflow
         .clone()
         .ok_or_else(|| io_error("the workflow was not resolved"))?;
+    // The stage list belongs to the kept workflow, so it is checked before the params, in the contract's order.
+    if !same_stages(&old, &workflow) {
+        return Err(refused(ResumeRefusal::StagesDiffer));
+    }
     let not_kept = |message: &str| cannot_resume("params_not_kept", message);
     let mut params = match store.read_params(run_id) {
         Ok(Some(params)) => params,

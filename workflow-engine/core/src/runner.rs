@@ -146,6 +146,16 @@ impl ResumeRefusal {
     }
 }
 
+/// Whether `run` has the stages of `workflow`, by name and in order.
+pub fn same_stages(run: &Run, workflow: &Workflow) -> bool {
+    run.stages.len() == workflow.stages.len()
+        && run
+            .stages
+            .iter()
+            .zip(&workflow.stages)
+            .all(|(kept, stage)| kept.name == stage.name)
+}
+
 /// The rules of a resume of `old`, a run of `workflow`. The new run starts at `from_stage`, or at the first stage that
 /// did not pass, and never after it. Each declared output of a stage before the start must still hash to what was kept
 /// when the last stage before the start that declares it passed, as `files` shows it now.
@@ -158,13 +168,7 @@ pub fn plan_resume(
     if old.status != RunStatus::Halted {
         return Err(ResumeRefusal::NotHalted);
     }
-    let same_stages = old.stages.len() == workflow.stages.len()
-        && old
-            .stages
-            .iter()
-            .zip(&workflow.stages)
-            .all(|(kept, stage)| kept.name == stage.name);
-    if !same_stages {
+    if !same_stages(old, workflow) {
         return Err(ResumeRefusal::StagesDiffer);
     }
     let first = old

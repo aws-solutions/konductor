@@ -10169,3 +10169,24 @@ fn resumerun_plans_again_once_no_other_start_runs_and_sees_an_output_changed_in_
         );
     });
 }
+
+/// A run whose stages are not the workflow's and whose params are gone is refused for the workflow, which the contract
+/// checks first.
+#[test]
+fn resumerun_refuses_a_changed_stage_list_before_it_reads_the_params() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let mut run = run_state(f.project.path(), &old);
+    run.stages[1].name = "check".to_string();
+    fs::write(state_path(&f, &old, "state.json"), run.to_text()).unwrap();
+    fs::remove_file(state_path(&f, &old, "params.json")).unwrap();
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")),
+        (
+            409,
+            "cannot_resume".to_string(),
+            "workflow_changed".to_string()
+        )
+    );
+}
