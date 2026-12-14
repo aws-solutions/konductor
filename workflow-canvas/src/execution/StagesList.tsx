@@ -37,9 +37,9 @@ function RowCopy({ row }: { row: StageRow }) {
 
 /**
  * Every stage of the recipe as a row: its kind icon, its name, where it is,
- * the latest line of its output and how long it worked. The stage that is
- * waiting for the person is the first row and is outlined, which is the same
- * mark its card carries in the drawing.
+ * the latest line of its output while it works, and how long it worked. The
+ * stage that is waiting for the person is the first row and is outlined,
+ * which is the same mark its card carries in the drawing.
  *
  * With `onPick` a row picks that stage, as clicking its card does, so a
  * person can reach any stage without hunting for its card in a long drawing.

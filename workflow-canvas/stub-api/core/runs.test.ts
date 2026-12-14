@@ -38,6 +38,7 @@ describe('a simulated run', () => {
       run_id: runId,
       workflow: 'hello',
       harness: 'kiro-cli',
+      goal: GOAL,
       status: 'running',
       started_at: '2026-10-24T04:12:05Z',
       finished_at: null,
@@ -217,6 +218,17 @@ describe('the history of simulated runs', () => {
     expect(runs.list('hello', 10)).toMatchObject([
       { goal: GOAL, goal_truncated: false },
     ]);
+  });
+
+  it('gives the whole goal on a read of the run, where the list cuts it', () => {
+    const long = '😀'.repeat(MAX_GOAL_CHARS + 5);
+    const runId = runs.start('hello', ['only'], long);
+    expect(runs.get(runId)?.goal).toBe(long);
+  });
+
+  it('reads an empty goal as empty', () => {
+    const runId = runs.start('hello', ['only'], '');
+    expect(runs.get(runId)?.goal).toBe('');
   });
 });
 

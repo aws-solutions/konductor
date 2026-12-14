@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { WorkflowView } from '../../api/types';
-import { stagePanelView } from './stage-panel';
+import { stageDeclared, stagePanelView } from './stage-panel';
 
 const VIEW: WorkflowView = {
   name: 'hello',
@@ -42,5 +42,31 @@ describe('stagePanelView', () => {
 
   it('has nothing for a stage the saved file no longer holds', () => {
     expect(stagePanelView(VIEW, 'gone', 'kiro-cli')).toBeUndefined();
+  });
+});
+
+describe('stageDeclared', () => {
+  it('takes the output paths and the done_when ids, in the order of the file', () => {
+    const view: WorkflowView = {
+      ...VIEW,
+      stages: VIEW.stages.map((one) =>
+        one.name === 'draft'
+          ? { ...one, done_when: ['readme-exists', 'tests-pass'] }
+          : one,
+      ),
+    };
+
+    expect(stageDeclared(view, 'draft')).toEqual({
+      outputs: ['PLAN.md', 'NOTES.md'],
+      checks: ['readme-exists', 'tests-pass'],
+    });
+  });
+
+  it('gives empty lists for a stage that declares neither', () => {
+    expect(stageDeclared(VIEW, 'review')).toEqual({ outputs: [], checks: [] });
+  });
+
+  it('has nothing for a stage the file does not hold', () => {
+    expect(stageDeclared(VIEW, 'gone')).toBeUndefined();
   });
 });

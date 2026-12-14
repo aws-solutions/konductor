@@ -5,15 +5,16 @@ const NEWLINE = 0x0a;
 
 /**
  * The output file the stub keeps for a stage, as JSON Lines, or `undefined`
- * while its session has not ended. A stage that passed has its final
- * message; one that is blocked has a final message and a standard error tail,
- * unless it was stopped, which keeps nothing, as on the real server.
+ * while its session has not ended. It starts with the stage's prompt. A stage
+ * that passed then has its final message; one that is blocked has a final
+ * message and a standard error tail, unless it was stopped, which keeps
+ * nothing, as on the real server.
  */
 export function stageOutputText(
   name: string,
   stage: RunStage,
 ): string | undefined {
-  const records: StageOutputRecord[] =
+  const session: StageOutputRecord[] =
     stage.status === 'passed'
       ? [{ kind: 'final', text: `The ${name} stage is done.` }]
       : stage.status === 'blocked' && stage.reason !== 'STOPPED'
@@ -25,7 +26,11 @@ export function stageOutputText(
             },
           ]
         : [];
-  if (records.length === 0) return undefined;
+  if (session.length === 0) return undefined;
+  const records = [
+    { kind: 'prompt', text: `You are running stage \`${name}\`.` },
+    ...session,
+  ];
   return records.map((record) => `${JSON.stringify(record)}\n`).join('');
 }
 

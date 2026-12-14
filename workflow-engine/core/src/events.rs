@@ -6,7 +6,7 @@
 //! normal state write and completes a log that a crash cut short. A console event, a line that a session printed, is
 //! shown to clients with the others but never stored, and this module holds the rules that clean such a line and the
 //! tap that a session gives its lines to. The same rules clean the records of a stage's output file
-//! ([`stage_records`]). It does no IO.
+//! ([`stage_file`]). It does no IO.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -261,6 +261,34 @@ pub fn console_text(raw: &str) -> Option<String> {
     (!text.trim().is_empty()).then(|| text.to_string())
 }
 
+/// The most bytes of the detail a blocked stage keeps, as UTF-8.
+pub const MAX_DETAIL_BYTES: usize = 4096;
+
+/// The detail a blocked stage keeps: each line cleaned as a console line is, the lines still apart, and at most
+/// [`MAX_DETAIL_BYTES`] bytes. A format character or a line or paragraph separator reads `?`, so the text shows as it
+/// is stored. `None` when nothing is left.
+pub fn stage_detail(raw: &str) -> Option<String> {
+    let lines: Vec<String> = raw
+        .lines()
+        .map(|line| {
+            let clean: String = redact_line(line)
+                .chars()
+                .map(|c| {
+                    if is_format(c) || matches!(c, '\u{2028}' | '\u{2029}') {
+                        '?'
+                    } else {
+                        c
+                    }
+                })
+                .collect();
+            clean.trim_end().to_string()
+        })
+        .collect();
+    let text = lines.join("\n");
+    let text = cut_line(text.trim(), MAX_DETAIL_BYTES).trim_end();
+    (!text.is_empty()).then(|| text.to_string())
+}
+
 /// Removes the escape sequences that start with `ESC [` (colour, cursor) or `ESC ]` (title, link), and a lone `ESC`.
 fn strip_escapes(raw: &str) -> String {
     let mut clean = String::with_capacity(raw.len());
@@ -395,7 +423,7 @@ fn whole_lines(tail: &str, cap: usize) -> &str {
 /// The most bytes of the text of one record of a stage's output file.
 pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 
-/// The stage output file of a session, as JSON Lines of `{"kind": ..., "text": ...}`: the final message (`final`), the
+/// The records a session gave back, as JSON Lines of `{"kind": ..., "text": ...}`: the final message (`final`), the
 /// tail of standard error (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`] and
 /// then split into records of at most [`MAX_RECORD_BYTES`], so a split never breaks a token before it is judged. Only
 /// the last [`MAX_KEPT_FINAL_BYTES`] of the cleaned final message are kept, after a `cut` record that says how many
@@ -403,18 +431,6 @@ pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 /// [`MAX_SESSION_STDERR_BYTES`], loses its first line ([`whole_lines`]). An empty text gives no record.
 pub fn stage_records(outcome: &SessionOutcome) -> String {
     let mut lines = String::new();
-    let mut push = |kind: &str, text: &str| {
-        let mut rest = text;
-        while !rest.is_empty() {
-            let part = cut_line(rest, MAX_RECORD_BYTES);
-            let mut record = Json::object();
-            record.insert("kind", Json::str(kind));
-            record.insert("text", Json::str(part));
-            lines.push_str(&record.compact());
-            lines.push('\n');
-            rest = &rest[part.len()..];
-        }
-    };
     let message = clean_kept_text(whole_lines(
         &outcome.final_message,
         MAX_SESSION_OUTPUT_BYTES,
@@ -422,20 +438,49 @@ pub fn stage_records(outcome: &SessionOutcome) -> String {
     let kept = keep_tail(&message, MAX_KEPT_FINAL_BYTES);
     if kept.len() < message.len() {
         let dropped = message.len() - kept.len();
-        push(
+        push_records(
+            &mut lines,
             "cut",
             &format!("The first {dropped} bytes of the final message were not kept."),
         );
     }
-    push("final", kept);
-    push(
+    push_records(&mut lines, "final", kept);
+    push_records(
+        &mut lines,
         "stderr",
         &clean_kept_text(whole_lines(&outcome.errors_tail, MAX_SESSION_STDERR_BYTES)),
     );
     for note in &outcome.notes {
-        push("note", &clean_kept_text(note));
+        push_records(&mut lines, "note", &clean_kept_text(note));
     }
     lines
+}
+
+/// A stage's output file: the rendered `prompt` the session was given (`prompt`), cleaned and split as the other
+/// texts, then the [`stage_records`] of the session. Empty when the session gave back nothing, so such a stage keeps
+/// no file.
+pub fn stage_file(prompt: &str, outcome: &SessionOutcome) -> String {
+    let session = stage_records(outcome);
+    if session.is_empty() {
+        return session;
+    }
+    let mut lines = String::new();
+    push_records(&mut lines, "prompt", &clean_kept_text(prompt));
+    lines + &session
+}
+
+/// Appends `text` to `lines` as records of `kind`, each of at most [`MAX_RECORD_BYTES`].
+fn push_records(lines: &mut String, kind: &str, text: &str) {
+    let mut rest = text;
+    while !rest.is_empty() {
+        let part = cut_line(rest, MAX_RECORD_BYTES);
+        let mut record = Json::object();
+        record.insert("kind", Json::str(kind));
+        record.insert("text", Json::str(part));
+        lines.push_str(&record.compact());
+        lines.push('\n');
+        rest = &rest[part.len()..];
+    }
 }
 
 /// Where the lines of one session go. It is made for one launch: the session's stage is fixed in it, and it is closed
@@ -521,6 +566,7 @@ mod tests {
                     name: name.to_string(),
                     status: *status,
                     reported_outputs: Vec::new(),
+                    detail: None,
                 })
                 .collect(),
             checks: BTreeMap::new(),
@@ -842,6 +888,43 @@ mod tests {
 
     const HIDDEN: &str = "(not shown)";
     const AWS_KEY: &str = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+
+    #[test]
+    fn a_stage_detail_keeps_its_lines_hides_secrets_and_drops_colour() {
+        let raw = format!("check t: exit 1\r\n  \u{1b}[31mkey={AWS_KEY}\u{1b}[0m  \n  done\n\n");
+        assert_eq!(
+            stage_detail(&raw).as_deref(),
+            Some("check t: exit 1\n  key=(not shown)\n  done")
+        );
+        assert_eq!(stage_detail(" \n\u{1b}[0m\n"), None);
+    }
+
+    #[test]
+    fn a_stage_detail_shows_format_characters_and_separators_as_question_marks() {
+        let raw = "a.md:\u{202e}gnp.exe\u{200b} not\u{2028}there\u{2029}";
+        assert_eq!(
+            stage_detail(raw).as_deref(),
+            Some("a.md:?gnp.exe? not?there?")
+        );
+    }
+
+    #[test]
+    fn a_stage_detail_hides_a_secret_with_a_format_character_inside() {
+        let raw = "key wJalrXUtnFEMI/K7MDE\u{200b}NG/bPxRfiCYEXAMPLEKEY";
+        assert_eq!(stage_detail(raw).as_deref(), Some("key (not shown)"));
+    }
+
+    #[test]
+    fn a_stage_detail_is_cut_to_its_cap_on_a_character_boundary() {
+        let raw = format!("a{}", "é".repeat(3000));
+        let kept = stage_detail(&raw).expect("a detail");
+        assert_eq!(kept, format!("a{}", "é".repeat(2047)));
+        assert!(kept.len() <= MAX_DETAIL_BYTES);
+        assert_eq!(
+            stage_detail(&"b".repeat(5000)).map(|d| d.len()),
+            Some(MAX_DETAIL_BYTES)
+        );
+    }
 
     #[test]
     fn a_token_with_a_known_prefix_is_not_shown() {
@@ -1198,6 +1281,28 @@ mod tests {
             ]
         );
         assert_eq!(stage_records(&outcome("", "", &[])), "");
+    }
+
+    #[test]
+    fn a_stage_file_starts_with_its_prompt_cleaned_before_it_is_split() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let prompt = format!("{}{key} after", " ".repeat(MAX_RECORD_BYTES - 12));
+        let session = outcome("Done.", "", &[]);
+        let file = stage_file(&prompt, &session);
+        let kept = records(&file);
+        let kinds: Vec<&str> = kept.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(kinds, ["prompt", "prompt", "final"]);
+        assert!(kept.iter().all(|(_, t)| t.len() <= MAX_RECORD_BYTES));
+        assert_eq!(
+            text_of(&kept, "prompt"),
+            format!("{}{HIDDEN} after", " ".repeat(MAX_RECORD_BYTES - 12))
+        );
+        assert!(file.ends_with(&stage_records(&session)), "{file}");
+    }
+
+    #[test]
+    fn a_session_that_gave_back_nothing_keeps_no_prompt_either() {
+        assert_eq!(stage_file("Goal: ship it.", &outcome("", "", &[])), "");
     }
 
     #[test]

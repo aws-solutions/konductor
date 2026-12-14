@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 
 use common::{NoFiles, TempDir};
 use workflow_adapters::canvas::{
-    CanvasConfig, CanvasServer, RunEntry, StartRefusal, StartRequest, StartedRun, MAX_WAITS_IN_ALL,
-    MAX_WAITS_PER_RUN,
+    CanvasConfig, CanvasServer, OpenRoot, QuestionSlot, RunEntry, StartRefusal, StartRequest,
+    StartedRun, TrustAnswer, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN,
 };
 use workflow_adapters::fake_harness::Entry;
 use workflow_adapters::process::current_owner;
@@ -27,8 +27,8 @@ use workflow_adapters::run_lock::{Peek, CLAIM_FILE};
 use workflow_adapters::stop::StopMarker;
 use workflow_adapters::EventSink;
 use workflow_adapters::{
-    check_ports, FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, Library, Row,
-    Scope, Script, SimulatedClock, Status, SystemClock, SystemLauncher,
+    check_ports, FakeHarness, FileRunLock, FileRunStore, FileSource, FileTrustStore, HarnessChoice,
+    Library, Row, Scope, Script, SimulatedClock, Status, SystemClock, SystemLauncher,
 };
 use workflow_core::checks::Project;
 use workflow_core::json::{self, Json};
@@ -122,6 +122,9 @@ impl Harness for LiveHarness {
     }
 }
 
+/// The person at the terminal, as a test plays them: given the request, the answer.
+type Asker = Arc<dyn Fn(&StartRequest) -> TrustAnswer + Send + Sync>;
+
 struct TestEntry {
     project: PathBuf,
     home: PathBuf,
@@ -146,6 +149,22 @@ struct TestEntry {
     check_script: Mutex<Option<String>>,
     /// How many starts have been called, counted before the gate, so a test can wait until its requests are at work.
     entered: AtomicUsize,
+    /// What the question at the terminal answers. `None` is no terminal to ask.
+    asker: Mutex<Option<Asker>>,
+    /// Set while a test plays a question that is open: a start is then refused as the entry of `flow view` refuses it.
+    question_open: Arc<AtomicBool>,
+    /// Called once, when the server takes the place for a question and before the entry takes it, so that a test can
+    /// send a second start at that point. `None` calls nothing.
+    on_reservation: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+}
+
+/// Lets go of the place for a question when it is dropped.
+struct ClearOnDrop(Arc<AtomicBool>);
+
+impl Drop for ClearOnDrop {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 impl TestEntry {
@@ -159,7 +178,27 @@ impl TestEntry {
 }
 
 impl RunEntry for TestEntry {
+    fn ask_to_trust(&self, request: &StartRequest) -> TrustAnswer {
+        let asker = self.asker.lock().unwrap().clone();
+        asker.map_or(TrustAnswer::Unavailable, |ask| ask(request))
+    }
+
+    /// As the entry of `flow view` does: the place for a question is the flag that `start` looks at.
+    fn begin_question(&self) -> Option<QuestionSlot> {
+        let hook = self.on_reservation.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook();
+        }
+        self.question_open
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .ok()
+            .map(|_| Box::new(ClearOnDrop(self.question_open.clone())) as QuestionSlot)
+    }
+
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal> {
+        if self.question_open.load(Ordering::SeqCst) {
+            return Err(StartRefusal::TrustPending);
+        }
         if let Some(entered) = self.start_entered.lock().unwrap().take() {
             let _ = entered.send(());
         }
@@ -320,6 +359,8 @@ enum Placement {
     UserFile,
     /// The root is a file of the project, and the session has no project folder to write new files in.
     NoProject,
+    /// No workflow is open, as for `flow view` with no name. New files go to the project.
+    NothingOpen,
 }
 
 const NO_PROJECT_FIX: &str = "Start flow view in a project, a folder that has a .konductor folder.";
@@ -401,6 +442,9 @@ fn build_fixture_with(
         seen: Mutex::new(Vec::new()),
         check_script: Mutex::new(None),
         entered: AtomicUsize::new(0),
+        asker: Mutex::new(None),
+        question_open: Arc::new(AtomicBool::new(false)),
+        on_reservation: Mutex::new(None),
     });
     let clock = Arc::new(TestClock::default());
     let mut config = config_of(
@@ -456,13 +500,15 @@ fn config_of(
     owner_check: Duration,
 ) -> CanvasConfig {
     CanvasConfig {
-        root: "hello".to_string(),
-        source: FileSource::under(root_folder),
-        scope: if placement == Placement::UserFile {
-            Scope::User
-        } else {
-            Scope::Project
-        },
+        root: (placement != Placement::NothingOpen).then(|| OpenRoot {
+            name: "hello".to_string(),
+            source: FileSource::under(root_folder),
+            scope: if placement == Placement::UserFile {
+                Scope::User
+            } else {
+                Scope::Project
+            },
+        }),
         new_files: if placement == Placement::NoProject {
             Err(NO_PROJECT_FIX.to_string())
         } else {
@@ -474,6 +520,7 @@ fn config_of(
         harness: "fake".to_string(),
         konductor_version: "1.2.3-test".to_string(),
         page_dir: page.to_path_buf(),
+        port: None,
         launch_code: CODE.to_string(),
         entry,
         clock,
@@ -2483,6 +2530,481 @@ fn a_run_of_an_untrusted_workflow_is_refused_with_the_command_to_run() {
     assert!(!f.project.path().join(".konductor/runs").exists());
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// The trust question at the terminal of flow view
+
+/// A person who trusts what the request holds: the record is for the hash of the bytes in the request, which are the
+/// bytes that were shown.
+fn trusting(home: PathBuf, key: String) -> Asker {
+    Arc::new(move |request| {
+        let hash = request.checked.trust_inputs.hash(&[]);
+        FileTrustStore::new(Some(&home))
+            .record(&key, request.name, &hash)
+            .unwrap();
+        TrustAnswer::Yes
+    })
+}
+
+fn play(f: &Fixture, asker: Asker) {
+    *f.entry.asker.lock().unwrap() = Some(asker);
+}
+
+fn hello_path(f: &Fixture) -> PathBuf {
+    f.project.path().join(".konductor/workflows/hello.yml")
+}
+
+#[test]
+fn each_answer_of_the_terminal_maps_to_its_code() {
+    let _serial = one_at_a_time();
+    let table = [
+        (TrustAnswer::No, "trust_declined", false),
+        (TrustAnswer::Busy, "trust_pending", false),
+        (TrustAnswer::TimedOut, "trust_required", true),
+        (TrustAnswer::Cancelled, "trust_required", true),
+        (TrustAnswer::TooLong, "trust_required", true),
+        (TrustAnswer::Cooldown, "trust_required", true),
+        (TrustAnswer::Locked, "trust_required", true),
+        (TrustAnswer::Unavailable, "trust_required", true),
+    ];
+    for (answer, code, has_fix) in table {
+        let f = signed_in();
+        play(&f, Arc::new(move |_| answer));
+        let reply = call(&f, "POST", "/api/run", Some(run_body()));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (409, code),
+            "{answer:?}"
+        );
+        assert_eq!(reply.json().get("fix").is_some(), has_fix, "{answer:?}");
+        let said = reply
+            .json()
+            .get("error")
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_string();
+        let unanswered = said == "The trust question was not answered in time.";
+        assert_eq!(
+            unanswered,
+            matches!(answer, TrustAnswer::TimedOut | TrustAnswer::Cancelled),
+            "{answer:?}: {said}"
+        );
+        // The question is asked once and the start is not tried again, and nothing began.
+        assert_eq!(f.entry.entered.load(Ordering::SeqCst), 1, "{answer:?}");
+        assert!(!f.project.path().join(".konductor/runs").exists());
+    }
+    let f = signed_in();
+    play(
+        &f,
+        trusting(f.home.path().to_path_buf(), f.entry.repo_key()),
+    );
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    assert_eq!(f.entry.entered.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn no_question_is_put_when_the_workflow_is_already_trusted() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    play(
+        &f,
+        Arc::new(move |_| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            TrustAnswer::No
+        }),
+    );
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_save_during_the_question_does_not_change_what_runs() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let path = hello_path(&f);
+    let shown = Arc::new(Mutex::new(String::new()));
+    let (seen_hash, rewrite) = (shown.clone(), path.clone());
+    let record = trusting(f.home.path().to_path_buf(), f.entry.repo_key());
+    play(
+        &f,
+        Arc::new(move |request| {
+            *seen_hash.lock().unwrap() = sha256_hex(request.found.text.as_bytes());
+            let answer = record(request);
+            // The page saves other bytes while the person reads.
+            fs::write(&rewrite, HELLO.replace("Say hello", "Say something else")).unwrap();
+            answer
+        }),
+    );
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let shown = shown.lock().unwrap().clone();
+    let seen = f.entry.seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].workflow_hash(), Some(shown.as_str()));
+    assert_eq!(seen[0].workflow_text(), Some(HELLO));
+    // The file on disk is the new one: the run did not read it.
+    drop(seen);
+    assert!(fs::read_to_string(&path)
+        .unwrap()
+        .contains("Say something else"));
+}
+
+#[test]
+fn a_workflow_that_is_still_untrusted_after_a_yes_is_asked_once_and_refused() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    // A yes that records nothing, as a record that could not be written.
+    play(
+        &f,
+        Arc::new(move |_| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            TrustAnswer::Yes
+        }),
+    );
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (409, "trust_required")
+    );
+    assert!(reply.json().get("fix").is_some());
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    assert_eq!(f.entry.entered.load(Ordering::SeqCst), 2);
+}
+
+/// A question that is open, played by a test: it tells the test it is open, and answers `answer` when the test lets it.
+fn open_question(f: &Fixture, answer: TrustAnswer) -> (mpsc::Receiver<()>, mpsc::Sender<()>) {
+    let (open_tx, open_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (open_tx, release_rx) = (Mutex::new(open_tx), Mutex::new(release_rx));
+    let record = trusting(f.home.path().to_path_buf(), f.entry.repo_key());
+    play(
+        f,
+        Arc::new(move |request| {
+            let _ = open_tx.lock().unwrap().send(());
+            let _ = release_rx
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(20));
+            if answer == TrustAnswer::Yes {
+                return record(request);
+            }
+            answer
+        }),
+    );
+    (open_rx, release_tx)
+}
+
+fn post_run_in_a_thread(f: &Fixture) -> std::thread::JoinHandle<Reply> {
+    let (port, request) = (f.port, run_request(f));
+    std::thread::spawn(move || raw(port, request.as_bytes()))
+}
+
+/// The root moves by a `create` here. An `open` takes the same two locks and bumps the same `generation`, and
+/// `opening_another_workflow_during_the_question_starts_nothing` runs it with an `open` on a session that began with
+/// nothing open.
+#[test]
+fn the_root_moving_during_the_question_starts_nothing() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let (open, release) = open_question(&f, TrustAnswer::Yes);
+    let _open = OpenOnDrop(release.clone());
+    let run = post_run_in_a_thread(&f);
+    open.recv_timeout(Duration::from_secs(10))
+        .expect("the question is open");
+    // The server is not held while the question is open: a create answers, and it moves the root.
+    let created = create(&f, "other", &text_named("other"));
+    assert_eq!(created.status, 200, "{}", created.body);
+    release.send(()).unwrap();
+    let reply = run.join().unwrap();
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (403, "read_only_workflow"),
+        "{}",
+        reply.body
+    );
+    assert!(f.entry.seen.lock().unwrap().is_empty());
+    assert!(!f.project.path().join(".konductor/runs").exists());
+}
+
+#[test]
+fn stop_during_the_question_answers_trust_required_and_starts_nothing() {
+    let _serial = one_at_a_time();
+    let mut f = signed_in();
+    let (open, release) = open_question(&f, TrustAnswer::Yes);
+    let _open = OpenOnDrop(release.clone());
+    let run = post_run_in_a_thread(&f);
+    open.recv_timeout(Duration::from_secs(10))
+        .expect("the question is open");
+    // The stop is not held up by the question, which holds no lock of the server.
+    f.server.take().unwrap().stop(Duration::from_secs(5));
+    release.send(()).unwrap();
+    let reply = run.join().unwrap();
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (409, "trust_required"),
+        "{}",
+        reply.body
+    );
+    assert!(f.entry.seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn other_calls_are_answered_while_a_question_is_open() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let (open, release) = open_question(&f, TrustAnswer::No);
+    let _open = OpenOnDrop(release.clone());
+    let run = post_run_in_a_thread(&f);
+    open.recv_timeout(Duration::from_secs(10))
+        .expect("the question is open");
+    let listed = call(&f, "GET", "/api/workflows", None);
+    assert_eq!(listed.status, 200, "{}", listed.body);
+    let created = create(&f, "second", &text_named("second"));
+    assert_eq!(created.status, 200, "{}", created.body);
+    release.send(()).unwrap();
+    assert_eq!(run.join().unwrap().code(), "trust_declined");
+}
+
+/// While a question is open no other Run starts, whatever its workflow: it would write to the terminal that the person
+/// is reading. Here the workflow is trusted by a record made elsewhere while the question is open, so only the open
+/// question can be the reason for the refusal.
+#[test]
+fn a_run_of_a_trusted_workflow_is_refused_while_a_question_is_open() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let (open_tx, open_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (open_tx, release_rx) = (Mutex::new(open_tx), Mutex::new(release_rx));
+    let entry = f.entry.clone();
+    play(
+        &f,
+        Arc::new(move |_| {
+            entry.question_open.store(true, Ordering::SeqCst);
+            let _ = open_tx.lock().unwrap().send(());
+            let _ = release_rx
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(20));
+            entry.question_open.store(false, Ordering::SeqCst);
+            TrustAnswer::No
+        }),
+    );
+    let _open = OpenOnDrop(release_tx.clone());
+    let run = post_run_in_a_thread(&f);
+    open_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the question is open");
+    trust(&f);
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (409, "trust_pending"),
+        "{}",
+        reply.body
+    );
+    assert!(reply.json().get("fix").is_none());
+    assert!(f.entry.seen.lock().unwrap().is_empty());
+    assert!(!f.project.path().join(".konductor/runs").exists());
+    release_tx.send(()).unwrap();
+    assert_eq!(run.join().unwrap().code(), "trust_declined");
+    // The question is over, so a Run of the trusted workflow starts.
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+}
+
+/// The place for the question is taken when the start is refused for trust, under the lock for starts, and not when the
+/// entry begins to show the question. Here the asker never takes the place itself, so a start that is refused as
+/// pending between the refusal and the question can only be refused because of that first step.
+#[test]
+fn a_start_between_the_reservation_and_the_question_is_refused_as_pending() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let (reached_tx, reached_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let (reached_tx, release_rx) = (Mutex::new(reached_tx), Mutex::new(release_rx));
+    play(
+        &f,
+        Arc::new(move |_| {
+            // The entry is asked, which is after the place was taken and before anything is shown.
+            let _ = reached_tx.lock().unwrap().send(());
+            let _ = release_rx
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(20));
+            TrustAnswer::No
+        }),
+    );
+    let _open = OpenOnDrop(release_tx.clone());
+    let run = post_run_in_a_thread(&f);
+    reached_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the entry was asked");
+    trust(&f);
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (409, "trust_pending"),
+        "{}",
+        reply.body
+    );
+    assert!(f.entry.seen.lock().unwrap().is_empty());
+    release_tx.send(()).unwrap();
+    assert_eq!(run.join().unwrap().code(), "trust_declined");
+    // The place is let go with the answer, so a start now goes through.
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+}
+
+/// The place for the question is taken while the server holds the lock for starts: a second start that arrives before
+/// the entry takes the place waits on that lock, and it finds the place taken when it gets it. Taken after the lock is
+/// let go, the second start would run its checks and be refused for trust, not as pending.
+#[test]
+fn the_place_for_the_question_is_taken_under_the_lock_for_starts() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let (reached_tx, reached_rx) = mpsc::channel::<()>();
+    let (go_tx, go_rx) = mpsc::channel::<()>();
+    let (reached_tx, go_rx) = (Mutex::new(reached_tx), Mutex::new(go_rx));
+    *f.entry.on_reservation.lock().unwrap() = Some(Arc::new(move || {
+        let _ = reached_tx.lock().unwrap().send(());
+        let _ = go_rx.lock().unwrap().recv_timeout(Duration::from_secs(20));
+    }));
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let release_rx = Mutex::new(release_rx);
+    play(
+        &f,
+        Arc::new(move |_| {
+            let _ = release_rx
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(20));
+            TrustAnswer::No
+        }),
+    );
+    let _open = OpenOnDrop(release_tx.clone());
+    let _go = OpenOnDrop(go_tx.clone());
+    let first = post_run_in_a_thread(&f);
+    reached_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the server reached the reservation");
+    // The first start has been counted; a second one that got past the lock would count at once, and the wait is the
+    // time that it is given to do so.
+    let counted = f.entry.entered.load(Ordering::SeqCst);
+    let second = post_run_in_a_thread(&f);
+    let deadline = Instant::now() + Duration::from_millis(300);
+    while Instant::now() < deadline && f.entry.entered.load(Ordering::SeqCst) == counted {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(
+        f.entry.entered.load(Ordering::SeqCst),
+        counted,
+        "a second start ran its checks before the place was taken"
+    );
+    go_tx.send(()).unwrap();
+    let reply = second.join().unwrap();
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (409, "trust_pending"),
+        "{}",
+        reply.body
+    );
+    release_tx.send(()).unwrap();
+    assert_eq!(first.join().unwrap().code(), "trust_declined");
+}
+
+/// A refusal that comes before anything is asked lets the place go too: the entry has no terminal here, so the Run is
+/// refused for trust, and a Run after a trust made elsewhere starts.
+#[test]
+fn the_place_for_the_question_is_let_go_when_nothing_was_asked() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (409, "trust_required"),
+        "{}",
+        reply.body
+    );
+    assert!(!f.entry.question_open.load(Ordering::SeqCst));
+    trust(&f);
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+}
+
+/// A yes trusts the text of the workflow and not the goal of the Run that asked. The next Run of the same bytes with
+/// another goal starts with no question. This is the trust model, as `flow trust` has it, and the question says so.
+#[test]
+fn a_yes_does_not_cover_the_goal_so_a_run_with_another_goal_asks_nothing() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    let record = trusting(f.home.path().to_path_buf(), f.entry.repo_key());
+    play(
+        &f,
+        Arc::new(move |request| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            record(request)
+        }),
+    );
+    let first = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(first.status, 202, "{}", first.body);
+    let run_id = first
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &run_id, "passed");
+    let other = "{\"params\":{\"goal\":\"Say something else\"}}";
+    let second = call(&f, "POST", "/api/run", Some(other));
+    assert_eq!(second.status, 202, "{}", second.body);
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "only the first Run asked");
+    let seen = f.entry.seen.lock().unwrap();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[0].goal, "Say hello");
+    assert_eq!(seen[1].goal, "Say something else");
+}
+
+/// The page cannot answer the question: a `trust` or `yes` key in the run body is refused as a bad request, asks
+/// nothing and leaves the open question open.
+#[test]
+fn an_extra_key_in_the_run_body_does_not_answer_the_question() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let (open, release) = open_question(&f, TrustAnswer::No);
+    let _open = OpenOnDrop(release.clone());
+    let run = post_run_in_a_thread(&f);
+    open.recv_timeout(Duration::from_secs(10))
+        .expect("the question is open");
+    for body in [
+        "{\"params\":{\"goal\":\"Say hello\"},\"trust\":true}",
+        "{\"params\":{\"goal\":\"Say hello\"},\"yes\":true}",
+    ] {
+        let request = run_request(&f).replace(run_body(), body).replace(
+            &format!("Content-Length: {}", run_body().len()),
+            &format!("Content-Length: {}", body.len()),
+        );
+        let reply = raw(f.port, request.as_bytes());
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (400, "bad_request"),
+            "{}",
+            reply.body
+        );
+    }
+    assert!(f.entry.seen.lock().unwrap().is_empty());
+    release.send(()).unwrap();
+    assert_eq!(run.join().unwrap().code(), "trust_declined");
+    assert!(f.entry.seen.lock().unwrap().is_empty());
+}
+
 #[test]
 fn a_trusted_run_goes_through_the_fake_harness_and_passes() {
     let _serial = one_at_a_time();
@@ -2908,6 +3430,7 @@ fn dead_run(project: &Path) -> String {
                     StageStatus::Pending
                 },
                 reported_outputs: Vec::new(),
+                detail: None,
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -2936,13 +3459,26 @@ fn write_run(
     started: &str,
     status: RunStatus,
 ) {
+    write_run_on(project, id, workflow, goal, started, status, "fake");
+}
+
+/// [`write_run`] for a run that `flow run` recorded as made on the harness `harness`.
+fn write_run_on(
+    project: &Path,
+    id: &str,
+    workflow: &str,
+    goal: &str,
+    started: &str,
+    status: RunStatus,
+    harness: &str,
+) {
     let mut store = FileRunStore::open(project).unwrap();
     fs::create_dir(store.runs_dir().join(id)).unwrap();
     let finished = status != RunStatus::Running;
     let run = Run {
         run_id: id.to_string(),
         workflow: workflow.to_string(),
-        harness: "fake".to_string(),
+        harness: harness.to_string(),
         goal: goal.to_string(),
         status,
         started_at: parse_timestamp(started).unwrap(),
@@ -2956,6 +3492,7 @@ fn write_run(
                 StageStatus::Running
             },
             reported_outputs: Vec::new(),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -3231,6 +3768,146 @@ fn listruns_lists_a_run_from_before_goals_were_kept_with_an_empty_goal() {
     let rows = rows_of(&call(&f, "GET", "/api/runs", None));
     assert_eq!(field(&rows[0], "goal"), "");
     assert_eq!(rows[0].get("goal_truncated"), Some(&Json::Bool(false)));
+}
+
+fn goal_of_run(f: &Fixture, id: &str) -> Option<Json> {
+    let reply = call(f, "GET", &format!("/api/runs/{id}"), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    reply
+        .json()
+        .get("run")
+        .and_then(|run| run.get("goal"))
+        .cloned()
+}
+
+#[test]
+fn getrun_gives_the_whole_goal_where_the_list_gives_it_cut() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let over = format!("{}😀", "é".repeat(2048));
+    write_run(
+        f.project.path(),
+        "20261024-0412-aaaaa",
+        "hello",
+        &over,
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    assert_eq!(
+        goal_of_run(&f, "20261024-0412-aaaaa"),
+        Some(Json::Str(over))
+    );
+    let rows = rows_of(&call(&f, "GET", "/api/runs", None));
+    assert_eq!(field(&rows[0], "goal"), "é".repeat(2048));
+}
+
+#[test]
+fn getrun_gives_an_empty_goal_as_empty() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    write_run(
+        f.project.path(),
+        "20261024-0412-aaaaa",
+        "hello",
+        "",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    assert_eq!(
+        goal_of_run(&f, "20261024-0412-aaaaa"),
+        Some(Json::Str(String::new()))
+    );
+}
+
+#[test]
+fn getrun_reads_a_run_from_before_goals_were_kept_with_an_empty_goal() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    write_run(
+        project,
+        "20261024-0412-aaaaa",
+        "hello",
+        "gone",
+        "2026-10-24T04:12:05Z",
+        RunStatus::Passed,
+    );
+    let state = project.join(".konductor/runs/20261024-0412-aaaaa/state.json");
+    let text = fs::read_to_string(&state)
+        .unwrap()
+        .replace("  \"goal\": \"gone\",\n", "");
+    assert!(!text.contains("goal"));
+    fs::write(&state, text).unwrap();
+    assert_eq!(
+        goal_of_run(&f, "20261024-0412-aaaaa"),
+        Some(Json::Str(String::new()))
+    );
+}
+
+/// The values of the contract's `Harness` enum, read from `workflow-canvas/api/openapi.yaml`.
+fn contract_harnesses() -> Vec<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api/openapi.yaml");
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut lines = text.lines().skip_while(|line| *line != "    Harness:");
+    let enum_line = lines
+        .find(|line| line.trim_start().starts_with("enum:"))
+        .expect("the Harness schema has an enum");
+    enum_line
+        .trim_start()
+        .trim_start_matches("enum:")
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split(',')
+        .map(|name| name.trim().to_string())
+        .collect()
+}
+
+/// A run that `flow run` recorded on any harness, the ACP ones included, is listed and read with that harness name, and
+/// the contract's `Harness` enum names it, so a client that checks the answer against the contract accepts it.
+#[test]
+fn a_run_recorded_on_an_acp_harness_is_listed_and_read_with_a_name_the_contract_allows() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let contract = contract_harnesses();
+    let every_choice = [
+        HarnessChoice::KiroCli,
+        HarnessChoice::Claude,
+        HarnessChoice::KiroCliAcp,
+        HarnessChoice::ClaudeAcp,
+        HarnessChoice::Fake {
+            script: PathBuf::from("script"),
+        },
+    ];
+    for (n, choice) in every_choice.iter().enumerate() {
+        let id = format!("20261024-040{n}-aaaaa");
+        let started = format!("2026-10-24T04:0{n}:00Z");
+        write_run_on(
+            project,
+            &id,
+            "hello",
+            "Over a harness",
+            &started,
+            RunStatus::Passed,
+            choice.name(),
+        );
+        let listed = rows_of(&call(&f, "GET", "/api/runs", None));
+        let row = listed
+            .iter()
+            .find(|row| field(row, "run_id") == id)
+            .expect("the run is listed");
+        assert_eq!(field(row, "harness"), choice.name());
+        let read = call(&f, "GET", &format!("/api/runs/{id}"), None);
+        assert_eq!(read.status, 200, "{}", read.body);
+        let run = read.json().get("run").cloned().expect("the run");
+        assert_eq!(field(&run, "harness"), choice.name());
+        assert!(
+            contract.iter().any(|name| name == choice.name()),
+            "the contract's Harness enum {contract:?} does not name {}",
+            choice.name()
+        );
+    }
 }
 
 /// The ids and start times of `count` runs, one to a minute, from midnight of 24 October 2026.
@@ -3704,6 +4381,7 @@ fn a_run_answer_holds_one_check_state_for_each_check() {
             "checks",
             "exit_code",
             "finished_at",
+            "goal",
             "harness",
             "order",
             "run_id",
@@ -3998,6 +4676,7 @@ fn put_run_with(
                 name: name.to_string(),
                 status,
                 reported_outputs: Vec::new(),
+                detail: None,
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -4748,6 +5427,7 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
             name: "write".to_string(),
             status: StageStatus::Passed,
             reported_outputs: paths(&["DRAFT.md"]),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -4779,6 +5459,63 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
     );
 }
 
+#[test]
+fn a_blocked_stage_serves_its_detail_on_the_run_and_its_event_and_a_passed_one_serves_none() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let id = "20261024-0412-ddddd";
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    fs::create_dir(store.runs_dir().join(id)).unwrap();
+    let mut run = state_with_reported(
+        id,
+        StageStatus::Blocked(workflow_core::Reason::OutputMissing),
+        &[],
+    );
+    run.stages[0].detail = Some("DESIGN.md: not there".to_string());
+    run.stages.insert(
+        0,
+        StageState {
+            name: "plan".to_string(),
+            status: StageStatus::Passed,
+            reported_outputs: Vec::new(),
+            detail: Some("a passed stage keeps none".to_string()),
+        },
+    );
+    store.write_state(id, &run.to_text()).unwrap();
+    let reply = call(&f, "GET", &format!("/api/runs/{id}"), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let stages = reply
+        .json()
+        .get("run")
+        .and_then(|r| r.get("stages"))
+        .cloned()
+        .unwrap();
+    let detail_of = |stage: &Json| {
+        stage
+            .get("detail")
+            .and_then(Json::as_str)
+            .map(str::to_string)
+    };
+    assert_eq!(
+        detail_of(stages.get("write").unwrap()).as_deref(),
+        Some("DESIGN.md: not there"),
+        "{}",
+        reply.body
+    );
+    assert_eq!(
+        detail_of(stages.get("plan").unwrap()),
+        None,
+        "{}",
+        reply.body
+    );
+    let events = follow(f.port, f.token.as_ref().unwrap(), id);
+    for event in &events {
+        let want = (kind_of(event) == "write blocked").then_some("DESIGN.md: not there");
+        assert_eq!(detail_of(event).as_deref(), want, "{}", event.compact());
+    }
+    assert!(events.iter().any(|e| kind_of(e) == "write blocked"));
+}
+
 fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run {
     let ended = status != StageStatus::Running;
     Run {
@@ -4798,6 +5535,7 @@ fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run 
             name: "write".to_string(),
             status,
             reported_outputs: paths(reported),
+            detail: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -6748,10 +7486,7 @@ fn a_run_keeps_the_output_of_each_stage_and_the_read_gives_it_back() {
         assert_eq!(reply.status, 200, "{}", reply.body);
         let body = reply.json();
         assert_eq!(body.get("size").and_then(Json::as_u64), Some(kept));
-        assert_eq!(
-            kinds_and_next(&reply).0.first().map(String::as_str),
-            Some("final")
-        );
+        assert_eq!(kinds_and_next(&reply).0[..2], ["prompt", "final"]);
     }
 }
 
@@ -7384,11 +8119,16 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         seen: Mutex::new(Vec::new()),
         check_script: Mutex::new(None),
         entered: AtomicUsize::new(0),
+        asker: Mutex::new(None),
+        question_open: Arc::new(AtomicBool::new(false)),
+        on_reservation: Mutex::new(None),
     });
     let second = CanvasServer::start(CanvasConfig {
-        root: "hello".to_string(),
-        source: FileSource::under(first.project.path()),
-        scope: Scope::Project,
+        root: Some(OpenRoot {
+            name: "hello".to_string(),
+            source: FileSource::under(first.project.path()),
+            scope: Scope::Project,
+        }),
         new_files: Ok(FileSource::under(first.project.path())),
         library: leaked(Library::none()),
         project_root: first.project.path().to_path_buf(),
@@ -7396,6 +8136,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         harness: "fake".to_string(),
         konductor_version: "1.2.3-test".to_string(),
         page_dir: first._page.path().to_path_buf(),
+        port: None,
         launch_code: CODE.to_string(),
         entry,
         clock: Arc::new(SystemClock),
@@ -9091,4 +9832,405 @@ fn the_open_path_answers_405_with_allow_post() {
         );
         assert_eq!(reply.header("allow"), Some("POST"), "{method}");
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A session with no workflow open (`flow view` with no name)
+
+/// The body of a save (`with_hash`) or a check, with the name of the workflow when there is one.
+fn named_body(name: Option<&str>, with_hash: bool) -> String {
+    let mut body = Json::object();
+    if let Some(name) = name {
+        body.insert("name", Json::str(name));
+    }
+    body.insert("text", Json::str(HELLO));
+    if with_hash {
+        body.insert("base_hash", Json::Null);
+    }
+    body.compact()
+}
+
+#[test]
+fn a_session_with_nothing_open_has_no_root_field_and_keeps_the_project_root() {
+    let _serial = one_at_a_time();
+    let mut f = build_fixture_placed(
+        None,
+        None,
+        None,
+        Placement::NothingOpen,
+        leaked(Library::none()),
+    );
+    let json = session_of(&mut f);
+    assert!(json.get("root").is_none(), "{json:?}");
+    assert!(json.get("project_root").is_some(), "{json:?}");
+    assert!(json.get("token").is_some(), "{json:?}");
+}
+
+#[test]
+fn with_nothing_open_the_four_operations_on_the_root_are_409_no_workflow_open() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let before = listing(&project_workflows(&f));
+    let calls = [
+        ("GET", "/api/workflow", None),
+        ("PUT", "/api/workflow", Some(save_body(HELLO, None))),
+        ("POST", "/api/validate", Some(named_body(None, false))),
+        ("POST", "/api/run", Some(run_body().to_string())),
+    ];
+    for (method, path, body) in calls {
+        let reply = call(&f, method, path, body.as_deref());
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (409, "no_workflow_open"),
+            "{method} {path}: {}",
+            reply.body
+        );
+        assert!(
+            !message_of(&reply, "fix").is_empty(),
+            "{method} {path} has a fix"
+        );
+    }
+    // A name does not make a root of a workflow that is not open, even one that is in the folder.
+    let mut run = Json::object();
+    run.insert("name", Json::str("hello"));
+    let mut params = Json::object();
+    params.insert("goal", Json::str("Say hello"));
+    run.insert("params", params);
+    for (method, path, body) in [
+        ("PUT", "/api/workflow", named_body(Some("hello"), true)),
+        ("POST", "/api/validate", named_body(Some("hello"), false)),
+        ("POST", "/api/run", run.compact()),
+    ] {
+        let reply = call(&f, method, path, Some(&body));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (409, "no_workflow_open"),
+            "{method} {path} named: {}",
+            reply.body
+        );
+    }
+    assert_eq!(
+        listing(&project_workflows(&f)),
+        before,
+        "nothing was written"
+    );
+}
+
+/// With nothing open there is nothing to trust: `no_workflow_open` is answered before the trust refusals, the person at
+/// the terminal is not asked, and nothing is recorded as trusted, whatever the answer would have been.
+#[test]
+fn with_nothing_open_a_run_is_no_workflow_open_before_any_trust_check_and_nothing_is_asked() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let counted = asked.clone();
+    play(
+        &f,
+        Arc::new(move |_| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            TrustAnswer::Yes
+        }),
+    );
+    for body in [run_body().to_string(), {
+        let mut named = Json::object();
+        named.insert("name", Json::str("hello"));
+        let mut params = Json::object();
+        params.insert("goal", Json::str("Say hello"));
+        named.insert("params", params);
+        named.compact()
+    }] {
+        let reply = call(&f, "POST", "/api/run", Some(&body));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (409, "no_workflow_open"),
+            "{}",
+            reply.body
+        );
+    }
+    assert_eq!(asked.load(Ordering::SeqCst), 0, "nothing was asked");
+    assert_eq!(
+        f.entry.entered.load(Ordering::SeqCst),
+        0,
+        "no start was tried"
+    );
+    assert!(!f.project.path().join(".konductor/runs").exists());
+}
+
+/// A Run on a workflow opened from the page after a start with no name asks about that workflow: the question carries
+/// its name and its bytes, and the run keeps those bytes.
+#[test]
+fn a_run_on_a_workflow_opened_after_nothing_was_open_asks_about_that_workflow_with_its_name_and_bytes(
+) {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    // `other`, not the default `hello`, so a stale or default name cannot pass.
+    let other = text_named("other");
+    fs::write(project_workflows(&f).join("other.yml"), &other).unwrap();
+    let opened = call(&f, "POST", OPEN, Some(&open_body("other")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    let shown = Arc::new(Mutex::new((String::new(), String::new())));
+    let (into, record) = (
+        shown.clone(),
+        trusting(f.home.path().to_path_buf(), f.entry.repo_key()),
+    );
+    play(
+        &f,
+        Arc::new(move |request| {
+            *into.lock().unwrap() = (
+                request.name.to_string(),
+                sha256_hex(request.found.text.as_bytes()),
+            );
+            record(request)
+        }),
+    );
+    let reply = call(&f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let (name, hash) = shown.lock().unwrap().clone();
+    assert_eq!(name, "other");
+    assert_eq!(hash, sha256_hex(other.as_bytes()));
+    let seen = f.entry.seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].workflow_hash(), Some(hash.as_str()));
+    assert_eq!(seen[0].workflow_text(), Some(other.as_str()));
+}
+
+/// The same move as `the_root_moving_during_the_question_starts_nothing`, by an `open` and on a session that began
+/// with nothing open: the answer was for `hello`, so nothing starts and nothing is recorded for `other`.
+#[test]
+fn opening_another_workflow_during_the_question_starts_nothing() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    fs::write(project_workflows(&f).join("other.yml"), text_named("other")).unwrap();
+    let opened = call(&f, "POST", OPEN, Some(&open_body("hello")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    let (open, release) = open_question(&f, TrustAnswer::Yes);
+    let _open = OpenOnDrop(release.clone());
+    let run = post_run_in_a_thread(&f);
+    open.recv_timeout(Duration::from_secs(10))
+        .expect("the question is open");
+    let moved = call(&f, "POST", OPEN, Some(&open_body("other")));
+    assert_eq!(moved.status, 200, "{}", moved.body);
+    release.send(()).unwrap();
+    let reply = run.join().unwrap();
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (403, "read_only_workflow"),
+        "{}",
+        reply.body
+    );
+    assert!(f.entry.seen.lock().unwrap().is_empty());
+    assert!(!f.project.path().join(".konductor/runs").exists());
+}
+
+#[test]
+fn with_nothing_open_a_body_or_a_name_that_is_malformed_is_still_a_400_or_422_first() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let bad_name = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&named_body(Some("Not A Name"), true)),
+    );
+    assert_eq!(
+        (bad_name.status, bad_name.code().as_str()),
+        (400, "bad_name")
+    );
+    let bad_body = call(&f, "PUT", "/api/workflow", Some("[]"));
+    assert_eq!(
+        (bad_body.status, bad_body.code().as_str()),
+        (400, "bad_request")
+    );
+    let no_goal = call(&f, "POST", "/api/run", Some("{\"params\":{}}"));
+    assert_eq!(
+        (no_goal.status, no_goal.code().as_str()),
+        (422, "bad_params")
+    );
+}
+
+#[test]
+fn with_nothing_open_listruns_is_an_empty_list_and_not_a_refusal() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let reply = call(&f, "GET", "/api/runs", None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(reply.body, "{\"runs\":[]}");
+}
+
+#[test]
+fn an_open_or_a_create_with_nothing_open_sets_the_root_and_the_four_operations_work() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let opened = call(&f, "POST", OPEN, Some(&open_body("hello")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    assert_eq!(root_of(&f), "hello");
+    let hash = hash_of(&f);
+    let changed = format!("{HELLO}# saved with nothing open at the start\n");
+    let saved = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&save_body(&changed, Some(&hash))),
+    );
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    // The save went to the file that was opened.
+    assert_eq!(
+        fs::read_to_string(project_workflows(&f).join("hello.yml")).unwrap(),
+        changed
+    );
+    let other = signed_in_placed(Placement::NothingOpen);
+    let created = call(
+        &other,
+        "POST",
+        CREATE,
+        Some(&create_body("fresh", &text_named("fresh"))),
+    );
+    assert_eq!(created.status, 200, "{}", created.body);
+    assert_eq!(root_of(&other), "fresh");
+    assert_eq!(
+        fs::read_to_string(project_workflows(&other).join("fresh.yml")).unwrap(),
+        text_named("fresh")
+    );
+}
+
+#[test]
+fn a_copy_from_the_library_with_nothing_open_sets_the_root_and_the_old_name_is_then_read_only() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::NothingOpen, small_library());
+    let copied = call(
+        &f,
+        "POST",
+        &format!("{}/copy", entry_path("ready")),
+        Some(&copy_body("mine")),
+    );
+    assert_eq!(copied.status, 200, "{}", copied.body);
+    assert_eq!(root_of(&f), "mine");
+    assert_eq!(
+        fs::read_to_string(project_workflows(&f).join("mine.yml")).unwrap(),
+        shipped_text()
+    );
+    // The root moved from nothing to `mine`, so a page that still names another workflow is refused as a stale page.
+    let stale = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&named_body(Some("hello"), true)),
+    );
+    assert_eq!(
+        (stale.status, stale.code().as_str()),
+        (403, "read_only_workflow"),
+        "{}",
+        stale.body
+    );
+    // After a second move (an open) the name of the copy is no longer the root, so it is stale too. This checks the
+    // names the root answers to; the generation counter itself is pinned in the unit tests of `new_file.rs`.
+    let opened = call(&f, "POST", OPEN, Some(&open_body("hello")));
+    assert_eq!(opened.status, 200, "{}", opened.body);
+    let stale = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&named_body(Some("mine"), true)),
+    );
+    assert_eq!(
+        (stale.status, stale.code().as_str()),
+        (403, "read_only_workflow"),
+        "{}",
+        stale.body
+    );
+}
+
+/// The body of a check, which has a text and no `base_hash`.
+fn check_body(text: &str) -> String {
+    let mut body = Json::object();
+    body.insert("text", Json::str(text));
+    body.compact()
+}
+
+#[test]
+fn with_nothing_open_the_409_comes_before_the_hash_the_text_and_the_name_checks() {
+    let _serial = one_at_a_time();
+    let f = signed_in_placed(Placement::NothingOpen);
+    let too_large = "a".repeat(262_145);
+    let mut bad_hash = Json::object();
+    bad_hash.insert("text", Json::str(HELLO));
+    bad_hash.insert("base_hash", Json::str("zz"));
+    let mut other = Json::object();
+    other.insert("name", Json::str("other"));
+    other.insert("text", Json::str(HELLO));
+    other.insert("base_hash", Json::Null);
+    let calls = [
+        ("a bad base_hash", "PUT", bad_hash.compact()),
+        ("a text over the limit", "PUT", save_body(&too_large, None)),
+        ("a text with errors", "PUT", save_body("a: [", None)),
+        ("another name", "PUT", other.compact()),
+        ("a text over the limit", "POST", check_body(&too_large)),
+        ("a text with errors", "POST", check_body("a: [")),
+    ];
+    for (what, method, body) in calls {
+        let path = if method == "PUT" {
+            "/api/workflow"
+        } else {
+            "/api/validate"
+        };
+        let reply = call(&f, method, path, Some(&body));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (409, "no_workflow_open"),
+            "{method} {path} with {what}: {}",
+            reply.body
+        );
+    }
+    let other_read = call(&f, "GET", "/api/workflow?name=other", None);
+    assert_eq!(
+        (other_read.status, other_read.code().as_str()),
+        (409, "no_workflow_open"),
+        "a read of another name is not a 404: {}",
+        other_read.body
+    );
+    // A `name` that is malformed, or given twice, is the 400 of the name format, before the 409.
+    for query in ["?name=Not%20A%20Name", "?name=hello&name=hello"] {
+        let reply = call(&f, "GET", &format!("/api/workflow{query}"), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (400, "bad_name"),
+            "{query}: {}",
+            reply.body
+        );
+    }
+}
+
+#[test]
+fn with_nothing_open_the_library_the_runs_and_the_workflows_of_the_project_answer_as_before() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::NothingOpen, small_library());
+    let library = call(&f, "GET", "/api/library", None);
+    assert_eq!(library.status, 200, "{}", library.body);
+    let entry = call(&f, "GET", &entry_path("ready"), None);
+    assert_eq!(entry.status, 200, "{}", entry.body);
+    let workflows = call(&f, "GET", "/api/workflows", None);
+    assert_eq!(workflows.status, 200, "{}", workflows.body);
+    assert!(workflows.body.contains("\"hello\""), "{}", workflows.body);
+    // A run that does not exist is 404 whether or not a workflow is open.
+    let stop = call(&f, "POST", "/api/runs/20261024-0412-a7b3c/stop", Some("{}"));
+    assert_eq!(
+        (stop.status, stop.code().as_str()),
+        (404, "not_found"),
+        "{}",
+        stop.body
+    );
+    let run = call(&f, "GET", "/api/runs/20261024-0412-a7b3c", None);
+    assert_eq!(
+        (run.status, run.code().as_str()),
+        (404, "not_found"),
+        "{}",
+        run.body
+    );
+    let run_workflow = call(&f, "GET", "/api/runs/20261024-0412-a7b3c/workflow", None);
+    assert_eq!(
+        (run_workflow.status, run_workflow.code().as_str()),
+        (404, "not_found"),
+        "{}",
+        run_workflow.body
+    );
 }

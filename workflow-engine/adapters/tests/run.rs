@@ -180,8 +180,13 @@ fn hello_plan_passes_through_the_real_run_store() {
         ["0-plan.jsonl", "1-implement.jsonl"]
     );
     let implement = fs::read_to_string(dir.join("stages/1-implement.jsonl")).unwrap();
+    let (prompt, rest) = implement.split_once('\n').unwrap();
     assert!(
-        implement.starts_with(r#"{"kind":"final","text":"Done.\nKONDUCTOR_RESULT"#),
+        prompt.starts_with(r#"{"kind":"prompt","text":"Goal: "#),
+        "{implement}"
+    );
+    assert!(
+        rest.starts_with(r#"{"kind":"final","text":"Done.\nKONDUCTOR_RESULT"#),
         "{implement}"
     );
 }
@@ -213,10 +218,13 @@ fn a_missing_result_line_blocks_the_stage_and_the_next_stays_pending() {
         .join(&run.run_id)
         .join("stages");
     assert_eq!(file_names(&stages), ["0-plan.jsonl"]);
-    assert_eq!(
-        fs::read_to_string(stages.join("0-plan.jsonl")).unwrap(),
-        "{\"kind\":\"final\",\"text\":\"I wrote PLAN.md.\"}\n"
+    let plan = fs::read_to_string(stages.join("0-plan.jsonl")).unwrap();
+    let (prompt, rest) = plan.split_once('\n').unwrap();
+    assert!(
+        prompt.starts_with(r#"{"kind":"prompt","text":"Goal: "#),
+        "{plan}"
     );
+    assert_eq!(rest, "{\"kind\":\"final\",\"text\":\"I wrote PLAN.md.\"}\n");
 }
 
 #[test]
@@ -959,7 +967,7 @@ fn a_stage_that_does_not_write_its_output_is_blocked_with_output_missing() {
         details,
         [("plan".to_string(), "DESIGN.md: not there".to_string())]
     );
-    // The state on disk holds the reason code and not the file name.
+    // The state on disk holds the reason code and the line that names the file.
     let text = fs::read_to_string(
         project
             .path()
@@ -968,7 +976,13 @@ fn a_stage_that_does_not_write_its_output_is_blocked_with_output_missing() {
             .join("state.json"),
     )
     .unwrap();
-    assert!(text.contains("OUTPUT_MISSING") && !text.contains("DESIGN.md"));
+    assert!(text.contains("OUTPUT_MISSING"), "{text}");
+    let kept = Run::from_text(&text).expect("a state");
+    assert_eq!(
+        kept.stages[0].detail.as_deref(),
+        Some("DESIGN.md: not there")
+    );
+    assert_eq!(kept.stages[1].detail, None);
 }
 
 #[test]

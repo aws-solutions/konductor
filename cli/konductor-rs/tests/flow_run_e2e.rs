@@ -269,6 +269,86 @@ fn a_run_leaves_an_events_file_with_a_line_for_each_transition() {
     assert!(!stdout(&output).contains("events"), "{}", stdout(&output));
 }
 
+/// Every file under `dir` that holds `needle`, as paths.
+fn files_holding(dir: &Path, needle: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return found;
+    };
+    for entry in entries.map(|e| e.unwrap()) {
+        let path = entry.path();
+        if entry.file_type().unwrap().is_dir() {
+            found.extend(files_holding(&path, needle));
+        } else if String::from_utf8_lossy(&std::fs::read(&path).unwrap()).contains(needle) {
+            found.push(path);
+        }
+    }
+    found
+}
+
+#[test]
+fn each_stage_file_starts_with_its_cleaned_prompt_and_no_log_or_terminal_holds_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new("stage-prompt");
+    let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+    let goal = format!("Shout PROMPTMARKER7 with {key}");
+    let script = project.write("script.json", &passing_script());
+    let hash = project.trust_hash("hello-plan").expect("trust hash");
+    let output = project
+        .command(&[
+            "flow",
+            "run",
+            "hello-plan",
+            "--harness",
+            "fake",
+            "--fake-script",
+            script.to_str().unwrap(),
+            "--goal",
+            &goal,
+            "--trust",
+            &hash,
+        ])
+        .env("KONDUCTOR_LOG", "debug")
+        .output()
+        .expect("spawn konductor");
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    for text in [stdout(&output), stderr(&output)] {
+        assert!(
+            !text.contains("PROMPTMARKER7") && !text.contains("You are stage"),
+            "{text}"
+        );
+    }
+    // The invocation log keeps the command line, `--goal` included, so only the text the prompt adds is looked for.
+    assert!(!files_holding(&project.home, "argv=").is_empty());
+    assert_eq!(
+        files_holding(&project.home, "You are stage"),
+        Vec::<PathBuf>::new()
+    );
+
+    let state = project.only_state();
+    let stages = project.root.join(format!(
+        ".konductor/runs/{}/stages",
+        state["run_id"].as_str().unwrap()
+    ));
+    let mut elsewhere = files_holding(&project.root, "You are stage");
+    elsewhere.retain(|path| !path.starts_with(&stages));
+    assert_eq!(elsewhere, Vec::<PathBuf>::new());
+    for name in ["0-plan.jsonl", "1-implement.jsonl"] {
+        let path = stages.join(name);
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "{mode:o}");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let first: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
+        assert_eq!(first["kind"], "prompt", "{text}");
+        let prompt = first["text"].as_str().unwrap();
+        assert!(
+            prompt.starts_with("Goal: Shout PROMPTMARKER7 with (not shown)\n"),
+            "{prompt}"
+        );
+        assert!(!text.contains(&key[..8]), "{text}");
+    }
+}
+
 #[test]
 fn a_run_keeps_the_exact_bytes_of_its_workflow_next_to_its_state() {
     use std::os::unix::fs::PermissionsExt;
@@ -300,6 +380,24 @@ fn the_goal_flag_reaches_the_run_and_json_prints_the_state() {
     let printed: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(printed, project.only_state());
     assert_eq!(stderr(&output), "");
+}
+
+#[test]
+fn the_invocation_log_hides_the_goal_and_param_values() {
+    let project = data_project("log-hidden");
+    let script = data_script(WRITE_NOTE, WRITE_SUMMARY);
+    let output = project.run_data(
+        &script,
+        &["--goal", "goal-secret", "--param=topic=param-secret"],
+    );
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let log = std::fs::read_to_string(project.home.join(".konductor/logs/konductor.log")).unwrap();
+    assert!(!log.contains("goal-secret"), "{log}");
+    assert!(!log.contains("param-secret"), "{log}");
+    assert!(
+        log.contains(r#""--goal", "<hidden>", "--param=<hidden>""#),
+        "{log}"
+    );
 }
 
 // --- data between stages ---------------------------------------------------------------------------------------------
@@ -381,9 +479,9 @@ fn a_run_with_a_param_and_a_declared_output_passes_and_blocks_without_the_file()
 }
 
 #[test]
-fn a_blocked_output_is_named_on_standard_error() {
+fn a_blocked_output_is_named_on_standard_error_and_kept_on_the_stage() {
     // One case for each way an output can be refused. The stage line is on standard output, and the file that blocked
-    // the stage is on standard error, never in the run state.
+    // the stage is on standard error and kept as the stage's `detail` in the run state.
     struct Case {
         label: &'static str,
         setup: fn(&Project),
@@ -452,20 +550,13 @@ fn a_blocked_output_is_named_on_standard_error() {
         )))
         .unwrap();
         assert!(state.contains(case.reason), "{}", case.label);
-        // Nothing of the line on standard error is stored: not the file, and not what was wrong with it.
-        for text in [
-            "NOTE.md",
-            "not there",
-            "not changed",
-            "is not a regular file",
-            "a link at",
-        ] {
-            assert!(
-                !state.contains(text),
-                "{}: {text} is in the state",
-                case.label
-            );
-        }
+        let state: serde_json::Value = serde_json::from_str(&state).unwrap();
+        assert_eq!(
+            state["stages"]["note"]["detail"].as_str(),
+            case.said.strip_prefix("stage note: "),
+            "{}",
+            case.label
+        );
     }
 }
 
@@ -1306,7 +1397,7 @@ fn a_failing_check_blocks_the_stage_and_halts_the_run() {
 }
 
 #[test]
-fn a_failed_check_is_named_on_standard_error_with_the_end_of_its_output_and_never_stored() {
+fn a_failed_check_is_named_on_standard_error_with_the_end_of_its_output_and_kept_on_the_stage() {
     let project = Project::new("checks-loud");
     // The program prints two lines and, on standard error, an escape sequence that would clear a screen.
     let text = hello_checks().replace(
@@ -1325,14 +1416,15 @@ fn a_failed_check_is_named_on_standard_error_with_the_end_of_its_output_and_neve
         "{err}"
     );
     assert!(!err.contains('\u{1b}'), "{err:?}");
-    let state_text = project.read(&format!(
-        ".konductor/runs/{}/state.json",
-        project.run_ids()[0]
-    ));
+    let state = project.only_state();
+    let detail = state["stages"]["note"]["detail"]
+        .as_str()
+        .unwrap_or_default();
     assert!(
-        !state_text.contains("boom") && !state_text.contains("exit 3"),
-        "{state_text}"
+        detail.starts_with("check note-has-text: exit 3\n  compiling\n  boom\n"),
+        "{detail:?}"
     );
+    assert!(!detail.contains('\u{1b}'), "{detail:?}");
 }
 
 #[test]

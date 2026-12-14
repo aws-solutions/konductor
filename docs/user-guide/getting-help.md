@@ -69,8 +69,9 @@ which konductor
 cat .konductor/config.yml
 ```
 
-Plus the relevant lines from `~/.konductor/logs/konductor.log`, and — if the problem is with an
-agent rather than the CLI — which agent and which runtime you were using.
+Plus the relevant lines from `~/.konductor/logs/konductor.log`, with any goal or param text taken
+out, and, if the problem is with an agent rather than the CLI, which agent and which runtime you
+were using.
 
 The repository also ships issue and PR templates in `.github/`, which your issue form will pick up
 automatically.
