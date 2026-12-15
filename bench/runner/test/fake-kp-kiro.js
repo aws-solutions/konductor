@@ -75,8 +75,13 @@ if (prompt.startsWith('You write benchmark tasks')) {
   const short = (id) => list('FAKE_KP_SHORT').includes(id);
   // FAKE_KP_HOMEPATH: task ids written with a home-directory path in the prompt; the fix writes it without one.
   const home = (id) => list('FAKE_KP_HOMEPATH').includes(id) && kind === 'skill-write' ? ' The repo sits in /home/dev/app/ on the laptop.' : '';
+  // Batch b gets other situations than batch a (the second-batch check refuses a repeat). FAKE_KP_COPYA: task ids of
+  // batch b that the write gives batch a's situation; the fix writes a batch b one.
+  const copyA = (id) => list('FAKE_KP_COPYA').includes(id) && (kind === 'skill-write' || list('FAKE_KP_NOFIX').includes(id));
+  const sitA = 'A team is about to ship a change to their service and pasted the plan below, with the steps, the people involved, the systems it touches and the checks they will run before and after the switch. They want a careful review that says what is missing and what to do first';
+  const sitB = 'An operator copied rollout notes for moving a payroll database onto new hardware next month: owners, timings, fallback path, data checks, freeze windows, vendor contacts and outage messages for staff. She asks which gaps worry you most, which item looks weakest, and what single change would lower risk soonest';
   reply = { tasks: ids.map((id) => ({ id, title: `Case ${id}`, section: 'Steps', why: 'the skill changes the answer',
-    prompt: short(id) ? `Review this plan please (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}` : `A team is about to ship a change to their service and pasted the plan below, with the steps, the people involved, the systems it touches and the checks they will run before and after the switch. They want a careful review that says what is missing and what to do first (case ${id.split('-').pop()}).${home(id)}${fixed(id) ? ' FIXED' : ''}`,
+    prompt: short(id) ? `Review this plan please (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}` : `${/-b-\d+$/.test(id) && !copyA(id) ? sitB : sitA} (case ${id.split('-').pop()}).${home(id)}${fixed(id) ? ' FIXED' : ''}`,
     rubric: Array.from({ length: short(id) && kind === 'skill-write' ? 4 : 5 }, (_, i) => [kept[i % kept.length], `The answer covers point ${i + 1} of its rule.`]) })) };
 } else if (prompt.startsWith('You repair the rules')) {
   // The rules rewrite of `cap skill-author --rewrite-gone`: each rule to replace gets, in order, a body line of the skill
@@ -90,6 +95,15 @@ if (prompt.startsWith('You write benchmark tasks')) {
   kind = 'skill-review';
   const tasks = jsonAfter('Tasks:\n', '\n\nReply');
   reply = { reviews: tasks.map((t) => ({ id: t.id, verdict: list('FAKE_KP_FAIL').includes(t.id) && !t.prompt.endsWith(' FIXED') ? 'fail' : 'pass', note: 'checked' })) };
+} else if (prompt.startsWith('You are reviewing one requirement')) {
+  // A blind rule vote (cap/rulevote.js). FAKE_KP_REJECT: "<model>:<text>" pairs; that seat does not endorse an outcome
+  // that holds the text. FAKE_KP_STYLE: the same pairs for a "style only" vote. FAKE_KP_VOTE_LOG: a file that gets
+  // each prompt, to check what a seat was shown.
+  kind = 'skill-vote';
+  const outcome = prompt.slice(prompt.indexOf('The outcome in question:\n') + 25).split('\n')[0];
+  const hit = (name) => list(name).some((p) => { const [m, t] = p.split(':'); return m === model && outcome.includes(t); });
+  if (process.env.FAKE_KP_VOTE_LOG) fs.appendFileSync(process.env.FAKE_KP_VOTE_LOG, `${JSON.stringify({ model, prompt })}\n`);
+  reply = { endorse: !hit('FAKE_KP_REJECT'), style_only: hit('FAKE_KP_STYLE'), reason: `${model} on ${outcome}` };
 } else {
   kind = 'answer';
   reply = null;

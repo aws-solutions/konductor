@@ -18,7 +18,7 @@ const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -105,12 +105,13 @@ test('with no selection given, the first 5 of each kind that do not name the ski
   assert.throws(() => writeDraft({ source: source({ selection: { load: [6, 0, 1, 2, 3], none: [7, 8, 9] } }), repo: r.repo, out: r.out }), /names "demo-check"/);
 });
 
-test('the paid author plans at most 9 calls and makes none on a dry run', (t) => {
+test('the paid author plans at most 10 calls (9 steps and 1 rules repair) and makes none on a dry run', (t) => {
   const r = rig(t);
   assert.equal(planOf(['a', 'b']).length, 9);
   const plan = withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, dryRun: true }));
   assert.equal(plan.status, 'planned');
-  assert.equal(plan.worst, 135);
+  assert.equal(plan.worst, 150, 'the repair try is counted at 15 like any call until a rules reply is saved');
+  assert.equal(plan.plan[1].step, 'rules.repair1');
   assert.deepEqual(r.calls(), []);
 });
 
@@ -182,6 +183,149 @@ test('redo of a failed batch sets its saved replies aside and asks them fresh; a
   assert.ok(fs.readdirSync(path.join(steps, 'superseded')).some((f) => f.startsWith('a.write.')), 'the old replies are kept aside');
   assert.deepEqual(fs.readdirSync(steps).filter((f) => f.startsWith('b.')), bFiles, 'batch b is untouched');
   assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
+});
+
+// The second-batch check (cap/taskavoid.js), ported from konductor #675 by michaelin-96 (rules-tasks.js avoidProblems).
+test('second-batch check: a reworded copy of a batch a task is refused, a different situation passes', () => {
+  const { avoidProblems } = require('../../cap/taskavoid.js');
+  const a = [{ id: 'x-a-1', title: 'Release plan gaps', prompt: `${LONG} (case 1)` }];
+  assert.equal(avoidProblems([{ id: 'x-b-1', title: 'Other', prompt: `${LONG.replace('next Tuesday', 'on Friday')} (case 9)` }], a).length, 1);
+  assert.match(avoidProblems([{ id: 'x-b-2', title: 'Release plan gaps', prompt: 'A short and wholly different request about cooking dinner for six people with one oven and two pans tonight.' }], a)[0], /same title/);
+  assert.deepEqual(avoidProblems([{ id: 'x-b-3', title: 'Payroll move', prompt: 'An operator copied rollout notes for moving a payroll database onto new hardware next month, and asks which gaps worry you most.' }], a), []);
+});
+
+test('paid author: a batch b task that repeats batch a goes to the fix, and is dropped with the reason when the fix repeats it again', (t) => {
+  const r = rig(t);
+  const fixed = withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_COPYA: `${SKILL}-b-2` }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(fixed.status, 'written');
+  assert.equal(r.calls().filter((c) => c.endsWith('skill-fix')).length, 1, 'b-2 went to the fix');
+  assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
+  const r2 = rig(t);
+  const kept = withEnv({ FAKE_KP_LOG: r2.log, FAKE_KP_COPYA: `${SKILL}-b-2`, FAKE_KP_NOFIX: `${SKILL}-b-2` }, () => authorSkill({ skill: SKILL, repo: r2.repo, out: r2.out, paid: r2.paid }));
+  assert.equal(kept.status, 'dropped');
+  assert.deepEqual(kept.dropped.map((d) => d.id), [`${SKILL}-b-2`]);
+  assert.match(kept.dropped[0].note, /too close to first-set task demo-check-a-/);
+});
+
+// The rules repair loop, ported from konductor #674 by michaelin-96 (rules-extract.js).
+test('a rules reply that cannot be read goes back once with its problems; the repair is a counted call and is read back on a rerun', (t) => {
+  const r = rig(t);
+  const counter = path.join(r.root, 'count');
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_BROKEN_FIRST: 'rules:1', FAKE_KP_COUNTER: counter, FAKE_KP_VOTE_LOG: path.join(r.root, 'prompts.jsonl') };
+  const res = withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(res.status, 'written');
+  assert.deepEqual(r.calls().slice(0, 2), ['glm-5 rules', 'glm-5 rules'], 'the rules call and one repair');
+  const steps = path.join(r.paid.workDir, 'steps');
+  assert.ok(fs.existsSync(path.join(steps, 'rules.bad-1.json')) && fs.existsSync(path.join(steps, 'rules.repair1.json')));
+  const settled = fs.readFileSync(r.paid.ledger, 'utf8').split('\n').filter(Boolean).map(JSON.parse).filter((e) => e.type === 'settle' && /rules/.test(e.label));
+  assert.equal(settled.length, 2, 'both tries are in the ledger');
+  const n = r.calls().length;
+  withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(r.calls().length, n, 'a rerun reads the repair back');
+});
+
+test('a rules reply that fails its repair too stops the skill after 2 calls, with the problems named', (t) => {
+  const r = rig(t);
+  assert.throws(() => withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_BROKEN: 'rules' }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), /rules\.repair1: the reply of glm-5 could not be read/);
+  assert.deepEqual(r.calls(), ['glm-5 rules', 'glm-5 rules']);
+});
+
+// The blind rule vote (cap/rulevote.js), ported from konductor #674 by michaelin-96.
+const rv = require('../../cap/rulevote.js');
+const SEATS3 = ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7'];
+const ruleSet = (rules) => ({ request_context: 'A request to check a release plan before it ships.', rules, dropped: [] });
+const rr = (q, o, h = 'A plan with steps.') => ({ q, c: 'useful', o, w: 'it matters', h });
+/** A stub `call` (callerOf's shape) that votes from `table` (model -> outcome text -> {endorse, style_only}) and records prompts. */
+const stubVote = (table = {}) => {
+  const seen = [];
+  const call = (step, model, prompt, parse) => {
+    seen.push({ step, model, prompt });
+    const outcome = prompt.slice(prompt.indexOf('The outcome in question:\n') + 25).split('\n')[0];
+    const v = Object.entries(table[model] || {}).find(([t]) => outcome.includes(t))?.[1] || {};
+    return parse({ endorse: v.endorse ?? true, style_only: v.style_only ?? false, reason: `${model} says so` });
+  };
+  return { call, seen };
+};
+const FIVE = [
+  rr('Always confirm the rollback step exists before release.', 'Checks for a rollback step.'),
+  rr('Report the plan length in a single opening line.', 'Opens with the length of the plan.'),
+  rr('Flag every external dependency that has no named owner.', 'Flags each dependency with no owner.'),
+  rr('Ask for a measured figure behind every latency promise.', 'Asks for a measured latency figure.'),
+  rr('Keep each finding tied to the plan section it came from.', 'Points each finding to its section.'),
+];
+
+test('rule vote: kept on 2 of 3 endorsements with fewer than 2 style votes; votes and reasons saved per rule; a list for a person', (t) => {
+  const r = rig(t);
+  fs.mkdirSync(r.paid.workDir, { recursive: true });
+  const { call } = stubVote({
+    'gpt-5.6-luna': { 'rollback': { endorse: false }, 'length': { style_only: true } },
+    'amazon-ergo': { 'rollback': { endorse: false }, 'length': { style_only: true }, 'owner': { endorse: false } },
+  });
+  const res = rv.voteRules({ skill: SKILL, skillMd: SKILL_MD, ruleSet: ruleSet(FIVE), call, seats: SEATS3, workDir: r.paid.workDir });
+  assert.deepEqual(res.rules.map((x) => x.o), ['Flags each dependency with no owner.', 'Asks for a measured latency figure.', 'Points each finding to its section.']);
+  assert.deepEqual(res.dropped.map((x) => x.why), ['vote: endorsed by 1 of 3', 'vote: style only for 2 of 3']);
+  const vote = JSON.parse(fs.readFileSync(path.join(r.paid.workDir, 'vote.json'), 'utf8'));
+  assert.equal(vote.rules.length, 5);
+  assert.deepEqual(Object.keys(vote.rules[0].votes), SEATS3);
+  assert.equal(vote.rules[0].votes['grok-4.7'].reason, 'grok-4.7 says so');
+  assert.equal(vote.rules[2].kept, true, 'one seat against still keeps it');
+  assert.equal(vote.writer_family, 'glm');
+  assert.ok(!('approved' in vote) && !vote.rules.some((x) => 'approved' in x), 'the vote approves nothing');
+  const md = fs.readFileSync(path.join(r.paid.workDir, 'rule-list.md'), 'utf8');
+  assert.match(md, /3 kept, 2 dropped/);
+  assert.match(md, /amazon-ergo: no\. amazon-ergo says so/);
+  assert.match(md, /signed approval/);
+});
+
+test('rule vote: a seat of the writer\'s family, or fewer than 3 families, is refused before any call (fix of #674 issue 1)', (t) => {
+  const r = rig(t);
+  for (const seats of [['glm-5', 'amazon-ergo', 'grok-4.7'], ['gpt-5.6-luna', 'gpt-5.6-luna', 'grok-4.7'], ['amazon-ergo', 'grok-4.7']]) {
+    const { call, seen } = stubVote();
+    assert.throws(() => rv.voteRules({ skill: SKILL, skillMd: SKILL_MD, ruleSet: ruleSet(FIVE), call, seats, workDir: r.paid.workDir }), /three judge families|family of the writer/);
+    assert.equal(seen.length, 0);
+  }
+  assert.deepEqual(rv.voteSeats(), SEATS3, 'the default seats are the calibrated panel');
+});
+
+test('rule vote: a seat sees only the request context, the hint and the outcome; a rule whose hint names the skill is dropped unseen', (t) => {
+  const r = rig(t);
+  fs.mkdirSync(r.paid.workDir, { recursive: true });
+  const rules = [...FIVE.slice(0, 4), rr('Keep each finding tied to the plan section it came from.', 'Points each finding to its section.', 'A run of demo-check on a plan.')];
+  const { call, seen } = stubVote();
+  const res = rv.voteRules({ skill: SKILL, skillMd: SKILL_MD, ruleSet: ruleSet(rules), call, seats: SEATS3, workDir: r.paid.workDir });
+  assert.equal(res.rules.length, 4);
+  assert.match(res.dropped[0].why, /^leak gate: /);
+  assert.equal(seen.length, 12, 'no seat was shown the leaking rule');
+  for (const s of seen) {
+    assert.ok(!s.prompt.includes(SKILL) && !s.prompt.includes('Always confirm the rollback step'), 'no skill name, no source quote');
+    assert.match(s.prompt, /A request to check a release plan/);
+  }
+  const { call: c2, seen: s2 } = stubVote();
+  assert.throws(() => rv.voteRules({ skill: SKILL, skillMd: SKILL_MD, ruleSet: { ...ruleSet(FIVE), request_context: 'Run demo-check on this plan.' }, call: c2, seats: SEATS3, workDir: r.paid.workDir }), /request_context/);
+  assert.equal(s2.length, 0, 'a leaking request context refuses the skill before any call');
+});
+
+test('paid author with the vote: the draft keeps only the voted rules, the votes are spend-checked calls, and it never approves', (t) => {
+  const r = rig(t);
+  const res = withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_REJECT: 'gpt-5.6-luna:line 3,grok-4.7:line 3' }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, vote: true }));
+  assert.equal(res.status, 'written');
+  assert.equal(r.calls().filter((c) => c.endsWith('skill-vote')).length, 15, '5 rules x 3 seats');
+  const rules = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'rules.json'), 'utf8'));
+  assert.equal(rules.rules.length, 4);
+  assert.ok(!rules.rules.some((x) => /Flag every external dependency/.test(x.source_quote)));
+  assert.ok(fs.existsSync(path.join(r.paid.workDir, 'rule-list.md')));
+  assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
+  const again = r.calls().length;
+  withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, vote: true }));
+  assert.equal(r.calls().length, again, 'a rerun reads the saved votes');
+});
+
+test('paid author: --vote on a skill whose tasks were written without a vote is refused, not mixed', (t) => {
+  const r = rig(t);
+  withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  const before = r.calls().length;
+  assert.throws(() => withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, vote: true })), /written without a vote/);
+  assert.equal(r.calls().length, before);
 });
 
 test('bench.js accepts --redo-batch for cap skill-author (the flag list is checked before the command runs)', () => {

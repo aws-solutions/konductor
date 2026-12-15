@@ -16,7 +16,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
-const { WORST_PER_CALL, ledgerSpent, paidJson } = require('./paidcall.js');
+const { WORST_PER_CALL, ledgerSpent, paidJson, jsonOf, ReplyUnreadable } = require('./paidcall.js');
+const { voteRules, voteSeats } = require('./rulevote.js');
+const { avoidProblems } = require('./taskavoid.js');
+// The most rules the rules prompt asks for ("8 to 16 rules"): a plan counts this many votes before the rules exist.
+const RULES_MAX = 16;
+// Repair tries of the rules step (from konductor #674 by michaelin-96): a reply that cannot be read goes back this
+// many times with its problems listed. Each try is a paid call, spend-checked at WORST_PER_CALL like any other.
+const RULE_REPAIRS = 1;
 // The families that wrote the 72 signed skill baselines. Unit authoring moved to Ergo and luna (unitauthor.js,
 // 2026-12-05); skill authoring keeps these so a rerun of a skill draft stays the same pair.
 const WRITER = 'glm-5';
@@ -192,13 +199,29 @@ const planOf = (batches = BATCHES) => [{ step: 'rules', model: WRITER }, ...batc
 
 const failedOf = (reviews, notes) => reviews.filter((r) => r.verdict === 'fail' || notes.has(r.id)).map((r) => ({ id: r.id, note: [r.verdict === 'fail' ? r.note : '', notes.get(r.id) ?? ''].filter(Boolean).join('; ') }));
 
-/** One batch: write, review, and one fix and recheck of what failed. Returns { tasks, dropped, fixed }. */
-function authorBatch({ batch, ctx, call, avoid }) {
+/**
+ * The notes of a batch: its format notes, and for a later batch, each task too close to a task of the batches before
+ * (`prior`), so a repeat goes to the fix like a format problem (second-batch check, konductor #675 by michaelin-96).
+ */
+function batchNotes(ctx, tasks, prior) {
+  const notes = formatNotes({ ...ctx, tasks });
+  for (const p of avoidProblems(tasks, prior)) {
+    const id = p.slice(0, p.indexOf(':'));
+    notes.set(id, [notes.get(id), p].filter(Boolean).join('; '));
+  }
+  return notes;
+}
+
+/**
+ * One batch: write, review, and one fix and recheck of what failed. `avoid` the titles the writer is told to avoid,
+ * `prior` the tasks of the batches before (the second-batch check). Returns { tasks, dropped, fixed }.
+ */
+function authorBatch({ batch, ctx, call, avoid, prior = [] }) {
   const { skillMd, ruleSet } = ctx;
   const ids = Array.from({ length: TASKS_PER_BATCH }, (_, i) => `${ctx.skill}-${batch}-${i + 1}`);
   const drafts = call(`${batch}.write`, WRITER, writePrompt(skillMd, ruleSet.rules, ids, avoid), (j) => readTasks(j, ids));
   const reviews = call(`${batch}.review`, REVIEWER, reviewPrompt(skillMd, ruleSet.rules, drafts), (j) => readReviews(j, ids));
-  const failed = failedOf(reviews, formatNotes({ ...ctx, tasks: drafts }));
+  const failed = failedOf(reviews, batchNotes(ctx, drafts, prior));
   if (!failed.length) return { tasks: drafts, dropped: [], fixed: [] };
   const failedIds = failed.map((x) => x.id);
   const withNotes = drafts.filter((t) => failedIds.includes(t.id)).map((t) => ({ ...t, note: failed.find((x) => x.id === t.id).note }));
@@ -208,7 +231,7 @@ function authorBatch({ batch, ctx, call, avoid }) {
   const merged = drafts.map((t) => fixedById.get(t.id) ?? t);
   // The format check runs on the whole batch with the fixes in it: on the fixed tasks alone it stops at the batch size
   // and names no task (12-15: a 44-word prompt of row 46b's cmux-dispatch passed and the draft write then failed).
-  const still = new Map(failedOf(rechecks, formatNotes({ ...ctx, tasks: merged })).map((x) => [x.id, x.note]));
+  const still = new Map(failedOf(rechecks, batchNotes(ctx, merged, prior)).map((x) => [x.id, x.note]));
   const tasks = merged.filter((t) => !still.has(t.id));
   return { tasks, dropped: [...still].map(([id, note]) => ({ id, note })), fixed: failedIds.filter((id) => !still.has(id)) };
 }
@@ -223,21 +246,37 @@ const callerOf = (paid, skill) => (step, model, prompt, parse) => paidJson({ ...
  * plan, worst, spent, dropped, problems, redo } (redo: why a named batch was not redone, else 'redone'). The source the
  * writer's replies make and a record of drops go in the work dir.
  */
-function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo = null }) {
+function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo = null, vote = false }) {
   const skillMd = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
   const steps = path.join(paid.workDir, 'steps');
   const refusal = redo ? redoRefusal(paid.workDir, redo) : null;
   const redoing = Boolean(redo) && !refusal;
   const isRedone = (step) => redoing && step.startsWith(`${redo}.`);
-  const plan = planOf().map((p) => ({ ...p, done: !isRedone(p.step) && fs.existsSync(path.join(steps, `${p.step}.json`)) }));
+  const seats = vote ? (paid.voteSeats ?? voteSeats()) : [];
+  const saved = (step) => fs.existsSync(path.join(steps, `${step}.json`));
+  // A repair try is needed only while no rules reply was read: it is done once any reply of the rules step is saved.
+  const repairs = rulesSteps().slice(1).map((step) => ({ step, model: WRITER, done: rulesSteps().some(saved) }));
+  const plan = [...planOf(), ...votePlan(steps, skillMd, seats)].map((p) => ({ ...p, done: !isRedone(p.step) && saved(p.step) }));
+  plan.splice(1, 0, ...repairs);
   const redoNote = redo ? { redo: refusal ?? 'redone' } : {};
   if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent: fs.existsSync(paid.ledger) ? ledgerSpent(paid.ledger) : 0, ...redoNote };
+  if (vote && !fs.existsSync(path.join(paid.workDir, 'vote.json')) && BATCHES.some((b) => fs.existsSync(path.join(steps, `${b}.write.json`)))) {
+    throw new Error(`${skill}: its tasks were written without a vote; a vote now would change the rules under them. Use a fresh --work folder`);
+  }
   if (redoing) moveAside(steps, fs.readdirSync(steps).filter((f) => isRedone(f)));
   const call = callerOf(paid, skill);
-  const ruleSet = call('rules', WRITER, rulesPrompt(skillMd), (j) => readRules(j, skillMd));
+  let ruleSet = rulesWithRepair(call, steps, skillMd);
+  if (vote) {
+    const voted = voteRules({ skill, skillMd, ruleSet, call, seats, writer: WRITER, workDir: paid.workDir });
+    if (voted.rules.length < 3) throw new Error(`${skill}: the vote kept ${voted.rules.length} rules (3 needed); see rule-list.md`);
+    ruleSet = { ...ruleSet, rules: voted.rules, dropped: [...ruleSet.dropped, ...voted.dropped] };
+  }
   const ctx = { skill, repo, skillMd, ruleSet };
   const results = [];
-  for (const b of BATCHES) results.push({ batch: b, ...authorBatch({ batch: b, ctx, call, avoid: results.flatMap((r) => r.tasks.map((t) => t.title)) }) });
+  for (const b of BATCHES) {
+    const prior = results.flatMap((r) => r.tasks);
+    results.push({ batch: b, ...authorBatch({ batch: b, ctx, call, avoid: prior.map((t) => t.title), prior }) });
+  }
   const dropped = results.flatMap((r) => r.dropped.map((d) => ({ batch: r.batch, ...d })));
   const source = { skill, request_context: ruleSet.request_context, writtenBy: WRITER, reviewedBy: REVIEWER, rules: ruleSet.rules,
     batches: Object.fromEntries(results.map((r) => [r.batch, r.tasks.map(asSourceTask)])) };
@@ -245,6 +284,53 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo
   fs.writeFileSync(path.join(paid.workDir, 'author-record.json'), `${JSON.stringify({ skill, droppedRules: ruleSet.dropped, dropped, fixed: results.flatMap((r) => r.fixed) }, null, 2)}\n`);
   const { problems } = writeDraft({ source, repo, out });
   return { status: dropped.length ? 'dropped' : 'written', plan, dropped, problems, ...redoNote };
+}
+
+/** The step names of the rules reply and its repairs, in the order they are asked. */
+const rulesSteps = () => ['rules', ...Array.from({ length: RULE_REPAIRS }, (_, i) => `rules.repair${i + 1}`)];
+
+/**
+ * The rules step with its repair loop: a reply that cannot be read (not JSON, too few usable rules, ...) goes back to
+ * the writer with its problems listed, at most RULE_REPAIRS times; then the last error is thrown. On a rerun the newest
+ * saved reply is read back first, so a repair that worked is never paid for again.
+ */
+function rulesWithRepair(call, steps, skillMd) {
+  const names = rulesSteps();
+  const parse = (j) => readRules(j, skillMd);
+  const savedAt = names.findLastIndex((s) => fs.existsSync(path.join(steps, `${s}.json`)));
+  let i = Math.max(savedAt, 0);
+  let prompt = rulesPrompt(skillMd);
+  for (;;) {
+    try {
+      return call(names[i], WRITER, prompt, parse);
+    } catch (e) {
+      if (!(e instanceof ReplyUnreadable) || i + 1 >= names.length) throw e;
+      prompt = repairPrompt(skillMd, e.reason, e.text);
+      i += 1;
+    }
+  }
+}
+
+/** The repair prompt: the rules prompt, the last reply and why it could not be used. */
+const repairPrompt = (skillMd, reason, text) => [
+  rulesPrompt(skillMd), '',
+  'Your last reply could not be used. Its problems:', String(reason), '',
+  'Your last reply:', String(text ?? '').slice(0, 20000), '',
+  'Reply again with the whole JSON object, with every problem fixed.',
+].join('\n');
+
+/**
+ * The vote calls of a skill for a plan: one per rule and seat. The rule count is the saved rules reply's when there is
+ * one, else the most the rules prompt asks for (RULES_MAX), so a plan never counts low. No seats, no calls.
+ */
+function votePlan(steps, skillMd, seats) {
+  if (!seats.length) return [];
+  const saved = rulesSteps().map((s) => path.join(steps, `${s}.json`)).filter((f) => fs.existsSync(f)).pop();
+  let n = RULES_MAX;
+  if (saved) {
+    try { n = readRules(jsonOf(JSON.parse(fs.readFileSync(saved, 'utf8')).text), skillMd).rules.length; } catch { /* an unreadable reply is asked again, so the most is planned */ }
+  }
+  return Array.from({ length: n }, (_, i) => seats.map((seat) => ({ step: `vote.r${String(i + 1).padStart(2, '0')}.${seat}`, model: seat }))).flat();
 }
 
 /** Throws unless `batch` is a batch of the source. */
@@ -387,7 +473,9 @@ function authorWith(opts, { skill, repo }) {
     if (r.dropped.length || r.problems.length) process.exitCode = 2;
     return;
   }
-  const r = authorSkill({ skill, repo, out, paid, dryRun: Boolean(opts['dry-run']), redo: val(opts['redo-batch']) ?? null });
+  // KP_RULE_VOTE=1 turns the vote on from a launcher (run-skill-review.sh is at its line ceiling, D-462).
+  const vote = Boolean(opts.vote) || process.env.KP_RULE_VOTE === '1';
+  const r = authorSkill({ skill, repo, out, paid, dryRun: Boolean(opts['dry-run']), redo: val(opts['redo-batch']) ?? null, vote });
   if (r.redo) console.log(`redo-batch ${val(opts['redo-batch'])} of ${skill}: ${r.redo}`);
   if (r.status === 'planned') {
     for (const p of r.plan) console.log(`${p.done ? 'done' : 'todo'}  ${p.step}  ${p.model}`);

@@ -195,7 +195,8 @@ function paidJson(o, parse, read = jsonOf) {
     let n = 1;
     while (fs.existsSync(`${o.out}.bad-${n}.json`)) n += 1;
     fs.renameSync(`${o.out}.json`, `${o.out}.bad-${n}.json`);
-    throw new ReplyUnreadable(`${path.basename(o.out)}: the reply of ${o.model} could not be read (${e.message}); kept as ${path.basename(o.out)}.bad-${n}.json, a rerun asks again`);
+    // `reason` and `text` let a caller send the reply back with its problems (the rules repair of cap/skillauthor.js).
+    throw Object.assign(new ReplyUnreadable(`${path.basename(o.out)}: the reply of ${o.model} could not be read (${e.message}); kept as ${path.basename(o.out)}.bad-${n}.json, a rerun asks again`), { reason: e.message, text: r.text });
   }
 }
 
