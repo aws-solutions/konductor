@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.33.0
+  version: 1.34.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -174,6 +174,9 @@ info:
     capability `startLibraryRun` when it does. Every other name that is not
     the root is still `read_only_workflow`, so no call that worked answers
     differently.
+    Version 1.34.0 only adds: the operation `resumeRun`, the error code
+    `cannot_resume` with its `reason`, and `resumed_from` on a run that a
+    resume started. A client that does not call `resumeRun` is not affected.
 
     **Conventions**
 
@@ -787,6 +790,7 @@ paths:
                   - getRunEvents
                   - getRunWorkflow
                   - stopRun
+                  - resumeRun
                   - listRuns
                   - listLibrary
                   - getLibraryWorkflow
@@ -2954,6 +2958,139 @@ paths:
           $ref: '#/components/responses/TooLarge'
         '500':
           $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/resume:
+    post:
+      operationId: resumeRun
+      summary: Resume a halted run
+      description: |
+        Starts a new run that picks up where a `halted` run stopped. Send `{}`
+        to start at the first stage that did not pass, or name an earlier
+        stage in `from_stage` to run it and every stage after it again. The
+        stages before the start are not run: the new run takes them as
+        `passed`, with their `outputs`, from the old run, and its `checks`
+        start `deferred`, as for any new run. The new run has its own
+        `run_id` and names the old run in `resumed_from`. The old run is not
+        changed. A stopped run is `halted` too, so it can be resumed.
+
+        The new run uses the workflow the old run kept and the params it kept,
+        so no params are sent. The prompt files of the stages it runs are read
+        as they are now, as for `startRun`; trust, when the workflow needs it,
+        covers them. It is refused when the workflow in the place the old run
+        started from no longer has the bytes the old run kept, and when a
+        declared output of a stage before the start is gone or has other bytes
+        than when the last stage before the start that declares it passed. A
+        run keeps the SHA-256 of each declared output of a stage when the
+        stage passes. A file over 16 MiB, or past 64 MiB of one stage's
+        outputs, is not hashed, and a run from before hashes were kept has
+        none, so a resume after such a stage is refused.
+
+        The checks come in this order: the body (400 `bad_request`), the run
+        (404 `not_found`, for a malformed id as well), the state of the run,
+        the kept workflow, the kept params, `from_stage` (400 `bad_request`
+        for a name that is no stage), the outputs of the stages before the
+        start (each 409 `cannot_resume` with its `reason`), and then what
+        `startRun` checks: trust, read again on the kept workflow, an active
+        run and the harness. An active run is checked once before the plan is
+        made again, and so comes before trust.
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` of the halted run.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeRequest'
+            examples:
+              next:
+                value: {}
+              again:
+                value:
+                  from_stage: write
+      responses:
+        '202':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The new run was accepted and has started. Follow it with
+            `GET /api/runs/{id}` and its own `run_id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunResumed'
+              example:
+                run_id: 20261024-0501-k3m9q
+                resumed_from: 20261024-0412-a7b3c
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: There is no run with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There is no run with this id.
+                code: not_found
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The run cannot be resumed, and `reason` says why, or the new run
+            was refused as `startRun` refuses one: `trust_required`,
+            `trust_pending`, `trust_declined`, `already_running` or
+            `harness_unavailable`. A trust refusal is asked in the terminal of
+            `flow view` first, as for `startRun`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                changed:
+                  value:
+                    error: The output `DRAFT.md` of stage `write` changed since the stage passed.
+                    code: cannot_resume
+                    reason: outputs_changed
+                trust:
+                  value:
+                    error: The workflow is not trusted yet.
+                    code: trust_required
+                    fix: Run `konductor flow trust hello` in a terminal, then try again.
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The kept workflow no longer passes the checks of this server. The
+            answer has the `diagnostics` that `checkWorkflow` gives for it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The workflow has errors.
+                code: invalid_workflow
+        '500':
+          $ref: '#/components/responses/StorageFailure'
 components:
   securitySchemes:
     bearerAuth:
@@ -4041,6 +4178,24 @@ components:
       properties:
         run_id:
           $ref: '#/components/schemas/RunId'
+    ResumeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        from_stage:
+          type: string
+          description: |
+            The stage the new run starts at. It must be a stage of the run, and
+            not later than the first stage that did not pass. Left out, the new
+            run starts at that first stage.
+    RunResumed:
+      type: object
+      required: [run_id, resumed_from]
+      properties:
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        resumed_from:
+          $ref: '#/components/schemas/RunId'
     Harness:
       type: string
       enum: [kiro-cli, claude, kiro-cli-acp, claude-acp, fake]
@@ -4479,6 +4634,12 @@ components:
             kept, and for one whose kept params could not be read. A value may
             be a secret: the server keeps it in a file only the owner can read
             and never writes it to a log.
+        resumed_from:
+          $ref: '#/components/schemas/RunId'
+          description: |
+            The run this one resumed, for a run that `resumeRun` started.
+            Absent for any other run. `getRun` and the answer of `stopRun`
+            give it, and the list does not.
       allOf:
         - if:
             properties:
@@ -4551,6 +4712,7 @@ components:
         - conflict
         - already_running
         - not_running
+        - cannot_resume
         - harness_unavailable
         - trust_required
         - trust_pending
@@ -4592,6 +4754,25 @@ components:
           description: With `invalid_workflow`.
           items:
             $ref: '#/components/schemas/Diagnostic'
+        reason:
+          type: string
+          description: |
+            With `cannot_resume`. Why the run cannot be resumed. A later release
+            may add reasons, so a client shows `error` for one it does not know.
+
+            - `not_halted`: the run is `running` or `passed`.
+            - `workflow_not_kept`: the run kept no copy of its workflow.
+            - `workflow_changed`: the workflow in the place the run started
+              from has other bytes than the copy, is gone, or has other stages.
+            - `params_not_kept`: the run kept no params, or they cannot be read
+              or are no longer valid for the workflow.
+            - `from_stage_later`: `from_stage` is after the first stage that
+              did not pass.
+            - `outputs_not_kept`: the last stage before the start that
+              declares an output kept no hash of it.
+            - `outputs_changed`: a declared output of a stage before the start
+              is gone or has other bytes than when the last stage before the
+              start that declares it passed.
         fix:
           type: string
           description: |

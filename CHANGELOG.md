@@ -206,6 +206,8 @@ reference.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.33.0).
 - An opened ready Library recipe has Run on the canvas page, which runs it as it ships with no copy, on a server that lists `startLibraryRun`.
+- `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.34.0).
+- The canvas Runs place offers **Resume** on a halted run, follows the new run, and links it back to the run it resumed.
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
 - `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
 

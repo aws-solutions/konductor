@@ -1296,6 +1296,65 @@ describe('createNextPorts, the ask to stop a run', () => {
   );
 });
 
+describe('createNextPorts, the ask to resume a run', () => {
+  const signal = () => new AbortController().signal;
+  const NEW_ID = '20261024-0501-k3m9q';
+
+  it('posts an empty body to the resume of the run and reads the new run', async () => {
+    const { calls, fetchFn } = serverOf({
+      status: 202,
+      body: { run_id: NEW_ID, resumed_from: RUN_ID },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const answer = await ports.resumeRun(RUN_ID, signal());
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}/resume`);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({});
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(answer).toEqual({ runId: NEW_ID, resumedFrom: RUN_ID });
+  });
+
+  it('keeps the reason of a cannot_resume refusal', async () => {
+    const { fetchFn } = serverOf({
+      status: 409,
+      body: {
+        error: 'The output `DRAFT.md` of stage `write` changed.',
+        code: 'cannot_resume',
+        reason: 'outputs_changed',
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.resumeRun(RUN_ID, signal())).rejects.toMatchObject({
+      status: 409,
+      code: 'cannot_resume',
+      reason: 'outputs_changed',
+    });
+  });
+
+  it('reads a 202 it cannot read as unsure, since the run may be going', async () => {
+    const { fetchFn } = serverOf({ status: 202, body: { run_id: NEW_ID } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.resumeRun(RUN_ID, signal())).rejects.toThrow(
+      RunStartUnsure,
+    );
+  });
+
+  it('reads no answer as unsure, since the server may have taken the resume', async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.reject(new TypeError('network error')),
+    ) as unknown as typeof fetch;
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.resumeRun(RUN_ID, signal())).rejects.toThrow(
+      RunStartUnsure,
+    );
+  });
+});
+
 describe('createNextPorts, the events of a run', () => {
   it('asks for the events after the sequence it was given', async () => {
     const { calls, fetchFn } = serverOf({ body: { events: [], next: 0 } });

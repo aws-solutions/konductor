@@ -150,6 +150,11 @@ export const readRunRequest = object<{
 /** Reads the body of a stop request, which has no field. */
 export const readStopRequest = object<Record<string, never>>({});
 
+/** Reads the body of a resume request: the stage to start at, if one is named. */
+export const readResumeRequest = object<{ from_stage: string | undefined }>({
+  from_stage: optional(string),
+});
+
 /** Reads the requested name of a copied library workflow. */
 export const readLibraryCopyRequest = object<{ as: string }>({
   as: string,

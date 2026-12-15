@@ -79,6 +79,7 @@ const STABLE_OPERATION_IDS = [
   'getRunEvents',
   'getRunWorkflow',
   'stopRun',
+  'resumeRun',
   'listRuns',
   'listLibrary',
   'getLibraryWorkflow',
@@ -107,6 +108,7 @@ const OPERATIONS = [
   'GET /api/runs/{id}/events getRunEvents',
   'GET /api/runs/{id}/workflow getRunWorkflow',
   'POST /api/runs/{id}/stop stopRun',
+  'POST /api/runs/{id}/resume resumeRun',
 ];
 
 // Each error status and the codes that may come with it.
@@ -120,6 +122,7 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'conflict',
     'already_running',
     'not_running',
+    'cannot_resume',
     'harness_unavailable',
     'trust_required',
     'trust_pending',
@@ -1410,6 +1413,22 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.34.0 only adds resumeRun, cannot_resume and resumed_from', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.34\.0 only adds: the operation `resumeRun`, the error code `cannot_resume` with its `reason`, and `resumed_from` on a run that a resume started\. A client that does not call `resumeRun` is not affected\./,
+      );
+    });
+
+    it('takes an optional from_stage to resume from and nothing else', () => {
+      const request = spec.components.schemas['ResumeRequest']!;
+      expect(valueMatchesSchema(request, {})).toBe(true);
+      expect(valueMatchesSchema(request, { from_stage: 'write' })).toBe(true);
+      expect(valueMatchesSchema(request, { from_stage: 1 })).toBe(false);
+      expect(valueMatchesSchema(request, { params: {} })).toBe(false);
+      const resumed = spec.components.schemas['RunResumed']!;
+      expect(resumed['required']).toEqual(['run_id', 'resumed_from']);
+    });
+
     it('makes the project root of a session an optional display string', () => {
       const session = spec.components.schemas['SessionResponse']!;
       expect(session['required']).not.toContain('project_root');
@@ -1978,7 +1997,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.33.0');
+      expect(info.version).toBe('1.34.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

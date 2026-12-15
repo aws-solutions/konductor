@@ -1378,8 +1378,11 @@ directory or anything bigger is treated as not there, and a link is never follow
   A failed write prints one `warning:` line and does not change the stage's result. Each start removes
   `stages/` from all but the newest 20 runs, and keeps their `state.json`.
   On `kiro-cli-acp` and `claude-acp`, a stage's file keeps only its final message for now.
-  While a session runs the state also holds `session_group`, its process group and
-  the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
+  When a stage passes, the state keeps the SHA-256 of each output it declares in `output_hashes`
+  (none for a file over 16 MiB, or past 64 MiB for the stage), and a run that `flow view` resumed names the old run in
+  `resumed_from`. A resume refuses when one of those outputs of a stage it carries is gone or has other bytes. While a
+  session runs the state also holds `session_group`, its process group and the start time of that group's leader, and
+  the next state write after the session ends removes it. `flow run` makes
   sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
   keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
   `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the

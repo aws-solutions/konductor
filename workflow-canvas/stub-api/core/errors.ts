@@ -15,6 +15,7 @@ export const ERROR_CODES = [
   'conflict',
   'already_running',
   'not_running',
+  'cannot_resume',
   'harness_unavailable',
   'trust_required',
   'trust_pending',
