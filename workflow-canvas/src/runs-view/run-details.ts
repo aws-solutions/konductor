@@ -13,6 +13,8 @@ import type { RunParams } from '../run-view/run-params';
 export interface RunDetail {
   readonly label: string;
   readonly value: string;
+  /** Whether the value may be long, so it scrolls in a box of its own. */
+  readonly long?: boolean;
 }
 
 /** What the page knows of an opened run, for its Details. */
@@ -115,7 +117,7 @@ export function runDetails(input: RunDetailsInput): readonly RunDetail[] {
     { label: 'Exit code', value: exitCodeText(input) },
     { label: 'Checks', value: checksText(input.checks) },
     { label: 'Recipe file', value: fileText(input) },
-    { label: 'Goal', value: goalText(input) },
+    { label: 'Goal', value: goalText(input), long: true },
   ];
 }
 

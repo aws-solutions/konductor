@@ -69,13 +69,16 @@ export function RunDetails({
   reread: unknown;
 }) {
   const [expanded, setExpanded] = useState(false);
+  // The params of a run never change, so once its Details have been open they
+  // are not read again on the next open.
+  const [openedFor, setOpenedFor] = useState<string>();
   const checks = useRunChecks({
     read: expanded ? readChecks : undefined,
     runId,
     reread,
   });
   const params = useRunRead({
-    read: expanded ? readParams : undefined,
+    read: expanded || openedFor === runId ? readParams : undefined,
     runId,
   });
   const paramLines = runParamLines(params);
@@ -95,7 +98,10 @@ export function RunDetails({
       headerText="Details"
       variant="footer"
       expanded={expanded}
-      onChange={({ detail }) => setExpanded(detail.expanded)}
+      onChange={({ detail }) => {
+        setExpanded(detail.expanded);
+        if (detail.expanded) setOpenedFor(runId);
+      }}
       data-testid="run-details"
     >
       <KeyValuePairs
@@ -115,7 +121,18 @@ export function RunDetails({
           },
           ...details.map((detail) => ({
             label: detail.label,
-            value: detail.value,
+            value: detail.long ? (
+              <div
+                className="wf-run-long"
+                tabIndex={0}
+                role="region"
+                aria-label={detail.label}
+              >
+                {detail.value}
+              </div>
+            ) : (
+              detail.value
+            ),
           })),
           ...(paramLines === undefined
             ? []

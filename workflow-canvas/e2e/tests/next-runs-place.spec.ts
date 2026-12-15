@@ -177,6 +177,52 @@ test('lists the params a past run started with in its Details, long ones wrapped
   await expectNoAccessibilityViolations(canvas.page);
 });
 
+test('keeps a long goal and a value of two lines in their own columns of the Details', async ({
+  canvas,
+}) => {
+  const goal = 'G'.repeat(2048);
+  await ranThenRuns(canvas, runRow('passed'), {
+    goal,
+    notes: 'Keep the header row.\nQuote every field that holds a comma.',
+  });
+
+  const details = await openDetails(canvas);
+
+  const goalBox = details.getByRole('region', { name: 'Goal' });
+  await expect(goalBox).toHaveText(goal);
+  expect(
+    await goalBox.evaluate((box) => box.scrollHeight > box.clientHeight),
+  ).toBe(true);
+  const height = (await details.boundingBox())?.height ?? Infinity;
+  expect(height).toBeLessThan(800);
+  // A value's second line starts under the value, not under the name.
+  const item = details.getByTestId('run-details-params').getByRole('listitem');
+  const itemLeft = (await item.boundingBox())?.x ?? 0;
+  const valueLeft =
+    (await item.locator('.wf-run-param-value').boundingBox())?.x ?? 0;
+  expect(valueLeft).toBeGreaterThan(itemLeft + 8);
+  await expectNoAccessibilityViolations(canvas.page);
+});
+
+test('rings the goal and the params boxes when the keyboard reaches them', async ({
+  canvas,
+}) => {
+  await ranThenRuns(canvas, runRow('passed'), { goal: 'Add', x: 'y' });
+  const details = await openDetails(canvas);
+
+  await details.getByRole('button', { name: 'Copy run id' }).focus();
+  await canvas.page.keyboard.press('Tab');
+  await expect(details.getByRole('region', { name: 'Goal' })).toBeFocused();
+  await expect(details.getByRole('region', { name: 'Goal' })).toHaveCSS(
+    'outline-style',
+    'solid',
+  );
+  await canvas.page.keyboard.press('Tab');
+  const list = details.getByRole('list', { name: 'Params' });
+  await expect(list).toBeFocused();
+  await expect(list).toHaveCSS('outline-style', 'solid');
+});
+
 test('says a past run had no param but its goal', async ({ canvas }) => {
   await ranThenRuns(canvas, runRow('passed'), { goal: 'Add' });
 
