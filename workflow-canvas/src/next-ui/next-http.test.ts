@@ -306,6 +306,28 @@ describe('createNextPorts, the library', () => {
     expect(calls[0]?.path).toBe(`/api/library/${encodeURIComponent(name)}`);
   });
 
+  it('reads the inputs of a ready entry from the same answer it opens, with one request', async () => {
+    const name = 'library/k-adversarial-pull-request-review';
+    const body = {
+      ...detailDocument,
+      view: {
+        ...detailDocument.view,
+        params: {
+          goal: { default: 'Review the diff' },
+          pr: { required: true },
+        },
+      },
+    };
+    const { calls, fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const opened = await ports.getLibrary(name);
+
+    expect(calls).toHaveLength(1);
+    expect(opened.extras.goalDefault).toBe('Review the diff');
+    expect(opened.extras.params?.map((param) => param.name)).toEqual(['pr']);
+  });
+
   it('copies a ready entry under the requested name', async () => {
     const name = 'library/k-adversarial-pull-request-review';
     const { calls, fetchFn } = serverOf({ body: copyDocument('review-copy') });

@@ -84,6 +84,14 @@ export function runWorkflowServed(capabilities: Capabilities): boolean {
 }
 
 /**
+ * Whether a ready Library recipe can be run as it ships, with no copy. A
+ * server that does not list it keeps the Library as it was, with no Run.
+ */
+export function libraryRunServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'startLibraryRun');
+}
+
+/**
  * Whether Stop run may ask a run to stop. A server that does not list it
  * keeps Stop run off, with `CANNOT_STOP_RUN` to say why.
  */

@@ -24,7 +24,7 @@ import {
   running,
 } from './test-support/held-events';
 import type { NextPorts } from './next-ui/next-http';
-import { fakeNextPorts } from './test-support/next-ports';
+import { FAKE_EXTRAS, fakeNextPorts } from './test-support/next-ports';
 import { STOP_ASKING, STOP_REQUESTED } from './run-view/run-stop';
 import type { LoadResult } from './workflow/load-workflow';
 
@@ -523,7 +523,7 @@ describe('App', () => {
           status: 'ready',
         },
       ],
-      getLibrary: async () => HELLO_DOCUMENT,
+      getLibrary: async () => ({ ...HELLO_DOCUMENT, extras: FAKE_EXTRAS }),
     });
     await startStoppableRun(next, [
       'listLibrary',

@@ -15,7 +15,7 @@ import {
   type LibraryReasons,
 } from '../api/capabilities';
 import { ROOT_UNCERTAIN_CODE, type NextPorts } from '../next-ui/next-http';
-import { fakeNextPorts } from '../test-support/next-ports';
+import { FAKE_EXTRAS, fakeNextPorts } from '../test-support/next-ports';
 import type { LocalRecipe } from '../api/types';
 import { ROOT_MOVING, type YoursPorts } from '../start-view/YourRecipes';
 import { COPY_AND_RUN, LibraryView } from './LibraryView';
@@ -38,6 +38,7 @@ const LIBRARY_DOCUMENT = {
   ...HELLO_DOCUMENT,
   name: READY.name,
   readOnly: true,
+  extras: FAKE_EXTRAS,
 };
 
 function deferred<T>() {

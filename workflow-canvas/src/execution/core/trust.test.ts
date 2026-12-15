@@ -28,6 +28,25 @@ describe('trustCommandOf', () => {
     ).toBeUndefined();
   });
 
+  it('takes the command of a Library recipe run as it ships', () => {
+    const name = 'library/k-adversarial-pull-request-review';
+    expect(trustCommandOf(fixWith(`konductor flow trust ${name}`), name)).toBe(
+      `konductor flow trust ${name}`,
+    );
+  });
+
+  it('is undefined for a Library name with more after it', () => {
+    for (const command of [
+      'konductor flow trust library/a; rm -rf .',
+      'konductor flow trust library/../a',
+      'konductor flow trust library/',
+      'konductor flow trust library/library/a',
+      'konductor flow trust other/a',
+    ]) {
+      expect(trustCommandOf(fixWith(command), nameIn(command))).toBeUndefined();
+    }
+  });
+
   it('is undefined when the name of the workflow is not known', () => {
     expect(
       trustCommandOf(fixWith('konductor flow trust hello'), undefined),
