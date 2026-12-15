@@ -169,19 +169,22 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
     let root = home.join(".konductor").join("canvas");
     let dir = root.join(format!("{}-{}", env!("CARGO_PKG_VERSION"), &hash[..12]));
     let page = dir.join("dist");
-    let failed = |why: String| {
+    let failed = |at: &Path, why: String| {
         format!(
-            "The canvas page in this program could not be unpacked to {}: {why}. Remove that folder and run \
-             `flow view` again, or set {CANVAS_DIR_ENV} to the folder of a built page.",
-            dir.display()
+            "The canvas page in this program could not be unpacked to {}: {why}. Remove {} and run `flow view` \
+             again, or set {CANVAS_DIR_ENV} to the folder of a built page.",
+            dir.display(),
+            at.display()
         )
     };
     let mut builder = std::fs::DirBuilder::new();
     builder.recursive(true).mode(0o700);
-    builder.create(&root).map_err(|e| failed(e.to_string()))?;
-    only_mine(&root).map_err(failed)?;
+    builder
+        .create(&root)
+        .map_err(|e| failed(&root, e.to_string()))?;
+    only_mine(&root).map_err(|why| failed(&root, why))?;
     if page.join("index.html").is_file() {
-        only_mine(&dir).map_err(failed)?;
+        only_mine(&dir).map_err(|why| failed(&dir, why))?;
         return Ok(page);
     }
     builder.recursive(false);
@@ -196,7 +199,7 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
     ));
     builder
         .create(&staging)
-        .map_err(|e| failed(e.to_string()))?;
+        .map_err(|e| failed(&root, e.to_string()))?;
     let landed = crate::cli::install::remote::unpack_dist_archive(packed, &staging)
         .map_err(|e| e.to_string())
         .and_then(|()| {
@@ -213,21 +216,20 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
             Err(e) => Err(e.to_string()),
         });
     let _ = std::fs::remove_dir_all(&staging);
-    landed.map_err(failed)?;
+    landed.map_err(|why| failed(&dir, why))?;
     Ok(page)
 }
 
-/// Refuses a link or a folder that other users can open, closing it to `0700` when it is ours. A folder of another
-/// user cannot be closed, so it is refused too.
+/// Refuses a link, or a folder that other users can open. An open folder is not closed and then used, since a page
+/// put in it while it was open would still be served.
 fn only_mine(dir: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     let meta = std::fs::symlink_metadata(dir).map_err(|e| e.to_string())?;
     if !meta.is_dir() {
-        return Err(format!("{} is not a folder", dir.display()));
+        return Err(format!("{} is a link or not a folder", dir.display()));
     }
     if meta.permissions().mode() & 0o077 != 0 {
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-            .map_err(|e| format!("{} is open to other users: {e}", dir.display()))?;
+        return Err(format!("{} is open to other users", dir.display()));
     }
     Ok(())
 }
@@ -1580,7 +1582,7 @@ mod tests {
         let error = find_page(None, Some(&home), &packed(&source)).expect_err("refused");
         assert!(
             error.contains("no index.html")
-                && error.contains("Remove that folder")
+                && error.contains("Remove ")
                 && error.contains(CANVAS_DIR_ENV),
             "{error}"
         );
@@ -1595,7 +1597,7 @@ mod tests {
     }
 
     #[test]
-    fn a_canvas_folder_open_to_others_is_closed_or_refused() {
+    fn a_canvas_folder_open_to_others_is_refused() {
         use std::os::unix::fs::PermissionsExt;
         let source = page_folder("weak-src");
         let home = page_folder("weak-home");
@@ -1604,12 +1606,59 @@ mod tests {
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o777)).unwrap();
         let found = find_page(Some(home.join("no-dist")), Some(&home), &packed(&source));
         let mode = std::fs::metadata(&root).unwrap().permissions().mode() & 0o777;
-        assert!(
-            found.is_err() || mode == 0o700,
-            "served {found:?} from a root with mode {mode:o}"
-        );
+        let why = found.expect_err("an open canvas folder is refused");
+        assert!(why.contains("is open to other users"), "{why}");
+        assert_eq!(mode, 0o777, "the folder is left as it was");
         let _ = std::fs::remove_dir_all(&source);
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_version_folder_open_to_others_is_refused_even_with_a_page_in_it() {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        let source = page_folder("vopen-src");
+        let bytes = packed(&source);
+        let home = page_folder("vopen-home");
+        let hash = crate::cli::install::artifact::sha256_hex(&bytes);
+        let root = home.join(".konductor/canvas");
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&root)
+            .unwrap();
+        let dir = root.join(format!("{}-{}", env!("CARGO_PKG_VERSION"), &hash[..12]));
+        std::fs::create_dir_all(dir.join("dist")).unwrap();
+        std::fs::write(dir.join("dist/index.html"), "planted").unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(why.contains("is open to other users"), "{why}");
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_version_folder_that_is_a_link_is_refused() {
+        use std::os::unix::fs::DirBuilderExt;
+        let source = page_folder("vlink-src");
+        let bytes = packed(&source);
+        let home = page_folder("vlink-home");
+        let elsewhere = page_folder("vlink-elsewhere");
+        std::fs::create_dir_all(elsewhere.join("dist")).unwrap();
+        std::fs::write(elsewhere.join("dist/index.html"), "planted").unwrap();
+        let hash = crate::cli::install::artifact::sha256_hex(&bytes);
+        let root = home.join(".konductor/canvas");
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&root)
+            .unwrap();
+        let dir = root.join(format!("{}-{}", env!("CARGO_PKG_VERSION"), &hash[..12]));
+        std::os::unix::fs::symlink(&elsewhere, &dir).unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(why.contains("is a link or not a folder"), "{why}");
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+        let _ = std::fs::remove_dir_all(&elsewhere);
     }
 
     #[test]
