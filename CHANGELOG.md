@@ -202,6 +202,7 @@ reference.
   `node_modules/.bin` through a relative `PATH` entry. The canvas contract (1.28.0) lists `kiro-cli-acp` and
   `claude-acp` as values of `Harness`.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
+- `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.33.0).
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
 - The canvas API reads a stage's kept output by byte offset (`getStageOutput`), and each stage of a run gives `output_bytes`.
 - A stage's kept output starts with the prompt its session was given, as `prompt` records, with a best-effort pass that hides secret-looking values.
@@ -260,6 +261,7 @@ reference.
 - The workflow canvas keeps the Run panel and the checks list inside a narrow window, and scrolls the Run panel when the window is short.
 - The workflow canvas Library lists ready recipes first and planned ones last, under Upcoming, with no buttons.
 - The workflow canvas Library lists your recipes under Yours and calls its copy button Copy and edit (Copy and run after Start from Library); name dialogs open on their first field and show errors only after typing.
+- The workflow canvas Design view says a YAML edit in one short banner, shows No outcome yet for a blank recipe, shows a Library entry's description with no edit controls, and shows keys it does not edit as plain text.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`

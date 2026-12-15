@@ -58,8 +58,8 @@ pub use server::{
     FIRST_BYTE_TIMEOUT, HEAD_TIMEOUT, MAX_CONNECTIONS, REQUEST_TIMEOUT, WRITE_TIMEOUT, YOUNG_GRACE,
 };
 
-/// What the server hands the entry to start a run: the saved workflow, checked with no errors, and the run's inputs,
-/// checked and rendered.
+/// What the server hands the entry to start a run: the saved root or a ready Library entry, checked with no errors, and
+/// the run's inputs, checked and rendered. `name` is the workflow's name, without `library/`.
 pub struct StartRequest<'a> {
     pub name: &'a str,
     pub checked: &'a Checked,
@@ -161,7 +161,8 @@ pub struct OpenRoot {
 /// What a server needs.
 pub struct CanvasConfig {
     /// The workflow the session opens, or `None` for a session with nothing open, which a create, a copy or an open
-    /// fills. Only the root can be loaded, saved, checked and run, and a create moves it.
+    /// fills. Only the root can be loaded, saved and checked, and a create moves it. A run is of the root or of a ready
+    /// Library entry, and needs a workflow open either way.
     pub root: Option<OpenRoot>,
     /// Where a new file goes: the project's workflow folder, whatever folder the root came from, or the sentence that
     /// tells the user how to get one when the session has no project.

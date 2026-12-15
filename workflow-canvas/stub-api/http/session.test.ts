@@ -43,6 +43,7 @@ describe('POST /api/session', () => {
         'stopRun',
         'getStageOutput',
         'listAgents',
+        'startLibraryRun',
       ],
       limits: {
         text_bytes: 262_144,

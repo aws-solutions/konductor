@@ -205,6 +205,10 @@ pub(super) const OPERATIONS: &[&str] = &[
     "openWorkflow",
 ];
 
+/// The features of an operation that the session lists among its capabilities, after the operations. `startLibraryRun`:
+/// `startRun` takes the `library/<name>` of a ready Library entry.
+pub(super) const FEATURES: &[&str] = &["startLibraryRun"];
+
 /// What the router decided a path is.
 enum Route {
     Session,
