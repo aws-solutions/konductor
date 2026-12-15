@@ -500,18 +500,6 @@ fn library_and_create_paths_answer_405_with_allow_and_odd_paths_404() {
     }
 }
 
-fn library_run_body(name: &str) -> String {
-    format!("{{\"name\":\"{name}\",\"params\":{{\"goal\":\"Say hello\"}}}}")
-}
-
-/// A ready text with a `run` check, which needs trust wherever it is found.
-fn text_with_run_check() -> String {
-    shipped_text().replace(
-        "  outcome: Say hello\n",
-        "  outcome: Say hello\n  accept:\n    - id: ok\n      run: [\"true\"]\n",
-    )
-}
-
 #[test]
 fn startrun_runs_a_ready_library_entry_as_it_ships_and_leaves_the_root() {
     let _serial = one_at_a_time();

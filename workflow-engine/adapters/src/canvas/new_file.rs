@@ -409,10 +409,12 @@ mod tests {
         (store, run)
     }
 
-    /// A send that read the run as running, then waits for `starts`, reads it again under the lock. A run that ended
-    /// meanwhile is `not_running`, and one that still runs, which this server did not start, is `not_this_server`.
+    /// A send does not take `starts`, so it answers while a start holds it. A run that ended between the send's read
+    /// and its hand-off to the stage is `not_running`, and one that still runs, which this server did not start, is
+    /// `not_this_server`.
     #[test]
-    fn a_send_reads_the_run_again_under_the_start_lock() {
+    fn a_send_answers_while_a_start_holds_the_start_lock_and_reads_the_run_again() {
+        use std::time::Duration;
         use workflow_core::ports::RunStore;
         use workflow_core::run::RunStatus;
         for (label, ends, code) in [
@@ -424,24 +426,31 @@ mod tests {
             let (mut store, mut run) = running_elsewhere(&session);
             let mut body = Json::object();
             body.insert("text", Json::str("hello"));
-            let (about_to_lock, told) = std::sync::mpsc::channel();
-            let held = shared.starts.lock().unwrap();
+            let (about_to_send, told) = std::sync::mpsc::channel();
+            let (go, gone) = std::sync::mpsc::channel::<()>();
+            let (answer, answered) = std::sync::mpsc::channel();
             let reply = std::thread::scope(|scope| {
-                let send = scope.spawn(|| {
-                    send_stage_input_with(&shared, &run.run_id, "write", &body, &|| {
-                        about_to_lock.send(()).unwrap()
-                    })
+                let _held = shared.starts.lock().unwrap();
+                let (shared, run_id, body) = (&shared, &run.run_id, &body);
+                scope.spawn(move || {
+                    let reply = send_stage_input_with(shared, run_id, "write", body, &|| {
+                        about_to_send.send(()).unwrap();
+                        let _ = gone.recv();
+                    });
+                    answer.send(reply).unwrap();
                 });
-                told.recv_timeout(std::time::Duration::from_secs(10))
-                    .expect("the send reached the start lock");
+                told.recv_timeout(Duration::from_secs(10))
+                    .expect("the send read the run");
                 if ends {
                     run.status = RunStatus::Passed;
                     run.finished_at = Some(1_700_000_050_000);
                     run.exit_code = Some(0);
                     store.write_state(&run.run_id, &run.to_text()).unwrap();
                 }
-                drop(held);
-                send.join().unwrap()
+                go.send(()).unwrap();
+                answered
+                    .recv_timeout(Duration::from_secs(10))
+                    .expect("the send answered while `starts` was held")
             });
             match reply {
                 Err(error) => assert_eq!(error.code, code, "{label}"),

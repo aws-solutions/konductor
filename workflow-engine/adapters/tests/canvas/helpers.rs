@@ -337,7 +337,7 @@ impl RunEntry for TestEntry {
         let hold = self.hold.clone();
         let live = self.live.clone();
         let typed = self.typed.lock().unwrap().clone();
-        let inputs = request.inputs.clone();
+        let inputs = request.inputs.for_run(&run_id);
         let console = self.console.lock().unwrap().clone();
         let replies = self.replies.lock().unwrap().clone();
         let cwd = self.project.to_string_lossy().into_owned();
@@ -1138,3 +1138,15 @@ stages:
   - name: review
     agent: k-quality-assurance
 ";
+
+pub(crate) fn library_run_body(name: &str) -> String {
+    format!("{{\"name\":\"{name}\",\"params\":{{\"goal\":\"Say hello\"}}}}")
+}
+
+/// A ready text with a `run` check, which needs trust wherever it is found.
+pub(crate) fn text_with_run_check() -> String {
+    shipped_text().replace(
+        "  outcome: Say hello\n",
+        "  outcome: Say hello\n  accept:\n    - id: ok\n      run: [\"true\"]\n",
+    )
+}
