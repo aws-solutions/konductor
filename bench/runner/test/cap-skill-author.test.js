@@ -159,6 +159,31 @@ test('a task whose text the frozen verifier would refuse (a home-directory path)
   assert.ok(!tasks.scenarios.some((s) => s.prompt.includes('/home/')));
 });
 
+test('redo of a failed batch sets its saved replies aside and asks them fresh; a passed batch is never redone (12-15: row 46b)', (t) => {
+  const r = rig(t);
+  const failing = [1, 2, 3, 4].map((n) => `${SKILL}-a-${n}`).join(',');
+  // Batch a keeps 4 of 8 tasks, under the 5 a batch needs, so the draft write fails after every step ran.
+  assert.throws(() => withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_FAIL: failing, FAKE_KP_NOFIX: failing }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), /baseline format/);
+  const before = r.calls().length;
+  const steps = path.join(r.paid.workDir, 'steps');
+  const bFiles = fs.readdirSync(steps).filter((f) => f.startsWith('b.'));
+
+  const passed = withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, redo: 'b', dryRun: true }));
+  assert.equal(passed.redo, 'not redone: batch b passed with 8 tasks');
+  assert.ok(passed.plan.filter((p) => p.step.startsWith('b.write') || p.step.startsWith('b.review')).every((p) => p.done), 'a passed batch stays done');
+
+  const plan = withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, redo: 'a', dryRun: true }));
+  assert.ok(plan.plan.filter((p) => p.step.startsWith('a.')).every((p) => !p.done), 'the dry run counts batch a as to do');
+  assert.ok(fs.existsSync(path.join(steps, 'a.write.json')), 'a dry run moves nothing');
+
+  const res = withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, redo: 'a' }));
+  assert.equal(res.status, 'written');
+  assert.deepEqual(r.calls().slice(before), ['glm-5 skill-write', 'deepseek-3.2 skill-review'], 'only batch a is asked again');
+  assert.ok(fs.readdirSync(path.join(steps, 'superseded')).some((f) => f.startsWith('a.write.')), 'the old replies are kept aside');
+  assert.deepEqual(fs.readdirSync(steps).filter((f) => f.startsWith('b.')), bFiles, 'batch b is untouched');
+  assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
+});
+
 test('a rule quote that drops only the markdown marks of SKILL.md is kept as the verbatim SKILL.md text; a changed word is not (12-15: D-457)', () => {
   const md = [
     '# Demo', '',

@@ -24,9 +24,9 @@
 #
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --dry-run          # free: the calls and the worst case
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --cap-credits N    # PAID: the cap is a required number
-#   ... --skill NAME [--redo BATCH]   one skill of the set; --redo sets that batch's old reply aside (steps/superseded) and
-#                                     reviews it again after its tasks were fixed in the source: 1 call, its own ledger
-#                                     ledger-redo-NAME-BATCH.jsonl, so the cap counts only the new call
+#   ... --skill NAME [--redo BATCH]   one skill; --redo sets that batch's review reply aside (steps/superseded) and reviews it
+#       again after its tasks were fixed in the source: 1 call, own ledger ledger-redo-NAME-BATCH.jsonl. --redo-batch SKILL:a|b
+#       (author sets, repeatable): write a batch again that a finished run left under 5 tasks; a passed batch is never redone
 #   ... --against REF                 read the skill text from REF (a tag, branch or sha) instead of this checkout: the launcher
 #                                     makes a detached worktree at REF under $TMPDIR, the review reads SKILL.md there, the
 #                                     drafts record REF's commit as their source, and the worktree is removed on exit.
@@ -72,8 +72,8 @@ against_worktree() {
 
 main() {
   local dry=0 cap="" set=pilot reviewer="" only="" redo="" work lock repo skill src_dir default_cap rc=0 ledger
-  local against="" root bjs calls_per=2 rewrite=0
-  local -a extra skills mode
+  local against="" root bjs calls_per=2 rewrite=0 rb redo_args=""
+  local -a extra skills mode redo_batches=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --dry-run) dry=1 ;;
@@ -81,10 +81,11 @@ main() {
       --set) set=${2:?--set needs pilot, michael9 or michael21}; shift ;;
       --skill) only=${2:?--skill needs a skill name}; shift ;;
       --redo) redo=${2:?--redo needs a batch name}; shift ;;
+      --redo-batch) redo_batches+=("${2:?--redo-batch needs SKILL:BATCH}"); redo_args+=" --redo-batch $2"; shift ;;
       --reviewer) reviewer=${2:?--reviewer needs a model id}; shift ;;
       --against) against=${2:?--against needs a git ref}; shift ;;
       --rewrite-gone) rewrite=1 ;;
-      -h|--help) sed -n '2,36p' "$0"; return 0 ;;
+      -h|--help) sed -n '3,39p' "$0"; return 0 ;;
       *) echo "unknown argument: $1" >&2; return 64 ;;
     esac
     shift
@@ -118,22 +119,20 @@ main() {
     default_cap=$([ -n "$redo" ] && echo 15 || echo $((15 * calls_per)))
   fi
   [ -z "$redo" ] || [ -n "$only" ] || { echo "--redo needs --skill" >&2; return 64; }
+  for rb in "${redo_batches[@]}"; do [[ -z "$src_dir" && "$rewrite" = 0 && "$rb" =~ ^([a-z0-9-]+):[ab]$ && " ${skills[*]} " == *" ${BASH_REMATCH[1]} "* ]] || { echo "--redo-batch $rb: give SKILL:a or SKILL:b for a skill of an author set (group-e, d-rewrite)" >&2; return 64; }; done
   [ "$dry" = 1 ] && [ -z "$cap" ] && cap=$default_cap
   [[ "$cap" =~ ^[1-9][0-9]*$ ]] || { echo "a paid run needs --cap-credits N, the credits the owner approved" >&2; return 64; }
   lock=${KP_HEAVY_LOCK:-/var/tmp/konductor-heavy.lock}
   kiro_pinned "$KIRO_PIN_BIN" "$KIRO_PIN_SHA"
-  ledger=$work/ledger.jsonl
-  [ -z "$redo" ] || { ledger=$work/ledger-redo-$only-$redo.jsonl; }
-  bjs=${BENCH_JS:-$repo/bench/runner/bench.js}
-  root=$repo
+  ledger=$work/ledger.jsonl; [ -z "$redo" ] || ledger=$work/ledger-redo-$only-$redo.jsonl
+  bjs=${BENCH_JS:-$repo/bench/runner/bench.js}; root=$repo
   if [ -n "$against" ]; then
     against_worktree "$repo" "$against" || return 64
     root=$AGAINST_DIR
     echo "skills read from $against ($(git -C "$root" rev-parse HEAD)), in $root"
   fi
   extra=(--cap "$cap" --ledger "$ledger" --kiro-bin "$KIRO_PIN_BIN" --kiro-sha "$KIRO_PIN_SHA" --repo-root "$root")
-  [ -n "$reviewer" ] && extra+=(--reviewer "$reviewer")
-  [ -z "$redo" ] || extra+=(--redo "$redo")
+  [ -z "$reviewer" ] || extra+=(--reviewer "$reviewer"); [ -z "$redo" ] || extra+=(--redo "$redo")
   if [ "$dry" = 1 ]; then extra+=(--dry-run); else
     mkdir -p -m 700 "$work"
     exec 9>"$lock"
@@ -145,10 +144,11 @@ main() {
     mode=(--from-source "$src_dir/$skill.json" --review-only)
     [ -n "$src_dir" ] || mode=()
     [ "$rewrite" = 0 ] || mode=(--rewrite-gone "$repo/bench/baselines/$skill")
+    for rb in "${redo_batches[@]}"; do [ "${rb%%:*}" != "$skill" ] || mode+=(--redo-batch "${rb##*:}"); done
     node "$bjs" cap skill-author --skill "$skill" "${mode[@]}" \
       --work "$work/$skill" --out "$work/reviewed" "${extra[@]}" < /dev/null || rc=$?
   done
-  [ "$dry" = 1 ] && echo "dry run done; the paid command is: bash $here/run-skill-review.sh --set $set${only:+ --skill $only}${redo:+ --redo $redo}${against:+ --against $against}$([ "$rewrite" = 0 ] || echo ' --rewrite-gone') --cap-credits $cap"
+  [ "$dry" = 1 ] && echo "dry run done; the paid command is: bash $here/run-skill-review.sh --set $set${only:+ --skill $only}${redo:+ --redo $redo}${redo_args}${against:+ --against $against}$([ "$rewrite" = 0 ] || echo ' --rewrite-gone') --cap-credits $cap"
   echo "ledger: $ledger; reviewed drafts: $work/reviewed"
   return "$rc"
 }

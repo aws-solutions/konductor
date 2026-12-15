@@ -667,8 +667,10 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
 
 test('row 46b writes the 23 group-e baselines against today\'s main 715c8f2d8 (12-14), its approval unchanged', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '46b');
-  assert.deepEqual(r.args, ['--set', 'group-e', '--against', '715c8f2d8', '{caps}']);
-  assert.deepEqual(r.planArgs, ['--set', 'group-e', '--against', '715c8f2d8', '--dry-run']);
+  // 12-15: the two batches the second run left under 5 tasks are written again; a passed batch is never redone.
+  const redo = ['--redo-batch', 'progress-tracking:b', '--redo-batch', 'sdlc-navigator:a'];
+  assert.deepEqual(r.args, ['--set', 'group-e', '--against', '715c8f2d8', ...redo, '{caps}']);
+  assert.deepEqual(r.planArgs, ['--set', 'group-e', '--against', '715c8f2d8', ...redo, '--dry-run']);
   assert.equal(r.approved, 'owner 12-08 release freeze');
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 3105, unit: 'credits' }]);
 });

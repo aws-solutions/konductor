@@ -248,6 +248,24 @@ test('--against works with an author set: the author step gets the worktree as -
   assert.match(r.stdout, /--set group-e --against HEAD --cap-credits 3105/);
 });
 
+test('--redo-batch SKILL:BATCH passes --redo-batch BATCH to that skill only, on an author set; a bad value exits 64 (12-15: row 46b)', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const r = dry(d, ['--set', 'group-e', '--redo-batch', 'progress-tracking:b', '--redo-batch', 'sdlc-navigator:a']);
+  if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const runs = stubRuns(r);
+  const of = (s) => runs.find((l) => l.includes(`--skill ${s} `));
+  assert.match(of('progress-tracking'), /--redo-batch b(\s|$)/);
+  assert.match(of('sdlc-navigator'), /--redo-batch a(\s|$)/);
+  assert.equal(runs.filter((l) => l.includes('--redo-batch')).length, 2, 'no other skill gets it');
+  assert.match(r.stdout, /--set group-e --redo-batch progress-tracking:b --redo-batch sdlc-navigator:a --cap-credits 3105/);
+  for (const bad of ['progress-tracking', 'progress-tracking:c', 'not-in-set:a']) {
+    assert.equal(dry(d, ['--set', 'group-e', '--redo-batch', bad]).status, 64, bad);
+  }
+  assert.equal(dry(d, ['--set', 'michael9', '--redo-batch', 'status-reporting:a']).status, 64, 'a review set has no author batches');
+});
+
 test('an unknown set, or a reviewer of the writers\' family, makes no call', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));

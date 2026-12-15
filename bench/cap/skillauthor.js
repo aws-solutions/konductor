@@ -21,7 +21,9 @@ const { WORST_PER_CALL, ledgerSpent, paidJson } = require('./paidcall.js');
 // 2026-12-05); skill authoring keeps these so a rerun of a skill draft stays the same pair.
 const WRITER = 'glm-5';
 const REVIEWER = 'deepseek-3.2';
-const { normalizeForMatch, validateTasks, validateBuckets } = require('./baselineformats.js');
+const { normalizeForMatch, validateTasks, validateBuckets, LIMITS } = require('./baselineformats.js');
+// The fewest tasks a batch may keep: the baseline format refuses a tasks file with fewer.
+const MIN_BATCH_TASKS = LIMITS.minScenarios;
 const { DRAFTS_DIR, filesOf, writeDraft, sourceFromBaseline } = require('./skillsource.js');
 const { scanText } = require('./baselineverify.js');
 const { familyOf } = require('../judge/family.js');
@@ -216,14 +218,21 @@ const callerOf = (paid, skill) => (step, model, prompt, parse) => paidJson({ ...
 
 /**
  * Writes one skill's draft baseline with two families. Options: skill, repo, out (drafts folder), paid (paidcall's
- * { cap, ledger, workDir, bin, authDb }), dryRun. Returns { status: 'planned' | 'written' | 'dropped', plan, worst,
- * spent, dropped, problems }. The source the writer's replies make and a record of drops go in the work dir.
+ * { cap, ledger, workDir, bin, authDb }), dryRun, redo (a batch to write again, see redoRefusal: its saved write, review,
+ * fix and recheck replies are set aside so they are asked fresh). Returns { status: 'planned' | 'written' | 'dropped',
+ * plan, worst, spent, dropped, problems, redo } (redo: why a named batch was not redone, else 'redone'). The source the
+ * writer's replies make and a record of drops go in the work dir.
  */
-function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false }) {
+function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo = null }) {
   const skillMd = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
   const steps = path.join(paid.workDir, 'steps');
-  const plan = planOf().map((p) => ({ ...p, done: fs.existsSync(path.join(steps, `${p.step}.json`)) }));
-  if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent: fs.existsSync(paid.ledger) ? ledgerSpent(paid.ledger) : 0 };
+  const refusal = redo ? redoRefusal(paid.workDir, redo) : null;
+  const redoing = Boolean(redo) && !refusal;
+  const isRedone = (step) => redoing && step.startsWith(`${redo}.`);
+  const plan = planOf().map((p) => ({ ...p, done: !isRedone(p.step) && fs.existsSync(path.join(steps, `${p.step}.json`)) }));
+  const redoNote = redo ? { redo: refusal ?? 'redone' } : {};
+  if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent: fs.existsSync(paid.ledger) ? ledgerSpent(paid.ledger) : 0, ...redoNote };
+  if (redoing) moveAside(steps, fs.readdirSync(steps).filter((f) => isRedone(f)));
   const call = callerOf(paid, skill);
   const ruleSet = call('rules', WRITER, rulesPrompt(skillMd), (j) => readRules(j, skillMd));
   const ctx = { skill, repo, skillMd, ruleSet };
@@ -235,7 +244,7 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false }) {
   fs.writeFileSync(path.join(paid.workDir, 'source.json'), `${JSON.stringify(source, null, 2)}\n`);
   fs.writeFileSync(path.join(paid.workDir, 'author-record.json'), `${JSON.stringify({ skill, droppedRules: ruleSet.dropped, dropped, fixed: results.flatMap((r) => r.fixed) }, null, 2)}\n`);
   const { problems } = writeDraft({ source, repo, out });
-  return { status: dropped.length ? 'dropped' : 'written', plan, dropped, problems };
+  return { status: dropped.length ? 'dropped' : 'written', plan, dropped, problems, ...redoNote };
 }
 
 /** Throws unless `batch` is a batch of the source. */
@@ -251,13 +260,29 @@ function setReviewAside(workDir, source, batch) {
   assertBatch(source, batch);
   const steps = path.join(workDir, 'steps');
   if (!fs.existsSync(steps)) return;
-  const old = fs.readdirSync(steps).filter((f) => f.startsWith(`review-only.${batch}.`));
-  if (old.length) fs.mkdirSync(path.join(steps, 'superseded'), { recursive: true });
-  for (const f of old) {
+  moveAside(steps, fs.readdirSync(steps).filter((f) => f.startsWith(`review-only.${batch}.`)));
+}
+
+/** Moves the files `names` of the folder `steps` into steps/superseded, under a new name when one is taken; never deletes. */
+function moveAside(steps, names) {
+  if (names.length) fs.mkdirSync(path.join(steps, 'superseded'), { recursive: true });
+  for (const f of names) {
     let to = path.join(steps, 'superseded', f);
     for (let n = 2; fs.existsSync(to); n += 1) to = path.join(steps, 'superseded', `${n}.${f}`);
     fs.renameSync(path.join(steps, f), to);
   }
+}
+
+/**
+ * Whether the author path may write `batch` of a skill again: only after a finished run (source.json in the work dir)
+ * left it with fewer tasks than a batch needs. Returns null when it may, else why not; a passed batch is never redone.
+ */
+function redoRefusal(workDir, batch) {
+  if (!BATCHES.includes(batch)) throw new Error(`--redo-batch ${batch}: the batches are ${BATCHES.join(', ')}`);
+  const file = path.join(workDir, 'source.json');
+  if (!fs.existsSync(file)) return `not redone: batch ${batch} has no finished run (a plain rerun resumes it)`;
+  const kept = (JSON.parse(fs.readFileSync(file, 'utf8')).batches[batch] ?? []).length;
+  return kept >= MIN_BATCH_TASKS ? `not redone: batch ${batch} passed with ${kept} tasks` : null;
 }
 
 /** The calls a review-only run would make: the batches with no saved reply, plus `redo`. Free; touches nothing. */
@@ -351,6 +376,7 @@ function authorWith(opts, { skill, repo }) {
   if (!(cap > 0) || !paid.ledger || !paid.workDir) throw new Error('a paid author run needs --cap N (credits), --ledger FILE and --work DIR');
   if (opts['review-only']) {
     if (!sourceFile) throw new Error('--review-only needs --from-source FILE');
+    if (val(opts['redo-batch'])) throw new Error('--redo-batch is for the author path; --review-only takes --redo BATCH');
     const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
     const reviewer = reviewerFor(source, val(opts.reviewer));
     const redo = val(opts.redo);
@@ -361,7 +387,8 @@ function authorWith(opts, { skill, repo }) {
     if (r.dropped.length || r.problems.length) process.exitCode = 2;
     return;
   }
-  const r = authorSkill({ skill, repo, out, paid, dryRun: Boolean(opts['dry-run']) });
+  const r = authorSkill({ skill, repo, out, paid, dryRun: Boolean(opts['dry-run']), redo: val(opts['redo-batch']) ?? null });
+  if (r.redo) console.log(`redo-batch ${val(opts['redo-batch'])} of ${skill}: ${r.redo}`);
   if (r.status === 'planned') {
     for (const p of r.plan) console.log(`${p.done ? 'done' : 'todo'}  ${p.step}  ${p.model}`);
     console.log(`worst case ${r.worst} counted credits at ${WORST_PER_CALL} a call; spent so far ${r.spent}; cap ${cap}`);
