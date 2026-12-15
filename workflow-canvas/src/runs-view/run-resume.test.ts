@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/api';
+import { RunStartUnsure } from '../execution/core/ports';
 import {
   refusalAnnouncement,
   RESUME_REFUSED,
   RESUME_STARTED_ELSEWHERE,
+  RESUME_UNSURE,
   resumedForEarlierRecipe,
   resumeRefusalOf,
 } from './run-resume';
@@ -83,11 +85,24 @@ describe('resumeRefusalOf', () => {
     expect(refusal.fix).toBe('Wait for it to end, then press Resume again.');
   });
 
-  it('says that a 202 it could not read started a run', () => {
-    const refusal = resumeRefusalOf(new ApiError('Unreadable.', 202));
-    expect(refusal.sentence).toContain('started the new run');
-    expect(refusal.sentence).not.toContain('did not answer');
-    expect(refusal.fix).toBe('Go back to All runs to find it.');
+  it('says a resume whose outcome is not known under its own header, and keeps Resume off', () => {
+    const refusal = resumeRefusalOf(
+      new RunStartUnsure('The run may have started.'),
+    );
+    expect(refusal.header).toBe(RESUME_UNSURE);
+    expect(refusal.unsure).toBe(true);
+    expect(refusal.sentence).toBe('The run may have started.');
+    expect(refusal.fix).toBe(
+      'Go back to All runs to see whether it is listed.',
+    );
+  });
+
+  it('keeps a run started for the earlier recipe apart from an unsure resume', () => {
+    const refusal = resumeRefusalOf(
+      resumedForEarlierRecipe('20261024-0501-k3m9q'),
+    );
+    expect(refusal.header).not.toBe(RESUME_UNSURE);
+    expect(refusal.unsure).toBeUndefined();
   });
 
   it('says a run started for the earlier recipe, with its id, under its own header', () => {

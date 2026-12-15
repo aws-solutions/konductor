@@ -902,18 +902,23 @@ export function createNextPorts(
         throw error;
       }
     },
+    // A resume is not idempotent, so an outcome the page cannot know rejects
+    // as a start does, with `RunStartUnsure`, and is not offered again.
     resumeRun: async (runId, signal) => {
-      const body = await send(
-        `/api/runs/${encodeURIComponent(runId)}/resume`,
-        jsonPost({}),
-        signal,
-      );
-      // The server took the resume, so a reply this page cannot read keeps
-      // its 202: the new run may well be going.
+      let body: unknown;
+      try {
+        body = await send(
+          `/api/runs/${encodeURIComponent(runId)}/resume`,
+          jsonPost({}),
+          signal,
+        );
+      } catch (error) {
+        throw startUnsureOf(error) ?? error;
+      }
       try {
         return parseRunResumed(body);
       } catch {
-        throw new ApiError(RUN_ACCEPTED_UNREADABLE, 202);
+        throw new RunStartUnsure(RUN_ACCEPTED_UNREADABLE);
       }
     },
     validate: async (request, signal) =>

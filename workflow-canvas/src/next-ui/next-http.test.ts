@@ -1312,13 +1312,24 @@ describe('createNextPorts, the ask to resume a run', () => {
     });
   });
 
-  it('reads a 202 it cannot read as taken, since the run may be going', async () => {
+  it('reads a 202 it cannot read as unsure, since the run may be going', async () => {
     const { fetchFn } = serverOf({ status: 202, body: { run_id: NEW_ID } });
     const ports = createNextPorts(TOKEN, { fetchFn });
 
-    await expect(ports.resumeRun(RUN_ID, signal())).rejects.toMatchObject({
-      status: 202,
-    });
+    await expect(ports.resumeRun(RUN_ID, signal())).rejects.toThrow(
+      RunStartUnsure,
+    );
+  });
+
+  it('reads no answer as unsure, since the server may have taken the resume', async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.reject(new TypeError('network error')),
+    ) as unknown as typeof fetch;
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.resumeRun(RUN_ID, signal())).rejects.toThrow(
+      RunStartUnsure,
+    );
   });
 });
 

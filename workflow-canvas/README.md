@@ -1688,7 +1688,9 @@ to Canvas returns to the canvas view it was left from.
   still followed when the person moves on, but not after another recipe
   opened or while a start of the page's own is in flight; a late answer or
   refusal is then said in the page's live region, with the run's id. While
-  a run is going, Resume is off with its reason.
+  a run is going, Resume is off with its reason. A resume with no answer, or
+  a 202 the page cannot read, may have started a run, so it says the outcome
+  is not known and Resume stays off for that run until it is opened again.
 
 ## Theme
 

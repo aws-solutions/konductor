@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/api';
+import { RunStartUnsure } from '../execution/core/ports';
 import type { RunSummaryRow } from '../execution/core/run-history';
 import { NO_STAGE_SPANS } from '../execution/core/stage-clock';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
@@ -17,6 +18,8 @@ import {
   RESUME_ASKING,
   RESUME_REFUSED,
   RESUME_STARTED_ELSEWHERE,
+  RESUME_UNSURE,
+  RESUME_UNSURE_OFF,
   RESUME_WHILE_GOING,
   resumedForEarlierRecipe,
   notFollowedSentence,
@@ -427,5 +430,30 @@ describe('RunsView, Resume', () => {
     expect(alert.textContent).toContain(RESUME_STARTED_ELSEWHERE);
     expect(alert.textContent).not.toContain(RESUME_REFUSED);
     expect(alert.textContent).toContain(NEW_ID);
+  });
+
+  it('keeps Resume off after a resume whose outcome is not known, until the run is opened again', async () => {
+    const resumeRun = vi.fn<ResumeRun>(() =>
+      Promise.reject(new RunStartUnsure('The run may have started.')),
+    );
+    const { events, refreshRuns } = drawn({ resumeRun });
+    await openHalted(events);
+    const before = refreshRuns.mock.calls.length;
+    fireEvent.click(resumeButton()!);
+    await settle();
+    expect(screen.getByTestId('runs-resume-error').textContent).toContain(
+      RESUME_UNSURE,
+    );
+    expect(resumeButton()!.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByTestId('runs-resume-off').textContent).toBe(
+      RESUME_UNSURE_OFF,
+    );
+    expect(refreshRuns.mock.calls.length).toBe(before + 1);
+    fireEvent.click(resumeButton()!);
+    expect(resumeRun).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'All runs' }));
+    await openHalted(events);
+    expect(resumeButton()!.getAttribute('aria-disabled')).not.toBe('true');
   });
 });

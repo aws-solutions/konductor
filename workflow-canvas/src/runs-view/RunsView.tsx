@@ -51,6 +51,7 @@ import {
   refusalAnnouncement,
   RESUME_ASKING,
   RESUME_REFUSED,
+  RESUME_UNSURE_OFF,
   RESUME_WHILE_GOING,
   notFollowedSentence,
   resumedSentence,
@@ -589,7 +590,12 @@ export function RunsView({
             ? undefined
             : {
                 state: resumeState,
-                disabledReason: runActive ? RESUME_WHILE_GOING : undefined,
+                disabledReason: runActive
+                  ? RESUME_WHILE_GOING
+                  : resumeState.kind === 'refused' &&
+                      resumeState.refusal.unsure === true
+                    ? RESUME_UNSURE_OFF
+                    : undefined,
                 ask: resume.ask,
               }
         }

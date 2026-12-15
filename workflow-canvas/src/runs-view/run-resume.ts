@@ -25,6 +25,11 @@ export type ResumeRun = (
 export interface ResumeRefusal {
   /** The alert's header, when it is not `RESUME_REFUSED`. */
   readonly header?: string;
+  /**
+   * Whether the server may have started a run anyway, so Resume stays off
+   * for this run until it is opened again.
+   */
+  readonly unsure?: boolean;
   readonly sentence: string;
   readonly fix?: string;
 }
@@ -48,6 +53,16 @@ export const RESUME_WHILE_GOING =
 /** The header of a refusal whose new run may be going anyway. */
 export const RESUME_STARTED_ELSEWHERE = 'A new run was started';
 
+/** The header of a resume whose outcome the page does not know. */
+export const RESUME_UNSURE = 'It is not known whether the run was resumed';
+
+/** Why Resume is off after a resume whose outcome is not known. */
+export const RESUME_UNSURE_OFF =
+  'A new run may have started. Go back to All runs to see; Resume is on again when you open this run again.';
+
+/** The run a resume started for the recipe open before. */
+export class ResumedForEarlierRecipe extends RunStartUnsure {}
+
 /**
  * The error of a resume answered after another recipe opened: the server
  * started `runId`, but for the recipe open before, so this page does not
@@ -55,7 +70,7 @@ export const RESUME_STARTED_ELSEWHERE = 'A new run was started';
  * check that run, though the server did start it.
  */
 export function resumedForEarlierRecipe(runId: string): RunStartUnsure {
-  return new RunStartUnsure(
+  return new ResumedForEarlierRecipe(
     `It is run ${runId}, of the recipe open before. Open that recipe again to find it under Runs.`,
   );
 }
@@ -112,21 +127,23 @@ const NO_ANSWER: ResumeRefusal = {
   fix: 'Go back to All runs to see whether it is listed.',
 };
 
-const TAKEN_UNREADABLE: ResumeRefusal = {
-  sentence: 'The server started the new run, but its answer could not be read.',
-  fix: 'Go back to All runs to find it.',
-};
-
 /** The refusal to show for an ask to resume that failed with `error`. */
 export function resumeRefusalOf(error: unknown): ResumeRefusal {
-  if (error instanceof RunStartUnsure) {
+  if (error instanceof ResumedForEarlierRecipe) {
     return { header: RESUME_STARTED_ELSEWHERE, sentence: error.message };
+  }
+  if (error instanceof RunStartUnsure) {
+    return {
+      header: RESUME_UNSURE,
+      sentence: error.message,
+      fix: NO_ANSWER.fix,
+      unsure: true,
+    };
   }
   if (!(error instanceof ApiError)) {
     return { sentence: messageOf(error, NO_ANSWER.sentence) };
   }
   if (error.status === 0) return NO_ANSWER;
-  if (error.status === 202) return TAKEN_UNREADABLE;
   if (error.code === 'cannot_resume' && error.reason !== undefined) {
     const known = BY_REASON[error.reason];
     if (known) return known;
