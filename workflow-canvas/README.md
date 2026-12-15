@@ -462,8 +462,12 @@ runs against the stub until the workflow server implements those routes.
 A server that lists the capability `startLibraryRun` also takes
 `POST /api/run` with `name: library/<name>` of a ready entry and runs it as it
 ships, with no copy and no move of the root. It needs trust only when the
-recipe has a `run` check or the repository has tool configuration files. The
-page does not offer it yet.
+recipe has a `run` check or the repository has tool configuration files. On
+such a server an opened ready entry has **Run**, which takes it to the Run view
+with the goal and params it declares, while the open recipe stays as it was.
+A finished Library run stays on Run until you leave Run. The Runs place does not
+list Library runs yet. A Library run refused for trust is asked for again from
+the Library entry.
 
 On a server that does not serve them, the page says so instead of calling
 them. The session's `capabilities` names every operation the server serves,
@@ -532,6 +536,8 @@ never fails a stage.
 
 `STUB_NO_ROOT=1` starts the session with no workflow open, as `konductor flow view` with no name does: the session has no
 `root`, and the calls that need one answer 409 `no_workflow_open` until `POST /api/workflow/open` or a create makes one.
+The page then opens on its start screen, which has no recipe to keep editing and lists the recipes to open. The two
+Library choices wait for a recipe, because the Library opens beside one.
 
 `STUB_WORKFLOW` picks the workflow of the session, to show the other answers of
 `POST /api/run`. `untrusted` refuses a run with `trust_required`. `blocked`

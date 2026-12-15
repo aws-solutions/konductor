@@ -5,10 +5,12 @@
 const COMMAND = /^[^`]*`([^`]+)`[^`]*$/;
 
 // The one command the page offers to copy: `konductor flow trust` and a
-// workflow name, as the contract's `Name` pattern has it, with nothing after.
-// The text comes from the server and is meant for a terminal, so anything else
-// in it, such as a `;`, a `$(...)` or a second line, is not offered.
-const TRUST_COMMAND = /^konductor flow trust [a-z0-9][a-z0-9-]{0,63}$/;
+// workflow name, as the contract's `Name` pattern has it, or a `library/` and
+// such a name, with nothing after. The text comes from the server and is meant
+// for a terminal, so anything else in it, such as a `;`, a `$(...)` or a
+// second line, is not offered.
+const TRUST_COMMAND =
+  /^konductor flow trust (?:library\/)?[a-z0-9][a-z0-9-]{0,63}$/;
 
 /**
  * The command in the `fix` of a `trust_required` answer, such as

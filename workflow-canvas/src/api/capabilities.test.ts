@@ -6,6 +6,7 @@ import {
   LIVE_OUTPUT_UNAVAILABLE,
   createReasonOf,
   libraryReasonsOf,
+  libraryRunServed,
   liveOutputReasonOf,
   runStopServed,
   runWorkflowServed,
@@ -112,5 +113,18 @@ describe('runStopServed', () => {
 
   it('does not ask on a session that lists nothing', () => {
     expect(runStopServed(undefined)).toBe(false);
+  });
+});
+
+describe('libraryRunServed', () => {
+  it('runs a Library recipe as it ships only on a session that lists the feature', () => {
+    expect(libraryRunServed([...EVERY_OPERATION, 'startLibraryRun'])).toBe(
+      true,
+    );
+    expect(libraryRunServed(EVERY_OPERATION)).toBe(false);
+  });
+
+  it('does not run one on a session that lists nothing', () => {
+    expect(libraryRunServed(undefined)).toBe(false);
   });
 });
