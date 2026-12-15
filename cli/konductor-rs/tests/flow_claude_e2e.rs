@@ -237,13 +237,14 @@ fn a_hello_plan_run_passes_on_claude_with_the_arguments_the_spec_gives() {
     );
     assert_eq!(lines[1], "-p");
     assert!(lines[2].starts_with("Goal: Do it."), "{}", lines[2]);
-    // The prompt can hold line breaks, so the later arguments are the last six lines.
-    let tail = &lines[lines.len() - 6..];
+    // The prompt can hold line breaks, so the later arguments are the last seven lines.
+    let tail = &lines[lines.len() - 7..];
     assert_eq!(
         tail,
         [
             "--output-format",
-            "json",
+            "stream-json",
+            "--verbose",
             "--agent",
             "k-architect",
             "--allowedTools",
@@ -287,7 +288,9 @@ fn a_session_that_fails_halts_the_run_and_says_why_in_one_line() {
 #[test]
 fn an_error_reply_with_exit_status_zero_halts_the_run_with_its_text() {
     let project = Project::new("iserror").with_agents();
-    project.fake_claude(r#"echo '{"is_error":true,"result":"Credit balance is too low"}'"#);
+    project.fake_claude(
+        r#"echo '{"type":"result","is_error":true,"result":"Credit balance is too low"}'"#,
+    );
     let output = project.run(&["--harness", "claude"]);
     assert_eq!(exit(&output), 1);
     assert!(stdout(&output).contains("blocked (SESSION_FAILED)"));

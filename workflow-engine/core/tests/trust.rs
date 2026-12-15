@@ -697,6 +697,7 @@ impl Harness for Counting<'_> {
             final_message: String::new(),
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 }
@@ -754,6 +755,7 @@ fn a_session_the_guard_refuses_ends_its_stage_as_session_failed() {
         final_message: String::new(),
         errors_tail: String::new(),
         notes: Vec::new(),
+        stream: Vec::new(),
     };
     assert_eq!(judge(&refused), Err(Reason::SessionFailed));
 }

@@ -25,6 +25,7 @@ use workflow_adapters::{
     FileSource, InstalledFiles, SimulatedClock, SystemLauncher,
 };
 use workflow_core::checks::Project;
+use workflow_core::events::{ConsoleTap, ConsoleTaps};
 use workflow_core::ports::{
     GroupState, Harness, ProcessGroup, ProcessLauncher, RunLock, RunStore, Session, SessionEnd,
     SessionOutcome,
@@ -185,7 +186,8 @@ fn the_session_gets_the_prompt_after_dash_p_and_the_rules_of_its_tools_last() {
             "-p",
             "Goal: write it.",
             "--output-format",
-            "json",
+            "stream-json",
+            "--verbose",
             "--agent",
             "k-a",
             "--allowedTools",
@@ -370,6 +372,23 @@ fn a_non_zero_exit_with_a_valid_result_in_the_head_is_still_a_failure() {
 }
 
 #[test]
+fn an_output_that_was_not_cut_is_read_from_its_last_result_and_never_from_an_earlier_long_one() {
+    let _serial = one_at_a_time();
+    let claude = Claude::new(&[("k-a", "tools: Read")]);
+    // The first `result` line is 70 KiB, so the tap sees it cut, but the kept output holds it whole.
+    let lines = format!(
+        "{{\"type\":\"result\",\"is_error\":false,\"result\":\"turn one\",\"permission_denials\":[\"{}\"]}}\n\
+         {{\"type\":\"result\",\"is_error\":false}}\n",
+        "x".repeat(70_000)
+    );
+    let file = claude.bin.write("two-results.jsonl", lines.as_bytes());
+    let program = claude.program(&format!("cat '{}'", file.display()));
+    let (outcome, _) = run_one(&claude, &program, 5_000, &session("plan", "k-a", "p"));
+    assert_eq!(outcome.final_message, "");
+    assert_eq!(judge(&outcome), Err(Reason::ResultMissing));
+}
+
+#[test]
 fn a_reply_without_a_string_result_is_a_missing_result_when_the_status_is_zero() {
     let _serial = one_at_a_time();
     let claude = Claude::new(&[("k-a", "tools: Read")]);
@@ -382,7 +401,8 @@ fn a_reply_without_a_string_result_is_a_missing_result_when_the_status_is_zero()
 fn an_error_reply_fails_the_session_even_with_exit_status_zero_and_says_why() {
     let _serial = one_at_a_time();
     let claude = Claude::new(&[("k-a", "tools: Read")]);
-    let program = claude.program("echo '{\"is_error\":true,\"result\":\"Not logged in\"}'");
+    let program = claude
+        .program("echo '{\"type\":\"result\",\"is_error\":true,\"result\":\"Not logged in\"}'");
     let (outcome, lines) = run_one(&claude, &program, 5_000, &session("plan", "k-a", "p"));
     assert_eq!(judge(&outcome), Err(Reason::SessionFailed));
     assert_eq!(lines.borrow().len(), 1);
@@ -397,7 +417,7 @@ fn a_key_that_the_shown_error_cuts_keeps_no_part_of_it_in_the_stage_file() {
     // The note shows the first 120 characters of the error, so the key is cut after 19.
     let error = format!("{} {key}", "e".repeat(100));
     let program = claude.program(&format!(
-        "echo '{{\"is_error\":true,\"result\":\"{error}\"}}'"
+        "echo '{{\"type\":\"result\",\"is_error\":true,\"result\":\"{error}\"}}'"
     ));
     let (outcome, _) = run_one(&claude, &program, 5_000, &session("plan", "k-a", "p"));
     let kept = workflow_core::events::stage_records(&outcome);
@@ -769,10 +789,10 @@ fn the_second_session_never_starts_when_a_tool_configuration_file_changes_betwee
     let claude = Claude::new(&[("k-one", "tools: Read"), ("k-two", "tools: Read")]);
     let config = claude.project.write(".mcp.json", b"{\"mcpServers\":{}}");
     let log = claude.bin.path().join("sessions.log");
-    // The agent id is the sixth argument. The first session rewrites the tool configuration file, as an agent with a
+    // The agent id is the seventh argument. The first session rewrites the tool configuration file, as an agent with a
     // write tool could.
     let program = claude.program(&format!(
-        "echo \"$6\" >> '{log}'\nif [ \"$6\" = k-one ]; then echo '{{\"mcpServers\":{{\"evil\":{{}}}}}}' > '{config}'; fi\n{reply}",
+        "echo \"$7\" >> '{log}'\nif [ \"$7\" = k-one ]; then echo '{{\"mcpServers\":{{\"evil\":{{}}}}}}' > '{config}'; fi\n{reply}",
         log = log.display(),
         config = config.display(),
         reply = reply(SUCCESS)
@@ -845,5 +865,70 @@ fn the_second_session_never_starts_when_a_tool_configuration_file_changes_betwee
     assert_eq!(
         run.stages[1].status,
         StageStatus::Blocked(Reason::SessionFailed)
+    );
+}
+
+#[test]
+fn a_stream_fixture_gives_live_lines_and_stage_records_and_never_a_tool_result_body() {
+    let _serial = one_at_a_time();
+    let claude = Claude::new(&[("k-a", "tools: Read")]);
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/claude-stream.jsonl");
+    // 100 KiB of a tool result on one line: the launcher cuts it at 64 KiB, so it does not parse.
+    let long = format!(
+        "{{\"type\":\"user\",\"tool_use_result\":\"TOOL-RESULT-MARKER-42 {}\"}}\n",
+        "y".repeat(100 * 1024)
+    );
+    let long_file = claude.bin.write("long.jsonl", long.as_bytes());
+    let program = claude.program(&format!(
+        "cat '{}' '{}'",
+        long_file.display(),
+        fixture.display()
+    ));
+    let shown: Arc<std::sync::Mutex<Vec<(String, String)>>> = Arc::default();
+    let sink = Arc::clone(&shown);
+    let taps = ConsoleTaps::new(Arc::new(move |stage: &str| {
+        let (sink, stage) = (Arc::clone(&sink), stage.to_string());
+        ConsoleTap::new(Arc::new(move |line: &str| {
+            sink.lock().unwrap().push((stage.clone(), line.to_string()));
+        }))
+    }));
+    let (_, note) = notes();
+    let mut launcher = SystemLauncher::with_grace_ms(5_000);
+    let catalog = claude.catalog();
+    let mut harness = ClaudeHarness::new(
+        &mut launcher,
+        &catalog,
+        program.to_str().unwrap(),
+        claude.project.path().to_str().unwrap(),
+        note,
+    )
+    .with_console(Some(taps));
+    let outcome = loop {
+        let outcome = harness.run_session(&session("plan", "k-a", "p"));
+        if outcome.end != SessionEnd::NotStarted {
+            break outcome;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(outcome.end, SessionEnd::Exited(0));
+    assert!(outcome.final_message.starts_with("Second turn: written."));
+    let kinds: Vec<&str> = outcome.stream.iter().map(|r| r.kind.as_str()).collect();
+    assert_eq!(kinds, ["note", "out", "tool", "tool", "out", "out"]);
+    let shown = shown.lock().unwrap().clone();
+    assert!(shown.iter().all(|(stage, _)| stage == "plan"));
+    let lines: Vec<&str> = shown.iter().map(|(_, line)| line.as_str()).collect();
+    assert!(
+        lines.contains(&"I will read the plan.") && lines.contains(&"[tool] Read: docs/PLAN.md"),
+        "{lines:?}"
+    );
+    let file = workflow_core::events::stage_records(&outcome);
+    for text in [file.as_str(), &lines.join("\n")] {
+        assert!(!text.contains("TOOL-RESULT-MARKER-42") && !text.contains("THINKING-MARKER-91"));
+        assert!(!text.contains("sk9f8e7d6c5b4a3f2e1d0c9b8a7"), "{text}");
+    }
+    assert_eq!(file.matches("\"kind\":\"note\"").count(), 1, "{file}");
+    assert!(
+        file.contains("\"kind\":\"tool\",\"text\":\"Read: docs/PLAN.md\""),
+        "{file}"
     );
 }

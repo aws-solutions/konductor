@@ -104,6 +104,7 @@ impl Harness for FakeHarness<'_> {
                 final_message: String::new(),
                 errors_tail: String::new(),
                 notes: Vec::new(),
+                stream: Vec::new(),
             };
         };
         self.clock.0.set(self.clock.0.get() + reply.duration_ms);
@@ -112,6 +113,7 @@ impl Harness for FakeHarness<'_> {
             final_message: reply.message,
             errors_tail: reply.errors,
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 }
@@ -549,6 +551,7 @@ fn a_passed_and_a_blocked_stage_each_keep_their_final_message_and_stderr_tail() 
             final_message: reply.message.clone(),
             errors_tail: reply.errors.clone(),
             notes: Vec::new(),
+            stream: Vec::new(),
         })
     };
     assert_eq!(
@@ -665,6 +668,7 @@ fn a_time_out_comes_before_the_exit_status_and_the_exit_status_before_the_result
         final_message: message.to_string(),
         errors_tail: String::new(),
         notes: Vec::new(),
+        stream: Vec::new(),
     };
     assert_eq!(
         judge(&outcome(SessionEnd::TimedOut, SUCCESS)),
@@ -689,6 +693,7 @@ fn only_the_last_mebibyte_of_a_final_message_is_read() {
             final_message: message,
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
         })
     };
     let noise = "x".repeat(MAX_SESSION_OUTPUT_BYTES * 2);
@@ -1850,6 +1855,7 @@ impl Harness for RecordingHarness<'_> {
             final_message: SUCCESS.to_string(),
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 }
@@ -1959,6 +1965,7 @@ impl Harness for StopsWhenUnrecorded {
                 final_message: String::new(),
                 errors_tail: String::new(),
                 notes: Vec::new(),
+                stream: Vec::new(),
             };
         }
         self.session_ran = true;
@@ -1967,6 +1974,7 @@ impl Harness for StopsWhenUnrecorded {
             final_message: SUCCESS.to_string(),
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 }

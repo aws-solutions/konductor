@@ -51,14 +51,48 @@ pub enum SessionEnd {
     Stopped,
 }
 
-/// What a session gave back: how it ended, its final message, the tail of its standard error and the notes the harness
-/// told the terminal about it. The runner keeps all of it, cleaned, in the stage's output file.
+/// What a session gave back: how it ended, its final message, the tail of its standard error, the notes the harness
+/// told the terminal about it and what it printed as it ran. The runner keeps all of it, cleaned, in the stage's
+/// output file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionOutcome {
     pub end: SessionEnd,
     pub final_message: String,
     pub errors_tail: String,
     pub notes: Vec<String>,
+    /// What the session printed as it ran, in order. Empty for a harness that reads only the end of its output.
+    pub stream: Vec<StreamRecord>,
+}
+
+/// The kind of one [`StreamRecord`], named as the stage's output file names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StreamKind {
+    /// Text the agent wrote.
+    Out,
+    /// A tool the agent called, with a short summary of what it was called on.
+    Tool,
+    /// A line from the harness, such as an event it could not read.
+    Note,
+    /// Records were dropped here.
+    Cut,
+}
+
+impl StreamKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            StreamKind::Out => "out",
+            StreamKind::Tool => "tool",
+            StreamKind::Note => "note",
+            StreamKind::Cut => "cut",
+        }
+    }
+}
+
+/// One thing a session printed as it ran, cleaned by the harness. The runner cleans it again as it writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StreamRecord {
+    pub kind: StreamKind,
+    pub text: String,
 }
 
 /// A process group that a session runs in, with the start time of its leader. The pair identifies the group: a later

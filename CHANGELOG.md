@@ -204,6 +204,7 @@ reference.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.33.0).
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
+- `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
 
 ### Changed
 
@@ -266,6 +267,11 @@ reference.
   local edits to installed agent and skill files are overwritten. Later runs at the same version skip as before,
   except for a target whose last run failed, which writes again.
 - The canvas run names the files or checks a blocked stage declares, ends with the paths it reported or why it halted, and hides the raw result line unless the stage stopped on it.
+
+### Fixed
+
+- A secret-looking value next to a control character is now hidden on the canvas Console too; the hiding is best effort and can miss a short or dotted secret.
+- A `claude` tool call line hides the value after a key name such as `password` or `token`, a URL's password and query values, and `-u user:password` or `mysql -p` passwords, best effort.
 
 ### Security
 

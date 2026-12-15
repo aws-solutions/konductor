@@ -1303,6 +1303,98 @@ fn a_kiro_session_prints_lines_that_reach_the_events_route_while_the_session_sti
     }
 }
 
+/// The same on a stand-in `claude`: an assistant text of its stream-json output reaches the events of the run while the
+/// session is held, and the tool result printed before it never does.
+#[test]
+fn a_claude_session_streams_its_text_to_the_events_route_while_the_session_still_runs() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new("claude-lines");
+    for agent in ["k-architect", "k-developer"] {
+        let file = project.root.join(format!(".claude/agents/{agent}.md"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(
+            &file,
+            format!("---\nname: {agent}\ndescription: x\ntools: Read, Write\n---\nBody.\n"),
+        )
+        .unwrap();
+    }
+    let fifo = project.programs.join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let mark = project.programs.join("seen-first");
+    let program = project.programs.join("claude");
+    std::fs::write(
+        &program,
+        format!(
+            "#!/bin/sh\n\
+             echo '{{\"type\":\"user\",\"message\":{{\"content\":[{{\"type\":\"tool_result\",\"content\":\"BODY-MARKER-5\"}}]}}}}'\n\
+             echo '{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"text\",\"text\":\"Reading the plan.\"}}]}}}}'\n\
+             if [ ! -e '{mark}' ]; then touch '{mark}'; read held < '{fifo}'; fi\n\
+             echo '{{\"type\":\"result\",\"is_error\":false,\"result\":\"KONDUCTOR_RESULT {{\\\"status\\\": \\\"success\\\", \\\"outputs\\\": [\\\"PLAN.md\\\"]}}\"}}'\n",
+            mark = mark.display(),
+            fifo = fifo.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let trusted = project.run(&["flow", "trust", "hello-plan", "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+
+    let mut view = project.view_with(&["flow", "view", "hello-plan", "--harness", "claude"]);
+    view.sign_in();
+    let goal = "{\"params\":{\"goal\":\"Write the plan\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(goal));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(60);
+    let mut after = 0;
+    let lines = loop {
+        let path = format!("/api/runs/{run_id}/events?after={after}&wait=5");
+        let (status, _, body) = view.call("GET", &path, None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        after = json["next"].as_u64().unwrap();
+        let found: Vec<serde_json::Value> = json["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| event["type"] == "console")
+            .cloned()
+            .collect();
+        if !found.is_empty() {
+            break found;
+        }
+        assert!(Instant::now() < until, "the line never came: {body}");
+    };
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["stage"], "plan");
+    assert_eq!(lines[0]["text"], "Reading the plan.");
+    std::fs::write(&fifo, "go").unwrap();
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        let path = format!("/api/runs/{run_id}/events?after={after}&wait=5");
+        let (_, _, body) = view.call("GET", &path, None);
+        assert!(!body.contains("BODY-MARKER-5"), "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        after = json["next"].as_u64().unwrap();
+        if json["finished"] == true {
+            break;
+        }
+        assert!(Instant::now() < until, "the run never ended: {body}");
+    }
+}
+
 /// A session that ignores the terminate signal keeps the first stop waiting. The second signal then runs the default
 /// action, so the server dies from it instead of waiting out the grace period.
 #[test]

@@ -163,6 +163,7 @@ impl<'a> AcpHarness<'a> {
             final_message: String::new(),
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 
@@ -288,6 +289,7 @@ impl Harness for AcpHarness<'_> {
                 final_message: String::new(),
                 errors_tail: String::new(),
                 notes: Vec::new(),
+                stream: Vec::new(),
             };
         }
         // So does a stop request, as the launcher does for a session that begins after one.
@@ -300,6 +302,7 @@ impl Harness for AcpHarness<'_> {
                 final_message: String::new(),
                 errors_tail: String::new(),
                 notes: Vec::new(),
+                stream: Vec::new(),
             };
         }
         let limit_ms = self
@@ -326,6 +329,7 @@ impl Harness for AcpHarness<'_> {
                     final_message: String::new(),
                     errors_tail: String::new(),
                     notes: Vec::new(),
+                    stream: Vec::new(),
                 };
             }
         };
@@ -421,6 +425,7 @@ impl Harness for AcpHarness<'_> {
             final_message,
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
         }
     }
 }
