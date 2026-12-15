@@ -123,8 +123,8 @@ fresh() { rm -rf "$S/followup/panel-test-e1daa0ab7c06" "$T/anchor-live" "$T/call
 # A stand-in for the pinned kiro-cli 3.7.0 (the judge calls go to the stub bench.js; the plan asks it only for its version).
 printf '#!/bin/sh\necho "kiro-cli 3.7.0"\n' > "$T/kiro-cli"; chmod +x "$T/kiro-cli"
 KIRO_SHA=$(sha256sum "$T/kiro-cli" | cut -d' ' -f1)
-envs() { echo PATH="$T/bin:$PATH" KONDUCTOR_WS="$T/ws" S="$S" JP_SHEET="$T/sheet" JP_LOCK="$T/jp.lock" OWN_LOCK="$T/own.lock" JP_JR="$T/jr" JP_PIN="$PIN" R="$REPO" BENCH_JS="$T/bench.js" GIT_CHECK=0 LOADAVG="$T/load" HEAVY_LOCK="$T/heavy.lock" REFS_REFUSED_FILE="$S/REFUSED" WAIT_MAX=0 WAIT_STEP=1 JP_KIRO_BIN="$T/kiro-cli" JP_KIRO_SHA="$KIRO_SHA" JP_AUTH_DB="$T/no-auth.sqlite3"; }
-run() { env $(envs) bash "$SUT" "$@" > "$T/out" 2>&1; }
+with_env() { env PATH="$T/bin:$PATH" KONDUCTOR_WS="$T/ws" S="$S" JP_SHEET="$T/sheet" JP_LOCK="$T/jp.lock" OWN_LOCK="$T/own.lock" JP_JR="$T/jr" JP_PIN="$PIN" R="$REPO" BENCH_JS="$T/bench.js" GIT_CHECK=0 LOADAVG="$T/load" HEAVY_LOCK="$T/heavy.lock" REFS_REFUSED_FILE="$S/REFUSED" WAIT_MAX=0 WAIT_STEP=1 JP_KIRO_BIN="$T/kiro-cli" JP_KIRO_SHA="$KIRO_SHA" JP_AUTH_DB="$T/no-auth.sqlite3" "$@"; } # with_env [NAME=VALUE...] CMD: a NAME=VALUE here comes after the defaults, so env takes it
+run() { with_env bash "$SUT" "$@" > "$T/out" 2>&1; }
 paid() { awk '/plan=false/ { n++ } END { print n + 0 }' "$T/calls" 2> /dev/null || echo 0; }
 
 # 1. --plan: the calls, the worst case, the cap and the fit; nothing written, no paid call
@@ -198,18 +198,18 @@ grep -q 'item-02: judge (.*cached third judge deepseek-3.2)' "$T/out" || fail "a
 fresh; for j in gpt-5.6-luna deepseek-3.2 qwen3-coder-next; do touch "$STORED/A/t1/konductor-adaptive/r1/NOT-CACHED-$j"; done
 run --foreground && fail "an uncached bundle ran"
 grep -q "STOP: item-02: no stored judge's call is cached" "$T/out" && [ "$(paid)" = 1 ] || fail "bundle stop ($(paid) paid)"
-fresh; env $(envs | sed "s/JP_PIN=$PIN/JP_PIN=0000000000000000000000000000000000000000/") bash "$SUT" --foreground > "$T/out" 2>&1 && fail "off-pin ran"
+fresh; with_env JP_PIN=0000000000000000000000000000000000000000 bash "$SUT" --foreground > "$T/out" 2>&1 && fail "off-pin ran"
 grep -q 'is not at the pin 000000000' "$T/out" && [ "$(paid)" = 0 ] || fail "pin stop"
 find "$STORED" -name 'NOT-CACHED-*' -delete; BEFORE=$(snapshot)
 ok
 # 7. a detached start reaches the load wait (load 5), holds its lock, and makes no call
-fresh; echo 5.00 > "$T/load"; env $(envs | sed 's/WAIT_MAX=0/WAIT_MAX=600/') bash "$SUT" > "$T/out" 2>&1 || fail "detached start exit"
+fresh; echo 5.00 > "$T/load"; with_env WAIT_MAX=600 bash "$SUT" > "$T/out" 2>&1 || fail "detached start exit"
 grep -q 'judge panel test started (pid' "$T/out" || fail "no start line"
 for _ in $(seq 1 50); do grep -q 'waiting: load 5.00 is 4 or more' "$S/followup/panel-test-e1daa0ab7c06/run.log" 2> /dev/null && break; sleep 0.2; done
 grep -q 'waiting: load 5.00 is 4 or more' "$S/followup/panel-test-e1daa0ab7c06/run.log" || fail "no load wait in the log"
 flock -n "$T/jp.lock" true && fail "the detached start does not hold its lock"
 [ "$(paid)" = 0 ] || fail "paid while waiting"
-env $(envs) bash "$SUT" > "$T/out2" 2>&1 && fail "a second start ran"; grep -q 'REFUSED: another panel test holds' "$T/out2" || fail "second start not refused"
+with_env bash "$SUT" > "$T/out2" 2>&1 && fail "a second start ran"; grep -q 'REFUSED: another panel test holds' "$T/out2" || fail "second start not refused"
 pkill -f "$SUT --pack"; sleep 0.5
 ok
 # 8. a test override without a test lock is refused; a bad argument exits 64
@@ -250,11 +250,11 @@ done
 ok
 # 11. a paid start moves a clean judging checkout behind the pin to it by fast-forward; a dirty one is left and stops
 fresh; rm -rf "$T/jr2"; git clone -q "$T/jr" "$T/jr2" && git -C "$T/jr2" checkout -q --detach HEAD~1 || fail "jr2"
-echo 5.00 > "$T/load"; env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr2 |; s/WAIT_MAX=0/WAIT_MAX=600/") bash "$SUT" > "$T/out" 2>&1 || fail "ff start exit: $(cat "$T/out")"
+echo 5.00 > "$T/load"; with_env JP_JR="$T/jr2" WAIT_MAX=600 bash "$SUT" > "$T/out" 2>&1 || fail "ff start exit: $(cat "$T/out")"
 [ "$(git -C "$T/jr2" rev-parse HEAD)" = "$PIN" ] && grep -q "judging checkout $T/jr2 moved to ${PIN:0:9} by fast-forward" "$T/out" || fail "no fast-forward"
 pkill -f "$SUT --pack"; sleep 0.5
 fresh; git -C "$T/jr2" checkout -q --detach HEAD~1 && echo x > "$T/jr2/dirty"
-env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr2 |") bash "$SUT" > "$T/out" 2>&1 && fail "a dirty checkout started"
+with_env JP_JR="$T/jr2" bash "$SUT" > "$T/out" 2>&1 && fail "a dirty checkout started"
 [ "$(git -C "$T/jr2" rev-parse HEAD)" != "$PIN" ] && grep -q 'is not at the pin' "$T/out" && [ "$(paid)" = 0 ] || fail "dirty checkout moved or ran"
 ok
 # 12. three candidates, one of them of luna's family (gpt-6-luna, test 2b): luna is not the cached third judge, deepseek is
@@ -284,7 +284,7 @@ echo '{ "extraTasks": [] }' > "$T/jr3/bench/packs/konductor/suites/pack.json"
 echo "module.exports = { OPENCODE_MODELS: { 'gpt-5.6-luna': { bedrockId: 'openai.gpt-5.6-luna' }, 'deepseek-3.2': { bedrockId: 'deepseek.v3.2' }, 'qwen3-coder-next': { bedrockId: 'qwen.qwen3-coder-next' } } };" > "$T/jr3/bench/plugins/opencode/judge.js"
 git -C "$T/jr3" init -q && git -C "$T/jr3" add -A && git -C "$T/jr3" -c user.email=t@t -c user.name=t commit -qm jr3 || fail "jr3 git"
 PIN3=$(git -C "$T/jr3" rev-parse HEAD)
-srun() { env $(envs | sed "s|JP_JR=$T/jr |JP_JR=$T/jr3 |; s/JP_PIN=$PIN/JP_PIN=$PIN3/") bash "$SUT" --pack quality-strict "$@" > "$T/out" 2>&1; }
+srun() { with_env JP_JR="$T/jr3" JP_PIN="$PIN3" bash "$SUT" --pack quality-strict "$@" > "$T/out" 2>&1; }
 fresh; rm -rf "$D3" "$T/frozen"; touch "$T/anchor-live"
 srun --plan || fail "strict plan exit"
 for s in 'families gpt, deepseek, qwen' "output folder $D3" 'calls: 9 live' 'no third judge: three candidates, every call live' 'worst case USD 0.24' "check: freeze: pack quality-strict $STRICT is not frozen yet" "hashes to $STRICT: ok" 'gpt-5.6-luna: amazon-bedrock/openai.gpt-5.6-luna: ok in us-east-1'; do grep -qF "$s" "$T/out" || fail "strict plan lacks '$s'"; done
@@ -403,7 +403,7 @@ for s in 'calls: 3 live' 'worst case 45 credits' 'cap 360 credits (400 credits a
 kiro --judges amazon-ergo --foreground; [ $? = 64 ] && grep -q 'needs --cap' "$T/out" || fail "a kiro start with no --cap not refused: $(head -2 "$T/out")"
 kiro --judges amazon-ergo --cap 401 --foreground; [ $? = 64 ] || fail "--cap 401 credits not refused"
 # the pinned binary: its sha256 must match; a mismatch refuses before any call
-env $(envs) JP_KIRO_SHA=0000 bash "$SUT" --judge-backend kiro --judges amazon-ergo --probe --foreground > "$T/out" 2>&1; rc=$?
+with_env JP_KIRO_SHA=0000 bash "$SUT" --judge-backend kiro --judges amazon-ergo --probe --foreground > "$T/out" 2>&1; rc=$?
 [ "$rc" = 1 ] && grep -q '^REFUSED: .*kiro-cli.*sha256' "$T/out" && [ "$(paid)" = 0 ] || fail "a wrong kiro sha256 was not refused: rc $rc: $(head -2 "$T/out")"
 # the probe: one call, Ergo reports 6 credits; luna and deepseek are served from the seeded cache (0 credits)
 echo '{"credits":6}' > "$T/cred"
