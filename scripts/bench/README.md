@@ -306,7 +306,7 @@ Each file is read as its bytes and as the strings and keys a reader sees, so a J
 
 ### How a baseline is produced and re-frozen
 
-The files under `bench/baselines/` are data, not the output of a script in this repository. The only command here that writes them is `bench.js trim` (see "Trimming easy tasks"): it removes easy tasks from a committed baseline, from the task files and their bucket sidecars, and rewrites the manifest. The converter that produces task files stays outside this repository; the rules writer's first two steps are the `rules` and `vote` jobs (see "The rules writer jobs").
+The files under `bench/baselines/` are data, not the output of a script in this repository. The only command here that writes them is `bench.js trim` (see "Trimming easy tasks"): it removes easy tasks from a committed baseline, from the task files and their bucket sidecars, and rewrites the manifest. The rules writer (`rules`, `vote` and `tasks` jobs, then `finish-baseline.js`) writes new rules files and task files; see "The rules writer jobs".
 
 - **How they were made.** The first baselines (35 skills, added in three steps of 12, 12 and 11 skills; the three whose skills later left `main`, `adr-generator`, `asana-sprint-planning` and `dynamodb-validation`, were removed again) were written outside this repository: the rules by the rules writer, and the tasks and buckets by a converter that turned the writer's output into the formats above.
 - **Baselines added later.** 21 more skills were copied, untrimmed, from two trusted runs (13 skills from one, 8 from the other), and their hashes were left as they were frozen. Two more, `adversarial-design-review` and `threat-modeling`, came from another bench, not from the writer and the converter: a worker hand-drafted them in that bench's pilot store and signed them there, and their rules file carries a `source` record (see "Rules file"). A baseline is frozen: a skill whose `SKILL.md` changed since is `rules stale` in `plan` until it is frozen again.
@@ -850,7 +850,7 @@ A rerun resumes: a current judgment is never made again.
 
 ## The rules writer jobs
 
-The rules writer makes the rules and tasks of a skill in three paid steps, with a check by the skill's owner before the last. Its files are under `bench/out/writer/<skill>/`, which git ignores, and they are shared by every run id; the ledger still books each call under the run that made it. The step that writes `bench/baselines/<skill>/` from these files comes later.
+The rules writer makes the rules and tasks of a skill in three paid steps, with a check by the skill's owner before the last. Its files are under `bench/out/writer/<skill>/`, which git ignores, and they are shared by every run id; the ledger still books each call under the run that made it. `finish-baseline.js` then turns these files into the committed baseline (see below).
 
 | Job     | What it does                                                                                                                                                      | Calls                                                                                 | Writes                                                                                                          |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -889,6 +889,16 @@ node scripts/bench/job.js tasks --skills my-skill --run w1 --max-usd 5
 - A skill whose `SKILL.md` makes the extract prompt too long for one call is refused before any call.
 
 The exit codes are the job's: 0 done or dry run, 1 refused, 3 partial (a skill with no passing reply, or a vote that failed; the last line lists them under `results.failed`, and a rerun tries them again), 4, 5, 6, 9 and 74 (a writer file that cannot be written) for a stop. `--provider stub` in a stub run id runs both jobs with made-up replies.
+
+### Writing the baseline
+
+```sh
+node scripts/bench/finish-baseline.js --skills my-skill --dry-run
+node scripts/bench/finish-baseline.js --skills my-skill
+node scripts/bench/finish-baseline.js --skills my-skill --replace
+```
+
+`finish-baseline.js` is offline: no call is made and nothing is spent. It checks the writer files as `tasks` does (a vote of these exact rules, a current approval, both batches written from these rules and this vote), builds the baseline with `lib/rules-baseline.js`, and writes `bench/baselines/<skill>/rules.json` and the task and bucket files of the batches `rules-w1` and `rules-w2`. Then it rewrites `MANIFEST.json` and runs the manifest check. A skill that already has a baseline needs `--replace`, which also removes the files of its old batches; git keeps them. Nothing is written when any skill has a problem, or when the baselines did not match `MANIFEST.json` before the step. It never commits: review the diff, then commit the baseline files and `MANIFEST.json` together. Exit codes: 0 written (or a dry run that would write), 1 refused, 64, 66, 70 and 74 as for `plan`.
 
 ## The next command
 
