@@ -427,6 +427,49 @@ test('approve shows one page with each skill waiting, then --by approves it with
     assert.equal(tasks.code, 0, tasks.out);
   }));
 
+test('approve --by does not approve a list its own call wrote: it asks for the page to be read first', () =>
+  withFlaggedVote(async (dir, folder) => {
+    const approvalFile = path.join(folder, 'approval.json');
+    assert.equal(fs.existsSync(approvalFile), false);
+    const first = capture();
+    assert.equal(
+      approve.main(
+        ['--skills', SKILL, '--root', dir, '--by', 'Owner'],
+        first.io,
+      ),
+      1,
+    );
+    assert.match(
+      first.err,
+      new RegExp(`error: ${SKILL}: read .*approval\\.md`),
+    );
+    assert.equal(first.out, '');
+    assert.equal(
+      JSON.parse(fs.readFileSync(approvalFile, 'utf8')).approved,
+      false,
+    );
+    assert.equal(fs.existsSync(path.join(folder, 'approval.md')), true);
+    const second = capture();
+    assert.equal(
+      approve.main(
+        ['--skills', SKILL, '--root', dir, '--by', 'Owner'],
+        second.io,
+      ),
+      0,
+      second.err,
+    );
+    assert.match(
+      second.out,
+      new RegExp(
+        `${SKILL}: approved by Owner at .*; flagged rules \\(1\\): ${SKILL}-r02`,
+      ),
+    );
+    assert.equal(
+      JSON.parse(fs.readFileSync(approvalFile, 'utf8')).approved,
+      true,
+    );
+  }));
+
 test('approve refuses a stale approval and leaves it as it is; --by needs a real date', () =>
   withFlaggedVote(async (dir, folder) => {
     assert.equal(

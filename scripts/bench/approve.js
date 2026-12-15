@@ -12,7 +12,9 @@
  * With --by it approves each skill's flagged list as it stands: "approved": true, "approved_by" and "approved_at" (now,
  * or --at, an ISO date) in its approval.json, then checks the approval as the tasks job does. A skill approved already
  * (by a person, or on its own with nothing flagged) is left as it is. A skill whose approval is stale, or whose list
- * is not the vote's, is refused and named; the others are still approved. Approve only after reading the page.
+ * is not the vote's, is refused and named; the others are still approved. A skill whose approval.json this very call
+ * wrote has not been read yet: it is named, not approved, and the call exits 1; read the page, then run --by again.
+ * Each approved skill's flagged rule ids are printed.
  *
  * Offline: no model or AWS call, nothing spent. It writes only approval.json and approval.md under
  * bench/out/writer/<skill>/. Exit codes: 0 done, 1 a skill cannot be shown or approved (each is an `error:` line), 64
@@ -53,8 +55,9 @@ flagged list as it stands and records who approved it and when. Offline; nothing
 const jsonText = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 /**
- * One skill's state: { skill, summary, record, state, problem }. `state` is one of waiting, approved, auto, refused.
- * Writes approval.json and approval.md when the vote is done and they are not there yet.
+ * One skill's state: { skill, summary, record, state, problem, written }. `state` is one of waiting, approved, auto,
+ * refused. Writes approval.json and approval.md when the vote is done and they are not there yet; `written` is true
+ * when this call wrote them.
  */
 function readSkill(layout, skill) {
   const skillMdFile = layout.skillMd(skill);
@@ -75,15 +78,24 @@ function readSkill(layout, skill) {
     if (!(error instanceof vote.VoteInputError)) throw error;
     return { skill, state: 'refused', problem: error.problems.join('; ') };
   }
+  let pageWritten = false;
   try {
-    approval.ensureApproval({ layout, skill, summary });
+    const { written } = approval.ensureApproval({ layout, skill, summary });
+    pageWritten = written;
     const record = approval.assertApproved({ layout, skill, summary });
-    return { skill, summary, record, state: record.auto ? 'auto' : 'approved' };
+    return {
+      skill,
+      summary,
+      record,
+      written,
+      state: record.auto ? 'auto' : 'approved',
+    };
   } catch (error) {
     if (!(error instanceof approval.ApprovalError)) throw error;
     return {
       skill,
       summary,
+      written: pageWritten,
       state: error.pending ? 'waiting' : 'refused',
       problem: error.problems.join('; '),
     };
@@ -96,6 +108,7 @@ const stateText = (entry) =>
     approved: `approved by ${entry.record && entry.record.approvedBy} at ${entry.record && entry.record.approvedAt}`,
     auto: 'approved on its own: nothing flagged',
     refused: `cannot be approved: ${entry.problem}`,
+    unread: `review page written just now, not approved: ${entry.problem}`,
   })[entry.state];
 
 /** The review page: a table of states, then the approval.md of each skill with flagged rules. */
@@ -135,6 +148,12 @@ function renderPage(layout, entries) {
     lines.push('', text.trim());
   }
   return `${lines.join('\n')}\n`;
+}
+
+/** What --by prints for an approved skill: its state and the ids of its flagged rules. */
+function approvedText(entry) {
+  const ids = approval.flaggedRules(entry.summary).map((rule) => rule.id);
+  return `${stateText(entry)}; flagged rules (${ids.length}): ${ids.join(', ') || 'none'}`;
 }
 
 /** Approves one waiting skill and checks the result as the tasks job would. Returns the new entry. */
@@ -206,18 +225,24 @@ function main(argv, io, env = process.env, { now = () => new Date() } = {}) {
     }
     let entries = skills.map((skill) => readSkill(layout, skill));
     if (options.by !== undefined)
-      entries = entries.map((entry) =>
-        entry.state === 'waiting'
-          ? approveSkill(layout, entry, { by: options.by, at })
-          : entry,
-      );
+      entries = entries.map((entry) => {
+        if (entry.state !== 'waiting') return entry;
+        // A list this call wrote has not been read: approving it would skip the owner's check.
+        if (entry.written)
+          return {
+            ...entry,
+            state: 'unread',
+            problem: `read ${approval.approvalFiles(writerPaths(layout, entry.skill)).md}, then run --by again`,
+          };
+        return approveSkill(layout, entry, { by: options.by, at });
+      });
     for (const entry of entries)
-      if (entry.state === 'refused')
+      if (entry.state === 'refused' || entry.state === 'unread')
         io.err(`error: ${entry.skill}: ${entry.problem}\n`);
     if (options.by !== undefined)
       for (const entry of entries)
-        if (entry.state !== 'refused')
-          io.out(`${entry.skill}: ${stateText(entry)}\n`);
+        if (entry.state === 'approved' || entry.state === 'auto')
+          io.out(`${entry.skill}: ${approvedText(entry)}\n`);
     if (options.by === undefined) {
       const page = renderPage(layout, entries);
       if (options.out) {
@@ -225,7 +250,11 @@ function main(argv, io, env = process.env, { now = () => new Date() } = {}) {
         io.out(`wrote ${path.resolve(options.out)}\n`);
       } else io.out(page);
     }
-    return entries.some((entry) => entry.state === 'refused') ? 1 : 0;
+    return entries.some(
+      (entry) => entry.state === 'refused' || entry.state === 'unread',
+    )
+      ? 1
+      : 0;
   } catch (error) {
     // A writer file that cannot be written is an I/O error (74), not a bug.
     if (error instanceof WriterWriteError) {
