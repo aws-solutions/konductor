@@ -55,7 +55,7 @@ const SUBJECT_BACKENDS = Object.freeze(['claude', 'kiro']);
  * Top-level settings a file may leave out, with the value it then has. Only settings added after a committed run's
  * settings files were frozen go here (subject_backend, row 55: the row-54 files stay byte-identical and still load).
  */
-const DEFAULTED = Object.freeze({ subject_backend: 'claude', report_label: null, baselines_root: null, context_files: null, read_b_stale_rules: false });
+const DEFAULTED = Object.freeze({ subject_backend: 'claude', report_label: null, baselines_root: null, context_files: null, read_b_stale_rules: false, checklist_concurrency: 4 });
 // The output limit of a judge call, in tokens: opencode.js writes it into the model entry and prices the reservation
 // with it. Below 256 a reply cannot hold a verdict; 128000 is the largest output limit a pinned model has.
 const MIN_OUTPUT_TOKENS = 256;
@@ -74,6 +74,8 @@ const REPLACED_SETTINGS = Object.freeze({
 const MAX_SUBJECT_CONCURRENCY = 32;
 // The same ceiling for the judge calls of one seat: each call holds an opencode process.
 const MAX_JUDGE_CONCURRENCY = 32;
+// And for the checklist writer calls of one job (konductor #547 by michaelin-96): each holds an opencode process too.
+const MAX_CHECKLIST_CONCURRENCY = 32;
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -273,6 +275,9 @@ function validateSettings(config, errors) {
     errors.push(
       `subject_concurrency: must be a whole number from 1 to ${MAX_SUBJECT_CONCURRENCY}`,
     );
+  const width = config.checklist_concurrency;
+  if (!Number.isInteger(width) || width < 1 || width > MAX_CHECKLIST_CONCURRENCY)
+    errors.push(`checklist_concurrency: must be a whole number from 1 to ${MAX_CHECKLIST_CONCURRENCY}`);
   validateRerunSettings(config, errors);
 }
 

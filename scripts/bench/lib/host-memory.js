@@ -18,8 +18,6 @@ const { judgeBackend, judgeConcurrency, seatsOf } = require('./config');
 const CALL_RSS_MB = Object.freeze({ opencode: 1500, kiro: 600, claude: 800 });
 /** What the host keeps free on top of the peak: the gateway, the agent sessions and the page cache. */
 const HEADROOM_MB = 4096;
-/** Checklist writer calls at once (checklist-job.js CHECKLIST_CONCURRENCY; a test keeps the two equal). */
-const CHECKLIST_CALLS = 4;
 
 /**
  * The peak memory of one job: { mb, parts: [{ what, calls, mb }] }.
@@ -36,7 +34,10 @@ function peakRssMb(job, config) {
   else if (job === 'pairs') {
     const calls = config.subject_concurrency;
     parts = [{ what: 'answers', calls, mb: calls * CALL_RSS_MB[config.subject_backend === 'kiro' ? 'kiro' : 'claude'] }];
-  } else parts = [{ what: 'checklists', calls: CHECKLIST_CALLS, mb: CHECKLIST_CALLS * CALL_RSS_MB.opencode }];
+  } else {
+    const calls = config.checklist_concurrency;
+    parts = [{ what: 'checklists', calls, mb: calls * CALL_RSS_MB.opencode }];
+  }
   return { mb: parts.reduce((sum, part) => sum + part.mb, 0), parts };
 }
 
@@ -52,4 +53,4 @@ function availableMb(file = '/proc/meminfo') {
   return kb === undefined ? null : Math.floor(Number(kb) / 1024);
 }
 
-module.exports = { CALL_RSS_MB, HEADROOM_MB, CHECKLIST_CALLS, peakRssMb, availableMb };
+module.exports = { CALL_RSS_MB, HEADROOM_MB, peakRssMb, availableMb };

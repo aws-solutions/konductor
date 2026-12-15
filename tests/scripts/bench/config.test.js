@@ -59,6 +59,7 @@ test('the example holds the expected default settings', () => {
     },
     runner_profile: 'legacy',
     subject_concurrency: 6,
+    checklist_concurrency: 4,
     judge_backend_by_seat: {},
     kiro_cap_credits: null,
     skills_root: null,
@@ -563,6 +564,10 @@ const REFUSED = [
   ],
   [{ subject_concurrency: 2.5 }, /subject_concurrency: must be a whole number/],
   [{ subject_concurrency: '4' }, /subject_concurrency: must be a whole number/],
+  // Ported from konductor #547 by michaelin-96.
+  [{ checklist_concurrency: 0 }, /checklist_concurrency: must be a whole number from 1 to 32/],
+  [{ checklist_concurrency: 33 }, /checklist_concurrency: must be a whole number from 1 to 32/],
+  [{ checklist_concurrency: 1.5 }, /checklist_concurrency: must be a whole number/],
   [
     { stop_usd: 100, hard_cap_usd: 150 },
     /stop_usd: replaced by total_cap_usd[\s\S]*hard_cap_usd: replaced by total_cap_usd/,
@@ -591,6 +596,13 @@ const REFUSED = [
     /confirm_above_usd: must be a number, 0 or more/,
   ],
 ];
+test('a settings file from before checklist_concurrency loads with the default of 4 (the row configs of earlier studies)', () =>
+  helpers.withTmp((dir) => {
+    const file = writeSettings(dir, 'old.json', { checklist_concurrency: undefined });
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).checklist_concurrency, undefined);
+    assert.equal(loadConfig({ defaultFile: file }).checklist_concurrency, 4);
+  }));
+
 for (const [overrides, expected] of REFUSED) {
   test(`refuses ${JSON.stringify(overrides)}`, () =>
     assert.throws(() => helpers.exampleConfig(overrides), expected));

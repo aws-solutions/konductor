@@ -19,6 +19,7 @@ const config = {
   judge_concurrency_by_seat: { grok: 4 },
   judge_backend_by_seat: { ergo: 'kiro' },
   subject_concurrency: 6,
+  checklist_concurrency: 4,
   subject_backend: 'claude',
 };
 
@@ -33,8 +34,9 @@ test('peak memory: each judge seat is its concurrency times the measured call of
   ]);
   assert.equal(mem.peakRssMb('pairs', config).mb, 6 * claude);
   assert.equal(mem.peakRssMb('pairs', { ...config, subject_backend: 'kiro', subject_concurrency: 3 }).mb, 3 * kiro);
-  assert.equal(mem.peakRssMb('checklists', config).mb, mem.CHECKLIST_CALLS * opencode);
-  assert.equal(mem.CHECKLIST_CALLS, require('../../../scripts/bench/lib/checklist-job').CHECKLIST_CONCURRENCY, 'the checklist job width');
+  // The checklist job width is the checklist_concurrency setting (konductor #547 by michaelin-96), 4 by default.
+  assert.equal(mem.peakRssMb('checklists', config).mb, config.checklist_concurrency * opencode);
+  assert.equal(mem.peakRssMb('checklists', { ...config, checklist_concurrency: 2 }).mb, 2 * opencode);
 });
 
 test('the plan prints the peak memory of the judges and the answers, and what a start needs', () =>
