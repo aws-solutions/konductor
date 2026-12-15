@@ -8,9 +8,10 @@
  *   node scripts/bench/job.js judge --scale items|outcome --skills a,b [--ladder <file>] [same options]
  *   node scripts/bench/job.js rules --skills a,b [same options]
  *   node scripts/bench/job.js vote --skills a,b [same options]
+ *   node scripts/bench/job.js tasks --skills a,b [same options]
  *
  * `pairs` makes the subject runs (lib/pairs.js), `checklists` the request-only checklists of reading A
- * (lib/checklist-job.js), `judge` the judgments of one reading (lib/judge-job.js), and `rules` and `vote` the two
+ * (lib/checklist-job.js), `judge` the judgments of one reading (lib/judge-job.js), and `rules`, `vote` and `tasks` the
  * steps of the rules writer (lib/writer-job.js). Each SPENDS MONEY unless
  * --dry-run is given. The options are read and checked by the same function the launcher uses (lib/launch.js
  * parseJobCommand). The job prints one line per event, then a last line that is one JSON object:
@@ -20,7 +21,7 @@
  *   judge        { job, run_id, skills, status, exit_code, stop, scale, jobs, done, pending, waiting, not_loaded,
  *                  ineligible, other_arm_unusable, blocked, remaining, excluded, tasks_counted, tasks, results, usd,
  *                  skipped }
- *   rules, vote  { job, run_id, skills, status, exit_code, stop, step, done, pending, results, usd }
+ *   rules, vote, tasks  { job, run_id, skills, status, exit_code, stop, step, done, pending, results, usd }
  * Every printed line passes through the redactor.
  *
  * `--provider stub` swaps the claude and opencode processes for the stub provider (lib/stub-provider.js): no model,
@@ -47,7 +48,7 @@
  *       credential problem)
  *   10  stopped, setup: the first run was invalid for a reason that is neither the skill nor the model (a result that
  *       names no model, tools beyond the grant, a tool outside the grant that ran, the `without` arm loading the skill)
- *   74  stopped, io (rules and vote): a file of the rules writer could not be written; the calls made are booked
+ *   74  stopped, io (rules, vote and tasks): a file of the rules writer could not be written; the calls made are booked
  *   64  usage error, 66 missing input, 70 internal error, 74 I/O error (as in bench.js)
  */
 'use strict';
@@ -104,7 +105,7 @@ Exit codes
   7   stop: security             8   stop: wrong model      9   stop: systemic
   10  stop: setup
   64  usage error  66  missing input  70  internal error
-  74  I/O error; for rules and vote with a last line, a writer file cannot be written (stop io)
+  74  I/O error; for rules, vote and tasks with a last line, a writer file cannot be written (stop io)
 
 Start a job in the background with scripts/bench/launch.js. See scripts/bench/README.md.
 `;
@@ -168,7 +169,7 @@ async function pairsJob(request, { dryRun, print, pairsOptions }) {
   };
 }
 
-/** The rules and vote jobs of the rules writer: the summary and its last line. Each failed skill is printed. */
+/** The rules, vote and tasks jobs of the rules writer: the summary and its last line. Each failure is printed. */
 async function writerJob(request, { dryRun, print, writerOptions }) {
   const summary = await runWriter({
     layout: request.layout,
@@ -179,9 +180,10 @@ async function writerJob(request, { dryRun, print, writerOptions }) {
     log: print,
     ...writerOptions,
   });
-  for (const { skill, rule, seat, reason } of summary.results.failed || [])
+  for (const { skill, batch, rule, seat, reason } of summary.results.failed ||
+    [])
     print(
-      `failed: ${[skill, rule, seat].filter(Boolean).join(' ')}: ${reason}`,
+      `failed: ${[skill, batch, rule, seat].filter(Boolean).join(' ')}: ${reason}`,
     );
   return {
     summary,
@@ -328,7 +330,7 @@ async function main(
         ? await checklistsJob(request, { dryRun, print, checklistOptions })
         : job === 'judge'
           ? await judgeJob(request, { dryRun, print, judgeOptions })
-          : job === 'rules' || job === 'vote'
+          : job === 'rules' || job === 'vote' || job === 'tasks'
             ? await writerJob(request, { dryRun, print, writerOptions })
             : await pairsJob(request, { dryRun, print, pairsOptions });
     for (const reason of summary.refused) print(`refused: ${reason}`);

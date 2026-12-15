@@ -23,7 +23,7 @@
  * Jobs that can be launched (JOBS): `pairs`, the subject runs (pairs.js), `checklists`, the request-only
  * checklists of reading A (checklist-job.js), which also takes a dose ladder (--ladder) whose item names --skills may
  * name, `judge`, the judge calls of one reading (judge-job.js), which needs --scale items or outcome and also
- * takes a dose ladder (reading A only), and `rules` and `vote`, the two steps of the rules writer (writer-job.js).
+ * takes a dose ladder (reading A only), and `rules`, `vote` and `tasks`, the steps of the rules writer (writer-job.js).
  * A control skill (layout.js CONTROL_SKILLS) is named like a skill. A judge job of each scale has its own log and pid file (`judge-items`, `judge-outcome`), so the two readings never stand for
  * each other as "already running".
  */
@@ -80,6 +80,12 @@ const JOBS = Object.freeze({
   }),
   vote: Object.freeze({
     summary: 'rules writer: three blind seats vote on each rule (paid)',
+    ladder: false,
+    scale: false,
+  }),
+  tasks: Object.freeze({
+    summary:
+      'rules writer: two batches of tasks from the approved rules (paid)',
     ladder: false,
     scale: false,
   }),

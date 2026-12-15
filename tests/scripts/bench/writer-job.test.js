@@ -11,6 +11,7 @@ const path = require('node:path');
 const job = require('../../../scripts/bench/job');
 const { stubJobOptions } = require('../../../scripts/bench/lib/stub-provider');
 const writerJob = require('../../../scripts/bench/lib/writer-job');
+const { sha256 } = require('../../../scripts/bench/lib/provenance');
 const helpers = require('./helpers');
 
 const SKILLS = 'brew-log,pantry-note';
@@ -415,4 +416,373 @@ test('a vote with nothing left to do whose summary cannot be written stops as io
     assert.equal(result.last.pending, 0);
     assert.equal(result.last.results.kept, null);
     assert.deepEqual(result.last.results.failed, []);
+  }));
+
+// ---- the tasks job ----------------------------------------------------------------------------------------------
+
+const writerFixture = require('./writer-fixture');
+
+/** A fixture copy with the made-up skill of the writer fixture, whose SKILL.md has enough sections for a set. */
+async function withTaskSkill(callback) {
+  return helpers.withTmpAsync(async (dir) => {
+    fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
+    fs.mkdirSync(path.join(dir, 'skills', writerFixture.SKILL), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(dir, 'skills', writerFixture.SKILL, 'SKILL.md'),
+      writerFixture.SKILL_MD,
+    );
+    await callback(dir);
+  });
+}
+const taskArgs = (name, dir, extra = []) => [
+  name,
+  '--skills',
+  writerFixture.SKILL,
+  '--run',
+  'stub-writer',
+  '--provider',
+  'stub',
+  '--root',
+  dir,
+  ...extra,
+];
+
+test('rules, vote and tasks on the stub write two batches that the baseline emitter accepts; a rerun makes no call', () =>
+  withTaskSkill(async (dir) => {
+    for (const step of ['rules', 'vote'])
+      assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+    const dry = await runJob(taskArgs('tasks', dir, ['--dry-run']));
+    assert.equal(dry.code, 0, dry.err);
+    const folder = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+    );
+    assert.ok(
+      !fs.existsSync(path.join(folder, 'approval.json')),
+      'a dry run writes no approval',
+    );
+    const result = await runJob(taskArgs('tasks', dir));
+    assert.equal(result.code, 0, result.err);
+    assert.deepEqual(
+      result.last.results.written.map((entry) => entry.batch),
+      ['w1', 'w2'],
+    );
+    assert.equal(
+      JSON.parse(fs.readFileSync(path.join(folder, 'approval.json'), 'utf8'))
+        .auto,
+      true,
+    );
+    const {
+      emitBaseline,
+    } = require('../../../scripts/bench/lib/rules-baseline');
+    const read = (name) =>
+      JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8'));
+    const emitted = emitBaseline({
+      skill: writerFixture.SKILL,
+      skillMd: writerFixture.SKILL_MD,
+      rules: read('rules.json'),
+      votes: read('vote.json'),
+      batches: ['w1', 'w2'].map((batch) => {
+        const written = read(`tasks/${batch}.json`);
+        return {
+          batch,
+          tasks: written.tasks,
+          model: written.model,
+          skillsVersion: 'test',
+          generatedAt: written.generated_at,
+        };
+      }),
+    });
+    assert.deepEqual(
+      emitted.files.map((file) => file.name),
+      [
+        'rules.json',
+        'tasks-w1.json',
+        'tasks-w1.buckets.json',
+        'tasks-w2.json',
+        'tasks-w2.buckets.json',
+      ],
+    );
+    const again = await runJob(taskArgs('tasks', dir));
+    assert.equal(again.code, 0);
+    assert.equal(again.last.pending, 0);
+  }));
+
+test('tasks waits for the owner when a rule is flagged, and runs once the owner approves', () =>
+  withTaskSkill(async (dir) => {
+    assert.equal((await runJob(taskArgs('rules', dir))).code, 0);
+    // openai rejects r02, so it is kept by 2 of 3 seats and flagged.
+    const judgeCall = async (callArgs) =>
+      callArgs.seat === 'openai' && callArgs.label.includes('-r02 ')
+        ? {
+            ok: true,
+            text: JSON.stringify({
+              endorse: false,
+              style_only: false,
+              reason: 'Not always.',
+            }),
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    assert.equal((await runJob(taskArgs('vote', dir), { judgeCall })).code, 0);
+    const waiting = await runJob(taskArgs('tasks', dir));
+    assert.equal(waiting.code, 1, waiting.err);
+    assert.match(waiting.out, /owner must approve/);
+    const folder = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+    );
+    assert.ok(
+      fs
+        .readFileSync(path.join(folder, 'approval.md'), 'utf8')
+        .includes(`${writerFixture.SKILL}-r02`),
+    );
+    const file = path.join(folder, 'approval.json');
+    const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...record, approved: true }));
+    const unsigned = await runJob(taskArgs('tasks', dir));
+    assert.equal(unsigned.code, 1, unsigned.err);
+    assert.match(unsigned.out, /no approver or date/);
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        ...record,
+        approved: true,
+        approved_by: 'Owner',
+        approved_at: '2026-12-15',
+      }),
+    );
+    const approved = await runJob(taskArgs('tasks', dir));
+    assert.equal(approved.code, 0, approved.err);
+  }));
+
+test('a skill that waits for the owner is left out, and the approved skills of the job run', () =>
+  withTaskSkill(async (dir) => {
+    // A second skill with the same SKILL.md text under another name.
+    const other = 'quill-ledger';
+    fs.mkdirSync(path.join(dir, 'skills', other), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'skills', other, 'SKILL.md'),
+      writerFixture.SKILL_MD.replaceAll(writerFixture.SKILL, other),
+    );
+    const both = (name, extra = []) =>
+      taskArgs(name, dir, extra).map((value) =>
+        value === writerFixture.SKILL
+          ? `${writerFixture.SKILL},${other}`
+          : value,
+      );
+    assert.equal((await runJob(both('rules'))).code, 0);
+    // openai rejects r02 of the first skill only, so only that skill is flagged.
+    const judgeCall = async (callArgs) =>
+      callArgs.seat === 'openai' &&
+      callArgs.label.includes(`${writerFixture.SKILL}-r02 `)
+        ? {
+            ok: true,
+            text: JSON.stringify({
+              endorse: false,
+              style_only: false,
+              reason: 'Not always.',
+            }),
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    assert.equal((await runJob(both('vote'), { judgeCall })).code, 0);
+    const ran = await runJob(both('tasks'));
+    assert.equal(ran.code, 0, ran.err);
+    assert.match(
+      ran.out,
+      new RegExp(
+        `warning: left out: ${writerFixture.SKILL}: .*wait for the owner`,
+      ),
+    );
+    const written = ran.last.results.written.map((entry) => entry.skill);
+    assert.ok(written.includes(other));
+    assert.ok(!written.includes(writerFixture.SKILL));
+  }));
+
+test('tasks refuses a skill with no vote, and one with too few sections, before any call', () =>
+  withTaskSkill(async (dir) => {
+    assert.equal((await runJob(taskArgs('rules', dir))).code, 0);
+    const noVote = await runJob(taskArgs('tasks', dir));
+    assert.equal(noVote.code, 1);
+    assert.match(noVote.out, /cannot get tasks/);
+    for (const step of ['rules', 'vote'])
+      assert.equal((await runJob(args(step, dir))).code, 0, step);
+    const { judgeCall, seen } = failingSeat('none', '');
+    const fewSections = await runJob(args('tasks', dir), { judgeCall });
+    assert.equal(fewSections.code, 1);
+    assert.match(fewSections.out, /section\(s\) to target/);
+    assert.equal(seen.length, 0);
+  }));
+
+test('w2 records the w1 it avoided, and a w2 written to avoid another w1 refuses the job before any call', () =>
+  withTaskSkill(async (dir) => {
+    for (const step of ['rules', 'vote', 'tasks'])
+      assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+    const tasksDir = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+      'tasks',
+    );
+    const w1Text = fs.readFileSync(path.join(tasksDir, 'w1.json'), 'utf8');
+    const w2 = JSON.parse(
+      fs.readFileSync(path.join(tasksDir, 'w2.json'), 'utf8'),
+    );
+    assert.equal(w2.basis.w1_sha256, sha256(w1Text));
+    assert.equal(
+      JSON.parse(w1Text).basis.w1_sha256,
+      undefined,
+      'the first batch avoids nothing',
+    );
+    // w1 written again (moved aside and replaced): the old w2 avoided other tasks.
+    const w1 = JSON.parse(w1Text);
+    fs.writeFileSync(
+      path.join(tasksDir, 'w1.json'),
+      JSON.stringify({ ...w1, generated_at: '2026-01-01T00:00:00.000Z' }),
+    );
+    const { judgeCall, seen } = failingSeat('none', '');
+    const refused = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(refused.code, 1, refused.err);
+    assert.match(refused.out, /w2\.json was written to avoid another w1/);
+    assert.equal(seen.length, 0);
+  }));
+
+test('tasks refuses a damaged or outdated first batch before any call', () =>
+  withTaskSkill(async (dir) => {
+    for (const step of ['rules', 'vote', 'tasks'])
+      assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+    const folder = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+    );
+    fs.renameSync(
+      path.join(folder, 'tasks', 'w2.json'),
+      path.join(dir, 'w2.json'),
+    );
+    const w1 = path.join(folder, 'tasks', 'w1.json');
+    const good = fs.readFileSync(w1, 'utf8');
+    fs.writeFileSync(w1, good.slice(0, 200));
+    const { judgeCall, seen } = failingSeat('none', '');
+    const damaged = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(damaged.code, 1, damaged.err);
+    assert.match(damaged.out, /cannot read .*w1\.json/);
+    const record = JSON.parse(good);
+    fs.writeFileSync(
+      w1,
+      JSON.stringify({
+        ...record,
+        basis: { ...record.basis, vote_sha256: '0'.repeat(64) },
+      }),
+    );
+    const outdated = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(outdated.code, 1, outdated.err);
+    assert.match(outdated.out, /written from other rules or another vote/);
+    fs.writeFileSync(
+      w1,
+      JSON.stringify({
+        ...record,
+        basis: { ...record.basis, rules_sha256: '0'.repeat(64) },
+      }),
+    );
+    const otherRules = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(otherRules.code, 1, otherRules.err);
+    assert.match(otherRules.out, /written from other rules or another vote/);
+    assert.equal(seen.length, 0);
+  }));
+
+test(
+  'tasks stops as io (exit 74) with its last line when the approval cannot be written',
+  permissionSkip,
+  () =>
+    withTaskSkill(async (dir) => {
+      for (const step of ['rules', 'vote'])
+        assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+      const folder = path.join(
+        dir,
+        'bench',
+        'out',
+        'writer',
+        writerFixture.SKILL,
+      );
+      fs.chmodSync(folder, 0o555);
+      try {
+        const result = await runJob(taskArgs('tasks', dir));
+        assert.equal(result.code, 74, result.err);
+        assert.equal(result.last.stop.kind, 'io');
+      } finally {
+        fs.chmodSync(folder, 0o755);
+      }
+    }),
+);
+
+test('a tasks dry run refuses a stale approval and warns about a pending one; the README limit covers the projection', () =>
+  withTaskSkill(async (dir) => {
+    assert.equal((await runJob(taskArgs('rules', dir))).code, 0);
+    const judgeCall = async (callArgs) =>
+      callArgs.seat === 'openai' && callArgs.label.includes('-r02 ')
+        ? {
+            ok: true,
+            text: JSON.stringify({
+              endorse: false,
+              style_only: false,
+              reason: 'Not always.',
+            }),
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    assert.equal((await runJob(taskArgs('vote', dir), { judgeCall })).code, 0);
+    const dry = await runJob(
+      taskArgs('tasks', dir, ['--dry-run', '--max-usd', '8']),
+    );
+    assert.equal(dry.code, 0, dry.err);
+    assert.match(dry.out, /warning: .*no approval\.json/);
+    assert.ok(Number(/reserved at most USD ([0-9.]+)/.exec(dry.out)[1]) < 8);
+    assert.equal((await runJob(taskArgs('tasks', dir))).code, 1);
+    const pending = await runJob(taskArgs('tasks', dir, ['--dry-run']));
+    assert.equal(pending.code, 0, pending.err);
+    assert.match(pending.out, /wait for the owner/);
+    const folder = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+    );
+    fs.appendFileSync(path.join(folder, 'vote.json'), '\n');
+    const stale = await runJob(taskArgs('tasks', dir, ['--dry-run']));
+    assert.equal(stale.code, 1, stale.err);
+    assert.match(stale.out, /stale/);
+  }));
+
+test('a credential failure stops the tasks job (exit 4) with its last line', () =>
+  withTaskSkill(async (dir) => {
+    for (const step of ['rules', 'vote'])
+      assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+    const judgeCall = async (callArgs) =>
+      callArgs.label.startsWith('rules-tasks ')
+        ? {
+            ok: false,
+            text: '',
+            error:
+              'ExpiredTokenException: the security token included in the request is expired',
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    const result = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(result.code, 4, result.err);
+    assert.equal(result.last.stop.kind, 'credentials');
   }));

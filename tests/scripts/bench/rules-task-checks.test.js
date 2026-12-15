@@ -655,6 +655,27 @@ test('sectionPolicy: a skill that no entry names keeps its headings and the mini
   );
 });
 
+test('sectionPolicy: a heading repeated in SKILL.md is one section', () => {
+  const repeated = [
+    '## Output Format',
+    '## Overview',
+    '## Tasks',
+    '## Notes',
+    '## Format Rules',
+    '### Tasks',
+    '## Overview',
+    '## Quality Gate',
+  ].join('\n');
+  assert.deepEqual(checks.sectionPolicy('template-skill', repeated).sections, [
+    'Output Format',
+    'Overview',
+    'Tasks',
+    'Notes',
+    'Format Rules',
+    'Quality Gate',
+  ]);
+});
+
 test('sectionPolicy: the named skill uses its own list and minimum, and heading depth is a setting', () => {
   assert.deepEqual(
     checks.sectionPolicy('latency-budget', FEW_HEADINGS_MD, {

@@ -246,8 +246,95 @@ function extractReply(prompt) {
   });
 }
 
+/** Neutral words for the stub's tasks: one pool per batch, so the second batch never repeats the first. */
+const TASK_WORDS = Object.freeze({
+  w1: 'apple river candle meadow pebble lantern orchard harbor violin saddle quilt marble basket feather tunnel cedar garnet ferry'.split(
+    ' ',
+  ),
+  w2: 'rocket glacier compass anchor falcon pylon beacon summit tundra comet geyser canyon prism lagoon oxide lantana quartz delta'.split(
+    ' ',
+  ),
+});
+const TASK_TEMPLATES = Object.freeze({
+  w1: (a, b, c) => `We keep the ${a} next to the ${b} and the ${c}.`,
+  w2: (a, b, c) => `Our ${a} sits under one ${b} beside some ${c}.`,
+});
+
+/**
+ * The stub task reply: a set that passes the checks, built from the rule lines and the sections of the prompt. Each
+ * task tests two or more value rules in turn, one guard rule, and targets the sections in turn; the requests are
+ * made of neutral words, so no leak gate fires.
+ */
+function tasksReply(prompt) {
+  const skill = /^Skill name: (\S+)$/m.exec(prompt)[1];
+  const batch = prompt.includes('Situations already used.') ? 'w2' : 'w1';
+  const rules = [
+    ...prompt.matchAll(/^- (\S+) \| (value|guard|format) \| /gm),
+  ].map((match) => ({ id: match[1], bucket: match[2] }));
+  const values = rules
+    .filter((rule) => rule.bucket === 'value')
+    .map((rule) => rule.id);
+  const guards = rules
+    .filter((rule) => rule.bucket === 'guard')
+    .map((rule) => rule.id);
+  const sectionBlock = /^Sections\. [^\n]*\n((?:- [^\n]+\n)+)/m.exec(prompt)[1];
+  const sections = sectionBlock
+    .trim()
+    .split('\n')
+    .map((line) => line.slice(2));
+  const count = 8;
+  const perTask = Math.max(2, Math.ceil((2 * values.length) / count));
+  const words = TASK_WORDS[batch];
+  const template = TASK_TEMPLATES[batch];
+  const tasks = [];
+  for (let index = 0; index < count; index++) {
+    const chosen = Array.from(
+      { length: perTask },
+      (_, step) => values[(index * perTask + step) % values.length],
+    );
+    const distinct = [...new Set(chosen)];
+    const items = distinct.map(
+      (id, step) =>
+        `value | ${id} | The answer deals with the ${words[(index + step) % words.length]} detail of case ${index + 1}.`,
+    );
+    while (items.length < 4)
+      items.push(
+        `value | ${distinct[items.length % distinct.length]} | The answer also weighs the ${words[(index + items.length + 5) % words.length]} part of case ${index + 1}.`,
+      );
+    items.push(
+      `guard | ${guards[index % guards.length]} | The answer is complete for case ${index + 1}.`,
+    );
+    const sentences = Array.from({ length: 6 }, (_, step) =>
+      template(
+        words[(index + step) % words.length],
+        words[(index + step + 3) % words.length],
+        words[(index + step + 7) % words.length],
+      ),
+    );
+    tasks.push(
+      [
+        '%%% TASK',
+        `id: ${skill}-rules-${index + 1}`,
+        `title: ${batch === 'w1' ? 'Case' : 'Matter'} ${index + 1} of ${words[index % words.length]}`,
+        `target_section: ${sections[index % sections.length]}`,
+        '%%% PROMPT',
+        `${sentences.join(' ')} Please help with case ${index + 1} today.`,
+        '%%% RUBRIC',
+        ...items,
+        '%%% WHY',
+        `Case ${index + 1} sets up the situation for ${distinct.join(' and ')}.`,
+        '%%% CUES',
+        ...distinct.map((id) => `${id}: in the request.`),
+      ].join('\n'),
+    );
+  }
+  return tasks.join('\n');
+}
+
 /** The stub writer's or judge's reply to `prompt`. */
 function replyTo(prompt) {
+  if (prompt.startsWith('You write the test tasks for one skill'))
+    return tasksReply(prompt);
   if (prompt.startsWith('You extract the candidate rules of one skill'))
     return extractReply(prompt);
   if (
