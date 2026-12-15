@@ -49,9 +49,9 @@ copy_run_clean() {
 }
 
 # pack_extra_tasks R TASKS_C: the --extra-tasks list of a quality-pack judge pass on the v4 blind runs: the pack's extra task
-# folders in the checkout R (bench/packs/konductor/suites/pack.json) and the study's task folder TASKS_C, comma-separated.
+# folders in the checkout R (bench/packs/konductor/suites/pack.json, or bench/suites/pack.json in a pin from before the corpus move) and the study's task folder TASKS_C, comma-separated.
 pack_extra_tasks() {
-  node -p "require('$1/bench/packs/konductor/suites/pack.json').extraTasks.map((d) => '$1/bench/packs/konductor/' + d).concat(['$2']).join(',')"
+  node -p "const n = '$1/bench/packs/konductor/', b = require('fs').existsSync(n + 'suites/pack.json') ? n : '$1/bench/'; require(b + 'suites/pack.json').extraTasks.map((d) => b + d).concat(['$2']).join(',')"
 }
 
 # quality_pack_rev R: the revision the quality criteria pack of the checkout R hashes to.

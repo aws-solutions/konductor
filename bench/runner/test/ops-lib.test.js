@@ -68,6 +68,18 @@ test('kiro_pinned stops every paid call while study R has recorded a refused ref
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('pack_extra_tasks reads the pack list of a checkout in the new layout (bench/packs/konductor) and in the one before the corpus move (bench/suites), D-461', () => {
+  const root = fs.realpathSync(mkScratch('pack-extra-'));
+  const neu = path.join(root, 'new'); const old = path.join(root, 'old');
+  fs.mkdirSync(path.join(neu, 'bench', 'packs', 'konductor', 'suites'), { recursive: true });
+  fs.writeFileSync(path.join(neu, 'bench', 'packs', 'konductor', 'suites', 'pack.json'), JSON.stringify({ extraTasks: ['scenarios/t1', 'scenarios/t2'] }));
+  fs.mkdirSync(path.join(old, 'bench', 'suites'), { recursive: true });
+  fs.writeFileSync(path.join(old, 'bench', 'suites', 'pack.json'), JSON.stringify({ extraTasks: ['scenarios/t1', 'scenarios/t2'] }));
+  assert.equal(sh(`pack_extra_tasks "${neu}" /study/tasks`).stdout.trim(), `${neu}/bench/packs/konductor/scenarios/t1,${neu}/bench/packs/konductor/scenarios/t2,/study/tasks`);
+  assert.equal(sh(`pack_extra_tasks "${old}" /study/tasks`).stdout.trim(), `${old}/bench/scenarios/t1,${old}/bench/scenarios/t2,/study/tasks`);
+  assert.notEqual(sh(`pack_extra_tasks "${root}/none" /study/tasks`).status, 0, 'a checkout with neither layout still fails');
+});
+
 test('Q1: queue_done_line names the step count; is_queue_done takes any count and nothing else; no waiter checks a literal count', () => {
   assert.equal(sh('queue_done_line 8').stdout, 'queue: all 8 steps done\n');
   for (const n of [8, 9]) assert.equal(sh(`is_queue_done "$(queue_done_line ${n})"`).status, 0, `${n} steps`);
