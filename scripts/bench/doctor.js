@@ -58,8 +58,9 @@ const AWS_TIMEOUT_MS = 60000;
 /** A session shorter than this is a warning: a run of many skills takes hours. */
 const SHORT_SESSION_HOURS = 4;
 const ERROR_CHARS = 300;
-/** The region prefix of a Bedrock inference profile id, as in `us.anthropic.claude-...`. */
-const INFERENCE_PROFILE = /^(?:us|eu|apac|jp|au|ca|global|us-gov)\./;
+/** A Bedrock inference profile: an id with a region prefix (`us.anthropic.claude-...`) or an inference profile ARN. */
+const INFERENCE_PROFILE =
+  /^(?:(?:us|eu|apac|jp|au|ca|global|us-gov)\.|arn:[^:]+:bedrock:[^:]*:[^:]*:(?:application-)?inference-profile\/)/;
 /** The request a `--call` check sends: one short question, a reply of at most 16 tokens. */
 const CALL_MESSAGES = JSON.stringify([
   { role: 'user', content: [{ text: 'Reply with the word ok.' }] },
@@ -172,12 +173,24 @@ async function checkAws({ config, run, env, now }) {
           `profile ${profile} gives credentials with no expiry`,
         ),
       };
-    const hours = (Date.parse(credentials.expiration) - now()) / 3600000;
-    const left = `${Math.floor(hours)}h ${Math.round((hours % 1) * 60)}m`;
+    const minutes = Math.floor(
+      (Date.parse(credentials.expiration) - now()) / 60000,
+    );
+    if (!Number.isFinite(minutes) || minutes <= 0)
+      return {
+        profile: null,
+        check: result(
+          'FAIL',
+          'aws',
+          `profile ${profile} gives a session that has ended`,
+          'sign in again, then rerun doctor',
+        ),
+      };
+    const left = `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
     return {
       profile,
       check:
-        hours < SHORT_SESSION_HOURS
+        minutes < SHORT_SESSION_HOURS * 60
           ? result(
               'WARN',
               'aws',

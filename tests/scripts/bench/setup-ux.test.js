@@ -205,6 +205,48 @@ test('doctor: invalid settings fail with the setting named and skip the AWS chec
     assert.ok(seen.every((call) => call[0] !== 'aws'));
   }));
 
+test('doctor: minutes never read 60, an ended session fails, and an inference profile ARN is checked as one', () =>
+  helpers.withTmpAsync(async (dir) => {
+    // 2h 59m 59s left: shown as 2h 59m, not 2h 60m.
+    const almost = fakeRun({ expiration: '2026-12-15T22:59:59Z' });
+    const shown = await runDoctor(['--config', settingsFile(dir)], {
+      run: almost.run,
+    });
+    assert.match(shown.out, /the session ends in 2h 59m/);
+    const ended = fakeRun({ expiration: '2026-12-15T19:00:00Z' });
+    const failed = await runDoctor(['--config', settingsFile(dir)], {
+      run: ended.run,
+    });
+    assert.equal(failed.code, 1);
+    assert.match(
+      failed.out,
+      /^FAIL  aws: profile bench-test gives a session that has ended/m,
+    );
+    assert.ok(
+      ended.seen.every((call) => call[1] !== 'bedrock'),
+      'no model check on an ended session',
+    );
+    const arn =
+      'arn:aws:bedrock:us-west-2:111122223333:application-inference-profile/abc123';
+    const withArn = fakeRun();
+    const checked = await runDoctor(
+      [
+        '--config',
+        settingsFile(dir, (config) => {
+          config.models.judges.xai = arn;
+          return config;
+        }),
+      ],
+      { run: withArn.run },
+    );
+    assert.equal(checked.code, 0, checked.out);
+    assert.ok(
+      withArn.seen.some(
+        (call) => call.includes('get-inference-profile') && call.includes(arn),
+      ),
+    );
+  }));
+
 test('doctor: an unknown skill fails', () =>
   helpers.withTmpAsync(async (dir) => {
     const { run } = fakeRun();
@@ -232,6 +274,11 @@ test('upgrade-config adds a missing setting with its default only with --write, 
     assert.match(dry.out, /would add checklist_concurrency/);
     assert.match(dry.out, /would be valid; run again with --write/);
     assert.equal(fs.readFileSync(file, 'utf8'), before);
+    assert.deepEqual(
+      fs.readdirSync(dir),
+      ['settings.json'],
+      'a dry run writes nothing beside the file',
+    );
     const wrote = capture();
     assert.equal(
       upgrade.main(
@@ -440,6 +487,31 @@ test('the vote job keeps a vote.json an approval was made from, and says how to 
       /vote\.json was not rewritten: the owner's approval was made from it/,
     );
     assert.equal(fs.readFileSync(voteFile, 'utf8'), olderText);
+  }));
+
+test('the vote job refuses, before any call, a skill with an approval that would be voted again', () =>
+  withFlaggedVote(async (dir, folder) => {
+    assert.equal(
+      approve.main(['--skills', SKILL, '--root', dir], capture().io),
+      0,
+    );
+    // One vote gone: the next vote job would make a call for it.
+    const votes = path.join(folder, 'votes');
+    fs.rmSync(path.join(votes, fs.readdirSync(votes)[0]));
+    let calls = 0;
+    const counting = async (callArgs) => {
+      calls += 1;
+      return stubCall(callArgs);
+    };
+    const refused = await runJob(jobArgs('vote', dir), { judgeCall: counting });
+    assert.equal(refused.code, 1, refused.out);
+    assert.match(
+      refused.out,
+      new RegExp(
+        `${SKILL}: approval\\.json exists; to vote again, move approval\\.json and approval\\.md aside`,
+      ),
+    );
+    assert.equal(calls, 0);
   }));
 
 // ---- plan: the dose ladder and the controls ------------------------------------------------------------------

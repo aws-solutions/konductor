@@ -327,6 +327,28 @@ async function runWriter({
       }),
     );
     const pending = jobs.filter((job) => !job.done);
+    // A skill the owner has an approval for would get new votes that change the list the owner approved, so the
+    // approval goes stale; refused before any call, so no vote is paid for and then set aside.
+    const approved = loaded
+      .filter(
+        (entry) =>
+          pending.some((job) => job.skill === entry.skill) &&
+          fs.existsSync(
+            approval.approvalFiles(extract.writerPaths(layout, entry.skill))
+              .json,
+          ),
+      )
+      .map((entry) => entry.skill);
+    if (approved.length) {
+      summary.refused.push(
+        'a skill with an approval file would be voted again, which would make its approval stale; no call was made',
+        ...approved.map(
+          (skill) =>
+            `${skill}: approval.json exists; to vote again, move approval.json and approval.md aside`,
+        ),
+      );
+      return summary;
+    }
     plan = {
       jobs,
       loaded,

@@ -81,6 +81,8 @@ run_loop() {
         take_root=0
       elif [ "$name" = --root ]; then
         take_root=1
+      else
+        case "$name" in --root=*) read_root="${name#--root=}" ;; esac
       fi
     done
     for name in ${skills//,/ }; do

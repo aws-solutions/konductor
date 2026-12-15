@@ -3,6 +3,7 @@
  * Driver for the skill benchmark. Three commands:
  *
  *   node scripts/bench/bench.js plan --skills a,b [--run <id>] [--max-usd N] [--config <file>] [--root <dir>] [--json]
+ *                                   [--no-controls]
  *   node scripts/bench/bench.js next --skills a,b [--run <id>] [--max-usd N] [--config <file>] [--root <dir>]
  *                                   [--max-minutes N --started-at <UTC time>] [--provider live|stub]
  *   node scripts/bench/bench.js report --skills a,b [--run <id>] [--config <file>] [--root <dir>] [--provider live|stub]
@@ -10,7 +11,8 @@
  *   node scripts/bench/bench.js trim --run <id> [--skills a,b] [--threshold 4.8] [--min-per-batch 5] [--dry-run] [--list-kept]
  *                                    [--config <file>] [--root <dir>]
  *
- * `plan` is offline. It makes no network, model or AWS call, spends nothing and writes no file. With
+ * `plan` is offline. It makes no network, model or AWS call, spends nothing and writes no file. It adds the two controls
+ * a trusted label needs to a selection that names a skill, unless --no-controls is given. With
  * no --skills it prints this usage and the skills that have a baseline, and does nothing else.
  * `--all` and `--changed-since` are not implemented yet and are refused.
  *
@@ -102,7 +104,7 @@ Options
   --skills <a,b>     Skills to plan. Without it, only this help is shown. The controls are named the
                      same way: convention-control and dose-ladder.
   --run <id>         Run folder under bench/out/ (default: default).
-  --max-usd <n>      plan and next: spend limit for this run in USD, a plain decimal such as 2.5 (default: 30). Cannot pass total_cap_usd in bench/config.json.
+  --max-usd <n>      plan and next: spend limit for this run in USD, a plain decimal such as 2.5 (default: 50). Cannot pass total_cap_usd in bench/config.json.
   --config <file>    Settings file to use instead of bench/config.json.
   --root <dir>       Repository root to read (default: this checkout).
   --json             plan only: print the plan as JSON.

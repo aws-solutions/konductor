@@ -22,6 +22,7 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const { describeFailure } = require('./bench');
@@ -185,11 +186,13 @@ function main(argv, io, env = process.env, { now = () => new Date() } = {}) {
       writeAtomic(file, `${JSON.stringify(upgraded, null, 2)}\n`);
       io.out(`wrote ${file}; the old file is ${backup}\n`);
     }
-    // A dry run checks the file as it would be written, through a temporary copy that is removed again.
+    // A dry run checks the file as it would be written, through a private copy in the system temp folder that is
+    // removed again, so nothing is written beside the settings file.
     let problems;
     if (write || !added.length) problems = problemsOf(layout, file);
     else {
-      const preview = `${file}.preview-${process.pid}`;
+      const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'bench-settings-'));
+      const preview = path.join(folder, 'settings.json');
       try {
         fs.writeFileSync(preview, `${JSON.stringify(upgraded, null, 2)}\n`, {
           flag: 'wx',
@@ -200,6 +203,7 @@ function main(argv, io, env = process.env, { now = () => new Date() } = {}) {
         );
       } finally {
         fs.rmSync(preview, { force: true });
+        fs.rmdirSync(folder);
       }
     }
     if (problems.length) {

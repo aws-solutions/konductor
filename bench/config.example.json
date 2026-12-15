@@ -8,7 +8,7 @@
     },
     "rubric_writer": null
   },
-  "max_usd": 30,
+  "max_usd": 50,
   "total_cap_usd": 100,
   "confirm_above_usd": 5,
   "estimate_usd_per_call": {

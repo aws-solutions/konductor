@@ -188,7 +188,9 @@ function main(argv, io, env = process.env, { now = () => new Date() } = {}) {
         '--out is for the review page; --by approves and prints what it did',
       );
     if (options.by !== undefined && !approval.isApprover(options.by))
-      throw new UsageError('--by must name you, in at most 100 characters');
+      throw new UsageError(
+        '--by must name you: one line of printable text, at most 100 characters',
+      );
     const at = options.at === undefined ? now().toISOString() : options.at;
     if (options.by !== undefined && !approval.isApprovalDate(at))
       throw new UsageError(

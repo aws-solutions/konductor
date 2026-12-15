@@ -457,7 +457,7 @@ test('a byte order mark at the start of a baseline file is ignored', () => {
     assert.deepEqual([withBom.status, withBom.stderr], [0, '']);
     // Only the limit differs: the same tasks, the same exclusion warning, the same cost.
     assert.equal(
-      withBom.stdout.replaceAll('$20.00', '$30.00'),
+      withBom.stdout.replaceAll('$20.00', '$50.00'),
       pristine.stdout,
     );
   });

@@ -561,11 +561,15 @@ test(
         'convention-control',
         'a selection of controls alone is left as it is',
       );
-      // A --root without the controls gets none added.
+      // A --root without the controls gets none added, in either spelling of the flag.
       const other = path.join(dir, 'other');
       fs.mkdirSync(other);
       assert.equal(
         skillsOf({ SKILLS: 'brew-log', OPTS: `--root ${other}` }).skills,
+        'brew-log',
+      );
+      assert.equal(
+        skillsOf({ SKILLS: 'brew-log', OPTS: `--root=${other}` }).skills,
         'brew-log',
       );
     }),
