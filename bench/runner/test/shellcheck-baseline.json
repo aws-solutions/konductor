@@ -7,7 +7,6 @@
     "ops/workspace/debt-paid/test-run.sh": 1,
     "ops/workspace/post-restart-plant-check.sh": 1,
     "ops/workspace/refs-study-lib.sh": 1,
-    "ops/workspace/run-ctx-test.sh": 3,
     "ops/workspace/run-debt-d334-recheck.sh": 1,
     "ops/workspace/run-e2e.sh": 2,
     "ops/workspace/run-fw30-rewrite.sh": 1,

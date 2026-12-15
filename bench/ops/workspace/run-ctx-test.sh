@@ -73,7 +73,7 @@ while [ $# -gt 0 ]; do
     --cc-auth) [ $# -ge 2 ] || ctx_usage; CC_AUTH=$2; shift 2 ;;
     --cc-host-sandbox) CC_HOST_SANDBOX=1; shift ;;
     --plan) MODE=plan; shift ;;
-    --foreground) MODE=fg; shift ;;
+    --foreground) MODE='fg'; shift ;;
     *) ctx_usage ;;
   esac
 done
@@ -520,8 +520,8 @@ case "$MODE" in
   plan) ctx_plan ;;
   fg) mkdir -p "$CT"; run_test ;;
   paid)
-    mkdir -p "$CT"
+    mkdir -p "$CT"; CT_X=(); [ "$OPTIONAL" != 1 ] || CT_X+=(--optional); [ "$CC_HOST_SANDBOX" != 1 ] || CT_X+=(--cc-host-sandbox)
     if (exec 7> "$CT/wait.lock" && flock -n 7); then :; else echo "another run-ctx-test.sh is waiting or running ($CT/wait.lock); nothing started"; exit 1; fi
-    CT_CHILD=1 setsid nohup bash "$0" --test "$TEST" ${CAP_FLAG:+--cap "$CAP_FLAG"} --cc-auth "$CC_AUTH" $([ "$OPTIONAL" = 1 ] && echo --optional) $([ "$CC_HOST_SANDBOX" = 1 ] && echo --cc-host-sandbox) --foreground >> "$LOG" 2>&1 < /dev/null &
+    CT_CHILD=1 setsid nohup bash "$0" --test "$TEST" ${CAP_FLAG:+--cap "$CAP_FLAG"} --cc-auth "$CC_AUTH" "${CT_X[@]}" --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "test $TEST started (pid $!): it waits for the owner queue, studies R and T, the batches and the tests before it, then runs. Watch: tail -f $LOG" ;;
 esac
