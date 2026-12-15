@@ -33,6 +33,7 @@ const path = require('path');
 
 const { loadExclusions } = require('./baseline');
 const { verifyBaselines, writeManifest } = require('./baseline-manifest');
+const { FormatError } = require('./formats');
 const { isControlName } = require('./layout');
 const approval = require('./rules-approval');
 const { EmitError, emitBaseline } = require('./rules-baseline');
@@ -324,7 +325,19 @@ function finishBaselines({
     );
     return result;
   }
-  const exclusions = loadExclusions(layout);
+  // A malformed exclusions file is a problem here, as it is in plan, so its warnings are never silently skipped.
+  let exclusions;
+  try {
+    exclusions = loadExclusions(layout);
+  } catch (error) {
+    if (!(error instanceof FormatError)) throw error;
+    result.problems.push(
+      ...error.errors
+        .slice(0, LISTED_PROBLEMS)
+        .map((message) => `exclusions.json: ${message}`),
+    );
+    return result;
+  }
   const prepared = [];
   for (const skill of skills)
     try {
