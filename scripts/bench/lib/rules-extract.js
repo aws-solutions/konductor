@@ -207,9 +207,23 @@ function callsOnDisk(paths) {
     .filter((name) => /^extract\.\d+\.json$/.test(name)).length;
 }
 
-/** 'done' when the skill has a rules file (whoever made it), else 'pending'. */
-const skillState = (layout, skill) =>
-  fs.existsSync(writerPaths(layout, skill).rules) ? 'done' : 'pending';
+/**
+ * 'pending' when the skill has no rules file, 'stale' when its rules file records another SKILL.md than `skillMd`,
+ * else 'done' (whoever made it). A file that cannot be read as JSON is 'done' here; the vote step refuses it with its
+ * reason. A stale file is never replaced: a person moves it aside to extract again.
+ */
+function skillState(layout, skill, skillMd) {
+  const file = writerPaths(layout, skill).rules;
+  if (!fs.existsSync(file)) return 'pending';
+  if (typeof skillMd !== 'string') return 'done';
+  let recorded;
+  try {
+    recorded = JSON.parse(fs.readFileSync(file, 'utf8')).skill_md_sha256;
+  } catch {
+    return 'done';
+  }
+  return recorded === sha256(skillMd) ? 'done' : 'stale';
+}
 
 // ---- the prompt ------------------------------------------------------------------------------------------------
 
@@ -571,9 +585,14 @@ async function runExtract({
   const results = { written: [], exists: [], failed: [], usd: 0 };
   const breaker = createBreaker({ after: systemicAfter, redact: redactor });
   const work = async (job) => {
-    if (skillState(layout, job.skill) === 'done') {
+    const state = skillState(layout, job.skill, job.skillMd);
+    if (state !== 'pending') {
       results.exists.push(job.skill);
-      log(`${job.skill}: rules.json is on disk; skipped, no call`);
+      log(
+        state === 'stale'
+          ? `${job.skill}: rules.json was made from another SKILL.md; skipped, no call (move it aside to extract again)`
+          : `${job.skill}: rules.json is on disk; skipped, no call`,
+      );
       return;
     }
     // Spend is added per call, so a call paid just before a fatal error is still in `partial`.

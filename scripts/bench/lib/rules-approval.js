@@ -7,7 +7,9 @@
  *   - it is a kept style rule: the seats keep it, but whether the team wants that convention is a person's call;
  *   - it was kept by exactly 2 of 3 seats: one seat disagreed;
  *   - it was dropped with exactly 1 of 3 seats endorsing it: one seat wanted it;
- *   - it was dropped although 2 or 3 seats endorse it, because 2 seats call it style only: that is a style call too.
+ *   - it was dropped although 2 or 3 seats endorse it, because 2 seats call it style only: that is a style call too;
+ *   - the writer's family decided it (vote.json `writer_decided`): the model that wrote the rules, or one of its
+ *     family, cast the deciding vote. Such a rule is also a 2 of 3 keep or a 1 of 3 drop.
  * A rule every seat kept, or every seat dropped, is not flagged.
  *
  * The approval holds the list it was written with, and the check recomputes the list from the vote: an approval whose
@@ -15,13 +17,14 @@
  *
  * Files, under bench/out/writer/<skill>/ (ignored by git):
  *   approval.md     for the owner: the flagged rules, each with the three votes and reasons, and what to do
- *   approval.json   { skill, basis, flagged, approved, auto } where `basis` is the SHA-256 of the rules.json bytes and of
- *                   the vote.json bytes the list was made from
+ *   approval.json   { skill, basis, flagged, approved, auto, approved_by, approved_at } where `basis` is the SHA-256 of
+ *                   the rules.json bytes and of the vote.json bytes the list was made from
  *
  * The files are written once and never replaced, so the owner always reads the list before approving it. The owner
- * approves by setting "approved": true in approval.json. A skill with no flagged rule is approved on its own, with
- * "auto": true. When rules.json or vote.json changes after the files are written, the approval is stale and the task
- * writer refuses it: move both files aside and run the step again.
+ * approves by setting "approved": true, "approved_by" to their name and "approved_at" to the date in approval.json; an
+ * approval without both is not used. A skill with no flagged rule is approved on its own, with "auto": true, no
+ * approver and the time the file was written. When rules.json or vote.json changes after the files are written, the
+ * approval is stale and the task writer refuses it: move both files aside and run the step again.
  *
  * This module makes no model call and reads only the writer folder.
  */
@@ -73,6 +76,10 @@ function flagReasons(rule) {
     reasons.push(
       `dropped as style only by ${rule.style_only} seats although ${rule.endorse} of 3 endorse it`,
     );
+  if (rule.writer_decided === true)
+    reasons.push(
+      "decided by the writer's family: the model that wrote the rules cast the deciding vote",
+    );
   return reasons;
 }
 
@@ -103,7 +110,7 @@ function renderApproval({ skill, flagged, auto }) {
   lines.push(
     `${flagged.length} rule(s) need a look before tasks are written for them. A kept rule becomes a checklist item of the tasks; a dropped rule gets none.`,
     '',
-    'To approve the list as it is, set "approved": true in approval.json beside this file. To change a rule, edit rules.json, move approval.json, approval.md and vote.json aside, and run the vote again.',
+    'To approve the list as it is, set "approved": true, "approved_by" to your name and "approved_at" to the date (for example 2026-12-15) in approval.json beside this file. To change a rule, edit rules.json, move approval.json, approval.md and vote.json aside, and run the vote again.',
     '',
   );
   for (const rule of flagged) {
@@ -132,12 +139,24 @@ function basisOf(paths) {
   };
 }
 
+/** An approval date: an ISO 8601 date, or a date and time, that names a real day. */
+const APPROVAL_DATE = /^\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:\d{2}))?$/;
+const APPROVER_MAX_CHARS = 100;
+const isApprovalDate = (value) =>
+  typeof value === 'string' &&
+  APPROVAL_DATE.test(value) &&
+  Number.isFinite(Date.parse(value));
+const isApprover = (value) =>
+  typeof value === 'string' &&
+  value.trim() !== '' &&
+  value.length <= APPROVER_MAX_CHARS;
+
 /**
  * Writes approval.json and approval.md for a skill when they do not exist yet. `summary` is the vote summary the task
  * writer reads (rules-vote.js loadVoteSummary). Returns { written, approved, auto, flagged } from the files now on
- * disk. Never replaces a file.
+ * disk. Never replaces a file. `now` is the clock (tests replace it).
  */
-function ensureApproval({ layout, skill, summary }) {
+function ensureApproval({ layout, skill, summary, now = () => new Date() }) {
   const paths = writerPaths(layout, skill);
   const files = approvalFiles(paths);
   if (fs.existsSync(files.json))
@@ -150,6 +169,9 @@ function ensureApproval({ layout, skill, summary }) {
     flagged: flagged.map(({ id, reasons }) => ({ id, reasons })),
     approved: auto,
     auto,
+    // The owner fills these in; an approval without them is not used. An automatic one has no approver.
+    approved_by: null,
+    approved_at: auto ? now().toISOString() : null,
   };
   // The .md goes first: an approval.json on disk always has its list beside it.
   writeAtomic(files.md, renderApproval({ skill, flagged, auto }));
@@ -180,6 +202,8 @@ function readApprovalFile(skill, file) {
     auto: record.auto === true,
     flagged: record.flagged,
     basis: record.basis,
+    approvedBy: record.approved_by ?? null,
+    approvedAt: record.approved_at ?? null,
   };
 }
 
@@ -220,7 +244,19 @@ function assertApproved({ layout, skill, summary }) {
     throw new ApprovalError(
       skill,
       [
-        `${record.flagged.length} flagged rule(s) wait for the owner: read ${files.md}, then set "approved": true in ${files.json}`,
+        `${record.flagged.length} flagged rule(s) wait for the owner: read ${files.md}, then set "approved": true, "approved_by" and "approved_at" in ${files.json}`,
+      ],
+      { pending: true },
+    );
+  // A person's approval says who gave it and when; an automatic one says when it was written.
+  if (
+    !record.auto &&
+    (!isApprover(record.approvedBy) || !isApprovalDate(record.approvedAt))
+  )
+    throw new ApprovalError(
+      skill,
+      [
+        `the approval has no approver or date: set "approved_by" to your name and "approved_at" to the date (for example 2026-12-15) in ${files.json}`,
       ],
       { pending: true },
     );
