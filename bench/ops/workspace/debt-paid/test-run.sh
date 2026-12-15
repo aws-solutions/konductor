@@ -342,7 +342,7 @@ printf 'cap D 30\nmeasured D\nsettle D\ndocout D E1 reports/out.md\nD E1 doc ama
 grep -q '^verdict: KEEP$' "$T/ws/reports/out.md" 2>/dev/null && grep -q "Packet sha256 $(sha256sum "$T/ws/reports/p.md" | cut -d' ' -f1)" "$T/ws/reports/out.md" \
   && ok "doc go: the reply is written to the docout file with the packet's sha256" || bad "docout: $(cat "$T/ws/reports/out.md" 2>/dev/null | head -3)"
 printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - ../outside.md\n' > "$T/jobs-d2.txt"; echo x > "$T/outside.md"
-: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d2.txt" run do D --plan; rc=$?
+: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d2.txt" run 'do' D --plan; rc=$?
 [ "$rc" != 0 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: the prompt or bundle of E1 does not build' "$T/log" && grep -q 'a doc review reads a file under the workspace reports/ folder' "$T/do/plan/E1.err" \
   && ok "doc plan: a file outside reports/ is refused, no call" || { bad "doc outside: rc $rc"; tail -3 "$T/log"; }
 # case 24 (row 58, 12-13): a settle job counts real credits, not the 15 floor, so its --cap need only hold one call's reserve

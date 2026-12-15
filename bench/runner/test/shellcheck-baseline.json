@@ -4,7 +4,6 @@
   "files": {
     "ops/workspace/arm-signed-release-test-v2.sh": 1,
     "ops/workspace/debt-paid/run.sh": 1,
-    "ops/workspace/debt-paid/test-run.sh": 1,
     "ops/workspace/post-restart-plant-check.sh": 1,
     "ops/workspace/refs-study-lib.sh": 1,
     "ops/workspace/run-debt-d334-recheck.sh": 1,
@@ -17,10 +16,6 @@
     "ops/workspace/run-skill-keep-prune.sh": 1,
     "ops/workspace/run-skill-review.sh": 1,
     "ops/workspace/run-study-t.sh": 2,
-    "ops/workspace/test-run-cc-plant-check-v2.sh": 1,
-    "ops/workspace/test-run-ctx-test.sh": 1,
-    "ops/workspace/test-run-owner-queue.sh": 1,
-    "ops/workspace/test-strands-counted-trial.sh": 1,
     "physical/ci/arm-pose-cloud/fetch-wheels.sh": 1,
     "skill-evals/skills/k-aspect-review/fixtures/k-aspect-review/scripts/cleanup.sh": 2
   }

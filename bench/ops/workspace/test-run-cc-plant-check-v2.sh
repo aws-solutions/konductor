@@ -47,7 +47,7 @@ run "$SELF/run-cc-plant-check-v2.sh"; rc=$?
 grep -q "^PASS: the Claude Code plant mount works on the real binary" "$T/log" && ok "v2 reaches its verdict" || bad "no verdict line"
 [ "$(wc -l < "$T/calls")" = 1 ] && ok "bench ran once" || bad "bench calls: $(wc -l < "$T/calls")"
 grep -q -- "--aws-profile stub-profile" "$T/calls" && ok "paid path passes --aws-profile" || bad "no --aws-profile in the bench call"
-ls "$T/ws/reports" | grep -q '^cc-plant-check-[0-9-]*$' && ok "log dir has no -dry suffix" || bad "log dir: $(ls "$T/ws/reports")"
+[ -n "$(find "$T/ws/reports" -mindepth 1 -maxdepth 1 -name 'cc-plant-check-*' ! -name 'cc-plant-check-*[!0-9-]*')" ] && ok "log dir has no -dry suffix" || bad "log dir: $(ls "$T/ws/reports")"
 [ -z "$(ls -A "$T/out")" ] && ok "out root left empty" || bad "out root: $(ls -A "$T/out")"
 
 # a STOP before the run leaves no out dir behind (v2 makes it after the checks)

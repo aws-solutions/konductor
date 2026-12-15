@@ -198,7 +198,7 @@ fresh; rm -rf "$T/other"; mkdir -p "$T/other"; ( flock -x 9; sleep 4 ) 9> "$T/ot
 MAN_T=$T/manifest2.json run --foreground; [ $? = 1 ] && grep -q "waiting for the test in $T/other" "$T/out" && [ "$(nruns)" = 0 ] || fail "after wait: $(tail -2 "$T/out")"
 wait "$P4"
 MAN_T=$T/manifest2.json run --foreground; [ $? = 1 ] && grep -q "the test in $T/other ended without its report" "$T/out" && [ "$(nruns)" = 0 ] || fail "after stopped: $(tail -2 "$T/out")"
-mkdir -p "$T/other/report"; echo done > "$T/other/report/report.md"
+mkdir -p "$T/other/report"; echo 'done' > "$T/other/report/report.md"
 MAN_T=$T/manifest2.json FAKE_HIDDEN='{"ctx-a":2}' run --foreground || fail "second plan exit: $(tail -3 "$T/out")"
 [ "$(grep -c 'arms=konductor-adaptive-v5q=' "$CALLS")" = 2 ] && [ "$(grep -c 'arms=ctx-a=' "$CALLS")" = 2 ] || fail "second plan cells: $(nruns) runs"
 grep -q 'cell stopped by the rule: t8-bug-retry-storm ctx-a: hidden tests 20% after 2 runs, more than 10 points under pass 9.s 70%' "$T/out" || fail "own A side stop: $(grep 'stop' "$T/out" | tail -2)"

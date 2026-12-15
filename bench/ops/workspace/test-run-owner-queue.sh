@@ -143,7 +143,7 @@ run --foreground && fail "a second queue ran"
 exec 6>&-
 ok
 # no workspace set: STOP with what to set, before any step (DEBT D-343: no host path in committed code)
-fresh; KONDUCTOR_WS= run --plan; [ $? = 2 ] && grep -q 'set KONDUCTOR_WS' "$T/out" && [ "$(calls)" = 0 ] || fail "an unset KONDUCTOR_WS did not stop"
+fresh; KONDUCTOR_WS='' run --plan; [ $? = 2 ] && grep -q 'set KONDUCTOR_WS' "$T/out" && [ "$(calls)" = 0 ] || fail "an unset KONDUCTOR_WS did not stop"
 
 # a step that stops at its own cap with runs left (exit 4, a PARTIAL line) is done (partial): the queue goes on to every later
 # step, the summary and the log say partial with the runs not run, and the queue ends with its done line (all its steps); a rerun skips it

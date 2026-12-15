@@ -85,7 +85,7 @@ for want in "--model bedrock:qwen.qwen3-coder-next" "--budget-usd 1" "--aws-prof
   case "$paid" in *"$want"*) ok "paid run has $want" ;; *) bad "paid run lacks $want" ;; esac
 done
 grep -q '"strands":{"version":"1.65.0"}' "$T/out/plant-st-r2/release/manifest.json" && ok "the signed release pins strands-agents 1.65.0" || bad "no strands pin in the release"
-[ -z "$(ls -A "$T/out" | grep -v '^plant-st-r2$')" ] && ok "only the release is left in the out root" || bad "out root: $(ls -A "$T/out")"
+[ -z "$(find "$T/out" -mindepth 1 -maxdepth 1 ! -name plant-st-r2)" ] && ok "only the release is left in the out root" || bad "out root: $(ls -A "$T/out")"
 
 run COUNTED=0 ST_LOADAVG="$T/loadavg" PATH="$T/bin:$PATH"; rc=$?
 [ "$rc" = 1 ] && grep -q "^FAIL: counted" "$T/log" && ok "a trial that did not count fails the verdict" || { bad "not-counted verdict rc $rc"; cat "$T/log"; }
