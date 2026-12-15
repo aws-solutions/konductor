@@ -142,14 +142,28 @@ function basisOf(paths) {
 /** An approval date: an ISO 8601 date, or a date and time, that names a real day. */
 const APPROVAL_DATE = /^\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:\d{2}))?$/;
 const APPROVER_MAX_CHARS = 100;
+/** True when the YYYY-MM-DD at the start of `value` is a day of the calendar: Date.parse turns 02-30 into 03-02. */
+function isCalendarDay(value) {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
 const isApprovalDate = (value) =>
   typeof value === 'string' &&
   APPROVAL_DATE.test(value) &&
-  Number.isFinite(Date.parse(value));
+  Number.isFinite(Date.parse(value)) &&
+  isCalendarDay(value);
+// A name is one line of printable text: it is shown in approval output and the review page.
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
 const isApprover = (value) =>
   typeof value === 'string' &&
   value.trim() !== '' &&
-  value.length <= APPROVER_MAX_CHARS;
+  value.length <= APPROVER_MAX_CHARS &&
+  !CONTROL_CHARACTER.test(value);
 
 /**
  * Writes approval.json and approval.md for a skill when they do not exist yet. `summary` is the vote summary the task

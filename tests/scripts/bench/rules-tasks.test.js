@@ -194,6 +194,12 @@ test('an approval with flagged rules waits for the owner, is written once, and g
       { approved: true, approved_by: ' ', approved_at: '2026-12-15' },
       { approved: true, approved_by: 'Owner', approved_at: 'yesterday' },
       { approved: true, approved_by: 'Owner', approved_at: '2026-13-45' },
+      { approved: true, approved_by: 'Owner', approved_at: '2026-02-30' },
+      {
+        approved: true,
+        approved_by: 'Owner\nAdmin',
+        approved_at: '2026-12-15',
+      },
     ]) {
       fs.writeFileSync(
         files.json,
