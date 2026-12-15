@@ -39,7 +39,7 @@ const TYPED_INPUT =
 
 const SKIPS: Skip[] = [
   {
-    test: /POST \/api\/runs\/\{id}\/stages\/\{stage}\/input for a stage whose recipe turns typing on > /,
+    test: /POST \/api\/runs\/\{id}\/stages\/\{stage}\/input for (a stage whose recipe turns typing on|a resumed run) > /,
     why: TYPED_INPUT,
   },
   {
