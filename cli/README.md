@@ -4,8 +4,8 @@
 
 The Konductor CLI is the command-line utility for setting up, building, and maintaining
 a Konductor-managed repository. It handles installation, configuration, and diagnostics
-for the agent, skill and SOP content that Konductor manages — it does not itself run
-SDLC workflows (that's the Konductor Kiro agent's job).
+for the agent, skill and SOP content that Konductor manages. It also runs workflow files
+with [`flow`](#flow). It does not run SOPs: the Konductor agents do that.
 
 > **Status:** all commands perform real work (see [Current state](#current-state)).
 

@@ -15,8 +15,9 @@ with no servers, services, or cloud resources.
 | --- | --- | --- |
 | **One AI runtime** — Kiro CLI *or* Claude Code | Konductor supplies no model of its own; it configures a runtime you already have | `kiro-cli --version` or `claude --version` |
 | **Git** | Agents run git operations on your behalf during review and cleanup workflows | `git --version` |
-| **A Rust toolchain** | No release has been published yet, so you build the CLI from a clone — [rustup](https://rustup.rs) is the usual way to get one | `cargo --version` |
+| **A Rust toolchain** (only to build the CLI from a clone) | `scripts/konductor-install.sh` installs a release build and needs none. To build from a clone, [rustup](https://rustup.rs) is the usual way to get one | `cargo --version` |
 | **A terminal** | Everything here is command-line | — |
+| **A web browser** (only for the workflow canvas, Preview) | `konductor flow view` serves the canvas page on your own machine. See [Use the canvas](workflows/use-the-canvas.md) | None |
 
 That is all that is required. Pick your runtime:
 
@@ -37,6 +38,8 @@ claude --version
 
 **Version 2.1.178 or later** is required for the agent-teams runtime, which is what lets the
 orchestrator spawn specialists.
+
+Typing to a running workflow stage from the canvas needs **version 2.1.259 or later**.
 
 Claude Code also needs two settings configured before a team of agents can do anything — an
 experimental environment variable and a tool-permissions allowlist. Skipping either makes the agents
