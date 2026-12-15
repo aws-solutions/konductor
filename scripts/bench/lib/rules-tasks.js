@@ -200,8 +200,23 @@ function loadForTasks({ layout, skill, skillMd, targetSections = {} }) {
 }
 
 /**
- * The problem with a written batch for `input`, or null: it cannot be read, or it was written from other rules or
- * another vote than the ones on disk now. Such a batch is never replaced; a person moves it aside.
+ * What a batch is written from besides the rules and the vote: for every batch after the first, the SHA-256 of the
+ * tasks file of the batch before it, whose situations it avoids ({ w1_sha256 } for w2). {} for the first batch, and
+ * null when the batch before it has no tasks file.
+ */
+function avoidedBasis(layout, skill, batch) {
+  const index = BATCHES.indexOf(batch);
+  if (index <= 0) return {};
+  const before = BATCHES[index - 1];
+  const file = taskPaths(layout, skill, before).tasks;
+  if (!fs.existsSync(file)) return null;
+  return { [`${before}_sha256`]: sha256(fs.readFileSync(file, 'utf8')) };
+}
+
+/**
+ * The problem with a written batch for `input`, or null: it cannot be read, it was written from other rules or
+ * another vote than the ones on disk now, or (a later batch) it avoided another tasks file of the batch before it than
+ * the one on disk now. Such a batch is never replaced; a person moves it aside.
  */
 function batchProblem(layout, input, batch) {
   let record;
@@ -217,6 +232,12 @@ function batchProblem(layout, input, batch) {
     basis.vote_sha256 !== input.basis.vote_sha256
   )
     return `tasks/${batch}.json was written from other rules or another vote than the ones on disk now; move it (and tasks/${batch}.txt) aside to write it again`;
+  const avoided = avoidedBasis(layout, input.skill, batch);
+  if (avoided === null)
+    return `tasks/${batch}.json avoids a batch whose tasks file is not on disk; write that batch, or move tasks/${batch}.json (and tasks/${batch}.txt) aside`;
+  for (const [key, value] of Object.entries(avoided))
+    if (basis[key] !== value)
+      return `tasks/${batch}.json was written to avoid another ${key.replace(/_sha256$/, '')} than the one on disk now; move it (and tasks/${batch}.txt) aside to write it again`;
   return null;
 }
 
@@ -809,7 +830,10 @@ async function writeTaskBatch({
         text: String(result.text),
         tasks: check.tasks,
         model: job.model,
-        basis: job.input.basis,
+        basis: {
+          ...job.input.basis,
+          ...avoidedBasis(layout, skill, batch),
+        },
         now,
       });
     const accepted = Boolean(wrote && wrote.written);
@@ -965,6 +989,7 @@ module.exports = {
   batchState,
   readBatch,
   batchProblem,
+  avoidedBasis,
   loadForTasks,
   situationOf,
   avoidFor,

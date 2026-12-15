@@ -355,7 +355,8 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * The sections a skill's tasks may target and how many distinct ones a set must target: { sections, min, override }.
  *
  * Every skill gets the `##` and `###` headings of its SKILL.md (the headings the bench reader resolves a
- * `target_section` against) and a minimum of MIN_DISTINCT_SECTIONS. The exception is a skill named in
+ * `target_section` against), each name once, and a minimum of MIN_DISTINCT_SECTIONS. A heading repeated in SKILL.md
+ * (a template inside the skill) is one section: a task that targets it targets the same name either way. The exception is a skill named in
  * `targetSections` (the `target_sections` setting): { sections: [names], min_distinct: n, reason? }. Such a skill has
  * too few headings, so its own list of names replaces them and `min_distinct` replaces the minimum. A task's target
  * must be one of the names, so a `min_distinct` equal to the list length means every name is targeted at least once.
@@ -371,7 +372,7 @@ function sectionPolicy(
   const entry = hasOwn(targetSections, skill) ? targetSections[skill] : null;
   if (!entry)
     return {
-      sections: sectionsOf(skillMd, { maxLevel }),
+      sections: [...new Set(sectionsOf(skillMd, { maxLevel }))],
       min: MIN_DISTINCT_SECTIONS,
       override: false,
     };
