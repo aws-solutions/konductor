@@ -9,30 +9,62 @@ import {
   viewChecks,
   type ReadChecks,
 } from '../execution/core/run-checks';
+import type { ReadRunParams } from '../execution/core/runs-place';
 import { useRunChecks } from '../run-view/use-run-checks';
-import { runDetails, type RunDetailsInput } from './run-details';
+import {
+  NO_OTHER_PARAMS,
+  runDetails,
+  runParamLines,
+  type RunDetailsInput,
+  type RunParamLine,
+} from './run-details';
+import { useRunRead } from './use-run-read';
+
+// Each value is text React escapes, never markup, and a long one wraps.
+function ParamList({ lines }: { lines: readonly RunParamLine[] }) {
+  if (lines.length === 0) return NO_OTHER_PARAMS;
+  return (
+    <ul
+      className="wf-run-params"
+      tabIndex={0}
+      aria-label="Params"
+      data-testid="run-details-params"
+    >
+      {lines.map(({ name, value }) => (
+        <li key={name}>
+          <code>{name}</code>{' '}
+          <span className="wf-run-param-value">{value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * The Details of an opened run, shut until the person opens them: the run id
- * with a control that copies it, then each line of `runDetails`. The checks
- * are read from `GET /api/runs/{id}` only once the Details are open, so a
- * look at a run costs no read for them, and read as the floor's check rows
- * do, against the checks the drawn file declares.
+ * with a control that copies it, then each line of `runDetails`, then the
+ * params the run started with when the server gives them. The checks and the
+ * params are read from `GET /api/runs/{id}` only once the Details are open,
+ * so a look at a run costs no read for them. The checks are read as the
+ * floor's check rows do, against the checks the drawn file declares.
  */
 export function RunDetails({
   runId,
   known,
   workflow,
   readChecks,
+  readParams,
   reread,
 }: {
   runId: string;
   /** What the page already holds of the run. */
-  known: Omit<RunDetailsInput, 'checks'>;
+  known: Omit<RunDetailsInput, 'checks' | 'params'>;
   /** The file the run is drawn against, whose declared checks are listed. */
   workflow: WorkflowView;
   /** `undefined` without a session, which reads nothing. */
   readChecks: ReadChecks | undefined;
+  /** `undefined` without a session, which reads nothing. */
+  readParams: ReadRunParams | undefined;
   /** Any value that, when it changes, reads the checks again. */
   reread: unknown;
 }) {
@@ -42,8 +74,14 @@ export function RunDetails({
     runId,
     reread,
   });
+  const params = useRunRead({
+    read: expanded ? readParams : undefined,
+    runId,
+  });
+  const paramLines = runParamLines(params);
   const details = runDetails({
     ...known,
+    params,
     checks: checks.answered
       ? checkRows(
           viewChecks(workflow),
@@ -79,6 +117,9 @@ export function RunDetails({
             label: detail.label,
             value: detail.value,
           })),
+          ...(paramLines === undefined
+            ? []
+            : [{ label: 'Params', value: <ParamList lines={paramLines} /> }]),
         ]}
       />
     </ExpandableSection>

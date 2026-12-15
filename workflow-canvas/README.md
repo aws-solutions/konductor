@@ -1618,9 +1618,13 @@ run. Its head names the recipe, with the goal under it as the list has it.
 Its **Details**, shut until opened, give the run id with a copy control, the
 harness, start, finish, time taken, exit code, the state of each check (read
 from `GET /api/runs/{id}`), whether the file saved now under the same name
-differs from the run's own, and the goal as the list has it. A value the page
-has not got reads `Not known`; a run file it could not get reads
-`Not read. The page could not get it.`
+differs from the run's own, and the goal. On a server that keeps the params
+of a run, the goal is the whole one the run kept, and **Params** lists every
+other param value it started with, as text that wraps, or says
+`None besides the goal`; an older server gives no params, and the goal is the
+one in the list. The params are read once the Details are opened, and the list
+of runs never shows them. A value the page has not got reads `Not known`; a
+run file it could not get reads `Not read. The page could not get it.`
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 

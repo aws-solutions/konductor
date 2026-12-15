@@ -112,3 +112,21 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
+
+/*
+ * A param value can be 65536 characters, so each wraps anywhere and keeps its
+ * own line breaks, and the list scrolls past a few lines. It takes the focus
+ * so a keyboard can scroll it too.
+ */
+.wf-run-params {
+  max-height: 12rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.wf-run-param-value {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

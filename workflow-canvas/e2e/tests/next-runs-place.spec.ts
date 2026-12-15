@@ -34,8 +34,14 @@ const openRun = (canvas: WorkflowCanvasPage, runId: string) =>
 async function ranThenRuns(
   canvas: WorkflowCanvasPage,
   row: ReturnType<typeof olderRunRow> = runRow('passed'),
+  params?: Readonly<Record<string, string>>,
 ): Promise<void> {
-  await answerRunWith(canvas.page, WHOLE_RUN, [row]);
+  await answerRunWith(
+    canvas.page,
+    WHOLE_RUN,
+    [row],
+    params === undefined ? {} : { params },
+  );
   await canvas.selectTab('Run');
   await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
@@ -133,6 +139,61 @@ test('names the recipe in the head of a past run, with its Details', async ({
   await expect(
     details.getByRole('button', { name: 'Copy run id' }),
   ).toBeVisible();
+});
+
+// Opens the past run and its Details.
+async function openDetails(canvas: WorkflowCanvasPage) {
+  await openRun(canvas, RUN_ID).click();
+  const details = canvas.page.getByTestId('run-details');
+  await details.getByRole('button', { name: 'Details' }).click();
+  return details;
+}
+
+test('lists the params a past run started with in its Details, long ones wrapped', async ({
+  canvas,
+}) => {
+  const long = 'csv-export-'.repeat(60);
+  await ranThenRuns(canvas, runRow('passed'), {
+    goal: 'Add a greeting to the README',
+    feature: long,
+    note: '<b>not bold</b>',
+  });
+  await expect(canvas.page.getByTestId('runs-row').first()).not.toContainText(
+    'csv-export',
+  );
+
+  const details = await openDetails(canvas);
+
+  const list = details.getByTestId('run-details-params');
+  await expect(list.getByRole('listitem')).toHaveText([
+    `feature ${long}`,
+    'note <b>not bold</b>',
+  ]);
+  await expect(list.locator('b')).toHaveCount(0);
+  const fits = await list.evaluate(
+    (element) => element.scrollWidth <= element.clientWidth,
+  );
+  expect(fits).toBe(true);
+  await expectNoAccessibilityViolations(canvas.page);
+});
+
+test('says a past run had no param but its goal', async ({ canvas }) => {
+  await ranThenRuns(canvas, runRow('passed'), { goal: 'Add' });
+
+  const details = await openDetails(canvas);
+
+  await expect(details).toContainText('ParamsNone besides the goal');
+});
+
+test('has no Params in the Details of a run an older server sends', async ({
+  canvas,
+}) => {
+  await ranThenRuns(canvas);
+
+  const details = await openDetails(canvas);
+
+  await expect(details).toContainText('Exit code0');
+  await expect(details).not.toContainText('Params');
 });
 
 test('shows the newest past run on the Run view of a page with none', async ({
