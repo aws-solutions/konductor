@@ -211,7 +211,12 @@ function finishBaselines({
   writeManifest(layout);
   result.manifest = 'refreshed';
   const after = verifyBaselines(layout);
-  result.warnings.push(...after.warnings);
+  // The check covers every baseline; only the warnings about the skills this step wrote are its own.
+  result.warnings.push(
+    ...after.warnings.filter((warning) =>
+      skills.some((skill) => warning.startsWith(`${skill}:`)),
+    ),
+  );
   if (after.problems.length) {
     result.problems.push(
       'the baselines were written but do not pass the check; review the diff before committing',
