@@ -245,7 +245,7 @@ test('selection: dose-ladder is split off the skills, and the ladder must pass i
     assert.throws(() => selectedLadder(layout), /cannot be read/);
   }));
 
-test('driver: the controls are known names, plan refuses the ladder, and a missing or broken ladder is a usage error', () =>
+test('driver: the controls are known names, plan prices the ladder, and a missing or broken ladder is a usage error', () =>
   helpers.withTmp((dir) => {
     const root = controlRoot(dir);
     const layout = createLayout({ root });
@@ -254,12 +254,10 @@ test('driver: the controls are known names, plan refuses the ladder, and a missi
       return { code: bench.main(args, io, {}), io };
     };
     assert.equal(run('plan', '--skills', CONVENTION, '--root', root).code, 0);
-    const refused = run('plan', '--skills', DOSE_LADDER, '--root', root);
-    assert.equal(refused.code, bench.EX_USAGE);
-    assert.match(
-      refused.io.errors,
-      /dose-ladder is a control of next and report/,
-    );
+    const ladder = run('plan', '--skills', DOSE_LADDER, '--root', root);
+    assert.equal(ladder.code, 0, ladder.io.errors);
+    assert.match(ladder.io.text, /dose-ladder .*ready/);
+    assert.match(ladder.io.text, /no rules reading/);
     // The listing of skills with a baseline (the future --all) never shows a control.
     const listing = run('plan', '--root', root);
     assert.equal(listing.code, 0);
@@ -539,7 +537,9 @@ test('report: a failed dose ladder in the run is read though --skills leaves it 
     const named = report(stubArgs(root, DOSE_LADDER, run), layout);
     assert.equal(named.summary.controls.ladder.status, 'FAIL');
     assert.ok(
-      !named.summary.warnings.some((line) => /not named in --skills/.test(line)),
+      !named.summary.warnings.some((line) =>
+        /not named in --skills/.test(line),
+      ),
       'a ladder that is named gets no warning',
     );
 
@@ -550,7 +550,10 @@ test('report: a failed dose ladder in the run is read though --skills leaves it 
     assert.deepEqual(left.line.labels, {
       [helpers.SKILL]: 'withheld (controls: FAIL)',
     });
-    assert.deepEqual(left.summary.controls.ladder, named.summary.controls.ladder);
+    assert.deepEqual(
+      left.summary.controls.ladder,
+      named.summary.controls.ladder,
+    );
     assert.deepEqual(
       left.summary.skills.map((entry) => entry.skill),
       [helpers.SKILL],
@@ -568,7 +571,9 @@ test('report: a failed dose ladder in the run is read though --skills leaves it 
     assert.match(markdown, /\*\*controls: FAIL\*\*/);
     assert.match(
       markdown,
-      new RegExp(`\\| \`${helpers.SKILL}\` \\| withheld \\(controls: FAIL\\) \\|`),
+      new RegExp(
+        `\\| \`${helpers.SKILL}\` \\| withheld \\(controls: FAIL\\) \\|`,
+      ),
     );
   }));
 
@@ -577,7 +582,10 @@ test('report: a dose ladder in the repo that the run holds no data of is not rea
     const root = controlRoot(dir);
     const run = 'stub-no-ladder-data';
     const layout = createLayout({ root, runId: run });
-    const { line, summary } = report(stubArgs(root, helpers.SKILL, run), layout);
+    const { line, summary } = report(
+      stubArgs(root, helpers.SKILL, run),
+      layout,
+    );
     assert.equal(fs.existsSync(layout.ladderFile), true);
     assert.equal(line.controls_status, 'NONE');
     assert.equal(line.labels_published, true);
@@ -595,7 +603,8 @@ test('report: a run that holds ladder data and a ladder that fails its audit is 
     // A `find` that no longer occurs in the baseline answer: the audit refuses the ladder.
     helpers.update(layout.ladderFile, (ladder) => {
       const [defect] = ladder.tasks[0].defects;
-      if (Array.isArray(defect.edits)) defect.edits[0].find = 'zzz not in answer';
+      if (Array.isArray(defect.edits))
+        defect.edits[0].find = 'zzz not in answer';
       else defect.find = 'zzz not in answer';
     });
     const io = capture();
@@ -684,7 +693,12 @@ test('report: a missing ladder file and a run with no ladder data: the controls 
     // Folders that look a little like ladder items but are not: an empty folder named as an item holds no file, and a
     // folder with a file whose name is not `fixture-d` and digits is not a ladder item.
     const empty = path.join(layout.runDir, 'checklists', 'fixture-d0', 'set');
-    const other = path.join(layout.runDir, 'judgments', 'outcome', 'fixture-dx');
+    const other = path.join(
+      layout.runDir,
+      'judgments',
+      'outcome',
+      'fixture-dx',
+    );
     fs.mkdirSync(empty, { recursive: true });
     fs.mkdirSync(other, { recursive: true });
     helpers.write(path.join(other, 'a.json'), '{}');
