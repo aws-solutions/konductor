@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { checkStateWord, type CheckStates } from '../execution/core/run-checks';
+import { checkStateWord, type CheckRow } from '../execution/core/run-checks';
 import type { FollowedRun } from '../execution/core/run-follow';
 import type { RunSummaryRow } from '../execution/core/run-history';
 import { localTimeText, type TimeZoneChoice } from '../execution/local-time';
@@ -23,9 +23,11 @@ export interface RunDetailsInput {
   /** The run as its events have it. */
   readonly run: FollowedRun | undefined;
   readonly progress: RunProgress | undefined;
-  readonly checks: CheckStates;
-  /** Whether the read of those states failed. */
-  readonly checksFailed?: boolean;
+  /**
+   * The checks the drawn file declares, with the state the run reports for
+   * each, as `checkRows` gives them; `undefined` until a read has answered.
+   */
+  readonly checks: readonly CheckRow[] | undefined;
   /** Whether the drawing is the file the run used. */
   readonly fileOfThisRun: boolean;
   /** Whether the server says the file saved now differs from that one. */
@@ -61,11 +63,11 @@ function exitCodeText(input: RunDetailsInput): string {
     : NOT_KNOWN;
 }
 
-function checksText(checks: CheckStates, failed: boolean): string {
-  const entries = Object.entries(checks);
-  if (entries.length === 0) return failed ? NOT_KNOWN : 'None reported';
-  return entries
-    .map(([id, state]) => `${id}: ${checkStateWord(state)}`)
+function checksText(checks: readonly CheckRow[] | undefined): string {
+  if (checks === undefined) return NOT_KNOWN;
+  if (checks.length === 0) return 'None declared';
+  return checks
+    .map((check) => `${check.id}: ${checkStateWord(check.state)}`)
     .join(', ');
 }
 
@@ -99,10 +101,7 @@ export function runDetails(input: RunDetailsInput): readonly RunDetail[] {
     { label: 'Finished', value: finishedText(input) },
     { label: 'Took', value: tookText(input.progress) },
     { label: 'Exit code', value: exitCodeText(input) },
-    {
-      label: 'Checks',
-      value: checksText(input.checks, input.checksFailed === true),
-    },
+    { label: 'Checks', value: checksText(input.checks) },
     { label: 'Recipe file', value: fileText(input) },
     { label: 'Goal', value: goalText(input.row) },
   ];

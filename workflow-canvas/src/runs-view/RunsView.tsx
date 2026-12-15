@@ -137,6 +137,7 @@ function OpenedRun({
   runId,
   recipe,
   known,
+  workflow,
   readChecks,
   progress,
   failure,
@@ -149,7 +150,9 @@ function OpenedRun({
   /** The recipe the list is of, which names the run in its head. */
   recipe: string | undefined;
   /** What the page holds of the run, for its Details. */
-  known: Omit<RunDetailsInput, 'checks' | 'checksFailed'>;
+  known: Omit<RunDetailsInput, 'checks'>;
+  /** The file the run is drawn against. */
+  workflow: WorkflowView;
   readChecks: ReadChecks | undefined;
   progress: RunProgress | undefined;
   /** Why the list of runs could not be read, if that happened. */
@@ -209,6 +212,7 @@ function OpenedRun({
       <RunDetails
         runId={runId}
         known={known}
+        workflow={workflow}
         readChecks={readChecks}
         reread={state?.token}
       />
@@ -477,6 +481,7 @@ export function RunsView({
           fileOfThisRun: drawnOfThisRun,
           fileChanged: drawnChanged,
         }}
+        workflow={drawn.view}
         readChecks={readChecks}
         progress={progress}
         failure={failure}

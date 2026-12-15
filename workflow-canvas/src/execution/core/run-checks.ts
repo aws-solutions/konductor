@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { WorkflowChecks } from '../../api/types';
+import type { WorkflowChecks, WorkflowView } from '../../api/types';
 import type { FollowedRun } from './run-follow';
 
 /**
@@ -75,6 +75,24 @@ export function checkRows(
       ),
     };
   });
+}
+
+/**
+ * The checks a drawn file declares: `intent.accept` and each stage's
+ * `done_when`, as `checkRows` takes them. `undefined` for a file with neither.
+ */
+export function viewChecks(view: WorkflowView): WorkflowChecks | undefined {
+  const declared = (view.intent.accept ?? []).map((check) => ({
+    id: check.id,
+    kind: check.file === undefined ? ('run' as const) : ('file' as const),
+  }));
+  const named = view.stages.flatMap((stage) =>
+    stage.done_when === undefined
+      ? []
+      : [[stage.name, stage.done_when] as const],
+  );
+  if (declared.length === 0 && named.length === 0) return undefined;
+  return { declared, doneWhen: Object.fromEntries(named) };
 }
 
 /** The checks that one stage's `done_when` names, in the order of the file. */

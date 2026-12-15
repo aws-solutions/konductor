@@ -386,6 +386,18 @@ describe('RunsView, a run that is opened', () => {
     ).toBeTruthy();
   });
 
+  it('says the checks are not known in its Details until their read answers', async () => {
+    drawn({ readChecks: vi.fn(() => new Promise<never>(() => {})) });
+
+    openRun(PASSED_ID);
+    await settle();
+    const details = screen.getByTestId('run-details');
+    fireEvent.click(within(details).getByRole('button', { name: 'Details' }));
+    await settle();
+
+    expect(details.textContent).toContain('ChecksNot known');
+  });
+
   it('leaves out the column of past runs, since the place is the list', async () => {
     const { events } = drawn();
 

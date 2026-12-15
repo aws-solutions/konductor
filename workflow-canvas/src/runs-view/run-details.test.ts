@@ -35,7 +35,10 @@ function detailsOf(over: Partial<RunDetailsInput> = {}) {
     row: ROW,
     run: HALTED,
     progress: runProgress(HALTED, { startedAt: STARTED }, () => STARTED),
-    checks: { 'readme-exists': 'deferred', builds: 'verified' },
+    checks: [
+      { id: 'readme-exists', state: 'deferred', verified: false, stages: [] },
+      { id: 'builds', state: 'verified', verified: true, stages: ['draft'] },
+    ],
     fileOfThisRun: true,
     fileChanged: false,
     zone: ZONE,
@@ -64,19 +67,17 @@ describe('runDetails', () => {
       row: { ...ROW, status: 'running', finished_at: null },
       run: going,
       progress: runProgress(going, { startedAt: 0 }, () => 5_000),
-      checks: {},
+      checks: [],
     });
 
     expect(shown.Finished).toBe('Still running');
     expect(shown.Took).toBe('Still running');
     expect(shown['Exit code']).toBe('None while it runs');
-    expect(shown.Checks).toBe('None reported');
+    expect(shown.Checks).toBe('None declared');
   });
 
-  it('says the checks are not known when their read failed', () => {
-    expect(detailsOf({ checks: {}, checksFailed: true }).Checks).toBe(
-      'Not known',
-    );
+  it('says the checks are not known until a read of them has answered', () => {
+    expect(detailsOf({ checks: undefined }).Checks).toBe('Not known');
   });
 
   it('says Not known for what the page has not got', () => {
