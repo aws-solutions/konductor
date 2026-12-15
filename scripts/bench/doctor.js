@@ -91,12 +91,20 @@ const firstLine = (text) =>
     .trim()
     .split('\n')[0]
     .trim();
+// An AccessDenied line names the caller's ARN, with its account id, role and session; doctor output is pasted into
+// bug reports, so the ARN and any 12-digit account id are masked.
+const ARN = /\barn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:\d{12}:\S+/g;
+const ACCOUNT_ID = /\b\d{12}\b/g;
+const maskAccount = (text) =>
+  text.replace(ARN, '<arn>').replace(ACCOUNT_ID, '<account>');
 const awsError = (outcome) =>
   outcome.timedOut
     ? 'timed out'
-    : redact(firstLine(outcome.stderr) || `exit ${outcome.code}`, {
-        maxChars: ERROR_CHARS,
-      });
+    : maskAccount(
+        redact(firstLine(outcome.stderr) || `exit ${outcome.code}`, {
+          maxChars: ERROR_CHARS,
+        }),
+      );
 
 function checkNode(version) {
   const major = Number(String(version).split('.')[0]);

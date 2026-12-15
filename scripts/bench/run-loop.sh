@@ -5,7 +5,7 @@
 # command `next` prints, and repeats until `next` says done or stop, or a check below ends the loop. It then writes
 # the report. It is PAID unless OPTS holds `--provider stub`.
 #
-#   SKILLS=a,b RUN=r1 MAX_USD=30 MAX_MINUTES=600 OPTS="--config /abs/path/my-settings.json" scripts/bench/run-loop.sh
+#   SKILLS=a,b RUN=r1 MAX_USD=50 MAX_MINUTES=600 OPTS="--config /abs/path/my-settings.json" scripts/bench/run-loop.sh
 #
 # The script runs from the repository root, so a relative path in OPTS is read from there. Run it again to resume:
 # finished work stays on disk. A restarted run starts a new MAX_MINUTES clock.
@@ -71,7 +71,8 @@ run_loop() {
   start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   echo "=== run $run start $start"
   # A trusted label needs both controls, so they are added to a selection that names a skill, unless NO_CONTROLS=1.
-  # A control is added only when the repository the run reads (--root in OPTS, else this checkout) has it.
+  # A control is added only when the repository the run reads (--root in OPTS, else this checkout) has it, by the
+  # same test `plan` makes: its baseline folder under scripts/bench/controls/, and the dose ladder file.
   if [ "${NO_CONTROLS:-0}" != 1 ]; then
     local name read_root="$root" take_root=0 has_skill=0 added=""
     # shellcheck disable=SC2086 # opts holds separate flags on purpose
@@ -94,7 +95,7 @@ run_loop() {
         if [ "$name" = dose-ladder ]; then
           [ -f "$read_root/scripts/bench/controls/dose-ladder-v1.json" ] || continue
         else
-          [ -d "$read_root/scripts/bench/skills/$name" ] || continue
+          [ -d "$read_root/scripts/bench/controls/$name" ] || continue
         fi
         skills="$skills,$name"
         added="$added $name"

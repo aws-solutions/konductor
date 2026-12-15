@@ -89,11 +89,16 @@ function upgradeSettings(known, current, parentPath = '') {
   return { upgraded, added, unknown };
 }
 
-/** Writes `text` to `file` through a temporary file in the same folder. A system error carries `writing`. */
+/**
+ * Writes `text` to `file` through a temporary file in the same folder, keeping the mode of a file that is there
+ * (0600 for a new one). A system error carries `writing`.
+ */
 function writeAtomic(file, text) {
   const temporary = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o600;
   try {
-    fs.writeFileSync(temporary, text, { flag: 'wx', mode: 0o600 });
+    fs.writeFileSync(temporary, text, { flag: 'wx', mode });
+    fs.chmodSync(temporary, mode);
     fs.renameSync(temporary, file);
   } catch (error) {
     fs.rmSync(temporary, { force: true });
@@ -140,9 +145,11 @@ function main(argv, io, env = process.env, { now = () => new Date() } = {}) {
     } catch (error) {
       throw new UsageError(error.message);
     }
-    const file = options.config
+    const named = options.config
       ? path.resolve(options.config)
       : layout.configFile;
+    // A settings file that is a symbolic link is written where it points, so the link stays a link.
+    const file = fs.existsSync(named) ? fs.realpathSync(named) : named;
     const write = options.write === true;
     const example = fs.readFileSync(EXAMPLE_CONFIG_FILE, 'utf8');
     if (!fs.existsSync(file)) {

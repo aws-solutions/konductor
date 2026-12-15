@@ -42,7 +42,7 @@ You need Node 22 or newer, the `claude` and `opencode` CLIs on `PATH`, and an AW
 3. Run it. In Kiro Crew, launch the workflow (see The Crew workflow). Without Crew, this loop does the same: it asks `next` for the next job, runs the command `next` prints, and stops at `done`, at a `stop` or at a job that does not exit 0. It then writes the report. It is PAID unless `--provider stub` is in `OPTS`.
 
    ```sh
-   SKILLS=convention-control RUN=r1 MAX_USD=30 MAX_MINUTES=120 OPTS=
+   SKILLS=convention-control RUN=r1 MAX_USD=50 MAX_MINUTES=120 OPTS=
    START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
    while LINE=$(node scripts/bench/bench.js next --skills "$SKILLS" --run "$RUN" --max-usd "$MAX_USD" \
      --max-minutes "$MAX_MINUTES" --started-at "$START" $OPTS); do
@@ -1125,7 +1125,7 @@ It refuses with exit 1 when `bench/baselines/` does not match `MANIFEST.json` be
 | ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `repo`        | required  | The absolute path of this checkout. Letters, digits and `/._-@+=,:` only.                                                                                                                                                      |
 | `skills`      | required  | The skills, as a list or a comma string. The controls are named the same way.                                                                                                                                                  |
-| `max_usd`     | 30        | This run's spend limit, at most 2 decimals. Passed to every `next`, and through the command `next` prints, to every job.                                                                                                       |
+| `max_usd`     | 50        | This run's spend limit, at most 2 decimals. Passed to every `next`, and through the command `next` prints, to every job.                                                                                                       |
 | `max_minutes` | 50        | This run's time limit, whole minutes from 1 to 55 (Crew ends a run after 60 minutes by default; a host that sets a lower limit ends it sooner, so set `max_minutes` below it). Passed to every `next` with the run start time. |
 | `run`         | `default` | The run id.                                                                                                                                                                                                                    |
 | `provider`    | `live`    | `stub` runs with no model call, in a run named `stub` or `stub-<name>`.                                                                                                                                                        |

@@ -515,7 +515,7 @@ test(
     helpers.withTmp((dir) => {
       const script = stubCheckout(dir);
       fs.mkdirSync(
-        path.join(dir, 'scripts', 'bench', 'skills', 'convention-control'),
+        path.join(dir, 'scripts', 'bench', 'controls', 'convention-control'),
         {
           recursive: true,
         },

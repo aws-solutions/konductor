@@ -247,6 +247,24 @@ test('doctor: minutes never read 60, an ended session fails, and an inference pr
     );
   }));
 
+test('doctor masks the caller ARN and account id in an AWS error line', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const denied = fakeRun();
+    const run = async (bin, args) =>
+      args[0] === 'bedrock'
+        ? {
+            code: 254,
+            stdout: '',
+            stderr:
+              'An error occurred (AccessDeniedException): User: arn:aws:sts::111122223333:assumed-role/Dev/someone is not authorized in 111122223333',
+          }
+        : denied.run(bin, args);
+    const result = await runDoctor(['--config', settingsFile(dir)], { run });
+    assert.equal(result.code, 1);
+    assert.match(result.out, /User: <arn> is not authorized in <account>/);
+    assert.doesNotMatch(result.out, /111122223333|assumed-role\/Dev/);
+  }));
+
 test('doctor: an unknown skill fails', () =>
   helpers.withTmpAsync(async (dir) => {
     const { run } = fakeRun();
@@ -306,6 +324,29 @@ test('upgrade-config adds a missing setting with its default only with --write, 
       before,
     );
     assert.doesNotThrow(() => loadConfig({ file }));
+  }));
+
+test('upgrade-config --write on a symbolic link writes the file it points to, keeps the link and the mode', () =>
+  helpers.withTmp((dir) => {
+    const target = settingsFile(dir, (config) => {
+      delete config.checklist_concurrency;
+      return config;
+    });
+    fs.chmodSync(target, 0o644);
+    const link = path.join(dir, 'link.json');
+    fs.symlinkSync(target, link);
+    const result = capture();
+    assert.equal(
+      upgrade.main(['--config', link, '--write'], result.io),
+      0,
+      result.out,
+    );
+    assert.ok(fs.lstatSync(link).isSymbolicLink(), 'the link stays a link');
+    assert.equal(
+      JSON.parse(fs.readFileSync(target, 'utf8')).checklist_concurrency,
+      4,
+    );
+    assert.equal(fs.statSync(target).mode & 0o777, 0o644);
   }));
 
 test('upgrade-config leaves a setting of an older version in place and exits 1; a missing file is made from the example', () =>
@@ -468,6 +509,65 @@ test('approve --by does not approve a list its own call wrote: it asks for the p
       JSON.parse(fs.readFileSync(approvalFile, 'utf8')).approved,
       true,
     );
+  }));
+
+test('approve --by in one call with two skills approves only the one whose page was on disk, and exits 1 for the other', () =>
+  withFlaggedVote(async (dir, folder) => {
+    const other = 'quill-ledger';
+    fs.mkdirSync(path.join(dir, 'skills', other), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'skills', other, 'SKILL.md'),
+      writerFixture.SKILL_MD.replaceAll(SKILL, other),
+    );
+    const otherArgs = (step) =>
+      jobArgs(step, dir).map((value) => (value === SKILL ? other : value));
+    assert.equal((await runJob(otherArgs('rules'))).code, 0);
+    // openai rejects r02 of the other skill too, so its list is flagged and waits.
+    const otherFlagging = async (callArgs) =>
+      callArgs.seat === 'openai' && callArgs.label.includes(`${other}-r02 `)
+        ? {
+            ok: true,
+            text: JSON.stringify({
+              endorse: false,
+              style_only: false,
+              reason: 'Not always.',
+            }),
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    assert.equal(
+      (await runJob(otherArgs('vote'), { judgeCall: otherFlagging })).code,
+      0,
+    );
+    // The page of the first skill is on disk; the second skill has none yet.
+    assert.equal(
+      approve.main(['--skills', SKILL, '--root', dir], capture().io),
+      0,
+    );
+    const both = capture();
+    assert.equal(
+      approve.main(
+        ['--skills', `${SKILL},${other}`, '--root', dir, '--by', 'Owner'],
+        both.io,
+      ),
+      1,
+      `${both.out}|${both.err}`,
+    );
+    assert.match(both.out, new RegExp(`^${SKILL}: approved by Owner`, 'm'));
+    assert.doesNotMatch(both.out, new RegExp(`^${other}:`, 'm'));
+    assert.match(both.err, new RegExp(`error: ${other}: `));
+    const approvedOf = (skillFolder) =>
+      JSON.parse(
+        fs.readFileSync(path.join(skillFolder, 'approval.json'), 'utf8'),
+      ).approved;
+    assert.equal(approvedOf(folder), true);
+    const otherFolder = path.join(dir, 'bench', 'out', 'writer', other);
+    // The other list is flagged and its page was written by this call, so it waits, unapproved.
+    const otherRecord = JSON.parse(
+      fs.readFileSync(path.join(otherFolder, 'approval.json'), 'utf8'),
+    );
+    assert.equal(otherRecord.auto, false);
+    assert.equal(otherRecord.approved, false);
   }));
 
 test('approve refuses a stale approval and leaves it as it is; --by needs a real date', () =>
