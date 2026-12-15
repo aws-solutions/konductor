@@ -336,11 +336,7 @@ describe('POST /api/runs/{id}/stages/{stage}/input for a resumed run', () => {
 
     expect(reply.status).toBe(202);
     const stages = await stagesOf(stub(), runId);
-    expect(stages.draft).toEqual({
-      status: 'passed',
-      outputs: ['DRAFT.md'],
-      output_bytes: expect.any(Number),
-    });
+    expect(stages.draft).toEqual({ status: 'passed', outputs: ['DRAFT.md'] });
     expect(stages.review).toMatchObject({ status: 'running' });
     const texts = (await consoleOf(stub(), runId)).map((event) => event.text);
     expect(texts).toContain('[input] Look again.');
