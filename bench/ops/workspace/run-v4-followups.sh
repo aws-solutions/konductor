@@ -253,7 +253,6 @@ cue_check() {
 # panel_backends: the backends the PANEL judges route to (judge/panel-cli.js, from calibrated-panel.json), comma separated; "opencode"
 # alone for a panel it does not route (candidates, failed judges), which keeps the opencode-only path below.
 PCLI=$HERE/../../judge/panel-cli.js
-POOL_CLI=$HERE/../../judge/pool-cli.js
 panel_backends() { node "$PCLI" backends "$PANEL" 2> /dev/null || echo opencode; }
 
 # judge_one_panel ROOT REL CAP: judge_one for a panel that has a kiro-cli judge: one `bench judge --judge-backend panel` pass, USD
@@ -331,14 +330,14 @@ blind_plan() {
 }
 
 # pair_judge_args: the bench judge flags of the pairwise pass (no budget).
-pair_judge_args() {
-  echo --judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" --mode pairwise --baseline vanilla --judge-view bundle --concurrency 1
+pair_judge_args() {   # sets PJ_ARGS to the pairwise judge flags, one array word per flag or value
+  PJ_ARGS=(--judges "$PANEL" --judge-backend opencode --aws-export-profile "$PROFILE" --mode pairwise --baseline vanilla --judge-view bundle --concurrency 1)
 }
 
 pair_plan() {
   need_panel
-  local cell n=0 live=0 high=0 out l h cued= tmpd
-  STEP=pairwise
+  local cell n=0 live=0 high=0 out l h cued='' tmpd
+  STEP=pairwise; pair_judge_args
   mapfile -t PCELLS < <(node "$PAIRS" pairs "$OLD")
   echo "blind pairwise (free plan: bench judge --plan on scratch copies of each pair; nothing written under $S)"
   echo "pairs: ${#PCELLS[@]} task and rep cells with both vanilla and konductor-adaptive finished; panel $PANEL; both answer orders"
@@ -346,7 +345,7 @@ pair_plan() {
   tmpd=$(mktemp -d "${TMPDIR:-/tmp}/pairwise-plan.XXXX")
   for cell in "${PCELLS[@]}"; do
     node "$PAIRS" build "$OLD" "$tmpd" "$cell" > /dev/null || { rm -rf "$tmpd"; stop "could not pair $cell"; }
-    out=$(node "$BENCH_JS" judge --run "$tmpd/$cell" $(pair_judge_args) --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" --plan 2>&1) || { rm -rf "$tmpd"; stop "plan failed on $cell: $(echo "$out" | tail -1)"; }
+    out=$(node "$BENCH_JS" judge --run "$tmpd/$cell" "${PJ_ARGS[@]}" --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" --plan 2>&1) || { rm -rf "$tmpd"; stop "plan failed on $cell: $(echo "$out" | tail -1)"; }
     l=$(echo "$out" | sed -n 's/.*live calls: \([0-9]*\).*/\1/p' | tail -1)
     live=$((live + ${l:-0}))
     # The same test the paid step uses: only an explicit "arm cues: none" line counts as blind (D-324).
@@ -363,15 +362,15 @@ pair_plan() {
 }
 
 pair_one() {
-  local cell=$1 U=$FU/pairwise/runs/$1 spent left rc=0 out
+  local cell=$1 U=$FU/pairwise/runs/$1 spent left rc=0 out; pair_judge_args
   [ -e "$U.judged" ] && return 0
-  out=$(node "$BENCH_JS" judge --run "$U" $(pair_judge_args) --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" --plan 2>&1) || stop "the cue check failed on $cell: $(echo "$out" | tail -1)"
+  out=$(node "$BENCH_JS" judge --run "$U" "${PJ_ARGS[@]}" --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" --plan 2>&1) || stop "the cue check failed on $cell: $(echo "$out" | tail -1)"
   echo "$out" | grep -q '^arm cues: none' || stop "the bundles of $cell still carry an arm cue (D-324); nothing judged"
   spent=$(node "$HELPER" spent "$FU/pairwise/runs" "$(since)")
   left=$(calc "$PAIR_CAP - $spent - $RESERVE")
   node -e "process.exit($left > 0 ? 0 : 1)" || stop "cap: USD $spent spent of $PAIR_CAP, and one more call may cost up to $RESERVE; nothing more started"
   say "pairwise $cell: USD $spent of $PAIR_CAP, bench budget $left"
-  nice -n 10 node "$BENCH_JS" judge --run "$U" $(pair_judge_args) --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" \
+  nice -n 10 node "$BENCH_JS" judge --run "$U" "${PJ_ARGS[@]}" --extra-tasks "$(extra_of "$(echo "$cell" | cut -d/ -f2)")" \
     --budget-usd "$left" >> "$U.judge-pairwise.log" 2>&1 || rc=$?
   [ "$rc" = 0 ] || stop "judge exit $rc on $cell (see $U.judge-pairwise.log); rerun to resume"
   touch "$U.judged"
@@ -422,7 +421,7 @@ cell_exit() {
 
 # arm_cell TASK ARM REP EXTRA: one paid run after the cap, pin and login checks.
 arm_cell() {
-  local task=$1 arm=$2 rep=$3 extra=$4 U here unknown left rc=0
+  local task=$1 arm=$2 rep=$3 xopt=$4 U here unknown left rc=0
   local -a A=()
   U=$FU/arms/runs/$task/$arm/r$rep
   [ -e "$U.done" ] && return 0
@@ -437,7 +436,7 @@ arm_cell() {
   A+=(--suite pack --tasks "$task" --replicates 1 --replicate-offset $((rep - 1)) --parallel 1 --repo-root "$R" --hide "$R"
     --isolate unshare --seed "$SEED" --model claude-sonnet-5.5 --effort high --agent-engine v3 --kiro-bin "$KBIN"
     --cache "$CACHE" --budget-credits "$left" --run-credit-limit "$RUN_LIMIT" --out "$U")
-  [ "$extra" = - ] || A+=("${extra%%:*}" "${extra#*:}")
+  [ "$xopt" = - ] || A+=("${xopt%%:*}" "${xopt#*:}")
   [ -f "$U/run-config.json" ] && A+=(--resume --resume-errors)
   mkdir -p "$(dirname "$U")"
   say "$task $arm r$rep: start (spent $here of $ARMS_CAP credits, run limit $RUN_LIMIT)"
@@ -889,7 +888,7 @@ usage() { echo "usage: bash $0 blind-rejudge|arms|carddemo|v5q|l1probe|planonly|
 CMD=$1; shift
 case "$CMD" in blind-rejudge|arms|carddemo|v5q|l1probe|planonly|skillprobe|pairwise) ;; *) usage ;; esac
 for a in "$@"; do
-  case "$a" in --plan) MODE=plan ;; --foreground) MODE=fg ;; *) usage ;; esac
+  case "$a" in --plan) MODE=plan ;; --foreground) MODE='fg' ;; *) usage ;; esac
 done
 case "$FU/" in "$OLD"/*) echo "follow-up output must not be under the old runs"; exit 1 ;; esac
 run_step() { case "$CMD" in arms) arms_run ;; carddemo) carddemo_run ;; v5q) v5q_run ;; l1probe) l1probe_run ;; planonly) planonly_run ;; skillprobe) skillprobe_run ;; pairwise) pairwise_run ;; *) blind_rejudge ;; esac; }

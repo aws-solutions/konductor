@@ -181,6 +181,7 @@ if [ -n "$ARM_FROM" ]; then
 fi
 export FOLLOWUP_LIB=1 FOLLOWUP_DEFAULT_S=/var/tmp/konductor-bench${ARM_SHA:+-${ARM_SHA:0:12}}
 . "$HERE/run-v4-followups.sh"
+POOL_CLI=$HERE/../../judge/pool-cli.js
 
 for v in ARM_SPEC QUEUE_LOCK REST_LOCK QW_RR QW_RT DBROOT TEST_DIRS; do
   if [ -n "${!v:-}" ] && [ "$OWN_LOCK" = "$REAL_LOCK" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock; set OWN_LOCK too (D-332)" >&2; exit 2; fi
@@ -521,14 +522,14 @@ rerun_plan_mode() {
 # pool_plan: the free half of judge_pool for --plan. Counts the bundles the pool would take (complete, partly done, to do, by their
 # scores, not their .judged markers) and says whether a child's slice covers a 3-judge bundle. Reads the study, writes only a temp manifest.
 pool_plan() {
-  local m root rel
+  local m root rel; redo_pack_args
   m=$(mktemp)
   for root in $(steps_of full); do
     mapfile -t RUNS < <(if [ "$MODE_ARG" = judge ]; then paired_runs "$root"; else finished_in "$root"; fi)
     for rel in "${RUNS[@]}"; do [ -z "$rel" ] || printf '%s\t%s\n' "$RR/$root/$rel" "$(extra_of "$(echo "$rel" | cut -d/ -f2)")" >> "$m"; done
   done
   node "$POOL_CLI" --plan 1 --manifest "$m" --parallel "${JUDGE_PARALLEL:-2}" --judges "$PANEL" --bench "$BENCH_JS" --profile "${PROFILE:-none}" \
-    --cap-usd "${JUDGE_CAP:-0}" --cap-credits "${JUDGE_CAP_CREDITS:-0}" --since "" --spent-dir "$RR" $(redo_pack_args) || echo "judge pool plan: REFUSED (see above)"
+    --cap-usd "${JUDGE_CAP:-0}" --cap-credits "${JUDGE_CAP_CREDITS:-0}" --since "" --spent-dir "$RR" "${RP_ARGS[@]}" || echo "judge pool plan: REFUSED (see above)"
   rm -f "$m"
 }
 
@@ -619,15 +620,15 @@ paired_runs() {
 
 # redo_line: the plan line of a redo: how many runs of how many listed tasks are judged again, on which pack revision, and that no other run is touched.
 redo_line() {
-  local root n=0 total=0
+  local root n=0 total=0; redo_pack_args
   [ -s "$REDO_TASKS" ] || { echo "REDO_TASKS $REDO_TASKS is not a file with task ids: the redo would stop"; return 0; }
   for root in $(steps_of full); do n=$((n + $(paired_runs "$root" | wc -l))); total=$((total + $(finished_in "$root" | wc -l))); done
-  echo "REDO (D-441): $n of $total finished runs, the $(grep -c . "$REDO_TASKS") tasks in $REDO_TASKS, judged again on pack $(redo_pack_args | cut -d' ' -f2) (a score on another revision does not count); the other $((total - n)) runs, their bundles and their scores are not touched; the study reports are not rebuilt"
+  echo "REDO (D-441): $n of $total finished runs, the $(grep -c . "$REDO_TASKS") tasks in $REDO_TASKS, judged again on pack ${RP_ARGS[1]:-} (a score on another revision does not count); the other $((total - n)) runs, their bundles and their scores are not touched; the study reports are not rebuilt"
 }
 
 # redo_pack_args: for a redo (REDO_TASKS set), the pool flag that makes only a score on the shipped pack revision count; else nothing.
-redo_pack_args() {
-  [ -z "${REDO_TASKS:-}" ] || echo "--pack-revision $(node -p "require('$R/bench/judge/pack/load.js').loadPack('quality').revision")"
+redo_pack_args() {   # sets RP_ARGS to that flag and its value as two array words, or to none
+  RP_ARGS=(); [ -z "${REDO_TASKS:-}" ] || RP_ARGS=(--pack-revision "$(node -p "require('$R/bench/judge/pack/load.js').loadPack('quality').revision")")
 }
 
 # judge_all: the blind quality pack on every finished lite run, then every standard run; each run once, both under JUDGE_CAP.
@@ -662,12 +663,12 @@ judge_all() {
 # and JUDGE_CAP_CREDITS for the whole step: each pass gets a slice of them, so parallel passes cannot pass a cap. A bundle whose judges all have a valid score is skipped
 # (the scores are read, not the .judged marker), so a restart resumes and re-judges only the missing judges; the spend counts from the step's first start, as in the one-at-a-time path.
 judge_pool() {
-  local rc=0 par=${JUDGE_PARALLEL:-2}
+  local rc=0 par=${JUDGE_PARALLEL:-2}; redo_pack_args
   [ -n "${JUDGE_CAP_CREDITS:-}" ] || stop "a panel with a kiro-cli judge needs JUDGE_CAP_CREDITS (credits); nothing more started"
   case "$par" in ''|*[!0-9]*|0) stop "JUDGE_PARALLEL is a whole number of 1 or more, not $par" ;; esac
   say "judge pool: $par bundle(s) at once, caps USD $JUDGE_CAP and $JUDGE_CAP_CREDITS credits ($(wc -l < "$1") bundles listed, judged ones are skipped)"
   run_child node "$POOL_CLI" --manifest "$1" --parallel "$par" --judges "$PANEL" --bench "$BENCH_JS" --profile "$PROFILE" \
-    --cap-usd "$JUDGE_CAP" --cap-credits "$JUDGE_CAP_CREDITS" --since "$(since)" --spent-dir "$RR" --status-file "$FU/judge-pool${REDO_TASKS:+-redo}.status" --stop-file "$S/rerun.stop" $(redo_pack_args) >> "$LOG" 2>&1 || rc=$?
+    --cap-usd "$JUDGE_CAP" --cap-credits "$JUDGE_CAP_CREDITS" --since "$(since)" --spent-dir "$RR" --status-file "$FU/judge-pool${REDO_TASKS:+-redo}.status" --stop-file "$S/rerun.stop" "${RP_ARGS[@]}" >> "$LOG" 2>&1 || rc=$?
   [ "$rc" = 0 ] || stop "the judge pool stopped (see above); rerun to resume"
 }
 
@@ -689,7 +690,7 @@ case " $MODES_ALL " in *" $MODE_ARG "*) ;; *) usage ;; esac
 PAIRS_FLAG=
 [ "$MODE_ARG" != judge ] || PAIRS_FLAG=--complete-pairs
 for a in "$@"; do
-  case "$a" in --plan) MODE=plan ;; --prepare-only) MODE=prep ;; --foreground) MODE=fg ;; *) usage ;; esac
+  case "$a" in --plan) MODE=plan ;; --prepare-only) MODE=prep ;; --foreground) MODE='fg' ;; *) usage ;; esac
 done
 for d in $OLD_STUDIES; do
   case "$S/" in "$d"/*) echo "the study folder $S must not be an old study folder"; exit 1 ;; esac
