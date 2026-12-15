@@ -158,3 +158,63 @@ test('cap baseline-freeze moves a signed draft in, replaces the stale one, merge
   assert.equal(signoffWhy({ dir: r.frozen, skill: SKILL, signoffsFile: r.signoffs }), null, 'the frozen bytes are the signed ones');
   assert.ok(fs.existsSync(path.join(r.drafts, SKILL, 'rules.json')), 'the draft stays as the author tool wrote it');
 });
+
+// The freeze step's manifest-first check, --dry-run, provenance and rollback, from konductor #676 by michaelin-96
+// (finish-baseline.js), on our sign-off: nothing is frozen without the owner's signed approval.
+const sha = (file) => require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const snapshot = (r) => [fs.readFileSync(path.join(r.frozen, 'MANIFEST.json'), 'utf8'), fs.readdirSync(path.join(r.frozen, SKILL)).sort().join(','), fs.readFileSync(r.signoffs, 'utf8')];
+
+test('cap baseline-sign records the signer\'s name and the time, not only the day', (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  const e = signBaseline({ from: r.drafts, skill: SKILL, by: 'owner', skillsDir: SKILLS, signoffsFile: r.signoffs });
+  assert.equal(e.by, 'owner');
+  assert.match(e.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/);
+});
+
+test('cap baseline-freeze --dry-run runs every check, says what it would do, and writes nothing', (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  printed(() => cmdBaselineSign({ from: r.drafts, skill: SKILL, 'repo-root': REPO, signoffs: r.signoffs, yes: true, by: 'owner' }));
+  const before = snapshot(r);
+  const out = printed(() => cmdBaselineFreeze({ from: r.drafts, skill: SKILL, to: r.frozen, 'repo-root': REPO, signoffs: r.signoffs, 'dry-run': true }));
+  assert.match(out, /dry run: would freeze design-quality-check: 6 files, replacing the old baseline/);
+  assert.deepEqual(snapshot(r), before);
+});
+
+test('cap baseline-freeze refuses before any write when the frozen MANIFEST does not match its files', (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  signBaseline({ from: r.drafts, skill: SKILL, by: 'owner', skillsDir: SKILLS, signoffsFile: r.signoffs });
+  fs.appendFileSync(path.join(r.frozen, 'frontend-review', 'rules.json'), ' ');
+  const before = snapshot(r);
+  assert.throws(() => freezeBaseline({ from: r.drafts, skill: SKILL, to: r.frozen, skillsDir: SKILLS, signoffsFile: r.signoffs }), /frozen MANIFEST\.json does not match.*frontend-review\/rules\.json/);
+  assert.deepEqual(snapshot(r), before);
+});
+
+test('cap baseline-freeze records the provenance hashes (SKILL.md, rules, tasks, vote) with the sign-off it froze', (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  signBaseline({ from: r.drafts, skill: SKILL, by: 'owner', skillsDir: SKILLS, signoffsFile: r.signoffs });
+  const vote = path.join(r.root, 'vote.json');
+  fs.writeFileSync(vote, JSON.stringify({ skill: 'verification', rules: [] }));
+  assert.throws(() => freezeBaseline({ from: r.drafts, skill: SKILL, to: r.frozen, skillsDir: SKILLS, signoffsFile: r.signoffs, voteFile: vote }), /vote file is for verification/);
+  fs.writeFileSync(vote, JSON.stringify({ skill: SKILL, rules: [] }));
+  freezeBaseline({ from: r.drafts, skill: SKILL, to: r.frozen, skillsDir: SKILLS, signoffsFile: r.signoffs, voteFile: vote });
+  const p = readSignoffs(r.signoffs)[SKILL].frozen;
+  assert.equal(p.skill_md_sha256, sha(path.join(SKILLS, SKILL, 'SKILL.md')));
+  assert.equal(p.rules_sha256, sha(path.join(r.frozen, SKILL, 'rules.json')));
+  assert.deepEqual(Object.keys(p.tasks).sort(), fs.readdirSync(path.join(r.frozen, SKILL)).filter((f) => f.startsWith('tasks-')).sort());
+  assert.equal(p.vote_sha256, sha(vote));
+  assert.match(p.at, /^\d{4}-\d\d-\d\dT/);
+});
+
+test('cap baseline-freeze puts the frozen folder back when the write itself fails half way', (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  signBaseline({ from: r.drafts, skill: SKILL, by: 'owner', skillsDir: SKILLS, signoffsFile: r.signoffs });
+  const before = snapshot(r);
+  const copy = (from, to) => { fs.mkdirSync(to); fs.copyFileSync(path.join(from, 'rules.json'), path.join(to, 'rules.json')); throw new Error('disk full'); };
+  assert.throws(() => freezeBaseline({ from: r.drafts, skill: SKILL, to: r.frozen, skillsDir: SKILLS, signoffsFile: r.signoffs, copy }), /not frozen, .* put back: disk full/);
+  assert.deepEqual(snapshot(r), before);
+});

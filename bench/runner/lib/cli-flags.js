@@ -81,12 +81,12 @@ const FLAGS = {
   'cap nudge-check': ['run', 'json'],
   'cap keep-prune': ['skill', 'skill-from', 'run', 'out', 'depth', 'provider', 'subject-model', 'judges', 'replicates', 'rejudge', 'selection', 'repo-root', 'json', 'baselines', 'signoffs', 'cap', 'ledger', 'work', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'controls-only'],
   'cap baseline-sign': ['from', 'skill', 'by', 'yes', 'signoffs', 'repo-root', 'against', 'from-label'],
-  'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root', 'against'],
+  'cap baseline-freeze': ['from', 'skill', 'to', 'signoffs', 'repo-root', 'against', 'vote', 'dry-run'],
   'cap baseline-status': ['dir', 'repo-root', 'against', 'json'],
   'cap units': ['kind', 'coverage', 'out', 'repo-root', 'json', 'list', 'sections', 'unit', 'drop-piece'],
   'cap unit-stage': ['kind', 'unit', 'run', 'out', 'provider', 'delegation', 'estimate', 'depth', 'max-units', 'repo-root', 'cap', 'ledger', 'work', 'model', 'judges', 'kiro-bin', 'kiro-sha', 'auth-db', 'dry-run', 'baselines', 'render', 'controls-only', 'role-line', 'drop-piece', 'whole', 'trim', 'repeat'],
   'cap unit-author': ['kind', 'unit', 'work', 'ledger', 'cap', 'briefs', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run', 'replace', 'sign-off', 'rewrite', 'from', 'add-pieces', 'repin', 'reviewer', 'reviewed', 'add-task'],
-  'cap skill-author': ['skill', 'skill-from', 'from-source', 'from-baseline', 'source-out', 'review-only', 'redo', 'redo-batch', 'rewrite-gone', 'reviewer', 'work', 'ledger', 'cap', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run'],
+  'cap skill-author': ['skill', 'skill-from', 'from-source', 'from-baseline', 'source-out', 'review-only', 'redo', 'redo-batch', 'vote', 'rewrite-gone', 'reviewer', 'work', 'ledger', 'cap', 'out', 'kiro-bin', 'kiro-sha', 'auth-db', 'repo-root', 'dry-run'],
   'cap unit-baselines': ['dir', 'signoffs', 'json', 'sign', 'kind', 'unit', 'by', 'yes', 'repo-root'],
   'cap delegation': ['agent', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'repo-root', 'json', 'plan', 'run-credit-limit', 'write-queries', 'write-tasks', 'from-run'],
   'cap select': ['skill', 'run', 'out', 'reps', 'stub-behaviour', 'requests', 'from-run', 'write-tasks', 'fixture', 'repo-root', 'json', 'usage-runs', 'baselines', 'neighbours'],
@@ -112,7 +112,7 @@ const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], calibrate: ['exp
 
 // Flags that never take a value, so they cannot swallow the next argument.
 const BOOLEAN_FLAGS = new Set([
-  'pack-reason', 'no-cache',
+  'pack-reason', 'no-cache', 'vote',
   'cargo-online', 'as-is', 'allow-partial', 'allow-arm-drift', 'allow-claude-change', 'resume', 'resume-errors', 'allow-unisolated', 'gate-strict', 'allow-stale-pack', 'complete-pairs', 'prepare-only', 'no-vanilla', 'dry-run', 'force', 'json', 'allow-small-panel', 'help', 'strict-env',
   'init', 'public', 'verify', 'vanilla', 'allow-regex', 'all', 'update-baseline', 'write', 'credits', 'skills', 'status', 'no-patches', 'no-adjust', 'screen', 'no-default-hide', 'sample-only', 'plan', 'brief', 'full', 'instructions', 'rescore-quotes', 'reask-unquoted', 'fail-on-hole', 'stats', 'apply', 'remove-originals', 'rejudge', 'introspect', 'ids', 'late', 'controls-only', 'role-line', 'allow-mixed-pass', 'list', 'sections', 'yes', 'sign', 'no-frames', 'watch', 'again', 'override-merged',
 ]);

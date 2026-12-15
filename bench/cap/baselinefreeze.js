@@ -74,7 +74,8 @@ function signBaseline({ from, skill, by, skillsDir, signoffsFile = SIGNOFFS_FILE
   if (!by || !String(by).trim()) throw new Error('--by NAME is required: the person who read the baseline and signs it off');
   const v = assertVerified(from, skillsDir, 'the draft folder');
   if (!v.skills.has(skill)) throw new Error(`no baseline folder for ${skill} in ${from}`);
-  const entry = { sha256: folderDigest(from, skill).sha256, by: String(by).trim(), date, from: fromLabel || path.relative(path.dirname(signoffsFile), from) || '.' };
+  // `at`: the signer's name goes with the time, not only the day (the owner's signed approval).
+  const entry = { sha256: folderDigest(from, skill).sha256, by: String(by).trim(), date, at: new Date().toISOString(), from: fromLabel || path.relative(path.dirname(signoffsFile), from) || '.' };
   writeSignoff({ signoffsFile, key: skill, entry });
   return entry;
 }
@@ -93,13 +94,43 @@ function mergedManifest(manifest, draft, skill) {
 }
 
 /**
- * Copies the signed draft `skill` from `from` into `to` and merges its manifest entries. Throws, with `to` unchanged,
- * when the draft folder fails the verifier, the sign-off is missing or for other bytes, or the frozen folder maps
- * `skill` as an old identity; and puts `to` back when it fails the verifier afterwards.
- * @param {object} o { from, skill, to, skillsDir, signoffsFile }
- * @returns {{ files: number, replaced: boolean }}
+ * The files of the frozen folder `to` whose bytes do not match its manifest, or that it does not list, leaving out the
+ * skill `skip` (the one being replaced). Checked before any write, so a freeze never builds on a hand-edited folder
+ * (konductor #676 by michaelin-96, finish-baseline.js).
  */
-function freezeBaseline({ from, skill, to = BASELINES_DIR, skillsDir, signoffsFile = SIGNOFFS_FILE }) {
+function manifestMismatch(to, manifest, skip) {
+  const mine = (k) => k.split('/')[0] === skip;
+  const out = [];
+  for (const [key, want] of Object.entries(manifest.files)) {
+    if (mine(key)) continue;
+    const file = path.join(to, key);
+    if (!fs.existsSync(file)) out.push(`${key} (missing)`);
+    else if (sha256(fs.readFileSync(file)) !== want) out.push(`${key} (other bytes)`);
+  }
+  for (const d of fs.readdirSync(to, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name !== skip)) {
+    for (const f of fs.readdirSync(path.join(to, d.name))) if (!Object.hasOwn(manifest.files, `${d.name}/${f}`)) out.push(`${d.name}/${f} (not listed)`);
+  }
+  return out;
+}
+
+/** The provenance of a frozen skill folder: the SHA-256 of its SKILL.md, rules, task files and (if given) vote file. */
+function provenanceOf({ to, skill, skillsDir, voteFile }) {
+  const folder = path.join(to, skill);
+  const hash = (f) => sha256(fs.readFileSync(f));
+  const tasks = Object.fromEntries(fs.readdirSync(folder).filter((f) => f.startsWith('tasks-')).sort().map((f) => [f, hash(path.join(folder, f))]));
+  return { at: new Date().toISOString(), skill_md_sha256: hash(path.join(skillsDir, skill, 'SKILL.md')), rules_sha256: hash(path.join(folder, 'rules.json')), tasks, vote_sha256: voteFile ? hash(voteFile) : null };
+}
+
+/**
+ * Copies the signed draft `skill` from `from` into `to` and merges its manifest entries. Throws, with `to` unchanged,
+ * when the draft folder fails the verifier, the sign-off is missing or for other bytes, the frozen folder maps `skill`
+ * as an old identity, or the frozen manifest does not match its files; and puts `to` back when the write fails half way
+ * or the frozen folder then fails the verifier. On success the sign-off entry gets `frozen`, the provenance hashes.
+ * @param {object} o { from, skill, to, skillsDir, signoffsFile, voteFile (cap skill-author's vote.json, optional),
+ *   dryRun (every check, no write), copy (the folder copy; a test fails it half way) }
+ * @returns {{ files: number, replaced: boolean, dryRun: boolean }}
+ */
+function freezeBaseline({ from, skill, to = BASELINES_DIR, skillsDir, signoffsFile = SIGNOFFS_FILE, voteFile = null, dryRun = false, copy = (a, b) => fs.cpSync(a, b, { recursive: true }) }) {
   const draft = assertVerified(from, skillsDir, 'the draft folder');
   if (!draft.skills.has(skill)) throw new Error(`no baseline folder for ${skill} in ${from}`);
   const why = signoffWhy({ dir: from, skill, signoffsFile });
@@ -108,13 +139,17 @@ function freezeBaseline({ from, skill, to = BASELINES_DIR, skillsDir, signoffsFi
   const oldManifest = fs.readFileSync(manifestFile);
   const manifest = JSON.parse(oldManifest);
   if (manifest.identities?.[skill]) throw new Error(`not frozen: ${MANIFEST_NAME} in ${to} maps ${skill} as an old identity; a person settles that entry first`);
+  const off = manifestMismatch(to, manifest, skill);
+  if (off.length) throw new Error(`not frozen: the frozen ${MANIFEST_NAME} does not match its files in ${to}: ${off.slice(0, 5).join(', ')}${off.length > 5 ? `, and ${off.length - 5} more` : ''}`);
+  if (voteFile && readJsonFile(voteFile)?.skill !== skill) throw new Error(`not frozen: the vote file is for ${readJsonFile(voteFile)?.skill}, not ${skill}`);
   const target = path.join(to, skill);
   const replaced = fs.existsSync(target);
+  if (dryRun) return { files: fs.readdirSync(path.join(from, skill)).length, replaced, dryRun: true };
   const backup = replaced ? fs.readdirSync(target).map((f) => [f, fs.readFileSync(path.join(target, f))]) : null;
-  fs.rmSync(target, { recursive: true, force: true });
-  fs.cpSync(path.join(from, skill), target, { recursive: true });
-  fs.writeFileSync(manifestFile, `${JSON.stringify(mergedManifest(manifest, draft.manifest, skill), null, 2)}\n`);
   try {
+    fs.rmSync(target, { recursive: true, force: true });
+    copy(path.join(from, skill), target);
+    fs.writeFileSync(manifestFile, `${JSON.stringify(mergedManifest(manifest, draft.manifest, skill), null, 2)}\n`);
     assertVerified(to, skillsDir, 'the frozen folder');
   } catch (e) {
     fs.rmSync(target, { recursive: true, force: true });
@@ -122,7 +157,8 @@ function freezeBaseline({ from, skill, to = BASELINES_DIR, skillsDir, signoffsFi
     fs.writeFileSync(manifestFile, oldManifest);
     throw new Error(`not frozen, ${to} put back: ${e.message}`);
   }
-  return { files: fs.readdirSync(target).length, replaced };
+  writeSignoff({ signoffsFile, key: skill, entry: { ...readSignoffs(signoffsFile)[skill], frozen: provenanceOf({ to, skill, skillsDir, voteFile }) } });
+  return { files: fs.readdirSync(target).length, replaced, dryRun: false };
 }
 
 /** The folder and sign-off flags shared by both commands. */
@@ -152,8 +188,10 @@ function cmdBaselineFreeze(opts) {
   const f = flagsOf(opts);
   const to = val(opts.to) ? path.resolve(val(opts.to)) : BASELINES_DIR;
   let r;
-  try { r = freezeBaseline({ from: f.from, skill: f.skill, to, skillsDir: f.skillsDir, signoffsFile: f.signoffsFile }); } finally { f.dispose(); }
-  console.log(`froze ${f.skill}: ${r.files} files, ${r.replaced ? 'replaced the old baseline' : 'a new baseline'} in ${to}; ${MANIFEST_NAME} merged and the verifier passes`);
+  const voteFile = val(opts.vote) ? path.resolve(val(opts.vote)) : null;
+  try { r = freezeBaseline({ from: f.from, skill: f.skill, to, skillsDir: f.skillsDir, signoffsFile: f.signoffsFile, voteFile, dryRun: Boolean(opts['dry-run']) }); } finally { f.dispose(); }
+  if (r.dryRun) { console.log(`dry run: would freeze ${f.skill}: ${r.files} files, ${r.replaced ? 'replacing the old baseline' : 'a new baseline'} in ${to}; every check passed, nothing written`); return; }
+  console.log(`froze ${f.skill}: ${r.files} files, ${r.replaced ? 'replaced the old baseline' : 'a new baseline'} in ${to}; ${MANIFEST_NAME} merged and the verifier passes; provenance recorded with the sign-off`);
 }
 
 /**

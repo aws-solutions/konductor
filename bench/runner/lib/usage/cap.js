@@ -58,12 +58,14 @@ module.exports = `  node bench/runner/bench.js cap list [--base REF] [--cap ID,I
   node bench/runner/bench.js cap keep-prune --skill NAME|--skill-from PATH|URL@COMMIT --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--subject-model ID] [--judges A,B,C] [--baselines DIR] [--signoffs FILE] [--selection FILE] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--controls-only] [--dry-run]
   node bench/runner/bench.js cap select --skill NAME (--run stub-ID [--reps N] [--stub-behaviour always|never|correct|fake] | --from-run DIR | --write-tasks DIR [--fixture NAME]) [--requests FILE] [--baselines DIR] [--usage-runs DIR,DIR] [--neighbours FILE] [--out DIR] [--repo-root DIR] [--json]
   node bench/runner/bench.js cap baseline-sign --from DIR --skill NAME [--by NAME --yes] [--from-label TEXT] [--signoffs FILE] [--repo-root DIR] [--against REF]
-  node bench/runner/bench.js cap baseline-freeze --from DIR --skill NAME [--to DIR] [--signoffs FILE] [--repo-root DIR] [--against REF]
+  node bench/runner/bench.js cap baseline-freeze --from DIR --skill NAME [--to DIR] [--signoffs FILE] [--repo-root DIR] [--against REF] [--vote FILE] [--dry-run]
   node bench/runner/bench.js cap baseline-status [--against REF] [--dir DIR] [--repo-root DIR] [--json]   (free: how many frozen skill baselines are fresh against the skills/ of REF)
        (the keep-or-prune check at a quick and a deep depth under Michael Lin's copied rules; writes DIR/<run>/records/NAME.json with both verdicts side by side. Free on the stub;
        the kiro provider is paid (quick depth, every call counted at 15 credits against the cap, a frozen baseline signed off for its bytes; its dry run is free and prints the call count).
        A baselines folder other than bench/baselines is a draft, and its results are labelled draft. baseline-sign records the owner's sign-off of a draft folder's exact bytes; baseline-freeze
-       moves a signed draft into bench/baselines and merges its MANIFEST.json, and refuses without that sign-off. Both free)
+       moves a signed draft into bench/baselines and merges its MANIFEST.json, and refuses without that sign-off or when the frozen MANIFEST.json does not
+       match its files; it puts the folder back on a failed write, records the SKILL.md, rules, task and --vote hashes with the sign-off, and --dry-run
+       checks it all and writes nothing (from konductor #676). Both free)
   node bench/runner/bench.js cap units [--kind agent|sop|context] [--coverage FILE] [--out FILE] [--repo-root DIR] [--json] [--list] [--sections] [--unit NAME] [--drop-piece ID]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --run stub-ID [--out DIR] [--provider stub] [--delegation FILE] [--repo-root DIR]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--model M] [--judges A,B,C] [--baselines DIR] [--controls-only] [--role-line] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
@@ -97,12 +99,14 @@ module.exports = `  node bench/runner/bench.js cap list [--base REF] [--cap ID,I
        (free: the source of an older frozen baseline folder, for a re-freeze; refused when a rule quote is gone from today's SKILL.md)
   node bench/runner/bench.js cap skill-author --skill NAME --rewrite-gone DIR --reviewer amazon-ergo|gpt-5.6-luna --work DIR --ledger FILE --cap N [--out DIR] [--dry-run] [--repo-root DIR]
        (PAID: DIR is the older frozen baseline; one glm-5 call rewrites only the rules whose quote left SKILL.md, every other rule and task stays, then one review a batch; 3 calls at most)
-  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna] [--redo BATCH]] [--redo-batch a|b] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna] [--redo BATCH]] [--redo-batch a|b] [--vote] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: glm-5 writes the rules and two batches of 8 tasks, deepseek-3.2 reviews, one fix, then a still failing task is dropped and recorded; at most
        9 calls, spend-checked, resumable from --work. --review-only: deepseek-3.2, or --reviewer (a calibrated family that wrote none of the source),
        checks each batch of a source once and drops what fails, one call a batch; --redo BATCH sets that batch's saved reply aside
        (steps/superseded) and reviews it again, for a source fixed after the review. --redo-batch, author path only: writes a batch again that a
-       finished run left under 5 tasks, its write, review, fix and recheck replies set aside; a passed batch is never redone)
+       finished run left under 5 tasks, its write, review, fix and recheck replies set aside; a passed batch is never redone.
+       --vote (or KP_RULE_VOTE=1): 3 calibrated seats of other families than the writer vote on each rule after the rules step,
+       blind, kept on 2 of 3 (cap/rulevote.js, from konductor #674); vote.json and rule-list.md; it approves nothing)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --rewrite FILE --from BASELINE --out FILE --work DIR --ledger FILE --cap N [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: a new version of a frozen baseline with the tasks of --rewrite written again (its families, one batch, one fix, then drop and record; at
        most 4 calls); every other task is copied unchanged and --out has no sign-off. --dry-run prints the steps and the worst case, free)
