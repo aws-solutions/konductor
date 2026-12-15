@@ -12,7 +12,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { writeDraft, defaultSelection } = require('../../cap/skillsource.js');
-const { authorSkill, reviewDraft, reviewPlan, planOf } = require('../../cap/skillauthor.js');
+const { authorSkill, reviewDraft, reviewPlan, planOf, readRules } = require('../../cap/skillauthor.js');
+const { normalizeForMatch } = require('../../cap/baselineformats.js');
 const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
@@ -146,6 +147,30 @@ test('a fix that leaves a format error is caught on the recheck and dropped, so 
   const tasks = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-b.json'), 'utf8'));
   assert.equal(tasks.scenarios.length, 7);
   assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
+});
+
+test('a rule quote that drops only the markdown marks of SKILL.md is kept as the verbatim SKILL.md text; a changed word is not (12-15: D-457)', () => {
+  const md = [
+    '# Demo', '',
+    '- **SendMessage targets ONLY agents you spawned via `Agent()`.** You never message others.',
+    '- Use background agents (`run_in_background: true`) when _two_ subtasks are independent.',
+    '- Plain line that needs no marks at all here.', '',
+  ].join('\n');
+  const rule = (q) => ({ q, c: 'useful', o: 'does it', h: 'a case' });
+  const r = readRules({ request_context: 'ctx', rules: [
+    rule('SendMessage targets ONLY agents you spawned via Agent(). You never message others.'),
+    rule('Use background agents (run_in_background: true) when two subtasks are independent.'),
+    rule('Plain line that needs no marks at all here.'),
+    rule('SendMessage targets ONLY agents you created via Agent().'),
+    rule('Use background agents (runinbackground: true) when two subtasks'),
+  ] }, md);
+  assert.deepEqual(r.rules.map((x) => x.q), [
+    'SendMessage targets ONLY agents you spawned via `Agent()`.** You never message others.',
+    'Use background agents (`run_in_background: true`) when _two_ subtasks are independent.',
+    'Plain line that needs no marks at all here.',
+  ]);
+  assert.deepEqual(r.dropped.map((x) => x.q.slice(0, 30)), ['SendMessage targets ONLY agent', 'Use background agents (runinba']);
+  for (const x of r.rules) assert.ok(normalizeForMatch(md).includes(normalizeForMatch(x.q)), 'the stored quote is in SKILL.md as written');
 });
 
 test('review-only checks a hand draft with one other family: 2 calls, a failed task dropped with no fix', (t) => {

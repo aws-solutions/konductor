@@ -85,13 +85,53 @@ const fixPrompt = (skillMd, rules, failed) => [
   'Reply only with JSON: {"tasks": [{"id": "...", "title": "...", "section": "...", "prompt": "...", "rubric": [[1, "..."]], "why": "..."}]}',
 ].join('\n');
 
-/** The writer's rules, keeping only rules whose quote is in SKILL.md: { request_context, rules, dropped }. */
+const isWordChar = (c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+
+/**
+ * `text` lower-cased, with single spaces and without inline markdown marks, and for each kept character its index in
+ * `text`. The marks are `*` and backticks anywhere, and `_` unless it joins two word characters (so `run_in_background`
+ * keeps its underscores and `_two_` loses them). Words are not touched, so a match stays strict on words.
+ * shortcut: a character whose lower case is longer (rare outside Latin) shifts the map by one; fine for SKILL.md text.
+ */
+function plainWithMap(text) {
+  const chars = [];
+  const at = [];
+  let space = true;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '*' || c === '`' || (c === '_' && !(isWordChar(text[i - 1]) && isWordChar(text[i + 1])))) continue;
+    if (/\s/.test(c)) {
+      if (!space) { chars.push(' '); at.push(i); space = true; }
+      continue;
+    }
+    chars.push(c.toLowerCase());
+    at.push(i);
+    space = false;
+  }
+  return { plain: chars.join(''), at };
+}
+
+/**
+ * The quote as SKILL.md writes it, or null. A quote found verbatim (after normalizeForMatch) is kept as given. A quote
+ * that differs only by inline markdown marks (bold, italics, code ticks) is replaced by the SKILL.md span it matches, so
+ * the frozen verifier, which matches verbatim, finds it (12-15: D-457, a writer that dropped `**` and backticks).
+ */
+function verbatimQuote(skillMd, q) {
+  if (normalizeForMatch(skillMd).includes(normalizeForMatch(q))) return q;
+  const md = plainWithMap(skillMd);
+  const want = plainWithMap(q).plain.trim();
+  const start = want ? md.plain.indexOf(want) : -1;
+  if (start < 0) return null;
+  return skillMd.slice(md.at[start], md.at[start + want.length - 1] + 1);
+}
+
+/** The writer's rules, keeping only rules whose quote is in SKILL.md (see verbatimQuote): { request_context, rules, dropped }. */
 function readRules(j, skillMd) {
-  const text = normalizeForMatch(skillMd);
   const shaped = (j.rules ?? []).filter((r) => r && CLASSES.includes(r.c) && [r.q, r.o, r.h].every((s) => typeof s === 'string' && s.trim()));
-  const kept = shaped.filter((r) => normalizeForMatch(r.q).length >= 12 && text.includes(normalizeForMatch(r.q)));
+  const quoted = new Map(shaped.filter((r) => normalizeForMatch(r.q).length >= 12).map((r) => [r, verbatimQuote(skillMd, r.q)]).filter(([, q]) => q));
+  const kept = shaped.filter((r) => quoted.has(r));
   if (kept.length < 3 || typeof j.request_context !== 'string') throw new Error(`the rules reply has ${kept.length} usable rules (3 needed) or no request_context`);
-  return { request_context: j.request_context, rules: kept.map(({ q, c, o, w, h }) => ({ q, c, o, w: w ?? '', h })), dropped: (j.rules ?? []).filter((r) => !kept.includes(r)) };
+  return { request_context: j.request_context, rules: kept.map((r) => ({ q: quoted.get(r), c: r.c, o: r.o, w: r.w ?? '', h: r.h })), dropped: (j.rules ?? []).filter((r) => !kept.includes(r)) };
 }
 
 /** A writer reply: exactly the tasks of `ids`, each fully shaped. Format rules are checked later, by formatNotes. */
