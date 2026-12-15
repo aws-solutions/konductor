@@ -144,7 +144,7 @@ secret. The values of `--goal` and `--param` show as `<hidden>` in `~/.konductor
 | `1` | The run halted, `flow verify` said `failed`, or `flow stop` found no run going |
 | `64` | A usage error, such as a name that matches no recipe, or no `.konductor/` in the git project (run `konductor init`) |
 | `65` | The recipe has errors. `flow check` lists them |
-| `74` | `flow view` found no page, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable `HOME` |
+| `74` | `flow view` found no page, could not unpack its page, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable `HOME` |
 | `75` | Another run is going in this project |
 | `77` | The recipe is not trusted, and you said no or there was no terminal |
 

@@ -266,7 +266,7 @@ active and dispatches specialists into separate panes.
 ### Trust
 
 Your yes to a **recipe** before it runs. `konductor flow trust <name>` asks for it and keeps it in
-`~/.konductor/trust.json`.
+`~/.konductor/trust.json`, for this project only.
 
 ---
 

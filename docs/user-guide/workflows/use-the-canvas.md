@@ -38,7 +38,7 @@ The pictures on this page come from the page's tests, so the recipe names in the
 Install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. Then run
 `konductor flow view` in your project. The page is built into the program.
 
-In a git project that has a `.konductor/` folder (run `konductor init` there once), run:
+The project must be a git project with a `.konductor/` folder. Run `konductor init` there once. Then:
 
 ```bash
 konductor flow view
@@ -74,8 +74,8 @@ The top bar has three places: **Library**, **Canvas** and **Runs**.
 ![The Library](../../../workflow-canvas/e2e/screenshots/next-library.png)
 
 The Library lists the recipes that ship with `konductor`. Open one to read it. A Library recipe is
-read-only. To change or run it on the canvas, press **Copy and edit** (or **Copy and
-run**, after Start from Library) and give the copy a name. The copy
+read-only. To change or run it on the canvas, press **Copy and edit**
+(or **Copy and run**, after Start from Library) and give the copy a name. The copy
 goes into `.konductor/workflows/` of the project.
 
 Recipes marked **Upcoming** are not in this build yet. Each says what it waits for.
@@ -161,7 +161,8 @@ You can send a message to a stage while it runs, when all of these hold:
 - the run uses the `claude` harness, with Claude Code 2.1.259 or later
 - the run was started from the canvas
 
-A box then shows under the stage's output. Enter sends. Shift+Enter adds a line. The agent reads the message when its current step ends. On `kiro-cli`, or in a
+A box then shows under the stage's output. Enter sends. Shift+Enter adds a line. The agent reads the
+message when its current step ends. On `kiro-cli`, or in a
 run started with `flow run` in a terminal, the box stays off and says why.
 
 A recipe with such a stage always needs trust.
