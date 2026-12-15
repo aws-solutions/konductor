@@ -9,7 +9,7 @@
 // in a run whose artifact types the pack revision changed (t2, t6 after D-329) every judged criterion, elsewhere only those
 // the stored judges split on.
 //   node sheet.js ROOT RUNS_FILE OUT_DIR SHEET_MD [--extra DIR] [--key FILE]
-//   node sheet.js --spot-check STUDY_DIR OUT.md KEY.json    the pair-level spot-check of the judges on a quality-pack study (spot-check.js)
+//   node sheet.js --spot-check STUDY_DIR OUT.md KEY.json [--n N] [--top K] [--seed S]    the pair-level spot-check of the judges on a quality-pack study (spot-check.js)
 //   node sheet.js --spot-check-blind STUDY_DIR KEY.json OUT.md OUT_KEY.json   its blind form for an AI reviewer: full answers, point text, no marks
 // ROOT holds the runs (only read). OUT_DIR gets sheet.json and key.json (or --key FILE, kept away from the rater); SHEET_MD the readable sheet.
 
@@ -271,13 +271,31 @@ function build({ root, runsFile, extraDirs }) {
   return { pack, items, key, notes, ruleNotes: ruleNotes(spec.ruleNotes?.notes, items), howTo: spec.howTo?.lines ?? [] };
 }
 
-/** --spot-check STUDY_DIR OUT.md KEY.json: the person spot-check sheet of the judges (spot-check.js) from a quality-pack study's run folders. */
-function spotCheck([root, mdPath, keyPath]) {
+/**
+ * The sampling options of `--spot-check`: `--n N` (pairs, default 20), `--top K` (largest gaps shown first, default 5, 0 for a
+ * purely random sample) and `--seed S` (the same seed gives the same sample). Throws on an unknown option or a bad number.
+ */
+function sampleOptions(flags) {
+  const names = { '--n': ['n', 1], '--top': ['top', 0], '--seed': ['seed', 0] };
+  const out = {};
+  for (let i = 0; i < flags.length; i += 2) {
+    const spec = names[flags[i]];
+    if (!spec) throw new Error(`unknown option ${flags[i]}; the options are --n, --top and --seed`);
+    const value = /^\d+$/.test(flags[i + 1] ?? '') ? Number(flags[i + 1]) : NaN;
+    if (!(value >= spec[1])) throw new Error(`${flags[i]} needs a whole number of ${spec[1]} or more`);
+    out[spec[0]] = value;
+  }
+  return out;
+}
+
+/** --spot-check STUDY_DIR OUT.md KEY.json [--n N] [--top K] [--seed S]: the person spot-check sheet of the judges (spot-check.js) from a quality-pack study's run folders. */
+function spotCheck([root, mdPath, keyPath, ...flags]) {
+  const sample = sampleOptions(flags);
   const { readStudy, summarizeStudy } = require('../../report/quality-runs.js');
   const { loadTasks, suiteExtraDirs, BENCH_DIR } = require('../../runner/lib/tasks.js');
   const tasks = loadTasks(BENCH_DIR, { extraDirs: suiteExtraDirs('pack') });
   const classOf = (id) => tasks.get(id)?.class ?? 'unknown';
-  const { md, key } = require('./spot-check.js').buildSpotCheck({ root, summary: summarizeStudy(readStudy(root), { classOf }), classOf });
+  const { md, key } = require('./spot-check.js').buildSpotCheck({ root, summary: summarizeStudy(readStudy(root), { classOf }), classOf, ...sample });
   for (const f of [mdPath, keyPath]) if (fs.existsSync(f)) throw new Error(`${f} exists; nothing written`);
   fs.writeFileSync(mdPath, md);
   fs.writeFileSync(keyPath, `${JSON.stringify(key, null, 2)}\n`);

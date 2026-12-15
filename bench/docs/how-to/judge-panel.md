@@ -167,5 +167,17 @@ the steps above.
 - `bench/ops/rating-sheet/` builds and scores that rating sheet: `sheet.js` writes it, `score.js` compares judges
   with a person's ratings (agreement and kappa; `--save FILE` writes the file `report --judge-calibration` reads),
   and `panel-test.js` is the free half of the panel test (items, cache seeding, the table).
+- A person's spot-check of a judged study (row 63, after its judging ends; no model call). Build a small random
+  sample of matched pairs from the study folder that holds the run folders (row 63's study is under
+  `/var/tmp/konductor-bench-715c8f2d8205`; use the folder that holds its `lite` and `standard` run folders), then score the filled sheet:
+
+  ```
+  node bench/ops/rating-sheet/sheet.js --spot-check STUDY_DIR sheet.md key.json --n 12 --top 0 --seed 63
+  node bench/ops/rating-sheet/score.js --spot-check sheet.md key.json
+  ```
+
+  `--n` is the number of pairs (default 20), `--top` how many of the largest judged gaps lead (default 5; 0 is a purely
+  random sample) and `--seed` makes the sample repeatable. The sheet hides which answer is which; do not open `key.json`
+  until every item is rated.
 - `bench/ops/pack-rescore/` re-scores stored quality-pack verdicts against a newer pack wording with no model call,
   and estimates the paid rejudge for the criteria that changed.

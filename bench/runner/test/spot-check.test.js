@@ -110,6 +110,20 @@ test('buildBlindSheet keeps the key\'s pairs and A/B, shows the point text and f
   assert.deepEqual(blindKey.items[0].points.p1.A, Object.fromEntries(J.map((j) => [j, key.items[0].A === 'k' ? (key.items[0].task === 't1' ? 'pass' : 'fail') : 'pass'])));
 });
 
+test('the command line takes --n, --top and --seed: a small random sample, the same for the same seed (row 63 spot-check)', () => {
+  const { spawnSync } = require('node:child_process');
+  const { root } = study({ t1: 30, t2: 1, t3: 2, t4: -20 });
+  const out = mkScratch('spot-out-');
+  const run = (name, ...flags) => spawnSync(process.execPath, [path.join(__dirname, '../../ops/rating-sheet/sheet.js'), '--spot-check', root, path.join(out, `${name}.md`), path.join(out, `${name}.json`), ...flags], { encoding: 'utf8' });
+  const itemsOf = (name) => JSON.parse(fs.readFileSync(path.join(out, `${name}.json`), 'utf8')).items.map((i) => `${i.task}/${i.rep}`).sort();
+  for (const name of ['a', 'b']) { const r = run(name, '--n', '3', '--top', '0', '--seed', '9'); assert.equal(r.status, 0, r.stderr); }
+  assert.equal(itemsOf('a').length, 3);
+  assert.deepEqual(itemsOf('a'), itemsOf('b'));
+  assert.match(run('c', '--n', '3', '--bogus', '1').stderr, /unknown option --bogus/);
+  assert.match(run('d', '--n', 'x').stderr, /--n needs a whole number of 1 or more/);
+  assert.equal(fs.existsSync(path.join(out, 'c.md')) || fs.existsSync(path.join(out, 'd.md')), false);
+});
+
 test('a filled blind sheet scores overall, per judge and per point, and lists the items that disagree with the panel', () => {
   const { root, s } = study({ t1: 30, t3: -20 });
   const { key } = buildSpotCheck({ root, summary: s, classOf: (t) => CLASS[t], n: 2, top: 2, seed: 3 });
