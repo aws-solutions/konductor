@@ -415,6 +415,18 @@ test('an exclusion record for a removed or rewritten batch of the skill gets a w
     );
   }));
 
+test('a malformed exclusions file is refused and nothing is written', () =>
+  withWriterFiles(async (dir) => {
+    fs.writeFileSync(
+      path.join(dir, 'bench', 'exclusions.json'),
+      '{"format_version": 1, "batches": {"x": {}}}\n',
+    );
+    const refused = await run(finish.main, finishArgs(dir), noVersion);
+    assert.equal(refused.code, 1);
+    assert.match(refused.err, /error: exclusions\.json: /);
+    assert.ok(!fs.existsSync(path.join(dir, 'bench', 'baselines', SKILL)));
+  }));
+
 test('a skill name that is not a safe file name is a usage error', async () => {
   const result = await run(finish.main, ['--skills', '../../x'], noVersion);
   assert.equal(result.code, 64);
