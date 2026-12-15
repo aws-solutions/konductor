@@ -418,7 +418,8 @@ pub fn cut_line(text: &str, max: usize) -> &str {
 /// [`redact_line`] for each line of `raw`, with its line ends kept, made stricter for text that is written to disk: the
 /// value after a key name such as `password=` or `token:` is hidden ([`SECRET_KEYS`]), and so are the value of a
 /// `NAME=value` whose name holds one (`PGPASSWORD=`), the user part and query values of a URL, a token with a full stop
-/// inside when a piece of it looks like a key, and each line between `-----BEGIN ` and `-----END ` lines. Unlike
+/// inside when a piece of it looks like a key, and each line of a PEM block: the base64, blank and header lines after
+/// a `-----BEGIN ` line, up to the first other line. Unlike
 /// [`console_text`] it cuts nothing, so a token is judged whole however long its line is.
 ///
 /// It is best effort. A short secret with no key name before it, a secret split over two lines, and a PEM body whose
@@ -432,13 +433,19 @@ pub fn clean_kept_text(raw: &str) -> String {
                 None => (line, ""),
             };
             let marker = body.trim();
+            in_pem &= is_pem_body(marker);
             let clean = if marker.starts_with("-----END ") {
-                in_pem = false;
                 redact_line(body)
-            } else if in_pem && !marker.is_empty() {
-                NOT_SHOWN.to_string()
+            } else if in_pem {
+                if marker.is_empty() {
+                    redact_line(body)
+                } else {
+                    NOT_SHOWN.to_string()
+                }
             } else {
-                in_pem = marker.starts_with("-----BEGIN ") && marker.ends_with("-----");
+                in_pem = marker.starts_with("-----BEGIN ")
+                    && marker.ends_with("-----")
+                    && !marker.contains("-----END ");
                 redact(
                     &hide_named_secrets(&hide_secret_assignments(&hide_url_secrets(body)), false),
                     true,
@@ -448,6 +455,16 @@ pub fn clean_kept_text(raw: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// A line that can sit inside a PEM block: base64, blank, or a `Proc-Type:` or `DEK-Info:` header. Any other line ends
+/// the block, so a `BEGIN` line with no `END` does not hide the rest of the text.
+fn is_pem_body(line: &str) -> bool {
+    line.starts_with("Proc-Type:")
+        || line.starts_with("DEK-Info:")
+        || line
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
 }
 
 /// Key names whose value [`hide_named_secrets`] hides when `=`, `:` or a space follows them.
@@ -1624,6 +1641,27 @@ mod tests {
             format!(
                 "before\n-----BEGIN PRIVATE KEY-----\n{HIDDEN}\n{HIDDEN}\r\n\n-----END PRIVATE KEY-----\nafter"
             )
+        );
+    }
+
+    #[test]
+    fn a_pem_begin_line_hides_only_base64_lines_after_it() {
+        let one_line = "-----BEGIN PRIVATE KEY----- MIIEvQ agpfmJ -----END PRIVATE KEY-----\nnext line is fine";
+        assert!(clean_kept_text(one_line).ends_with("\nnext line is fine"));
+        let no_end = "-----BEGIN CERTIFICATE-----\nand then the base64 body.";
+        assert_eq!(clean_kept_text(no_end), no_end);
+        let pem = "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n\nMIIEvQIBADANBgkq\nagpfmJ\n-----END RSA PRIVATE KEY-----\nafter";
+        assert!(!clean_kept_text(pem).contains("agpfmJ"));
+        assert!(clean_kept_text(pem).ends_with("-----END RSA PRIVATE KEY-----\nafter"));
+    }
+
+    #[test]
+    fn the_end_line_ends_a_pem_block_so_a_word_after_it_is_kept() {
+        let pem =
+            "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----\nabcdef";
+        assert_eq!(
+            clean_kept_text(pem),
+            format!("-----BEGIN PRIVATE KEY-----\n{HIDDEN}\n-----END PRIVATE KEY-----\nabcdef")
         );
     }
 
