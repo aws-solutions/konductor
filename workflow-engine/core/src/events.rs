@@ -1672,6 +1672,9 @@ mod tests {
             clean_kept_text(pem),
             format!("-----BEGIN PRIVATE KEY-----\n{HIDDEN}\n-----END PRIVATE KEY-----\nabcdef")
         );
+        // A BEGIN and an END on one line start no block, so a base64-like word after them is kept.
+        let one_line = "-----BEGIN PRIVATE KEY----- MIIEvQ -----END PRIVATE KEY-----\nabcdef";
+        assert!(clean_kept_text(one_line).ends_with("\nabcdef"));
     }
 
     fn outcome(final_message: &str, errors_tail: &str, notes: &[&str]) -> SessionOutcome {
