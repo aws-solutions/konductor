@@ -595,6 +595,8 @@ impl<'a> ClaudeHarness<'a> {
             errors_tail: String::new(),
             notes,
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
         }
     }
 }
@@ -769,6 +771,9 @@ impl Harness for ClaudeHarness<'_> {
             end,
             final_message,
             errors_tail: launched.errors,
+            // The result is parsed whole from the reply, so no start of it was dropped.
+            final_cut: false,
+            errors_cut: launched.errors_cut,
             notes,
             stream: kept.records,
         }
@@ -1177,6 +1182,8 @@ mod tests {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: kept.records,
+            final_cut: false,
+            errors_cut: false,
         };
         let file = workflow_core::events::stage_records(&outcome);
         assert!(
@@ -1203,6 +1210,8 @@ mod tests {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: kept.records,
+            final_cut: false,
+            errors_cut: false,
         };
         let file = workflow_core::events::stage_records(&outcome);
         assert!(

@@ -39,6 +39,8 @@ impl Harness for Succeeds {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
         }
     }
 }
@@ -139,6 +141,8 @@ impl ProcessLauncher for Scripted<'_> {
             output: step.output,
             head: String::new(),
             errors: step.errors,
+            output_cut: false,
+            errors_cut: false,
         }
     }
     fn group_state(&mut self, _: &ProcessGroup) -> GroupState {

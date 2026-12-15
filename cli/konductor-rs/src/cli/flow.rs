@@ -6532,6 +6532,8 @@ mod tests {
                 errors_tail: String::new(),
                 notes: Vec::new(),
                 stream: Vec::new(),
+                final_cut: false,
+                errors_cut: false,
             }
         }
     }

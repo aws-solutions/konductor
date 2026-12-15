@@ -285,6 +285,8 @@ impl ProcessLauncher for Plain {
             output: "plain".to_string(),
             head: String::new(),
             errors: String::new(),
+            output_cut: false,
+            errors_cut: false,
         }
     }
 

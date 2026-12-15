@@ -141,6 +141,7 @@ fn the_reply_is_read_from_stdout_and_the_exit_status_is_given() {
     assert_eq!(launched.output, format!("thinking\n{SUCCESS}\n"));
     // Standard error is kept apart from the reply.
     assert_eq!(launched.errors, "to stderr\n");
+    assert!(!launched.output_cut && !launched.errors_cut);
     // The group was reported while the program ran, and it is the program's own group.
     assert!(group.is_some_and(|g| g.pgid > 1 && !g.started.is_empty()));
 }
@@ -593,6 +594,7 @@ fn standard_error_keeps_only_its_last_4_kib() {
     assert!(launched.errors.len() <= MAX_SESSION_STDERR_BYTES);
     assert!(launched.errors.len() > MAX_SESSION_STDERR_BYTES - 64);
     assert!(launched.errors.ends_with("\nTHE-END\n"));
+    assert!(launched.errors_cut && !launched.output_cut);
 }
 
 #[test]
@@ -668,6 +670,7 @@ fn output_beyond_the_limit_keeps_the_tail() {
     assert!(launched.output.len() <= MAX_SESSION_OUTPUT_BYTES);
     assert!(launched.output.len() > MAX_SESSION_OUTPUT_BYTES - 64);
     assert!(launched.output.ends_with("\nTHE-END\n"));
+    assert!(launched.output_cut && !launched.errors_cut);
 }
 
 #[test]
@@ -1067,6 +1070,8 @@ fn a_session_that_passes_its_limit_reads_as_timed_out_whichever_status_timeout_g
                 errors_tail: String::new(),
                 notes: Vec::new(),
                 stream: Vec::new(),
+                final_cut: false,
+                errors_cut: false,
             };
             assert_eq!(workflow_core::runner::judge(&outcome), Err(Reason::Timeout));
         }
@@ -1197,6 +1202,36 @@ fn a_kiro_session_gives_each_line_of_its_output_to_the_tap_of_its_stage() {
         *lines.lock().unwrap(),
         ["plan: working".to_string(), format!("plan: {SUCCESS}")]
     );
+}
+
+#[test]
+fn a_kiro_session_whose_output_the_launcher_cut_says_so_in_its_outcome() {
+    let _serial = one_at_a_time();
+    let kiro = Kiro::new(&[("k-a", V2_AGENT)]);
+    let catalog = kiro.catalog();
+    let run = |body: &str| {
+        let program = kiro.program(body);
+        let (_, note) = notes();
+        let mut launcher = SystemLauncher::new();
+        let mut harness = KiroHarness::new(
+            &mut launcher,
+            &catalog,
+            program.to_str().unwrap(),
+            kiro.project.path().to_str().unwrap(),
+            note,
+        );
+        // A program that was written a moment ago can be busy for the system, so the start is tried again.
+        (0..100)
+            .map(|_| harness.run_session(&session("plan", "k-a", "p")))
+            .find(|tried| tried.end != SessionEnd::NotStarted)
+            .expect("the session did not start in 100 tries")
+    };
+    let short = run(&format!("echo '{SUCCESS}'"));
+    assert!(!short.final_cut && !short.errors_cut);
+    let long = run(&format!(
+        "yes 0123456789abcdef | head -c 1100000\necho\necho '{SUCCESS}'\nyes x | head -c 5000 >&2"
+    ));
+    assert!(long.final_cut && long.errors_cut);
 }
 
 #[test]

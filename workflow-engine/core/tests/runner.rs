@@ -48,6 +48,8 @@ impl ProcessLauncher for NoGroups {
             output: String::new(),
             head: String::new(),
             errors: String::new(),
+            output_cut: false,
+            errors_cut: false,
         }
     }
     fn group_state(&mut self, _: &ProcessGroup) -> GroupState {
@@ -105,6 +107,8 @@ impl Harness for FakeHarness<'_> {
                 errors_tail: String::new(),
                 notes: Vec::new(),
                 stream: Vec::new(),
+                final_cut: false,
+                errors_cut: false,
             };
         };
         self.clock.0.set(self.clock.0.get() + reply.duration_ms);
@@ -114,6 +118,8 @@ impl Harness for FakeHarness<'_> {
             errors_tail: reply.errors,
             notes: Vec::new(),
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
         }
     }
 }
@@ -552,6 +558,8 @@ fn a_passed_and_a_blocked_stage_each_keep_their_final_message_and_stderr_tail() 
             errors_tail: reply.errors.clone(),
             notes: Vec::new(),
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
         })
     };
     assert_eq!(
@@ -669,6 +677,8 @@ fn a_time_out_comes_before_the_exit_status_and_the_exit_status_before_the_result
         errors_tail: String::new(),
         notes: Vec::new(),
         stream: Vec::new(),
+        final_cut: false,
+        errors_cut: false,
     };
     assert_eq!(
         judge(&outcome(SessionEnd::TimedOut, SUCCESS)),
@@ -694,6 +704,8 @@ fn only_the_last_mebibyte_of_a_final_message_is_read() {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
         })
     };
     let noise = "x".repeat(MAX_SESSION_OUTPUT_BYTES * 2);
@@ -1856,6 +1868,8 @@ impl Harness for RecordingHarness<'_> {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
         }
     }
 }
@@ -1966,6 +1980,8 @@ impl Harness for StopsWhenUnrecorded {
                 errors_tail: String::new(),
                 notes: Vec::new(),
                 stream: Vec::new(),
+                final_cut: false,
+                errors_cut: false,
             };
         }
         self.session_ran = true;
@@ -1975,6 +1991,8 @@ impl Harness for StopsWhenUnrecorded {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
         }
     }
 }

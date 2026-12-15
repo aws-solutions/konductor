@@ -698,14 +698,13 @@ fn hide_password_flags(text: &str) -> String {
     words.join(" ")
 }
 
-/// A tail that filled its cap may start inside a token, which would then be judged in part, so its first line goes.
-// shortcut: guesses a cut from the length (keep_tail moves the start up to 3 bytes), so a whole text of `cap - 3`
-// to `cap` bytes, such as a Claude result, loses its first line too. A flag from the launcher is exact.
-fn whole_lines(tail: &str, cap: usize) -> &str {
-    if tail.len() > cap || tail.len() + 3 < cap {
-        return tail;
+/// `text` from its first whole line on when the launcher `cut` its start, which may then lie inside a token that would
+/// be judged in part. A cut text with no line end keeps nothing. A text that was not cut is kept as it is.
+fn whole_lines(text: &str, cut: bool) -> &str {
+    if !cut {
+        return text;
     }
-    tail.split_once('\n').map_or("", |(_, rest)| rest)
+    text.split_once('\n').map_or("", |(_, rest)| rest)
 }
 
 /// The most bytes of the text of one record of a stage's output file.
@@ -717,8 +716,8 @@ pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 /// says what it may miss, and
 /// then split into records of at most [`MAX_RECORD_BYTES`], so a split never breaks a token before it is judged. Only
 /// the last [`MAX_KEPT_FINAL_BYTES`] of the cleaned final message are kept, after a `cut` record that says how many
-/// bytes went. A final message within 3 bytes of [`MAX_SESSION_OUTPUT_BYTES`], or a stderr tail within 3 bytes of
-/// [`MAX_SESSION_STDERR_BYTES`], loses its first line ([`whole_lines`]). An empty text gives no record.
+/// bytes went. A final message or stderr tail whose start the launcher dropped loses its first line too
+/// ([`whole_lines`]), after a `cut` record that says so. An empty text gives no record.
 pub fn stage_records(outcome: &SessionOutcome) -> String {
     let mut lines = String::new();
     let mut push = |kind: &str, text: &str| {
@@ -736,10 +735,13 @@ pub fn stage_records(outcome: &SessionOutcome) -> String {
     for record in &outcome.stream {
         push(record.kind.as_str(), &clean_kept_text(&record.text));
     }
-    let message = clean_kept_text(whole_lines(
-        &outcome.final_message,
-        MAX_SESSION_OUTPUT_BYTES,
-    ));
+    if outcome.final_cut {
+        push(
+            "cut",
+            &launcher_cut("final message", MAX_SESSION_OUTPUT_BYTES),
+        );
+    }
+    let message = clean_kept_text(whole_lines(&outcome.final_message, outcome.final_cut));
     let kept = keep_tail(&message, MAX_KEPT_FINAL_BYTES);
     if kept.len() < message.len() {
         let dropped = message.len() - kept.len();
@@ -749,14 +751,28 @@ pub fn stage_records(outcome: &SessionOutcome) -> String {
         );
     }
     push("final", kept);
+    if outcome.errors_cut {
+        push(
+            "cut",
+            &launcher_cut("standard error", MAX_SESSION_STDERR_BYTES),
+        );
+    }
     push(
         "stderr",
-        &clean_kept_text(whole_lines(&outcome.errors_tail, MAX_SESSION_STDERR_BYTES)),
+        &clean_kept_text(whole_lines(&outcome.errors_tail, outcome.errors_cut)),
     );
     for note in &outcome.notes {
         push("note", &clean_kept_text(note));
     }
     lines
+}
+
+/// The text of the `cut` record for a `what` whose start the launcher dropped at about `cap` bytes.
+fn launcher_cut(what: &str, cap: usize) -> String {
+    format!(
+        "The session wrote more {what} than the last {cap} bytes that were read, so only its end was kept, from its \
+         first whole line."
+    )
 }
 
 /// Where the lines of one session go. It is made for one launch: the session's stage is fixed in it, and it is closed
@@ -1585,6 +1601,17 @@ mod tests {
             errors_tail: errors_tail.to_string(),
             notes: notes.iter().map(|n| n.to_string()).collect(),
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
+        }
+    }
+
+    /// An outcome whose final message and stderr tail, each when not empty, the launcher cut at their start.
+    fn cut_by_launcher(final_message: &str, errors_tail: &str) -> SessionOutcome {
+        SessionOutcome {
+            final_cut: !final_message.is_empty(),
+            errors_cut: !errors_tail.is_empty(),
+            ..outcome(final_message, errors_tail, &[])
         }
     }
 
@@ -1699,7 +1726,7 @@ mod tests {
         );
         assert_eq!(started_inside.len(), MAX_SESSION_OUTPUT_BYTES);
         let kept = text_of(
-            &records(&stage_records(&outcome(&started_inside, "", &[]))),
+            &records(&stage_records(&cut_by_launcher(&started_inside, ""))),
             "final",
         );
         assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
@@ -1716,27 +1743,24 @@ mod tests {
             crate::limits::MAX_SESSION_STDERR_BYTES
         );
         let kept = text_of(
-            &records(&stage_records(&outcome("", &started_inside, &[]))),
+            &records(&stage_records(&cut_by_launcher("", &started_inside))),
             "stderr",
         );
         assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
     }
 
     #[test]
-    fn a_tail_whose_cut_skipped_part_of_a_character_still_loses_its_first_line() {
+    fn a_tail_the_launcher_cut_loses_its_first_line_whatever_its_length_and_says_so() {
         let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
-        // keep_tail moved the start 3 bytes on, past the rest of a character that the cut split.
-        let started_inside = format!(
-            "{} rest\n{}",
-            &key[26..],
-            "x".repeat(MAX_SESSION_STDERR_BYTES - 23)
+        // keep_tail can leave a few bytes less than the cap, and a lossy read can change the length, so only the flag
+        // tells a cut tail.
+        let started_inside = format!("{} rest\nend", &key[26..]);
+        let kept = records(&stage_records(&cut_by_launcher("", &started_inside)));
+        assert_eq!(text_of(&kept, "stderr"), "end");
+        assert_eq!(
+            text_of(&kept, "cut"),
+            launcher_cut("standard error", MAX_SESSION_STDERR_BYTES)
         );
-        assert_eq!(started_inside.len(), MAX_SESSION_STDERR_BYTES - 3);
-        let kept = text_of(
-            &records(&stage_records(&outcome("", &started_inside, &[]))),
-            "stderr",
-        );
-        assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
     }
 
     #[test]
@@ -1748,7 +1772,7 @@ mod tests {
             "x".repeat(MAX_SESSION_STDERR_BYTES - 15)
         );
         assert_eq!(one_line.len(), MAX_SESSION_STDERR_BYTES);
-        let kept = stage_records(&outcome("", &one_line, &[]));
+        let kept = stage_records(&cut_by_launcher("", &one_line));
         assert!(
             !kept.contains(&key[26..]),
             "{}",

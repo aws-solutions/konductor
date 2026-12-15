@@ -1373,6 +1373,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   or `Authorization:`, a token with a full stop inside when a piece of it looks like a key (`ya29.a0...`, the path of a
   webhook URL), and each line of a PEM block. A short secret with no key name before it, a secret split over two
   lines and a PEM body whose `BEGIN` line was cut off can still be kept.
+  When the session wrote more final message or standard error than was read, the launcher says so, and the file
+  then starts that text at its first whole line, after a `cut` record. A Claude Code `result` is read whole.
   A failed write prints one `warning:` line and does not change the stage's result. Each start removes
   `stages/` from all but the newest 20 runs, and keeps their `state.json`.
   On `kiro-cli-acp` and `claude-acp`, a stage's file keeps only its final message for now.

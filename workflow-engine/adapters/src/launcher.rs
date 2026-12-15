@@ -350,6 +350,8 @@ struct Identity {
 /// The bytes read from a program's standard output, the last `keep` of them.
 pub(crate) struct Tail {
     bytes: Vec<u8>,
+    /// Every byte pushed, kept or not.
+    seen: usize,
     keep: usize,
     /// The first `keep_head` bytes of the stream, held apart from the tail so that a long output still has its start.
     head: Vec<u8>,
@@ -361,6 +363,7 @@ impl Tail {
         // The head fills once from the start and never grows past `keep_head`, so its memory is bounded by it.
         let room = self.keep_head.saturating_sub(self.head.len());
         self.head.extend_from_slice(&chunk[..room.min(chunk.len())]);
+        self.seen += chunk.len();
         self.bytes.extend_from_slice(chunk);
         // Cut only when the buffer holds twice what is kept, so each byte is moved a few times at most.
         if self.bytes.len() > self.keep.saturating_mul(2) {
@@ -370,8 +373,15 @@ impl Tail {
     }
 
     pub(crate) fn text(&self, keep: usize) -> String {
-        let text = String::from_utf8_lossy(&self.bytes).into_owned();
-        keep_tail(&text, keep).to_string()
+        self.kept(keep).0
+    }
+
+    /// [`Tail::text`], and whether any byte of the stream is not in it.
+    pub(crate) fn kept(&self, keep: usize) -> (String, bool) {
+        let text = String::from_utf8_lossy(&self.bytes);
+        let kept = keep_tail(&text, keep);
+        let cut = self.seen > self.bytes.len() || kept.len() < text.len();
+        (kept.to_string(), cut)
     }
 
     /// The head as text. A character that the cut at `keep_head` splits is dropped whole, not turned into U+FFFD, so the
@@ -451,6 +461,7 @@ pub(crate) fn read_tail(
 ) -> Option<(Arc<Mutex<Tail>>, Receiver<()>)> {
     let tail = Arc::new(Mutex::new(Tail {
         bytes: Vec::new(),
+        seen: 0,
         keep,
         head: Vec::new(),
         keep_head,
@@ -496,6 +507,8 @@ impl SystemLauncher {
             output: String::new(),
             head: String::new(),
             errors: String::new(),
+            output_cut: false,
+            errors_cut: false,
         };
         let not_started = |why: String| ended(LaunchEnd::NotStarted(why));
         // An interrupt that came before this session starts keeps it from starting.
@@ -735,21 +748,26 @@ impl SystemLauncher {
         {
             let _ = finished.recv_timeout(until.saturating_duration_since(Instant::now()));
         }
-        let text = |tail: &Mutex<Tail>, keep: usize| {
+        let kept = |tail: &Mutex<Tail>, keep: usize| {
             tail.lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .text(keep)
+                .kept(keep)
         };
         let head = tail
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .head_text();
+        let (output, output_cut) = kept(&tail, launch.keep_output_bytes);
+        let (errors, errors_cut) = error_tail.map_or_else(Default::default, |tail| {
+            kept(&tail, MAX_SESSION_STDERR_BYTES)
+        });
         Launched {
             end,
-            output: text(&tail, launch.keep_output_bytes),
+            output,
             head,
-            errors: error_tail
-                .map_or_else(String::new, |tail| text(&tail, MAX_SESSION_STDERR_BYTES)),
+            errors,
+            output_cut,
+            errors_cut,
         }
     }
 }
@@ -1288,6 +1306,7 @@ mod tests {
     fn the_tail_keeps_the_last_bytes_whatever_the_chunking() {
         let mut tail = Tail {
             bytes: Vec::new(),
+            seen: 0,
             keep: 10,
             head: Vec::new(),
             keep_head: 0,
@@ -1306,6 +1325,7 @@ mod tests {
     fn fed(text: &[u8], keep: usize, keep_head: usize, chunk: usize) -> Tail {
         let mut tail = Tail {
             bytes: Vec::new(),
+            seen: 0,
             keep,
             head: Vec::new(),
             keep_head,

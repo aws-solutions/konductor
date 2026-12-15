@@ -131,6 +131,8 @@ impl<'a> KiroHarness<'a> {
             errors_tail: String::new(),
             notes,
             stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
         }
     }
 }
@@ -224,6 +226,8 @@ impl Harness for KiroHarness<'_> {
             end,
             final_message: launched.output,
             errors_tail: launched.errors,
+            final_cut: launched.output_cut,
+            errors_cut: launched.errors_cut,
             notes,
             stream: Vec::new(),
         }

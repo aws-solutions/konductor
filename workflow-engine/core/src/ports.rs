@@ -59,6 +59,12 @@ pub struct SessionOutcome {
     pub end: SessionEnd,
     pub final_message: String,
     pub errors_tail: String,
+    /// Whether the launcher dropped the start of the output that `final_message` is the end of. Its first line may
+    /// then start inside a token, so the stage file leaves that line out and says so. `false` for a message the
+    /// harness read whole, such as a Claude Code `result`.
+    pub final_cut: bool,
+    /// Whether the launcher dropped the start of standard error, as `final_cut` is for the final message.
+    pub errors_cut: bool,
     pub notes: Vec<String>,
     /// What the session printed as it ran, in order. Empty for a harness that reads only the end of its output.
     pub stream: Vec<StreamRecord>,
@@ -248,6 +254,10 @@ pub struct Launched {
     /// holds the end of, so a short output is in both.
     pub head: String,
     pub errors: String,
+    /// Whether bytes of standard output were dropped, so that `output` is not all of it.
+    pub output_cut: bool,
+    /// Whether bytes of standard error were dropped, so that `errors` is not all of it.
+    pub errors_cut: bool,
 }
 
 /// What a recorded process group is now.

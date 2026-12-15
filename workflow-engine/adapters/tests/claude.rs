@@ -315,6 +315,10 @@ fn a_reply_over_the_cap_whose_result_is_in_the_head_passes_the_stage() {
     assert_eq!(outcome.final_message, format!("done\n{SUCCESS}"));
     assert!(judge(&outcome).is_ok(), "{outcome:?}");
     assert!(lines.borrow().is_empty(), "{:?}", lines.borrow());
+    // The result is read whole, so the stage file keeps its first line though the reply was cut.
+    assert!(!outcome.final_cut);
+    let kept = workflow_core::events::stage_records(&outcome);
+    assert!(kept.contains(r#""text":"done\n"#), "{kept}");
 }
 
 #[test]
