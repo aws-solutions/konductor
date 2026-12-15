@@ -7,8 +7,8 @@ const test = require('node:test');
 const { makeScratchRoot } = require('./scratch.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
+const { tmpOutsideHome } = require('../lib/isolate.js');
 const { tmp, makeBench } = require('./helpers.js');
 const { makeFakeKiro } = require('./fake-kiro.js');
 const { recordGroups, groupGone } = require('./agent-groups.js');
@@ -204,12 +204,12 @@ test('the tripwire flags a write into a watched directory during the run', async
   }
 });
 
-test('os.tmpdir based scratch roots use a neutral prefix', () => {
+test('os.tmpdir based scratch roots use a neutral prefix, outside the real HOME (D-101)', () => {
   const dir = makeScratchRoot();
   try {
     assert.match(path.basename(dir), /^w-[A-Za-z0-9]+$/);
     assert.equal(/konductor|bench/i.test(path.basename(dir)), false); // the name only: the parent is the caller's TMPDIR
-    assert.ok(dir.startsWith(os.tmpdir()));
+    assert.equal(path.dirname(dir), tmpOutsideHome()); // the caller's TMPDIR, or /tmp when that TMPDIR is under HOME
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

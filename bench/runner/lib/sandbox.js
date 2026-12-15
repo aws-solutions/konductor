@@ -10,7 +10,7 @@ const { buildCheckEnv, buildBuildEnv } = require('./env.js');
 const { ANSWER_KEY } = require('./check-matcher.js');
 const armSource = require('./arm-source.js');
 const { kiroInstallHarness } = require('./harness/runtime.js');
-const { realHomes } = require('./isolate.js');
+const { realHomes, tmpOutsideHome } = require('./isolate.js');
 const { tryMark } = require('./owned.js');
 const { assertPlainPath } = require('./safe-copy.js');
 
@@ -28,8 +28,9 @@ function sha256File(file) {
 }
 
 // Neutral name: the agent sees this path in its prompts, env and tool output.
+// Outside the real HOME, so a TMPDIR under a hidden home dir (~/.kiro) cannot put the scratch where isolation hides it (D-101).
 function makeScratchRoot() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w-'));
+  const dir = fs.mkdtempSync(path.join(tmpOutsideHome(), 'w-'));
   tryMark(dir, 'scratch');
   return dir;
 }

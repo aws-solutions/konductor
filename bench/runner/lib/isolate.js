@@ -221,6 +221,16 @@ function withoutNested(targets) {
   return abs.filter((p) => !abs.some((q) => p !== q && inside(p, q)));
 }
 
+// The hide mounts go on after the scratch bind, and the macOS read denies come after the scratch allow, so a root under
+// a hidden path (TMPDIR in a session scratch dir under ~/.kiro) would vanish inside the run (D-101). `roots` is
+// [[kind, realPath]]; `targets` are hideTargets() paths, already resolved.
+function refuseHiddenRoots(roots, targets) {
+  for (const [kind, dir] of roots) {
+    const t = targets.find((h) => inside(dir, h));
+    if (t) throw new Error(`bench: the ${kind} ${dir} is under ${t}, which the isolation hides; set TMPDIR outside it (for example TMPDIR=/tmp)`);
+  }
+}
+
 const sbq = (s) => `"${String(s).replace(/[\\"]/g, '\\$&')}"`;
 const withDataVolume = (p) => (p.startsWith('/Users/') ? [p, DATA_VOLUME + p] : [p]);
 const subpaths = (ps) => uniq(ps.flatMap(withDataVolume)).map((p) => `  (subpath ${sbq(p)})`);
@@ -317,6 +327,7 @@ function makeIsolation({ mode, scratchRoot, writable: writableDirs = [], home, h
   const scratch = fs.realpathSync(scratchRoot);
   const extraWritable = uniq(writableDirs.map((d) => fs.realpathSync(d))).filter((d) => !inside(d, scratch));
   const homes = realHomes(home);
+  refuseHiddenRoots([['scratch root', scratch], ...extraWritable.map((d) => ['writable dir', d])], hideTargets(homes, hide, []));
   const systemDirs = realDirs([...RO_SYSTEM_DIRS, os.tmpdir()]);
   const pathDirs = (process.env.PATH || '').split(path.delimiter).map(realOrNull).filter(Boolean);
   const keepPaths = [...pathDirs, process.execPath, ...keep.map((k) => realOrNull(k)).filter(Boolean)];
@@ -359,7 +370,7 @@ function makeIsolation({ mode, scratchRoot, writable: writableDirs = [], home, h
 // Proves the namespace works here: scratch is writable, the real home and /tmp are not, and
 // no capabilities remain (checked with access(2), so a broken namespace never writes to the real home).
 function probeUnshare(home = os.homedir()) {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'w-'));
+  const scratch = fs.mkdtempSync(path.join(tmpOutsideHome(realHomes(home)), 'w-'));
   try {
     const iso = makeIsolation({ mode: 'unshare', scratchRoot: scratch, home });
     const homeDir = realHomes(home)[0];
@@ -385,7 +396,7 @@ function probeUnshare(home = os.homedir()) {
 // read denies did not apply fails too. access(2) honours the profile, so nothing is written outside scratch.
 // `makeIso` replaces makeIsolation (for tests).
 function probeSandboxExec(home = os.homedir(), makeIso = makeIsolation) {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'w-'));
+  const scratch = fs.mkdtempSync(path.join(tmpOutsideHome(realHomes(home)), 'w-'));
   const masked = fs.mkdtempSync(path.join(os.tmpdir(), 'w-mask-'));
   try {
     const secret = path.join(fs.realpathSync(masked), 'secret');

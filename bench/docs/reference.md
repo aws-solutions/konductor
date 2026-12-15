@@ -783,6 +783,10 @@ node bench/packs/konductor/tasks/validate-tasks.js --only-extra --extra-tasks DI
   user-writable trees outside the home (hidden, or read-only if a PATH tool lives there), the bench
   `fixtures`, `tasks/solutions`, `tasks/stubs`, `tasks/hidden`, `tasks/partials`, every answer key and the output directory. Capabilities
   are emptied after setup (`setpriv`, no-new-privs), so the agent cannot remount or unmount anything.
+- The run's scratch root is made under TMPDIR, or under `/tmp` when TMPDIR is inside the real home (a
+  session scratch dir under `~/.kiro`). The hide mounts go on after the scratch bind, so a scratch root or
+  writable dir under a hidden path would vanish inside the run: `--isolate unshare` and `sandbox-exec` refuse
+  one before the run starts ("which the isolation hides; set TMPDIR outside it").
 - Also hidden by default, on top of that list: the single-sign-on cookie and token directories, `.gitconfig`,
   `.cargo/credentials*` (the files only: `.cargo/bin`, `.rustup`, `.cache` and the language toolchains stay
   readable), and the cloud-CLI and password-store credentials `.kube .azure .oci .vault-token .pgpass .my.cnf
