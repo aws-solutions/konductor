@@ -46,8 +46,10 @@ right specialist, checks what comes back, and sends it back for fixes when it fa
   data or infrastructure, every threat model, and a document that designs authentication,
   authorization or credential handling, exposes a service or data across a network boundary, or
   handles personal or sensitive data get the reviewer. Failed checks get one fix and one re-review.
-- 🧠 **Expertise built in.** 79 skills and 19 step-by-step workflows (SOPs) cover threat models,
+- 🧠 **Expertise built in.** 79 skills and 19 step-by-step procedures (SOPs) cover threat models,
   IAM policies, DynamoDB design, code review, E2E testing and more.
+- 🧩 **Workflows (Preview).** A recipe is a YAML file of stages. `konductor flow run` runs each
+  stage in a fresh agent session, and a browser canvas draws and runs it. See [Workflows](#workflows-preview).
 - 🪶 **No infrastructure.** Agents are configuration (prompts, skills, SOPs) that your Kiro or
   Claude Code runtime runs directly. No servers, no extra accounts.
 
@@ -400,6 +402,36 @@ More walkthroughs: [understand a codebase](docs/user-guide/use-cases/understand-
 
 ---
 
+## Workflows (Preview)
+
+A recipe is a YAML file that lists stages. Each stage hands its prompt to one Konductor agent, in a
+fresh session, one after the other. The command line calls a recipe a workflow.
+
+Run a recipe from the Library in a git project. `k-plan` needs an `objective`:
+
+```bash
+konductor flow trust library/k-plan
+konductor flow run library/k-plan --goal "Plan the login page" --param objective="Add a login page"
+```
+
+`flow trust` shows what the recipe will run and asks you to say yes. If you installed Konductor for
+both Kiro CLI and Claude Code, add `--harness kiro-cli` or `--harness claude`.
+
+To see and run recipes in your browser, start the canvas and open the address it prints within 60
+seconds. An installed `konductor flow view` opens the page.
+<!-- install-line -->
+
+```bash
+konductor flow view
+```
+
+![A run on the workflow canvas](workflow-canvas/e2e/screenshots/next-run-running.png)
+
+Read more: the [Workflows chapter](docs/user-guide/workflows/README.md) of the user guide,
+[`flow` in the CLI README](cli/README.md#flow), and the [canvas README](workflow-canvas/README.md).
+
+---
+
 ## What's inside
 
 ### 🧠 79 skills
@@ -509,6 +541,7 @@ konductor/
 ├── mcp/           The skill-lookup MCP server
 ├── shared/        Shared Rust crates (telemetry)
 ├── docs/          User guide, integration guides, GitHub Pages site
+├── workflow-engine/ The engine behind `konductor flow`, and the Library recipes; see its README
 ├── workflow-canvas/ Browser UI for workflows (Vite, React); see its README
 ├── scripts/       Install, release and plugin tooling
 └── tests/         Benchmark scenarios and script tests
