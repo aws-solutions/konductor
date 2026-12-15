@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "dynamodb-design",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T01:21:39.270Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "a1a5f1657a6f9fa98da25d1de7c6cc7c8122a1acb7cebad675d65e6a40333101",
+  "scenarios": [
+    {
+      "id": "dynamodb-design-rules-1",
+      "title": "Food delivery orders table keyed on the order date",
+      "target_section": "2. Key design",
+      "prompt": "Hey, I'm putting together the data model for our food delivery app's orders service before we start building next sprint. Can you turn this into a proper design and tell me what's wrong with it?\n\nCurrent draft (mine, don't be gentle):\n\n- Table `orders`, partition key `orderDate` (e.g. `2026-12-15`), sort key `orderNo`\n- Reasoning: the ops team mostly cares about \"today\", so keying on the day felt natural\n\nWhat the app needs to do:\n\n1. Fetch a single order by orderNo (checkout, tracking page). Very frequent.\n2. Customer order history, newest first, paginated.\n3. Ops dashboard: every order placed today, newest first. They refresh it constantly.\n4. Restaurant tablet: that restaurant's open orders.\n5. Marketing wants \"all orders delivered to a given ZIP code\". I was going to scan the table and filter on `deliveryZip` since it's a low-volume internal report.\n\nNumbers: Friday dinner peak is about 3,600 new orders per second nationally, plus maybe 2 updates per order over its life (courier assigned, delivered). Orders are roughly 2.5 KB each. We're in us-east-1.\n\nFor the budget slide I wrote: \"On-demand writes cost $1.25 per million, reads $0.25 per million, so peak Friday traffic is pocket change.\" Finance will copy whatever ends up in the doc, so please make the numbers right.\n\nThis will be the production system of record for orders.",
+      "rubric": [
+        "Points out that a partition key of orderDate sends all of a day's roughly 3,600 order writes per second to a single key value, and proposes keying the base table on orderNo or customerId instead.",
+        "For the \"every order placed today\" dashboard, spreads the day key across a numbered suffix and picks a suffix count from the 3,600 writes per second figure so each suffixed key sits far below the per-partition write limit (for example 8 to 12 or more suffixes).",
+        "Explains that the dashboard reads every suffixed key with parallel queries, merges the results by creation time, and tracks a separate continuation key per suffix when paging.",
+        "Rejects the scan-and-filter plan for the ZIP code report as a design gap and gives an index or key that lets the report query by deliveryZip directly.",
+        "Corrects the $1.25 and $0.25 per million figures (current us-east-1 Standard on-demand rates are about $0.625 per million writes and $0.125 per million reads) or marks its own figures as recalled and unverified, and names the Region, table class and check date for any rate it gives.",
+        "Specifies continuous backups with restore to any point in a recent window and protection against accidental deletion for the production orders table."
+      ],
+      "why_skill_matters": "The draft keys the base table on the day, has a \"today's orders\" dashboard pattern at 3,600 writes per second that needs a suffixed key with parallel reads, plans a scan with a filter for the ZIP report, and quotes outdated on-demand prices with no Region or date. That makes the date-key hot partition, key spreading, the no-scan rule and the pricing rule matter, with the production-backup guard on top."
+    },
+    {
+      "id": "dynamodb-design-rules-2",
+      "title": "Live warehouse table throttled through a boolean index",
+      "target_section": "Checks to run on a review",
+      "prompt": "We've got a production problem and I need a second opinion on our table design.\n\nContext: warehouse inventory service, table `inventory-items`, live for 8 months, on-demand billing. Every scan of a barcode at a dock door updates the item (quantity, lastSeenAt, lowStock flag). Peak is around 2,500 item updates per second during the morning receiving window.\n\nSchema:\n\n```\nTable: inventory-items\n  PK: sku\n  SK: warehouseId\nGSI: low-stock-index\n  PK: lowStock   (\"true\" | \"false\", always set)\n  SK: lastSeenAt\n  Projection: ALL\n```\n\nThe low-stock index feeds the reorder job, which runs every 10 minutes and pulls the items where lowStock = \"true\".\n\nMonitoring: one CloudWatch alarm on throttled write requests, scoped to the table name only. It never fires.\n\nWhat we see: during receiving, the app logs ThrottlingException on UpdateItem calls. CloudWatch shows the table consuming maybe 20% of what on-demand should handle for us. The team thinks it's an AWS bug or a noisy neighbour and wants to open a support case.\n\nBackups: I honestly don't know if anything is configured, the table was made by hand in the console by someone who left.\n\nPlease review this and tell me what's actually going on and what we should change. We can't take downtime on this table.",
+      "rubric": [
+        "Explains that the UpdateItem throttling comes from the low-stock-index partitions, because a two-value lowStock key cannot absorb about 2,500 updates per second, and that the base table is throttled even though it shows spare capacity.",
+        "Treats the \"true\"/\"false\" partition key on low-stock-index as a must-fix problem rather than a support-case or AWS-side issue.",
+        "States that the key of the existing low-stock-index cannot be altered on the live table and lays out the migration: create a new index with a suffixed or redesigned key, backfill it, point the reorder job at it, then delete the old index.",
+        "Says the table-only alarm never fires for index throttling and recommends throttle alarms on reads and writes scoped to both the table name and the low-stock-index name.",
+        "Recommends alarming on the per-key-range throttle metrics to surface hot-partition throttling.",
+        "Tells them to turn on continuous point-in-time backups and deletion protection for inventory-items, given nobody knows what backups exist.",
+        "Orders the findings from must-fix through should-fix to optional and ends by asking whether they want the issues fixed."
+      ],
+      "why_skill_matters": "A deployed table has a boolean-keyed GSI taking heavy writes, base-table writes are throttled while the table is underused, the only alarm is table-scoped, and backups are unknown. This exercises index back-pressure, the in-place-change restriction and migration path, index-scoped and key-range alarms, the backup guard, and the review output order."
+    },
+    {
+      "id": "dynamodb-design-rules-3",
+      "title": "Support view of every order in one state per day during a flash sale",
+      "target_section": "Worked example: orders by status for a day",
+      "prompt": "Ticket SUP-2291 — copy/pasted from Jira:\n\n> **Summary:** Support needs \"orders in state X for day Y\" view\n> **Description:** During flash sales support agents need to see every order that is in a given state (awaiting_payment, payment_failed, shipped, etc.) for a given calendar day, newest first, 50 per page. Most tickets come in about orders stuck in awaiting_payment.\n> **Volume:** Black Friday flash sale peaked at ~5,000 new orders/sec. Every new order starts in awaiting_payment, most move to paid within a minute.\n> **Proposed by backend:** Add GSI1 on the orders table: partition key = `<state>#<yyyy-mm-dd>`, sort key = `placed_at`. Projection ALL so the screen has everything.\n> **Interim:** Until GSI1 is backfilled, the support API will Scan the orders table with a filter on `state` and `placed_at` and return the first 50 matches.\n> **Base table:** PK = order_no, on-demand, prod.\n\nCan you sanity-check the backend proposal and the interim plan and give me something I can paste back into the ticket? The support screen shows order_no, customer name, amount, state and placed_at. Sale is in three weeks.",
+      "rubric": [
+        "Explains that with every new order landing on the awaiting_payment-plus-day key, about 5,000 index writes per second hit one GSI1 partition, and that this throttles writes to the base orders table during the sale.",
+        "Classifies the unsuffixed state-plus-day GSI1 key as something that must be fixed before the sale.",
+        "Adds a numeric suffix to the GSI1 key with a count chosen so 5,000 writes per second split across it leaves each suffix far below the per-partition write limit (for example 10 or more suffixes).",
+        "Describes the support read as one query per suffix issued in parallel, merged by placed_at into pages of 50, with a separate continuation key kept per suffix.",
+        "Rejects the interim Scan-with-filter on state and placed_at as not an acceptable way to serve the support view and proposes an alternative.",
+        "Confirms the production orders table has point-in-time recovery and deletion protection enabled, or tells them to enable both."
+      ],
+      "why_skill_matters": "The ticket describes a state-and-day index on a flash-sale workload at 5,000 writes per second with an interim scan-and-filter plan. It makes the index back-pressure rule, the key-suffix count and parallel-read rule, and the no-scan rule matter, plus the backup guard for a production table."
+    },
+    {
+      "id": "dynamodb-design-rules-4",
+      "title": "Session store with string expiry and a billing toggle cron",
+      "target_section": "5. Capacity",
+      "prompt": "quick design check pls, I'm writing up the session store for our video streaming app and want to make sure I'm not doing anything dumb.\n\ntable: `user-sessions`\n- PK `sessionId`, no SK\n- attrs: userId, deviceId, created_ts, `expiresAt` (ISO-8601 string like `2026-12-15T21:30:00Z`), refreshToken hash\n- web sessions expire 30 min after last activity, refresh tokens after 30 days\n- plan: turn on TTL on `expiresAt` and let DynamoDB delete old sessions so the auth service doesn't have to think about it. GetItem by sessionId on every API call, if the item is there the session is valid.\n\ntraffic: ~40k reads/s at evening peak, ~3k writes/s. very quiet overnight. there are basically six peaks a day across our regions' prime times.\n\ncapacity plan: run provisioned overnight because it's cheap, then a cron flips the table to on-demand before each of the six peaks and back to provisioned after each one.\n\ncost note in my doc: \"eventually consistent reads on-demand are $0.25/million so 40k/s is fine\".\n\nanything you'd change? this goes to prod next month.",
+      "rubric": [
+        "States that TTL will not act on expiresAt stored as an ISO-8601 string and that it needs to be stored as a numeric Unix timestamp in seconds.",
+        "Warns that expired sessions can remain in the table and be returned by GetItem for up to a few days, so the auth check must compare expiresAt against the current time instead of treating item presence as validity.",
+        "Says the cron that switches to on-demand before each of six daily peaks is not workable because provisioned-to-on-demand switches are capped at four per 24 hours, while switching back to provisioned is not capped.",
+        "Offers a valid alternative to the six-times-a-day toggle, such as staying on on-demand or using provisioned capacity with auto scaling.",
+        "Fixes or qualifies the $0.25 per million read figure (a full read unit is about $0.125 per million in us-east-1 Standard, with eventually consistent reads costing half a unit per 4 KB) and attaches a Region, table class and check date, or a recalled-and-unverified label, to any rate it states.",
+        "Recommends point-in-time recovery and deletion protection for the production user-sessions table."
+      ],
+      "why_skill_matters": "The session store uses an ISO string as the expiry attribute, relies on item presence for validity, plans a cron that flips to on-demand six times a day, and quotes an off read price with no Region. This makes the TTL type and lingering-items rule, the billing-switch limit and the pricing rule matter, with the production backup guard."
+    },
+    {
+      "id": "dynamodb-design-rules-5",
+      "title": "Multi-Region payments ledger that must read the latest write everywhere",
+      "target_section": "6. Current facts that change a design",
+      "prompt": "I'm the tech lead on a payments ledger and need a design review before our architecture board on Thursday.\n\nRequirements from compliance:\n- Account balances must be readable in every Region we run in, and a read anywhere must reflect the latest committed write. No stale balances, ever, even right after a regional failover. Zero data loss on a Region outage.\n\nOur current plan:\n1. Create `ledger` as a normal global table today (default settings) in two Regions so we can ship.\n2. When compliance signs off on the stronger requirement next quarter, switch the global table to the strongly consistent mode.\n3. Transfers use TransactWriteItems to debit one account and credit another atomically.\n4. Idempotency keys live in the same table with a TTL of 24 hours so retries within a day are deduplicated.\n5. Regions: I've read that us-east-1, us-east-2 and a witness in us-west-2 is the supported combination, so we'll go with that.\n\nCost line in the deck: \"Writes are $0.625 per million.\" Finance asked which Region that is for and I didn't know.\n\nTraffic: ~600 transfers/sec peak, items under 1 KB.\n\nPlease tell me what holds up and what doesn't.",
+      "rubric": [
+        "States that the global table's consistency mode is fixed when it is created, so step 2 (switching the ledger to strong consistency next quarter) is not possible and the table must be created in the strong mode from the start or rebuilt.",
+        "Points out that the strongly consistent mode does not support transactions or TTL, which conflicts with the TransactWriteItems transfers and the 24-hour idempotency-key expiry, and proposes how to handle each.",
+        "Notes that the strong mode requires a set of exactly three Regions, either all replicas or two replicas with a witness, adds write latency, and makes conflicting concurrent writes fail rather than resolving them last-writer-wins.",
+        "Does not confirm us-east-1, us-east-2 with a us-west-2 witness as a supported combination and instead sends them to the current global tables documentation and to latency testing.",
+        "Wherever the idempotency keys end up with expiry, says the expiry attribute has to be a numeric Unix timestamp in seconds and that lookups must ignore keys past expiry since deletion can lag by days.",
+        "Answers Finance's question by attaching a Region, table class and check date to the $0.625 per million figure, or labels it as recalled and unverified.",
+        "Requires point-in-time recovery and deletion protection on the production ledger table."
+      ],
+      "why_skill_matters": "The ledger needs strong reads in every Region but plans to switch consistency mode later, uses transactions and TTL that the strong mode does not support, asserts a specific Region and witness combination, and quotes a rate without Region. It exercises the global-table consistency rules, the TTL rule and the pricing rule, plus the backup guard."
+    },
+    {
+      "id": "dynamodb-design-rules-6",
+      "title": "Thermostat telemetry with a per-model index and rollout billing switches",
+      "target_section": "3. GSIs",
+      "prompt": "Designing the telemetry store for our smart thermostat fleet. Would love a hard look before we provision anything.\n\nFacts:\n- ~2 million devices, each sends a reading every 60 s → ~33,000 writes/s, steady 24/7. Readings ~450 bytes.\n- 12 hardware models.\n\nTwo options on the table from the team:\n\nOption A (Marco):\n```\nTable telemetry: PK = deviceId, SK = ts\nGSI by-model: PK = modelName, SK = ts, projection ALL\n```\nby-model lets the firmware team pull recent readings for one model during a rollout.\n\nOption B (Priya):\n```\nTable telemetry: PK = readingDate (yyyy-mm-dd), SK = deviceId#ts\n```\nHer argument: the nightly export to S3 becomes a single query per day.\n\nMonitoring plan: CloudWatch alarm on throttled requests for the telemetry table. That's it.\n\nCapacity plan: provisioned with a fixed number since traffic is flat. During firmware rollouts we expect bursts of extra writes, so the deploy pipeline will switch the table to on-demand at the start of each rollout and back to provisioned at the end. We do rollouts per time zone, so five a day.\n\nWhich option, and what else needs to change? It's going to production.",
+      "rubric": [
+        "Rejects Option B because keying on readingDate puts all ~33,000 writes per second for a day on one partition key value, and favours deviceId as the base-table key.",
+        "Explains that by-model, with only 12 key values absorbing ~33,000 writes per second, will throttle writes to the base telemetry table even if the table has capacity, and treats it as must-fix (suffix the key or drop the index for another approach).",
+        "Recommends throttle alarms scoped to both the telemetry table and the by-model index name, noting the table-only alarm misses index throttling.",
+        "Adds alarms on the per-key-range throttle metrics to catch a hot device or model partition.",
+        "Says switching to on-demand at the start of five rollouts a day exceeds the limit of four such switches per 24 hours, with the return to provisioned being unrestricted, and proposes another way to absorb rollout bursts.",
+        "Specifies point-in-time recovery and deletion protection for the production telemetry table."
+      ],
+      "why_skill_matters": "The telemetry design offers a date-keyed base table, a 12-value model index under 33,000 writes per second, a table-only alarm, and five daily switches to on-demand. It makes the low-cardinality key rule, index back-pressure, index-scoped alarms and the billing-switch limit matter, with the backup guard."
+    },
+    {
+      "id": "dynamodb-design-rules-7",
+      "title": "Recruiting app design doc with scans and an unsourced cost section",
+      "target_section": "7. Quality gate",
+      "prompt": "Can you review this design doc section for our recruiting platform? I'm the reviewer, the author is a junior dev and I want to give them solid written feedback.\n\n---\n**Recruit DB design v0.3**\n\nTable `recruit` (single table)\n\n| Entity | PK | SK |\n|---|---|---|\n| Job | `JOB#<jobId>` | `META` |\n| Application | `JOB#<jobId>` | `APP#<appliedAt>#<appId>` |\n| Candidate | `CAND#<candId>` | `PROFILE` |\n\nAccess patterns:\n1. List applications for a job, newest first → Query PK = JOB#id, SK starts with APP#\n2. Get candidate profile → GetItem CAND#id / PROFILE\n3. Find candidate by email at login → Scan with a filter `email = :e` (we only have 80k candidates)\n4. Recruiter searches candidates by tag (e.g. \"python\", \"remote\") → Scan, filter `contains(tags, :t)`\n5. List all applications a candidate has submitted → Query on table, filter on candId\n\nCapacity: on-demand.\n\nCost: \"On-demand is $1.25 per million writes and $0.25 per million reads. We expect ~30M writes and 200M reads a month, so about $87/month.\"\n\nBackups: TBD.\n---\n\nThis goes live for our first three customers in January.",
+      "rubric": [
+        "Flags the email login lookup (pattern 3) served by Scan and filter as a must-fix gap and proposes a GSI or lookup item keyed on email.",
+        "Flags patterns 4 and 5 (tag search via contains filter, and a candidate's applications via filter on candId) as unserved by any key and gives a key or index design for each, such as a GSI on candId or tag items.",
+        "Points out the cost section's rates have no Region, table class or date and corrects them (about $0.625 per million writes and $0.125 per million reads for us-east-1 Standard) or labels its own figures as recalled and unverified.",
+        "Recomputes or qualifies the ~$87/month figure based on the corrected rates rather than repeating it.",
+        "Replaces \"Backups: TBD\" with enabling point-in-time recovery and deletion protection before the January launch.",
+        "Groups findings from must-fix through should-fix to optional, and ends by asking whether the author wants the issues fixed."
+      ],
+      "why_skill_matters": "The doc serves three patterns by Scan or filter, quotes outdated prices with no Region or date and a derived monthly total, and leaves backups undecided for a production launch. It exercises the no-scan rule and the pricing rule, the backup guard, and the ordered review output."
+    },
+    {
+      "id": "dynamodb-design-rules-8",
+      "title": "Game backend with an online-flag index and a planned move to strong global reads",
+      "target_section": "6. Current facts that change a design",
+      "prompt": "Our mobile game's player table is live and causing grief. Two things I need help with.\n\n**1. Launch-event throttling.** Table `players` (PK playerId, on-demand, in production for a year) has a GSI `online-index` with partition key `isOnline` (\"Y\"/\"N\") and sort key `lastHeartbeat`. Clients heartbeat every 15 s, which updates lastHeartbeat and isOnline. At our last live event we hit ~8,000 heartbeats/s and players got write errors on every kind of update, including purchases, even though the table metrics looked nowhere near limits. The matchmaker queries online-index for isOnline = \"Y\" to find opponents.\n\nMy plan: just change online-index's partition key to `region#isOnline` tonight.\n\n**2. Wallets across Regions.** Product wants gem balances readable in the US, EU and Asia, always showing the latest value, because players exploit stale reads to double-spend. `players` is already a global table (default mode) in us-east-1 and eu-west-1. I was going to flip it to the strongly consistent mode and add an Asia replica. Purchases use TransactWriteItems (debit gems, grant item). I'd like to put the replicas in us-east-1, eu-west-1 and ap-northeast-1 — please confirm that's supported.\n\nLet me know what you'd do.",
+      "rubric": [
+        "Explains that online-index, with a two-value isOnline key taking ~8,000 heartbeat updates per second, throttles all writes to the players table including purchases despite the table having headroom.",
+        "States that online-index's partition key cannot be changed tonight as planned, and gives the path of creating a new index with a suffixed key, backfilling it, moving the matchmaker to it, and then deleting online-index.",
+        "Says the existing default-mode global table cannot be flipped to the strongly consistent mode because that choice is made at table creation, so a new table and migration are needed.",
+        "Notes the strong mode does not support transactions, which conflicts with the TransactWriteItems purchases, and also mentions its three-Region requirement, higher write latency and failure of conflicting writes.",
+        "Does not confirm us-east-1, eu-west-1 and ap-northeast-1 as a supported set and points to the current global tables documentation plus latency testing.",
+        "Recommends point-in-time recovery and deletion protection on the production players table, especially before any migration."
+      ],
+      "why_skill_matters": "A year-old production table has a two-value online-flag index throttling all writes, the owner plans to edit the index key in place, and wants to flip an existing global table to strong consistency while using transactions and asking to confirm a Region set. It exercises index back-pressure, the no-in-place-change migration, the global-table consistency facts, and the backup guard."
+    }
+  ]
+}

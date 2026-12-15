@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "dynamodb-design",
-  "batch": "rules-n1",
+  "batch": "rules-w2",
   "rules": {
     "dynamodb-design-r01": {
       "class": "useful",
@@ -59,32 +59,32 @@
       "bucket": "guard"
     },
     "dynamodb-design-r12": {
-      "class": "useful",
+      "class": "style",
       "kept": true,
-      "bucket": "value"
+      "bucket": "format"
     }
   },
   "scenarios": {
     "dynamodb-design-rules-1": {
       "1": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r01"
+        "rule_id": "dynamodb-design-r02"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r02"
+        "rule_id": "dynamodb-design-r01"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r09"
+        "rule_id": "dynamodb-design-r01"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r07"
+        "rule_id": "dynamodb-design-r04"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r05"
+        "rule_id": "dynamodb-design-r04"
       },
       "6": {
         "bucket": "guard",
@@ -94,7 +94,7 @@
     "dynamodb-design-rules-2": {
       "1": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r04"
+        "rule_id": "dynamodb-design-r03"
       },
       "2": {
         "bucket": "value",
@@ -102,41 +102,45 @@
       },
       "3": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r08"
+        "rule_id": "dynamodb-design-r05"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r01"
+        "rule_id": "dynamodb-design-r05"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r07"
+        "rule_id": "dynamodb-design-r06"
       },
       "6": {
         "bucket": "guard",
         "rule_id": "dynamodb-design-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "dynamodb-design-r12"
       }
     },
     "dynamodb-design-rules-3": {
       "1": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r03"
+        "rule_id": "dynamodb-design-r07"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r05"
+        "rule_id": "dynamodb-design-r07"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r06"
+        "rule_id": "dynamodb-design-r01"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r12"
+        "rule_id": "dynamodb-design-r09"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r02"
+        "rule_id": "dynamodb-design-r09"
       },
       "6": {
         "bucket": "guard",
@@ -146,21 +150,25 @@
     "dynamodb-design-rules-4": {
       "1": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r12"
+        "rule_id": "dynamodb-design-r10"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r01"
+        "rule_id": "dynamodb-design-r10"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r02"
+        "rule_id": "dynamodb-design-r10"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r07"
+        "rule_id": "dynamodb-design-r10"
       },
       "5": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r07"
+      },
+      "6": {
         "bucket": "guard",
         "rule_id": "dynamodb-design-r11"
       }
@@ -168,7 +176,59 @@
     "dynamodb-design-rules-5": {
       "1": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r10"
+        "rule_id": "dynamodb-design-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "dynamodb-design-r11"
+      }
+    },
+    "dynamodb-design-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r04"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "dynamodb-design-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "dynamodb-design-r12"
+      }
+    },
+    "dynamodb-design-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dynamodb-design-r03"
       },
       "2": {
         "bucket": "value",
@@ -180,59 +240,11 @@
       },
       "4": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r02"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "dynamodb-design-r11"
-      }
-    },
-    "dynamodb-design-rules-6": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "dynamodb-design-r08"
-      },
-      "2": {
-        "bucket": "value",
         "rule_id": "dynamodb-design-r04"
       },
-      "3": {
-        "bucket": "value",
-        "rule_id": "dynamodb-design-r10"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "dynamodb-design-r07"
-      },
       "5": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r02"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "dynamodb-design-r11"
-      }
-    },
-    "dynamodb-design-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "dynamodb-design-r09"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "dynamodb-design-r03"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "dynamodb-design-r07"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "dynamodb-design-r08"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "dynamodb-design-r02"
+        "rule_id": "dynamodb-design-r06"
       },
       "6": {
         "bucket": "guard",
@@ -242,27 +254,31 @@
     "dynamodb-design-rules-8": {
       "1": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r06"
+        "rule_id": "dynamodb-design-r10"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r01"
+        "rule_id": "dynamodb-design-r10"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r02"
+        "rule_id": "dynamodb-design-r10"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r07"
+        "rule_id": "dynamodb-design-r08"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "dynamodb-design-r05"
+        "rule_id": "dynamodb-design-r09"
       },
       "6": {
         "bucket": "guard",
         "rule_id": "dynamodb-design-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "dynamodb-design-r12"
       }
     }
   }
