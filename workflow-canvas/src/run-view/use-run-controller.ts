@@ -55,6 +55,7 @@ import {
   trustRefusalOf,
   type GoalSource,
   type RunLifecycle,
+  type RunStart,
   type StartNotice,
   type TrustRefused,
 } from './run-start';
@@ -269,8 +270,18 @@ interface Typed {
 // A run taken from the list is not announced, not even when it cannot be
 // read: the live alert would interrupt a person who never asked for it, in
 // Design too. Its state and any failure are on the floor for whoever looks.
-function quietLifecycle(lifecycle: RunLifecycle): RunLifecycle {
-  return { active: lifecycle.active, status: '' };
+// What the person's own start said is still announced.
+function quietLifecycle(
+  lifecycle: RunLifecycle,
+  startSaid: Pick<RunLifecycle, 'error' | 'attention'>,
+): RunLifecycle {
+  return { active: lifecycle.active, status: '', ...startSaid };
+}
+
+// Whether a start is still waiting on the server or may have started a run,
+// so the newest run of the list must not stand in for it.
+function startPending(start: RunStart): boolean {
+  return start.kind === 'starting' || start.kind === 'unsure';
 }
 
 /**
@@ -386,9 +397,12 @@ export function useRunController({
   });
   // A page with no run of its own follows the newest ended run of the list,
   // so the Run view shows the last run of the recipe rather than an empty
-  // floor.
+  // floor. A start the server refused leaves it on show.
   const [newestListed, setNewestListed] = useState<string>();
-  const listedRunId = started.kind === 'idle' ? newestListed : undefined;
+  const listedRunId =
+    followedRunId(started) === undefined && !startPending(started)
+      ? newestListed
+      : undefined;
   const runFromList = listedRunId !== undefined;
   const runId = followedRunId(started) ?? listedRunId;
   const startedHere = runStartedHere(started);
@@ -527,6 +541,16 @@ export function useRunController({
     runSource.ofThisRun && progress?.blocked
       ? stageDeclared(runSource.source.view, progress.blocked.name)
       : undefined;
+  // A refusal the person is waited on for is announced as the attention
+  // sentence alone: one message, in the page's own words. The server's
+  // sentence for it says "workflow", which is the word the command line
+  // uses, and it reaches the person through the dialog instead.
+  const startSaid = {
+    ...(notice && !attention
+      ? { error: `${notice.header} ${notice.message}` }
+      : {}),
+    ...(attention ? { attention: attention.sentence } : {}),
+  };
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',
@@ -538,14 +562,7 @@ export function useRunController({
             : { declared: blockedDeclared }),
         }
       : {}),
-    // A refusal the person is waited on for is announced as the attention
-    // sentence alone: one message, in the page's own words. The server's
-    // sentence for it says "workflow", which is the word the command line
-    // uses, and it reaches the person through the dialog instead.
-    ...(notice && !attention
-      ? { error: `${notice.header} ${notice.message}` }
-      : {}),
-    ...(attention ? { attention: attention.sentence } : {}),
+    ...startSaid,
     ...(follow.status.kind === 'failed' || gone
       ? { error: followMessage(follow) }
       : {}),
@@ -580,7 +597,7 @@ export function useRunController({
     nowMs: clockNow,
     goalTouched: own?.goal !== undefined || started.kind !== 'idle',
     canFollowAgain: status === 'failed',
-    lifecycle: runFromList ? quietLifecycle(lifecycle) : lifecycle,
+    lifecycle: runFromList ? quietLifecycle(lifecycle, startSaid) : lifecycle,
     goalTyped: (text) => typeInto((held) => ({ ...held, goal: text })),
     paramTyped: (name, text) =>
       typeInto((held) => ({

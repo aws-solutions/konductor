@@ -524,6 +524,20 @@ describe('useRunController, the newest run of the list', () => {
     expect(result.current.lifecycle.error).toBeUndefined();
   });
 
+  it('keeps it on show when the server refuses a start, and says why', async () => {
+    const { result, started } = following({
+      listRuns: vi.fn(() => Promise.resolve([LISTED])),
+      start: vi.fn(() => Promise.reject(new Error('The server said no.'))),
+    });
+    await act(async () => {});
+
+    await started();
+
+    expect(result.current.runId).toBe('listed-run');
+    expect(result.current.runFromList).toBe(true);
+    expect(result.current.lifecycle.error).toContain('The server said no.');
+  });
+
   it('gives way to a run the page starts', async () => {
     const { result, started } = following({
       listRuns: vi.fn(() => Promise.resolve([LISTED])),

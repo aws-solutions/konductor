@@ -1295,7 +1295,8 @@ The past runs are not here: the **Runs** place is the list of them, and it
 draws the floor of the one that is opened. A page with no run of its own, one
 it started or took up again after a reload, shows the newest run of that list
 once it has ended. That run takes no focus and is not announced, since nobody
-asked for it, and a run the page starts takes its place.
+asked for it, and a run the page starts takes its place. A start the server
+refuses leaves it on show.
 
 - The drawing is the Design drawing of the file the run uses, built by
   `runDrawingSpec` and drawn by `RunDrawing` through the same
