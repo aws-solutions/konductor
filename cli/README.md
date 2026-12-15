@@ -1382,7 +1382,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   `curl -u bob:hunter2`, `password hunter2` (no `=` or `:`), a bare `Bearer abc123`, a `Cookie:` value and an all lower
   case webhook path. These rules also hide some code and paths: `let token = get_token();` keeps `(not shown));`,
   `def f(password: str)` keeps `password: (not shown)`, a query value such as `page=2` is hidden, and so is a path such
-  as `/home/User1/projects/Foo.rs`.
+  as `/Users/jsmith/Projects2/Foo.rs`.
   When the session wrote more final message or standard error than was read, the launcher says so, and the file
   then starts that text at its first whole line, after a `cut` record. A Claude Code `result` is read whole.
   A failed write prints one `warning:` line and does not change the stage's result. Each start removes
