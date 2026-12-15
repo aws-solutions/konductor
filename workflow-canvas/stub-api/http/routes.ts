@@ -283,8 +283,11 @@ export function buildRoutes(
           id: 'sendStageInput',
           secured: true,
           handle: ({ params, body }) => {
-            readStageInputRequest(body);
-            return api.sendStageInput(params[0] ?? '', params[1] ?? '');
+            const { text } = readStageInputRequest(body);
+            return {
+              status: 202,
+              body: api.sendStageInput(params[0] ?? '', params[1] ?? '', text),
+            };
           },
         },
       },

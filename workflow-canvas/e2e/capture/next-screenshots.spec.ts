@@ -5,6 +5,7 @@ import {
   openDeclaringChecks,
   openDeclaringOutputs,
   openDeclaringParams,
+  openTypingOn,
   openWith,
   openWithout,
 } from '../support/fixtures';
@@ -977,6 +978,77 @@ async function captureStoppableRun(page: Page, name: string, dark = false) {
 
   await saveFullPageScreenshot(page, name);
 }
+
+// A stage whose recipe turns typing on, with one message sent and streamed
+// back as an `[input]` line, and the box on with its time left.
+async function captureTypedInput(page: Page, name: string, dark = false) {
+  await page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  const atWork = [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Reading the goal'),
+  ];
+  await answerRunWith(page, atWork, [runRow('running')], { finished: false });
+  await page.route('**/api/runs/*', (route) =>
+    route.fulfill({
+      json: runBody({
+        draft: {
+          status: 'running',
+          input_open: true,
+          input_ends_at: '2026-10-24T04:42:05Z',
+        },
+        review: { status: 'pending' },
+      }),
+    }),
+  );
+  await page.route('**/api/runs/*/stages/*/input', async (route) => {
+    await page.route('**/api/runs/*/events*', (events) =>
+      events.fulfill({
+        json: {
+          events: [
+            ...atWork,
+            consoleLine(3, 'draft', 2, '[input] Also cover the error path.'),
+          ],
+          next: 3,
+          finished: false,
+        },
+      }),
+    );
+    await route.fulfill({ status: 202, json: { queued: 0 } });
+  });
+  const canvas = await openTypingOn(page, 'draft');
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  const box = page.getByRole('textbox', {
+    name: 'Message to the agent of draft',
+  });
+  await expect(box).toBeEditable();
+  await box.fill('Also cover the error path.');
+  await box.press('Enter');
+  await expect(canvas.stageOutput('draft')).toContainText(
+    '[input] Also cover the error path.',
+  );
+  await expect(page.getByTestId('run-stage-input-status')).toHaveText(
+    'Sent. The agent gets it when its current step ends.',
+  );
+  await expect(page.getByTestId('run-stage-input')).toContainText(
+    'Time left 29:54',
+  );
+  await page.mouse.move(0, 0);
+  await box.blur();
+
+  await saveFullPageScreenshot(page, name);
+}
+
+test('capture the typed-message box of a running stage', async ({ page }) => {
+  await captureTypedInput(page, 'next-run-typed-input');
+});
+
+test('capture the typed-message box of a running stage in the dark mode', async ({
+  page,
+}) => {
+  await captureTypedInput(page, 'next-run-typed-input-dark', true);
+});
 
 test('capture Stop run on a server that can stop a run', async ({ page }) => {
   await captureStoppableRun(page, 'next-run-stoppable');

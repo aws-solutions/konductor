@@ -991,6 +991,44 @@ describe('createNextPorts, the state of a run', () => {
     });
   });
 
+  it('reads input_open and its end on a running stage only', async () => {
+    const { fetchFn } = serverOf({
+      body: {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: {
+              status: 'running',
+              input_open: true,
+              input_ends_at: '2026-10-24T04:42:05Z',
+            },
+            review: { status: 'pending', input_open: true },
+          },
+        },
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        stages: {
+          draft: {
+            status: 'running',
+            inputOpen: true,
+            inputEndsAt: Date.parse('2026-10-24T04:42:05Z'),
+          },
+          review: { status: 'pending' },
+        },
+      },
+    });
+    expect(reply.ok && reply.state.stages.review).toEqual({
+      status: 'pending',
+    });
+  });
+
   it('reads the end of a run and when it ended', async () => {
     const { fetchFn } = serverOf({
       body: {
@@ -1270,6 +1308,66 @@ describe('createNextPorts, the ask to stop a run', () => {
         code,
         message: error,
       });
+    },
+  );
+});
+
+describe('createNextPorts, a typed message to a stage', () => {
+  const signal = () => new AbortController().signal;
+
+  it('posts the text to the input of the stage and reads how many wait ahead', async () => {
+    const { calls, fetchFn } = serverOf({ status: 202, body: { queued: 2 } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const queued = await ports.sendStageInput(
+      RUN_ID,
+      'wrap up',
+      'Also cover the error path.',
+      signal(),
+    );
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}/stages/wrap%20up/input`);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      text: 'Also cover the error path.',
+    });
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+    expect(queued).toBe(2);
+  });
+
+  it.each([
+    [409, 'stage_ending', 'The stage is ending, so the message was not sent.'],
+    [
+      400,
+      'input_command',
+      'A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.',
+    ],
+    [
+      403,
+      'not_this_server',
+      'This server did not start the run, so it cannot send a message to it.',
+    ],
+  ])(
+    'rejects a %i %s with the sentence of the server',
+    async (status, code, error) => {
+      const { fetchFn } = serverOf({ status, body: { error, code } });
+      const ports = createNextPorts(TOKEN, { fetchFn });
+
+      await expect(
+        ports.sendStageInput(RUN_ID, 'draft', 'x', signal()),
+      ).rejects.toMatchObject({ status, code, message: error });
+    },
+  );
+
+  it.each([[{}], [{ queued: -1 }], [{ queued: 1.5 }], [{ queued: '0' }]])(
+    'refuses a 202 of %j',
+    async (body) => {
+      const { fetchFn } = serverOf({ status: 202, body });
+      const ports = createNextPorts(TOKEN, { fetchFn });
+
+      await expect(
+        ports.sendStageInput(RUN_ID, 'draft', 'x', signal()),
+      ).rejects.toThrow(ApiError);
     },
   );
 });
