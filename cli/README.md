@@ -1373,11 +1373,16 @@ directory or anything bigger is treated as not there, and a link is never follow
   or `Authorization:`, the value of a `NAME=value` whose name holds one (`PGPASSWORD=`), the user part and query values
   of a URL, a token with a full stop inside when a piece of it looks like a key (`ya29.a0...`, the path of a webhook
   URL), and each line of a PEM block. A short secret with no key name before it, a secret split over two
-  lines and a PEM body whose `BEGIN` line was cut off can still be kept.
+  lines and a PEM body whose `BEGIN` line was cut off can still be kept, and so can `mysql -phunter2`,
+  `curl -u bob:hunter2`, `password hunter2` (no `=` or `:`), a bare `Bearer abc123`, a `Cookie:` value and an all lower
+  case webhook path. These rules also hide some code and paths: `let token = get_token();` keeps `(not shown));`,
+  `def f(password: str)` keeps `password: (not shown)`, a query value such as `page=2` is hidden, and so is a path such
+  as `/home/User1/projects/Foo.rs`.
   When the session wrote more final message or standard error than was read, the launcher says so, and the file
   then starts that text at its first whole line, after a `cut` record. A Claude Code `result` is read whole.
   A failed write prints one `warning:` line and does not change the stage's result. Each start removes
-  `stages/` from all but the newest 20 runs, and keeps their `state.json`.
+  `stages/` from all but the 20 runs with the latest ids, and keeps their `state.json`. Runs started in the same minute
+  sort by the random end of their id.
   On `kiro-cli-acp` and `claude-acp`, a stage's file keeps only its final message for now.
   When a stage passes, the state keeps the SHA-256 of each output it declares in `output_hashes`
   (none for a file over 16 MiB, or past 64 MiB for the stage), and a run that `flow view` resumed names the old run in

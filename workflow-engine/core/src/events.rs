@@ -796,8 +796,8 @@ pub fn stage_records(outcome: &SessionOutcome) -> String {
 /// The text of the `cut` record for a `what` whose start the launcher dropped at about `cap` bytes.
 fn launcher_cut(what: &str, cap: usize) -> String {
     format!(
-        "The session wrote more {what} than the last {cap} bytes that were read, so only its end was kept, from its \
-         first whole line."
+        "The session wrote more {what} than the last {cap} bytes that were read, so its first line, or all of it, \
+         was left out."
     )
 }
 
@@ -1699,7 +1699,7 @@ mod tests {
             let cut = records(&stage_records(&cut_by_launcher(&message, "")));
             assert!(text_of(&cut, "final").starts_with("xxx"), "{len}");
             assert!(
-                text_of(&cut, "cut").contains("only its end was kept"),
+                text_of(&cut, "cut").contains("so its first line, or all of it, was left out"),
                 "{len}"
             );
         }

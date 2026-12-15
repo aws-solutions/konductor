@@ -1142,6 +1142,11 @@ mod tests {
         fs::create_dir(&stuck).unwrap();
         fs::write(stuck.join("file"), "x").unwrap();
         fs::set_permissions(&stuck, fs::Permissions::from_mode(0o500)).unwrap();
+        if fs::write(stuck.join("probe"), "x").is_ok() {
+            // Root writes past the mode, so the remove cannot be made to fail here.
+            fs::set_permissions(&stuck, fs::Permissions::from_mode(0o700)).unwrap();
+            return;
+        }
         store.prune_stage_outputs(1);
         fs::set_permissions(&stuck, fs::Permissions::from_mode(0o700)).unwrap();
         let stages = |run_id: &str| store.runs_dir().join(run_id).join(STAGES_DIR);
