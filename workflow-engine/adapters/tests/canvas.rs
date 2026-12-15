@@ -31,6 +31,7 @@ use workflow_adapters::{
     Library, Row, Scope, Script, SimulatedClock, Status, SystemClock, SystemLauncher,
 };
 use workflow_core::checks::Project;
+use workflow_core::input::{LinePipe, PipeClosed, StageInputs, TurnEnd, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::model::{Check, CheckKind};
 use workflow_core::ports::{
@@ -91,6 +92,10 @@ impl Harness for LiveHarness {
                 final_message: SUCCESS.to_string(),
                 errors_tail: String::new(),
                 notes: Vec::new(),
+                stream: Vec::new(),
+                final_cut: false,
+                errors_cut: false,
+                turn_outputs: Vec::new(),
             };
         }
         let args = vec!["-c".to_string(), "exec sleep 60".to_string()];
@@ -103,6 +108,7 @@ impl Harness for LiveHarness {
                 keep_output_bytes: 1024,
                 keep_head_bytes: 0,
                 merge_errors: false,
+                input: None,
             },
             started,
         );
@@ -118,6 +124,68 @@ impl Harness for LiveHarness {
             final_message: launched.output,
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
+            turn_outputs: Vec::new(),
+        }
+    }
+}
+
+/// A first stage that takes typed input, as the `claude` harness opens one: it opens `write` in the server's typed input,
+/// waits on the entry's pipe, then sends what was queued turn by turn until a turn end finds nothing.
+#[derive(Clone)]
+struct Typed {
+    /// Whether the stage takes input, or is opened as one that takes none.
+    accepting: bool,
+    /// Each line the stage got, the prompt first.
+    lines: Arc<Mutex<Vec<String>>>,
+    /// A second pipe the stage waits on after it chose to end, so a test can send to a stage that is ending.
+    after_end: Option<PathBuf>,
+}
+
+struct Lines(Arc<Mutex<Vec<String>>>);
+
+impl LinePipe for Lines {
+    fn write_line(&mut self, line: &str) -> Result<(), PipeClosed> {
+        self.0.lock().unwrap().push(line.to_string());
+        Ok(())
+    }
+}
+
+struct TypedHarness {
+    typed: Typed,
+    inputs: StageInputs,
+    hold: Option<PathBuf>,
+}
+
+impl Harness for TypedHarness {
+    fn run_session(&mut self, session: &Session) -> SessionOutcome {
+        if session.stage == "write" {
+            let open = self.inputs.open("write", self.typed.accepting);
+            open.attach(
+                UserLines::new(Box::new(Lines(Arc::clone(&self.typed.lines)))),
+                "the prompt",
+            );
+            open.set_ends_at(4_102_444_800_000);
+            if let Some(hold) = &self.hold {
+                let _ = fs::read(hold);
+            }
+            let turns = open.turns();
+            while matches!(turns.turn_ended(), TurnEnd::Next(_)) {}
+            if let Some(after_end) = &self.typed.after_end {
+                let _ = fs::read(after_end);
+            }
+        }
+        SessionOutcome {
+            end: SessionEnd::Exited(0),
+            final_message: SUCCESS.to_string(),
+            errors_tail: String::new(),
+            final_cut: false,
+            errors_cut: false,
+            notes: Vec::new(),
+            stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -149,6 +217,8 @@ struct TestEntry {
     check_script: Mutex<Option<String>>,
     /// How many starts have been called, counted before the gate, so a test can wait until its requests are at work.
     entered: AtomicUsize,
+    /// Runs the first stage as one that takes typed input instead of on the fake harness. `None` does not.
+    typed: Mutex<Option<Typed>>,
     /// What the question at the terminal answers. `None` is no terminal to ask.
     asker: Mutex<Option<Asker>>,
     /// Set while a test plays a question that is open: a start is then refused as the entry of `flow view` refuses it.
@@ -272,6 +342,8 @@ impl RunEntry for TestEntry {
             .taps(&run_id, vec!["write".to_string(), "review".to_string()]);
         let hold = self.hold.clone();
         let live = self.live.clone();
+        let typed = self.typed.lock().unwrap().clone();
+        let inputs = request.inputs.clone();
         let console = self.console.lock().unwrap().clone();
         let replies = self.replies.lock().unwrap().clone();
         let cwd = self.project.to_string_lossy().into_owned();
@@ -290,15 +362,20 @@ impl RunEntry for TestEntry {
                 );
             }
             let clock = Rc::new(SimulatedClock::default());
-            let mut harness: Box<dyn Harness> = match live {
-                Some(live) => Box::new(LiveHarness {
+            let mut harness: Box<dyn Harness> = match (typed, live) {
+                (Some(typed), _) => Box::new(TypedHarness {
+                    typed,
+                    inputs,
+                    hold,
+                }),
+                (None, Some(live)) => Box::new(LiveHarness {
                     gate: live.gate,
                     launcher: SystemLauncher::with_grace_ms(500)
                         .with_stop_check(stop.clone())
                         .with_stop_poll(STOP_POLL_FOR_TESTS),
                     cwd,
                 }),
-                None => Box::new(
+                (None, None) => Box::new(
                     FakeHarness::new(script, Rc::clone(&clock))
                         .with_console(Some(taps))
                         .with_stop_check(stop.clone())
@@ -448,6 +525,7 @@ fn build_fixture_with(
         seen: Mutex::new(Vec::new()),
         check_script: Mutex::new(None),
         entered: AtomicUsize::new(0),
+        typed: Mutex::new(None),
         asker: Mutex::new(None),
         question_open: Arc::new(AtomicBool::new(false)),
         on_reservation: Mutex::new(None),
@@ -1666,7 +1744,7 @@ fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
 }
 
 /// What the server answers on each operation of the contract that it serves, with the method and path.
-const SERVED: [(&str, &str, &str); 18] = [
+const SERVED: [(&str, &str, &str); 20] = [
     ("createSession", "POST", "/api/session"),
     ("getWorkflow", "GET", "/api/workflow"),
     ("saveWorkflow", "PUT", "/api/workflow"),
@@ -1689,6 +1767,12 @@ const SERVED: [(&str, &str, &str); 18] = [
         "getStageOutput",
         "GET",
         "/api/runs/20261024-0412-a7b3c/stages/write/output",
+    ),
+    ("resumeRun", "POST", "/api/runs/20261024-0412-a7b3c/resume"),
+    (
+        "sendStageInput",
+        "POST",
+        "/api/runs/20261024-0412-a7b3c/stages/write/input",
     ),
     ("listAgents", "GET", "/api/agents"),
     ("listRuns", "GET", "/api/runs"),
@@ -3527,6 +3611,8 @@ fn dead_run(project: &Path) -> String {
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     };
     store.write_state(&run_id, &run.to_text()).unwrap();
     run_id
@@ -3588,6 +3674,8 @@ fn write_run_on(
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     };
     store.write_state(id, &run.to_text()).unwrap();
 }
@@ -4773,6 +4861,8 @@ fn put_run_with(
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     };
     if logged {
         store.write_state(&run_id, &run.to_text()).unwrap();
@@ -5524,6 +5614,8 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     };
     store.write_state(id, &run.to_text()).unwrap();
     assert_eq!(
@@ -5632,6 +5724,8 @@ fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run 
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     }
 }
 
@@ -8255,6 +8349,7 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         seen: Mutex::new(Vec::new()),
         check_script: Mutex::new(None),
         entered: AtomicUsize::new(0),
+        typed: Mutex::new(None),
         asker: Mutex::new(None),
         question_open: Arc::new(AtomicBool::new(false)),
         on_reservation: Mutex::new(None),
@@ -9970,6 +10065,740 @@ fn the_open_path_answers_405_with_allow_post() {
     }
 }
 
+/// `hello` with an output on `write`, so a resume from `review` has an output to compare.
+const HELLO_WRITES: &str = "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Say hello\nstages:\n  - name: write\n    agent: k-developer\n    outputs:\n      out: OUT.md\n  - name: review\n    agent: k-quality-assurance\n";
+
+/// A trusted run of the root `text` whose `review` stage gives no result, so the run halts there. Every stage after
+/// this one succeeds again.
+fn halted_at_review(f: &Fixture, text: &str) -> String {
+    write_root(f, text);
+    trust(f);
+    f.entry
+        .replies
+        .lock()
+        .unwrap()
+        .insert("review".to_string(), "no result here".to_string());
+    let started = call(f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(f, &run_id, "halted");
+    f.entry.replies.lock().unwrap().clear();
+    run_id
+}
+
+fn resume(f: &Fixture, run_id: &str, body: &str) -> Reply {
+    call(f, "POST", &format!("/api/runs/{run_id}/resume"), Some(body))
+}
+
+fn refused_for(reply: &Reply) -> (u16, String, String) {
+    let reason = reply
+        .json()
+        .get("reason")
+        .and_then(Json::as_str)
+        .unwrap_or("")
+        .to_string();
+    (reply.status, reply.code(), reason)
+}
+
+fn state_path(f: &Fixture, run_id: &str, file: &str) -> PathBuf {
+    f.project
+        .path()
+        .join(format!(".konductor/runs/{run_id}/{file}"))
+}
+
+/// Makes `write` of a halted run of `HELLO_WRITES` read as passed with `OUT.md` hashed as `text`, as a run whose
+/// harness wrote the file would have left it.
+fn passed_write_with_output(f: &Fixture, run_id: &str, text: &str) {
+    let path = state_path(f, run_id, "state.json");
+    let mut run = run_state(f.project.path(), run_id);
+    run.stages[0].status = StageStatus::Passed;
+    run.stages[1].status = StageStatus::Blocked(workflow_core::Reason::SessionFailed);
+    run.output_hashes = BTreeMap::from([(
+        "write".to_string(),
+        BTreeMap::from([("OUT.md".to_string(), sha256_hex(text.as_bytes()))]),
+    )]);
+    fs::write(&path, run.to_text()).unwrap();
+}
+
+#[test]
+fn resumerun_starts_a_new_run_at_the_stage_that_did_not_pass_and_leaves_the_old_one() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let before = fs::read(state_path(&f, &old, "state.json")).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let body = reply.json();
+    let new_id = body
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    assert_ne!(new_id, old);
+    assert_eq!(
+        body.get("resumed_from").and_then(Json::as_str),
+        Some(old.as_str())
+    );
+    let run = wait_for_status(&f, &new_id, "passed");
+    assert_eq!(
+        run.get("resumed_from").and_then(Json::as_str),
+        Some(old.as_str())
+    );
+    let seen = f.entry.seen.lock().unwrap().last().cloned().unwrap();
+    let carried = seen.resume().expect("a resume");
+    assert_eq!(
+        (carried.from, carried.resumed_from.as_str()),
+        (1, old.as_str())
+    );
+    assert_eq!(
+        seen.params.get("goal").map(String::as_str),
+        Some("Say hello")
+    );
+    assert_eq!(
+        fs::read(state_path(&f, &old, "state.json")).unwrap(),
+        before
+    );
+    let old_run = call(&f, "GET", &format!("/api/runs/{old}"), None).json();
+    let old_run = old_run.get("run").unwrap();
+    assert_eq!(old_run.get("status").and_then(Json::as_str), Some("halted"));
+    assert_eq!(old_run.get("resumed_from"), None);
+}
+
+#[test]
+fn resumerun_refuses_a_bad_body_an_unknown_run_and_a_run_that_did_not_halt() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    assert_eq!(resume(&f, &old, "{\"from\":\"write\"}").status, 400);
+    assert_eq!(resume(&f, &old, "{\"from_stage\":1}").status, 400);
+    assert_eq!(resume(&f, "20261024-0412-zzzzz", "{}").status, 404);
+    assert_eq!(resume(&f, "not-a-run", "{}").status, 404);
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &new_id, "passed");
+    assert_eq!(
+        refused_for(&resume(&f, &new_id, "{}")),
+        (409, "cannot_resume".to_string(), "not_halted".to_string())
+    );
+}
+
+#[test]
+fn resumerun_takes_from_stage_up_to_the_first_stage_that_did_not_pass() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let unknown = resume(&f, &old, "{\"from_stage\":\"deploy\"}");
+    assert_eq!(
+        (unknown.status, unknown.code()),
+        (400, "bad_request".to_string())
+    );
+    let reply = resume(&f, &old, "{\"from_stage\":\"write\"}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(&f, &new_id, "passed");
+    let seen = f.entry.seen.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(seen.resume().map(|r| r.from), Some(0));
+}
+
+#[test]
+fn resumerun_refuses_a_workflow_that_changed_or_was_not_kept_and_params_that_were_not_kept() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    write_root(&f, &HELLO.replace("Say hello", "Say hi"));
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")).2,
+        "workflow_changed".to_string()
+    );
+    // The copy and the file in its place both changed, so they agree with each other but not with the recorded hash.
+    let copy = state_path(&f, &old, "workflow.yml");
+    let edited = HELLO.replace("Say hello", "Say hi");
+    fs::write(&copy, &edited).unwrap();
+    write_root(&f, &edited);
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "workflow_changed");
+    fs::write(&copy, HELLO).unwrap();
+    write_root(&f, HELLO);
+    fs::remove_file(state_path(&f, &old, "params.json")).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        refused_for(&reply),
+        (
+            409,
+            "cannot_resume".to_string(),
+            "params_not_kept".to_string()
+        )
+    );
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("This run did not keep its params.")
+    );
+    fs::write(state_path(&f, &old, "params.json"), "{\"goal\":5}").unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "params_not_kept");
+    fs::remove_file(state_path(&f, &old, "workflow.yml")).unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "workflow_not_kept");
+    assert!(
+        f.entry.seen.lock().unwrap().len() == 1,
+        "no run was started"
+    );
+}
+
+#[test]
+fn resumerun_refuses_when_a_carried_output_changed_or_kept_no_hash() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v2").unwrap();
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")),
+        (
+            409,
+            "cannot_resume".to_string(),
+            "outputs_changed".to_string()
+        )
+    );
+    fs::remove_file(f.project.path().join("OUT.md")).unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_changed");
+    // A link to a file with the kept bytes is not the output either.
+    fs::write(f.project.path().join("OUT-copy.md"), "v1").unwrap();
+    std::os::unix::fs::symlink("OUT-copy.md", f.project.path().join("OUT.md")).unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_changed");
+    fs::remove_file(f.project.path().join("OUT.md")).unwrap();
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    let state = state_path(&f, &old, "state.json");
+    let mut run = run_state(f.project.path(), &old);
+    let hashes = std::mem::take(&mut run.output_hashes);
+    fs::write(&state, run.to_text()).unwrap();
+    assert_eq!(refused_for(&resume(&f, &old, "{}")).2, "outputs_not_kept");
+    run.output_hashes = hashes;
+    fs::write(&state, run.to_text()).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let run = wait_for_status(&f, &new_id, "passed");
+    let stages = run.get("stages").unwrap();
+    assert_eq!(
+        stages
+            .get("write")
+            .and_then(|s| s.get("status"))
+            .and_then(Json::as_str),
+        Some("passed")
+    );
+}
+
+#[test]
+fn resumerun_reads_trust_again_and_refuses_a_workflow_that_is_no_longer_trusted() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    fs::remove_file(f.home.path().join(".konductor/trust.json")).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code()),
+        (409, "trust_required".to_string())
+    );
+    assert!(
+        reply.body.contains("konductor flow trust hello"),
+        "{}",
+        reply.body
+    );
+}
+
+#[test]
+fn resumerun_reads_the_workflow_from_the_place_the_run_started_from() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let state = state_path(&f, &old, "state.json");
+    let mut run = run_state(f.project.path(), &old);
+    run.scope = Some("user".to_string());
+    fs::write(&state, run.to_text()).unwrap();
+    fs::write(user_file(&f, &run.workflow), HELLO).unwrap();
+    // A nearer project file of the same name does not stand in for the user file, whatever it holds.
+    fs::write(
+        project_file(&f, &run.workflow),
+        format!("{HELLO}# edited\n"),
+    )
+    .unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_ne!(refused_for(&reply).2, "workflow_changed", "{}", reply.body);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// sendStageInput
+
+fn input_path(run_id: &str, stage: &str) -> String {
+    format!("/api/runs/{run_id}/stages/{stage}/input")
+}
+
+fn input_body(text: &str) -> String {
+    let mut body = Json::object();
+    body.insert("text", Json::str(text));
+    body.compact()
+}
+
+fn send_input(f: &Fixture, run_id: &str, stage: &str, text: &str) -> Reply {
+    call(
+        f,
+        "POST",
+        &input_path(run_id, stage),
+        Some(&input_body(text)),
+    )
+}
+
+fn assert_code(reply: &Reply, status: u16, code: &str) {
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (status, code),
+        "{}",
+        reply.body
+    );
+}
+
+/// The text of the one text block of a user line the stage got.
+fn sent_text(line: &str) -> String {
+    let value = json::parse(line).unwrap();
+    value
+        .get("message")
+        .and_then(|m| m.get("content"))
+        .and_then(Json::as_array)
+        .and_then(|blocks| blocks.first())
+        .and_then(|block| block.get("text"))
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string()
+}
+
+/// A run whose first stage takes typed input and is held on a pipe.
+fn typed_held(typed: Typed) -> Held {
+    held_after(move |f| *f.entry.typed.lock().unwrap() = Some(typed))
+}
+
+fn typed(accepting: bool) -> Typed {
+    Typed {
+        accepting,
+        lines: Arc::new(Mutex::new(Vec::new())),
+        after_end: None,
+    }
+}
+
+/// Waits until the stage `write` of the held run takes input.
+fn wait_for_input_open(held: &Held) -> Json {
+    let until = Instant::now() + Duration::from_secs(10);
+    loop {
+        let reply = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None);
+        let stage = reply
+            .json()
+            .get("run")
+            .and_then(|run| run.get("stages"))
+            .and_then(|stages| stages.get("write"))
+            .cloned()
+            .unwrap();
+        if stage.get("input_open").is_some() {
+            return stage;
+        }
+        assert!(Instant::now() < until, "input never opened: {}", reply.body);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn typed_messages_reach_the_running_stage_in_order_as_one_turn() {
+    let _serial = one_at_a_time();
+    let shape = typed(true);
+    let lines = Arc::clone(&shape.lines);
+    let held = typed_held(shape);
+    let log = held.f.server.as_ref().unwrap().capture_log();
+    let stage = wait_for_input_open(&held);
+    assert_eq!(stage.get("input_open"), Some(&Json::Bool(true)));
+    assert_eq!(
+        stage.get("input_ends_at").and_then(Json::as_str),
+        Some("2100-01-01T00:00:00Z")
+    );
+    let reply = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None);
+    let review = reply
+        .json()
+        .get("run")
+        .and_then(|run| run.get("stages"))
+        .and_then(|stages| stages.get("review"))
+        .cloned()
+        .unwrap();
+    assert!(review.get("input_open").is_none(), "{}", reply.body);
+    let first = send_input(&held.f, &held.run_id, "write", "TYPED-MARKER-31 first");
+    assert_eq!(first.status, 202, "{}", first.body);
+    assert_eq!(first.body, "{\"queued\":0}");
+    let second = send_input(&held.f, &held.run_id, "write", "second\nline");
+    assert_eq!(second.body, "{\"queued\":1}");
+    held.release();
+    let run = wait_for_status(&held.f, &held.run_id, "passed");
+    let write = run.get("stages").and_then(|s| s.get("write")).unwrap();
+    assert!(write.get("input_open").is_none(), "{}", run.compact());
+    let lines = lines.lock().unwrap().clone();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(sent_text(&lines[0]), "the prompt");
+    assert!(
+        sent_text(&lines[1]).starts_with("TYPED-MARKER-31 first\n\nsecond\nline\n\n"),
+        "{}",
+        lines[1]
+    );
+    assert!(
+        !log.lock()
+            .unwrap()
+            .iter()
+            .any(|line| line.contains("TYPED-MARKER-31")),
+        "the log holds the text"
+    );
+    // After the stage ended, a message is refused as not running, and the answer never holds the text.
+    let late = send_input(&held.f, &held.run_id, "write", "TYPED-MARKER-31 late");
+    assert_code(&late, 409, "not_running");
+    assert!(!late.body.contains("TYPED-MARKER-31"));
+}
+
+#[test]
+fn a_stage_that_takes_no_input_is_input_off_and_shows_no_input_open() {
+    let _serial = one_at_a_time();
+    let held = typed_held(typed(false));
+    // The stage opens as off, so the refusal changes from not running to input off once it runs.
+    let until = Instant::now() + Duration::from_secs(10);
+    let reply = loop {
+        let reply = send_input(&held.f, &held.run_id, "write", "hello");
+        if reply.code() != "not_running" {
+            break reply;
+        }
+        assert!(Instant::now() < until, "{}", reply.body);
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_code(&reply, 409, "input_off");
+    let run = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None);
+    assert!(!run.body.contains("input_open"), "{}", run.body);
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+}
+
+#[test]
+fn a_message_to_a_stage_that_chose_to_end_is_stage_ending() {
+    let _serial = one_at_a_time();
+    let dir = TempDir::new("canvas-input-end");
+    let after_end = dir.path().join("after-end");
+    assert!(Command::new("mkfifo")
+        .arg(&after_end)
+        .status()
+        .unwrap()
+        .success());
+    let mut shape = typed(true);
+    shape.after_end = Some(after_end.clone());
+    let held = typed_held(shape);
+    wait_for_input_open(&held);
+    held.release();
+    let until = Instant::now() + Duration::from_secs(10);
+    let reply = loop {
+        let reply = send_input(&held.f, &held.run_id, "write", "too late");
+        if reply.status != 202 {
+            break reply;
+        }
+        assert!(Instant::now() < until, "{}", reply.body);
+    };
+    assert_code(&reply, 409, "stage_ending");
+    let run = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None);
+    assert!(!run.body.contains("input_open"), "{}", run.body);
+    release_pipe(&after_end);
+    wait_for_status(&held.f, &held.run_id, "passed");
+}
+
+#[test]
+fn the_twenty_first_message_for_one_turn_is_input_limit() {
+    let _serial = one_at_a_time();
+    let held = typed_held(typed(true));
+    wait_for_input_open(&held);
+    for n in 0..20 {
+        let reply = send_input(&held.f, &held.run_id, "write", "m");
+        assert_eq!(reply.body, format!("{{\"queued\":{n}}}"));
+    }
+    assert_code(
+        &send_input(&held.f, &held.run_id, "write", "m"),
+        409,
+        "input_limit",
+    );
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+}
+
+#[test]
+fn the_body_is_checked_before_the_run_and_a_command_like_text_is_input_command() {
+    let _serial = one_at_a_time();
+    let held = typed_held(typed(true));
+    wait_for_input_open(&held);
+    let unknown = "20261024-0412-zzzzz";
+    let at_limit = "a".repeat(16 * 1024);
+    let over = "a".repeat(16 * 1024 + 1);
+    for id in [held.run_id.as_str(), unknown, "not-a-run"] {
+        for body in [
+            "{}".to_string(),
+            "[]".to_string(),
+            "{\"text\":1}".to_string(),
+            "{\"text\":\"a\",\"more\":1}".to_string(),
+            input_body(&over),
+            input_body(&"é".repeat(8 * 1024 + 1)),
+            input_body("a\u{0}b"),
+            input_body(""),
+            input_body("  \n\t"),
+            input_body("\u{200b}\u{feff}"),
+        ] {
+            let reply = call(&held.f, "POST", &input_path(id, "write"), Some(&body));
+            assert_code(&reply, 400, "bad_request");
+        }
+        for text in [
+            "/compact",
+            "  @prompt",
+            "\u{feff}/x",
+            "see @ONE.txt",
+            "(@x)",
+        ] {
+            let reply = send_input(&held.f, id, "write", text);
+            assert_code(&reply, 400, "input_command");
+            assert_eq!(
+                reply.json().get("error").and_then(Json::as_str),
+                Some("A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.")
+            );
+        }
+    }
+    // A body that is right is looked at no further than its run.
+    for id in [unknown, "not-a-run"] {
+        let reply = send_input(&held.f, id, "write", "x");
+        assert_code(&reply, 404, "not_found");
+        assert_eq!(
+            reply.json().get("error").and_then(Json::as_str),
+            Some("There is no run with this id.")
+        );
+    }
+    let reply = send_input(&held.f, &held.run_id, "nothing", "x");
+    assert_code(&reply, 404, "not_found");
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("The run has no stage with this name.")
+    );
+    // A text of exactly 16 KiB, a mid-text slash and an `@` after a letter are messages.
+    assert_eq!(
+        send_input(&held.f, &held.run_id, "write", &at_limit).body,
+        "{\"queued\":0}"
+    );
+    assert_eq!(
+        send_input(&held.f, &held.run_id, "write", "a /b c@d").body,
+        "{\"queued\":1}"
+    );
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+}
+
+#[test]
+fn an_earlier_run_never_shows_input_open_for_the_stage_of_the_run_that_runs_now() {
+    let _serial = one_at_a_time();
+    let held = typed_held(typed(true));
+    wait_for_input_open(&held);
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+    let next = call(&held.f, "POST", "/api/run", Some(run_body()));
+    assert_eq!(next.status, 202, "{}", next.body);
+    let next_id = next
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let until = Instant::now() + Duration::from_secs(10);
+    while !call(&held.f, "GET", &format!("/api/runs/{next_id}"), None)
+        .body
+        .contains("input_open")
+    {
+        assert!(Instant::now() < until, "input never opened");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let earlier = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None);
+    assert_eq!(earlier.status, 200, "{}", earlier.body);
+    assert!(!earlier.body.contains("input_open"), "{}", earlier.body);
+    held.release();
+    wait_for_status(&held.f, &next_id, "passed");
+}
+
+#[test]
+fn a_run_that_ended_is_not_running_and_one_another_program_runs_is_not_this_server() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let project = f.project.path();
+    let passed = put_run(
+        project,
+        [StageStatus::Passed, StageStatus::Passed],
+        RunStatus::Passed,
+        false,
+    );
+    let reply = send_input(&f, &passed, "write", "x");
+    assert_code(&reply, 409, "not_running");
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("The stage is not running, so it takes no message.")
+    );
+    let (foreign, _owner) = foreign_run(&f);
+    let reply = send_input(&f, &foreign, "write", "x");
+    assert_code(&reply, 403, "not_this_server");
+    let run = call(&f, "GET", &format!("/api/runs/{foreign}"), None);
+    assert!(!run.body.contains("input_open"), "{}", run.body);
+}
+
+#[test]
+fn a_stage_on_the_fake_harness_opens_no_input_and_is_not_running() {
+    let _serial = one_at_a_time();
+    let held = held();
+    let reply = send_input(&held.f, &held.run_id, "write", "x");
+    assert_code(&reply, 409, "not_running");
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("The stage is not running, so it takes no message.")
+    );
+    let run = call(&held.f, "GET", &format!("/api/runs/{}", held.run_id), None);
+    assert!(!run.body.contains("input_open"), "{}", run.body);
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+}
+
+/// Sends `head` with no body bytes and gives the answer, or `None` when the server is still waiting for the body.
+fn answer_to_head(port: u16, head: &str) -> Option<Reply> {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_millis(1500)))
+        .unwrap();
+    stream.write_all(head.as_bytes()).unwrap();
+    let mut bytes = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => bytes.extend_from_slice(&chunk[..n]),
+            Err(_) if bytes.is_empty() => return None,
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
+    let status = head
+        .split(' ')
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    Some(Reply {
+        status,
+        headers: Vec::new(),
+        body: body.to_string(),
+    })
+}
+
+#[test]
+fn every_guard_refuses_an_input_before_its_body_is_read() {
+    let _serial = one_at_a_time();
+    let held = typed_held(typed(true));
+    wait_for_input_open(&held);
+    let port = held.f.port;
+    let token = held.token();
+    let path = input_path(&held.run_id, "write");
+    let head = |host: &str, origin: Option<&str>, auth: bool, kind: &str, length: usize| {
+        let mut head = format!("POST {path} HTTP/1.1\r\nHost: {host}\r\n");
+        if let Some(origin) = origin {
+            head.push_str(&format!("Origin: {origin}\r\n"));
+        }
+        if auth {
+            head.push_str(&format!("Authorization: Bearer {token}\r\n"));
+        }
+        head.push_str(&format!(
+            "Content-Type: {kind}\r\nContent-Length: {length}\r\n\r\n"
+        ));
+        head
+    };
+    let own_host = format!("127.0.0.1:{port}");
+    let own_origin = format!("http://127.0.0.1:{port}");
+    let json_type = "application/json";
+    // A head that passes every guard waits for its body, so an answer to the others came before any body was read.
+    assert!(
+        answer_to_head(
+            port,
+            &head(&own_host, Some(&own_origin), true, json_type, 20)
+        )
+        .is_none(),
+        "the server answered a good head before its body"
+    );
+    let rebound = format!("evil.example:{port}");
+    let cases = [
+        (
+            head(&rebound, Some(&own_origin), true, json_type, 20),
+            403,
+            "forbidden_host",
+        ),
+        (
+            head(&own_host, None, true, json_type, 20),
+            403,
+            "forbidden_origin",
+        ),
+        (
+            head(&own_host, Some("http://evil.example"), true, json_type, 20),
+            403,
+            "forbidden_origin",
+        ),
+        (
+            head(&own_host, Some(&own_origin), false, json_type, 20),
+            401,
+            "unauthorized",
+        ),
+        (
+            head(&own_host, Some(&own_origin), true, "text/plain", 20),
+            400,
+            "bad_request",
+        ),
+        (
+            head(&own_host, Some(&own_origin), true, json_type, 1_048_577),
+            413,
+            "too_large",
+        ),
+    ];
+    for (head, status, code) in cases {
+        let reply = answer_to_head(port, &head)
+            .unwrap_or_else(|| panic!("no answer before the body: {head}"));
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (status, code),
+            "{head}"
+        );
+    }
+    let get = call(&held.f, "GET", &path, None);
+    assert_eq!(get.status, 405);
+    assert_eq!(get.header("allow"), Some("POST"));
+    // Nothing reached the stage.
+    assert_eq!(
+        send_input(&held.f, &held.run_id, "write", "x").body,
+        "{\"queued\":0}"
+    );
+    held.release();
+    wait_for_status(&held.f, &held.run_id, "passed");
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // A session with no workflow open (`flow view` with no name)
 
@@ -10369,6 +11198,209 @@ fn with_nothing_open_the_library_the_runs_and_the_workflows_of_the_project_answe
         "{}",
         run_workflow.body
     );
+}
+
+/// A carried output that changes while the resume waits for `starts` is seen: the plan is made again once the other start
+/// has let go.
+#[test]
+fn resumerun_plans_again_once_no_other_start_runs_and_sees_an_output_changed_in_the_wait() {
+    let _serial = one_at_a_time();
+    let (f, release) = gated_fixture();
+    release.send(()).unwrap();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    f.entry.harness_missing.store(true, Ordering::SeqCst);
+    let entered = f.entry.entered.load(Ordering::SeqCst);
+    std::thread::scope(|scope| {
+        // This start holds `starts` inside the entry until the gate opens, and is then refused.
+        let holder = scope.spawn(|| call(&f, "POST", "/api/run", Some(run_body())));
+        wait_until("the other start to be in the entry", || {
+            f.entry.entered.load(Ordering::SeqCst) == entered + 1
+        });
+        let resumed = scope.spawn(|| resume(&f, &old, "{}"));
+        // The resume has made its first plan by now and waits for `starts`.
+        std::thread::sleep(Duration::from_millis(500));
+        fs::write(f.project.path().join("OUT.md"), "v2").unwrap();
+        release.send(()).unwrap();
+        assert_eq!(holder.join().unwrap().code(), "harness_unavailable");
+        // A resume that reached the entry would need the gate again.
+        let _ = release.send(());
+        assert_eq!(
+            refused_for(&resumed.join().unwrap()),
+            (
+                409,
+                "cannot_resume".to_string(),
+                "outputs_changed".to_string()
+            )
+        );
+    });
+}
+
+/// A run whose stages are not the workflow's and whose params are gone is refused for the workflow, which the contract
+/// checks first.
+#[test]
+fn resumerun_refuses_a_changed_stage_list_before_it_reads_the_params() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let mut run = run_state(f.project.path(), &old);
+    run.stages[1].name = "check".to_string();
+    fs::write(state_path(&f, &old, "state.json"), run.to_text()).unwrap();
+    fs::remove_file(state_path(&f, &old, "params.json")).unwrap();
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")),
+        (
+            409,
+            "cannot_resume".to_string(),
+            "workflow_changed".to_string()
+        )
+    );
+}
+
+#[test]
+fn resumerun_gives_the_carried_stage_its_events_first_and_then_runs_the_rest() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    // A carried stage starts no session, so a `write` that ran again would block on this reply.
+    f.entry
+        .replies
+        .lock()
+        .unwrap()
+        .insert("write".to_string(), "no result".to_string());
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let kinds: Vec<String> = follow(f.port, f.token.as_deref().unwrap(), &new_id)
+        .iter()
+        .map(kind_of)
+        .filter(|kind| !kind.starts_with("console"))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "write running",
+            "write passed",
+            "review running",
+            "review passed",
+            "run_finished passed"
+        ]
+    );
+}
+
+#[test]
+fn resumerun_is_refused_as_a_start_is_while_another_run_holds_the_workspace_or_the_harness_is_missing(
+) {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    f.entry.harness_missing.store(true, Ordering::SeqCst);
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code()),
+        (409, "harness_unavailable".to_string()),
+        "{}",
+        reply.body
+    );
+    let other = OtherOwner::start(f.project.path(), "20261024-0412-a7b3c");
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code()),
+        (409, "already_running".to_string()),
+        "{}",
+        reply.body
+    );
+    drop(other);
+    assert_eq!(f.entry.seen.lock().unwrap().len(), 1, "no run was started");
+}
+
+/// A run that still reads `running` but whose owner is gone is ended by the resume's read, as by any read, and then
+/// resumed.
+#[test]
+fn resumerun_ends_a_running_run_whose_owner_is_gone_and_resumes_it() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let mut run = run_state(f.project.path(), &old);
+    run.status = RunStatus::Running;
+    run.finished_at = None;
+    run.exit_code = None;
+    run.stages[1].status = StageStatus::Running;
+    run.owner = Owner {
+        pid: 4_000_000,
+        started: "2026-01-01T00:00:00Z".to_string(),
+    };
+    fs::write(state_path(&f, &old, "state.json"), run.to_text()).unwrap();
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let ended = run_state(f.project.path(), &old);
+    assert_eq!(ended.status, RunStatus::Halted);
+    assert_eq!(
+        ended.stages[1].status,
+        StageStatus::Blocked(workflow_core::Reason::SessionFailed)
+    );
+}
+
+/// A run that holds the workspace while the resume plans again can still write a carried output and end before the
+/// entry looks at the lock. The resume must not start on the old plan.
+#[test]
+fn resumerun_is_refused_while_another_run_holds_the_workspace_as_it_plans_again() {
+    let _serial = one_at_a_time();
+    let (f, release) = gated_fixture();
+    release.send(()).unwrap();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    let mut other = Some(OtherOwner::start(f.project.path(), "20261024-0412-a7b3c"));
+    let entered = f.entry.entered.load(Ordering::SeqCst);
+    let reply = std::thread::scope(|scope| {
+        let resumed = scope.spawn(|| resume(&f, &old, "{}"));
+        wait_until("the resume to answer or reach the entry", || {
+            resumed.is_finished() || f.entry.entered.load(Ordering::SeqCst) > entered
+        });
+        if !resumed.is_finished() {
+            // The other run writes the carried output as its last act and lets go of the workspace.
+            fs::write(f.project.path().join("OUT.md"), "v2").unwrap();
+            drop(other.take());
+            release.send(()).unwrap();
+        }
+        resumed.join().unwrap()
+    });
+    drop(other);
+    assert_ne!(reply.status, 202, "{}", reply.body);
+    assert_eq!(reply.code(), "already_running", "{}", reply.body);
+}
+
+/// A resume asks the trust question as a start does, and each answer maps as it does for a start.
+#[test]
+fn resumerun_asks_the_trust_question_as_a_start_does() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    fs::remove_file(f.home.path().join(".konductor/trust.json")).unwrap();
+    play(&f, Arc::new(|_| TrustAnswer::No));
+    assert_eq!(resume(&f, &old, "{}").code(), "trust_declined");
+    play(&f, Arc::new(|_| TrustAnswer::Busy));
+    assert_eq!(resume(&f, &old, "{}").code(), "trust_pending");
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    let trust = trusting(f.home.path().to_path_buf(), f.entry.repo_key());
+    play(
+        &f,
+        Arc::new(move |request| {
+            seen.lock().unwrap().push(request.name.to_string());
+            trust(request)
+        }),
+    );
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    assert_eq!(*asked.lock().unwrap(), ["hello"]);
 }
 
 fn library_run_body(name: &str) -> String {

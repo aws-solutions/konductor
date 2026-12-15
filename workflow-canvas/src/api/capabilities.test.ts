@@ -6,11 +6,14 @@ import {
   LIVE_OUTPUT_UNAVAILABLE,
   createReasonOf,
   libraryReasonsOf,
+  libraryRunServed,
   liveOutputReasonOf,
+  runResumeServed,
   runStopServed,
   runWorkflowServed,
   serves,
   stageOutputServed,
+  stageInputServed,
 } from './capabilities';
 
 /** What the Rust server of this release lists. */
@@ -48,6 +51,14 @@ describe('serves', () => {
 
   it('counts a session that lists nothing at all as serving nothing', () => {
     expect(serves([], 'getRun')).toBe(false);
+  });
+});
+
+describe('stageInputServed', () => {
+  it('offers the typed-message box only on a session that lists the call', () => {
+    expect(stageInputServed([...EVERY_OPERATION, 'sendStageInput'])).toBe(true);
+    expect(stageInputServed(EVERY_OPERATION)).toBe(false);
+    expect(stageInputServed(undefined)).toBe(false);
   });
 });
 
@@ -126,5 +137,29 @@ describe('stageOutputServed', () => {
 
   it('does not read it on a session that lists nothing', () => {
     expect(stageOutputServed(undefined)).toBe(false);
+  });
+});
+
+describe('runResumeServed', () => {
+  it('offers Resume only on a session that lists the call', () => {
+    expect(runResumeServed([...EVERY_OPERATION, 'resumeRun'])).toBe(true);
+    expect(runResumeServed(EVERY_OPERATION)).toBe(false);
+  });
+
+  it('does not offer it on a session that lists nothing', () => {
+    expect(runResumeServed(undefined)).toBe(false);
+  });
+});
+
+describe('libraryRunServed', () => {
+  it('runs a Library recipe as it ships only on a session that lists the feature', () => {
+    expect(libraryRunServed([...EVERY_OPERATION, 'startLibraryRun'])).toBe(
+      true,
+    );
+    expect(libraryRunServed(EVERY_OPERATION)).toBe(false);
+  });
+
+  it('does not run one on a session that lists nothing', () => {
+    expect(libraryRunServed(undefined)).toBe(false);
   });
 });

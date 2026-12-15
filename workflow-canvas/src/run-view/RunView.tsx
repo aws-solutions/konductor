@@ -7,6 +7,7 @@ import type { ExecutionState } from '../execution/core';
 import { RunFloor } from '../execution/RunFloor';
 import type { ReasonSentence } from '../execution/core/stage-detail';
 import type { ReadStageOutput } from '../execution/core/stage-output';
+import type { StageInputPorts } from '../execution/use-stage-input';
 import { TrustDialog } from '../execution/TrustDialog';
 import { MessageText } from '../workflow/MessageText';
 import { FollowAlerts } from './FollowAlerts';
@@ -77,6 +78,7 @@ export function RunView({
   liveOutputReason,
   stageOutputReason,
   readStageOutput,
+  stageInput,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
   controller: RunController;
@@ -122,20 +124,23 @@ export function RunView({
    * serve it.
    */
   readStageOutput?: ReadStageOutput | undefined;
+  /** The calls of the Agent tab's typed-message box, on a server that has them. */
+  stageInput?: StageInputPorts | undefined;
 }) {
   const { follow, history, notice, stopState } = controller;
   const goingNote = stopNote(controller.stopServed, stopState);
   // A run that has just started takes the keyboard to the Agent view's
   // heading. The Run the person pressed goes with the panel it was in, so
   // without this the focus fell to the document body and a keyboard user
-  // lost their place.
+  // lost their place. A run taken from the list was not asked for, so it
+  // leaves the keyboard where it is.
   // The run itself is announced once, by the one live region of the page.
   const startFocus = useRef({ runId: controller.runId, request: 0 });
   if (startFocus.current.runId !== controller.runId) {
     startFocus.current = {
       runId: controller.runId,
       request:
-        controller.runId === undefined
+        controller.runId === undefined || controller.runFromList
           ? startFocus.current.request
           : startFocus.current.request + 1,
     };
@@ -225,6 +230,7 @@ export function RunView({
         onAttention={controller.openAttention}
         focusRequest={startFocus.current.request}
         reasonSentence={reasonSentence}
+        stageInput={stageInput}
       />
     </SpaceBetween>
   );

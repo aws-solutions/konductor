@@ -10,6 +10,8 @@ import {
   isHarness,
   isObject,
   parseIntent,
+  errorReasonOf,
+  parseRunResumed,
   parseRunStarted,
   parseStageOutput,
   parseWorkflowDocument,
@@ -32,6 +34,8 @@ import { isStageOutputs } from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import type { StopRun } from '../run-view/run-stop';
+import type { ResumeRun } from '../runs-view/run-resume';
+import type { SendStageInput } from '../execution/core/stage-input';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
@@ -110,6 +114,14 @@ function startUnsureOf(error: unknown): RunStartUnsure | undefined {
     : undefined;
 }
 
+/**
+ * A ready shipped workflow opened read-only, with its inputs read from the
+ * same answer, so the recipe drawn and the recipe run are one text.
+ */
+export interface LibraryDocument extends WorkflowDocument {
+  readonly extras: WorkflowExtras;
+}
+
 /** How long one of these calls may take before the page gives up on it. */
 export const NEXT_REQUEST_TIMEOUT_MS = 15_000;
 
@@ -123,11 +135,14 @@ export interface NextPorts {
   ) => Promise<readonly AgentOption[]>;
   /** Lists the shipped workflows. */
   readonly listLibrary: (signal?: AbortSignal) => Promise<LibraryEntry[]>;
-  /** Opens one ready shipped workflow read-only. */
+  /**
+   * Opens one ready shipped workflow read-only, with the default goal, params
+   * and checks read from the same answer, for a run of it as it ships.
+   */
   readonly getLibrary: (
     name: string,
     signal?: AbortSignal,
-  ) => Promise<WorkflowDocument>;
+  ) => Promise<LibraryDocument>;
   /** Copies a ready shipped workflow under a new name. */
   readonly copyLibrary: (
     name: string,
@@ -203,6 +218,17 @@ export interface NextPorts {
    * session lists `getStageOutput` is asked.
    */
   readonly readStageOutput: ReadStageOutput;
+  /**
+   * Asks the server to resume a halted run, as `POST /api/runs/{id}/resume`
+   * does with `{}`. Only a server whose session lists `resumeRun` is asked.
+   */
+  readonly resumeRun: ResumeRun;
+  /**
+   * Sends a typed message to a running stage, as
+   * `POST /api/runs/{id}/stages/{stage}/input` does. Only a server whose
+   * session lists `sendStageInput` is asked.
+   */
+  readonly sendStageInput: SendStageInput;
   /** Checks a text and keeps the lines of each stage of its view. */
   readonly validate: (
     request: ValidateRequest,
@@ -488,10 +514,17 @@ function runStageStateOf(value: unknown): RunStageState {
   if (outputs !== undefined && !isStageOutputs(outputs)) {
     throw new ApiError(BAD_REPLY, 200);
   }
+  const open = status === 'running' && stage?.input_open === true;
+  const endsAt =
+    open && typeof stage?.input_ends_at === 'string'
+      ? timestampMs(stage.input_ends_at)
+      : undefined;
   return {
     status,
     ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
     ...(status === 'passed' && outputs !== undefined ? { outputs } : {}),
+    ...(open ? { inputOpen: true as const } : {}),
+    ...(endsAt === undefined ? {} : { inputEndsAt: endsAt }),
   };
 }
 
@@ -536,6 +569,15 @@ function harnessOf(body: unknown): string {
   const harness = isObject(run) ? run.harness : undefined;
   if (!isHarness(harness)) throw new ApiError(BAD_REPLY, 200);
   return harness;
+}
+
+// The 202 of a typed message: how many wait ahead of it.
+function queuedOf(body: unknown): number {
+  const queued = isObject(body) ? body.queued : undefined;
+  if (typeof queued !== 'number' || !Number.isInteger(queued) || queued < 0) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  return queued;
 }
 
 // The answer of `GET /api/runs/{id}/workflow`, whose two fields are both
@@ -705,6 +747,7 @@ export function createNextPorts(
       [],
       undefined,
       errorFixOf(body),
+      errorReasonOf(body),
     );
   };
   const jsonPost = (body: unknown): RequestInit => ({
@@ -761,12 +804,17 @@ export function createNextPorts(
       agentsOf(await send('/api/agents', {}, signal)),
     listLibrary: async (signal) =>
       libraryOf(await send('/api/library', {}, signal)),
-    getLibrary: async (name, signal) =>
-      checkedDocumentOf(
-        await send(`/api/library/${encodeURIComponent(name)}`, {}, signal),
-        name,
-        true,
-      ),
+    getLibrary: async (name, signal) => {
+      const body = await send(
+        `/api/library/${encodeURIComponent(name)}`,
+        {},
+        signal,
+      );
+      return {
+        ...checkedDocumentOf(body, name, true),
+        extras: parseWorkflowExtras(body),
+      };
+    },
     copyLibrary: (name, as, signal) =>
       moveRoot(
         as,
@@ -906,6 +954,33 @@ export function createNextPorts(
         await send(
           `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/output?offset=${offset}`,
           {},
+          signal,
+        ),
+      ),
+    // A resume is not idempotent, so an outcome the page cannot know rejects
+    // as a start does, with `RunStartUnsure`, and is not offered again.
+    resumeRun: async (runId, signal) => {
+      let body: unknown;
+      try {
+        body = await send(
+          `/api/runs/${encodeURIComponent(runId)}/resume`,
+          jsonPost({}),
+          signal,
+        );
+      } catch (error) {
+        throw startUnsureOf(error) ?? error;
+      }
+      try {
+        return parseRunResumed(body);
+      } catch {
+        throw new RunStartUnsure(RUN_ACCEPTED_UNREADABLE);
+      }
+    },
+    sendStageInput: async (runId, stage, text, signal) =>
+      queuedOf(
+        await send(
+          `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/input`,
+          jsonPost({ text }),
           signal,
         ),
       ),

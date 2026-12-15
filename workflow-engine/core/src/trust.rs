@@ -109,16 +109,73 @@ fn push_frame(out: &mut Vec<u8>, kind: u8, path: &str, content: &[u8]) {
     out.extend_from_slice(content);
 }
 
-/// Whether running the workflow needs the user's confirmation: a project workflow always does, and so does any
-/// workflow with a `run` check, whatever its scope, because the check starts a program of the repo with the user's
-/// rights. Any workflow does in a repo that carries tool configuration files. Another user or shipped workflow needs
-/// none. A workflow that did not load (`None`) runs nothing and has no check.
+/// Why a workflow needs the user's confirmation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustReason {
+    /// The workflow is in the project, so it came with the repository.
+    ProjectWorkflow,
+    /// A `run` check starts a program of the repo with the user's rights.
+    RunCheck,
+    /// A stage with `typed_input` lets a person give a running agent a new prompt.
+    TypedInput,
+    /// The repository has tool configuration files that a headless run loads.
+    ToolConfig,
+}
+
+impl TrustReason {
+    /// The sentence that tells a user who cannot be asked why the workflow needs confirmation. A project workflow
+    /// gives none: that it is the project's own is the plain case.
+    pub fn sentence(self) -> Option<&'static str> {
+        match self {
+            TrustReason::ProjectWorkflow => None,
+            TrustReason::RunCheck => Some(
+                "The workflow has a `run` check, which starts a program with your rights, so it needs this in every \
+                 scope.",
+            ),
+            TrustReason::TypedInput => Some(
+                "The workflow has a stage with `typed_input`, which lets a person give a running agent a new prompt, \
+                 so it needs this in every scope.",
+            ),
+            TrustReason::ToolConfig => Some(
+                "This repository has tool configuration files that a headless run loads, so every workflow in it \
+                 needs this.",
+            ),
+        }
+    }
+}
+
+/// Every reason the workflow needs the user's confirmation, in a fixed order: a project workflow always does, and so
+/// does any workflow with a `run` check or a stage with `typed_input`, whatever its scope. Any workflow does in a repo
+/// that carries tool configuration files. Another user or shipped workflow needs none. A workflow that did not load
+/// (`None`) runs nothing and has no check.
+pub fn trust_reasons(
+    project_workflow: bool,
+    workflow: Option<&Workflow>,
+    config: &[ConfigFile],
+) -> Vec<TrustReason> {
+    let mut reasons = Vec::new();
+    if project_workflow {
+        reasons.push(TrustReason::ProjectWorkflow);
+    }
+    if workflow.is_some_and(Workflow::has_run_check) {
+        reasons.push(TrustReason::RunCheck);
+    }
+    if workflow.is_some_and(Workflow::has_typed_input) {
+        reasons.push(TrustReason::TypedInput);
+    }
+    if !config.is_empty() {
+        reasons.push(TrustReason::ToolConfig);
+    }
+    reasons
+}
+
+/// Whether running the workflow needs the user's confirmation: whether [`trust_reasons`] gives any.
 pub fn needs_trust(
     project_workflow: bool,
     workflow: Option<&Workflow>,
     config: &[ConfigFile],
 ) -> bool {
-    project_workflow || workflow.is_some_and(Workflow::has_run_check) || !config.is_empty()
+    !trust_reasons(project_workflow, workflow, config).is_empty()
 }
 
 /// What the gate makes of the recorded hash and of a `--trust` hash.
@@ -204,6 +261,18 @@ pub fn render_summary(input: &SummaryInput) -> String {
         for command in commands {
             out.push_str(&format!("  {}\n", plain_whole(&command)));
         }
+    }
+
+    for stage in input
+        .workflow
+        .stages
+        .iter()
+        .filter(|stage| stage.typed_input)
+    {
+        out.push_str(&format!(
+            "Stage `{}` takes typed messages while it runs.\n",
+            plain(&stage.name)
+        ));
     }
 
     out.push_str("\nFiles the trust hash covers:\n");

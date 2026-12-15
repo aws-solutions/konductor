@@ -38,6 +38,10 @@ impl Harness for Succeeds {
             final_message: DONE.to_string(),
             errors_tail: String::new(),
             notes: Vec::new(),
+            stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -138,6 +142,8 @@ impl ProcessLauncher for Scripted<'_> {
             output: step.output,
             head: String::new(),
             errors: step.errors,
+            output_cut: false,
+            errors_cut: false,
         }
     }
     fn group_state(&mut self, _: &ProcessGroup) -> GroupState {
@@ -190,6 +196,7 @@ fn stage(name: &str, done_when: &[&str]) -> Stage {
         template: None,
         outputs: Vec::new(),
         done_when: done_when.iter().map(|id| id.to_string()).collect(),
+        typed_input: false,
     }
 }
 

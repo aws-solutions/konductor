@@ -818,6 +818,9 @@ function readStage(
     outcomeEntry && readOutcome(outcomeEntry, [...path, 'outcome'], ctx);
   const outputs = readOutputs(entries.get('outputs'), path, ctx);
   const doneWhen = readDoneWhen(entries.get('done_when'), path, checkIds, ctx);
+  const typedEntry = entries.get('typed_input');
+  const typedInput =
+    typedEntry && readBoolean(typedEntry, [...path, 'typed_input'], ctx);
   if (!name || !agent) return undefined;
   const range = lineRangeOf(item, ctx.source);
   const stage: Stage = {
@@ -828,6 +831,7 @@ function readStage(
     ...(outcome === undefined ? {} : { outcome }),
     ...(outputs === undefined ? {} : { outputs }),
     ...(doneWhen === undefined ? {} : { done_when: doneWhen }),
+    ...(typedInput === true ? { typed_input: true as const } : {}),
     range,
   };
   // A prompt that was refused has its references left unread, as the engine does.

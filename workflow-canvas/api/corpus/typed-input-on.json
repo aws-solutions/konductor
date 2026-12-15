@@ -1,0 +1,41 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 2
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "Say hello"
+    },
+    "name": "typed-input-on",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "range": {
+          "end_line": 9,
+          "line": 7
+        },
+        "typed_input": true
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "check",
+        "range": {
+          "end_line": 12,
+          "line": 10
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

@@ -109,6 +109,8 @@ canvas calls. It covers these operations:
 | `GET /api/runs/{id}/workflow`              | `getRunWorkflow`      | Get the workflow a run used             |
 | `POST /api/runs/{id}/stop`                 | `stopRun`             | Ask a run to stop                       |
 | `GET /api/runs/{id}/stages/{stage}/output` | `getStageOutput`      | Read what a stage's session gave back   |
+| `POST /api/runs/{id}/resume`               | `resumeRun`           | Resume a halted run as a new run        |
+| `POST /api/runs/{id}/stages/{stage}/input` | `sendStageInput`      | Send a typed message to a running stage |
 
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
@@ -463,8 +465,12 @@ runs against the stub until the workflow server implements those routes.
 A server that lists the capability `startLibraryRun` also takes
 `POST /api/run` with `name: library/<name>` of a ready entry and runs it as it
 ships, with no copy and no move of the root. It needs trust only when the
-recipe has a `run` check or the repository has tool configuration files. The
-page does not offer it yet.
+recipe has a `run` check or the repository has tool configuration files. On
+such a server an opened ready entry has **Run**, which takes it to the Run view
+with the goal and params it declares, while the open recipe stays as it was.
+A finished Library run stays on Run until you leave Run. The Runs place does not
+list Library runs yet. A Library run refused for trust is asked for again from
+the Library entry.
 
 On a server that does not serve them, the page says so instead of calling
 them. The session's `capabilities` names every operation the server serves,
@@ -533,6 +539,8 @@ never fails a stage.
 
 `STUB_NO_ROOT=1` starts the session with no workflow open, as `konductor flow view` with no name does: the session has no
 `root`, and the calls that need one answer 409 `no_workflow_open` until `POST /api/workflow/open` or a create makes one.
+The page then opens on its start screen, which has no recipe to keep editing and lists the recipes to open. The two
+Library choices wait for a recipe, because the Library opens beside one.
 
 `STUB_WORKFLOW` picks the workflow of the session, to show the other answers of
 `POST /api/run`. `untrusted` refuses a run with `trust_required`. `blocked`
@@ -629,6 +637,12 @@ workflow that you save with changes needs `konductor flow trust <name>` again be
 command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
 `KONDUCTOR_LAUNCH_CODE` sets the launch code, as `STUB_LAUNCH_CODE` does for the stub. The e2e tests need the code
 `e2e-launch-code-0123456789` and a trusted workflow, so run `konductor flow trust <name> --yes` first.
+
+To reach `flow view` on another machine, forward its port over SSH with the loopback address on both ends and the same
+port number: `ssh -L 127.0.0.1:<port>:127.0.0.1:<port> <host>`. Never add `-g` or bind the forward to `0.0.0.0`.
+Anyone who can reach the forwarded port and holds the token can start runs and type messages to a stage that takes
+typed input. The server checks that `Host` names its own port, so a forward to another local port is answered
+`forbidden_host`.
 
 `npm run dev:real <path to konductor>` does those steps for you, on the temporary project that `scripts/e2e-real.sh`
 uses (see below). It builds `dist/` once if `dist/index.html` is missing, because `flow view` will not start without it;
@@ -1274,10 +1288,13 @@ has got, opens the declared checks and offers **Fit**.
 What a run is started with is in the page header, not in the view: **Run**
 there opens a panel with the **Goal** box and a box for every other param the
 recipe declares, with their declared defaults in them, and the **Run** inside
-that panel starts the run. Run stays off until the goal and every required
-input have values that fit the contract. While a run goes on, that place holds
-**Stop run** instead. On a server whose session lists `stopRun`, it calls
-`POST /api/runs/{id}/stop` with `{}` and reads **Stopping** while it asks.
+that panel starts the run. A recipe with no default goal has the outcome of
+its intent in the Goal box until the person types; a blank recipe's
+placeholder outcome leaves the box empty. Run stays off until the
+goal and every required input have values that fit the contract. While a run
+goes on, that place holds **Stop run** instead. On a server whose session
+lists `stopRun`, it calls `POST /api/runs/{id}/stop` with `{}` and reads
+**Stopping** while it asks.
 Once the server saves the ask, a line in the view says the stop was requested.
 A saved ask can be made again, as the contract allows. A 409 `not_running` says
 there was nothing to stop and reads the run once, as the poll does; any other
@@ -1289,7 +1306,11 @@ list `stopRun`, Stop run is off, which the control and a line in the view both
 say. Closing the page stops the reading, not the run.
 
 The past runs are not here: the **Runs** place is the list of them, and it
-draws the floor of the one that is opened.
+draws the floor of the one that is opened. A page with no run of its own, one
+it started or took up again after a reload, shows the newest run of that list
+once it has ended. That run takes no focus and is not announced, since nobody
+asked for it, and a run the page starts takes its place. A start the server
+refuses leaves it on show.
 
 - The drawing is the Design drawing of the file the run uses, built by
   `runDrawingSpec` and drawn by `RunDrawing` through the same
@@ -1352,7 +1373,19 @@ draws the floor of the one that is opened.
   run, and the agent and harness that run it all stay above the tabs, so none
   of them is hidden behind one. **Agent** is the tab a run is watched on:
   tiles for **Doing now**, **Time** and **Harness** over the output that
-  harness streams. **Output** lists the outputs the stage declares. For a
+  harness streams. For a recipe with a stage that sets `typed_input: true`,
+  on a server that lists `sendStageInput`, a message box sits under the
+  output while the run goes on. It is on only while the run read says
+  `input_open` for the stage, with the time left from `input_ends_at`, and
+  otherwise says why it is off. Enter sends and Shift+Enter adds a line. A
+  message that starts with `/`, or has an `@` at its start or after a
+  character that is not a letter or digit, is refused on the page with the
+  server's sentence, and any refusal shows the server's sentence. A dropped
+  connection, or a 202 whose body does not read, says the message may have
+  been sent, since the server may have queued it. The draft belongs to its
+  stage, so another stage shows an empty box. The text shows in the output
+  once, as the `[input]` lines the server streams back.
+  **Output** lists the outputs the stage declares. For a
   stage that passed, it then lists the paths the stage reported, under
   **Reported when it passed**: the server keeps the stage's own report and
   does not check those paths on disk. A passed stage with an empty list says
@@ -1612,11 +1645,18 @@ The code follows the ports-and-adapters split of the graph:
 ## The Runs place
 
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
-lists the past runs of the open recipe, newest first, with the state, the id,
-the start time and the goal of each, and an **Open** control per row. A row
-also shows how long its run took and its harness when the server lists them.
-Opening one shows its floor: the same drawing and Agent view as the Run view,
-for that run.
+is headed **Runs of <recipe>** and lists the past runs of the open recipe,
+newest first, with the state, the start time in the reader's time zone, the
+id and the goal of each, and an **Open** control per row. A row also shows how
+long its run took and its harness when the server lists them. Opening one
+shows its floor: the same drawing and Agent view as the Run view, for that
+run. Its head names the recipe, with the goal under it as the list has it.
+Its **Details**, shut until opened, give the run id with a copy control, the
+harness, start, finish, time taken, exit code, the state of each check (read
+from `GET /api/runs/{id}`), whether the file saved now under the same name
+differs from the run's own, and the goal as the list has it. A value the page
+has not got reads `Not known`; a run file it could not get reads
+`Not read. The page could not get it.`
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 
@@ -1663,10 +1703,11 @@ to Canvas returns to the canvas view it was left from.
   `changed`. The text is checked with `POST /api/validate`, whose `view` is
   what the floor draws, and the run's events are read only once that is done,
   in the order of that file. When `changed` is true the note above the
-  drawing says the recipe saved now is different, or could not be compared
-  with it, since the server also says `changed` when it cannot compare the
-  two. A session that lists nothing is not asked, because a server from
-  before that list has no such call. A run this page started is drawn from
+  drawing says the file saved now under the same name differs from the run's
+  file, or the server could not compare the two, since the server also says
+  `changed` when it cannot compare them. A session that lists nothing is not
+  asked, because a server from before that list has no such call. A run this
+  page started is drawn from
   the file it kept at that moment, as the Run view draws it, and asks for no
   copy.
 - **Without that file a past run is drawn against the file as it is saved
@@ -1701,6 +1742,20 @@ to Canvas returns to the canvas view it was left from.
   the opened run shows it, timed from the `run_finished` event of that run.
   The page reads `finished_at` and `harness` as optional, so it works with a
   server that lists them and one that does not.
+- **Resume picks a halted run up again.** On a server whose session lists
+  `resumeRun`, an opened halted run, a stopped one included, has **Resume**
+  in its head. It posts `{}`, so the new run starts at the first stage that
+  did not pass. The page follows the new run, as it follows a run it joined,
+  and its head says **Resumed from** the old run, which opens on a press.
+  The link comes from this page's own resume, so a run resumed elsewhere or
+  before a reload names none. A refusal shows in the page's words with the
+  fix, never the raw code, and the list of runs is read again. An ask is
+  still followed when the person moves on, but not after another recipe
+  opened or while a start of the page's own is in flight; a late answer or
+  refusal is then said in the page's live region, with the run's id. While
+  a run is going, Resume is off with its reason. A resume with no answer, or
+  a 202 the page cannot read, may have started a run, so it says the outcome
+  is not known and Resume stays off for that run until it is opened again.
 
 ## Theme
 
@@ -1743,9 +1798,10 @@ is a card rather than a control, so it keeps the card radius.
   words on it; light mode keeps it plain. Beside the title are the Design and
   Run switch, the saved, unsaved or running state, and, on Design, **Save** as
   an outlined pill with **Run** as the filled one. **Run** opens the Run view
-  rather than starting a run: a run takes a goal and whatever params the recipe
-  declares, and that view is what asks for them. On Run the header counts the
-  stages that passed out of all the run has, and neither Save nor Run is shown
+  with its goal panel open rather than starting a run: a run takes a goal and
+  whatever params the recipe declares, and that panel is what asks for them.
+  On Run the header counts the stages that passed out of all the run has, and
+  neither Save nor Run is shown
   there. The switch is a tab list drawn as segments: Tab reaches the selected
   one, and the arrow keys, Home and End select another.
 - The panes of the side column are labelled in the code font, small and

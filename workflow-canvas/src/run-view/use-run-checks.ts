@@ -5,11 +5,13 @@ import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
 /** The states as last read, and why the last read failed when it did. */
 export interface RunChecksState {
   readonly states: CheckStates;
+  /** Whether a read of this run's checks has answered yet. */
+  readonly answered: boolean;
   /** Why the last read failed; the states then stay as they were. */
   readonly failure?: string;
 }
 
-const NONE: RunChecksState = { states: {} };
+const NONE: RunChecksState = { states: {}, answered: false };
 
 const READ_FAILED = 'The checks of this run could not be read.';
 
@@ -55,23 +57,28 @@ export function useRunChecks({
     const { signal } = controller;
     void read(runId, signal)
       .then((states) => {
-        if (!signal.aborted) setHeld({ read, runId, states });
+        if (!signal.aborted) setHeld({ read, runId, states, answered: true });
       })
       .catch((error: unknown) => {
         if (signal.aborted) return;
-        setHeld((was) => ({
-          read,
-          runId,
-          states: was?.read === read && was.runId === runId ? was.states : {},
-          failure: messageOf(error),
-        }));
+        setHeld((was) => {
+          const same = was?.read === read && was.runId === runId;
+          return {
+            read,
+            runId,
+            states: same ? was.states : {},
+            answered: same ? was.answered : false,
+            failure: messageOf(error),
+          };
+        });
       });
     return () => controller.abort();
   }, [read, runId, reread]);
 
   if (read === undefined || runId === undefined) return NONE;
   if (held?.read !== read || held.runId !== runId) return NONE;
+  const { states, answered } = held;
   return held.failure === undefined
-    ? { states: held.states }
-    : { states: held.states, failure: held.failure };
+    ? { states, answered }
+    : { states, answered, failure: held.failure };
 }

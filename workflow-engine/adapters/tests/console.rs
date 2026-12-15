@@ -65,6 +65,7 @@ fn session(stage: &str) -> Session<'_> {
         agent: "agent",
         prompt: "prompt",
         time_limit_ms: 60_000,
+        typed_input: false,
     }
 }
 
@@ -188,6 +189,7 @@ fn launch_of<'a>(program: &'a str, args: &'a [String]) -> Launch<'a> {
         keep_output_bytes: 1024,
         keep_head_bytes: 0,
         merge_errors: false,
+        input: None,
     }
 }
 
@@ -285,6 +287,8 @@ impl ProcessLauncher for Plain {
             output: "plain".to_string(),
             head: String::new(),
             errors: String::new(),
+            output_cut: false,
+            errors_cut: false,
         }
     }
 
@@ -588,6 +592,8 @@ fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Ru
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     }
 }
 

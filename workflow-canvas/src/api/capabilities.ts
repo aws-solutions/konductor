@@ -84,6 +84,14 @@ export function runWorkflowServed(capabilities: Capabilities): boolean {
 }
 
 /**
+ * Whether a ready Library recipe can be run as it ships, with no copy. A
+ * server that does not list it keeps the Library as it was, with no Run.
+ */
+export function libraryRunServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'startLibraryRun');
+}
+
+/**
  * Whether Stop run may ask a run to stop. A server that does not list it
  * keeps Stop run off, with `CANNOT_STOP_RUN` to say why.
  */
@@ -98,6 +106,22 @@ export function runStopServed(capabilities: Capabilities): boolean {
  */
 export function stageOutputServed(capabilities: Capabilities): boolean {
   return lists(capabilities, 'getStageOutput');
+}
+
+/**
+ * Whether an opened halted run may be resumed. A server that does not list
+ * it shows no Resume and reads no `resumed_from`, so the page is as it was.
+ */
+export function runResumeServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'resumeRun');
+}
+
+/**
+ * Whether the Agent tab may offer a box to type to a running stage. A server
+ * that does not list it shows the tab as it was before the box.
+ */
+export function stageInputServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'sendStageInput');
 }
 
 /**

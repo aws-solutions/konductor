@@ -8,6 +8,7 @@ use std::fs;
 use std::io::Write;
 use std::sync::atomic::Ordering;
 
+use workflow_core::input::{is_blank, is_command_like, InputRefusal, StageInputs, MAX_INPUT_BYTES};
 use workflow_core::json::Json;
 use workflow_core::limits::{
     MAX_FILE_BYTES, MAX_GOAL_CHARS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES,
@@ -17,7 +18,10 @@ use workflow_core::rules::{
     code_points, decode_file, is_name, path_problem, MAX_SERVED_OUTPUTS, MAX_SERVED_PATH_BYTES,
 };
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
-use workflow_core::runner::{check_param, end_abandoned, prepare, sweep_abandoned, SweptGroup};
+use workflow_core::runner::{
+    check_param, end_abandoned, plan_resume, prepare, same_stages, sweep_abandoned, ResumeRefusal,
+    SweptGroup,
+};
 use workflow_core::time::{format_timestamp, is_run_id};
 use workflow_core::trust::sha256_hex;
 use workflow_core::view::{check_response, checked_view, diagnostics_json, stage_fields};
@@ -29,6 +33,7 @@ use crate::launcher::SystemLauncher;
 use crate::lookup::{Found, Lookup, Scope};
 use crate::members::{swept_lines, Audience};
 use crate::process::current_owner;
+use crate::project_files::ProjectDir;
 use crate::run_lock::FileRunLock;
 use crate::run_store::{FileRunStore, RUNS_DIR};
 use crate::stop::{holder, StopMarker, STOP_FILE};
@@ -57,6 +62,10 @@ impl ApiError {
             "forbidden_host" => (403, "The Host header does not match this server."),
             "forbidden_origin" => (403, "The Origin header does not match this server."),
             "read_only_workflow" => (403, "This workflow is read-only."),
+            "not_this_server" => (
+                403,
+                "This server did not start the run, so it cannot send a message to it.",
+            ),
             "not_found" => (404, "There is no such path."),
             "workflow_not_kept" => (404, "This run did not keep a copy of its workflow."),
             "no_output" => (404, "This stage kept no output."),
@@ -64,6 +73,18 @@ impl ApiError {
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
             "not_running" => (409, "The run is not running, so there is nothing to stop."),
+            "cannot_resume" => (409, "This run cannot be resumed."),
+            "input_off" => (409, "This stage does not take typed messages."),
+            "stage_ending" => (409, "The stage is ending, so the message was not sent."),
+            "input_limit" => (
+                409,
+                "The stage takes no more typed messages: it has had 20 typed turns, or 20 messages or 64 KiB wait for \
+                 the next one.",
+            ),
+            "input_command" => (
+                400,
+                "A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.",
+            ),
             "no_workflow_open" => (409, "No workflow is open. Open or create one first."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, "The workflow is not trusted yet."),
@@ -495,8 +516,6 @@ pub(super) fn start_run_with(
     let (goal, params) = read_params(body)?;
     let began_on = shared.root();
     let (name, found) = run_target(shared, &began_on, text_of(body, "name")?)?;
-    // What the trust record is keyed by and every trust answer names: `library/<name>` for a Library run.
-    let reference = found.reference(&name);
     let checked = check_text(&name, &found.text, &found.source);
     if !checked.is_valid() {
         return Err(invalid(&checked));
@@ -516,7 +535,34 @@ pub(super) fn start_run_with(
         found: &found,
         prepared: &prepared,
         events: &shared.events,
+        inputs: &shared.inputs,
     };
+    // A create holds `starts` while it moves the root, so a start of the root that waited for it sees the move here.
+    // A Library run does not read the root, so a move does not refuse it.
+    let unmoved = || {
+        if found.scope == Scope::Shipped || shared.root().generation == began_on.generation {
+            Ok(())
+        } else {
+            Err(stale_root())
+        }
+    };
+    let run_id = launch(shared, &request, &unmoved)?;
+    let mut body = Json::object();
+    body.insert("run_id", Json::str(&run_id));
+    Ok(Reply { status: 202, body })
+}
+
+/// The part of a start that `startRun` and `resumeRun` share: the server's own checks, then the entry, which reads trust
+/// again, takes the workspace lock and looks for the harness. `recheck` runs each time `starts` is taken, before the
+/// entry, so what the caller checked before it waited still holds once no other start can run. Gives the id of the new
+/// run.
+fn launch(
+    shared: &Shared,
+    request: &StartRequest,
+    recheck: &dyn Fn() -> Result<(), ApiError>,
+) -> Result<String, ApiError> {
+    // What the trust record is keyed by and every trust answer names: `library/<name>` for a Library run.
+    let reference = request.found.reference(request.name);
     // A refusal for trust is put to the person at the terminal once, with no lock held, and the start is then tried
     // again with the same request, so the bytes that were shown are the bytes that run.
     let mut asked = false;
@@ -526,11 +572,7 @@ pub(super) fn start_run_with(
             .starts
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // A create holds this lock while it moves the root, so a start of the root that waited for it sees the move
-        // here. A Library run does not read the root, so a move does not refuse it.
-        if found.scope != Scope::Shipped && shared.root().generation != began_on.generation {
-            return Err(stale_root());
-        }
+        recheck()?;
         // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock
         // before it looks for a live run, so a start either finishes before that or is refused here.
         if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
@@ -542,7 +584,7 @@ pub(super) fn start_run_with(
                 io_error("a run was refused because the server is stopping")
             });
         }
-        match shared.config.entry.start(&request) {
+        match shared.config.entry.start(request) {
             Err(StartRefusal::TrustRequired) if !asked => {
                 // The place for the question is taken while `starts` is still held, so a start that comes after this
                 // one sees a question pending, also while the checks before the question run. The place is let go
@@ -553,7 +595,7 @@ pub(super) fn start_run_with(
                 let Some(slot) = slot else {
                     return Err(ApiError::new("trust_pending"));
                 };
-                let answer = shared.config.entry.ask_to_trust(&request);
+                let answer = shared.config.entry.ask_to_trust(request);
                 drop(slot);
                 match answer {
                     TrustAnswer::Yes => {}
@@ -580,9 +622,7 @@ pub(super) fn start_run_with(
                 run_id: started.run_id,
                 handle: started.handle,
             });
-            let mut body = Json::object();
-            body.insert("run_id", Json::str(&run_id));
-            Ok(Reply { status: 202, body })
+            Ok(run_id)
         }
         Err(StartRefusal::TrustImpossible(fix)) => {
             Err(ApiError::new("trust_required").with("fix", Json::Str(fix)))
@@ -609,8 +649,9 @@ pub(super) fn start_run_with(
 }
 
 /// The contract's `Run`: the fields of the state document that it names, and no others, so the owner's process id and
-/// a session's process group stay on disk. `store` gives the size of each stage's output file.
-fn run_json(store: &FileRunStore, run: &Run) -> Json {
+/// a session's process group stay on disk. `store` gives the size of each stage's output file, and `inputs` is the
+/// typed input of this server when it started the run.
+fn run_json(store: &FileRunStore, run: &Run, inputs: Option<&StageInputs>) -> Json {
     let state = run.to_json();
     let mut out = Json::object();
     for key in [
@@ -625,18 +666,26 @@ fn run_json(store: &FileRunStore, run: &Run) -> Json {
         "order",
         "stages",
         "checks",
+        "resumed_from",
     ] {
         if let Some(value) = state.get(key) {
             out.insert(key, value.clone());
         }
     }
-    out.insert("stages", stages_json(store, run, state.get("stages")));
+    out.insert("stages", stages_json(store, run, state.get("stages"), inputs));
     out
 }
 
 /// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported, and
-/// `output_bytes`, the size of its output file when it kept one. A stage that has not passed has no paths.
-fn stages_json(store: &FileRunStore, run: &Run, kept: Option<&Json>) -> Json {
+/// `output_bytes`, the size of its output file when it kept one. A stage that has not passed has no paths. A stage
+/// that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when its time limit
+/// ends.
+fn stages_json(
+    store: &FileRunStore,
+    run: &Run,
+    kept: Option<&Json>,
+    inputs: Option<&StageInputs>,
+) -> Json {
     let mut stages = Json::object();
     for (index, stage) in run.stages.iter().enumerate() {
         let mut entry = kept
@@ -650,6 +699,12 @@ fn stages_json(store: &FileRunStore, run: &Run, kept: Option<&Json>) -> Json {
         entry.insert("outputs", Json::Array(paths));
         if let Some(bytes) = store.stage_output_size(&run.run_id, index, &stage.name) {
             entry.insert("output_bytes", Json::Number(bytes));
+        }
+        if let Some(inputs) = inputs.filter(|inputs| inputs.takes_input(&stage.name)) {
+            entry.insert("input_open", Json::Bool(true));
+            if let Some(ms) = inputs.ends_at_ms(&stage.name) {
+                entry.insert("input_ends_at", Json::str(&format_timestamp(ms)));
+            }
         }
         stages.insert(&stage.name, entry);
     }
@@ -799,7 +854,8 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .map_err(io_error)?
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
-    let mut answer = run_json(&store, &run);
+    let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
+    let mut answer = run_json(&store, &run, inputs);
     if let Some(params) = kept_params(&store, run_id) {
         answer.insert("params", params);
     }
@@ -951,8 +1007,238 @@ pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, Api
     })?;
     Ok(Reply {
         status: 202,
-        body: wrap(&store, &run),
+        body: wrap(shared, &store, &run),
     })
+}
+
+/// The refusal of a resume, with its reason.
+fn cannot_resume(reason: &str, message: impl Into<String>) -> ApiError {
+    ApiError::new("cannot_resume")
+        .message(message)
+        .with("reason", Json::str(reason))
+}
+
+/// `resumeRun`: the body, the run, the dead-owner rule, the state, the kept workflow, the kept params, `from_stage` and
+/// the outputs of the stages carried, in that order, and then what `startRun` checks: trust, read again on the kept
+/// bytes, an active run and the harness. The new run is a run of its own that names the old one in `resumed_from`, and
+/// the old run is not changed.
+///
+/// The plan is made again under `starts`, once no run holds the workspace, so a run that ended while the resume waited,
+/// or that was still writing when it came in, cannot have changed a carried output unseen.
+///
+/// shortcut: a `flow run` from a terminal that starts and ends between that second plan and the entry's look at the
+/// lock is not seen. Plan again inside the entry, under the workspace lock, if that window ever matters.
+pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, ApiError> {
+    only_fields(body, &["from_stage"])?;
+    let from_stage = text_of(body, "from_stage")?;
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(mut store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    let old = settled(shared, &mut store, run)?.ok_or_else(missing)?;
+    let refused = |refusal: ResumeRefusal| match refusal {
+        ResumeRefusal::UnknownStage => ApiError::new("bad_request").message(refusal.message()),
+        _ => cannot_resume(refusal.code(), refusal.message()),
+    };
+    if old.status != RunStatus::Halted {
+        return Err(refused(ResumeRefusal::NotHalted));
+    }
+    let found = kept_workflow(shared, &store, &old)?;
+    let checked = check_text(&old.workflow, &found.text, &found.source);
+    if !checked.is_valid() {
+        return Err(invalid(&checked));
+    }
+    let workflow = checked
+        .workflow
+        .clone()
+        .ok_or_else(|| io_error("the workflow was not resolved"))?;
+    // The stage list belongs to the kept workflow, so it is checked before the params, in the contract's order.
+    if !same_stages(&old, &workflow) {
+        return Err(refused(ResumeRefusal::StagesDiffer));
+    }
+    let not_kept = |message: &str| cannot_resume("params_not_kept", message);
+    let mut params = match store.read_params(run_id) {
+        Ok(Some(params)) => params,
+        Ok(None) => return Err(not_kept("This run did not keep its params.")),
+        Err(error) => {
+            let _ = writeln!(
+                std::io::stderr(),
+                "konductor flow view: run {run_id}: the kept params were not read: {}",
+                error.0
+            );
+            return Err(not_kept("The kept params of this run could not be read."));
+        }
+    };
+    // A blank goal is what a workflow's empty default gave, so the default gives it again.
+    let goal = params.remove("goal").filter(|goal| !goal.trim().is_empty());
+    let mut prepared =
+        prepare(workflow, goal.as_deref(), &params).map_err(|error| not_kept(&error.message()))?;
+    let mut files = ProjectDir::new(&shared.config.project_root);
+    let resume = plan_resume(&old, &prepared.workflow, from_stage.as_deref(), &mut files)
+        .map_err(refused)?;
+    prepared.resume_from(resume.clone());
+    let request = StartRequest {
+        name: &old.workflow,
+        checked: &checked,
+        found: &found,
+        prepared: &prepared,
+        events: &shared.events,
+        inputs: &shared.inputs,
+    };
+    let workflow = &prepared.workflow;
+    let unchanged = || {
+        // A run that holds the workspace can still write a carried output and end before the entry looks at the lock.
+        super::new_file::refuse_while_running(shared)?;
+        let now = read_run(&store, run_id)
+            .map_err(io_error)?
+            .ok_or_else(missing)?;
+        let mut files = ProjectDir::new(&shared.config.project_root);
+        match plan_resume(&now, workflow, from_stage.as_deref(), &mut files) {
+            Ok(again) if again == resume => Ok(()),
+            // A plan that differs means the halted run's state was rewritten in the wait. No reason names that, and
+            // the run is no longer the halted run the resume was asked for, so `not_halted` is the closest.
+            Ok(_) => Err(refused(ResumeRefusal::NotHalted)),
+            Err(refusal) => Err(refused(refusal)),
+        }
+    };
+    let new_id = launch(shared, &request, &unchanged)?;
+    let mut body = Json::object();
+    body.insert("run_id", Json::str(&new_id));
+    body.insert("resumed_from", Json::str(run_id));
+    Ok(Reply { status: 202, body })
+}
+
+/// The workflow a resume runs: the file in the place the run started from, found as `getRunWorkflow` finds it, which
+/// must have the bytes of the copy the run kept, and the copy the hash the run recorded.
+fn kept_workflow(shared: &Shared, store: &FileRunStore, run: &Run) -> Result<Found, ApiError> {
+    let changed = || {
+        cannot_resume(
+            "workflow_changed",
+            "The workflow changed since this run started, so it cannot be resumed.",
+        )
+    };
+    let Some(text) = store.read_workflow(&run.run_id).map_err(io_error)? else {
+        return Err(cannot_resume(
+            "workflow_not_kept",
+            "This run did not keep a copy of its workflow.",
+        ));
+    };
+    let copy_hash = sha256_hex(text.as_bytes());
+    if run.workflow_hash.as_deref() != Some(copy_hash.as_str()) {
+        return Err(changed());
+    }
+    let only = match place_of(run.scope.as_deref()) {
+        RunPlace::Unknown => return Err(changed()),
+        RunPlace::NotRecorded => None,
+        RunPlace::Known(scope) => Some(scope),
+    };
+    let lookup = Lookup::new(&shared.config.project_root, shared.config.home.as_deref())
+        .with_shipped(shared.config.library);
+    match lookup.find_in(&run.workflow, only).found {
+        Some(found) if sha256_hex(found.text.as_bytes()) == copy_hash => Ok(found),
+        _ => Err(changed()),
+    }
+}
+
+/// Whether the run this server started last is `run_id`. A server starts one run at a time, and its typed input
+/// belongs to that run.
+fn started_here(shared: &Shared, run_id: &str) -> bool {
+    shared
+        .active
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+        .is_some_and(|active| active.run_id == run_id)
+}
+
+/// `sendStageInput`: the body, the run, the stage, the state of the run, the server that started it, then what the
+/// stage itself says, in that order. The text goes only to the stage, its output file and its console events, cleaned.
+/// No answer of this route and no log line holds it.
+pub fn send_stage_input(
+    shared: &Shared,
+    run_id: &str,
+    stage: &str,
+    body: &Json,
+) -> Result<Reply, ApiError> {
+    send_stage_input_with(shared, run_id, stage, body, &|| {})
+}
+
+/// [`send_stage_input`], with `before_lock` called just before it takes the start lock, so a test can change the run
+/// while the send waits for it.
+pub(super) fn send_stage_input_with(
+    shared: &Shared,
+    run_id: &str,
+    stage: &str,
+    body: &Json,
+    before_lock: &dyn Fn(),
+) -> Result<Reply, ApiError> {
+    only_fields(body, &["text"])?;
+    let Some(text) = text_of(body, "text")? else {
+        return Err(ApiError::new("bad_request"));
+    };
+    if text.len() > MAX_INPUT_BYTES || text.contains('\0') {
+        return Err(ApiError::new("bad_request").message(
+            "A typed message must be at most 16384 bytes of UTF-8 and hold no NUL character.",
+        ));
+    }
+    if is_blank(&text) {
+        return Err(ApiError::new("bad_request").message("A typed message must not be blank."));
+    }
+    if is_command_like(&text) {
+        return Err(ApiError::new("input_command"));
+    }
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    if !run.stages.iter().any(|known| known.name == stage) {
+        return Err(ApiError::new("not_found").message("The run has no stage with this name."));
+    }
+    let not_running = || {
+        ApiError::new("not_running").message("The stage is not running, so it takes no message.")
+    };
+    if run.status != RunStatus::Running {
+        return Err(not_running());
+    }
+    // A start holds this lock while it makes a run active and opens its first stage, so the run checked here is the
+    // one whose stage the message reaches.
+    before_lock();
+    let _one_start = shared
+        .starts
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !started_here(shared, run_id) {
+        // A run that ended here, and a new one started, between the read above and this lock is not running.
+        let running = read_run(&store, run_id)
+            .map_err(io_error)?
+            .is_some_and(|run| run.status == RunStatus::Running);
+        return Err(if running {
+            ApiError::new("not_this_server")
+        } else {
+            not_running()
+        });
+    }
+    match shared.inputs.send(stage, &text) {
+        Ok(queued) => {
+            let mut body = Json::object();
+            body.insert("queued", Json::number(queued));
+            Ok(Reply { status: 202, body })
+        }
+        Err(InputRefusal::NotRunning) => Err(not_running()),
+        Err(refusal) => Err(ApiError::new(refusal.code())),
+    }
 }
 
 /// How many runs `listRuns` gives when `limit` is left out, and the most it gives.
@@ -1086,9 +1372,10 @@ pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> 
     ok(body)
 }
 
-fn wrap(store: &FileRunStore, run: &Run) -> Json {
+fn wrap(shared: &Shared, store: &FileRunStore, run: &Run) -> Json {
+    let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
     let mut body = Json::object();
-    body.insert("run", run_json(store, run));
+    body.insert("run", run_json(store, run, inputs));
     body
 }
 

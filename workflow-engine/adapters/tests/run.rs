@@ -599,6 +599,7 @@ fn session<'a>(stage: &'a str) -> Session<'a> {
         agent: "k-developer",
         prompt: "p",
         time_limit_ms: STAGE_TIME_LIMIT_MS,
+        typed_input: false,
     }
 }
 
@@ -1187,6 +1188,7 @@ fn a_script_with_writes_and_no_root_could_not_start_the_session() {
         agent: "k-architect",
         prompt: &prepared.prompts[0],
         time_limit_ms: STAGE_TIME_LIMIT_MS,
+        typed_input: false,
     });
     assert_eq!(outcome.end, SessionEnd::NotStarted);
     assert!(!project.path().join("DESIGN.md").exists());

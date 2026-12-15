@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import type { WorkflowChecks } from '../../api/types';
+import type { WorkflowChecks, WorkflowView } from '../../api/types';
 import type { FollowedRun, FollowedStage } from './run-follow';
 import {
   checkRows,
@@ -8,6 +8,7 @@ import {
   checksRereadKey,
   isVerified,
   stageCheckRows,
+  viewChecks,
 } from './run-checks';
 
 const ORDER = ['draft', 'review'];
@@ -171,5 +172,48 @@ describe('checksRereadKey', () => {
     expect(checksRereadKey('r2', run, false)).not.toBe(
       checksRereadKey('r1', run, false),
     );
+  });
+});
+
+describe('viewChecks', () => {
+  const stage = (name: string, doneWhen?: string[]) =>
+    ({
+      name,
+      kind: 'agent',
+      agent: 'k-developer',
+      range: { line: 1, end_line: 1 },
+      ...(doneWhen === undefined ? {} : { done_when: doneWhen }),
+    }) as WorkflowView['stages'][number];
+
+  it('takes the accept checks and each done_when of a drawn file', () => {
+    const view: WorkflowView = {
+      name: 'hello',
+      intent: {
+        outcome: 'Add a greeting',
+        accept: [
+          { id: 'readme-exists', file: 'README.md' },
+          { id: 'tests-pass', run: ['npm', 'test'] },
+        ],
+      },
+      stages: [stage('draft', ['readme-exists']), stage('review')],
+    };
+
+    expect(viewChecks(view)).toEqual({
+      declared: [
+        { id: 'readme-exists', kind: 'file' },
+        { id: 'tests-pass', kind: 'run' },
+      ],
+      doneWhen: { draft: ['readme-exists'] },
+    });
+  });
+
+  it('gives none for a file that declares no check', () => {
+    expect(
+      viewChecks({
+        name: 'hello',
+        intent: { outcome: 'Add a greeting' },
+        stages: [stage('draft')],
+      }),
+    ).toBeUndefined();
   });
 });

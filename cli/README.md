@@ -1260,30 +1260,43 @@ directory or anything bigger is treated as not there, and a link is never follow
   found, the session runs directly, `flow run` prints one `warning:` line on stderr at the start, and the limit lasts
   only while the owner does: after a SIGKILL of the owner the session has no limit until the next run ends it.
 
-  On `claude`, each stage is one headless session, `claude -p "<prompt>" --output-format json --agent <id>
-  --allowedTools "<rule>,<rule>"`, started in the project root. `--agent` runs the session as the stage's agent, with
-  its prompt, model and `tools`, and the `tools` list also caps which tools the session has. The prompt comes right
+  On `claude`, each stage is one headless session, `claude -p "<prompt>" --output-format stream-json --verbose --agent
+  <id> --allowedTools "<rule>,<rule>"`, started in the project root. `--agent` runs the session as the stage's agent,
+  with its prompt, model and `tools`, and the `tools` list also caps which tools the session has. The prompt comes right
   after `-p`, so `--allowedTools` cannot take it as a rule. `--allowedTools` gets one rule for each tool in the agent's
   `tools` key, so every tool the agent makes available runs without asking: `Agent(a, b)` becomes `Agent(a),Agent(b)`,
   and `Agent` and `mcp__server__*` pass through. A tool name that holds anything but letters, digits and `_ * : . -`, or
   that starts with `-`, an `Agent()` with no names, and a `tools` key that cannot be read give no `--allowedTools` at
   all, with one line on stderr. So does an agent with no `tools` key (every tool is available and none is approved) and
   an empty list. The runner passes no permission mode and no flag that skips permission checks, so a call that neither
-  the flag nor your settings allow is denied, and your settings can still deny a tool in `tools`. The final message is
-  the `result` field of the JSON reply. A reply that is not JSON, or has no `result`, gives an empty final message and
-  one line on stderr, and the exit status decides: not 0 is `SESSION_FAILED`, and 0 is `RESULT_MISSING`. The runner
-  keeps the first 64 KiB and the last 16 MiB of the output. `result` comes before the usage and denied-call fields, so
-  when a reply is longer than 16 MiB and has lost its start, a session that exited 0 is read from the first 64 KiB: its
-  top-level `result` string is used. If no complete `result` is in that head, the reply reads as above, and the stderr
-  line says the output was truncated. A session that exited with another status stays a failure whatever the head holds.
-  To go back, set `keep_head_bytes` to 0 in `claude_harness.rs` and drop the head scan. A reply with `"is_error": true`
-  is `SESSION_FAILED` whatever the exit status, with its text on stderr, secret-looking values hidden as best effort. A
-  failed session also shows the last 4 KiB of its standard error under the failure line, as on `kiro-cli`. Claude Code
-  looks for `.claude/agents` in the project root, in each folder above it up to the git top folder (the nearest wins),
-  and then in your home folder, and the catalog that checks the stages looks in the same places and in the same order.
-  If a stage's agent is in none of them, `flow run` exits `64` before the first stage, in the same way as on `kiro-cli`,
-  and a Kiro agent file of the same name does not count. The catalog finds the agent by its `name`, as Claude Code does
-  (see Trust below).
+  the flag nor your settings allow is denied, and your settings can still deny a tool in `tools`. The output is one JSON
+  message per line. As it comes, each assistant text and each tool call (its name and at most 200 bytes of what it was
+  called on) is a record in the stage's output file, and under `flow view` also a live line on the canvas Console. In
+  what a tool was called on, the value after a key name such as `password`, `token`, `secret`, `authorization`,
+  `api_key` or `bearer` is shown as `(not shown)`, and so are a URL's `user:password@` part and query values, and the
+  password of a command's `-u user:password` or `mysql -pPassword`. This is best effort too. It can miss a password
+  written in a form it does not know, such as another program's password flag or a URL password that holds a `?`, and
+  in a command it can hide a plain word after `token` or `secret`, as in `grep token src`. A sub-agent's text is shown and kept with the stage's own, mixed in. Thinking and tool results are never shown or kept.
+  A line over 64 KiB is cut, does not parse, and is kept as one `note` record with none of its text. The final message
+  is the `result` field of the last `result` message. Output with no `result` message, or whose last one has no
+  `result`, gives an empty final message and one line on stderr, and the exit status decides: not 0 is `SESSION_FAILED`,
+  and 0 is `RESULT_MISSING`. The runner keeps the last 16 MiB of the output and the first 64 KiB of each line, so when
+  the last `result` message is longer than 16 MiB, a session that exited 0 is read from the start of that line when its
+  top-level `result` string is complete there. Otherwise the reply reads as above, and the stderr line says the output
+  was truncated. A session that exited with another status stays a failure. A last `result` message with
+  `"is_error": true` is `SESSION_FAILED` whatever the exit status, with its text on stderr, secret-looking values
+  hidden as best effort (a short or dotted secret can still show). A failed session also shows the last 4 KiB of its
+  standard error under the failure line, as on `kiro-cli`.
+  A stage with `typed_input: true` takes no typed messages under `flow run`, and runs as above, with one note. In a run
+  that `flow view` started, it runs as `claude -p --input-format stream-json ... --permission-prompts none`, with the
+  prompt and each typed message on standard input (Claude Code 2.1.259 or later), and the canvas server takes the
+  messages with `POST /api/runs/{id}/stages/{stage}/input`. On `kiro-cli` such a stage runs as without it, with one
+  note.
+  Claude Code looks for `.claude/agents` in the project root, in each folder above it up to the git top folder (the
+  nearest wins), and then in your home folder, and the catalog that checks the stages looks in the same places and in
+  the same order. If a stage's agent is in none of them, `flow run` exits `64` before the first stage, in the same way
+  as on `kiro-cli`, and a Kiro agent file of the same name does not count. The catalog finds the agent by its `name`, as
+  Claude Code does (see Trust below).
 
   `kiro-cli-acp` and `claude-acp` run each stage through an ACP adapter, a program that speaks the Agent Client
   Protocol, version 1, with newline-delimited JSON on its standard input and output. The runner starts one adapter for
@@ -1361,11 +1374,26 @@ directory or anything bigger is treated as not there, and a link is never follow
   blocked, `stages/<index>-<stage>.jsonl` in the run folder (mode 0600, in a 0700 folder) keeps the prompt the session
   was given, its final message (the last 1 MiB), its standard error tail and the harness notes, as JSON Lines with
   secret-looking values shown as `(not shown)`. A session that gave back nothing writes no file. This is best effort: a
-  secret that does not look like one is kept. A failed write prints one `warning:` line and does not change the stage's
-  result. Each start removes `stages/` from all but the newest 20 runs, and keeps their `state.json`.
+  secret that does not look like one is kept. Beyond the console rules, the file also hides the value after a key name
+  such as `password=`, `token:` or `Authorization:`, the value of a `NAME=value` whose name holds one (`PGPASSWORD=`),
+  the user part and query values of a URL, a token with a full stop inside when a piece of it looks like a key
+  (`ya29.a0...`, the path of a webhook URL), and each line of a PEM block. A short secret with no key name before it, a
+  secret split over two lines and a PEM body whose `BEGIN` line was cut off can still be kept, and so can `mysql
+  -phunter2`, `curl -u bob:hunter2`, `password hunter2` (no `=` or `:`), a bare `Bearer abc123`, a `Cookie:` value and
+  an all lower case webhook path. These rules also hide some code and paths: `let token = get_token();` keeps `(not
+  shown));`, `def f(password: str)` keeps `password: (not shown)`, a query value such as `page=2` is hidden, and so is a
+  path such as `/Users/jsmith/Projects2/Foo.rs`.
+  When the session wrote more final message or standard error than was read, the launcher says so, and the file
+  then starts that text at its first whole line, after a `cut` record. A Claude Code `result` is read whole.
+  A failed write prints one `warning:` line and does not change the stage's result. Each start removes
+  `stages/` from all but the 20 runs with the latest ids, and keeps their `state.json`. Runs started in the same minute
+  sort by the random end of their id.
   On `kiro-cli-acp` and `claude-acp`, a stage's file keeps only the prompt and its final message for now.
-  While a session runs the state also holds `session_group`, its process group and
-  the start time of that group's leader, and the next state write after the session ends removes it. `flow run` makes
+  When a stage passes, the state keeps the SHA-256 of each output it declares in `output_hashes`
+  (none for a file over 16 MiB, or past 64 MiB for the stage), and a run that `flow view` resumed names the old run in
+  `resumed_from`. A resume refuses when one of those outputs of a stage it carries is gone or has other bytes. While a
+  session runs the state also holds `session_group`, its process group and the start time of that group's leader, and
+  the next state write after the session ends removes it. `flow run` makes
   sure `.konductor/.gitignore` has the line `runs/` (as `init` writes it) and adds it if it is missing,
   keeping every other line. Only one run is active in a workspace: the run holds an OS file lock on
   `.konductor/runs/lock`, which records the PID of the process that owns it, its start time (UTC, to the second) and the
@@ -1543,7 +1571,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   `no_project` (contract 1.30.0).
 
 **Trust.** A project workflow runs only after you confirm it, once for each workflow. So does any workflow with a
-`run` check, in every scope, because the check starts a program with your rights. The summary shows each command whole.
+`run` check, in every scope, because the check starts a program with your rights, and any workflow with a stage that
+sets `typed_input: true`, because typing lets a person give a running agent a new prompt. Without a terminal, the
+refusal says which of these applies. The summary shows each command whole.
 A program named by a relative path is marked "a program in the project". The loader refuses a `..` part in the
 program, but it reads only the text of the first word, so a link inside the repository can still point outside it.
 Read the command and not only the mark. Any other user workflow needs no confirmation, unless the

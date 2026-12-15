@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.35.0
+  version: 1.38.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -174,7 +174,16 @@ info:
     capability `startLibraryRun` when it does. Every other name that is not
     the root is still `read_only_workflow`, so no call that worked answers
     differently.
-    Version 1.35.0 only adds: the operation `getStageOutput` and the error
+    Version 1.34.0 only adds: the operation `resumeRun`, the error code
+    `cannot_resume` with its `reason`, and `resumed_from` on a run that a
+    resume started. A client that does not call `resumeRun` is not affected.
+    Version 1.36.0 only adds the optional `stages[].typed_input` key and the
+    `Stage.typed_input` field. A client that does not read it is not affected.
+    Version 1.37.0 only adds: the operation `sendStageInput`, the error
+    codes `input_command`, `not_this_server`, `input_off`, `stage_ending`
+    and `input_limit`, and `RunStage.input_open` and `input_ends_at`. A
+    client that does not call `sendStageInput` is not affected.
+    Version 1.38.0 only adds: the operation `getStageOutput` and the error
     code `no_output`, and a stage of a run gains `output_bytes`. A client that
     does not call `getStageOutput` is not affected, and one that sees
     `no_output` treats it like any other 404. It also adds the record kind
@@ -586,6 +595,7 @@ info:
     | `stages[].outputs`        | no                      | A mapping of output names to paths.                                                           | 2     |
     | `stages[].outputs.<name>` | no                      | A path the stage must leave behind, under an output name.                                     | 2     |
     | `stages[].done_when`      | no                      | A list of check ids from `intent.accept`. It defaults to an empty list.                        | 3a    |
+    | `stages[].typed_input`    | no                      | `true` or `false`. It defaults to `false`. `true` lets a person type to the stage while it runs. | 3a    |
 
     A later slice reserves more keys. A key in the table above with a later
     slice, or in the table below, is not an unknown key but a known one that
@@ -739,7 +749,7 @@ info:
     | `UNKNOWN_KEY`                 | the key                      | A mapping has a key that no slice plans. `suggestion` is the key of the tables above, among those this version reads, with the smallest edit distance (insertions, deletions and substitutions of code points), the first in the table if two tie, and only when that distance is at most 2. Otherwise it is left out. |
     | `DUPLICATE_KEY`               | the later key                | A key appears again in a mapping. Two keys are one key when their text is the same: the characters of the key after quotes and escapes are resolved, and before they are read as a number, boolean or null. So `1` and `'1'` are one key, but `true` and `True`, `1`, `1.0` and `0x1`, and `null` and `~` are each different keys. The first is used and the check goes on as if each later one were not there. It is reported once for each later one. An unknown key that is repeated has `UNKNOWN_KEY` at the first and `DUPLICATE_KEY` at each later one. |
     | `MISSING_KEY`                 | the mapping                  | `format`, `version`, `intent`, `stages`, `outcome`, a check's `id`, or a stage's `name` is absent. For `format` the `suggestion` is `format: konductor/1`. |
-    | `WRONG_TYPE`                  | the value                    | A value is the wrong kind, such as `stages` that is not a list, `intent` that is neither a mapping nor a string, `params` or `outputs` that is not a mapping, a check that is not a mapping, `run` or `done_when` that is not a list, a `required` that is not a boolean, or a `name`, `agent`, `format`, `version`, `outcome`, `prompt`, path, param, `params.goal`, `run` entry or `done_when` entry text that is not a string. A number or a boolean is not a string, so `version: 1.1`, `name: 123` and `name: true` are all this code. |
+    | `WRONG_TYPE`                  | the value                    | A value is the wrong kind, such as `stages` that is not a list, `intent` that is neither a mapping nor a string, `params` or `outputs` that is not a mapping, a check that is not a mapping, `run` or `done_when` that is not a list, a `required` or `typed_input` that is not a boolean, or a `name`, `agent`, `format`, `version`, `outcome`, `prompt`, path, param, `params.goal`, `run` entry or `done_when` entry text that is not a string. A number or a boolean is not a string, so `version: 1.1`, `name: 123` and `name: true` are all this code. |
     | `INVALID_NAME`                | the value, or the key        | A name, check id or agent id that is a string does not match the pattern above. A param name or an output name does not match its own pattern, reported at the key where it is written. |
     | `RESERVED_NAME`               | the stage's `name`           | A stage is named `start`, `end`, `run` or `halt`. |
     | `DUPLICATE_STAGE`             | the later stage's `name`     | A stage name is already used by an earlier stage. |
@@ -819,6 +829,8 @@ paths:
                   - getRunWorkflow
                   - getStageOutput
                   - stopRun
+                  - resumeRun
+                  - sendStageInput
                   - listRuns
                   - listLibrary
                   - getLibraryWorkflow
@@ -2987,6 +2999,315 @@ paths:
           $ref: '#/components/responses/TooLarge'
         '500':
           $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/resume:
+    post:
+      operationId: resumeRun
+      summary: Resume a halted run
+      description: |
+        Starts a new run that picks up where a `halted` run stopped. Send `{}`
+        to start at the first stage that did not pass, or name an earlier
+        stage in `from_stage` to run it and every stage after it again. The
+        stages before the start are not run: the new run takes them as
+        `passed`, with their `outputs`, from the old run, and its `checks`
+        start `deferred`, as for any new run. The new run has its own
+        `run_id` and names the old run in `resumed_from`. The old run is not
+        changed. A stopped run is `halted` too, so it can be resumed.
+
+        The new run uses the workflow the old run kept and the params it kept,
+        so no params are sent. The prompt files of the stages it runs are read
+        as they are now, as for `startRun`; trust, when the workflow needs it,
+        covers them. It is refused when the workflow in the place the old run
+        started from no longer has the bytes the old run kept, and when a
+        declared output of a stage before the start is gone or has other bytes
+        than when the last stage before the start that declares it passed. A
+        run keeps the SHA-256 of each declared output of a stage when the
+        stage passes. A file over 16 MiB, or past 64 MiB of one stage's
+        outputs, is not hashed, and a run from before hashes were kept has
+        none, so a resume after such a stage is refused.
+
+        The checks come in this order: the body (400 `bad_request`), the run
+        (404 `not_found`, for a malformed id as well), the state of the run,
+        the kept workflow, the kept params, `from_stage` (400 `bad_request`
+        for a name that is no stage), the outputs of the stages before the
+        start (each 409 `cannot_resume` with its `reason`), and then what
+        `startRun` checks: trust, read again on the kept workflow, an active
+        run and the harness. An active run is checked once before the plan is
+        made again, and so comes before trust.
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` of the halted run.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResumeRequest'
+            examples:
+              next:
+                value: {}
+              again:
+                value:
+                  from_stage: write
+      responses:
+        '202':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The new run was accepted and has started. Follow it with
+            `GET /api/runs/{id}` and its own `run_id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunResumed'
+              example:
+                run_id: 20261024-0501-k3m9q
+                resumed_from: 20261024-0412-a7b3c
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: There is no run with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There is no run with this id.
+                code: not_found
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The run cannot be resumed, and `reason` says why, or the new run
+            was refused as `startRun` refuses one: `trust_required`,
+            `trust_pending`, `trust_declined`, `already_running` or
+            `harness_unavailable`. A trust refusal is asked in the terminal of
+            `flow view` first, as for `startRun`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                changed:
+                  value:
+                    error: The output `DRAFT.md` of stage `write` changed since the stage passed.
+                    code: cannot_resume
+                    reason: outputs_changed
+                trust:
+                  value:
+                    error: The workflow is not trusted yet.
+                    code: trust_required
+                    fix: Run `konductor flow trust hello` in a terminal, then try again.
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The kept workflow no longer passes the checks of this server. The
+            answer has the `diagnostics` that `checkWorkflow` gives for it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: The workflow has errors.
+                code: invalid_workflow
+        '500':
+          $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/stages/{stage}/input:
+    post:
+      operationId: sendStageInput
+      summary: Send a typed message to a running stage
+      description: |
+        Queues one typed message for a stage that is running and takes typed
+        input: a stage whose recipe sets `typed_input: true`, in a run that
+        this server started, on a harness that can take it. Read
+        `input_open` on the stage in `getRun` before showing an input box.
+        The message reaches the agent when its current turn ends. It never
+        interrupts the agent. Every message queued during one turn goes in
+        the same next turn. When a turn ends and nothing is queued, the stage
+        ends and is judged on that turn, so a message after that is
+        refused. One time limit covers every turn of the stage, and
+        `input_ends_at` on the stage says when it ends.
+
+        The text is kept with the stage's output, cleaned as console lines
+        are, when it is sent to the agent, or at the end of the stage with a
+        note when the session ended before it was sent. When it is sent, it
+        is also a `console` event of the stage, cleaned, as one line per
+        line of text that starts with `[input] `. The server never writes it
+        to its log, and no other answer holds it.
+
+        The checks come in this order: the body (400 `bad_request`, then 400
+        `input_command`), the run (404 `not_found`, for a malformed id as
+        well), the stage (404 `not_found`), the state of the run (409
+        `not_running`), the server that started the run (403
+        `not_this_server`), then the stage itself (409 `not_running`,
+        `input_off`, `stage_ending` or `input_limit`).
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` that `POST /api/run` returned.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+        - name: stage
+          in: path
+          required: true
+          description: The name of a stage of the run.
+          schema:
+            $ref: '#/components/schemas/StageName'
+          example: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageInputRequest'
+            example:
+              text: Also cover the error path.
+      responses:
+        '202':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The message is queued for the stage's next turn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageInputQueued'
+              example:
+                queued: 0
+        '400':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The body is not valid (`bad_request`): not an object with one
+            string `text`, a blank text, a text over 16384 bytes of UTF-8, or
+            one that holds a NUL character. Or the text starts with `/`, past white space and
+            characters a reader shows as nothing, or holds an `@` at its start
+            or after any character that is not a letter or digit
+            (`input_command`), which the agent could read as a command, a saved
+            prompt or a file to attach. `a@b.com` passes. Sending it again
+            cannot help.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                body:
+                  value:
+                    error: The request body is not valid.
+                    code: bad_request
+                command:
+                  value:
+                    error: A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.
+                    code: input_command
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The `Host` or `Origin` is refused (`forbidden_host`,
+            `forbidden_origin`), or the run is running but this server did not
+            start it (`not_this_server`), as when `konductor flow run` started
+            it in a terminal. Only the server that started a run can type to
+            it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                host:
+                  value:
+                    error: The Host header does not match this server.
+                    code: forbidden_host
+                origin:
+                  value:
+                    error: The Origin header does not match this server.
+                    code: forbidden_origin
+                server:
+                  value:
+                    error: This server did not start the run, so it cannot send a message to it.
+                    code: not_this_server
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: There is no run with this id, or the run has no stage with this name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There is no run with this id.
+                code: not_found
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The stage cannot take the message now. `not_running`: the run or
+            the stage is not running, or its harness opens no stage for input
+            (the `fake` harness). `input_off`: the stage runs but takes no
+            typed input, because its recipe did not turn it on or its harness
+            cannot take it (`claude` older than 2.1.259, or `kiro-cli`).
+            `stage_ending`: the stage already chose to end. `input_limit`: the
+            stage has had 20 typed turns, or 20 messages or 64 KiB already wait
+            for its next turn. Read the run again with `getRun`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                running:
+                  value:
+                    error: The stage is not running, so it takes no message.
+                    code: not_running
+                off:
+                  value:
+                    error: This stage does not take typed messages.
+                    code: input_off
+                ending:
+                  value:
+                    error: The stage is ending, so the message was not sent.
+                    code: stage_ending
+                limit:
+                  value:
+                    error: >-
+                      The stage takes no more typed messages: it has had 20
+                      typed turns, or 20 messages or 64 KiB wait for the next
+                      one.
+                    code: input_limit
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '500':
+          $ref: '#/components/responses/StorageFailure'
   /api/runs/{id}/stages/{stage}/output:
     get:
       operationId: getStageOutput
@@ -3648,6 +3969,15 @@ components:
             that is not is `INVALID_VALUE` at the entry. A list of more than
             64 ids is `INVALID_VALUE`. The view has this key when the file has
             it, even when it is empty.
+        typed_input:
+          type: boolean
+          const: true
+          description: |
+            Whether a person may type messages to the stage's agent while it
+            runs. The view has this key only when the file sets it to `true`.
+            A file value that is not a boolean is `WRONG_TYPE`. A workflow
+            with such a stage always needs trust, and the trust summary names
+            the stage.
         range:
           $ref: '#/components/schemas/LineRange'
       examples:
@@ -4203,6 +4533,24 @@ components:
       properties:
         run_id:
           $ref: '#/components/schemas/RunId'
+    ResumeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        from_stage:
+          type: string
+          description: |
+            The stage the new run starts at. It must be a stage of the run, and
+            not later than the first stage that did not pass. Left out, the new
+            run starts at that first stage.
+    RunResumed:
+      type: object
+      required: [run_id, resumed_from]
+      properties:
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        resumed_from:
+          $ref: '#/components/schemas/RunId'
     Harness:
       type: string
       enum: [kiro-cli, claude, kiro-cli-acp, claude-acp, fake]
@@ -4276,6 +4624,19 @@ components:
             The size in bytes of the file that keeps what the stage's session
             gave back, which `getStageOutput` reads. It is left out when the
             stage kept none, as for a stage whose session has not ended.
+        input_open:
+          type: boolean
+          const: true
+          description: |
+            Present only while the stage is running and takes typed
+            messages. A message can still be refused with `input_limit`. It is
+            left out otherwise, and by a server that does not have
+            `sendStageInput`.
+        input_ends_at:
+          $ref: '#/components/schemas/Timestamp'
+          description: |
+            With `input_open`. When the one time limit of the stage ends. A
+            client shows the time left from it.
       allOf:
         - if:
             properties:
@@ -4299,6 +4660,29 @@ components:
               outputs:
                 type: array
                 maxItems: 0
+    StageInputRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: |
+            The message, as typed. Not blank, at most 16384 bytes of UTF-8,
+            with no NUL character, not starting with `/`, and with no `@` at
+            its start or after a character that is not a letter or digit.
+    StageInputQueued:
+      type: object
+      required: [queued]
+      properties:
+        queued:
+          type: integer
+          minimum: 0
+          maximum: 19
+          description: |
+            How many messages are queued ahead of this one. All of them are
+            sent in the same turn.
     StageOutputs:
       type: array
       maxItems: 256
@@ -4697,6 +5081,12 @@ components:
             kept, and for one whose kept params could not be read. A value may
             be a secret: the server keeps it in a file only the owner can read
             and never writes it to a log.
+        resumed_from:
+          $ref: '#/components/schemas/RunId'
+          description: |
+            The run this one resumed, for a run that `resumeRun` started.
+            Absent for any other run. `getRun` and the answer of `stopRun`
+            give it, and the list does not.
       allOf:
         - if:
             properties:
@@ -4764,12 +5154,18 @@ components:
         - forbidden_host
         - forbidden_origin
         - read_only_workflow
+        - not_this_server
         - not_found
         - no_output
         - method_not_allowed
         - conflict
         - already_running
         - not_running
+        - cannot_resume
+        - input_off
+        - stage_ending
+        - input_limit
+        - input_command
         - harness_unavailable
         - trust_required
         - trust_pending
@@ -4811,6 +5207,25 @@ components:
           description: With `invalid_workflow`.
           items:
             $ref: '#/components/schemas/Diagnostic'
+        reason:
+          type: string
+          description: |
+            With `cannot_resume`. Why the run cannot be resumed. A later release
+            may add reasons, so a client shows `error` for one it does not know.
+
+            - `not_halted`: the run is `running` or `passed`.
+            - `workflow_not_kept`: the run kept no copy of its workflow.
+            - `workflow_changed`: the workflow in the place the run started
+              from has other bytes than the copy, is gone, or has other stages.
+            - `params_not_kept`: the run kept no params, or they cannot be read
+              or are no longer valid for the workflow.
+            - `from_stage_later`: `from_stage` is after the first stage that
+              did not pass.
+            - `outputs_not_kept`: the last stage before the start that
+              declares an output kept no hash of it.
+            - `outputs_changed`: a declared output of a stage before the start
+              is gone or has other bytes than when the last stage before the
+              start that declares it passed.
         fix:
           type: string
           description: |

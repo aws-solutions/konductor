@@ -58,7 +58,7 @@
   border-bottom: 0;
 }
 
-.wf-runs-row .wf-runs-id {
+.wf-runs-row .wf-runs-when {
   flex: 1 1 200px;
 }
 
@@ -83,8 +83,13 @@
   color: var(--wf-runs-text-muted);
 }
 
-.wf-runs-id {
+.wf-runs-id,
+.wf-runs-recipe {
   font-family: var(--wf-font-code);
+}
+
+.wf-runs-recipe {
+  font-weight: 600;
 }
 
 .wf-runs-muted {

@@ -43,6 +43,8 @@ function portsOf(over: Partial<NextPorts> = {}): NextPorts {
         new ApiError('This stage kept no output.', 404, 'no_output'),
       ),
     ),
+    resumeRun: vi.fn(() => Promise.reject(new Error('No resume.'))),
+    sendStageInput: vi.fn(() => Promise.resolve(0)),
     readEvents: vi.fn(() =>
       Promise.resolve({
         ok: true,

@@ -50,6 +50,13 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
         new ApiError('This stage kept no output.', 404, 'no_output'),
       ),
     ),
+    resumeRun: vi.fn(() =>
+      Promise.resolve({
+        runId: '20261024-0501-k3m9q',
+        resumedFrom: '20261024-0412-a7b3c',
+      }),
+    ),
+    sendStageInput: vi.fn(() => Promise.resolve(0)),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),
     ) as unknown as NextPorts['readEvents'],

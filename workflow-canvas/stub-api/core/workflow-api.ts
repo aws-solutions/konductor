@@ -88,6 +88,7 @@ export class WorkflowApi {
    */
   private readonly trusted = new Map<string, string>();
   private otherRunStarted = false;
+  private otherRunId: string | undefined;
   /** The param values each run started with, by run id, as the real server keeps them apart from the run state. */
   private readonly runParams = new Map<string, Record<string, string>>();
 
@@ -279,7 +280,7 @@ export class WorkflowApi {
     if (!view) return;
     this.otherRunStarted = true;
     const stageNames = view.stages.map((stage) => stage.name);
-    this.runs.start(root, stageNames, goalOfOther(view), {
+    this.otherRunId = this.runs.start(root, stageNames, goalOfOther(view), {
       neverEnds: true,
       checks: checksOf(view),
     });
@@ -550,6 +551,143 @@ export class WorkflowApi {
   }
 
   /**
+   * Starts a new run that picks up a halted one at `fromStage`, or at its
+   * first stage that did not pass. The refusals come in the order of the
+   * contract: the run, its state, the kept workflow, the kept params,
+   * `fromStage`, then trust, a run that is active and the harness. The stub
+   * has no project files, so it never finds an output that changed.
+   */
+  resumeRun(
+    runId: string,
+    fromStage: string | undefined,
+  ): { run_id: string; resumed_from: string } {
+    this.findOtherRun();
+    const old = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
+    if (!old) throw new ApiError('not_found', 'There is no run with this id.');
+    if (old.status !== 'halted') {
+      throw cannotResume('not_halted', 'Only a halted run can be resumed.');
+    }
+    const text = this.runs.workflowText(runId);
+    if (text === undefined) {
+      throw cannotResume(
+        'workflow_not_kept',
+        'This run did not keep a copy of its workflow.',
+      );
+    }
+    const changed = () =>
+      cannotResume(
+        'workflow_changed',
+        'The workflow changed since this run started, so it cannot be resumed.',
+      );
+    if (this.changedSince(runId, old.workflow, text)) throw changed();
+    const check = checkWorkflowText(text, old.workflow);
+    if (!check.view) throw invalidWorkflow(check);
+    const view = check.view;
+    const names = view.stages.map((stage) => stage.name);
+    if (names.join('\n') !== old.order.join('\n')) throw changed();
+    const params = this.runParams.get(runId);
+    if (!params) {
+      throw cannotResume(
+        'params_not_kept',
+        'This run did not keep its params.',
+      );
+    }
+    const first = old.order.findIndex(
+      (name) => old.stages[name]?.status !== 'passed',
+    );
+    const from = fromStage === undefined ? first : names.indexOf(fromStage);
+    if (from === -1) {
+      throw new ApiError(
+        'bad_request',
+        '`from_stage` is not a stage of the workflow.',
+      );
+    }
+    if (from > first) {
+      throw cannotResume(
+        'from_stage_later',
+        `The run can resume from \`${old.order[first] ?? ''}\` or an earlier stage, the first stage that did not pass.`,
+      );
+    }
+    // The server looks for an active run before it plans again, so before trust.
+    const active = this.runs.activeRunId();
+    if (active) {
+      throw new ApiError(
+        'already_running',
+        'A run is already active in this workspace.',
+        { run_id: active },
+      );
+    }
+    // A shipped run needs trust only for a `run` check, as its start does, and is named by its `library/` id.
+    const shipped = this.runs.scopeOf(runId) === 'shipped';
+    const needsTrust = shipped
+      ? (view.intent.accept ?? []).some((check) => check.run !== undefined)
+      : this.trusted.get(old.workflow) !== sha256Hex(text);
+    if (needsTrust) {
+      throw trustRefusal(
+        shipped ? `library/${old.workflow}` : old.workflow,
+        this.behavior.trustQuestion,
+      );
+    }
+    if (this.behavior.harnessUnavailable) {
+      throw new ApiError(
+        'harness_unavailable',
+        `${HARNESS} is not installed.`,
+        { fix: `Install ${HARNESS} and sign in, then try again.` },
+      );
+    }
+    const newId = this.runs.start(
+      old.workflow,
+      names,
+      params.goal ?? '',
+      { ...this.planOfRun(view), from, resumedFrom: runId },
+      text,
+      this.runs.scopeOf(runId),
+    );
+    this.runParams.set(newId, { ...params });
+    return { run_id: newId, resumed_from: runId };
+  }
+
+  /**
+   * Answers a typed message for a stage of a run, in the order of the
+   * contract: the run, the stage, the state of the run, the server that
+   * started it, then the stage itself. A stage whose recipe turns typing on
+   * takes it as the `claude` harness would, and the stub sends it on at once,
+   * so none is ever queued ahead of it. Any other stage runs as the `fake`
+   * harness does, which opens no stage for typed input, so the stub never
+   * answers `input_off`. The text goes only into the run's output.
+   */
+  sendStageInput(
+    runId: string,
+    stage: string,
+    text: string,
+  ): { queued: number } {
+    this.findOtherRun();
+    const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
+    if (!run) throw new ApiError('not_found', 'There is no run with this id.');
+    if (!run.order.includes(stage)) {
+      throw new ApiError('not_found', 'The run has no stage with this name.');
+    }
+    if (run.status !== 'running') throw stageNotRunning();
+    if (runId === this.otherRunId) {
+      throw new ApiError(
+        'not_this_server',
+        'This server did not start the run, so it cannot send a message to it.',
+      );
+    }
+    switch (this.runs.typeInput(runId, stage, text)) {
+      case 'sent':
+        return { queued: 0 };
+      case 'input_limit':
+        throw new ApiError(
+          'input_limit',
+          'The stage takes no more typed messages: it has had 20 typed turns, or 20 messages wait for the next one.',
+        );
+      case 'not_running':
+        throw stageNotRunning();
+    }
+  }
+
+  /**
    * The events of a run after the `seq` given, as far as they have happened.
    * `nextAt` says when the next one happens, for a caller that waits for it.
    */
@@ -582,16 +720,21 @@ export class WorkflowApi {
     const { blocks, unwrittenOutput } = this.behavior;
     const checks = checksOf(view);
     const outputs = outputsOf(view);
+    const typed = view.stages
+      .filter((stage) => stage.typed_input === true)
+      .map((stage) => stage.name);
+    const typedInput = typed.length === 0 ? {} : { typedInput: typed };
     if (blocks) {
       return {
         block: { at: blocks.stage, reason: blocks.reason },
         checks,
         outputs,
+        ...typedInput,
       };
     }
     return declares(view, unwrittenOutput)
-      ? { unwritten: unwrittenOutput, checks, outputs }
-      : { checks, outputs };
+      ? { unwritten: unwrittenOutput, checks, outputs, ...typedInput }
+      : { checks, outputs, ...typedInput };
   }
 
   // A missing name stays missing, which means the root; a malformed one is refused.
@@ -742,6 +885,10 @@ function untrusted(name: string): ApiError {
   });
 }
 
+function cannotResume(reason: string, message: string): ApiError {
+  return new ApiError('cannot_resume', message, { reason });
+}
+
 // A person at the terminal of `flow view` can have a question open about the
 // workflow, or have answered no. Neither has a `fix`: the person has the
 // answer in front of them.
@@ -768,4 +915,11 @@ function invalidWorkflow(check: CheckResult): ApiError {
   return new ApiError('invalid_workflow', 'The workflow has errors.', {
     diagnostics: check.diagnostics,
   });
+}
+
+function stageNotRunning(): ApiError {
+  return new ApiError(
+    'not_running',
+    'The stage is not running, so it takes no message.',
+  );
 }

@@ -145,6 +145,26 @@ describe('doingNowText', () => {
     expect(doingNowText(running, false, true)).toBe('At work.');
   });
 
+  it('names the agent line before a typed message, not the message', () => {
+    const typed = stage({
+      status: 'running',
+      console: [
+        { n: 1, text: 'Reading the goal' },
+        { n: 2, text: '[input] Also cover the error path.' },
+        { n: 3, text: '[input]' },
+      ],
+    });
+    expect(doingNowText(typed, false)).toBe('Reading the goal');
+  });
+
+  it('keeps a line that only starts like a typed one', () => {
+    const typed = stage({
+      status: 'running',
+      console: [{ n: 1, text: '[input]s are read next' }],
+    });
+    expect(doingNowText(typed, false)).toBe('[input]s are read next');
+  });
+
   const printed = [{ n: 1, text: 'Writing PLAN.md' }];
 
   it('skips the result line of a stage at work', () => {

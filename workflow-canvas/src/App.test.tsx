@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MODE_STORAGE_KEY } from './theme/mode';
-import { App } from './App';
+import { App, placeTitle } from './App';
 import {
   HELLO_DOCUMENT,
   HELLO_TEXT,
@@ -17,6 +17,7 @@ import { ROOT_UNCERTAIN_CODE } from './next-ui/next-http';
 import {
   EventWaits,
   HeldEvents,
+  blocked,
   eventsAnswer,
   finished,
   passed,
@@ -24,8 +25,9 @@ import {
   running,
 } from './test-support/held-events';
 import type { NextPorts } from './next-ui/next-http';
-import { fakeNextPorts } from './test-support/next-ports';
+import { FAKE_EXTRAS, fakeNextPorts } from './test-support/next-ports';
 import { STOP_ASKING, STOP_REQUESTED } from './run-view/run-stop';
+import { notFollowedSentence, type Resumed } from './runs-view/run-resume';
 import type { LoadResult } from './workflow/load-workflow';
 
 const settled = (result: LoadResult) => Promise.resolve(result);
@@ -164,23 +166,31 @@ describe('App, the workflow a run is read against', () => {
   const HARNESS_IS_CURRENT = /The harness this run used could not be read/;
   const OTHER_RUN = '20261024-0412-a7b3c';
 
-  // A run the server already had, which this page joins through a 409.
-  function joinedPorts() {
+  // A run the server already had, which this page joins through a 409. The
+  // list names it only once a start is asked for, or the page would show it
+  // as the newest run of the list before Run is pressed.
+  function joinedPorts(runId = OTHER_RUN) {
+    let asked = false;
     return fakeNextPorts({
       listRuns: vi.fn(() =>
-        Promise.resolve([
-          {
-            run_id: OTHER_RUN,
-            started_at: '2026-10-24T04:12:05Z',
-            status: 'running' as const,
-            goal: 'Started elsewhere',
-            goal_truncated: false,
-          },
-        ]),
+        Promise.resolve(
+          asked
+            ? [
+                {
+                  run_id: runId,
+                  started_at: '2026-10-24T04:12:05Z',
+                  status: 'running' as const,
+                  goal: 'Started elsewhere',
+                  goal_truncated: false,
+                },
+              ]
+            : [],
+        ),
       ),
-      startRun: vi.fn(() =>
-        Promise.reject(new RunAlreadyActive('A run is going.', OTHER_RUN)),
-      ),
+      startRun: vi.fn(() => {
+        asked = true;
+        return Promise.reject(new RunAlreadyActive('A run is going.', runId));
+      }),
     });
   }
 
@@ -248,24 +258,7 @@ describe('App, the workflow a run is read against', () => {
   });
 
   it('reads a run it did not start against the file as it is now, and says so', async () => {
-    const next = fakeNextPorts({
-      listRuns: vi.fn(() =>
-        Promise.resolve([
-          {
-            run_id: '20261024-0412-a7b3c',
-            started_at: '2026-10-24T04:12:05Z',
-            status: 'running' as const,
-            goal: 'Started elsewhere',
-            goal_truncated: false,
-          },
-        ]),
-      ),
-      startRun: vi.fn(() =>
-        Promise.reject(
-          new RunAlreadyActive('A run is going.', '20261024-0412-a7b3c'),
-        ),
-      ),
-    });
+    const next = joinedPorts('20261024-0412-a7b3c');
     render(
       <App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={() => next} />,
     );
@@ -379,6 +372,14 @@ function startRunFromHeader() {
   fireEvent.click(screen.getByTestId('run-open-goal'));
   fireEvent.click(screen.getByTestId('run-start'));
 }
+
+describe('placeTitle', () => {
+  it('names the recipe in the title of the Runs place only', () => {
+    expect(placeTitle('runs', 'hello')).toBe('Runs of hello');
+    expect(placeTitle('runs', undefined)).toBe('Runs');
+    expect(placeTitle('library', 'hello')).toBe('Library');
+  });
+});
 
 describe('App', () => {
   it('shows "Workflow canvas" as the title until a workflow loads', () => {
@@ -570,7 +571,7 @@ describe('App', () => {
           status: 'ready',
         },
       ],
-      getLibrary: async () => HELLO_DOCUMENT,
+      getLibrary: async () => ({ ...HELLO_DOCUMENT, extras: FAKE_EXTRAS }),
     });
     await startStoppableRun(next, [
       'listLibrary',
@@ -1062,6 +1063,28 @@ describe('App', () => {
     );
   });
 
+  it('opens the goal of a run from Run in Design, once', async () => {
+    render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
+    await screen.findByTestId('node-stage-draft');
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Run: open the goal of a run in the Run view',
+      }),
+    );
+
+    expect(
+      screen.getByRole('tab', { name: 'Run' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    const panel = screen.getByTestId('run-goal-panel');
+    expect(within(panel).getByRole('textbox', { name: 'Goal' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(screen.queryByTestId('run-goal-panel')).toBeNull();
+  });
+
   it('opens the Runs place, with its own breadcrumb and no view switch', async () => {
     render(<App load={settled(loaded(HELLO_DOCUMENT))} nextPortsFor={ports} />);
     await screen.findByTestId('node-stage-draft');
@@ -1071,7 +1094,9 @@ describe('App', () => {
     expect(
       screen.getByRole('region', { name: 'Past runs of this recipe' }),
     ).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Runs');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Runs of hello',
+    );
     expect(screen.queryByRole('tab', { name: 'Design' })).toBeNull();
     const trail = screen.getByRole('navigation', { name: 'Breadcrumbs' });
     expect(within(trail).getByText('Runs')).toBeTruthy();
@@ -1756,5 +1781,480 @@ describe('App, the start screen of a freshly opened page', () => {
       name: 'Open mine, all projects',
     });
     expect(mine.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+const HALTED_ID = '20261024-0412-a7b3c';
+const NEW_ID = '20261024-0501-k3m9q';
+
+const RESUME_CAPABILITIES = [
+  'createSession',
+  'getWorkflow',
+  'saveWorkflow',
+  'checkWorkflow',
+  'startRun',
+  'getRun',
+  'listAgents',
+  'getRunEvents',
+  'listRuns',
+  'stopRun',
+  'resumeRun',
+  'listLibrary',
+  'getLibraryWorkflow',
+  'copyLibraryWorkflow',
+];
+
+describe('App, a resume answered after another recipe opened', () => {
+  it('does not follow the old recipe run in the new recipe', async () => {
+    let root = 'hello';
+    let remembered: string | undefined;
+    const runMemory = {
+      recall: () => remembered,
+      remember: (runId: string) => {
+        remembered = runId;
+      },
+      forget: () => {
+        remembered = undefined;
+      },
+    };
+    let answer: (resumed: Resumed) => void = () => {};
+    const events = new HeldEvents();
+    const copy = {
+      ...HELLO_DOCUMENT,
+      name: 'review-copy',
+      view: HELLO_DOCUMENT.view && {
+        ...HELLO_DOCUMENT.view,
+        name: 'review-copy',
+      },
+    };
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      listLibrary: async () => [
+        {
+          name: 'library/k-adversarial-pull-request-review',
+          title: 'Adversarial pull request review',
+          summary: 'Review a pull request.',
+          status: 'ready',
+        },
+      ],
+      listRuns: async () =>
+        root === 'hello'
+          ? [
+              {
+                run_id: HALTED_ID,
+                started_at: '2026-10-24T04:12:05Z',
+                status: 'halted',
+                goal: 'Old goal',
+                goal_truncated: false,
+              },
+            ]
+          : [],
+      copyLibrary: async () => {
+        root = 'review-copy';
+        return copy;
+      },
+      resumeRun: vi.fn(
+        () =>
+          new Promise<Resumed>((ok) => {
+            answer = ok;
+          }),
+      ),
+    });
+    const base = loaded(HELLO_DOCUMENT);
+    render(
+      <App
+        load={Promise.resolve(
+          base.ok
+            ? {
+                ...base,
+                workflow: {
+                  ...base.workflow,
+                  capabilities: RESUME_CAPABILITIES,
+                },
+              }
+            : base,
+        )}
+        runMemory={runMemory}
+        nextPortsFor={() => next}
+        scheduler={new EventWaits()}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open run ${HALTED_ID}` }),
+    );
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () =>
+      events.answer(
+        eventsAnswer(
+          [
+            passed(1, 'draft'),
+            blocked(2, 'review', 'STOPPED'),
+            finished(3, 'halted'),
+          ],
+          { done: true },
+        ),
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    expect(next.resumeRun).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Library' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Copy and edit Adversarial pull request review',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create copy' }));
+    await screen.findByRole('heading', { level: 1, name: /review-copy/ });
+
+    await act(async () => answer({ runId: NEW_ID, resumedFrom: HALTED_ID }));
+    // Said in the live region, since the Runs place that asked is gone.
+    expect(screen.getByTestId('run-live-status').textContent).toBe(
+      `Run ${HALTED_ID}: A new run was started. It is run ${NEW_ID}, of the recipe open before. Open that recipe again to find it under Runs.`,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+
+    expect(remembered).toBeUndefined();
+    expect(await screen.findByTestId('run-stages-only')).toBeTruthy();
+  });
+});
+
+describe('App, a resume answered while a start of its own is in flight', () => {
+  it('says it does not follow a resumed run while its own start is in flight', async () => {
+    let answer: (resumed: Resumed) => void = () => {};
+    const events = new HeldEvents();
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      listRuns: async () => [
+        {
+          run_id: HALTED_ID,
+          started_at: '2026-10-24T04:12:05Z',
+          status: 'halted',
+          goal: 'Old goal',
+          goal_truncated: false,
+        },
+      ],
+      startRun: vi.fn(() => new Promise<string>(() => {})),
+      resumeRun: vi.fn(
+        () =>
+          new Promise<Resumed>((ok) => {
+            answer = ok;
+          }),
+      ),
+    });
+    const base = loaded(HELLO_DOCUMENT);
+    render(
+      <App
+        load={Promise.resolve(
+          base.ok
+            ? {
+                ...base,
+                workflow: {
+                  ...base.workflow,
+                  capabilities: RESUME_CAPABILITIES,
+                },
+              }
+            : base,
+        )}
+        nextPortsFor={() => next}
+        scheduler={new EventWaits()}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open run ${HALTED_ID}` }),
+    );
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () =>
+      events.answer(
+        eventsAnswer(
+          [
+            passed(1, 'draft'),
+            blocked(2, 'review', 'STOPPED'),
+            finished(3, 'halted'),
+          ],
+          { done: true },
+        ),
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Canvas' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    startRunFromHeader();
+    await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(1));
+
+    const resumed = { runId: NEW_ID, resumedFrom: HALTED_ID };
+    await act(async () => answer(resumed));
+    expect(liveStatus()).toBe(notFollowedSentence(resumed));
+  });
+
+  it('keeps the Resumed from link when its own start joins the resumed run', async () => {
+    let answer: (resumed: Resumed) => void = () => {};
+    let refuseStart: (error: unknown) => void = () => {};
+    const events = new HeldEvents();
+    const halted = {
+      run_id: HALTED_ID,
+      started_at: '2026-10-24T04:12:05Z',
+      status: 'halted' as const,
+      goal: 'Old goal',
+      goal_truncated: false,
+    };
+    const next = fakeNextPorts({
+      readEvents: events.readEvents as NextPorts['readEvents'],
+      listRuns: async () => [
+        { ...halted, run_id: NEW_ID, status: 'running' as const },
+        halted,
+      ],
+      startRun: vi.fn(
+        () =>
+          new Promise<string>((_ok, no) => {
+            refuseStart = no;
+          }),
+      ),
+      resumeRun: vi.fn(
+        () =>
+          new Promise<Resumed>((ok) => {
+            answer = ok;
+          }),
+      ),
+    });
+    const base = loaded(HELLO_DOCUMENT);
+    render(
+      <App
+        load={Promise.resolve(
+          base.ok
+            ? {
+                ...base,
+                workflow: {
+                  ...base.workflow,
+                  capabilities: RESUME_CAPABILITIES,
+                },
+              }
+            : base,
+        )}
+        nextPortsFor={() => next}
+        scheduler={new EventWaits()}
+      />,
+    );
+    await screen.findByTestId('node-stage-draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open run ${HALTED_ID}` }),
+    );
+    await vi.waitFor(() => expect(events.waiting).toBe(true));
+    await act(async () =>
+      events.answer(
+        eventsAnswer(
+          [
+            passed(1, 'draft'),
+            blocked(2, 'review', 'STOPPED'),
+            finished(3, 'halted'),
+          ],
+          { done: true },
+        ),
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Canvas' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Run' }));
+    startRunFromHeader();
+    await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(1));
+    await act(async () => answer({ runId: NEW_ID, resumedFrom: HALTED_ID }));
+    // The server holds the resumed run, so the page's own start joins it.
+    await act(async () =>
+      refuseStart(new RunAlreadyActive('A run is going.', NEW_ID)),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Open run ${NEW_ID}` }),
+    );
+    expect(
+      (await screen.findByTestId('runs-resumed-from')).textContent,
+    ).toContain(HALTED_ID);
+  });
+});
+
+describe('App, a server with no recipe open', () => {
+  const MINE = {
+    name: 'mine',
+    scope: 'user' as const,
+    path: '~/.konductor/workflows/mine.yml',
+  };
+
+  function renamed(name: string) {
+    return {
+      ...HELLO_DOCUMENT,
+      name,
+      view: HELLO_DOCUMENT.view && { ...HELLO_DOCUMENT.view, name },
+    };
+  }
+
+  const NOTHING_OPEN: LoadResult = {
+    ok: true,
+    nothingOpen: {
+      harness: 'kiro-cli',
+      projectRoot: '~/work/app',
+      withToken: (use) => use('token-1'),
+      retarget: (document) => loaded(document).workflow,
+    },
+    remember: () => undefined,
+  };
+
+  const START = {
+    level: 1,
+    name: 'How do you want to start?',
+  } as const;
+
+  function openNothing(next: NextPorts, onWorkflow = vi.fn()) {
+    render(
+      <App
+        load={settled(NOTHING_OPEN)}
+        nextPortsFor={(workflow) => {
+          onWorkflow(workflow);
+          return next;
+        }}
+        nextPortsForNothingOpen={() => next}
+      />,
+    );
+  }
+
+  it('lands on the start screen, with nothing to keep editing, and lists the recipes of the project', async () => {
+    const next = fakeNextPorts({ listWorkflows: vi.fn(async () => [MINE]) });
+    openNothing(next);
+
+    await screen.findByRole('heading', START);
+    expect(screen.queryByRole('button', { name: /^Keep editing/ })).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('No recipe is open yet. Open one of yours.'),
+    ).toBeTruthy();
+    // The recipe line of the page is not a recipe called nothing.
+    expect(screen.queryByRole('tab', { name: 'Design' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    // Nothing can start a run on its own: there is no Run control, and no call was made.
+    expect(screen.queryByTestId('run-open-goal')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
+    expect(next.startRun).not.toHaveBeenCalled();
+  });
+
+  it('draws no run control with nothing open, also when the page was given no calls for it', async () => {
+    const next = fakeNextPorts();
+    render(<App load={settled(NOTHING_OPEN)} nextPortsFor={() => next} />);
+
+    expect(await screen.findByText(/No recipe is open/)).toBeTruthy();
+    expect(screen.queryByTestId('run-open-goal')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
+    expect(next.startRun).not.toHaveBeenCalled();
+  });
+
+  it('shows no error for the fields of a recipe while none is open, and shows it once one is', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(async () => renamed('mine')),
+      loadExtras: vi.fn(() => Promise.reject(new ApiError('No.', 409))),
+    });
+    openNothing(next);
+
+    await screen.findByRole('heading', START);
+    expect(next.loadExtras).toHaveBeenCalled();
+    expect(screen.queryByTestId('next-data-error')).toBeNull();
+
+    // A recipe that is open has fields to read, so the same failure is a warning.
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+    await screen.findByRole('heading', { level: 1, name: /mine/ });
+    expect(
+      (await screen.findByTestId('next-data-error')).textContent,
+    ).toContain('No.');
+  });
+
+  it('shows the project folder of the session in the top bar', async () => {
+    openNothing(fakeNextPorts());
+
+    await screen.findByRole('heading', START);
+    expect(screen.getByText('~/work/app')).toBeTruthy();
+  });
+
+  it('greys the Library choices, which need a recipe to open beside, and not Start blank', async () => {
+    openNothing(fakeNextPorts());
+
+    await screen.findByRole('heading', START);
+    for (const name of ['Copy from Library', 'Start from Library']) {
+      expect(
+        screen.getByRole('button', { name }).getAttribute('aria-disabled'),
+        name,
+      ).toBe('true');
+    }
+    expect(
+      screen
+        .getByRole('button', { name: 'Start blank' })
+        .getAttribute('aria-disabled'),
+    ).toBeNull();
+  });
+
+  it('opens one of your recipes on Design, with the calls of the session that had nothing open', async () => {
+    const next = fakeNextPorts({
+      listWorkflows: vi.fn(async () => [MINE]),
+      openWorkflow: vi.fn(async () => renamed('mine')),
+    });
+    const onWorkflow = vi.fn();
+    openNothing(next, onWorkflow);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open mine, all projects' }),
+    );
+
+    await screen.findByRole('heading', { level: 1, name: /mine/ });
+    expect(next.openWorkflow).toHaveBeenCalledWith('mine');
+    expect(
+      screen.getByRole('tab', { name: 'Design' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.queryByRole('heading', START)).toBeNull();
+    // The workflow was not loaded: it was opened, so its calls are those of the session.
+    expect(onWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('starts a blank recipe, which then opens on Design', async () => {
+    const next = fakeNextPorts({
+      createWorkflow: vi.fn(async () => renamed('my-recipe')),
+    });
+    openNothing(next);
+    await screen.findByRole('heading', START);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
+    fireEvent.change(
+      within(
+        screen.getByRole('dialog', { name: 'Blank recipe' }),
+      ).getByLabelText('Recipe name'),
+      { target: { value: 'my-recipe' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /my-recipe/ }),
+    ).toBeTruthy();
+    expect(next.createWorkflow).toHaveBeenCalledWith(
+      'my-recipe',
+      expect.stringContaining('name: my-recipe'),
+    );
+  });
+
+  it('says in the Library and Runs places that no recipe is open, and goes back to the start screen', async () => {
+    openNothing(fakeNextPorts());
+    await screen.findByRole('heading', START);
+    const places = screen.getByRole('navigation', { name: 'Places' });
+
+    for (const name of ['Library', 'Runs']) {
+      fireEvent.click(within(places).getByRole('button', { name }));
+      expect(await screen.findByText('No recipe is open')).toBeTruthy();
+    }
+    fireEvent.click(within(places).getByRole('button', { name: 'Canvas' }));
+    expect(await screen.findByRole('heading', START)).toBeTruthy();
   });
 });

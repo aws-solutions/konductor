@@ -1,7 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
-import { parseRunList, parseStageOutput } from './parse';
+import {
+  parseRunList,
+  parseSession,
+  parseStageOutput,
+  parseView,
+} from './parse';
+
+describe('parseSession', () => {
+  const SESSION = { token: 't', harness: 'fake', api_version: 1 };
+
+  it('reads the root of a server that has a workflow open', () => {
+    expect(parseSession({ ...SESSION, root: 'hello' }).root).toBe('hello');
+  });
+
+  it('reads a session with no root, as a server with nothing open sends it', () => {
+    const session = parseSession(SESSION);
+    expect(session).not.toHaveProperty('root');
+    expect(session.token).toBe('t');
+  });
+
+  it.each([
+    ['null', null],
+    ['a number', 7],
+  ])(
+    'fails on a root that is %s, which the contract never sends',
+    (_, root) => {
+      expect(() => parseSession({ ...SESSION, root })).toThrow(ApiError);
+    },
+  );
+});
 
 const RUN = {
   run_id: '20261024-0412-a7b3c',
@@ -116,5 +145,34 @@ describe('parseStageOutput', () => {
     ['a finished that is not a boolean', { finished: 'yes' }],
   ])('refuses %s', (_name, change) => {
     expect(() => parseStageOutput({ ...OUTPUT, ...change })).toThrow(ApiError);
+  });
+});
+
+describe('parseView, typed_input on a stage', () => {
+  const viewWith = (stage: Record<string, unknown>) => ({
+    name: 'hello',
+    intent: { outcome: 'Add a greeting' },
+    stages: [
+      {
+        name: 'draft',
+        kind: 'agent',
+        agent: 'k-developer',
+        range: { line: 1, end_line: 2 },
+        ...stage,
+      },
+    ],
+  });
+
+  it('keeps typed_input only when the view sets it to true', () => {
+    expect(parseView(viewWith({ typed_input: true }))?.stages[0]).toMatchObject(
+      {
+        typed_input: true,
+      },
+    );
+    for (const value of [undefined, false, 'true']) {
+      expect(
+        parseView(viewWith({ typed_input: value }))?.stages[0],
+      ).not.toHaveProperty('typed_input');
+    }
   });
 });

@@ -90,6 +90,8 @@ export interface Stage {
   outputs?: Record<string, string>;
   /** The ids of the checks that must pass before the stage does, in file order. */
   done_when?: string[];
+  /** Present, and `true`, only when a person may type to the stage while it runs. */
+  typed_input?: true;
   range: LineRange;
 }
 
@@ -174,6 +176,10 @@ export interface RunStage {
   outputs: string[];
   /** The size of the stage's output file, when it kept one. */
   output_bytes?: number;
+  /** Present only while the stage is running and takes typed messages. */
+  input_open?: true;
+  /** With `input_open`: when the stage's time limit ends. */
+  input_ends_at?: string;
 }
 
 /** One line of a stage's output file. */
@@ -220,6 +226,8 @@ export interface Run {
   checks: Record<string, CheckState>;
   /** Every param value the run started with, the goal included. Only `getRun` gives it. */
   params?: Record<string, string>;
+  /** The run this one resumed, for a run that `resumeRun` started. */
+  resumed_from?: string;
 }
 
 /** The answer of `getRunWorkflow`: what a run started from, and whether the file moved on. */

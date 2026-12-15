@@ -1,0 +1,12 @@
+format: konductor/1
+name: typed-input-capital-true
+version: 0.1.0
+intent:
+  outcome: Say hello
+params:
+  topic:
+    required: TRUE
+stages:
+  - name: write
+    agent: k-developer
+    typed_input: True

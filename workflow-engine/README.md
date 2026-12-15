@@ -45,14 +45,14 @@ optional ACP harnesses (1f-3). It has no canvas server yet.
   a link, a non-file, a file over the size limit of a workflow and text that is
   not UTF-8, and a name that was swapped for another file between the look and the open, which every read of a
   regular file in the run store checks, `state.json` included; each stage whose session ended with something to keep
-  writes its prompt, final message, standard error tail and notes, cleaned as best effort, to
-  `stages/<index>-<stage>.jsonl` in
-  the run folder, through no link, and a start removes `stages/` from all but the newest 20 runs); an in-memory hub of
-  console lines (`run_events.rs`), which a harness gives the lines of a session through a console tap, and which
-  redacts, cuts and numbers them with the stored events and keeps them for a bounded time (a token of 20 or more
-  letters, digits and `+ / _ -` that holds a digit and a letter is hidden even when it is an id or a git hash, and a
-  token with a `/` is hidden only when it also mixes upper case, lower case and a digit, such as
-  `/Users/jsmith/Documents/MyProject2/src`, because a real secret has the same shape); the
+  writes its prompt, what it streamed (assistant text and tool calls, on `claude`), its final message, standard error
+  tail and notes, cleaned as best effort, to `stages/<index>-<stage>.jsonl` in the run folder, through no link, and a
+  start removes `stages/` from all but the newest 20 runs); an in-memory hub of console lines (`run_events.rs`), which a
+  harness gives the lines of a session through a console tap, and which redacts, cuts and numbers them with the stored
+  events and keeps them for a bounded time (a token of 20 or more letters, digits and `+ / _ -` that holds a digit and a
+  letter is hidden even when it is an id or a git hash, and a token with a `/` is hidden only when it also mixes upper
+  case, lower case and a digit, such as `/Users/jsmith/Documents/MyProject2/src`, because a real secret has the same
+  shape); the
   system clock; the trust record `~/.konductor/trust.json`; the scan of the repo tool configuration files; the agent catalog,
   which reads the tools of a Kiro or Claude agent definition; the terminal; the process launcher (`launcher.rs`), which
   starts a program as the leader of its own process group, under the system `timeout` (or `gtimeout`) when one is on
@@ -63,9 +63,11 @@ optional ACP harnesses (1f-3). It has no canvas server yet.
   through a pidfd, `rustix` wrapping the calls); the `kiro-cli` harness
   (`kiro_harness.rs`), which runs one headless Kiro CLI session for each stage and passes no `--trust-tools`, so the
   agent file alone says what may run without asking; the `claude` harness (`claude_harness.rs`), which runs one headless
-  Claude Code session for each stage and maps the agent's `tools` to `--allowedTools` rules; the ACP harnesses
-  (`acp_harness.rs`), which run one ACP adapter for each stage (see below); and the `fake` harness, which replays
-  scripted replies and is for tests only. A script entry may have `writes`, a list of files the session
+  Claude Code session for each stage, maps the agent's `tools` to `--allowedTools` rules and reads its stream-json
+  output line by line into console lines and stage records, never a tool result, and for a `typed_input` stage given a
+  `StageInputs` (`core/src/input.rs`) takes the prompt and typed messages on standard input, one turn at a time; the
+  ACP harnesses (`acp_harness.rs`), which run one ACP adapter for each stage (see below); and the `fake` harness, which
+  replays scripted replies and is for tests only. A script entry may have `writes`, a list of files the session
   writes, so a test can show a stage that leaves its declared outputs behind: `writes` makes the fake harness write
   files, so a script is code you run. The project files that a stage's evidence looks at (`project_files.rs`) are
   looked at without following a link: an output path may not go through a link, so a monorepo with

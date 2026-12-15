@@ -43,6 +43,7 @@ use workflow_adapters::{
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
+use workflow_core::input::StageInputs;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
 use workflow_core::run::Run;
 use workflow_core::runner::{execute, start, GuardedHarness, StartError};
@@ -830,7 +831,8 @@ impl RunEntry for ViewEntry {
             );
         }
         let run_id = started.run.run_id.clone();
-        let console = console_taps(request.events, &started.run, &self.choice);
+        let console = Some(console_taps(request.events, &started.run));
+        let typed = request.inputs.clone();
         let (cwd, home, root) = (self.cwd.clone(), self.home.clone(), root.clone());
         let (choice, script, color) = (self.choice.clone(), self.script.clone(), self.color);
         let interrupt = Arc::clone(&self.interrupt);
@@ -861,21 +863,19 @@ impl RunEntry for ViewEntry {
                 &config,
                 &hash,
                 console,
+                typed,
             );
         });
         Ok(StartedRun { run_id, handle })
     }
 }
 
-/// Where the lines of the sessions of a run go: the hub of the server, for the harnesses whose sessions print as they
-/// go. `claude` prints one document when its session ends, so it has no lines and gets none.
-fn console_taps(events: &Arc<RunEvents>, run: &Run, choice: &HarnessChoice) -> Option<ConsoleTaps> {
-    matches!(choice, HarnessChoice::KiroCli | HarnessChoice::Fake { .. }).then(|| {
-        events.taps(
-            &run.run_id,
-            run.stages.iter().map(|stage| stage.name.clone()).collect(),
-        )
-    })
+/// Where the lines of the sessions of a run go: the hub of the server.
+fn console_taps(events: &Arc<RunEvents>, run: &Run) -> ConsoleTaps {
+    events.taps(
+        &run.run_id,
+        run.stages.iter().map(|stage| stage.name.clone()).collect(),
+    )
 }
 
 /// Runs the stages of a started run, as `flow run` does after it has started one. The harness is built here, on the
@@ -902,6 +902,7 @@ fn run_in_background(
     confirmed_files: &[ConfigFile],
     confirmed_hash: &str,
     console: Option<ConsoleTaps>,
+    typed: StageInputs,
 ) {
     let clock = Rc::new(SimulatedClock::default());
     // The harness holds a mutable borrow of the launcher below, so the checks get one of their own.
@@ -939,6 +940,7 @@ fn run_in_background(
         color,
         console,
         stop,
+        Some(typed),
     );
     // The runner reads the tool configuration files again before each session, as `flow run` does.
     let context = Context {
@@ -1403,35 +1405,6 @@ mod tests {
         assert!(unsafe_page_entry(&dir, 4).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
-
-    #[test]
-    fn the_console_tap_is_given_to_kiro_and_fake_only() {
-        let events = RunEvents::new(Arc::new(SystemClock));
-        let run = Run::from_text(
-            r#"{"checks": {}, "exit_code": null, "finished_at": null, "harness": "fake",
-            "order": ["write"], "owner": {"pid": 1, "started": "s"}, "reported_outputs": {},
-            "run_id": "20261105-1200-aaaaa", "stages": {"write": {"status": "pending"}},
-            "started_at": "2026-11-05T12:00:00Z", "status": "running", "workflow": "x"}"#,
-        )
-        .unwrap();
-        for (label, choice, wanted) in [
-            ("kiro-cli", HarnessChoice::KiroCli, true),
-            (
-                "fake",
-                HarnessChoice::Fake {
-                    script: PathBuf::from("script.json"),
-                },
-                true,
-            ),
-            ("claude", HarnessChoice::Claude, false),
-        ] {
-            assert_eq!(
-                console_taps(&events, &run, &choice).is_some(),
-                wanted,
-                "{label}"
-            );
-        }
-    }
 }
 
 /// The question that `flow view` puts for a Run from the page: when it is asked, and what is handed to the person.
@@ -1550,6 +1523,7 @@ mod ask_tests {
                 found: &found,
                 prepared: &prepared,
                 events: &events,
+                inputs: &workflow_core::input::StageInputs::new(),
             };
             entry.ask_to_trust(&request)
         }
@@ -1613,6 +1587,7 @@ mod ask_tests {
             found: &found,
             prepared: &prepared,
             events: &events,
+            inputs: &workflow_core::input::StageInputs::new(),
         };
         assert!(matches!(
             entry.start(&request),

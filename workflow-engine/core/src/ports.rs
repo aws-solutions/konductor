@@ -6,6 +6,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use crate::events::ConsoleTap;
+use crate::input::UserLines;
 use crate::json::{self, Json};
 use crate::time::{format_timestamp, is_run_id, parse_timestamp};
 
@@ -32,8 +33,10 @@ pub struct Session<'a> {
     pub stage: &'a str,
     pub agent: &'a str,
     pub prompt: &'a str,
-    /// How long the session may run. A real harness stops the session when it runs out.
+    /// How long the session may run, across every turn. A real harness stops the session when it runs out.
     pub time_limit_ms: u64,
+    /// Whether the stage's recipe turned on typed input (`typed_input`).
+    pub typed_input: bool,
 }
 
 /// How a session ended.
@@ -51,14 +54,60 @@ pub enum SessionEnd {
     Stopped,
 }
 
-/// What a session gave back: how it ended, its final message, the tail of its standard error and the notes the harness
-/// told the terminal about it. The runner keeps all of it, cleaned, in the stage's output file.
+/// What a session gave back: how it ended, its final message, the tail of its standard error, the notes the harness
+/// told the terminal about it and what it printed as it ran. The runner keeps all of it, cleaned, in the stage's
+/// output file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionOutcome {
     pub end: SessionEnd,
     pub final_message: String,
     pub errors_tail: String,
+    /// Whether the launcher dropped the start of the output that `final_message` is the end of. Its first line may
+    /// then start inside a token, so the stage file leaves that line out and says so. `false` for a message the
+    /// harness read whole, such as a Claude Code `result`.
+    pub final_cut: bool,
+    /// Whether the launcher dropped the start of standard error, as `final_cut` is for the final message.
+    pub errors_cut: bool,
     pub notes: Vec<String>,
+    /// What the session printed as it ran, in order. Empty for a harness that reads only the end of its output.
+    pub stream: Vec<StreamRecord>,
+    /// The `outputs` that each turn of a session with typed input reported, in first-seen order. The runner adds the
+    /// last turn's to them, so a file an earlier turn wrote is not dropped. Empty for a session of one turn.
+    pub turn_outputs: Vec<String>,
+}
+
+/// The kind of one [`StreamRecord`], named as the stage's output file names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StreamKind {
+    /// Text the agent wrote.
+    Out,
+    /// A tool the agent called, with a short summary of what it was called on.
+    Tool,
+    /// A line from the harness, such as an event it could not read.
+    Note,
+    /// Records were dropped here.
+    Cut,
+    /// A message a person typed to the agent while the stage ran.
+    Input,
+}
+
+impl StreamKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            StreamKind::Out => "out",
+            StreamKind::Tool => "tool",
+            StreamKind::Note => "note",
+            StreamKind::Cut => "cut",
+            StreamKind::Input => "input",
+        }
+    }
+}
+
+/// One thing a session printed as it ran, cleaned by the harness. The runner cleans it again as it writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StreamRecord {
+    pub kind: StreamKind,
+    pub text: String,
 }
 
 /// A process group that a session runs in, with the start time of its leader. The pair identifies the group: a later
@@ -184,7 +233,28 @@ pub struct Launch<'a> {
     /// the program wrote them and `errors` is empty. A caller that shows the last lines of what a program printed asks
     /// for it, so that the tail is what the program wrote last and not the end of one stream.
     pub merge_errors: bool,
+    /// Where the program's standard input comes from. `None` gives it none, as `/dev/null`.
+    pub input: Option<InputPipe<'a>>,
 }
+
+/// A launch that takes standard input: the launcher gives the writer of its pipe to this call once, right after the
+/// program starts and before any of its output is read.
+#[derive(Clone, Copy)]
+pub struct InputPipe<'a>(pub &'a (dyn Fn(UserLines) + Sync));
+
+impl std::fmt::Debug for InputPipe<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("InputPipe")
+    }
+}
+
+impl PartialEq for InputPipe<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::addr_eq(self.0, other.0)
+    }
+}
+
+impl Eq for InputPipe<'_> {}
 
 /// How a launched program ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -214,6 +284,10 @@ pub struct Launched {
     /// holds the end of, so a short output is in both.
     pub head: String,
     pub errors: String,
+    /// Whether bytes of standard output were dropped, so that `output` is not all of it.
+    pub output_cut: bool,
+    /// Whether bytes of standard error were dropped, so that `errors` is not all of it.
+    pub errors_cut: bool,
 }
 
 /// What a recorded process group is now.
@@ -270,8 +344,8 @@ pub trait ProcessLauncher {
     /// Starts the program in a new process group and calls `started` with the group right after the spawn. If
     /// `started` fails, the group is stopped and the result is [`LaunchEnd::NotStarted`]. Then it reads the program's
     /// standard output and error and waits for it. At the time limit it sends a terminate signal to the whole group,
-    /// waits a grace period, then kills the group (spec: "Limits"). The program gets no standard input and keeps no
-    /// file that the caller holds open.
+    /// waits a grace period, then kills the group (spec: "Limits"). The program gets no standard input unless
+    /// [`Launch::input`] asks for a pipe, and keeps no file that the caller holds open.
     fn launch(
         &mut self,
         launch: &Launch,

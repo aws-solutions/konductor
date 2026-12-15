@@ -18,7 +18,7 @@ use crate::rules::{
     OUTPUT_NAME, PARAM_NAME,
 };
 use crate::template::{parse, Reference, Template};
-use crate::yaml::{Entry, Node, ScalarKind};
+use crate::yaml::{Entry, Node};
 
 /// The most template-reference findings given for one inline prompt. A prompt can hold thousands, and the first few
 /// say it. A prompt file gets one finding with the count, because its text has no positions in the report.
@@ -184,8 +184,8 @@ impl Checker<'_> {
         }
         if let Some(field) = fields.get("required") {
             match &field.value {
-                Node::Scalar(scalar) if scalar.kind == ScalarKind::Bool => {
-                    param.required = Some(scalar.text == "true");
+                Node::Scalar(scalar) if scalar.as_bool().is_some() => {
+                    param.required = scalar.as_bool();
                 }
                 _ => {
                     let message = "`required` must be `true` or `false`.";

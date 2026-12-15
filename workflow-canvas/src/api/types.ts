@@ -15,7 +15,8 @@ export type Harness = KnownHarness | (string & {});
 /** What `POST /api/session` returns. */
 export interface Session {
   token: string;
-  root: string;
+  /** The recipe the server opened on; left out when no workflow is open (contract 1.30.0). */
+  root?: string;
   harness: Harness;
   /** The major version of the API. */
   apiVersion: number;
@@ -54,6 +55,8 @@ export interface StageView {
   outputs?: Record<string, string>;
   /** Acceptance-check ids that must pass before this stage completes. */
   done_when?: string[];
+  /** Set only when the file turns typed messages on for the stage. */
+  typed_input?: true;
   range: LineRange;
 }
 

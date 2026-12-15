@@ -5,6 +5,7 @@ import {
   openDeclaringChecks,
   openDeclaringOutputs,
   openDeclaringParams,
+  openTypingOn,
   openWith,
   openWithout,
 } from '../support/fixtures';
@@ -24,6 +25,11 @@ import {
   runRow,
   running,
 } from '../support/run-routes';
+import {
+  answerResumable,
+  openHalted,
+  OUTPUTS_CHANGED,
+} from '../support/resume-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
 import { MAX_GOAL_CHARS } from '../../stub-api/core/contract.ts';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
@@ -414,6 +420,35 @@ test('capture a read-only Library workflow in the dark mode', async ({
   await saveFullPageScreenshot(canvas.page, 'next-library-entry-dark');
 });
 
+// On a server that runs a Library recipe as it ships, the opened entry has Run.
+async function openRunnableEntry(page: Page, dark = false) {
+  const canvas = await openWith(page, ['startLibraryRun']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Library');
+  await page
+    .getByRole('button', { name: 'Open Adversarial pull request review' })
+    .click();
+  await expect(page.getByTestId('read-only-note')).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: 'Run Adversarial pull request review as it is',
+    }),
+  ).toBeVisible();
+  return canvas;
+}
+
+test('capture Run on an opened Library recipe', async ({ page }) => {
+  await openRunnableEntry(page);
+  await saveFullPageScreenshot(page, 'next-library-entry-run');
+});
+
+test('capture Run on an opened Library recipe in the dark mode', async ({
+  page,
+}) => {
+  await openRunnableEntry(page, true);
+  await saveFullPageScreenshot(page, 'next-library-entry-run-dark');
+});
+
 // A read-only entry in half a screen: the description, then the drawing.
 async function openEntryNarrow(canvas: WorkflowCanvasPage, dark = false) {
   await canvas.page.setViewportSize({ width: 720, height: 900 });
@@ -638,6 +673,37 @@ test('capture the Design view with a prompt being typed', async ({
   );
 
   await saveFullPageScreenshot(canvas.page, 'next-design-prompt');
+});
+
+// Run on an opened Library recipe takes it to the Run view with its own params.
+async function openLibraryRunView(page: Page, dark = false) {
+  const canvas = await openRunnableEntry(page, dark);
+  await page
+    .getByRole('button', {
+      name: 'Run Adversarial pull request review as it is',
+    })
+    .click();
+  await expect(page.locator('.wf-title-file')).toHaveText(
+    'library/k-adversarial-pull-request-review',
+  );
+  await canvas.openGoal();
+  await expect(page.getByLabel('output_file')).toHaveValue(
+    'adversarial-review-report.md',
+  );
+}
+
+test('capture the Run view of a Library recipe run as it ships', async ({
+  page,
+}) => {
+  await openLibraryRunView(page);
+  await saveFullPageScreenshot(page, 'next-library-run-view');
+});
+
+test('capture the Run view of a Library recipe run as it ships in the dark mode', async ({
+  page,
+}) => {
+  await openLibraryRunView(page, true);
+  await saveFullPageScreenshot(page, 'next-library-run-view-dark');
 });
 
 test('capture the Run view before a run', async ({ canvas }) => {
@@ -1052,6 +1118,77 @@ async function captureStoppableRun(page: Page, name: string, dark = false) {
   await saveFullPageScreenshot(page, name);
 }
 
+// A stage whose recipe turns typing on, with one message sent and streamed
+// back as an `[input]` line, and the box on with its time left.
+async function captureTypedInput(page: Page, name: string, dark = false) {
+  await page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  const atWork = [
+    running(1, 'draft'),
+    consoleLine(2, 'draft', 1, 'Reading the goal'),
+  ];
+  await answerRunWith(page, atWork, [runRow('running')], { finished: false });
+  await page.route('**/api/runs/*', (route) =>
+    route.fulfill({
+      json: runBody({
+        draft: {
+          status: 'running',
+          input_open: true,
+          input_ends_at: '2026-10-24T04:42:05Z',
+        },
+        review: { status: 'pending' },
+      }),
+    }),
+  );
+  await page.route('**/api/runs/*/stages/*/input', async (route) => {
+    await page.route('**/api/runs/*/events*', (events) =>
+      events.fulfill({
+        json: {
+          events: [
+            ...atWork,
+            consoleLine(3, 'draft', 2, '[input] Also cover the error path.'),
+          ],
+          next: 3,
+          finished: false,
+        },
+      }),
+    );
+    await route.fulfill({ status: 202, json: { queued: 0 } });
+  });
+  const canvas = await openTypingOn(page, 'draft');
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  const box = page.getByRole('textbox', {
+    name: 'Message to the agent of draft',
+  });
+  await expect(box).toBeEditable();
+  await box.fill('Also cover the error path.');
+  await box.press('Enter');
+  await expect(canvas.stageOutput('draft')).toContainText(
+    '[input] Also cover the error path.',
+  );
+  await expect(page.getByTestId('run-stage-input-status')).toHaveText(
+    'Sent. The agent gets it when its current step ends.',
+  );
+  await expect(page.getByTestId('run-stage-input')).toContainText(
+    'Time left 29:54',
+  );
+  await page.mouse.move(0, 0);
+  await box.blur();
+
+  await saveFullPageScreenshot(page, name);
+}
+
+test('capture the typed-message box of a running stage', async ({ page }) => {
+  await captureTypedInput(page, 'next-run-typed-input');
+});
+
+test('capture the typed-message box of a running stage in the dark mode', async ({
+  page,
+}) => {
+  await captureTypedInput(page, 'next-run-typed-input-dark', true);
+});
+
 test('capture Stop run on a server that can stop a run', async ({ page }) => {
   await captureStoppableRun(page, 'next-run-stoppable');
 });
@@ -1279,7 +1416,7 @@ async function openRunOfAnOlderFile(page: Page, dark = false) {
   await page.getByRole('button', { name: /^Open run / }).click();
   await expect(page.getByTestId('node-stage-plan')).toContainText('Passed');
   await expect(page.getByTestId('run-file-note')).toContainText(
-    'The one saved now is different',
+    'The file saved now under the same name differs',
   );
   await page.mouse.move(0, 0);
 }
@@ -1296,6 +1433,94 @@ test('capture a past run drawn from the file it used, in the dark mode', async (
   await openRunOfAnOlderFile(page, true);
 
   await saveFullPageScreenshot(page, 'next-runs-own-file-dark');
+});
+
+// Run in Design opens the Run view with the goal of the next run asked for.
+async function openGoalFromDesign(canvas: WorkflowCanvasPage, dark = false) {
+  if (dark) await canvas.switchTheme();
+  await canvas.page
+    .getByRole('button', {
+      name: 'Run: open the goal of a run in the Run view',
+    })
+    .click();
+  await expect(canvas.goal).toBeFocused();
+}
+
+test('capture Run in Design opening the goal of a run', async ({ canvas }) => {
+  await openGoalFromDesign(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-goal-from-design');
+});
+
+test('capture Run in Design opening the goal of a run, in the dark mode', async ({
+  canvas,
+}) => {
+  await openGoalFromDesign(canvas, true);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-goal-from-design-dark');
+});
+
+// A page with no run of its own, on a server that lists one passed run of
+// the recipe and serves the file it used: the Run view shows that run.
+async function openNewestPastRun(page: Page, dark = false) {
+  await page.route('**/api/runs', (route) =>
+    route.fulfill({ json: { runs: [runRow('passed')] } }),
+  );
+  await page.route('**/api/runs/*', (route) =>
+    route.fulfill({ json: { run: { checks: {} } } }),
+  );
+  await page.route('**/api/runs/*/events*', (route) =>
+    route.fulfill({ json: { events: PASSED_RUN, next: 5, finished: true } }),
+  );
+  await page.route('**/api/runs/*/workflow', (route) =>
+    route.fulfill({ json: { text: SAMPLE_TEXT, changed: false } }),
+  );
+  const canvas = await openWith(page, ['getRunWorkflow']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Run');
+  await expect(canvas.page.getByTestId('run-progress')).toContainText(
+    'Run passed.',
+  );
+  await page.mouse.move(0, 0);
+}
+
+test('capture the Run view showing the newest past run', async ({ page }) => {
+  await openNewestPastRun(page);
+
+  await saveFullPageScreenshot(page, 'next-run-newest-past');
+});
+
+test('capture the Run view showing the newest past run, in the dark mode', async ({
+  page,
+}) => {
+  await openNewestPastRun(page, true);
+
+  await saveFullPageScreenshot(page, 'next-run-newest-past-dark');
+});
+
+// A stopped run opened in the Runs place, with Resume and the refusal of a
+// resume after a file an earlier stage made changed.
+async function refuseResume(canvas: WorkflowCanvasPage) {
+  await answerResumable(canvas.page, OUTPUTS_CHANGED);
+  await openHalted(canvas);
+  await canvas.page.getByRole('button', { name: 'Resume' }).click();
+  await expect(canvas.page.getByTestId('runs-resume-error')).toBeVisible();
+  await canvas.page.mouse.move(0, 0);
+}
+
+test('capture a refused resume of a stopped run', async ({ canvas }) => {
+  await refuseResume(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-resume-refused');
+});
+
+test('capture a refused resume of a stopped run in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await refuseResume(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-resume-refused-dark');
 });
 
 // Editing. Each test puts the stub's workflow back afterwards (the fixture

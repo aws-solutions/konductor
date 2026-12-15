@@ -140,9 +140,14 @@ export class WorkflowCanvasPage {
     if (await keep.isVisible()) await keep.click();
   }
 
-  /** Opens a fresh page, which lands on the start screen, and waits for it. */
+  /**
+   * Opens a fresh page, which lands on the start screen, and waits for it.
+   * `timeout` is how long that wait lasts, for a spec whose page load can be a
+   * worker's cold first one; it defaults to the `expect` timeout.
+   */
   async openStartScreen(
     session: SessionReply = sharedSession(),
+    { timeout }: { timeout?: number } = {},
   ): Promise<void> {
     await this.page.route('**/api/session', (route) =>
       route.fulfill({ json: session }),
@@ -153,7 +158,7 @@ export class WorkflowCanvasPage {
         level: 1,
         name: 'How do you want to start?',
       }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout });
   }
 
   /** Leaves the start screen for the recipe the page opened on. */

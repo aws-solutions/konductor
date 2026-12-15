@@ -23,6 +23,8 @@ reference.
   question is asked. The session leaves out `root`, `getWorkflow`, `saveWorkflow`, `checkWorkflow` and `startRun` answer
   409 `no_workflow_open`, and `listRuns` answers an empty list, until a workflow is opened, copied or made (contract
   version 1.30.0).
+- The workflow canvas page opens on its start screen when the server has no workflow open, with no recipe to keep
+  editing and the recipes of the project listed to open. A reload goes back to it until a recipe is opened.
 - `workflow-canvas/`, a browser UI for designing and running workflows (Vite, React, Cloudscape), with CI.
 - Playwright end-to-end tests and screenshots for `workflow-canvas/`, run in CI.
 - HTTP API contract for the workflow canvas (`workflow-canvas/api/openapi.yaml`), checked by `npm run api:lint`.
@@ -203,7 +205,13 @@ reference.
   `claude-acp` as values of `Harness`.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.33.0).
+- An opened ready Library recipe has Run on the canvas page, which runs it as it ships with no copy, on a server that lists `startLibraryRun`.
+- `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.34.0).
+- The canvas Runs place offers **Resume** on a halted run, follows the new run, and links it back to the run it resumed.
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
+- `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
+- A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs, sent with `POST /api/runs/{id}/stages/{stage}/input` in a run that `flow view` started; such a workflow always needs trust, and a headless refusal says so.
+- The canvas Agent tab has a box to type to a running stage that sets `typed_input: true`.
 - The canvas API reads a stage's kept output by byte offset (`getStageOutput`), and each stage of a run gives `output_bytes`.
 - A stage's kept output starts with the prompt its session was given, as `prompt` records, with a best-effort pass that hides secret-looking values.
 - The canvas Agent tab shows what an ended stage kept, labelled by kind, after a reload and for past runs too.
@@ -262,6 +270,10 @@ reference.
 - The workflow canvas Library lists ready recipes first and planned ones last, under Upcoming, with no buttons.
 - The workflow canvas Library lists your recipes under Yours and calls its copy button Copy and edit (Copy and run after Start from Library); name dialogs open on their first field and show errors only after typing.
 - The workflow canvas Design view says a YAML edit in one short banner, shows No outcome yet for a blank recipe, shows a Library entry's description with no edit controls, and shows keys it does not edit as plain text.
+- The workflow canvas Run in Design opens the goal of a run, which starts from the recipe's outcome when it declares no default goal.
+- The workflow canvas Runs list is headed with the recipe name and shows local times, with the run id after them.
+- The workflow canvas Run view shows the newest run, once it has ended, when the page has no run of its own.
+- The workflow canvas names the recipe of an opened run and gives it a Details section with its id, harness, times, exit code and checks.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`
@@ -269,6 +281,11 @@ reference.
   local edits to installed agent and skill files are overwritten. Later runs at the same version skip as before,
   except for a target whose last run failed, which writes again.
 - The canvas run names the files or checks a blocked stage declares, ends with the paths it reported or why it halted, and hides the raw result line unless the stage stopped on it.
+
+### Fixed
+
+- A secret-looking value next to a control character is now hidden on the canvas Console too; the hiding is best effort and can miss a short or dotted secret.
+- A `claude` tool call line hides the value after a key name such as `password` or `token`, a URL's password and query values, and `-u user:password` or `mysql -p` passwords, best effort.
 
 ### Security
 

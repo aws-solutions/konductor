@@ -150,6 +150,58 @@ export const readRunRequest = object<{
 /** Reads the body of a stop request, which has no field. */
 export const readStopRequest = object<Record<string, never>>({});
 
+/** Reads the body of a resume request: the stage to start at, if one is named. */
+export const readResumeRequest = object<{ from_stage: string | undefined }>({
+  from_stage: optional(string),
+});
+
+/** The most bytes of UTF-8 that one typed message may have. */
+export const MAX_INPUT_BYTES = 16 * 1024;
+
+/**
+ * A text that starts with `/` past white space and characters a reader shows
+ * as nothing, or has an `@` at its start or after any character that is not a
+ * letter or digit: an agent could read it as a command, a saved prompt or a
+ * file to attach. `a@b.com` passes.
+ */
+const COMMAND_LIKE =
+  /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*\/|(^|[^\p{Alphabetic}\p{N}])@/u;
+
+/**
+ * A typed message with nothing in it but white space and characters a reader
+ * shows as nothing, as the engine reads it.
+ */
+const BLANK_INPUT = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*$/u;
+
+const readText = object<{ text: string }>({ text: string });
+
+/**
+ * Reads a typed message for a running stage: one string `text` of at most 16
+ * KiB with no NUL, which does not start like a command.
+ */
+export function readStageInputRequest(body: unknown): { text: string } {
+  const { text } = readText(body);
+  if (
+    Buffer.byteLength(text, 'utf8') > MAX_INPUT_BYTES ||
+    text.includes('\u0000')
+  ) {
+    throw new ApiError(
+      'bad_request',
+      'A typed message must be at most 16384 bytes of UTF-8 and hold no NUL character.',
+    );
+  }
+  if (BLANK_INPUT.test(text)) {
+    throw new ApiError('bad_request', 'A typed message must not be blank.');
+  }
+  if (COMMAND_LIKE.test(text)) {
+    throw new ApiError(
+      'input_command',
+      'A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.',
+    );
+  }
+  return { text };
+}
+
 /** Reads the requested name of a copied library workflow. */
 export const readLibraryCopyRequest = object<{ as: string }>({
   as: string,
