@@ -10,11 +10,11 @@
 use std::collections::BTreeMap;
 
 use crate::checks::{gate_stage, CheckBudget, Project};
-use crate::events::stage_detail;
+use crate::events::{stage_detail, stage_records};
 use crate::evidence;
 use crate::limits::{
-    MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
-    OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
+    KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES,
+    MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
 };
 use crate::model::Workflow;
 use crate::ports::{
@@ -691,8 +691,8 @@ pub struct Started {
 }
 
 /// Starts a run: makes its folder, takes the workspace lock, ends abandoned runs (and the session groups they left
-/// running, through `launcher`) and saves the new run with every stage `pending`. The caller runs it with [`execute`]
-/// and then gives the lock back.
+/// running, through `launcher`), removes the stage outputs of all but the newest [`KEPT_STAGE_OUTPUT_RUNS`] runs, and
+/// saves the new run with every stage `pending`. The caller runs it with [`execute`] and then gives the lock back.
 pub fn start(
     prepared: &Prepared,
     harness: &str,
@@ -740,6 +740,7 @@ fn begin(
 ) -> Result<Started, PortError> {
     let run_id = &record.run_id;
     let recovery = recover(store, run_id, now, launcher)?;
+    store.prune_stage_outputs(KEPT_STAGE_OUTPUT_RUNS);
     let workflow = &prepared.workflow;
     let resume = prepared.resume();
     let carried = resume.map_or(&[][..], |resume| resume.carried.as_slice());
@@ -804,6 +805,10 @@ fn begin(
 /// `blocked`, and the hashes of its declared outputs are kept with it. A stage that is `passed` when the run starts, a
 /// stage a resume carried, is not run again.
 ///
+/// When a stage's session ends, what it gave back is kept with [`RunStore::write_stage_output`], whether the stage
+/// passed or blocked. A stage blocked by a stop before its session starts, or whose session gave back nothing, has
+/// none.
+///
 /// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
 /// runner has one. The stage keeps that line as its `detail`, cleaned and cut. Returns when the run has `passed` or
 /// `halted`. A store error stops the run and is returned; the run then reads as `halted` on the next start, which takes
@@ -849,6 +854,7 @@ pub fn execute(
                 agent: &stage.agent,
                 prompt: &prepared.prompts[index],
                 time_limit_ms: STAGE_TIME_LIMIT_MS,
+                typed_input: stage.typed_input,
             },
             // A group that cannot be recorded is reported back, so the harness stops the session instead of letting
             // it run where the next run could not find it.
@@ -876,10 +882,17 @@ pub fn execute(
                 .map_err(|blocked| (blocked.reason, Some(blocked.detail))),
             Err(blocked) => Err(blocked),
         };
+        let records = stage_records(&outcome);
+        if !records.is_empty() {
+            // A kept output is for a person to read later. Losing it is not worth a run, so the store's own warning is
+            // all a failed write gives.
+            let _ = store.write_stage_output(&run.run_id, index, &stage.name, &records);
+        }
         match verdict {
             Ok(result) => {
                 run.stages[index].status = StageStatus::Passed;
-                run.stages[index].reported_outputs = result.outputs;
+                run.stages[index].reported_outputs =
+                    all_outputs(&outcome.turn_outputs, result.outputs);
                 if !paths.is_empty() {
                     run.output_hashes.insert(
                         stage.name.clone(),
@@ -900,6 +913,17 @@ pub fn execute(
     }
     run.pass(clock.now_ms());
     store.write_state(&run.run_id, &run.to_text())
+}
+
+/// The outputs every turn of a session reported, then those of the last turn, each once in first-seen order.
+fn all_outputs(turns: &[String], last: Vec<String>) -> Vec<String> {
+    let mut all = turns.to_vec();
+    for path in last {
+        if !all.contains(&path) {
+            all.push(path);
+        }
+    }
+    all
 }
 
 /// A harness that starts a session only while `unchanged` holds, so every harness gets the same check. The runner puts
@@ -964,6 +988,12 @@ fn not_started() -> SessionOutcome {
     SessionOutcome {
         end: SessionEnd::NotStarted,
         final_message: String::new(),
+        errors_tail: String::new(),
+        notes: Vec::new(),
+        stream: Vec::new(),
+        final_cut: false,
+        errors_cut: false,
+        turn_outputs: Vec::new(),
     }
 }
 

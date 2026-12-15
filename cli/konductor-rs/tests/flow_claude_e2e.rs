@@ -237,13 +237,14 @@ fn a_hello_plan_run_passes_on_claude_with_the_arguments_the_spec_gives() {
     );
     assert_eq!(lines[1], "-p");
     assert!(lines[2].starts_with("Goal: Do it."), "{}", lines[2]);
-    // The prompt can hold line breaks, so the later arguments are the last six lines.
-    let tail = &lines[lines.len() - 6..];
+    // The prompt can hold line breaks, so the later arguments are the last seven lines.
+    let tail = &lines[lines.len() - 7..];
     assert_eq!(
         tail,
         [
             "--output-format",
-            "json",
+            "stream-json",
+            "--verbose",
             "--agent",
             "k-architect",
             "--allowedTools",
@@ -257,6 +258,40 @@ fn a_hello_plan_run_passes_on_claude_with_the_arguments_the_spec_gives() {
     let ids = project.run_ids();
     assert_eq!(project.state(&ids[0])["harness"], "claude");
     assert_eq!(project.state(&ids[0])["status"], "passed");
+}
+
+/// `flow run` takes no typed input, so a stage that turns it on runs as any other on `claude` and says so once.
+#[test]
+fn a_typed_stage_under_flow_run_runs_as_before_with_one_note() {
+    let project = Project::new("typed").with_agents();
+    project.write(
+        ".konductor/workflows/hello-plan.yml",
+        &hello_plan().replace(
+            "    agent: k-architect\n",
+            "    agent: k-architect\n    typed_input: true\n",
+        ),
+    );
+    let log = project.bin.join("args.log");
+    project.fake_claude(&format!(
+        "echo SESSION >> '{0}'\nfor a in \"$@\"; do echo \"$a\"; done >> '{0}'\n{1}",
+        log.display(),
+        reply(&SUCCESS.replace('"', "\\\""))
+    ));
+    let output = project.run(&["--harness", "claude"]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let err = stderr(&output);
+    assert_eq!(
+        err.matches("takes typed messages only in a run that `flow view` started")
+            .count(),
+        1,
+        "{err}"
+    );
+    assert!(err.contains("stage `plan`"), "{err}");
+    let args = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        !args.contains("--version") && !args.contains("--input-format"),
+        "{args}"
+    );
 }
 
 #[test]
@@ -287,7 +322,9 @@ fn a_session_that_fails_halts_the_run_and_says_why_in_one_line() {
 #[test]
 fn an_error_reply_with_exit_status_zero_halts_the_run_with_its_text() {
     let project = Project::new("iserror").with_agents();
-    project.fake_claude(r#"echo '{"is_error":true,"result":"Credit balance is too low"}'"#);
+    project.fake_claude(
+        r#"echo '{"type":"result","is_error":true,"result":"Credit balance is too low"}'"#,
+    );
     let output = project.run(&["--harness", "claude"]);
     assert_eq!(exit(&output), 1);
     assert!(stdout(&output).contains("blocked (SESSION_FAILED)"));

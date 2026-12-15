@@ -35,6 +35,8 @@ impl ProcessLauncher for NoGroups {
             output: String::new(),
             head: String::new(),
             errors: String::new(),
+            output_cut: false,
+            errors_cut: false,
         }
     }
     fn group_state(&mut self, _: &ProcessGroup) -> GroupState {
@@ -106,6 +108,12 @@ impl Harness for WritingHarness<'_> {
             return SessionOutcome {
                 end: SessionEnd::Exited(1),
                 final_message: String::new(),
+                errors_tail: String::new(),
+                final_cut: false,
+                errors_cut: false,
+                notes: Vec::new(),
+                stream: Vec::new(),
+                turn_outputs: Vec::new(),
             };
         }
         let paths = self.outputs.get(session.stage).cloned().unwrap_or_default();
@@ -119,6 +127,12 @@ impl Harness for WritingHarness<'_> {
                 "KONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": [{}]}}",
                 reported.join(", ")
             ),
+            errors_tail: String::new(),
+            final_cut: false,
+            errors_cut: false,
+            notes: Vec::new(),
+            stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -185,6 +199,7 @@ fn workflow() -> Workflow {
             .map(|(id, path)| (id.to_string(), path.to_string()))
             .collect(),
         done_when: Vec::new(),
+        typed_input: false,
     };
     let params = BTreeMap::from([(
         "goal".to_string(),

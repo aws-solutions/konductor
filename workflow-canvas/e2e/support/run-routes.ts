@@ -116,7 +116,12 @@ export function runRow(status: RunRowStatus = 'passed') {
 }
 
 /** One `stages` entry of `GET /api/runs/{id}`. */
-export type RunStageBody = { status: string; reason?: string };
+export type RunStageBody = {
+  status: string;
+  reason?: string;
+  input_open?: true;
+  input_ends_at?: string;
+};
 
 /** The body of `GET /api/runs/{id}` for a run at those stage states. */
 export function runBody(

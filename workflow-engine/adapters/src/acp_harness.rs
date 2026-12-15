@@ -161,6 +161,12 @@ impl<'a> AcpHarness<'a> {
         SessionOutcome {
             end: SessionEnd::NotStarted,
             final_message: String::new(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
+            stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
+            turn_outputs: Vec::new(),
         }
     }
 
@@ -284,6 +290,12 @@ impl Harness for AcpHarness<'_> {
             return SessionOutcome {
                 end: SessionEnd::Interrupted,
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
+                stream: Vec::new(),
+                final_cut: false,
+                errors_cut: false,
+                turn_outputs: Vec::new(),
             };
         }
         // So does a stop request, as the launcher does for a session that begins after one.
@@ -294,6 +306,12 @@ impl Harness for AcpHarness<'_> {
             return SessionOutcome {
                 end: SessionEnd::Stopped,
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
+                stream: Vec::new(),
+                final_cut: false,
+                errors_cut: false,
+                turn_outputs: Vec::new(),
             };
         }
         let limit_ms = self
@@ -318,6 +336,12 @@ impl Harness for AcpHarness<'_> {
                 return SessionOutcome {
                     end: SessionEnd::NotStarted,
                     final_message: String::new(),
+                    errors_tail: String::new(),
+                    notes: Vec::new(),
+                    stream: Vec::new(),
+                    final_cut: false,
+                    errors_cut: false,
+                    turn_outputs: Vec::new(),
                 };
             }
         };
@@ -408,7 +432,16 @@ impl Harness for AcpHarness<'_> {
                 end = SessionEnd::Exited(1);
             }
         }
-        SessionOutcome { end, final_message }
+        SessionOutcome {
+            end,
+            final_message,
+            errors_tail: String::new(),
+            notes: Vec::new(),
+            stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
+            turn_outputs: Vec::new(),
+        }
     }
 }
 

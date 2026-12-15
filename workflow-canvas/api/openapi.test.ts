@@ -109,13 +109,19 @@ const OPERATIONS = [
   'GET /api/runs/{id}/workflow getRunWorkflow',
   'POST /api/runs/{id}/stop stopRun',
   'POST /api/runs/{id}/resume resumeRun',
+  'POST /api/runs/{id}/stages/{stage}/input sendStageInput',
 ];
 
 // Each error status and the codes that may come with it.
 const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
-  '400': ['bad_request', 'bad_name', 'bad_hash'],
+  '400': ['bad_request', 'bad_name', 'bad_hash', 'input_command'],
   '401': ['unauthorized', 'invalid_code'],
-  '403': ['forbidden_host', 'forbidden_origin', 'read_only_workflow'],
+  '403': [
+    'forbidden_host',
+    'forbidden_origin',
+    'read_only_workflow',
+    'not_this_server',
+  ],
   '404': ['not_found', 'workflow_not_kept'],
   '405': ['method_not_allowed'],
   '409': [
@@ -123,6 +129,9 @@ const ERROR_CODES_BY_STATUS: Record<string, string[]> = {
     'already_running',
     'not_running',
     'cannot_resume',
+    'input_off',
+    'stage_ending',
+    'input_limit',
     'harness_unavailable',
     'trust_required',
     'trust_pending',
@@ -556,6 +565,16 @@ describe('workflow canvas API contract', () => {
           `${method} ${path} ${operation.operationId}`,
       );
       expect(found).toEqual(OPERATIONS);
+    });
+
+    it('gives every operation a 500, except the two that read no run store', () => {
+      const none = ['createSession', 'listWorkflows'];
+      for (const { method, path, operation } of listOperations(spec)) {
+        const has = Object.keys(operation.responses ?? {}).includes('500');
+        expect(has, `${method} ${path}`).toBe(
+          !none.includes(operation.operationId ?? ''),
+        );
+      }
     });
 
     it('gives every operation an operationId and a summary', () => {
@@ -1325,6 +1344,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.37.0 only adds the typed input route', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.37\.0 only adds: the operation `sendStageInput`, the error codes `input_command`, `not_this_server`, `input_off`, `stage_ending` and `input_limit`, and `RunStage\.input_open` and `input_ends_at`\. A client that does not call `sendStageInput` is not affected\./,
+      );
+    });
+
     it('says that version 1.23.0 only adds the whole goal of a run', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.23\.0 only adds: a run gains `goal`, the whole goal it started with\. A client that does not read it is not affected\./,
@@ -1427,6 +1452,12 @@ describe('workflow canvas API contract', () => {
       expect(valueMatchesSchema(request, { params: {} })).toBe(false);
       const resumed = spec.components.schemas['RunResumed']!;
       expect(resumed['required']).toEqual(['run_id', 'resumed_from']);
+    });
+
+    it('says that version 1.36.0 only adds the typed input key', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.36\.0 only adds the optional `stages\[\]\.typed_input` key and the `Stage\.typed_input` field\. A client that does not read it is not affected\./,
+      );
     });
 
     it('makes the project root of a session an optional display string', () => {
@@ -1997,7 +2028,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.34.0');
+      expect(info.version).toBe('1.37.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2714,6 +2745,12 @@ describe('workflow canvas API contract', () => {
       expect(words(description)).toMatch(
         /A ready entry runs from the text it ships with.*no file is written, the root stays where it is.*A workflow must still be open: with none, a `library\/<name>` is 409 `no_workflow_open` too\..*404 `not_found`, a planned one is 422 `not_available`.*needs it only when the workflow has a `run` check or the repository has tool configuration files\. `fix`, and the question in the terminal of `flow view`, name `library\/<name>`, and a yes records trust under that name/,
       );
+    });
+
+    it('takes no empty typed message', () => {
+      const request = schema('StageInputRequest');
+      expect(valueMatchesSchema(request, { text: 'a' })).toBe(true);
+      expect(valueMatchesSchema(request, { text: '' })).toBe(false);
     });
 
     it('documents root changes and stale-page refusal', () => {

@@ -30,8 +30,8 @@
 // session's process group through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any
 // halted run.
 //
-// Trust: a project workflow, any workflow with a `run` check, and any workflow in a repository that has tool
-// configuration files, runs only after the user confirmed its trust hash. The hash is made from the bytes the loader
+// Trust: a project workflow, any workflow with a `run` check or a `typed_input` stage, and any workflow in a repository
+// that has tool configuration files, runs only after the user confirmed its trust hash (`trust_reasons`). The hash is made from the bytes the loader
 // parsed (`workflow_core::trust`). The record is `~/.konductor/trust.json`.
 
 use std::collections::BTreeMap;
@@ -53,13 +53,14 @@ use workflow_adapters::{
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
+use workflow_core::input::StageInputs;
 use workflow_core::json::Json;
 use workflow_core::ports::{AgentCatalog, Harness, RunLock, Runner, Terminal, TrustStore};
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError};
 use workflow_core::trust::{
-    ambiguous_agents, decide, needs_trust, render_summary, AmbiguousAgent, ConfigFile,
-    SummaryInput, TrustInputs, UnreadableConfig, Verdict,
+    ambiguous_agents, decide, needs_trust, render_summary, trust_reasons, AmbiguousAgent,
+    ConfigFile, SummaryInput, TrustInputs, UnreadableConfig, Verdict,
 };
 use workflow_core::{check_text, parse_reference, Checked, Reference, ReferenceError};
 
@@ -871,6 +872,7 @@ fn run_workflow(
         context.color,
         None,
         stop,
+        None,
     );
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
@@ -931,7 +933,7 @@ struct Programs<'a> {
 /// The harness of a run. `script` is the loaded fake script, which only the `fake` harness has. A real harness starts
 /// its sessions in `project_root` and says on standard error when one does not end well. The caller has checked that
 /// the program of a real harness was found. `console` is where the harness gives the lines its sessions print as they
-/// print them: the fake harness and `kiro-cli` take it, and `claude` prints one document at the end and has no lines.
+/// print them.
 #[allow(clippy::too_many_arguments)]
 fn build_harness<'a>(
     choice: &HarnessChoice,
@@ -945,6 +947,7 @@ fn build_harness<'a>(
     color: ColorMode,
     console: Option<ConsoleTaps>,
     stop: StopCheck,
+    input: Option<StageInputs>,
 ) -> Box<dyn Harness + 'a> {
     match script {
         Some(script) => Box::new(
@@ -965,13 +968,17 @@ fn build_harness<'a>(
                 acp_test_limit(ACP_TEST_GRACE_ENV),
             );
             match choice {
-                HarnessChoice::Claude => Box::new(ClaudeHarness::new(
-                    launcher,
-                    claude_catalog,
-                    programs.claude.expect("checked above: claude was found"),
-                    &cwd,
-                    note,
-                )),
+                HarnessChoice::Claude => Box::new(
+                    ClaudeHarness::new(
+                        launcher,
+                        claude_catalog,
+                        programs.claude.expect("checked above: claude was found"),
+                        &cwd,
+                        note,
+                    )
+                    .with_console(console)
+                    .with_input(input),
+                ),
                 HarnessChoice::KiroCliAcp => Box::new(
                     AcpHarness::new(
                         launcher,
@@ -1004,7 +1011,8 @@ fn build_harness<'a>(
                         &cwd,
                         note,
                     )
-                    .with_console(console),
+                    .with_console(console)
+                    .with_input(input),
                 ),
             }
         }
@@ -2056,22 +2064,11 @@ fn gate(
         }
         Verdict::Unconfirmed if !ports.terminal.is_available() => {
             let mut why = String::new();
-            if subject
-                .checked
-                .workflow
-                .as_ref()
-                .is_some_and(workflow_core::Workflow::has_run_check)
-            {
-                why.push_str(
-                    " The workflow has a `run` check, which starts a program with your rights, so it needs this in \
-                     every scope.",
-                );
-            }
-            if !assessment.config.is_empty() {
-                why.push_str(
-                    " This repository has tool configuration files that a headless run loads, so every workflow in it \
-                     needs this.",
-                );
+            let reasons =
+                trust_reasons(false, subject.checked.workflow.as_ref(), &assessment.config);
+            for sentence in reasons.iter().filter_map(|reason| reason.sentence()) {
+                why.push(' ');
+                why.push_str(sentence);
             }
             // After an upgrade the install recorded no hashes, so say why every workflow is asked about. Under `--json`
             // this is one more sentence of `message`; no field is added.
@@ -6526,6 +6523,12 @@ mod tests {
             SessionOutcome {
                 end: SessionEnd::Exited(0),
                 final_message: String::new(),
+                errors_tail: String::new(),
+                notes: Vec::new(),
+                stream: Vec::new(),
+                final_cut: false,
+                errors_cut: false,
+                turn_outputs: Vec::new(),
             }
         }
     }
@@ -6573,6 +6576,7 @@ mod tests {
             agent: "k-architect",
             prompt: "p",
             time_limit_ms: 1,
+            typed_input: false,
         };
         // The first session starts, and it adds a file that a tool would load. The next one does not start, and
         // neither does any later one.

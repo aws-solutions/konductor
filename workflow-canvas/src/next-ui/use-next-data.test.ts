@@ -39,6 +39,7 @@ function portsOf(over: Partial<NextPorts> = {}): NextPorts {
     readRunWorkflow: vi.fn(() => Promise.reject(new Error('No copy.'))),
     stopRun: vi.fn(() => Promise.resolve('requested' as const)),
     resumeRun: vi.fn(() => Promise.reject(new Error('No resume.'))),
+    sendStageInput: vi.fn(() => Promise.resolve(0)),
     readEvents: vi.fn(() =>
       Promise.resolve({
         ok: true,

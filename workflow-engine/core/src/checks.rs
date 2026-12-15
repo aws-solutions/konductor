@@ -183,6 +183,7 @@ pub fn run_check(
                     keep_output_bytes: crate::limits::MAX_CHECK_OUTPUT_BYTES,
                     keep_head_bytes: 0,
                     merge_errors: true,
+                    input: None,
                 },
                 started,
             );

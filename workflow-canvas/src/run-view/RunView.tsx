@@ -6,6 +6,7 @@ import type { WorkflowView } from '../api/types';
 import type { ExecutionState } from '../execution/core';
 import { RunFloor } from '../execution/RunFloor';
 import type { ReasonSentence } from '../execution/core/stage-detail';
+import type { StageInputPorts } from '../execution/use-stage-input';
 import { TrustDialog } from '../execution/TrustDialog';
 import { MessageText } from '../workflow/MessageText';
 import { FollowAlerts } from './FollowAlerts';
@@ -74,6 +75,7 @@ export function RunView({
   unsaved = false,
   liveOutputReason,
   stageOutputReason,
+  stageInput,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
   controller: RunController;
@@ -114,6 +116,8 @@ export function RunView({
   liveOutputReason?: string;
   /** The same, in the words the Agent view's output box says it in. */
   stageOutputReason?: string;
+  /** The calls of the Agent tab's typed-message box, on a server that has them. */
+  stageInput?: StageInputPorts | undefined;
 }) {
   const { follow, history, notice, stopState } = controller;
   const goingNote = stopNote(controller.stopServed, stopState);
@@ -217,6 +221,7 @@ export function RunView({
         onAttention={controller.openAttention}
         focusRequest={startFocus.current.request}
         reasonSentence={reasonSentence}
+        stageInput={stageInput}
       />
     </SpaceBetween>
   );

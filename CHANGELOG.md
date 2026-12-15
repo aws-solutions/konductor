@@ -208,6 +208,10 @@ reference.
 - An opened ready Library recipe has Run on the canvas page, which runs it as it ships with no copy, on a server that lists `startLibraryRun`.
 - `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.34.0).
 - The canvas Runs place offers **Resume** on a halted run, follows the new run, and links it back to the run it resumed.
+- The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
+- `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
+- A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs, sent with `POST /api/runs/{id}/stages/{stage}/input` in a run that `flow view` started; such a workflow always needs trust, and a headless refusal says so.
+- The canvas Agent tab has a box to type to a running stage that sets `typed_input: true`.
 
 ### Changed
 
@@ -275,6 +279,11 @@ reference.
   local edits to installed agent and skill files are overwritten. Later runs at the same version skip as before,
   except for a target whose last run failed, which writes again.
 - The canvas run names the files or checks a blocked stage declares, ends with the paths it reported or why it halted, and hides the raw result line unless the stage stopped on it.
+
+### Fixed
+
+- A secret-looking value next to a control character is now hidden on the canvas Console too; the hiding is best effort and can miss a short or dotted secret.
+- A `claude` tool call line hides the value after a key name such as `password` or `token`, a URL's password and query values, and `-u user:password` or `mysql -p` passwords, best effort.
 
 ### Security
 

@@ -60,6 +60,7 @@ fn stage_entry(prepared: &Prepared, stage: &str, state: &str) -> Entry {
     Entry {
         reply: SUCCESS.to_string(),
         exit_status: 0,
+        stderr: String::new(),
         duration_ms: 1,
         wait_for: None,
         console: None,

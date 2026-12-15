@@ -14,7 +14,8 @@ use workflow_core::ports::{
 };
 use workflow_core::runner::{judge, GuardedHarness};
 use workflow_core::trust::{
-    decide, needs_trust, render_summary, ConfigFile, SummaryInput, TrustInputs, Verdict,
+    decide, needs_trust, render_summary, trust_reasons, ConfigFile, SummaryInput, TrustInputs,
+    TrustReason, Verdict,
 };
 use workflow_core::trust::{escape_text, plain, sha256_hex};
 use workflow_core::Reason;
@@ -695,6 +696,12 @@ impl Harness for Counting<'_> {
         SessionOutcome {
             end: SessionEnd::Exited(0),
             final_message: String::new(),
+            errors_tail: String::new(),
+            notes: Vec::new(),
+            stream: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -722,6 +729,7 @@ fn a_guarded_harness_refuses_the_session_after_a_change_and_every_session_after_
         agent: "k-architect",
         prompt: "p",
         time_limit_ms: 1,
+        typed_input: false,
     };
     assert_eq!(
         guard.run_session(&session("one")).end,
@@ -750,6 +758,12 @@ fn a_session_the_guard_refuses_ends_its_stage_as_session_failed() {
     let refused = SessionOutcome {
         end: SessionEnd::NotStarted,
         final_message: String::new(),
+        errors_tail: String::new(),
+        notes: Vec::new(),
+        stream: Vec::new(),
+        final_cut: false,
+        errors_cut: false,
+        turn_outputs: Vec::new(),
     };
     assert_eq!(judge(&refused), Err(Reason::SessionFailed));
 }
@@ -832,6 +846,63 @@ fn the_lenient_reader_rejects_a_number_too_large_for_an_f64_and_the_strict_reade
         let text = format!(r#"{{"name":"k-a","x":{number}}}"#);
         assert!(parse_lenient(&text).is_ok(), "{number}");
     }
+}
+
+#[test]
+fn a_workflow_with_a_typed_input_stage_needs_trust_in_every_scope_and_the_summary_names_the_stage()
+{
+    let mut typed = workflow_with(Vec::new());
+    assert!(!needs_trust(false, Some(&typed), &[]));
+    assert!(!summary_for(&typed).contains("typed messages"));
+    typed.stages[0].typed_input = true;
+    // `false` is a user or shipped workflow, which needs no trust for anything else.
+    assert!(needs_trust(false, Some(&typed), &[]));
+    assert!(needs_trust(true, Some(&typed), &[]));
+    let stage = typed.stages[0].name.clone();
+    assert!(
+        summary_for(&typed).contains(&format!(
+            "Stage `{stage}` takes typed messages while it runs.\n"
+        )),
+        "{}",
+        summary_for(&typed)
+    );
+}
+
+#[test]
+fn the_reasons_name_each_rule_once_in_order_and_needs_trust_is_any_of_them() {
+    let mut both = workflow_with(vec![run_check("tests-pass", &["make", "test"])]);
+    both.stages[0].typed_input = true;
+    let config = [config(".mcp.json", b"")];
+    assert_eq!(
+        trust_reasons(true, Some(&both), &config),
+        [
+            TrustReason::ProjectWorkflow,
+            TrustReason::RunCheck,
+            TrustReason::TypedInput,
+            TrustReason::ToolConfig
+        ]
+    );
+    assert!(trust_reasons(false, Some(&workflow_with(Vec::new())), &[]).is_empty());
+    assert!(!needs_trust(false, Some(&workflow_with(Vec::new())), &[]));
+    assert_eq!(TrustReason::ProjectWorkflow.sentence(), None);
+    for reason in [
+        TrustReason::RunCheck,
+        TrustReason::TypedInput,
+        TrustReason::ToolConfig,
+    ] {
+        assert!(reason.sentence().is_some(), "{reason:?}");
+    }
+}
+
+#[test]
+fn turning_typed_input_on_changes_the_hash() {
+    let source = MemorySource::default();
+    let typed = VALID.replacen(
+        "    agent: k-architect\n",
+        "    agent: k-architect\n    typed_input: true\n",
+        1,
+    );
+    assert_ne!(hash_of(VALID, &source, &[]), hash_of(&typed, &source, &[]));
 }
 
 /// A prompt is shown whole, with a line feed kept, and nothing that moves the cursor, recolours the screen or reorders

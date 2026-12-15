@@ -34,6 +34,7 @@ fn stage(name: &str, agent: &str, prompt: Option<&str>) -> Stage {
         template: None,
         outputs: Vec::new(),
         done_when: Vec::new(),
+        typed_input: false,
     }
 }
 

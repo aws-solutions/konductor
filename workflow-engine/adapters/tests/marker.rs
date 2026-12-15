@@ -19,6 +19,7 @@ fn launch_echo_marker() -> (String, ProcessGroup) {
             keep_output_bytes: 1000,
             keep_head_bytes: 0,
             merge_errors: false,
+            input: None,
         },
         &mut |group| {
             recorded = Some(group.clone());

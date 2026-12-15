@@ -54,6 +54,8 @@ impl ProcessLauncher for Scripted<'_> {
             output: String::new(),
             head: String::new(),
             errors: String::new(),
+            output_cut: false,
+            errors_cut: false,
         }
     }
     fn group_state(&mut self, _: &ProcessGroup) -> GroupState {
