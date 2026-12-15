@@ -501,7 +501,10 @@ export class WorkflowApi {
         'There is no stage with this name in the run.',
       );
     }
-    const text = stageOutputText(stage, state);
+    const text =
+      state.output_bytes === undefined
+        ? undefined
+        : stageOutputText(stage, state);
     if (text === undefined) {
       throw new ApiError('no_output', 'This stage kept no output.');
     }

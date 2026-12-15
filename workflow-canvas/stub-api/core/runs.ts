@@ -299,7 +299,9 @@ export class RunSimulator {
     const stages: Run['stages'] = {};
     run.order.forEach((name, index) => {
       const stage = this.stageState(run, index, done);
-      const kept = stageOutputText(name, stage);
+      // A stage a resume carries passed in the old run, so the new run keeps no file for it, as on the real server.
+      const carried = index < (run.plan.from ?? 0);
+      const kept = carried ? undefined : stageOutputText(name, stage);
       stages[name] =
         kept === undefined
           ? stage
