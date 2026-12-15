@@ -21,7 +21,7 @@ import type { LibraryEntry, WorkflowDocument } from '../api/types';
 import { COPY_TO_CHANGE, DesignView } from '../design-view/DesignView';
 import type { Scheduler } from '../execution/core';
 import { timerScheduler } from '../execution/timer-scheduler';
-import type { NextPorts } from '../next-ui/next-http';
+import type { LibraryDocument, NextPorts } from '../next-ui/next-http';
 import { useEditor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import { nameErrorOf } from './name-rule';
@@ -40,7 +40,7 @@ export const COPY_AND_EDIT = 'Copy and edit';
 /** Its name when the copy opens on Run, after Start from Library. */
 export const COPY_AND_RUN = 'Copy and run';
 
-/** The read-only tray note, in the words of the copy button beside it. */
+/** The way on that the read-only note gives, in the words of the copy button. */
 function copyNoteOf(copyAction: string): string {
   return copyAction === COPY_AND_RUN
     ? `${COPY_AND_RUN} this recipe to run it`
@@ -219,7 +219,8 @@ type LibraryState =
 /**
  * Lists your own recipes under Yours when the server lists them, then the
  * shipped ones, ready first and planned last under Upcoming. Previews ready
- * entries read-only and copies one into the workflow folder.
+ * entries read-only and copies one into the workflow folder. With `onRun`, an
+ * opened entry also offers Run, which runs it as it ships.
  */
 export function LibraryView({
   ports,
@@ -235,6 +236,8 @@ export function LibraryView({
   yours,
   moving = false,
   copyAction = COPY_AND_EDIT,
+  onRun,
+  runReason = activeRunReason,
   scheduler = timerScheduler,
 }: {
   ports: NextPorts;
@@ -257,6 +260,13 @@ export function LibraryView({
   moving?: boolean;
   /** The words of the copy button, which follow where the copy lands. */
   copyAction?: string;
+  /**
+   * Takes an opened entry to Run, to run it as it ships. Without it there is
+   * no Run, as on a server that cannot run a Library recipe.
+   */
+  onRun?: (document: LibraryDocument) => void;
+  /** Why Run is off; it defaults to `activeRunReason`. */
+  runReason?: string;
   scheduler?: Scheduler;
 }) {
   const movingReason = moving ? ROOT_MOVING : undefined;
@@ -269,7 +279,7 @@ export function LibraryView({
   const upcoming = entries.filter((entry) => entry.status === 'planned');
   const [opened, setOpened] = useState<{
     entry: LibraryEntry;
-    document?: WorkflowDocument;
+    document?: LibraryDocument;
     failure?: string;
   }>();
   const [copying, setCopying] = useState<LibraryEntry>();
@@ -447,11 +457,27 @@ export function LibraryView({
           <SpaceBetween size="m">
             <Header
               variant="h2"
+              description={opened.entry.summary}
               actions={
                 <SpaceBetween direction="horizontal" size="xs">
                   <Button ref={backButton} onClick={backToList}>
                     Back to Library
                   </Button>
+                  {onRun && opened.document && (
+                    <Button
+                      iconName="caret-right-filled"
+                      ariaLabel={`Run ${opened.entry.title} as it is`}
+                      disabled={runReason !== undefined}
+                      disabledReason={runReason}
+                      onClick={() => {
+                        const { document } = opened;
+                        if (document && runReason === undefined)
+                          onRun(document);
+                      }}
+                    >
+                      Run
+                    </Button>
+                  )}
                   <Button
                     variant="primary"
                     disabled={copyRefusal !== undefined}

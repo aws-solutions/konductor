@@ -2,7 +2,12 @@
 import { Fragment, type ReactNode } from 'react';
 import type { Harness, WorkflowView } from '../api/types';
 import type { LoadResult } from './load-workflow';
-import { EmptyState, ErrorState, LoadingState } from './states';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  NothingOpenState,
+} from './states';
 import { useChangeCount } from './use-change-count';
 
 /** A workflow that can be drawn, with the harness that runs its stages. */
@@ -27,6 +32,7 @@ export function WorkflowGate({
   const swaps = useChangeCount(result);
   if (!result) return <LoadingState />;
   if (!result.ok) return <ErrorState message={result.message} />;
+  if (!result.workflow) return <NothingOpenState />;
   const { document, harness } = result.workflow;
   if (!document.view) {
     return (

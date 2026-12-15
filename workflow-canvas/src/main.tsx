@@ -15,7 +15,11 @@ import { createNextPorts } from './next-ui/next-http';
 import { tapSessions } from './next-ui/session-tap';
 import { installTheme } from './theme/install';
 import { useWorkflowSource } from './workflow/use-workflow-source';
-import { forgetIfStill, type LoadedWorkflow } from './workflow/load-workflow';
+import {
+  forgetIfStill,
+  type LoadedWorkflow,
+  type NothingOpen,
+} from './workflow/load-workflow';
 import { createWorkflowSource } from './workflow/workflow-source';
 
 const root = document.getElementById('root');
@@ -43,6 +47,16 @@ const nextPortsFor = (workflow: LoadedWorkflow) => {
     },
   });
 };
+
+// The same for a session whose server has no recipe open: its calls are those
+// of the start screen, and its token never leaves the loader but through them.
+const nextPortsForNothingOpen = (nothingOpen: NothingOpen) =>
+  nothingOpen.withToken((token) =>
+    createNextPorts(token, {
+      onSessionLost: () =>
+        forgetIfStill(sessions, { token, harness: nothingOpen.harness }),
+    }),
+  );
 
 // A launch code in the address is a freshly opened page, which starts on the
 // start screen; a reload has no code and goes back to the recipe it showed.
@@ -75,6 +89,7 @@ function Root() {
       runMemory={runMemory}
       swapRisk={swapRisk}
       nextPortsFor={nextPortsFor}
+      nextPortsForNothingOpen={nextPortsForNothingOpen}
     />
   );
 }

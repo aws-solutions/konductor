@@ -3,11 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/api';
 import type { WorkflowDocument } from '../api/types';
+import { BLANK_OUTCOME } from '../designer/core/outcome-text';
 import { starterOf, starterText } from '../designer/core/starters';
 import { NO_AGENTS, NO_AGENTS_FIX } from '../library-view/NewWorkflowDialog';
 import { ROOT_UNCERTAIN_CODE } from '../next-ui/next-http';
 import { HELLO_DOCUMENT } from '../test-support/fixtures';
-import { BLANK_OUTCOME, StartScreen } from './StartScreen';
+import { StartScreen } from './StartScreen';
 
 const CREATED: WorkflowDocument = { ...HELLO_DOCUMENT, name: 'my-recipe' };
 
@@ -193,6 +194,22 @@ describe('StartScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start blank' }));
     expect(screen.queryByText('Use lowercase: test-run')).toBeNull();
+  });
+
+  it('says only that no recipe is open when none is and the server lists none to open', () => {
+    render(
+      <StartScreen
+        agents={['k-developer']}
+        createWorkflow={vi.fn(() => Promise.resolve(CREATED))}
+        onCreated={vi.fn()}
+        onRootUncertain={vi.fn()}
+        onLibrary={vi.fn()}
+        onKeep={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('No recipe is open yet.')).toBeTruthy();
+    expect(screen.queryByText(/Open one of yours/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Keep editing/ })).toBeNull();
   });
 
   it('keeps the recipe the page opened on', () => {

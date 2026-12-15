@@ -7,15 +7,13 @@ import Header from '@cloudscape-design/components/header';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import { useRef, useState, type ReactNode } from 'react';
 import type { WorkflowDocument } from '../api/types';
+import { BLANK_OUTCOME } from '../designer/core/outcome-text';
 import { starterOf, starterText } from '../designer/core/starters';
 import { nameErrorOf } from '../library-view/name-rule';
 import { NO_AGENTS, NO_AGENTS_FIX } from '../library-view/NewWorkflowDialog';
 import { RecipeNameDialog } from '../library-view/RecipeNameDialog';
 import { settleRootMove } from '../library-view/root-move';
 import { ROOT_MOVING, YourRecipes, type YoursPorts } from './YourRecipes';
-
-/** The outcome a blank recipe starts with, until its person edits it. */
-export const BLANK_OUTCOME = 'Say what the run must achieve.';
 
 /** The canvas view a Library pick lands on once its copy is made. */
 export type StartLanding = 'designer' | 'execution';
@@ -57,8 +55,8 @@ export function StartScreen({
   yours,
   moving = false,
 }: {
-  /** The name of the recipe the page opened on. */
-  root: string;
+  /** The name of the recipe the page opened on; left out when the server has none open. */
+  root?: string;
   /** The agent ids `GET /api/agents` listed, in its order. */
   agents: readonly string[];
   createWorkflow: (name: string, text: string) => Promise<WorkflowDocument>;
@@ -168,17 +166,23 @@ export function StartScreen({
         <Choice
           title="Open yours"
           summary={
-            yours
-              ? `Keep working on ${root}, the recipe this page opened on, or open another of yours.`
-              : `Keep working on ${root}, the recipe this page opened on.`
+            root === undefined
+              ? yours
+                ? 'No recipe is open yet. Open one of yours.'
+                : 'No recipe is open yet.'
+              : yours
+                ? `Keep working on ${root}, the recipe this page opened on, or open another of yours.`
+                : `Keep working on ${root}, the recipe this page opened on.`
           }
           action={
             <SpaceBetween size="s">
-              <Button
-                disabled={moving}
-                disabledReason={movingReason}
-                onClick={onKeep}
-              >{`Keep editing ${root}`}</Button>
+              {root !== undefined && (
+                <Button
+                  disabled={moving}
+                  disabledReason={movingReason}
+                  onClick={onKeep}
+                >{`Keep editing ${root}`}</Button>
+              )}
               {yours && (
                 <YourRecipes
                   root={root}

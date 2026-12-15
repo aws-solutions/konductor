@@ -23,6 +23,8 @@ reference.
   question is asked. The session leaves out `root`, `getWorkflow`, `saveWorkflow`, `checkWorkflow` and `startRun` answer
   409 `no_workflow_open`, and `listRuns` answers an empty list, until a workflow is opened, copied or made (contract
   version 1.30.0).
+- The workflow canvas page opens on its start screen when the server has no workflow open, with no recipe to keep
+  editing and the recipes of the project listed to open. A reload goes back to it until a recipe is opened.
 - `workflow-canvas/`, a browser UI for designing and running workflows (Vite, React, Cloudscape), with CI.
 - Playwright end-to-end tests and screenshots for `workflow-canvas/`, run in CI.
 - HTTP API contract for the workflow canvas (`workflow-canvas/api/openapi.yaml`), checked by `npm run api:lint`.
@@ -203,6 +205,7 @@ reference.
   `claude-acp` as values of `Harness`.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.33.0).
+- An opened ready Library recipe has Run on the canvas page, which runs it as it ships with no copy, on a server that lists `startLibraryRun`.
 - `POST /api/runs/{id}/resume` starts a new run of a halted run from its first stage that did not pass, or from an earlier one (contract version 1.34.0).
 - The canvas Runs place offers **Resume** on a halted run, follows the new run, and links it back to the run it resumed.
 
@@ -259,6 +262,7 @@ reference.
 - The workflow canvas keeps the Run panel and the checks list inside a narrow window, and scrolls the Run panel when the window is short.
 - The workflow canvas Library lists ready recipes first and planned ones last, under Upcoming, with no buttons.
 - The workflow canvas Library lists your recipes under Yours and calls its copy button Copy and edit (Copy and run after Start from Library); name dialogs open on their first field and show errors only after typing.
+- The workflow canvas Design view says a YAML edit in one short banner, shows No outcome yet for a blank recipe, shows a Library entry's description with no edit controls, and shows keys it does not edit as plain text.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`

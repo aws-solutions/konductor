@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Page } from '@playwright/test';
 import { expectNoAccessibilityViolations } from '../support/accessibility';
-import { expect, test } from '../support/fixtures';
+import { expect, openWith, test } from '../support/fixtures';
 import { answerRunWith, runRow, running } from '../support/run-routes';
 
 const READY = 'Adversarial pull request review';
@@ -28,6 +28,68 @@ test('lists and opens a ready library workflow read-only', async ({
   await expect(
     canvas.page.getByRole('button', { name: `Open ${READY}` }),
   ).toBeFocused();
+});
+
+const READY_NAME = 'library/k-adversarial-pull-request-review';
+
+async function takeToRun(page: Page, title: string) {
+  await openLibrary(page);
+  await page.getByRole('button', { name: `Open ${title}` }).click();
+  await page.getByRole('button', { name: `Run ${title} as it is` }).click();
+}
+
+test('offers no Run on an opened Library recipe on a server that cannot run one', async ({
+  canvas,
+}) => {
+  await openLibrary(canvas.page);
+  await canvas.page.getByRole('button', { name: `Open ${READY}` }).click();
+  await expect(canvas.page.getByTestId('read-only-note')).toBeVisible();
+
+  await expect(
+    canvas.page.getByRole('button', { name: `Run ${READY} as it is` }),
+  ).toHaveCount(0);
+});
+
+test('runs an opened Library recipe as it ships from Run, with no copy', async ({
+  page,
+}) => {
+  const canvas = await openWith(page, ['startLibraryRun']);
+  // A fixed answer, so the run reads the same on the stub and on a real
+  // server, whose test project has tool files that make any run need trust.
+  await answerRunWith(page, [running(1, 'ingest')], [runRow('running')], {
+    finished: false,
+  });
+  const moved: string[] = [];
+  page.on('request', (request) => {
+    if (/\/copy$|\/api\/workflow\/open$/.test(request.url()))
+      moved.push(request.url());
+  });
+  await takeToRun(page, READY);
+
+  await canvas.expectTabShown('Run');
+  await expect(page.locator('.wf-title-file')).toHaveText(READY_NAME);
+  const start = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' && request.url().endsWith('/api/run'),
+  );
+  await canvas.startRun();
+  expect((await start).postDataJSON()).toMatchObject({ name: READY_NAME });
+  await expect(canvas.runStatus).toContainText('Running ingest.');
+  expect(moved).toEqual([]);
+});
+
+test('asks for trust under the Library name when the recipe has a run check', async ({
+  page,
+}) => {
+  const canvas = await openWith(page, ['startLibraryRun']);
+  await takeToRun(page, 'Verification with evidence');
+  await expect(page.locator('.wf-title-file')).toHaveText('library/k-verify');
+
+  await canvas.startRun();
+
+  await expect(page.getByTestId('trust-command')).toHaveText(
+    'konductor flow trust library/k-verify',
+  );
 });
 
 test('lists a planned workflow under Upcoming with its reason and no buttons', async ({
