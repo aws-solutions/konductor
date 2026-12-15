@@ -184,6 +184,11 @@ test('redo of a failed batch sets its saved replies aside and asks them fresh; a
   assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
 });
 
+test('bench.js accepts --redo-batch for cap skill-author (the flag list is checked before the command runs)', () => {
+  const { FLAGS } = require('../../runner/lib/cli-flags.js');
+  assert.ok(FLAGS['cap skill-author'].includes('redo-batch'));
+});
+
 test('a rule quote that drops only the markdown marks of SKILL.md is kept as the verbatim SKILL.md text; a changed word is not (12-15: D-457)', () => {
   const md = [
     '# Demo', '',

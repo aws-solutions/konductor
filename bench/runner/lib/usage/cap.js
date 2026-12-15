@@ -97,11 +97,12 @@ module.exports = `  node bench/runner/bench.js cap list [--base REF] [--cap ID,I
        (free: the source of an older frozen baseline folder, for a re-freeze; refused when a rule quote is gone from today's SKILL.md)
   node bench/runner/bench.js cap skill-author --skill NAME --rewrite-gone DIR --reviewer amazon-ergo|gpt-5.6-luna --work DIR --ledger FILE --cap N [--out DIR] [--dry-run] [--repo-root DIR]
        (PAID: DIR is the older frozen baseline; one glm-5 call rewrites only the rules whose quote left SKILL.md, every other rule and task stays, then one review a batch; 3 calls at most)
-  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna] [--redo BATCH]] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
+  node bench/runner/bench.js cap skill-author --skill NAME [--from-source FILE --review-only [--reviewer amazon-ergo|gpt-5.6-luna] [--redo BATCH]] [--redo-batch a|b] --work DIR --ledger FILE --cap N [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: glm-5 writes the rules and two batches of 8 tasks, deepseek-3.2 reviews, one fix, then a still failing task is dropped and recorded; at most
        9 calls, spend-checked, resumable from --work. --review-only: deepseek-3.2, or --reviewer (a calibrated family that wrote none of the source),
        checks each batch of a source once and drops what fails, one call a batch; --redo BATCH sets that batch's saved reply aside
-       (steps/superseded) and reviews it again, for a source fixed after the review)
+       (steps/superseded) and reviews it again, for a source fixed after the review. --redo-batch, author path only: writes a batch again that a
+       finished run left under 5 tasks, its write, review, fix and recheck replies set aside; a passed batch is never redone)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --rewrite FILE --from BASELINE --out FILE --work DIR --ledger FILE --cap N [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]
        (PAID: a new version of a frozen baseline with the tasks of --rewrite written again (its families, one batch, one fix, then drop and record; at
        most 4 calls); every other task is copied unchanged and --out has no sign-off. --dry-run prints the steps and the worst case, free)
