@@ -517,7 +517,8 @@ This build reads the workflow format up to slice 3a. These keys are absent here,
 These are there, and this guide does not walk through them:
 
 - **`flow view [<name>]`** starts the workflow canvas on the loopback address and prints one launch address. It needs
-  the built page: run `npm run build` in `workflow-canvas/`, or set `KONDUCTOR_CANVAS_DIR`. Without a page it exits `74`.
+  the built page, which a release build carries. From a checkout, run `npm run build` in `workflow-canvas/` and set
+  `KONDUCTOR_CANVAS_DIR` to its `dist/`. Without a page it exits `74`.
 - **Checks that run.** `intent.accept[].run` starts a program with no shell, and `stages[].done_when` lists the
   checks a stage must pass. A workflow with a `run` check always asks for your confirmation.
 - **Data between stages.** `stages[].outputs` names the files a stage must leave behind. A prompt can use
