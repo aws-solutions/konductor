@@ -292,3 +292,59 @@ describe('POST /api/runs/{id}/stages/{stage}/input for a stage whose recipe turn
     expect(texts).toContain('[input] kept');
   });
 });
+
+const TYPED_REVIEW = `format: konductor/1
+name: hello
+version: 0.1.0
+intent:
+  outcome: Add a greeting to the README
+stages:
+  - name: draft
+    agent: k-developer
+    outputs:
+      design: DRAFT.md
+  - name: review
+    agent: k-quality-assurance
+    typed_input: true
+  - name: wrap-up
+    agent: k-developer
+`;
+
+describe('POST /api/runs/{id}/stages/{stage}/input for a resumed run', () => {
+  const stub = useStub({
+    files: { hello: TYPED_REVIEW },
+    behavior: { blocks: { stage: 1, reason: 'RESULT_FAILURE' } },
+  });
+
+  it('takes a typed message on the stage the resume runs, and the carried stage stays passed', async () => {
+    const started = await stub().client.post('/api/run', GOAL);
+    const old = (started.body as { run_id: string }).run_id;
+    stub().clock.advance(4 * DEFAULT_STAGE_MS);
+    const resumed = await stub().client.post(`/api/runs/${old}/resume`, {});
+    expect(resumed.status).toBe(202);
+    const runId = (resumed.body as { run_id: string }).run_id;
+    expect((await stagesOf(stub(), runId)).review).toMatchObject({
+      status: 'running',
+      input_open: true,
+    });
+
+    const reply = await send(stub(), runId, 'review', { text: 'Look again.' });
+
+    expect(reply.status).toBe(202);
+    const stages = await stagesOf(stub(), runId);
+    expect(stages.draft).toEqual({ status: 'passed', outputs: ['DRAFT.md'] });
+    expect(stages.review).toMatchObject({ status: 'running' });
+    const texts = (await consoleOf(stub(), runId)).map((event) => event.text);
+    expect(texts).toContain('[input] Look again.');
+    // The events of the run still carry `draft` at its start and run `review`, as before the message.
+    const events = await stub().client.get(`/api/runs/${runId}/events`);
+    const states = (
+      events.body as {
+        events: { type: string; stage?: string; status?: string }[];
+      }
+    ).events
+      .filter((event) => event.type === 'stage_state')
+      .map((event) => `${event.stage} ${event.status}`);
+    expect(states).toEqual(['draft running', 'draft passed', 'review running']);
+  });
+});
