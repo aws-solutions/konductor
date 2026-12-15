@@ -468,7 +468,8 @@ fn is_pem_body(line: &str) -> bool {
 }
 
 /// Key names whose value [`hide_named_secrets`] hides when `=`, `:` or a space follows them.
-const SECRET_KEYS: [&str; 9] = [
+const SECRET_KEYS: [&str; 10] = [
+    "private_key",
     "password",
     "passwd",
     "token",
@@ -1631,6 +1632,14 @@ mod tests {
             assert_eq!(once, want, "{raw}");
             assert_eq!(clean_kept_text(&once), once, "twice: {raw}");
         }
+    }
+
+    #[test]
+    fn kept_text_hides_a_private_key_json_value_whole() {
+        let key_file = r#"{"private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\nagpfmJ\n-----END PRIVATE KEY-----\n", "type": "service_account"}"#;
+        let kept = clean_kept_text(key_file);
+        assert!(!kept.contains("agpfmJ"), "{kept}");
+        assert!(kept.contains(r#""type": "service_account""#), "{kept}");
     }
 
     #[test]
