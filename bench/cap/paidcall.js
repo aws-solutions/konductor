@@ -159,11 +159,23 @@ function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb =
   return { ...reply, resumed: false };
 }
 
-/** The first {...} of a reply, parsed; throws when there is none. */
+/**
+ * The JSON object of a reply: the span from its first `{` to its last `}`, parsed. When that does not parse (prose with
+ * a brace of its own before the JSON, as DeepSeek writes around tool-call tokens: row 46b, 12-15), the last fenced
+ * ```json block that parses is taken instead. Throws the first parse error when neither works, or when there is no `{`.
+ */
 function jsonOf(text) {
   const m = /\{[\s\S]*\}/.exec(String(text));
   if (!m) throw new Error(`no JSON object in the reply: ${String(text).slice(0, 200)}`);
-  return JSON.parse(m[0]);
+  try {
+    return JSON.parse(m[0]);
+  } catch (first) {
+    const blocks = [...String(text).matchAll(/```(?:json)?[ \t]*\n([\s\S]*?)\n[ \t]*```/g)].map((b) => b[1]).reverse();
+    for (const b of blocks) {
+      try { return JSON.parse(b); } catch { /* try the block before it */ }
+    }
+    throw first;
+  }
 }
 
 /** A reply that ran (and was counted) but could not be read; its saved file was moved aside, so a re-ask makes a new call. */

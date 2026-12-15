@@ -17,7 +17,7 @@ const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -132,6 +132,18 @@ test('a task that fails its review gets one fix, and one that fails again is dro
   assert.deepEqual(res.dropped.map((d) => d.id), [`${SKILL}-a-5`]);
   assert.equal(r.calls().filter((c) => c.endsWith('skill-fix')).length, 1);
   const tasks = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-a.json'), 'utf8'));
+  assert.equal(tasks.scenarios.length, 7);
+  assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
+});
+
+test('a fix that leaves a format error is caught on the recheck and dropped, so the draft is still written (12-15: row 46b cmux-dispatch)', (t) => {
+  // The format check of a fixed subset alone stops at the batch size, so it must run on the batch with the fixes in it.
+  const r = rig(t);
+  const res = withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_SHORT: `${SKILL}-b-7` }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(res.status, 'dropped');
+  assert.deepEqual(res.dropped.map((d) => d.id), [`${SKILL}-b-7`]);
+  assert.match(res.dropped[0].note, /prompt/);
+  const tasks = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-b.json'), 'utf8'));
   assert.equal(tasks.scenarios.length, 7);
   assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
 });

@@ -71,9 +71,11 @@ if (prompt.startsWith('You write benchmark tasks')) {
   const ids = kind === 'skill-fix' ? jsonAfter('Failed tasks with notes:\n', '\n\nReply').map((t) => t.id) : jsonAfter('Task ids:\n', '\n\nReply');
   const kept = rules.filter((r) => r.class !== 'style').map((r) => r.n);
   const fixed = (id) => kind === 'skill-fix' && !list('FAKE_KP_NOFIX').includes(id);
+  // FAKE_KP_SHORT: task ids written with a prompt under the word floor and a 4-item rubric; the fix mends the rubric only.
+  const short = (id) => list('FAKE_KP_SHORT').includes(id);
   reply = { tasks: ids.map((id) => ({ id, title: `Case ${id}`, section: 'Steps', why: 'the skill changes the answer',
-    prompt: `A team is about to ship a change to their service and pasted the plan below, with the steps, the people involved, the systems it touches and the checks they will run before and after the switch. They want a careful review that says what is missing and what to do first (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}`,
-    rubric: Array.from({ length: 5 }, (_, i) => [kept[i % kept.length], `The answer covers point ${i + 1} of its rule.`]) })) };
+    prompt: short(id) ? `Review this plan please (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}` : `A team is about to ship a change to their service and pasted the plan below, with the steps, the people involved, the systems it touches and the checks they will run before and after the switch. They want a careful review that says what is missing and what to do first (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}`,
+    rubric: Array.from({ length: short(id) && kind === 'skill-write' ? 4 : 5 }, (_, i) => [kept[i % kept.length], `The answer covers point ${i + 1} of its rule.`]) })) };
 } else if (prompt.startsWith('You repair the rules')) {
   // The rules rewrite of `cap skill-author --rewrite-gone`: each rule to replace gets, in order, a body line of the skill
   // that no staying rule quotes (FAKE_KP_BADQUOTE=1: a quote that is not in the skill).

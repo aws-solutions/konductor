@@ -151,9 +151,12 @@ function authorBatch({ batch, ctx, call, avoid }) {
   const withNotes = drafts.filter((t) => failedIds.includes(t.id)).map((t) => ({ ...t, note: failed.find((x) => x.id === t.id).note }));
   const fixes = call(`${batch}.fix`, WRITER, fixPrompt(skillMd, ruleSet.rules, withNotes), (j) => readTasks(j, failedIds));
   const rechecks = call(`${batch}.recheck`, REVIEWER, reviewPrompt(skillMd, ruleSet.rules, fixes), (j) => readReviews(j, failedIds));
-  const still = new Map(failedOf(rechecks, formatNotes({ ...ctx, tasks: fixes })).map((x) => [x.id, x.note]));
   const fixedById = new Map(fixes.map((t) => [t.id, t]));
-  const tasks = drafts.map((t) => fixedById.get(t.id) ?? t).filter((t) => !still.has(t.id));
+  const merged = drafts.map((t) => fixedById.get(t.id) ?? t);
+  // The format check runs on the whole batch with the fixes in it: on the fixed tasks alone it stops at the batch size
+  // and names no task (12-15: a 44-word prompt of row 46b's cmux-dispatch passed and the draft write then failed).
+  const still = new Map(failedOf(rechecks, formatNotes({ ...ctx, tasks: merged })).map((x) => [x.id, x.note]));
+  const tasks = merged.filter((t) => !still.has(t.id));
   return { tasks, dropped: [...still].map(([id, note]) => ({ id, note })), fixed: failedIds.filter((id) => !still.has(id)) };
 }
 

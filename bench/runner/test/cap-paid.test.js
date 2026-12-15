@@ -797,3 +797,12 @@ test('each unit kind has its own frame: the keep arm reads it ahead of the unit,
   assert.match(PAID_FRAME.sop.tasks, /the user's yes for its scope or for committing/);
   assert.match(PAID_FRAME.agent.answer, /You are the agent defined below/);
 });
+
+test('jsonOf reads a reply whose prose holds braces from its last fenced JSON block (12-15: row 46b DeepSeek reviews)', () => {
+  const { jsonOf } = require('../../cap/paidcall.js');
+  const fenced = 'I will review each task.\n\n<|tool|>{ broken\nNow the verdicts:\n```json\n{"reviews": [{"id": "a-1", "verdict": "pass"}]}\n```';
+  assert.deepEqual(jsonOf(fenced), { reviews: [{ id: 'a-1', verdict: 'pass' }] });
+  assert.deepEqual(jsonOf('Here: {"a": 1}'), { a: 1 }, 'a plain reply is read as before');
+  assert.throws(() => jsonOf('no { valid json } here'), /JSON/);
+  assert.throws(() => jsonOf('```json\n{"a": 1,}\n```'), /JSON/, 'a broken fenced block is still refused');
+});
