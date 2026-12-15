@@ -113,13 +113,19 @@ export function fieldErrors(
   );
 }
 
-/** The line under a key that says what it takes. */
-export function fieldHint(rule: StageFieldRule): string {
+/**
+ * The line under a key that says what it takes. A `picked` key is chosen
+ * from a list, so its length is no business of the person choosing.
+ */
+export function fieldHint(
+  rule: StageFieldRule,
+  { picked = false }: { picked?: boolean } = {},
+): string {
   const parts = [rule.required ? 'Required.' : 'Optional.'];
-  if (rule.min_length !== undefined && rule.min_length > 1) {
+  if (!picked && rule.min_length !== undefined && rule.min_length > 1) {
     parts.push(`At least ${characters(rule.min_length)}.`);
   }
-  if (rule.max_length !== undefined) {
+  if (!picked && rule.max_length !== undefined) {
     parts.push(`At most ${characters(rule.max_length)}.`);
   }
   if (rule.excludes?.length) {

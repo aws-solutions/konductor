@@ -3,6 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkflowView } from '../api/types';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
+import { BLANK_OUTCOME } from '../designer/core/outcome-text';
+import { NO_OUTCOME } from '../graph';
 import { RunFloor } from './RunFloor';
 import {
   applyRunEvents,
@@ -195,6 +197,18 @@ describe('RunFloor', () => {
     renderFloor(RUNNING);
 
     expect(cardText('draft')).not.toContain('earlier lines');
+  });
+
+  it('says a blank recipe has no outcome yet on its card', () => {
+    render(
+      floor(RUNNING, {
+        workflow: { ...HELLO_VIEW, intent: { outcome: BLANK_OUTCOME } },
+      }),
+    );
+
+    const intent = screen.getByTestId('node-intent').textContent;
+    expect(intent).toContain(NO_OUTCOME);
+    expect(intent).not.toContain(BLANK_OUTCOME);
   });
 
   it('draws the intent and the run-order edges, with no editing control on them', () => {

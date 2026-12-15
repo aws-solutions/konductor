@@ -683,7 +683,9 @@ impl RunEntry for ViewEntry {
         let Ok(key) = repo_key(&context) else {
             return TrustAnswer::Unavailable;
         };
-        let recorded = FileTrustStore::new(context.home).recorded(&key, request.name);
+        // The record and the question name `library/<name>` for a Library run, as `start` reads it.
+        let reference = request.found.reference(request.name);
+        let recorded = FileTrustStore::new(context.home).recorded(&key, &reference);
         if !matches!(
             decide(hash, recorded.as_deref(), None),
             Verdict::Unconfirmed
@@ -699,7 +701,7 @@ impl RunEntry for ViewEntry {
             Err(_) => return TrustAnswer::Unavailable,
         }
         let subject = Subject {
-            name: request.name,
+            name: &reference,
             checked: request.checked,
             found: request.found,
             assessment: &assessment,
@@ -708,7 +710,7 @@ impl RunEntry for ViewEntry {
             return TrustAnswer::Unavailable;
         };
         let offer = trust_ask::offer(
-            request.name,
+            &reference,
             &key,
             hash,
             recorded.as_deref(),
@@ -736,6 +738,8 @@ impl RunEntry for ViewEntry {
         // Trust is read again from the files as they are now. Only a person at the terminal grants it
         // (`ask_to_trust`), never a call of the page.
         let assessment = assess_for(&context, &self.choice, request.checked, request.found);
+        // What the trust record is keyed by and the halt message names: `library/<name>` for a Library run.
+        let reference = request.found.reference(request.name);
         let Some(hash) = assessment.hash.clone() else {
             return Err(StartRefusal::TrustRequired);
         };
@@ -745,7 +749,7 @@ impl RunEntry for ViewEntry {
         if assessment.needed {
             // A repository that cannot be keyed has no record, so nothing in it is trusted.
             let key = repo_key(&context).map_err(|_| StartRefusal::TrustRequired)?;
-            let recorded = FileTrustStore::new(context.home).recorded(&key, request.name);
+            let recorded = FileTrustStore::new(context.home).recorded(&key, &reference);
             if !matches!(decide(&hash, recorded.as_deref(), None), Verdict::Trusted) {
                 return Err(StartRefusal::TrustRequired);
             }
@@ -835,7 +839,7 @@ impl RunEntry for ViewEntry {
         let inputs = request.checked.trust_inputs.clone();
         let (installed, config, needed) =
             (assessment.installed, assessment.config, assessment.needed);
-        let name = request.name.to_string();
+        let name = reference;
         let stop = StopMarker::of_run(&root, &run_id).check();
         let handle = std::thread::spawn(move || {
             run_in_background(

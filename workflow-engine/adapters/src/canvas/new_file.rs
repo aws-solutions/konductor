@@ -188,6 +188,10 @@ mod tests {
 
     impl Session {
         fn new(label: &str, user_root: bool) -> Session {
+            Session::with_library(label, user_root, crate::shipped::Library::none())
+        }
+
+        fn with_library(label: &str, user_root: bool, library: crate::shipped::Library) -> Session {
             let dir = std::env::temp_dir()
                 .join(format!("canvas-new-file-{label}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
@@ -211,7 +215,7 @@ mod tests {
                     },
                 }),
                 new_files: Ok(FileSource::under(&project)),
-                library: Box::leak(Box::new(crate::shipped::Library::none())),
+                library: Box::leak(Box::new(library)),
                 project_root: project.clone(),
                 home: Some(home.clone()),
                 harness: "fake".to_string(),
@@ -543,6 +547,35 @@ mod tests {
                 "{label}"
             );
         }
+    }
+
+    /// A Library run does not read the root, so a create that moves the root while the start waits does not refuse it.
+    #[test]
+    fn a_library_run_is_not_refused_by_a_move_of_the_root() {
+        let library = crate::shipped::Library::from_rows(vec![crate::shipped::Row {
+            stem: "ready".to_string(),
+            title: "Ready".to_string(),
+            summary: "Ready.".to_string(),
+            waits: None,
+            text: Some(HELLO.replace("name: hello\n", "")),
+        }])
+        .unwrap();
+        let session = Session::with_library("library-run-move", false, library);
+        let shared = session.shared();
+        let mut params = Json::object();
+        params.insert("goal", Json::str("x"));
+        let mut run = Json::object();
+        run.insert("name", Json::str("library/ready"));
+        run.insert("params", params);
+        let move_the_root = || {
+            create_workflow(&shared, &create_body("moved", &text_of_workflow("moved")))
+                .expect("the create works");
+        };
+        let refused = start_run_with(&shared, &run, &move_the_root)
+            .err()
+            .expect("the test entry starts nothing");
+        // The entry was reached: its storage refusal, not `read_only_workflow`.
+        assert_eq!((refused.status, refused.code), (500, "io_error"));
     }
 
     /// An open that waits for `saves` already holds `starts`, the order a create takes them in, so the two cannot wait

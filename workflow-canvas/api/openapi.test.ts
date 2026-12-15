@@ -64,6 +64,9 @@ const SPEC_FILE = fileURLToPath(new URL('./openapi.yaml', import.meta.url));
 const HTTP_METHODS = ['get', 'put', 'post', 'patch', 'delete'];
 const VERSION_HEADER = 'X-Konductor-Api';
 
+/** The capabilities that name a feature of an operation, not an operation. */
+const FEATURES = ['startLibraryRun'];
+
 // A client picks what to call by these ids, so renaming one breaks it.
 const STABLE_OPERATION_IDS = [
   'createSession',
@@ -1426,6 +1429,12 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.33.0 only adds a run of a Library entry', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.33\.0 only adds: `startRun` takes the `library\/<name>` of a ready Library entry and runs it as it ships, and the session lists the capability `startLibraryRun` when it does\. Every other name that is not the root is still `read_only_workflow`/,
+      );
+    });
+
     it('says that version 1.36.0 only adds the typed input key', () => {
       expect(words(spec.info.description)).toMatch(
         /Version 1\.36\.0 only adds the optional `stages\[\]\.typed_input` key and the `Stage\.typed_input` field\. A client that does not read it is not affected\./,
@@ -2035,7 +2044,16 @@ describe('workflow canvas API contract', () => {
       const ids = listOperations(spec).map(
         ({ operation }) => operation.operationId,
       );
-      expect([...session().capabilities].sort()).toEqual([...ids].sort());
+      expect([...session().capabilities].sort()).toEqual(
+        [...ids, ...FEATURES].sort(),
+      );
+    });
+
+    it('names each feature it lists as a capability, and what it means', () => {
+      const capabilities = property('SessionResponse', 'capabilities');
+      expect(words(capabilities['description'] as string)).toMatch(
+        /`startLibraryRun` means `startRun` takes the `library\/<name>` of a ready Library entry\. A client that does not find it does not offer such a run\./,
+      );
     });
 
     it('keeps the operationId of every pinned operation', () => {
@@ -2675,7 +2693,39 @@ describe('workflow canvas API contract', () => {
       expect(valueMatchesSchema(request, { name: 'hello', params })).toBe(true);
       expect(
         valueMatchesSchema(request, { name: 'library/hello', params }),
-      ).toBe(false);
+      ).toBe(true);
+      for (const name of [
+        'library/',
+        'library/Hello',
+        'library/a/b',
+        'Hello',
+      ]) {
+        expect(valueMatchesSchema(request, { name, params })).toBe(false);
+      }
+    });
+
+    it('gives a Library run its own order of checks', () => {
+      expect(words(spec.info.description)).toMatch(
+        /A `library\/<name>` then reads no saved file: with no workflow open it is 409 `no_workflow_open` \(below\), then 404 `not_found` for an entry that is not in the Library and 422 `not_available` for a planned one, and then it goes on to the params below\. Any other `name` that is not the root is 403 `read_only_workflow`/,
+      );
+    });
+
+    it('gives startRun a 400 example for a bad Library name', () => {
+      const response = spec.paths['/api/run']?.['post']?.responses?.['400'] as {
+        content: { 'application/json': { examples: Record<string, unknown> } };
+      };
+      expect(
+        response.content['application/json'].examples['badLibraryName'],
+      ).toEqual({
+        value: { error: 'The workflow name is not valid.', code: 'bad_name' },
+      });
+    });
+
+    it('runs a ready Library entry as it ships, and refuses the rest', () => {
+      const description = spec.paths['/api/run']?.['post']?.description ?? '';
+      expect(words(description)).toMatch(
+        /A ready entry runs from the text it ships with.*no file is written, the root stays where it is.*A workflow must still be open: with none, a `library\/<name>` is 409 `no_workflow_open` too\..*404 `not_found`, a planned one is 422 `not_available`.*needs it only when the workflow has a `run` check or the repository has tool configuration files\. `fix`, and the question in the terminal of `flow view`, name `library\/<name>`, and a yes records trust under that name/,
+      );
     });
 
     it('takes no empty typed message', () => {
@@ -2779,7 +2829,7 @@ describe('workflow canvas API contract', () => {
     it('checks the params and trust after the workflow, and before the active run and the harness', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
-        /after the body, a malformed `name` is 400 `bad_name`, a `name` other than the root is 403 `read_only_workflow`, and then the server reads the saved file, so its remaining order is 404 for the file, then 422 `invalid_workflow`, then the params against the declaration, as 422 `bad_params`: first a param the workflow does not declare, then a param it declares as `required` with neither a value in the call nor a `default`, then a rendered stage prompt over 102400 bytes\. After the params come 409 `trust_required`, then 409 `already_running`, then 409 `harness_unavailable`/,
+        /after the body, a malformed `name` is 400 `bad_name`\. A `library\/<name>` then reads no saved file.*Any other `name` that is not the root is 403 `read_only_workflow`, and then the server reads the saved file, so its remaining order is 404 for the file, then 422 `invalid_workflow`, then the params against the declaration, as 422 `bad_params`: first a param the workflow does not declare, then a param it declares as `required` with neither a value in the call nor a `default`, then a rendered stage prompt over 102400 bytes\. After the params come 409 `trust_required`, then 409 `already_running`, then 409 `harness_unavailable`/,
       );
       const run = spec.paths['/api/run']?.['post']?.responses?.['409'];
       const text = words(
