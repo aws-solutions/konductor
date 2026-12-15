@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { RunHistoryList } from './RunHistoryList';
 import type { RunSummaryRow } from './core/run-history';
+import { localTimeText } from './local-time';
 
 function runOf(change: Partial<RunSummaryRow> = {}): RunSummaryRow {
   return {
@@ -58,11 +59,13 @@ describe('RunHistoryList', () => {
     );
 
     expect(rows().map((row) => row.textContent)).toEqual([
-      'Running20261025-1000-ccccc2026-10-25 10:00:00 UTCGoal: Third',
-      'Passed20261024-0412-bbbbb2026-10-24 04:12:05 UTCGoal: Second',
-      'Halted20261023-0900-aaaaa2026-10-23 09:00:00 UTCGoal: First',
+      `Running20261025-1000-ccccc${localTimeText('2026-10-25T10:00:00Z')}Goal: Third`,
+      `Passed20261024-0412-bbbbb${localTimeText('2026-10-24T04:12:05Z')}Goal: Second`,
+      `Halted20261023-0900-aaaaa${localTimeText('2026-10-23T09:00:00Z')}Goal: First`,
     ]);
-    const time = within(rows()[1]!).getByText('2026-10-24 04:12:05 UTC');
+    const time = within(rows()[1]!).getByText(
+      localTimeText('2026-10-24T04:12:05Z'),
+    );
     expect(time.tagName).toBe('TIME');
     expect(time.getAttribute('datetime')).toBe('2026-10-24T04:12:05Z');
   });

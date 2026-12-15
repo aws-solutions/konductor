@@ -263,6 +263,10 @@ reference.
 - The workflow canvas Library lists ready recipes first and planned ones last, under Upcoming, with no buttons.
 - The workflow canvas Library lists your recipes under Yours and calls its copy button Copy and edit (Copy and run after Start from Library); name dialogs open on their first field and show errors only after typing.
 - The workflow canvas Design view says a YAML edit in one short banner, shows No outcome yet for a blank recipe, shows a Library entry's description with no edit controls, and shows keys it does not edit as plain text.
+- The workflow canvas Run in Design opens the goal of a run, which starts from the recipe's outcome when it declares no default goal.
+- The workflow canvas Runs list is headed with the recipe name and shows local times, with the run id after them.
+- The workflow canvas Run view shows the newest run, once it has ended, when the page has no run of its own.
+- The workflow canvas names the recipe of an opened run and gives it a Details section with its id, harness, times, exit code and checks.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`

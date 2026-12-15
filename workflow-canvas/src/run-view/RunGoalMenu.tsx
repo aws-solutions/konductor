@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
-import Input from '@cloudscape-design/components/input';
+import Input, { type InputProps } from '@cloudscape-design/components/input';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import { useEffect, useRef, useState } from 'react';
 import { DropPanel } from '../chrome/DropPanel';
@@ -26,6 +26,9 @@ const GOAL_DESCRIPTION =
  * the page and the typed values still in their boxes; a start the server
  * takes closes it, and the Run view takes the keyboard to the Agent view's
  * heading, the thing a person watches the run by.
+ *
+ * With `openOnShow` it is drawn with the panel open, as Run in Design asks,
+ * and calls `onShown` so the next time it is drawn it is shut again.
  */
 export function RunGoalMenu({
   goal,
@@ -42,6 +45,8 @@ export function RunGoalMenu({
   onParam,
   onStart,
   onStop,
+  openOnShow = false,
+  onShown,
 }: {
   goal: string;
   params: readonly ParamBox[];
@@ -63,8 +68,21 @@ export function RunGoalMenu({
   onParam: (name: string, text: string) => void;
   onStart: () => void;
   onStop: () => void;
+  /** Whether it is drawn with the goal panel open. */
+  openOnShow?: boolean;
+  /** Told once it has been drawn after `openOnShow`. */
+  onShown?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  // A run that is going has Stop run here, so there is no panel to open.
+  const [open, setOpen] = useState(openOnShow && !running);
+  const goalBox = useRef<InputProps.Ref>(null);
+  // The view switch moves the keyboard to the Run tab as the view changes,
+  // after the box's own autofocus, so the box takes it back here.
+  useEffect(() => {
+    if (!openOnShow) return;
+    goalBox.current?.focus();
+    onShown?.();
+  }, [openOnShow, onShown]);
   const wasRunning = useRef(running);
   const stopHasFocus = useRef(false);
   const [runFocus, setRunFocus] = useState(0);
@@ -85,10 +103,10 @@ export function RunGoalMenu({
     }
     wasRunning.current = running;
   }, [running]);
-  // An untouched box of a recipe with no default goal is empty because
-  // nothing has been typed yet, not because the person emptied it, so it is
-  // not marked wrong. The disabled reason on Run already says a goal is
-  // needed.
+  // An untouched box of a recipe with no default goal and no outcome is
+  // empty because nothing has been typed yet, not because the person emptied
+  // it, so it is not marked wrong. The disabled reason on Run already says a
+  // goal is needed.
   const problem = touched ? goalProblem(goal) : undefined;
   if (running && !stopServed) {
     return (
@@ -156,6 +174,7 @@ export function RunGoalMenu({
           {/* The goal of a run this page did not start stays out of the
               box, so a goal the server cut is never sent again as if whole. */}
           <Input
+            ref={goalBox}
             value={ofThisRun ? goal : ''}
             placeholder={ofThisRun || joinedRun ? undefined : 'Not known'}
             readOnly={!ofThisRun}
