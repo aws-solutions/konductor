@@ -6,8 +6,12 @@
  * A rule is flagged when:
  *   - it is a kept style rule: the seats keep it, but whether the team wants that convention is a person's call;
  *   - it was kept by exactly 2 of 3 seats: one seat disagreed;
- *   - it was dropped with exactly 1 of 3 seats endorsing it: one seat wanted it.
- * A rule kept or dropped by every seat is not flagged.
+ *   - it was dropped with exactly 1 of 3 seats endorsing it: one seat wanted it;
+ *   - it was dropped although 2 or 3 seats endorse it, because 2 seats call it style only: that is a style call too.
+ * A rule every seat kept, or every seat dropped, is not flagged.
+ *
+ * The approval holds the list it was written with, and the check recomputes the list from the vote: an approval whose
+ * list is not the vote's (a file written by hand, or edited) is refused, so the owner's check cannot be skipped.
  *
  * Files, under bench/out/writer/<skill>/ (ignored by git):
  *   approval.md     for the owner: the flagged rules, each with the three votes and reasons, and what to do
@@ -51,6 +55,11 @@ const approvalFiles = (paths) => ({
 
 /** The reasons a rule of the vote summary is flagged, or an empty list. */
 function flagReasons(rule) {
+  // Every flag reads the endorse count, so a vote without it cannot pass as one with nothing to flag.
+  if (!Number.isInteger(rule.endorse) || rule.endorse < 0 || rule.endorse > 3)
+    throw new ApprovalError(String(rule.id), [
+      `the vote of ${rule.id} has no endorse count from 0 to 3; run the vote job again`,
+    ]);
   const reasons = [];
   if (rule.kept === true && rule.class === 'style')
     reasons.push(
@@ -60,6 +69,10 @@ function flagReasons(rule) {
     reasons.push('kept by 2 of 3 seats');
   if (rule.kept === false && rule.endorse === 1)
     reasons.push('dropped with 1 of 3 seats endorsing it');
+  if (rule.kept === false && rule.endorse >= 2)
+    reasons.push(
+      `dropped as style only by ${rule.style_only} seats although ${rule.endorse} of 3 endorse it`,
+    );
   return reasons;
 }
 
@@ -83,7 +96,7 @@ function renderApproval({ skill, flagged, auto }) {
   const lines = [`# Rules to approve: ${skill}`, ''];
   if (auto) {
     lines.push(
-      'No rule is flagged: every rule was kept or dropped by all three seats. The rules are approved on their own.',
+      'No rule is flagged: every rule was kept by all three seats or dropped by all three. The rules are approved on their own.',
     );
     return `${lines.join('\n')}\n`;
   }
@@ -172,9 +185,10 @@ function readApprovalFile(skill, file) {
 
 /**
  * Throws ApprovalError unless the skill's approval is current and approved: written from the rules.json and vote.json
- * now on disk, with "approved": true. `pending` is set on the error when the owner still has to approve.
+ * now on disk, holding the flagged list that `summary` (the vote summary) gives, and with "approved": true. `pending`
+ * is set on the error when the owner still has to approve.
  */
-function assertApproved({ layout, skill }) {
+function assertApproved({ layout, skill, summary }) {
   const paths = writerPaths(layout, skill);
   const files = approvalFiles(paths);
   if (!fs.existsSync(files.json))
@@ -189,6 +203,18 @@ function assertApproved({ layout, skill }) {
   )
     throw new ApprovalError(skill, [
       'the approval is stale: rules.json or vote.json changed after it was written; move approval.json and approval.md aside and run the step again',
+    ]);
+  const expected = flaggedRules(summary)
+    .map((rule) => rule.id)
+    .sort();
+  const listed = record.flagged.map((rule) => rule && rule.id).sort();
+  if (
+    expected.length !== listed.length ||
+    expected.some((id, index) => id !== listed[index]) ||
+    (record.auto && expected.length)
+  )
+    throw new ApprovalError(skill, [
+      `approval.json lists ${listed.length ? listed.join(', ') : 'no rule'} as flagged, but the vote flags ${expected.length ? expected.join(', ') : 'none'}; move approval.json and approval.md aside and run the step again`,
     ]);
   if (!record.approved)
     throw new ApprovalError(

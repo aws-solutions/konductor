@@ -133,7 +133,12 @@ test('an approval with flagged rules waits for the owner, is written once, and g
     assert.ok(md.includes(`## ${fixture.SKILL}-r02`));
     assert.ok(md.includes('- openai: reject'));
     assert.throws(
-      () => approval.assertApproved({ layout, skill: fixture.SKILL }),
+      () =>
+        approval.assertApproved({
+          layout,
+          skill: fixture.SKILL,
+          summary: inputOf(layout).votes,
+        }),
       (error) => error.name === 'ApprovalError' && error.pending === true,
     );
     const again = approval.ensureApproval({
@@ -146,13 +151,22 @@ test('an approval with flagged rules waits for the owner, is written once, and g
     const record = JSON.parse(fs.readFileSync(files.json, 'utf8'));
     fs.writeFileSync(files.json, JSON.stringify({ ...record, approved: true }));
     assert.equal(
-      approval.assertApproved({ layout, skill: fixture.SKILL }).approved,
+      approval.assertApproved({
+        layout,
+        skill: fixture.SKILL,
+        summary: inputOf(layout).votes,
+      }).approved,
       true,
     );
 
     fs.appendFileSync(vote.summaryFile(paths), '\n');
     assert.throws(
-      () => approval.assertApproved({ layout, skill: fixture.SKILL }),
+      () =>
+        approval.assertApproved({
+          layout,
+          skill: fixture.SKILL,
+          summary: inputOf(layout).votes,
+        }),
       (error) => /stale/.test(error.message) && error.pending === false,
     );
   }));
@@ -173,7 +187,11 @@ test('a vote with no flagged rule is approved on its own', () =>
     assert.equal(result.approved, true);
     assert.equal(result.auto, true);
     assert.equal(
-      approval.assertApproved({ layout, skill: fixture.SKILL }).auto,
+      approval.assertApproved({
+        layout,
+        skill: fixture.SKILL,
+        summary: inputOf(layout).votes,
+      }).auto,
       true,
     );
   }));
@@ -438,3 +456,59 @@ test('a batch that already has its tasks file gets no call', () =>
     assert.equal(seen.length, 0);
     assert.equal(fs.readFileSync(files.tasks, 'utf8'), '{"tasks": []}\n');
   }));
+
+test('a hand-written approval whose flagged list is not the vote one is refused, and a vote without endorse counts is refused', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const paths = await voted(layout, (job) =>
+      job.rule.id === DROPPED
+        ? false
+        : !(job.seat === 'openai' && job.rule.id === `${fixture.SKILL}-r02`),
+    );
+    const summary = inputOf(layout).votes;
+    approval.ensureApproval({ layout, skill: fixture.SKILL, summary });
+    const files = approval.approvalFiles(paths);
+    const record = JSON.parse(fs.readFileSync(files.json, 'utf8'));
+    for (const forged of [
+      { ...record, flagged: [], approved: true },
+      { ...record, flagged: [], approved: true, auto: true },
+    ]) {
+      fs.writeFileSync(files.json, JSON.stringify(forged));
+      assert.throws(
+        () =>
+          approval.assertApproved({ layout, skill: fixture.SKILL, summary }),
+        /lists no rule as flagged, but the vote flags/,
+      );
+    }
+    fs.writeFileSync(
+      files.json,
+      JSON.stringify({ ...record, approved: true, auto: true }),
+    );
+    assert.throws(
+      () => approval.assertApproved({ layout, skill: fixture.SKILL, summary }),
+      /but the vote flags/,
+    );
+    const noCounts = {
+      ...summary,
+      rules: summary.rules.map(({ endorse, ...rule }) => rule),
+    };
+    assert.throws(() => approval.flaggedRules(noCounts), /no endorse count/);
+  }));
+
+test('a rule dropped as style only although 2 or 3 seats endorse it is flagged', () => {
+  const reasons = approval.flagReasons({
+    id: 'x-r01',
+    kept: false,
+    class: 'useful',
+    endorse: 3,
+    style_only: 2,
+  });
+  assert.match(
+    reasons[0],
+    /dropped as style only by 2 seats although 3 of 3 endorse it/,
+  );
+  assert.match(
+    approval.renderApproval({ skill: 'x', flagged: [], auto: true }),
+    /kept by all three seats or dropped by all three/,
+  );
+});

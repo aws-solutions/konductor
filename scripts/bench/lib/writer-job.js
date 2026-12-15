@@ -541,12 +541,30 @@ function planTasks({ layout, config, inputs, dryRun, ceilingOf, summary }) {
     const pendingBatches = tasksStep.BATCHES.filter(
       (batch) => tasksStep.batchState(layout, skill, batch) === 'pending',
     );
+    // A written batch must be readable and made from these rules: a later batch reads it, and a run trusts it as done.
+    const batchProblems = tasksStep.BATCHES.filter(
+      (batch) => !pendingBatches.includes(batch),
+    )
+      .map((batch) => tasksStep.batchProblem(layout, input, batch))
+      .filter(Boolean);
+    if (batchProblems.length) {
+      problems.push(...batchProblems.map((problem) => `${skill}: ${problem}`));
+      continue;
+    }
     if (pendingBatches.length) {
       try {
         if (!dryRun)
           approval.ensureApproval({ layout, skill, summary: input.votes });
-        approval.assertApproved({ layout, skill });
+        approval.assertApproved({ layout, skill, summary: input.votes });
       } catch (error) {
+        if (error instanceof extract.WriterWriteError) {
+          summary.stop = {
+            kind: 'io',
+            message: redact(String(error.message), { maxChars: 400 }),
+          };
+          summary.status = 'stopped';
+          return null;
+        }
         if (!(error instanceof approval.ApprovalError)) throw error;
         if (dryRun || error.pending) waiting.push(error.message);
         else problems.push(error.message);

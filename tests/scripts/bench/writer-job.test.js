@@ -552,3 +552,74 @@ test('tasks refuses a skill with no vote, and one with too few sections, before 
     assert.match(fewSections.out, /section\(s\) to target/);
     assert.equal(seen.length, 0);
   }));
+
+test('tasks refuses a damaged or outdated first batch before any call', () =>
+  withTaskSkill(async (dir) => {
+    for (const step of ['rules', 'vote', 'tasks'])
+      assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+    const folder = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+    );
+    fs.renameSync(
+      path.join(folder, 'tasks', 'w2.json'),
+      path.join(dir, 'w2.json'),
+    );
+    const w1 = path.join(folder, 'tasks', 'w1.json');
+    const good = fs.readFileSync(w1, 'utf8');
+    fs.writeFileSync(w1, good.slice(0, 200));
+    const { judgeCall, seen } = failingSeat('none', '');
+    const damaged = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(damaged.code, 1, damaged.err);
+    assert.match(damaged.out, /cannot read .*w1\.json/);
+    const record = JSON.parse(good);
+    fs.writeFileSync(
+      w1,
+      JSON.stringify({
+        ...record,
+        basis: { ...record.basis, vote_sha256: '0'.repeat(64) },
+      }),
+    );
+    const outdated = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(outdated.code, 1, outdated.err);
+    assert.match(outdated.out, /written from other rules or another vote/);
+    fs.writeFileSync(
+      w1,
+      JSON.stringify({
+        ...record,
+        basis: { ...record.basis, rules_sha256: '0'.repeat(64) },
+      }),
+    );
+    const otherRules = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(otherRules.code, 1, otherRules.err);
+    assert.match(otherRules.out, /written from other rules or another vote/);
+    assert.equal(seen.length, 0);
+  }));
+
+test(
+  'tasks stops as io (exit 74) with its last line when the approval cannot be written',
+  permissionSkip,
+  () =>
+    withTaskSkill(async (dir) => {
+      for (const step of ['rules', 'vote'])
+        assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+      const folder = path.join(
+        dir,
+        'bench',
+        'out',
+        'writer',
+        writerFixture.SKILL,
+      );
+      fs.chmodSync(folder, 0o555);
+      try {
+        const result = await runJob(taskArgs('tasks', dir));
+        assert.equal(result.code, 74, result.err);
+        assert.equal(result.last.stop.kind, 'io');
+      } finally {
+        fs.chmodSync(folder, 0o755);
+      }
+    }),
+);

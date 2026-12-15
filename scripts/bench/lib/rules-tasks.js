@@ -29,6 +29,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { printable } = require('./baseline-manifest');
+const { sha256 } = require('./provenance');
 const { parseJson } = require('./read-file');
 const { redact } = require('./redact');
 const { pool } = require('./pool');
@@ -175,7 +176,35 @@ function loadForTasks({ layout, skill, skillMd, targetSections = {} }) {
     votes: summary,
     table,
     policy,
+    // The exact files the tasks are written from; a batch records it, so a batch of other rules is never reused.
+    basis: {
+      rules_sha256: loaded.rulesSha256,
+      vote_sha256: sha256(
+        fs.readFileSync(vote.summaryFile(writerPaths(layout, skill)), 'utf8'),
+      ),
+    },
   };
+}
+
+/**
+ * The problem with a written batch for `input`, or null: it cannot be read, or it was written from other rules or
+ * another vote than the ones on disk now. Such a batch is never replaced; a person moves it aside.
+ */
+function batchProblem(layout, input, batch) {
+  let record;
+  try {
+    record = readBatch(layout, input.skill, batch);
+  } catch (error) {
+    if (!(error instanceof TaskInputError)) throw error;
+    return error.problems[0];
+  }
+  const basis = record.basis || {};
+  if (
+    basis.rules_sha256 !== input.basis.rules_sha256 ||
+    basis.vote_sha256 !== input.basis.vote_sha256
+  )
+    return `tasks/${batch}.json was written from other rules or another vote than the ones on disk now; move it (and tasks/${batch}.txt) aside to write it again`;
+  return null;
 }
 
 /** The one-line situation of a task: the first sentence of its request, cut at SITUATION_CHARS. */
@@ -596,12 +625,19 @@ function callsOnDisk(files) {
  * Writes a passing batch: the reply text, then the tasks file. Never replaces a tasks file. Returns { written }.
  * Throws WriterWriteError when a file cannot be written.
  */
-function writeBatch({ files, skill, batch, text, tasks, model, now }) {
+function writeBatch({ files, skill, batch, text, tasks, model, basis, now }) {
   if (fs.existsSync(files.tasks)) return { written: false };
   writeAtomic(files.reply, text.endsWith('\n') ? text : `${text}\n`);
   writeAtomic(
     files.tasks,
-    jsonText({ skill, batch, model, generated_at: now().toISOString(), tasks }),
+    jsonText({
+      skill,
+      batch,
+      model,
+      basis,
+      generated_at: now().toISOString(),
+      tasks,
+    }),
   );
   return { written: true };
 }
@@ -708,6 +744,7 @@ async function writeTaskBatch({
         text: String(result.text),
         tasks: check.tasks,
         model: job.model,
+        basis: job.input.basis,
         now,
       });
     const accepted = Boolean(wrote && wrote.written);
@@ -860,6 +897,7 @@ module.exports = {
   taskPaths,
   batchState,
   readBatch,
+  batchProblem,
   loadForTasks,
   situationOf,
   avoidFor,
