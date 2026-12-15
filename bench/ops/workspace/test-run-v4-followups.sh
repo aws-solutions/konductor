@@ -96,7 +96,7 @@ R_REAL=$(cd "$HERE/../../.." && pwd -P)
 mkdir -p "$T/R"; ln -s "$R_REAL/bench" "$T/R/bench"
 # $T/Rp: the same bench with a pack.json that has two judges and a pending third seat, to cover the stop a pending seat causes (D-354).
 mkdir -p "$T/Rp/bench/packs/konductor/suites"
-for e in "$R_REAL"/bench/*; do [ "$(basename "$e")" = suites ] || ln -s "$e" "$T/Rp/bench/"; done
+for e in "$R_REAL"/bench/*; do [ "$(basename "$e")" = packs ] || ln -s "$e" "$T/Rp/bench/"; done; for e in "$R_REAL"/bench/packs/konductor/*; do [ "$(basename "$e")" = suites ] || ln -s "$e" "$T/Rp/bench/packs/konductor/"; done
 for e in "$R_REAL"/bench/packs/konductor/suites/*; do [ "$(basename "$e")" = pack.json ] || ln -s "$e" "$T/Rp/bench/packs/konductor/suites/"; done
 node -e "const s = require('$R_REAL/bench/packs/konductor/suites/pack.json'); s.judges = s.judges.slice(0, 2); s.judgePending = [{ seat: 3, judge: 'grok-4.7', backend: 'kiro', test: 'grok-4.7 on kiro-cli' }]; require('fs').writeFileSync('$T/Rp/bench/packs/konductor/suites/pack.json', JSON.stringify(s))"
 
@@ -433,14 +433,14 @@ ok
 # 35b. D-354: with no PANEL in the environment the panel is the pack suite's calibrated judges; two judges and a pending seat stop
 #      every step that judges (exit 3, the pending test named, no call made) and hold back no other step.
 fresh
-R_T=$T/Rp PANEL_T= run blind-rejudge --plan; rc=$?
+R_T=$T/Rp PANEL_T='' run blind-rejudge --plan; rc=$?
 [ "$rc" = 3 ] && grep -q 'STOP: no three-judge panel: the third judge family is pending: grok-4.7 on kiro-cli' "$T/out" || fail "blind-rejudge --plan with no PANEL did not stop on the pending seat (exit $rc)"
 for step in pairwise v5q; do
-  R_T=$T/Rp PANEL_T= run "$step" --plan; rc=$?
+  R_T=$T/Rp PANEL_T='' run "$step" --plan; rc=$?
   [ "$rc" = 3 ] || fail "$step --plan with no PANEL did not stop (exit $rc)"
 done
 [ ! -s "$CALLS" ] || fail "a stopped step made a call"
-R_T=$T/Rp PANEL_T= run arms --plan || fail "arms --plan was held back by the pending judge seat"
+R_T=$T/Rp PANEL_T='' run arms --plan || fail "arms --plan was held back by the pending judge seat"
 ok
 # 36. every lock any case opened was the test lock, never the owner's real one, and the trace saw opens at all
 [ -s "$LOCKS" ] || fail "no lock open was traced (LOCK_TRACE not wired)"
