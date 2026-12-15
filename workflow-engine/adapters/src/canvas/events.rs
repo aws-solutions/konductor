@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
-use workflow_core::events::{missing, to_line, Event, EventBody, Progress};
+use workflow_core::events::{missing, to_line, Event, EventBody, Progress, MAX_SEQ};
 use workflow_core::json::{self, Json};
 use workflow_core::ports::{Claim, LockRecord, RunLock};
 use workflow_core::run::{Run, RunStatus, StageStatus};
@@ -376,7 +376,7 @@ pub fn get_run_events(
     run_id: &str,
     query: &str,
 ) -> Result<Reply, ApiError> {
-    let after = whole(&values_in(query, "after"), "after", u64::MAX)?;
+    let after = whole(&values_in(query, "after"), "after", MAX_SEQ)?;
     let wait = whole(&values_in(query, "wait"), "wait", MAX_WAIT_SECONDS)?;
     let missing_run = || ApiError::new("not_found").message("There is no run with this id.");
     let Some(mut store) = shared.store().map_err(io_error)? else {

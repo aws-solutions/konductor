@@ -4,7 +4,7 @@
 //! The stage is found by its name in the run's own list of stages, and the file name is made from its place in that
 //! list and the name the run keeps. No text of the request goes into a path, and nothing is read through a link.
 
-use workflow_core::events::MAX_RECORD_BYTES;
+use workflow_core::events::{MAX_RECORD_BYTES, MAX_SEQ};
 use workflow_core::json::{self, Json};
 use workflow_core::rules::is_name;
 use workflow_core::run::{RunStatus, StageStatus};
@@ -17,6 +17,8 @@ use super::Shared;
 
 /// The most bytes of the file that one call reads, and what it reads when `limit` is left out (256 KiB).
 pub const MAX_OUTPUT_READ_BYTES: u64 = 262_144;
+/// The largest `offset`: 2^53 - 1, the largest whole number that a JSON client reads exactly.
+pub const MAX_OFFSET: u64 = MAX_SEQ;
 
 /// `getStageOutput`: the query, the run, the stage and then the file, in that order. The answer has the size of the
 /// file, the whole records read, the offset to read from next, and whether the stage has ended.
@@ -26,7 +28,7 @@ pub fn get_stage_output(
     stage: &str,
     query: &str,
 ) -> Result<Reply, ApiError> {
-    let offset = whole(&values_in(query, "offset"), "offset", u64::MAX)?;
+    let offset = whole(&values_in(query, "offset"), "offset", MAX_OFFSET)?;
     let limits = values_in(query, "limit");
     let limit = if limits.is_empty() {
         MAX_OUTPUT_READ_BYTES
@@ -59,8 +61,12 @@ pub fn get_stage_output(
         );
     };
     let kept = &run.stages[index];
+    let finished = run.status != RunStatus::Running
+        || !matches!(kept.status, StageStatus::Pending | StageStatus::Running);
+    // A file that will not grow gives its last line even with no newline, so a client that stops at `finished` has
+    // read it all.
     let Some(read) = store
-        .read_stage_output(run_id, index, &kept.name, offset, limit)
+        .read_stage_output(run_id, index, &kept.name, offset, limit, finished)
         .map_err(io_error)?
     else {
         return Err(ApiError::new("no_output"));
@@ -71,8 +77,6 @@ pub fn get_stage_output(
         .map(|line| record_of(line))
         .collect::<Option<Vec<_>>>()
         .ok_or_else(|| io_error("a stage output line is not a record of a kind and a text"))?;
-    let finished = run.status != RunStatus::Running
-        || !matches!(kept.status, StageStatus::Pending | StageStatus::Running);
     let mut body = Json::object();
     body.insert("size", Json::Number(read.size));
     body.insert("next_offset", Json::Number(read.next_offset));

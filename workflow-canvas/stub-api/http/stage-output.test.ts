@@ -129,7 +129,18 @@ describe('GET /api/runs/{id}/stages/{stage}/output', () => {
     }
   });
 
+  it('takes an offset up to the largest whole number a JSON client reads exactly', async () => {
+    const runId = await finishedRun(stub());
+    const largest = await readOk(
+      stub(),
+      outputPath(runId, 'draft', '?offset=9007199254740991'),
+    );
+    expect(largest.records).toEqual([]);
+    expect(largest.next_offset).toBe(largest.size);
+  });
+
   it.each([
+    ['?offset=9007199254740992'],
     ['?offset=-1'],
     ['?offset=01'],
     ['?offset=0&offset=0'],

@@ -5316,6 +5316,7 @@ fn events_refuse_an_after_or_a_wait_that_is_not_a_whole_number_in_range_or_is_gi
         "?after=",
         "?after=1e3",
         "?after=99999999999999999",
+        "?after=9007199254740992",
         "?after=1&after=2",
         "?wait=26",
         "?wait=01",
@@ -5334,7 +5335,7 @@ fn events_refuse_an_after_or_a_wait_that_is_not_a_whole_number_in_range_or_is_gi
     for query in [
         "",
         "?after=0&wait=0",
-        "?after=9999999999999999&wait=25&other=1",
+        "?after=9007199254740991&wait=25&other=1",
     ] {
         let reply = call(&f, "GET", &events_path(id, query), None);
         assert_eq!(reply.status, 404, "{query}");
@@ -7274,7 +7275,10 @@ fn a_stage_output_is_read_from_an_offset_up_to_a_limit_in_whole_records() {
     assert_eq!(read("?offset=60"), (vec!["later-kind".into()], 94));
     assert_eq!(read("?offset=93"), (vec![], 94));
     assert_eq!(read("?offset=5000"), (vec![], 94));
+    // The largest offset a JSON client reads exactly is taken, and one above it is not.
+    assert_eq!(read("?offset=9007199254740991"), (vec![], 94));
     for bad in [
+        "?offset=9007199254740992",
         "?offset=-1",
         "?offset=01",
         "?offset=1&offset=1",
@@ -7470,6 +7474,39 @@ fn a_stage_output_is_finished_once_the_run_has_ended_whatever_the_stage_says() {
 }
 
 #[test]
+fn a_finished_stage_gives_its_last_line_even_with_no_newline() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_output(&f);
+    let file = f
+        .project
+        .path()
+        .join(".konductor/runs")
+        .join(&run_id)
+        .join("stages/0-write.jsonl");
+    fs::write(
+        &file,
+        "{\"kind\":\"final\",\"text\":\"one\"}\n{\"kind\":\"note\",\"text\":\"tail\"}",
+    )
+    .unwrap();
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(reply.json().get("finished"), Some(&Json::Bool(true)));
+    assert_eq!(
+        kinds_and_next(&reply),
+        (vec!["final".into(), "note".into()], 59)
+    );
+    // A cut tail that is not a record is a storage failure, not a line left behind.
+    fs::write(
+        &file,
+        "{\"kind\":\"final\",\"text\":\"one\"}\n{\"kind\":\"no",
+    )
+    .unwrap();
+    let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
+    assert_eq!((reply.status, reply.code().as_str()), (500, "io_error"));
+}
+
+#[test]
 fn a_stage_output_read_needs_the_token_the_host_the_origin_and_a_get() {
     let _serial = one_at_a_time();
     let f = signed_in();
@@ -7533,14 +7570,27 @@ fn a_stage_output_read_says_the_stage_has_not_ended_while_it_runs() {
         .unwrap()
         .to_string();
     wait_for_status(&f, &run_id, "running");
-    // A file of a stage that is still running, as a later engine that writes while the session runs leaves one.
+    // A file of a stage that is still running, as a later engine that writes while the session runs leaves one. Its
+    // last line has no newline yet, so it is held back.
     FileRunStore::open(f.project.path())
         .unwrap()
-        .write_stage_output(&run_id, 0, "write", STAGE_RECORDS)
+        .write_stage_output(
+            &run_id,
+            0,
+            "write",
+            &format!("{STAGE_RECORDS}{{\"kind\":\"final\""),
+        )
         .unwrap();
     let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);
     assert_eq!(reply.status, 200, "{}", reply.body);
     assert_eq!(reply.json().get("finished"), Some(&Json::Bool(false)));
+    assert_eq!(
+        kinds_and_next(&reply),
+        (
+            vec!["final".into(), "stderr".into(), "later-kind".into()],
+            94
+        )
+    );
     release_pipe(&fifo);
     wait_for_status(&f, &run_id, "passed");
     let reply = call(&f, "GET", &output_path(&run_id, "write", ""), None);

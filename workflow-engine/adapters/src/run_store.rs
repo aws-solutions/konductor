@@ -389,8 +389,9 @@ impl FileRunStore {
     /// Reads whole records of the output file of stage `stage` at `index`, from `offset` on, whose lines add up to at
     /// most `limit` bytes. The first record is read even when its line alone is longer, so every read moves on. An
     /// `offset` inside a record moves to the start of the next one, and one past the end reads as the end. A last line
-    /// with no newline yet is left for a later read. `None` when the stage kept no file. A link at the file or at
-    /// `stages`, another kind of file, a line that is not UTF-8 and a line longer than any record are errors.
+    /// with no newline yet is left for a later read, unless `ended` says the file will not grow: then it is read as a
+    /// whole line. `None` when the stage kept no file. A link at the file or at `stages`, another kind of file, a line
+    /// that is not UTF-8 and a line longer than any record are errors.
     pub fn read_stage_output(
         &self,
         run_id: &str,
@@ -398,6 +399,7 @@ impl FileRunStore {
         stage: &str,
         offset: u64,
         limit: u64,
+        ended: bool,
     ) -> Result<Option<StageOutputRead>, PortError> {
         let Some(path) = self.stage_path(run_id, index, stage)? else {
             return Ok(None);
@@ -426,7 +428,12 @@ impl FileRunStore {
         file.seek(SeekFrom::Start(from - back))
             .and_then(|_| file.take(window).read_to_end(&mut bytes))
             .map_err(|e| io_error("could not read", &path, e))?;
-        let full = bytes.len() as u64 == window;
+        let at_end = from - back + bytes.len() as u64 == size;
+        let full = !at_end && bytes.len() as u64 == window;
+        // A file that will not grow ends its last line where the file ends.
+        if ended && at_end && bytes.last().is_some_and(|&b| b != b'\n') {
+            bytes.push(b'\n');
+        }
         let too_long = || {
             PortError(format!(
                 "{} has a line longer than a record",
@@ -467,7 +474,7 @@ impl FileRunStore {
         Ok(Some(StageOutputRead {
             size,
             lines,
-            next_offset: from - back + at as u64,
+            next_offset: (from - back + at as u64).min(size),
         }))
     }
 }
@@ -1267,7 +1274,7 @@ mod tests {
 
     fn read(store: &FileRunStore, run_id: &str, offset: u64, limit: u64) -> StageOutputRead {
         store
-            .read_stage_output(run_id, 0, "plan", offset, limit)
+            .read_stage_output(run_id, 0, "plan", offset, limit, false)
             .unwrap()
             .unwrap()
     }
@@ -1316,19 +1323,46 @@ mod tests {
     }
 
     #[test]
+    fn a_last_line_with_no_newline_is_read_once_the_file_will_not_grow() {
+        let (_project, mut store, run_id, _path) =
+            run_with_stage_path("workflow-run-store-ended-tail");
+        store
+            .write_stage_output(&run_id, 0, "plan", "{\"a\":\"1\"}\n{\"b\":\"2\"}")
+            .unwrap();
+        let ended = |offset: u64| {
+            store
+                .read_stage_output(&run_id, 0, "plan", offset, 1000, true)
+                .unwrap()
+                .unwrap()
+        };
+        let all = ended(0);
+        assert_eq!(all.lines, ["{\"a\":\"1\"}", "{\"b\":\"2\"}"]);
+        assert_eq!((all.size, all.next_offset), (19, 19));
+        assert_eq!(ended(10).lines, ["{\"b\":\"2\"}"]);
+        let inside = ended(12);
+        assert_eq!((inside.lines.len(), inside.next_offset), (0, 19));
+    }
+
+    #[test]
     fn a_line_longer_than_any_record_is_refused() {
         let (_project, mut store, run_id, _path) = run_with_stage_path("workflow-run-store-long");
         let long = "x".repeat(MAX_STAGE_LINE_BYTES as usize + 10) + "\n";
         store.write_stage_output(&run_id, 0, "plan", &long).unwrap();
-        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 1).is_err());
-        assert!(store.read_stage_output(&run_id, 0, "plan", 1, 1).is_err());
+        assert!(store
+            .read_stage_output(&run_id, 0, "plan", 0, 1, false)
+            .is_err());
+        assert!(store
+            .read_stage_output(&run_id, 0, "plan", 1, 1, false)
+            .is_err());
     }
 
     #[test]
     fn a_stage_with_no_file_has_no_output_and_no_size() {
         let (_project, mut store, run_id, _path) = run_with_stage_path("workflow-run-store-none");
         assert_eq!(
-            store.read_stage_output(&run_id, 0, "plan", 0, 10).unwrap(),
+            store
+                .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+                .unwrap(),
             None
         );
         assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
@@ -1336,7 +1370,9 @@ mod tests {
             .write_stage_output(&run_id, 1, "other", THREE)
             .unwrap();
         assert_eq!(
-            store.read_stage_output(&run_id, 0, "plan", 0, 10).unwrap(),
+            store
+                .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+                .unwrap(),
             None
         );
         assert_eq!(store.stage_output_size(&run_id, 1, "other"), Some(31));
@@ -1354,7 +1390,9 @@ mod tests {
         }
         for stage in ["..", "a%2Fb", "../plan", ""] {
             assert!(
-                store.read_stage_output(&run_id, 0, stage, 0, 10).is_err(),
+                store
+                    .read_stage_output(&run_id, 0, stage, 0, 10, false)
+                    .is_err(),
                 "{stage}"
             );
             assert_eq!(store.stage_output_size(&run_id, 0, stage), None, "{stage}");
@@ -1372,7 +1410,9 @@ mod tests {
             .write_stage_output(&run_id, 1, "other", THREE)
             .unwrap();
         std::os::unix::fs::symlink(&target, &path).unwrap();
-        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
+        assert!(store
+            .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+            .is_err());
         assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
         // A `stages` that is a link is not looked into.
         let stages = path.parent().unwrap();
@@ -1381,7 +1421,9 @@ mod tests {
         fs::create_dir(&outside).unwrap();
         fs::write(outside.join("0-plan.jsonl"), THREE).unwrap();
         std::os::unix::fs::symlink(&outside, stages).unwrap();
-        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
+        assert!(store
+            .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+            .is_err());
         assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
     }
 
@@ -1419,7 +1461,9 @@ mod tests {
         let (_project, mut store, run_id, path) = run_with_stage_path("workflow-run-store-utf8");
         store.write_stage_output(&run_id, 0, "plan", THREE).unwrap();
         fs::write(&path, b"{\"kind\":\"final\",\"text\":\"\xff\"}\n").unwrap();
-        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
+        assert!(store
+            .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+            .is_err());
     }
 
     #[test]
@@ -1430,7 +1474,9 @@ mod tests {
             .unwrap();
         fs::create_dir(&path).unwrap();
         assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
-        assert!(store.read_stage_output(&run_id, 0, "plan", 0, 10).is_err());
+        assert!(store
+            .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+            .is_err());
     }
 
     #[test]
