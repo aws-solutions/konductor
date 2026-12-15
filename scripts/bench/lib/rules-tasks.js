@@ -58,8 +58,14 @@ const STAGE = 'rules-tasks';
 const ATTEMPTS = 3;
 /** The two batches of a skill, in the order they are written. The second avoids the situations of the first. */
 const BATCHES = Object.freeze(['w1', 'w2']);
-/** The output limit of a task call: 8 tasks with their pasted material run to about 10 thousand tokens. */
-const TASKS_MAX_OUTPUT_TOKENS = 16000;
+/**
+ * The output limit of a task call. 8 tasks with their pasted material run to about 26 thousand characters, and the
+ * writer model's reasoning counts toward the limit too: on a real skill, replies stopped at 16000 tokens.
+ */
+const TASKS_MAX_OUTPUT_TOKENS = 32000;
+/** The problem a repair call gets after a reply that ran past the output limit. */
+const CUT_OFF_PROBLEM =
+  'your previous reply ran past the output limit and was cut off, so none of it could be used: write the complete set again, shorter, with each request under 250 words and only the pasted material the rules need';
 /** The timeout of a task call, at least: a long reply takes minutes. */
 const TASKS_MIN_TIMEOUT_MS = 900000;
 /** Problems a repair prompt lists, and the characters of each. */
@@ -385,10 +391,14 @@ function buildPrompt(input, { batch, avoid = null, previous = null } = {}) {
       ...(problems.length > LISTED_PROBLEMS
         ? [`- ... and ${problems.length - LISTED_PROBLEMS} more`]
         : []),
-      '',
-      '=== The rejected reply ===',
-      byteSlice(String(previous.text).trim(), REPAIR_REPLY_BYTES),
-      '=== end of the rejected reply ===',
+      ...(String(previous.text).trim()
+        ? [
+            '',
+            '=== The rejected reply ===',
+            byteSlice(String(previous.text).trim(), REPAIR_REPLY_BYTES),
+            '=== end of the rejected reply ===',
+          ]
+        : []),
     );
   }
   return lines.join('\n');
@@ -729,6 +739,26 @@ async function writeTaskBatch({
     number += 1;
     made += 1;
     usd += Number(result.usd) || 0;
+    if (!result.ok && result.cutOff) {
+      // The model answered, past the limit: a repair that asks for a shorter set has a chance where a retry has none.
+      keep(
+        callRecord({
+          skill,
+          batch,
+          attempt,
+          number,
+          result,
+          problems: [CUT_OFF_PROBLEM],
+          accepted: false,
+          now,
+          redactor,
+        }),
+      );
+      anyOk = true;
+      lastReason = 'the reply ran past the output limit';
+      previous = { text: '', problems: [CUT_OFF_PROBLEM] };
+      continue;
+    }
     if (!result.ok) {
       keep(
         callRecord({
@@ -761,9 +791,7 @@ async function writeTaskBatch({
     const check = result.cutOff
       ? {
           ok: false,
-          errors: [
-            'the reply was cut off at the output limit; write it shorter',
-          ],
+          errors: [CUT_OFF_PROBLEM],
           tasks: [],
         }
       : checkTaskReply({
