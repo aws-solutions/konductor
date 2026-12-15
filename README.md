@@ -420,8 +420,8 @@ konductor flow run library/k-plan --goal "Plan the login page" --param objective
 If you installed Konductor for both Kiro CLI and Claude Code, or for neither, add `--harness kiro-cli` or
 `--harness claude`.
 
-To see and run recipes in your browser, use the canvas. The Quick start install above has
-the page in it. An older install gets it with `konductor update --cli`. Then run `konductor flow view`
+To see and run recipes in your browser, use the canvas. The install script in Quick start
+installs a release build, which has the page in it. An older install gets it with `konductor update --cli`. Then run `konductor flow view`
 in your project. The page is built into the program. A build from source has no page in it. See
 [Troubleshooting](docs/user-guide/troubleshooting.md#10-konductor-flow-exits-64-74-75-or-77).
 Open the address it prints within 60 seconds.
