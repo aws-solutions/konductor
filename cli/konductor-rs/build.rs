@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Packs the built canvas page into the program when KONDUCTOR_CANVAS_DIST
-// names its folder (release.yml does). Without it the packed page is empty,
-// and `flow view` needs KONDUCTOR_CANVAS_DIR or a dist/ next to the program.
+// names its folder as an absolute path (release.yml does). A relative path
+// is read from cli/konductor-rs/, not the shell's folder. Without the
+// variable the packed page is empty, and `flow view` needs
+// KONDUCTOR_CANVAS_DIR or a dist/ next to the program.
 
 use std::path::PathBuf;
 
