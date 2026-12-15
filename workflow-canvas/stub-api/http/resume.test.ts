@@ -103,8 +103,17 @@ describe('POST /api/runs/{id}/resume of a run that halted', () => {
     expect(run.resumed_from).toBe(old);
     expect(run.status).toBe('halted');
     expect(run.stages).toEqual({
-      draft: { status: 'passed', outputs: ['DRAFT.md'] },
-      review: { status: 'blocked', reason: 'RESULT_FAILURE', outputs: [] },
+      draft: {
+        status: 'passed',
+        outputs: ['DRAFT.md'],
+        output_bytes: expect.any(Number),
+      },
+      review: {
+        status: 'blocked',
+        reason: 'RESULT_FAILURE',
+        outputs: [],
+        output_bytes: expect.any(Number),
+      },
       'wrap-up': { status: 'pending', outputs: [] },
     });
     expect(await runOf(stub(), old)).toEqual(before);

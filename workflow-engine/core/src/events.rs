@@ -747,7 +747,11 @@ pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 pub fn stage_records(outcome: &SessionOutcome) -> String {
     let mut lines = String::new();
     for record in &outcome.stream {
-        push_records(&mut lines, record.kind.as_str(), &clean_kept_text(&record.text));
+        push_records(
+            &mut lines,
+            record.kind.as_str(),
+            &clean_kept_text(&record.text),
+        );
     }
     if outcome.final_cut {
         push_records(

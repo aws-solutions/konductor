@@ -672,7 +672,10 @@ fn run_json(store: &FileRunStore, run: &Run, inputs: Option<&StageInputs>) -> Js
             out.insert(key, value.clone());
         }
     }
-    out.insert("stages", stages_json(store, run, state.get("stages"), inputs));
+    out.insert(
+        "stages",
+        stages_json(store, run, state.get("stages"), inputs),
+    );
     out
 }
 
