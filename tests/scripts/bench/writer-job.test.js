@@ -641,11 +641,11 @@ test('a tasks dry run refuses a stale approval and warns about a pending one; th
         : stubCall(callArgs);
     assert.equal((await runJob(taskArgs('vote', dir), { judgeCall })).code, 0);
     const dry = await runJob(
-      taskArgs('tasks', dir, ['--dry-run', '--max-usd', '5']),
+      taskArgs('tasks', dir, ['--dry-run', '--max-usd', '8']),
     );
     assert.equal(dry.code, 0, dry.err);
     assert.match(dry.out, /warning: .*no approval\.json/);
-    assert.ok(Number(/reserved at most USD ([0-9.]+)/.exec(dry.out)[1]) < 5);
+    assert.ok(Number(/reserved at most USD ([0-9.]+)/.exec(dry.out)[1]) < 8);
     assert.equal((await runJob(taskArgs('tasks', dir))).code, 1);
     const pending = await runJob(taskArgs('tasks', dir, ['--dry-run']));
     assert.equal(pending.code, 0, pending.err);

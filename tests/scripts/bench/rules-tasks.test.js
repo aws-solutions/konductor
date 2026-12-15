@@ -406,7 +406,7 @@ test('a reply cut off at the output limit is sent back as a problem', () =>
       ok(goodReply()),
     ]);
     const results = await run(layout, call);
-    assert.ok(seen[1].prompt.includes('cut off at the output limit'));
+    assert.ok(seen[1].prompt.includes('ran past the output limit'));
     assert.ok(results.written.some((entry) => entry.batch === 'w1'));
   }));
 
@@ -545,4 +545,24 @@ test('the evidence of a second-batch call records the first-batch task each new 
     assert.equal(record.closest.length, 8);
     assert.equal(record.closest[0].with, `${fixture.SKILL}-rules-1`);
     assert.equal(record.closest[0].shingle, 1);
+  }));
+
+test('a call that ends past the output limit is repaired with a shorter set, not retried as it was', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    await voted(layout);
+    const cutOff = {
+      ok: false,
+      text: '',
+      usd: 0.4,
+      ms: 5,
+      cutOff: true,
+      error: 'reply cut off at the output limit of 32000 tokens',
+    };
+    const { call, seen } = scriptedCall([cutOff, ok(goodReply())]);
+    const results = await run(layout, call);
+    assert.ok(seen[1].meta && seen[1].meta.repair);
+    assert.ok(seen[1].prompt.includes('ran past the output limit'));
+    assert.ok(!seen[1].prompt.includes('=== The rejected reply ==='));
+    assert.ok(results.written.some((entry) => entry.batch === 'w1'));
   }));

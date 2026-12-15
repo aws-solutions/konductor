@@ -864,8 +864,8 @@ node scripts/bench/job.js rules --skills my-skill --run w1 --max-usd 5
 node scripts/bench/job.js vote --skills my-skill --run w1 --max-usd 12 --dry-run
 node scripts/bench/job.js vote --skills my-skill --run w1 --max-usd 12
 node scripts/bench/launch.js vote --skills my-skill --run w1 --max-usd 12
-node scripts/bench/job.js tasks --skills my-skill --run w1 --max-usd 5 --dry-run
-node scripts/bench/job.js tasks --skills my-skill --run w1 --max-usd 5
+node scripts/bench/job.js tasks --skills my-skill --run w1 --max-usd 8 --dry-run
+node scripts/bench/job.js tasks --skills my-skill --run w1 --max-usd 8
 ```
 
 - `rules.json` is never replaced. To extract a skill again, move its file aside. A person may edit it before the vote.
@@ -882,8 +882,8 @@ node scripts/bench/job.js tasks --skills my-skill --run w1 --max-usd 5
 - The owner's check. The first `tasks` run writes `approval.md` and `approval.json` and stops (exit 1) when a rule is flagged: a kept style rule, a rule kept by 2 of 3 seats, a rule dropped with 1 of 3 seats endorsing it, or a rule dropped as style only although 2 or 3 seats endorse it. Read `approval.md`, then set `"approved": true` in `approval.json` and run `tasks` again. With no flagged rule the list is approved on its own. The files are written once; when `rules.json` or `vote.json` changes afterwards the approval is stale, and the files must be moved aside. An `approval.json` whose flagged list is not the one the vote gives is refused, so a hand-written file cannot skip the check. A dry run writes no approval.
 - Before any call, `tasks` refuses a skill whose kept rules or sections cannot make a valid set: 2 value rules, 1 guard rule and 5 distinct sections (the `target_sections` setting can list a skill's own).
 - Every task reply goes through `lib/rules-task-checks.js`, then two checks of `lib/rules-tasks.js`: one for checklist items that need a tool the answering assistant does not have, and, for `w2`, one that no task repeats one of `w1`. Each call's evidence records, for `w2`, the `w1` task every new task comes closest to. A batch is written only for a passing reply and never over a file that exists; `w2` is not tried until `w1` is written. Each batch records the SHA-256 of the `rules.json` and `vote.json` it was written from; a batch that cannot be read, or was written from other rules or another vote, refuses the job until a person moves it aside.
-- A task call gets at least 15 minutes and an output limit of 16000 tokens.
-- The projection prices every pending call at what the ledger reserves for it, its ceiling: for `rules` all 3 calls of every pending skill, for `vote` one try of every vote, for `tasks` all 3 calls of every pending batch. It must fit under `max_usd` with what the run has already spent. A vote that needs a retry costs more, and the ledger then stops the job at `max_usd`. Run with `--dry-run` first: it prints the projection. With the default models a skill needs about $1 for `rules`, about $6 for the vote of 12 rules and about $3 for both task batches.
+- A task call gets at least 15 minutes and an output limit of 32000 tokens. A reply that runs past it goes back as a repair that asks for a shorter set.
+- The projection prices every pending call at what the ledger reserves for it, its ceiling: for `rules` all 3 calls of every pending skill, for `vote` one try of every vote, for `tasks` all 3 calls of every pending batch. It must fit under `max_usd` with what the run has already spent. A vote that needs a retry costs more, and the ledger then stops the job at `max_usd`. Run with `--dry-run` first: it prints the projection. With the default models a skill needs about $1 for `rules`, about $6 for the vote of 12 rules and about $6 for both task batches at the ceiling; the first live batch settled $1.16.
 - `vote` needs exactly three judge seats in `models.judges`.
 - An extract call gets at least 10 minutes (`judge_timeout_ms` when that is longer); a vote call gets its seat's timeout (`judge_timeout_ms_by_seat`).
 - A skill whose `SKILL.md` makes the extract prompt too long for one call is refused before any call.
