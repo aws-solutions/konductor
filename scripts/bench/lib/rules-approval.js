@@ -279,6 +279,8 @@ function assertApproved({ layout, skill, summary }) {
 
 module.exports = {
   ApprovalError,
+  isApprover,
+  isApprovalDate,
   approvalFiles,
   flagReasons,
   flaggedRules,
