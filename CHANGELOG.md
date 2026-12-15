@@ -285,6 +285,9 @@ reference.
 
 ### Fixed
 
+- A typed message the agent does not read within 2 seconds is reported as not sent, not as sent.
+- Sending a typed message no longer waits behind a run start or stop, or a turn still being written.
+- The `resumeRun` contract says a Library run can be resumed under `library/<name>` trust (contract version 1.38.1).
 - A secret-looking value next to a control character is now hidden on the canvas Console too; the hiding is best effort and can miss a short or dotted secret.
 - A `claude` tool call line hides the value after a key name such as `password` or `token`, a URL's password and query values, and `-u user:password` or `mysql -p` passwords, best effort.
 

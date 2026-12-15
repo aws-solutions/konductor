@@ -343,7 +343,7 @@ impl RunEntry for TestEntry {
         let hold = self.hold.clone();
         let live = self.live.clone();
         let typed = self.typed.lock().unwrap().clone();
-        let inputs = request.inputs.clone();
+        let inputs = request.inputs.for_run(&run_id);
         let console = self.console.lock().unwrap().clone();
         let replies = self.replies.lock().unwrap().clone();
         let cwd = self.project.to_string_lossy().into_owned();
@@ -11401,6 +11401,141 @@ fn resumerun_asks_the_trust_question_as_a_start_does() {
     let reply = resume(&f, &old, "{}");
     assert_eq!(reply.status, 202, "{}", reply.body);
     assert_eq!(*asked.lock().unwrap(), ["hello"]);
+}
+
+/// A carried output that changes while the trust question is open is seen when the start is tried again after the Yes,
+/// and no run starts.
+#[test]
+fn resumerun_refuses_a_carried_output_that_changed_while_the_trust_question_was_open() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO_WRITES);
+    passed_write_with_output(&f, &old, "v1");
+    fs::write(f.project.path().join("OUT.md"), "v1").unwrap();
+    fs::remove_file(f.home.path().join(".konductor/trust.json")).unwrap();
+    let started = f.entry.seen.lock().unwrap().len();
+    let out = f.project.path().join("OUT.md");
+    let trust = trusting(f.home.path().to_path_buf(), f.entry.repo_key());
+    play(
+        &f,
+        Arc::new(move |request| {
+            fs::write(&out, "v2").unwrap();
+            trust(request)
+        }),
+    );
+    assert_eq!(
+        refused_for(&resume(&f, &old, "{}")),
+        (
+            409,
+            "cannot_resume".to_string(),
+            "outputs_changed".to_string()
+        )
+    );
+    assert_eq!(
+        f.entry.seen.lock().unwrap().len(),
+        started,
+        "no run was started"
+    );
+}
+
+/// A Library run of `stem` from `library` whose `review` stage gives no result, so it halts there.
+fn halted_library_run(f: &Fixture, stem: &str) -> String {
+    f.entry
+        .replies
+        .lock()
+        .unwrap()
+        .insert("review".to_string(), "no result here".to_string());
+    let started = call(
+        f,
+        "POST",
+        "/api/run",
+        Some(&library_run_body(&format!("library/{stem}"))),
+    );
+    assert_eq!(started.status, 202, "{}", started.body);
+    let run_id = started
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    wait_for_status(f, &run_id, "halted");
+    f.entry.replies.lock().unwrap().clear();
+    // `flow view` records where a run started from; the test entry does not.
+    let state = state_path(f, &run_id, "state.json");
+    let mut run = run_state(f.project.path(), &run_id);
+    run.scope = Some("shipped".to_string());
+    fs::write(&state, run.to_text()).unwrap();
+    run_id
+}
+
+/// A resumed Library run with a `run` check needs trust under `library/<name>`: the refusal's fix and the question both
+/// name it.
+#[test]
+fn resumerun_of_a_library_run_with_a_run_check_asks_trust_under_its_library_name() {
+    let _serial = one_at_a_time();
+    let text = text_with_run_check();
+    let library = Library::from_rows(vec![row("checked", Some(text.clone()))]).unwrap();
+    let f = signed_in_library(Placement::Project, library);
+    let hash = workflow_core::check_text("checked", &text, &FileSource::empty())
+        .trust_inputs
+        .hash(&[]);
+    let mut trusts = FileTrustStore::new(Some(f.home.path()));
+    trusts
+        .record(&f.entry.repo_key(), "library/checked", &hash)
+        .unwrap();
+    let old = halted_library_run(&f, "checked");
+    fs::remove_file(f.home.path().join(".konductor/trust.json")).unwrap();
+    let refused = resume(&f, &old, "{}");
+    assert_eq!(
+        (refused.status, refused.code().as_str()),
+        (409, "trust_required"),
+        "{}",
+        refused.body
+    );
+    assert_eq!(
+        refused.json().get("fix").and_then(Json::as_str),
+        Some("Run `konductor flow trust library/checked` in a terminal, then try again.")
+    );
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    let (home, key) = (f.home.path().to_path_buf(), f.entry.repo_key());
+    play(
+        &f,
+        Arc::new(move |request| {
+            let reference = request.found.reference(request.name);
+            let hash = request.checked.trust_inputs.hash(&[]);
+            FileTrustStore::new(Some(&home))
+                .record(&key, &reference, &hash)
+                .unwrap();
+            seen.lock().unwrap().push(reference);
+            TrustAnswer::Yes
+        }),
+    );
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    assert_eq!(*asked.lock().unwrap(), ["library/checked"]);
+}
+
+/// A resumed Library run with no `run` check needs no trust, as its start does.
+#[test]
+fn resumerun_of_a_library_run_without_a_run_check_needs_no_trust() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::Project, small_library());
+    let old = halted_library_run(&f, "ready");
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let run = wait_for_status(&f, &new_id, "passed");
+    assert_eq!(run.get("workflow").and_then(Json::as_str), Some("ready"));
+    assert_eq!(
+        run.get("resumed_from").and_then(Json::as_str),
+        Some(old.as_str())
+    );
 }
 
 fn library_run_body(name: &str) -> String {

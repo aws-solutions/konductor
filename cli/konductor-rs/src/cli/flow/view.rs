@@ -832,7 +832,7 @@ impl RunEntry for ViewEntry {
         }
         let run_id = started.run.run_id.clone();
         let console = Some(console_taps(request.events, &started.run));
-        let typed = request.inputs.clone();
+        let typed = request.inputs.for_run(&run_id);
         let (cwd, home, root) = (self.cwd.clone(), self.home.clone(), root.clone());
         let (choice, script, color) = (self.choice.clone(), self.script.clone(), self.color);
         let interrupt = Arc::clone(&self.interrupt);
