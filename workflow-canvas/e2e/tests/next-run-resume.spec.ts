@@ -162,6 +162,11 @@ test('offers no Resume and no link on a server without resumeRun', async ({
   });
   await answerResumable(page);
   const canvas = await openWithout(page, ['resumeRun']);
+  // The Run view shows the newest ended run of the list, this one, and reads
+  // its checks. Those reads are made by the time it says how the run ended.
+  await canvas.selectTab('Run');
+  await expect(canvas.runStatus).toContainText('Run halted');
+  reads.length = 0;
   await openHalted(canvas);
   await expect(canvas.stageCard('review')).toContainText('Blocked');
 
