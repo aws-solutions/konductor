@@ -55,3 +55,13 @@ test('run_batch: when the caps leave no budget it sets STOPPED with the numbers 
   assert.match(r.stdout, /STOPPED=ceiling reached before r2 t1: 1290 real credits spent \(r1 0\), caps stage A 450, total 1300, margin 25/);
   assert.ok(!fs.existsSync(path.join(s.root, 'runs', 'r2', 't1.log')));
 });
+
+test('dirs_of: the unit folders of one replicate, or of all with no argument; never a .done mark or a .log file', () => {
+  const s = setup({ 'runs/r1/t1': 0, 'runs/r1/t2': 0, 'runs/r2/t1': 0, 'runs/r12/t1': 0 });
+  for (const f of ['runs/r1/t1.done', 'runs/r1/t1.log', 'runs/r2/t1.log']) fs.writeFileSync(path.join(s.root, f), '');
+  const at = (...rels) => rels.map((rel) => path.join(s.root, 'runs', rel)).join('\n');
+  assert.equal(s.lib('dirs_of 1').stdout.trim(), at('r1/t1', 'r1/t2'));
+  // the glob order follows the locale, so the full list is compared as a set
+  assert.equal(s.lib('dirs_of').stdout.trim().split('\n').sort().join('\n'), at('r1/t1', 'r1/t2', 'r12/t1', 'r2/t1').split('\n').sort().join('\n'));
+  assert.equal(s.lib('dirs_of 3').stdout, '');
+});

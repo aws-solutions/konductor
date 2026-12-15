@@ -99,6 +99,9 @@ run_batch() {
   [ "$rc" = 0 ] && touch "$U.done"
   return 0
 }
+dirs_of() { # dirs_of [REP]: the unit folders of replicate REP, or of all with no REP; never a .done mark or a .log file
+  local d; for d in "$ROOT"/runs/r*/t*; do case $d in *.done | *.log | "$ROOT/runs/r*/t*") ;; # the last: no match
+    *) { [ -z "${1:-}" ] || [ "${d%/t*}" = "$ROOT/runs/r$1" ]; } && echo "$d" ;; esac; done; return 0; }
 [ "${LITE_LIB:-0}" = 1 ] && return 0 2>/dev/null
 
 MODE=${1:-}
@@ -199,12 +202,11 @@ mkdir -p "$ROOT/runs" "$ROOT/tables" "$ROOT/incomplete"
 say "fill step:"; node "$F" reopen "$ROOT" || stop "fill step failed"
 
 # ---------- paid units
-dirs_of() { ls -d "$ROOT"/runs/r"$1"/t* 2>/dev/null | grep -v '[.]\(done\|log\)$'; }
 for rep in 1 2 3; do
   [ -z "$STOPPED" ] || break
   if [ "$rep" = 2 ]; then
-    # shellcheck disable=SC2046
-    node "$H" stage "$R" $(dirs_of 1) | tee "$ROOT/tables/stage-a-check.txt"
+    mapfile -t R1 < <(dirs_of 1)
+    node "$H" stage "$R" "${R1[@]}" | tee "$ROOT/tables/stage-a-check.txt"
     [ "${PIPESTATUS[0]}" = 0 ] || { STOPPED="stage A is not clean (see tables/stage-a-check.txt); stage B not started"; break; }
   fi
   for b in $BATCHES; do
@@ -215,14 +217,10 @@ for rep in 1 2 3; do
 done
 
 # ---------- tables
-# shellcheck disable=SC2046
-ALL=$(ls -d "$ROOT"/runs/r*/t* 2>/dev/null | grep -v '[.]\(done\|log\)$')
-# shellcheck disable=SC2086
-node "$H" summary "$R" "$ROOT/tables/code-gap.md" $ALL
-# shellcheck disable=SC2086
-node "$R/bench/runner/bench.js" scenarios pilot-table $ALL > "$ROOT/tables/all-runs.md" 2>/dev/null
-# shellcheck disable=SC2086
-node "$F" table "$ROOT/tables/all-runs.md" $ALL
+mapfile -t ALL < <(dirs_of)
+node "$H" summary "$R" "$ROOT/tables/code-gap.md" "${ALL[@]}"
+node "$R/bench/runner/bench.js" scenarios pilot-table "${ALL[@]}" > "$ROOT/tables/all-runs.md" 2>/dev/null
+node "$F" table "$ROOT/tables/all-runs.md" "${ALL[@]}"
 say "${STOPPED:-all units finished}"
 say "real credits spent: $(spent "$ROOT/runs") of $TOTAL (r1 $(spent "$ROOT/runs/r1") of stage A $STAGE_A)"
 say "tables:"

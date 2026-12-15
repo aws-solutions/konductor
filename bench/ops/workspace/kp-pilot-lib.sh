@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# shellcheck shell=bash
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 # kp-pilot-lib.sh -- shared steps of the keep-or-prune pilot scripts (run-pilot-v2-rerun.sh and its rewrite mode,
 # run-fw30-rewrite.sh).
@@ -26,10 +27,11 @@ kp_setup() {
   [ -n "$KP_BIN" ] || kp_stop "bench/ops/lib.sh has no KIRO_PIN_BIN"
   KP_WORK=${KP_PILOT_WORK:-/var/tmp/konductor-kp-pilot}
   KP_BASE_DIR=${KP_BASELINES:-$KP_W/reports/kp-pilot/unit-baselines}
+  # shellcheck disable=SC2034  # read by the wrappers (run-pilot-v2-rerun.sh, run-fw30-rewrite.sh), not here
   KP_BASELINE=$KP_BASE_DIR/context-k-orchestrator-shared/baseline.json
   KP_LOGDIR=${KP_LOG_ROOT:-$KP_W/reports}/kp-pilot-$step-$ts
   mkdir -p "$KP_LOGDIR"
-  mkdir -p -m 700 "$KP_WORK" && chmod 700 "$KP_WORK"   # saved prompts, answers, the ledger: not for other users
+  (umask 077 && mkdir -p "$KP_WORK") && chmod 700 "$KP_WORK"   # saved prompts, answers, the ledger: not for other users
   # Detached-safe: a closed terminal (nohup, setsid) does not stop the run; every line also goes to the log.
   trap '' HUP
   exec > >(tee -a "$KP_LOGDIR/run.log") 2>&1
