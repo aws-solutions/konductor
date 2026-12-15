@@ -449,6 +449,8 @@ fn eight_creates_of_one_name_through_two_servers_give_one_success() {
         asker: Mutex::new(None),
         question_open: Arc::new(AtomicBool::new(false)),
         on_reservation: Mutex::new(None),
+        can_ask: AtomicBool::new(true),
+        knows_trust: AtomicBool::new(true),
     });
     let second = CanvasServer::start(CanvasConfig {
         root: Some(OpenRoot {

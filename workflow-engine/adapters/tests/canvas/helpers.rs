@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use workflow_adapters::canvas::{
     CanvasConfig, CanvasServer, OpenRoot, QuestionSlot, RunEntry, StartRefusal, StartRequest,
-    StartedRun, TrustAnswer, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN,
+    StartedRun, TrustAnswer, TrustState, MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN,
 };
 use workflow_adapters::fake_harness::Entry;
 use workflow_adapters::process::current_owner;
@@ -220,6 +220,12 @@ pub(crate) struct TestEntry {
     /// Called once, when the server takes the place for a question and before the entry takes it, so that a test can
     /// send a second start at that point. `None` calls nothing.
     pub(crate) on_reservation: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+    /// What `trust_state` says `can_ask` is: whether a person could be asked now. A test sets it to play a terminal
+    /// that is there or not, in its cooldown or past its cap.
+    pub(crate) can_ask: AtomicBool,
+    /// Whether the entry implements `trust_state` at all. Off, it is the default method, as an entry that does not know
+    /// about trust has it.
+    pub(crate) knows_trust: AtomicBool,
 }
 
 /// Lets go of the place for a question when it is dropped.
@@ -257,6 +263,31 @@ impl RunEntry for TestEntry {
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .ok()
             .map(|_| Box::new(ClearOnDrop(self.question_open.clone())) as QuestionSlot)
+    }
+
+    /// As `start` decides it, for the bytes of the document: the same hash and the same record key.
+    fn trust_state(
+        &self,
+        name: &str,
+        checked: &workflow_core::Checked,
+        found: &workflow_adapters::Found,
+    ) -> TrustState {
+        if !self.knows_trust.load(Ordering::SeqCst) || !checked.is_valid() {
+            return TrustState::default();
+        }
+        let hash = checked.trust_inputs.hash(&[]);
+        let record = FileTrustStore::new(Some(&self.home))
+            .recorded(&self.repo_key(), &found.reference(name));
+        let needs_trust = found.scope == Scope::Project
+            || checked
+                .workflow
+                .as_ref()
+                .is_some_and(workflow_core::Workflow::has_run_check);
+        TrustState {
+            trusted: !needs_trust
+                || matches!(decide(&hash, record.as_deref(), None), Verdict::Trusted),
+            can_ask: self.can_ask.load(Ordering::SeqCst),
+        }
     }
 
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal> {
@@ -524,6 +555,8 @@ fn build_fixture_with(
         asker: Mutex::new(None),
         question_open: Arc::new(AtomicBool::new(false)),
         on_reservation: Mutex::new(None),
+        can_ask: AtomicBool::new(true),
+        knows_trust: AtomicBool::new(true),
     });
     let clock = Arc::new(TestClock::default());
     let mut config = config_of(

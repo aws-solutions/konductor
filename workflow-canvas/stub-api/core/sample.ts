@@ -8,8 +8,11 @@ export interface Behavior {
   /**
    * With `untrusted`: a person at the terminal of `flow view` has a question
    * open about the workflow (`pending`), or answered no to it (`declined`).
+   * Or the person is away and every question that is asked ends unanswered:
+   * it times out (`unanswered`), or Ctrl+C, a stop or the end of input ends it
+   * (`cancelled`). Then the stub keeps the pause and the cap of `flow view`.
    */
-  trustQuestion?: 'pending' | 'declined';
+  trustQuestion?: 'pending' | 'declined' | 'unanswered' | 'cancelled';
   /** A run of the workspace is active, and another program started it. */
   busy?: boolean;
   /** The harness of the run is not installed or not signed in. */

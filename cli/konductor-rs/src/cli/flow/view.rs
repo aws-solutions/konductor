@@ -29,7 +29,7 @@ use std::time::Duration;
 
 use workflow_adapters::canvas::{
     new_secret, probe_port, CanvasConfig, CanvasError, CanvasServer, OpenRoot, QuestionSlot,
-    RunEntry, StartRefusal, StartRequest, StartedRun, TrustAnswer, MAX_WAITS_IN_ALL,
+    RunEntry, StartRefusal, StartRequest, StartedRun, TrustAnswer, TrustState, MAX_WAITS_IN_ALL,
     MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
 };
 use workflow_adapters::process::current_owner;
@@ -722,6 +722,50 @@ impl RunEntry for ViewEntry {
 
     fn begin_question(&self) -> Option<QuestionSlot> {
         self.asker.begin()
+    }
+
+    /// What `start` would decide about trust for these bytes, read from the same assessment, hash and record, with
+    /// nothing written. Anything that `start` would refuse for trust, and anything that cannot be assessed, is not
+    /// trusted. `can_ask` says whether a question could be put about the bytes now, whether or not they are trusted, so
+    /// that a client that saves and runs again still knows.
+    fn trust_state(
+        &self,
+        name: &str,
+        checked: &workflow_core::Checked,
+        found: &workflow_adapters::Found,
+    ) -> TrustState {
+        let none = TrustState::default();
+        let Ok(root) = &self.run_root else {
+            return none;
+        };
+        if !checked.is_valid() {
+            return none;
+        }
+        let context = self.context(root);
+        let assessment = assess_for(&context, &self.choice, checked, found);
+        let Some(hash) = assessment.hash.as_deref() else {
+            return none;
+        };
+        if !assessment.ambiguous_agents.is_empty() {
+            return none;
+        }
+        if !assessment.needed {
+            return TrustState {
+                trusted: true,
+                can_ask: false,
+            };
+        }
+        let Ok(key) = repo_key(&context) else {
+            return none;
+        };
+        let reference = found.reference(name);
+        let recorded = FileTrustStore::new(context.home).recorded(&key, &reference);
+        TrustState {
+            trusted: matches!(decide(hash, recorded.as_deref(), None), Verdict::Trusted),
+            can_ask: self
+                .asker
+                .can_ask(&trust_ask::BytesId::new(&reference, hash)),
+        }
     }
 
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal> {
@@ -1561,6 +1605,255 @@ mod ask_tests {
         fn begin(&self) -> Option<QuestionSlot> {
             None
         }
+    }
+
+    /// An asker that could ask a person now, as a terminal in its first minute would.
+    struct Willing;
+
+    impl TrustAsker for Willing {
+        fn ask(&self, _: &trust_ask::TrustOffer) -> TrustAnswer {
+            TrustAnswer::Unavailable
+        }
+        fn can_ask(&self, _: &trust_ask::BytesId) -> bool {
+            true
+        }
+    }
+
+    /// What the entry says about `text` as a document of `scope` under `name`. `run_check` adds a `run` check, which
+    /// makes a workflow of the user or the Library need trust.
+    fn trust_state_of(
+        bench: &Bench,
+        entry: &ViewEntry,
+        name: &str,
+        scope: Scope,
+        text: &str,
+        run_check: bool,
+    ) -> TrustState {
+        let found = workflow_adapters::Found {
+            scope,
+            text: text.to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let mut checked = workflow_core::check_text(name, text, &found.source);
+        if run_check {
+            checked
+                .workflow
+                .as_mut()
+                .expect("a valid workflow")
+                .intent
+                .accept
+                .push(workflow_core::model::Check {
+                    id: "tests-pass".to_string(),
+                    kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
+                });
+        }
+        entry.trust_state(name, &checked, &found)
+    }
+
+    fn record_for(bench: &Bench, entry: &ViewEntry, name: &str, hash: &str) {
+        let key = repo_key(&entry.context(&bench.repo)).unwrap();
+        FileTrustStore::new(Some(&bench.home))
+            .record(&key, name, hash)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_project_file_is_trusted_for_the_bytes_that_were_recorded_and_for_no_others() {
+        let bench = Bench::new("state-bytes");
+        let mut entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        entry.asker = Box::new(Willing);
+        let project = |text: &str| trust_state_of(&bench, &entry, "x", Scope::Project, text, false);
+        // No record yet: not trusted, and a person could be asked.
+        assert_eq!(
+            project(X),
+            TrustState {
+                trusted: false,
+                can_ask: true
+            }
+        );
+        record_for(&bench, &entry, "x", &bench.hash(&entry));
+        assert!(project(X).trusted);
+        // One byte more or less is other bytes, and the record is for the first.
+        assert!(!project(&X.replace("Project", "Projecs")).trusted);
+        assert!(!project(&format!("{X}\n")).trusted);
+    }
+
+    #[test]
+    fn the_state_agrees_with_what_a_start_decides_about_trust() {
+        let bench = Bench::new("state-start");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        let hash = bench.hash(&entry);
+        let found = workflow_adapters::Found {
+            scope: Scope::Project,
+            text: X.to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let checked = workflow_core::check_text("x", X, &found.source);
+        let prepared = workflow_core::runner::prepare(
+            checked.workflow.clone().unwrap(),
+            Some("Say hello"),
+            &std::collections::BTreeMap::new(),
+        )
+        .unwrap();
+        let events = RunEvents::new(Arc::new(SystemClock));
+        let request = StartRequest {
+            name: "x",
+            checked: &checked,
+            found: &found,
+            prepared: &prepared,
+            events: &events,
+            inputs: &workflow_core::input::StageInputs::new(),
+        };
+        let untrusted =
+            |entry: &ViewEntry| matches!(entry.start(&request), Err(StartRefusal::TrustRequired));
+        assert!(untrusted(&entry));
+        assert!(!entry.trust_state("x", &checked, &found).trusted);
+        record_for(&bench, &entry, "x", &hash);
+        assert!(!untrusted(&entry));
+        assert!(entry.trust_state("x", &checked, &found).trusted);
+        // A record of another hash does not trust these bytes in either.
+        record_for(&bench, &entry, "x", &"ab12cd34".repeat(8));
+        assert!(untrusted(&entry));
+        assert!(!entry.trust_state("x", &checked, &found).trusted);
+    }
+
+    #[test]
+    fn the_state_agrees_with_a_start_for_shipped_and_user_files_too() {
+        // (label, scope, whether a `run` check is added): a Shipped file and a User file need trust only with a `run`
+        // check, and their record is keyed by `found.reference`, which is `library/x` for a Shipped file.
+        let cases = [
+            ("shipped-run", Scope::Shipped, true),
+            ("shipped-plain", Scope::Shipped, false),
+            ("user-run", Scope::User, true),
+            ("user-plain", Scope::User, false),
+        ];
+        for (label, scope, run_check) in cases {
+            let bench = Bench::new(label);
+            let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+            let found = workflow_adapters::Found {
+                scope,
+                text: X.to_string(),
+                source: FileSource::under(&bench.repo),
+            };
+            let mut checked = workflow_core::check_text("x", X, &found.source);
+            if run_check {
+                checked.workflow.as_mut().unwrap().intent.accept.push(
+                    workflow_core::model::Check {
+                        id: "tests-pass".to_string(),
+                        kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
+                    },
+                );
+            }
+            let prepared = workflow_core::runner::prepare(
+                checked.workflow.clone().unwrap(),
+                Some("Say hello"),
+                &std::collections::BTreeMap::new(),
+            )
+            .unwrap();
+            let events = RunEvents::new(Arc::new(SystemClock));
+            let request = StartRequest {
+                name: "x",
+                checked: &checked,
+                found: &found,
+                prepared: &prepared,
+                events: &events,
+                inputs: &workflow_core::input::StageInputs::new(),
+            };
+            let untrusted = |entry: &ViewEntry| {
+                matches!(entry.start(&request), Err(StartRefusal::TrustRequired))
+            };
+            let state = |entry: &ViewEntry| entry.trust_state("x", &checked, &found).trusted;
+            // A file that needs no trust starts, and the state says so.
+            assert_eq!(untrusted(&entry), !state(&entry), "{label}: no record");
+            if !run_check {
+                assert!(state(&entry), "{label}: needs no trust");
+                continue;
+            }
+            assert!(!state(&entry), "{label}: a `run` check needs a record");
+            // The record of another name does not trust it in either.
+            record_for(&bench, &entry, "other", &"ab12cd34".repeat(8));
+            assert_eq!(untrusted(&entry), !state(&entry), "{label}: other name");
+            assert!(!state(&entry), "{label}: other name");
+            let hash = assess_for(&entry.context(&bench.repo), &entry.choice, &checked, &found)
+                .hash
+                .unwrap();
+            record_for(&bench, &entry, &found.reference("x"), &hash);
+            assert!(!untrusted(&entry), "{label}: recorded");
+            assert!(state(&entry), "{label}: recorded");
+        }
+    }
+
+    #[test]
+    fn a_library_entry_is_trusted_by_the_record_of_library_slash_name() {
+        let bench = Bench::new("state-library");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        let library = |run_check: bool| {
+            trust_state_of(&bench, &entry, "x", Scope::Shipped, X, run_check).trusted
+        };
+        // A Library entry with no `run` check and no tool configuration needs nothing.
+        assert!(library(false));
+        // With a `run` check it needs the record that `start` reads, under `library/x`.
+        assert!(!library(true));
+        record_for(&bench, &entry, "x", &bench.hash(&entry));
+        assert!(!library(true), "the record of a project file `x` is not it");
+        let found = workflow_adapters::Found {
+            scope: Scope::Shipped,
+            text: X.to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let mut checked = workflow_core::check_text("x", X, &found.source);
+        checked
+            .workflow
+            .as_mut()
+            .unwrap()
+            .intent
+            .accept
+            .push(workflow_core::model::Check {
+                id: "tests-pass".to_string(),
+                kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
+            });
+        let hash = assess_for(&entry.context(&bench.repo), &entry.choice, &checked, &found)
+            .hash
+            .unwrap();
+        record_for(&bench, &entry, "library/x", &hash);
+        assert!(library(true));
+    }
+
+    #[test]
+    fn anything_that_cannot_be_assessed_is_not_trusted_and_the_default_asker_asks_no_one() {
+        let bench = Bench::new("state-none");
+        let none = TrustState::default();
+        // Not in a project: no record can be keyed.
+        let no_root = bench.entry(Err("Start in a project.".to_string()), TrustAnswer::No);
+        assert_eq!(
+            trust_state_of(&bench, &no_root, "x", Scope::Project, X, false),
+            none
+        );
+        // A text that does not check.
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        let found = workflow_adapters::Found {
+            scope: Scope::Project,
+            text: "format: konductor/1\n".to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let checked = workflow_core::check_text("x", &found.text, &found.source);
+        assert!(!checked.is_valid());
+        assert_eq!(entry.trust_state("x", &checked, &found), none);
+        // An asker that does not implement `can_ask` says false.
+        assert!(!trust_state_of(&bench, &entry, "x", Scope::Project, X, false).can_ask);
+    }
+
+    #[test]
+    fn a_state_writes_no_record_and_asks_nobody() {
+        let bench = Bench::new("state-reads");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::Yes);
+        let _ = trust_state_of(&bench, &entry, "x", Scope::Project, X, false);
+        assert!(bench.heard.offers.lock().unwrap().is_empty());
+        let key = repo_key(&entry.context(&bench.repo)).unwrap();
+        assert_eq!(
+            FileTrustStore::new(Some(&bench.home)).recorded(&key, "x"),
+            None
+        );
     }
 
     #[test]

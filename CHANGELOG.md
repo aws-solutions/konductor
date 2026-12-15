@@ -14,6 +14,23 @@ reference.
 
 ### Added
 
+- The workflow canvas API tells the page whether the open recipe is trusted before Run is pressed. A workflow document
+  (`getWorkflow`, `openWorkflow`, `createWorkflow`, `copyLibraryWorkflow` and `getLibraryWorkflow`) gains the read-only
+  booleans `trusted` and `can_ask_trust`. `trusted` is true when the stored bytes would start with no trust question,
+  read from the same assessment, hash and record that `POST /api/run` uses. `can_ask_trust` is true when `flow view` can
+  ask a person in its terminal now. They are hints, and `startRun` decides again. No call grants trust, nothing new is
+  written and there is no new route (contract version 1.39.0).
+- After a trust question in the `flow view` terminal times out, Run again asks about the same bytes at once. The
+  10 second pause now applies only to a question about other bytes, and Ctrl+C or a closed terminal still pause every
+  question. The pause, the cap of three and a decline each give their own `trust_required` or `trust_declined` text.
+  The cap and a decline last until `flow view` restarts, not until the page is reloaded, and the texts say so. Each text
+  gives only the reason, and the `fix` of every trust refusal names the command to run in a terminal in the project
+  folder, then press Run again. A decline carries that `fix` too, and holds for the bytes that were refused, so a changed
+  file is asked about again. A question that ends with Ctrl+C or the end of the terminal's input no longer says "The
+  server is stopping."; it says the question ended before an answer and that nothing was trusted, and a stop of the
+  server while a question is open says that `flow view` is stopping. The terminal says the same in its own words: after
+  a yes "The run starts on the page.", after a timeout that Run asks again, after a no that `flow view` does not ask
+  again until it restarts, and once, when the third refusal reaches the cap, that no more questions come.
 - `konductor flow view <name> --port <n>` listens on port `n` of `127.0.0.1` instead of a port the system picks, for use
   over `ssh -L` on a remote host. The address is always `127.0.0.1`, and there is no flag to change it. A port that cannot
   be bound exits `74` and names the port, before the trust question is asked. `0` and anything that is not 1 to 65535 is a

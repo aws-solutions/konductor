@@ -50,6 +50,7 @@ use crate::shipped::Library;
 /// shorter than the one of a start, because the settle runs while a read holds the lock that every start and every other
 /// settle takes.
 pub const SETTLE_GRACE_MS: u64 = 2_000;
+pub use api::CAPPED_MESSAGE;
 pub use events::{MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK};
 pub use guards::{new_secret, same_secret, LAUNCH_WINDOW_MS};
 pub use http::{
@@ -124,6 +125,27 @@ pub trait RunEntry: Send + Sync {
     fn begin_question(&self) -> Option<QuestionSlot> {
         Some(Box::new(()))
     }
+
+    /// What a Run of `found` would meet at the trust step now, for a document that the server answers: the same
+    /// assessment, bytes, hash and record key that `start` uses, and nothing written. `checked` is the check of
+    /// `found.text` under `name`. The default knows nothing, so an entry that does not implement it never says that a
+    /// workflow is trusted.
+    fn trust_state(&self, name: &str, checked: &Checked, found: &Found) -> TrustState {
+        let _ = (name, checked, found);
+        TrustState::default()
+    }
+}
+
+/// What a document says about trust: read-only facts about the stored bytes at the time of the answer. The start of a
+/// run decides again, so neither is a promise.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TrustState {
+    /// The bytes would start without a trust question.
+    pub trusted: bool,
+    /// A person could be asked about these bytes at the terminal of the server now: there is a terminal, a record can
+    /// be kept, no question is open, the pause after an unanswered question about other bytes is over, and the session
+    /// is under its cap of refusals. The lock of a run is left out, because it changes in seconds.
+    pub can_ask: bool,
 }
 
 /// The place for a question at the terminal, held from the refusal for trust to the end of the question.
@@ -135,16 +157,18 @@ pub type QuestionSlot = Box<dyn Send>;
 pub enum TrustAnswer {
     /// The person trusted the workflow, and the record is written.
     Yes,
-    /// The person declined, now or earlier in this session.
+    /// The person declined, now or earlier since `flow view` started.
     No,
     /// The time limit ran out with no answer.
     TimedOut,
-    /// The server is stopping or the terminal was interrupted.
+    /// The server is stopping, the terminal was interrupted, or its input ended.
     Cancelled,
     /// What the question has to show is longer than a terminal question may be.
     TooLong,
-    /// A question went unanswered a moment ago, so none is asked yet.
+    /// A question about other bytes went unanswered a moment ago, so none is asked yet.
     Cooldown,
+    /// `flow view` has had its fill of refusals and unanswered questions, so no more are asked until it restarts.
+    Capped,
     /// Another call has a question open.
     Busy,
     /// A run or a verify holds the workspace lock, so nothing is asked.
