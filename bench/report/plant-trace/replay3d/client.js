@@ -54,7 +54,8 @@
       var polys = G.frameScene(mj, model, data, frame.qpos, P.intruderPos(frame.intruder_mm));
       G.paint(ctx, G.drawList(polys, G.camera(view, canvas.width, canvas.height)), canvas.width, canvas.height);
       if (slider) slider.value = at.index;
-      time.textContent = (frame.t_ms / 1000).toFixed(2) + ' s  (frame ' + (at.index + 1) + ' of ' + replay.frames.length + ')';
+      time.textContent = (frame.t_ms / 1000).toFixed(2) + ' s  (frame ' + (at.index + 1) + ' of ' + replay.frames.length + ')' +
+        (replay.moments && replay.moments.length ? '  last key moment: ' + P.momentText(P.momentAt(replay.moments, at.index)) : '');
       canvas.setAttribute('data-frame', String(at.index));
     }
     function pause() { playing = false; if (play) play.textContent = 'Play'; }

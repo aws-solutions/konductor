@@ -45,6 +45,18 @@ function intruderPos(mm) {
   return mm ? [mm[0] / 1000, mm[1] / 1000, INTRUDER_HALF_HEIGHT_M] : [0, 0, INTRUDER_PARK_Z_M];
 }
 
-var playerApi = { jump: jump, advance: advance, orbit: orbit, zoom: zoom, intruderPos: intruderPos };
+/** The last key moment (`{cause, why, index}`) at or before frame `index`, or null before the first one; `moments` may be unsorted or missing. */
+function momentAt(moments, index) {
+  var best = null;
+  (moments || []).forEach(function (m) { if (m.index <= index && (best === null || m.index > best.index)) best = m; });
+  return best;
+}
+
+/** The words that name a key moment, as on its button (`cause: why`), or that none has been reached. */
+function momentText(moment) {
+  return moment ? moment.cause + ': ' + moment.why : 'before the first key moment';
+}
+
+var playerApi = { jump: jump, advance: advance, orbit: orbit, zoom: zoom, intruderPos: intruderPos, momentAt: momentAt, momentText: momentText };
 if (typeof module !== 'undefined' && module.exports) module.exports = playerApi;
 else window.Replay3dPlayer = playerApi;
