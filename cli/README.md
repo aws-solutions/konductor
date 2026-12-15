@@ -1370,8 +1370,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   last 1 MiB), its standard error tail and the harness notes, as JSON Lines with secret-looking values shown as
   `(not shown)`. A session that gave back nothing writes no file. This is best effort: a secret that does not look like
   one is kept. Beyond the console rules, the file also hides the value after a key name such as `password=`, `token:`
-  or `Authorization:`, a token with a full stop inside when a piece of it looks like a key (`ya29.a0...`, the path of a
-  webhook URL), and each line of a PEM block. A short secret with no key name before it, a secret split over two
+  or `Authorization:`, the value of a `NAME=value` whose name holds one (`PGPASSWORD=`), the user part and query values
+  of a URL, a token with a full stop inside when a piece of it looks like a key (`ya29.a0...`, the path of a webhook
+  URL), and each line of a PEM block. A short secret with no key name before it, a secret split over two
   lines and a PEM body whose `BEGIN` line was cut off can still be kept.
   When the session wrote more final message or standard error than was read, the launcher says so, and the file
   then starts that text at its first whole line, after a `cut` record. A Claude Code `result` is read whole.

@@ -416,8 +416,9 @@ pub fn cut_line(text: &str, max: usize) -> &str {
 }
 
 /// [`redact_line`] for each line of `raw`, with its line ends kept, made stricter for text that is written to disk: the
-/// value after a key name such as `password=` or `token:` is hidden ([`SECRET_KEYS`]), a token with a full stop inside
-/// is judged piece by piece, and each line between `-----BEGIN ` and `-----END ` lines is hidden whole. Unlike
+/// value after a key name such as `password=` or `token:` is hidden ([`SECRET_KEYS`]), and so are the value of a
+/// `NAME=value` whose name holds one (`PGPASSWORD=`), the user part and query values of a URL, a token with a full stop
+/// inside when a piece of it looks like a key, and each line between `-----BEGIN ` and `-----END ` lines. Unlike
 /// [`console_text`] it cuts nothing, so a token is judged whole however long its line is.
 ///
 /// It is best effort. A short secret with no key name before it, a secret split over two lines, and a PEM body whose
@@ -438,7 +439,10 @@ pub fn clean_kept_text(raw: &str) -> String {
                 NOT_SHOWN.to_string()
             } else {
                 in_pem = marker.starts_with("-----BEGIN ") && marker.ends_with("-----");
-                redact(&hide_named_secrets(body, false), true)
+                redact(
+                    &hide_named_secrets(&hide_secret_assignments(&hide_url_secrets(body)), false),
+                    true,
+                )
             };
             clean + end
         })
@@ -503,7 +507,7 @@ fn hide_secret_assignments(text: &str) -> String {
         .map(|word| match word.split_once('=') {
             Some((name, value))
                 if !value.is_empty()
-                    && !value.starts_with(NOT_SHOWN)
+                    && !NOT_SHOWN.starts_with(value)
                     && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
                     && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
                     && SECRET_NAME_PARTS
@@ -636,7 +640,11 @@ fn hide_url_secrets(text: &str) -> String {
                 let pairs: Vec<String> = query
                     .split('&')
                     .map(|pair| match pair.split_once('=') {
-                        Some((key, value)) if !value.is_empty() => format!("{key}={NOT_SHOWN}"),
+                        Some((key, value))
+                            if !value.is_empty() && !NOT_SHOWN.starts_with(value) =>
+                        {
+                            format!("{key}={NOT_SHOWN}")
+                        }
                         _ => pair.to_string(),
                     })
                     .collect();
@@ -1583,6 +1591,29 @@ mod tests {
         );
         // Without `=` or `:` after it, a key name is a word like any other.
         assert_eq!(clean_kept_text("the token expired"), "the token expired");
+    }
+
+    #[test]
+    fn kept_text_hides_url_userinfo_and_glued_names_and_is_stable() {
+        for (raw, want) in [
+            (
+                "connect to postgres://admin:hunter2@db:5432/app",
+                "connect to postgres://(not shown)@db:5432/app",
+            ),
+            (
+                "PGPASSWORD=hunter2 psql -h db",
+                "PGPASSWORD=(not shown) psql -h db",
+            ),
+            ("MYSQL_PWD=hunter2 mysql", "MYSQL_PWD=(not shown) mysql"),
+            (
+                "https://x.test/a?token=abc123",
+                "https://x.test/a?token=(not shown)",
+            ),
+        ] {
+            let once = clean_kept_text(raw);
+            assert_eq!(once, want, "{raw}");
+            assert_eq!(clean_kept_text(&once), once, "twice: {raw}");
+        }
     }
 
     #[test]
