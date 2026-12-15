@@ -1470,8 +1470,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   `konductor` program. A `dist/` next to the program is refused with exit `74` when it, or any file or folder in it, can
   be written by every user (the world-writable bit; a group-writable folder is fine), since whoever changes the page
   controls what the browser runs with your token. It is refused too when a file or folder in it cannot be read, or when
-  it has more than 10,000 entries, because then it cannot be shown safe. When neither folder holds an `index.html`, a
-  release build serves the page packed into it, unpacked once into `~/.konductor/canvas/`. A build from a checkout has
+  it has more than 10,000 entries, because then it cannot be shown safe. When the variable is not set and no `dist/`
+  next to the program holds an `index.html`, a release build serves the page packed into it, unpacked once into
+  `~/.konductor/canvas/`. A build from a checkout has
   no packed page unless `KONDUCTOR_CANVAS_DIST` names a built page when it is compiled. Build the page with
   `npm run build` in `workflow-canvas/`, which makes `dist/`. With no page at all, `flow view` exits `74` and names the
   variable and the build command. `flow view` looks for the workflow as `flow run` does: in `.konductor/workflows/` of
