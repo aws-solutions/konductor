@@ -865,8 +865,9 @@ node scripts/bench/job.js vote --skills my-skill --run w1 --max-usd 12
 node scripts/bench/launch.js vote --skills my-skill --run w1 --max-usd 12
 ```
 
-- `rules.json` is never replaced. To extract a skill again, move its file aside. A person may edit it before the vote.
+- `rules.json` is never replaced. To extract a skill again, move its file aside. A person may edit it before the vote. A `rules.json` made from another `SKILL.md` gets a `warning:` line, and `rules` makes no call for it.
 - A rule is kept when at least 2 of the 3 seats endorse it and fewer than 2 call it style only. Read `rule-list.md` for each seat's reason.
+- The writer model may share its family with a seat (by default it is the `anthropic` seat's model). `vote.json` names those seats as `writer_seats` and marks a rule whose outcome turns on their vote as `writer_decided`. Such a rule is a 2 of 3 keep or a 1 of 3 drop, and the owner's approval flags it, so the writer's family never decides a rule alone. A `models.rubric_writer` of another family keeps the writer off the panel; that setting also picks the model of the request-only checklists.
 - Each vote records the SHA-256 of the exact `rules.json` bytes it voted on. An edit to the file voids every vote, and the next `vote` job votes again.
 - `vote` refuses a rules file that fails a check or was made from another `SKILL.md`, before any call, because a seat would be shown text that could reveal the skill.
 - Control skills are refused: their rules are written by hand and committed.

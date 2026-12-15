@@ -155,6 +155,42 @@ test('a skill that has a rules file gets no call, and the file is never replaced
     );
   }));
 
+test('skillState: pending without a file, done for the same SKILL.md, stale for another, and a stale file gets no call', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const paths = extract.writerPaths(layout, fixture.SKILL);
+    assert.equal(
+      extract.skillState(layout, fixture.SKILL, fixture.SKILL_MD),
+      'pending',
+    );
+    extract.writeRulesFile({
+      paths,
+      skill: fixture.SKILL,
+      data: fixture.rulesFile(),
+      skillMd: fixture.SKILL_MD,
+    });
+    assert.equal(
+      extract.skillState(layout, fixture.SKILL, fixture.SKILL_MD),
+      'done',
+    );
+    const changed = `${fixture.SKILL_MD}\nA new line.\n`;
+    assert.equal(extract.skillState(layout, fixture.SKILL, changed), 'stale');
+    const before = fs.readFileSync(paths.rules, 'utf8');
+    const { call, seen } = scriptedCall([ok(goodReply())]);
+    const logged = [];
+    const results = await extract.runExtract({
+      jobs: [{ skill: fixture.SKILL, skillMd: changed }],
+      layout,
+      call,
+      sleep: noSleep,
+      log: (line) => logged.push(line),
+    });
+    assert.equal(seen.length, 0);
+    assert.deepEqual(results.exists, [fixture.SKILL]);
+    assert.match(logged.join('\n'), /made from another SKILL\.md/);
+    assert.equal(fs.readFileSync(paths.rules, 'utf8'), before);
+  }));
+
 test('writeRulesFile refuses to replace a file that appeared between the check and the write', () =>
   helpers.withTmp((dir) => {
     const layout = createLayout({ root: dir });
