@@ -409,3 +409,18 @@ for (const [calls, trips] of STREAKS) {
     assert.equal(tripped, trips);
   });
 }
+
+test('createBreaker names what it counts in its stop message', () => {
+  const { createBreaker } = require('../../../scripts/bench/lib/retry');
+  assert.throws(
+    () =>
+      createBreaker({ after: 1, unit: 'votes on seat x' }).recordFailure(
+        'down',
+      ),
+    /1 votes on seat x in a row failed every try/,
+  );
+  assert.throws(
+    () => createBreaker({ after: 1 }).recordFailure('down'),
+    /1 calls in a row/,
+  );
+});

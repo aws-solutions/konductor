@@ -306,7 +306,7 @@ Each file is read as its bytes and as the strings and keys a reader sees, so a J
 
 ### How a baseline is produced and re-frozen
 
-The files under `bench/baselines/` are data, not the output of a script in this repository. The only command here that writes them is `bench.js trim` (see "Trimming easy tasks"): it removes easy tasks from a committed baseline, from the task files and their bucket sidecars, and rewrites the manifest. The writer and the converter that produce new rules files and task files stay outside this repository.
+The files under `bench/baselines/` are data, not the output of a script in this repository. The only command here that writes them is `bench.js trim` (see "Trimming easy tasks"): it removes easy tasks from a committed baseline, from the task files and their bucket sidecars, and rewrites the manifest. The converter that produces task files stays outside this repository; the rules writer's first two steps are the `rules` and `vote` jobs (see "The rules writer jobs").
 
 - **How they were made.** The first baselines (35 skills, added in three steps of 12, 12 and 11 skills; the three whose skills later left `main`, `adr-generator`, `asana-sprint-planning` and `dynamodb-validation`, were removed again) were written outside this repository: the rules by the rules writer, and the tasks and buckets by a converter that turned the writer's output into the formats above.
 - **Baselines added later.** 21 more skills were copied, untrimmed, from two trusted runs (13 skills from one, 8 from the other), and their hashes were left as they were frozen. Two more, `adversarial-design-review` and `threat-modeling`, came from another bench, not from the writer and the converter: a worker hand-drafted them in that bench's pilot store and signed them there, and their rules file carries a `source` record (see "Rules file"). A baseline is frozen: a skill whose `SKILL.md` changed since is `rules stale` in `plan` until it is frozen again.
@@ -685,7 +685,7 @@ A job is paid work that can run for a long time. `launch.js` starts it in the ba
 node scripts/bench/launch.js pairs --skills brew-log --run r1 [--max-usd 5] [--config <file>] [--root <dir>] [--dry-run]
 ```
 
-It checks every option first, the same way the job will: a known job (`pairs`, `checklists` or `judge`), skills that have a `skills/<name>/SKILL.md` under the root it is given or are a control skill (or, for `checklists` and `judge` with `--ladder`, items of that dose ladder), for `judge` a `--scale` of `items` or `outcome`, a valid run id, a settings file that loads, and a plain `--max-usd` within `total_cap_usd`. A flag is given as `--flag value` or `--flag=value`, and a flag given twice is refused (exit 64), as in `plan`. Then it starts `node scripts/bench/job.js` with those values, detached, with stdout and stderr in the job's log (see Job folder). It prints one JSON line and exits:
+It checks every option first, the same way the job will: a known job (`pairs`, `checklists`, `judge`, `rules` or `vote`), skills that have a `skills/<name>/SKILL.md` under the root it is given or are a control skill (or, for `checklists` and `judge` with `--ladder`, items of that dose ladder), for `judge` a `--scale` of `items` or `outcome`, a valid run id, a settings file that loads, and a plain `--max-usd` within `total_cap_usd`. A flag is given as `--flag value` or `--flag=value`, and a flag given twice is refused (exit 64), as in `plan`. Then it starts `node scripts/bench/job.js` with those values, detached, with stdout and stderr in the job's log (see Job folder). It prints one JSON line and exits:
 
 ```
 {"job":"pairs","run_id":"r1","skills":["brew-log"],"dry_run":false,"pid":4242,"already_running":false,"log_file":"...","pid_file":"..."}
@@ -707,21 +707,22 @@ It checks every option first, the same way the job will: a known job (`pairs`, `
 
 On a failure the line is `{"error": "...", "exit_code": N}`. A failed write (the job folder, the log, the pid file, the lock) says "cannot write" and exits 74. When the pid file is the write that fails, the job has already started, so the launcher first stops its process group (SIGTERM); a retry then cannot start the same job twice. If that signal fails, the error text names the pid that is still running.
 
-`job.js` is the job itself, in the foreground. It takes the same options. It prints one line per event, every line through the redactor, and ends with one JSON line: the job, the run id, the skills, the status, the exit code and the stop if any, then the counts of the job. For `pairs` these are `jobs`, `pending`, the count of runs by result (`results`) and `skipped`. For `checklists` they are `tasks`, `done`, `pending`, `copies`, `remaining`, `excluded`, `results` (the count of checklists written, copied, failed and blocked), `usd` and `skipped`. For `judge` they are `scale`, `jobs`, `done`, `pending`, `waiting`, `not_loaded`, `ineligible`, `other_arm_unusable`, `blocked`, `remaining`, `excluded`, `tasks_counted`, `tasks`, `results` (the count of judgments made, ineligible, failed and refused), `usd` and `skipped`. That last line is printed whole, however many skills were skipped; the other lines are cut at 8000 characters.
+`job.js` is the job itself, in the foreground. It takes the same options. It prints one line per event, every line through the redactor, and ends with one JSON line: the job, the run id, the skills, the status, the exit code and the stop if any, then the counts of the job. For `pairs` these are `jobs`, `pending`, the count of runs by result (`results`) and `skipped`. For `checklists` they are `tasks`, `done`, `pending`, `copies`, `remaining`, `excluded`, `results` (the count of checklists written, copied, failed and blocked), `usd` and `skipped`. For `judge` they are `scale`, `jobs`, `done`, `pending`, `waiting`, `not_loaded`, `ineligible`, `other_arm_unusable`, `blocked`, `remaining`, `excluded`, `tasks_counted`, `tasks`, `results` (the count of judgments made, ineligible, failed and refused), `usd` and `skipped`. For `rules` and `vote` they are `step`, `done`, `pending`, `results` (for `rules` the skills written, already there and failed; for `vote` the votes written, the failed votes, and the rules kept, dropped and pending) and `usd`. That last line is printed whole, however many skills were skipped; the other lines are cut at 8000 characters.
 
-| Job exit | Meaning                                                                                                                                                                                             |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0        | done: every pending run gave a valid answer (every task has a current checklist), nothing was pending, or a dry run                                                                                 |
-| 1        | refused: `plan` refuses the skills (invalid baseline, cost above `max_usd`, a ledger past a limit); `checklists` also refuses a request the writer cannot be given, or a projection above `max_usd` |
-| 3        | partial: a run, checklist or judgment failed, was not loaded or still waits, or the provider blocked a checklist writer; the work made is kept                                                      |
-| 4        | stop: credentials missing, long-term or about to expire: for `pairs` within the call timeout (5 minutes by default), for the other jobs less than 3 minutes away                                    |
-| 5        | stop: spend (the ledger refused a call)                                                                                                                                                             |
-| 6        | stop: the ledger cannot be read or its lock cannot be taken                                                                                                                                         |
-| 7        | stop: security (the secret sweep found a credential value or the canary in stored text)                                                                                                             |
-| 8        | stop: the first run was answered by another model than the subject model                                                                                                                            |
-| 9        | stop: systemic, 4 subject runs, checklists or judgments in a row whose every call failed                                                                                                            |
-| 10       | stop: the first run was invalid for another reason than the skill or the model (setup)                                                                                                              |
-| 64       | usage error (a `--ladder` file that cannot be read or fails its audit is one); 66, 70 and 74 as for `plan`                                                                                          |
+| Job exit | Meaning                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0        | done: every pending run gave a valid answer (every task has a current checklist), nothing was pending, or a dry run                                                                                  |
+| 1        | refused: `plan` refuses the skills (invalid baseline, cost above `max_usd`, a ledger past a limit); `checklists` also refuses a request the writer cannot be given, or a projection above `max_usd`  |
+| 3        | partial: a run, checklist or judgment failed, was not loaded or still waits, or the provider blocked a checklist writer; the work made is kept                                                       |
+| 4        | stop: credentials missing, long-term or about to expire: for `pairs` within the call timeout (5 minutes by default), for the other jobs less than 3 minutes away                                     |
+| 5        | stop: spend (the ledger refused a call)                                                                                                                                                              |
+| 6        | stop: the ledger cannot be read or its lock cannot be taken                                                                                                                                          |
+| 7        | stop: security (the secret sweep found a credential value or the canary in stored text)                                                                                                              |
+| 8        | stop: the first run was answered by another model than the subject model                                                                                                                             |
+| 9        | stop: systemic, 4 subject runs, checklists or judgments in a row whose every call failed; for `rules` 4 skills in a row with no reply, for `vote` 4 votes in a row on one seat with no reply         |
+| 10       | stop: the first run was invalid for another reason than the skill or the model (setup)                                                                                                               |
+| 74       | for `rules` and `vote`, also a stop (`io`): a file of the rules writer could not be written; the last line is still printed. A 74 with no last line is an I/O error of the job itself, as for `plan` |
+| 64       | usage error (a `--ladder` file that cannot be read or fails its audit is one); 66, 70 and 74 as for `plan`                                                                                           |
 
 Neither command uses exit code 2, which this repository keeps for a gate finding.
 
@@ -846,6 +847,42 @@ What happens when a call goes wrong:
 | `stopped` | credentials (4), spend (5), the ledger (6) or systemic (9); finished judgments are kept       | 4, 5, 6, 9 |
 
 A rerun resumes: a current judgment is never made again.
+
+## The rules writer jobs
+
+The rules writer makes the rules of a skill in two paid steps. Its files are under `bench/out/writer/<skill>/`, which git ignores, and they are shared by every run id; the ledger still books each call under the run that made it. The task writer that turns kept rules into tasks, and the emitter step that writes `bench/baselines/<skill>/`, come later.
+
+| Job     | What it does                                                                                                                                                      | Calls                                                                                 | Writes                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `rules` | A model reads `SKILL.md` and writes 8 to 12 candidate rules. Every reply is checked (`lib/rules-extract-checks.js`); a rejected reply goes back with its problems | At most 3 per skill, writer model (`models.rubric_writer`, else the `anthropic` seat) | `rules.json`, and every call under `evidence/`          |
+| `vote`  | Each judge seat says whether a careful expert wants each rule's outcome. A seat sees the request context, the hint and the outcome only                           | 1 per rule and seat                                                                   | `votes/<rule>.<seat>.json`, `vote.json`, `rule-list.md` |
+
+```sh
+node scripts/bench/job.js rules --skills my-skill --run w1 --max-usd 5 --dry-run
+node scripts/bench/job.js rules --skills my-skill --run w1 --max-usd 5
+node scripts/bench/job.js vote --skills my-skill --run w1 --max-usd 12 --dry-run
+node scripts/bench/job.js vote --skills my-skill --run w1 --max-usd 12
+node scripts/bench/launch.js vote --skills my-skill --run w1 --max-usd 12
+```
+
+- `rules.json` is never replaced. To extract a skill again, move its file aside. A person may edit it before the vote. A `rules.json` made from another `SKILL.md` gets a `warning:` line, and `rules` makes no call for it.
+- A rule is kept when at least 2 of the 3 seats endorse it and fewer than 2 call it style only. Read `rule-list.md` for each seat's reason.
+- The writer model may share its family with a seat (by default it is the `anthropic` seat's model). `vote.json` names those seats as `writer_seats` and marks a rule whose outcome turns on their vote as `writer_decided`. Such a rule is a 2 of 3 keep or a 1 of 3 drop, and the owner's approval flags it, so the writer's family never decides a rule alone. A `models.rubric_writer` of another family keeps the writer off the panel; that setting also picks the model of the request-only checklists.
+- Each vote records the SHA-256 of the exact `rules.json` bytes it voted on. An edit to the file voids every vote, and the next `vote` job votes again.
+- `vote` refuses a rules file that fails a check or was made from another `SKILL.md`, before any call, because a seat would be shown text that could reveal the skill.
+- Control skills are refused: their rules are written by hand and committed.
+- `vote` stops as systemic (exit 9) after 4 votes in a row on one seat that got no reply on any try, as the judge job counts judgments. A vote that ended on a call that can never work counts; a provider block neither counts nor resets the count; any reply resets it. `rules` stops after 4 skills in a row with no reply, counted the same way.
+- On a stop, the last line of `vote` gives `kept`, `dropped` and `pending` as `null`.
+- A vote counts only for the seat model it was made by: a changed model in `models.judges` votes that seat again.
+- Run one writer job per skill at a time. The writer folder is shared by every run id and has no lock, so two jobs on the same skill under different run ids both pay for the same calls.
+- In the last line, `done` and `pending` are counted when the job plans its work: for `rules` the skills already done and the calls that may be made, for `vote` the finished votes and the votes to make. `results` is empty when there was nothing to do.
+- `vote.json` is read by the task writer, a later step, only when it was made from the exact `rules.json` on disk and has no pending rule.
+- The projection prices every pending call at what the ledger reserves for it, its ceiling: for `rules` all 3 calls of every pending skill, for `vote` one try of every vote. It must fit under `max_usd` with what the run has already spent. A vote that needs a retry costs more, and the ledger then stops the job at `max_usd`. Run with `--dry-run` first: it prints the projection. With the default models a skill needs about $1 for `rules` and about $6 for the vote of 12 rules.
+- `vote` needs exactly three judge seats in `models.judges`.
+- An extract call gets at least 10 minutes (`judge_timeout_ms` when that is longer); a vote call gets its seat's timeout (`judge_timeout_ms_by_seat`).
+- A skill whose `SKILL.md` makes the extract prompt too long for one call is refused before any call.
+
+The exit codes are the job's: 0 done or dry run, 1 refused, 3 partial (a skill with no passing reply, or a vote that failed; the last line lists them under `results.failed`, and a rerun tries them again), 4, 5, 6, 9 and 74 (a writer file that cannot be written) for a stop. `--provider stub` in a stub run id runs both jobs with made-up replies.
 
 ## The next command
 
