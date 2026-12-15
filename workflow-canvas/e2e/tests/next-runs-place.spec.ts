@@ -46,12 +46,12 @@ test('opens Runs from the top bar as its own place', async ({ canvas }) => {
   await canvas.selectTab('Runs');
 
   await canvas.expectTabLoaded('Runs');
-  await expect(canvas.title).toHaveText('Runs');
+  await expect(canvas.title).toHaveText('Runs of hello');
   await expect(canvas.breadcrumbs).toContainText('Runs');
   await expect(canvas.page.getByRole('tab', { name: 'Design' })).toHaveCount(0);
 });
 
-test('lists a past run with its state, id, start time, length, harness and goal', async ({
+test('lists a past run with its state, local start time, id, length, harness and goal', async ({
   canvas,
 }) => {
   await ranThenRuns(canvas);
@@ -59,7 +59,8 @@ test('lists a past run with its state, id, start time, length, harness and goal'
   const row = canvas.page.getByTestId('runs-row').first();
   await expect(row).toContainText('Passed');
   await expect(row).toContainText(RUN_ID);
-  await expect(row).toContainText('2026-10-24 04:12:05 UTC');
+  // The browser of these tests is set to UTC.
+  await expect(row).toContainText('Oct 24, 2026, 4:12:05 AM UTC');
   await expect(row.getByTestId('runs-row-duration')).toHaveText('Took 0:44');
   await expect(row.getByTestId('runs-row-harness')).toHaveText('kiro-cli');
   await expect(row.getByTestId('runs-row-goal')).toContainText(
@@ -112,6 +113,41 @@ test('opens a past run on its floor, with how long it took', async ({
   await expect(
     canvas.page.getByRole('heading', { name: 'Past runs' }),
   ).toHaveCount(0);
+});
+
+test('names the recipe in the head of a past run, with its Details', async ({
+  canvas,
+}) => {
+  await ranThenRuns(canvas);
+
+  await openRun(canvas, RUN_ID).click();
+
+  await expect(canvas.page.getByTestId('runs-opened-recipe')).toHaveText(
+    'hello',
+  );
+  const details = canvas.page.getByTestId('run-details');
+  await details.getByRole('button', { name: 'Details' }).click();
+  await expect(details).toContainText(RUN_ID);
+  await expect(details).toContainText('Exit code0');
+  await expect(details).toContainText('Oct 24, 2026, 4:12:05 AM UTC');
+  await expect(
+    details.getByRole('button', { name: 'Copy run id' }),
+  ).toBeVisible();
+});
+
+test('shows the newest past run on the Run view of a page with none', async ({
+  canvas,
+}) => {
+  // The page reads the list of runs as it loads, so the answer is in place
+  // before the reload.
+  await answerRunWith(canvas.page, WHOLE_RUN, [runRow('passed')]);
+  await canvas.page.reload();
+  await canvas.title.waitFor();
+
+  await canvas.selectTab('Run');
+
+  await expect(canvas.runStatus).toContainText('Run passed.');
+  await expect(canvas.stageCard('review')).toContainText('Passed');
 });
 
 test('reads no events again for the run the page already follows', async ({
@@ -306,14 +342,15 @@ test('shows the harness a past run used, not the one of this session', async ({
   await expect(agent).not.toContainText('kiro-cli');
 });
 
-test('takes the harness of a past run from its row, and reads no run for it', async ({
+// The Run view shows this run too, as the newest of the list, and reads it
+// for its checks, so the reads are refused rather than counted: a harness
+// taken from a read would then say it could not be read.
+test('takes the harness of a past run from its row, even when the run cannot be read', async ({
   canvas,
 }) => {
-  const reads: string[] = [];
-  await canvas.page.route(`**/api/runs/${OTHER_RUN}`, (route) => {
-    reads.push(route.request().url());
-    return route.fulfill({ status: 404, json: { error: 'No such run.' } });
-  });
+  await canvas.page.route(`**/api/runs/${OTHER_RUN}`, (route) =>
+    route.fulfill({ status: 404, json: { error: 'No such run.' } }),
+  );
   await listOnlyOtherRun(canvas, {
     finished_at: '2026-10-24T04:00:44Z',
     harness: 'claude',
@@ -327,7 +364,6 @@ test('takes the harness of a past run from its row, and reads no run for it', as
   await expect(agent).not.toContainText(
     'The harness this run used could not be read',
   );
-  expect(reads).toEqual([]);
 });
 
 test('says the harness is the current setting when the run cannot be read', async ({
@@ -424,7 +460,7 @@ test('draws a past run from the file it used, and says the saved one differs', a
   await openRun(canvas, OTHER_RUN).click();
 
   await expect(canvas.page.getByTestId('run-file-note')).toHaveText(
-    'This is the recipe this run used. The one saved now is different, or could not be compared with it.',
+    'This is the recipe this run used. The file saved now under the same name differs from it, or the server could not compare the two.',
   );
   await expect(canvas.stageCard('plan')).toContainText('Passed');
   await expect(canvas.stageCard('review')).toHaveCount(0);

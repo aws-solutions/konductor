@@ -34,6 +34,7 @@ export function PageHeaderActions<Id extends string>({
   runControls,
   focusRequest,
   onView,
+  onRun,
   onSave,
 }: {
   views: readonly PageView<Id>[];
@@ -49,6 +50,8 @@ export function PageHeaderActions<Id extends string>({
   runControls?: ReactNode;
   focusRequest?: number;
   onView: (view: Id) => void;
+  /** Run in Design: shows the Run view with the goal of a run open. */
+  onRun: () => void;
   onSave: () => void;
 }) {
   const blocker = state ? saveBlocker(state) : undefined;
@@ -93,10 +96,11 @@ export function PageHeaderActions<Id extends string>({
               iconName="caret-right-filled"
               // The run takes a goal and whatever params the recipe declares,
               // which the Run view's own Run asks for, so this opens that
-              // view rather than starting a run from here with neither. Only
-              // one of the two is ever on the page, so they can look alike.
-              ariaLabel="Run: open the Run view to start a run"
-              onClick={() => onView(run)}
+              // view with its goal panel open rather than starting a run from
+              // here with neither. Only one of the two is ever on the page,
+              // so they can look alike.
+              ariaLabel="Run: open the goal of a run in the Run view"
+              onClick={onRun}
             >
               Run
             </Button>

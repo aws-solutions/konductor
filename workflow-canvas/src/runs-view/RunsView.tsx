@@ -19,9 +19,9 @@ import type { FollowedRun } from '../execution/core/run-follow';
 import {
   historyRows,
   runStateWord,
-  startedText,
   type RunSummaryRow,
 } from '../execution/core/run-history';
+import { localTimeText } from '../execution/local-time';
 import { runProgress, type RunProgress } from '../execution/core/run-progress';
 import {
   DURATION_NOT_IN_LIST,
@@ -46,6 +46,9 @@ import type { RunSource } from '../run-view/run-source';
 import { useRunCopy } from '../run-view/use-run-copy';
 import { runTiming } from '../run-view/run-timing';
 import { useRunClock } from '../run-view/use-run-clock';
+import type { ReadChecks } from '../execution/core/run-checks';
+import { RunDetails } from './RunDetails';
+import type { RunDetailsInput } from './run-details';
 import { MessageText } from '../workflow/MessageText';
 import {
   refusalAnnouncement,
@@ -117,9 +120,8 @@ function Row({
       <span className={`wf-runs-state wf-runs-${run.status}`}>
         {runStateWord(run.status)}
       </span>
-      <code className="wf-runs-id">{run.run_id}</code>
-      <time className="wf-runs-muted" dateTime={run.started_at}>
-        {startedText(run.started_at)}
+      <time className="wf-runs-when" dateTime={run.started_at}>
+        {localTimeText(run.started_at)}
       </time>
       {duration !== undefined && (
         <span className="wf-runs-muted" data-testid="runs-row-duration">
@@ -131,6 +133,7 @@ function Row({
           {run.harness}
         </code>
       )}
+      <code className="wf-runs-id wf-runs-muted">{run.run_id}</code>
       <Button
         ref={openRef}
         ariaLabel={`Open run ${run.run_id}`}
@@ -183,6 +186,10 @@ function ResumeRow({ control }: { control: ResumeControl }) {
 function OpenedRun({
   row,
   runId,
+  recipe,
+  known,
+  workflow,
+  readChecks,
   progress,
   failure,
   resume,
@@ -194,6 +201,13 @@ function OpenedRun({
 }: {
   row: RunSummaryRow | undefined;
   runId: string;
+  /** The recipe the list is of, which names the run in its head. */
+  recipe: string | undefined;
+  /** What the page holds of the run, for its Details. */
+  known: Omit<RunDetailsInput, 'checks'>;
+  /** The file the run is drawn against. */
+  workflow: WorkflowView;
+  readChecks: ReadChecks | undefined;
   progress: RunProgress | undefined;
   /** Why the list of runs could not be read, if that happened. */
   failure: string | undefined;
@@ -224,7 +238,13 @@ function OpenedRun({
         <Button iconName="arrow-left" onClick={onBack}>
           All runs
         </Button>
-        <code className="wf-runs-id">{runId}</code>
+        {recipe === undefined ? (
+          <code className="wf-runs-id">{runId}</code>
+        ) : (
+          <code className="wf-runs-recipe" data-testid="runs-opened-recipe">
+            {recipe}
+          </code>
+        )}
         {state && (
           <span
             className={`wf-runs-state wf-runs-${state.token}`}
@@ -235,7 +255,7 @@ function OpenedRun({
         )}
         {row && (
           <time className="wf-runs-muted" dateTime={row.started_at}>
-            {startedText(row.started_at)}
+            {localTimeText(row.started_at)}
           </time>
         )}
         {duration !== undefined && (
@@ -247,6 +267,18 @@ function OpenedRun({
           <ResumeRow control={resume} />
         )}
       </div>
+      {row && (
+        <p className="wf-runs-goal" data-testid="runs-opened-goal">
+          <RunGoalText run={row} />
+        </p>
+      )}
+      <RunDetails
+        runId={runId}
+        known={known}
+        workflow={workflow}
+        readChecks={readChecks}
+        reread={state?.token}
+      />
       {resumedFrom !== undefined && (
         <p className="wf-runs-muted" data-testid="runs-resumed-from">
           Resumed from{' '}
@@ -282,8 +314,9 @@ function OpenedRun({
 
 /**
  * The Runs place: the past runs of this workflow, newest first, with the
- * state, the id, the start time and the goal of each, and the floor of the
- * one that is opened.
+ * state, the start time in the reader's time zone, the id and the goal of
+ * each, and the floor of the one that is opened. The head of an opened run
+ * names the recipe, and its Details gather what the server sends of it.
  *
  * The list is `GET /api/runs` as the page reads it, read again when this
  * place is opened and when a run opened here ends while the list still has
@@ -330,12 +363,14 @@ export function RunsView({
   readRunState,
   readRunHarness,
   readRunWorkflow,
+  readChecks,
   validate,
   scheduler,
   now,
   live,
   reasonSentence,
   outputReason,
+  recipe,
   resumeRun,
   resumes,
   runActive = false,
@@ -376,6 +411,11 @@ export function RunsView({
    * a server that does not serve it.
    */
   readRunWorkflow?: ReadRunWorkflow | undefined;
+  /**
+   * Reads the state of the checks of a run, for its Details; `undefined`
+   * without a session.
+   */
+  readChecks?: ReadChecks | undefined;
   /** Checks that file for its drawing; `undefined` without a session. */
   validate?: ValidatePort | undefined;
   scheduler: Scheduler;
@@ -385,6 +425,8 @@ export function RunsView({
   reasonSentence: ReasonSentence;
   /** Why no stage output is reported, on a server that reports none. */
   outputReason?: string | undefined;
+  /** The name of the recipe whose runs these are. */
+  recipe?: string | undefined;
   /**
    * Asks the server to resume a halted run; `undefined` without a session,
    * and for a server that does not list `resumeRun`, which shows no Resume.
@@ -587,6 +629,17 @@ export function RunsView({
       <OpenedRun
         row={row}
         runId={opened}
+        recipe={recipe}
+        known={{
+          harness: ofThisRunHarness ? runHarness : undefined,
+          row,
+          run,
+          progress,
+          fileOfThisRun: drawnOfThisRun,
+          fileChanged: drawnChanged,
+        }}
+        workflow={drawn.view}
+        readChecks={readChecks}
         progress={progress}
         failure={failure}
         resume={
