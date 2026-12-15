@@ -501,25 +501,24 @@ const INPUT_WRITE_WAIT: Duration = Duration::from_secs(2);
 
 /// A session's standard input, written on a thread of its own, so a session that stops reading never blocks the caller.
 /// Each line waits up to [`INPUT_WRITE_WAIT`] for the thread to say whether it was written, and a line not written by
-/// then counts as not arrived. After a timeout the thread writes no further line, so only the line it was writing can
-/// still arrive. The input ends when the [`UserLines`] that holds it is closed or dropped.
-struct ThreadedInput {
-    lines: mpsc::Sender<(String, mpsc::Sender<bool>)>,
-    abandoned: Arc<AtomicBool>,
-}
+/// then counts as not arrived. The thread skips a line whose caller stopped waiting, so of the lines reported as not
+/// arrived only one it had already begun can still arrive. The input ends when the [`UserLines`] that holds it is closed
+/// or dropped.
+struct ThreadedInput(mpsc::Sender<(String, mpsc::Sender<bool>, Arc<AtomicBool>)>);
 
 impl LinePipe for ThreadedInput {
     fn write_line(&mut self, line: &str) -> Result<(), PipeClosed> {
         let (done, written) = mpsc::channel();
-        self.lines
-            .send((format!("{line}\n"), done))
+        let given_up = Arc::new(AtomicBool::new(false));
+        self.0
+            .send((format!("{line}\n"), done, Arc::clone(&given_up)))
             .map_err(|_| PipeClosed)?;
         // shortcut: the line the thread is writing when the wait ends can still reach a session that starts reading
         // later, though it was reported as not sent. Ending the session on a timeout would close that.
         match written.recv_timeout(INPUT_WRITE_WAIT) {
             Ok(true) => Ok(()),
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                self.abandoned.store(true, Ordering::SeqCst);
+                given_up.store(true, Ordering::SeqCst);
                 Err(PipeClosed)
             }
             _ => Err(PipeClosed),
@@ -528,15 +527,12 @@ impl LinePipe for ThreadedInput {
 }
 
 fn input_writer(mut stdin: impl Write + Send + 'static) -> Option<ThreadedInput> {
-    let (send, lines) = mpsc::channel::<(String, mpsc::Sender<bool>)>();
-    let abandoned = Arc::new(AtomicBool::new(false));
-    let given_up = Arc::clone(&abandoned);
+    let (send, lines) = mpsc::channel::<(String, mpsc::Sender<bool>, Arc<AtomicBool>)>();
     thread::Builder::new()
         .name("session-input".to_string())
         .spawn(move || {
-            for (line, done) in lines {
+            for (line, done, given_up) in lines {
                 if given_up.load(Ordering::SeqCst) {
-                    let _ = done.send(false);
                     continue;
                 }
                 let ok = stdin
@@ -550,10 +546,7 @@ fn input_writer(mut stdin: impl Write + Send + 'static) -> Option<ThreadedInput>
             }
         })
         .ok()?;
-    Some(ThreadedInput {
-        lines: send,
-        abandoned,
-    })
+    Some(ThreadedInput(send))
 }
 
 impl SystemLauncher {
@@ -1462,6 +1455,42 @@ mod tests {
         gone.recv_timeout(Duration::from_secs(10))
             .expect("the input thread ended");
         assert_eq!(*got.lock().unwrap(), b"first\n");
+    }
+
+    #[test]
+    fn a_line_sent_after_a_timed_out_line_arrived_late_still_reaches_the_session() {
+        struct Late {
+            resume: mpsc::Receiver<()>,
+            got: Arc<Mutex<Vec<u8>>>,
+            wrote: mpsc::Sender<()>,
+        }
+        impl Write for Late {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                let _ = self.resume.recv();
+                self.got.lock().unwrap().extend_from_slice(bytes);
+                let _ = self.wrote.send(());
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let (resume, resumed) = mpsc::channel();
+        let (wrote, written) = mpsc::channel();
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let mut input = input_writer(Late {
+            resume: resumed,
+            got: Arc::clone(&got),
+            wrote,
+        })
+        .unwrap();
+        assert_eq!(input.write_line("prompt"), Err(PipeClosed));
+        drop(resume);
+        written
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the late line was written");
+        assert_eq!(input.write_line("turn"), Ok(()));
+        assert_eq!(*got.lock().unwrap(), b"prompt\nturn\n");
     }
 
     #[test]
