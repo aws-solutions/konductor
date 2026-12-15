@@ -64,7 +64,8 @@ if (prompt.startsWith('You write benchmark tasks')) {
   kind = 'rules';
   const body = prompt.slice(prompt.indexOf('<<<FILE\n') + 8, prompt.indexOf('\nFILE>>>')).split('---').pop();
   const lines = body.split('\n').filter((l) => l.trim().length >= 12 && !l.startsWith('#'));
-  reply = { request_context: 'A request the skill is for.', rules: lines.map((q, i) => ({ q, c: i === 1 ? 'style' : i === lines.length - 1 ? 'generic' : 'useful', o: `Does what line ${i + 1} says.`, w: 'it matters', h: 'a plan' })) };
+  // The request context names no skill: the vote's leak gate refuses one that says "skill".
+  reply = { request_context: 'A request to review a release plan before it ships.', rules: lines.map((q, i) => ({ q, c: i === 1 ? 'style' : i === lines.length - 1 ? 'generic' : 'useful', o: `Does what line ${i + 1} says.`, w: 'it matters', h: 'a plan' })) };
 } else if (prompt.startsWith('You write skill benchmark tasks') || prompt.startsWith('You fix skill benchmark tasks')) {
   kind = prompt.startsWith('You fix') ? 'skill-fix' : 'skill-write';
   const rules = jsonAfter('Rules:\n', '\n\n');

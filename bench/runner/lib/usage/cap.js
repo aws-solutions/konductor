@@ -64,8 +64,8 @@ module.exports = `  node bench/runner/bench.js cap list [--base REF] [--cap ID,I
        the kiro provider is paid (quick depth, every call counted at 15 credits against the cap, a frozen baseline signed off for its bytes; its dry run is free and prints the call count).
        A baselines folder other than bench/baselines is a draft, and its results are labelled draft. baseline-sign records the owner's sign-off of a draft folder's exact bytes; baseline-freeze
        moves a signed draft into bench/baselines and merges its MANIFEST.json, and refuses without that sign-off or when the frozen MANIFEST.json does not
-       match its files; it puts the folder back on a failed write, records the SKILL.md, rules, task and --vote hashes with the sign-off, and --dry-run
-       checks it all and writes nothing (from konductor #676). Both free)
+       match its files; it puts the folder back on a failed write, records the SKILL.md, rules, task and vote file hashes with the sign-off, and a dry
+       run checks it all and writes nothing (from konductor #676). Both free)
   node bench/runner/bench.js cap units [--kind agent|sop|context] [--coverage FILE] [--out FILE] [--repo-root DIR] [--json] [--list] [--sections] [--unit NAME] [--drop-piece ID]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --run stub-ID [--out DIR] [--provider stub] [--delegation FILE] [--repo-root DIR]
   node bench/runner/bench.js cap unit-stage --kind agent|sop|context --unit NAME --provider kiro --run ID --cap N --ledger FILE --work DIR [--depth quick] [--model M] [--judges A,B,C] [--baselines DIR] [--controls-only] [--role-line] [--out DIR] [--kiro-bin PATH] [--kiro-sha HEX] [--auth-db PATH] [--repo-root DIR] [--dry-run]
