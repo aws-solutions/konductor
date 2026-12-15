@@ -134,7 +134,7 @@ main() {
   extra=(--cap "$cap" --ledger "$ledger" --kiro-bin "$KIRO_PIN_BIN" --kiro-sha "$KIRO_PIN_SHA" --repo-root "$root")
   [ -z "$reviewer" ] || extra+=(--reviewer "$reviewer"); [ -z "$redo" ] || extra+=(--redo "$redo")
   if [ "$dry" = 1 ]; then extra+=(--dry-run); else
-    mkdir -p -m 700 "$work"
+    (umask 077; mkdir -p "$work")
     exec 9>"$lock"
     echo "waiting for the heavy lock $lock ..."
     flock -x 9

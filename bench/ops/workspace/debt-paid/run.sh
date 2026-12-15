@@ -41,7 +41,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WS=$KONDUCTOR_WS
 JOB=${1:-}
 MODE=${2:---plan}
-CALL_WORST= OWNER_CAP=
+CALL_WORST='' OWNER_CAP=''
 [ $# -gt 2 ] && shift 2 || set --
 while [ $# -gt 0 ]; do
   case "$1" in

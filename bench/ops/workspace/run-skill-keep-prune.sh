@@ -385,7 +385,7 @@ main() {
     left=$(controls_left "$bjs" "${flags[@]}")
     [ "$left" = 0 ] || stop "the controls are not all paid ($left calls left in run $run): run the controls stage first; nothing started"
   fi
-  mkdir -p -m 700 "$work"
+  (umask 077; mkdir -p "$work")
   exec 9>"$lock"
   flock -n 9 || stop "another bench step holds $lock; nothing started"
   say "PAID: stage $stage, skill $name, cap $cap counted credits (15 per call), run $run"

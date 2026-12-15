@@ -15,7 +15,7 @@
 # $KONDUCTOR_WS/worktrees/d334-recheck (made at origin/feat/bench-pilot-nk on the first run), so push the task changes first.
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-MODE=--plan CAP= WORST=
+MODE=--plan CAP='' WORST=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --plan|--go) MODE=$1 ;;
