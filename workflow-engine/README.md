@@ -45,12 +45,12 @@ optional ACP harnesses (1f-3). It has no canvas server yet.
   a link, a non-file, a file over the size limit of a workflow and text that is
   not UTF-8, and a name that was swapped for another file between the look and the open, which every read of a
   regular file in the run store checks, `state.json` included; each stage whose session ended with something to keep
-  writes what it streamed (assistant text and tool calls, on `claude`), its final message, standard error tail and
-  notes, cleaned as best effort, to `stages/<index>-<stage>.jsonl` in the run folder, through no link, and a start
-  removes `stages/` from all but the newest 20 runs); an in-memory hub of console lines (`run_events.rs`), which a
+  writes its prompt, what it streamed (assistant text and tool calls, on `claude`), its final message, standard error
+  tail and notes, cleaned as best effort, to `stages/<index>-<stage>.jsonl` in the run folder, through no link, and a
+  start removes `stages/` from all but the newest 20 runs); an in-memory hub of console lines (`run_events.rs`), which a
   harness gives the lines of a session through a console tap, and which redacts, cuts and numbers them with the stored
-  events and keeps them for a bounded time (a token of 20 or more letters, digits and `+ / _ -` that holds a digit and
-  a letter is hidden even when it is an id or a git hash, and a token with a `/` is hidden only when it also mixes upper
+  events and keeps them for a bounded time (a token of 20 or more letters, digits and `+ / _ -` that holds a digit and a
+  letter is hidden even when it is an id or a git hash, and a token with a `/` is hidden only when it also mixes upper
   case, lower case and a digit, such as `/Users/jsmith/Documents/MyProject2/src`, because a real secret has the same
   shape); the
   system clock; the trust record `~/.konductor/trust.json`; the scan of the repo tool configuration files; the agent catalog,
@@ -96,7 +96,10 @@ optional ACP harnesses (1f-3). It has no canvas server yet.
   copy is 404 `workflow_not_kept`, and a copy that does not hash to `workflow_hash` is 500 `io_error`. The workflow is
   found by `Lookup::find_in` with the `project_root` and `home` of `CanvasConfig` and its built-in table, as `flow verify`
   finds it, so a run of a user or built-in workflow is not compared with a project file of the same name. A state with
-  no `scope` is looked up as a bare name, and an unknown `scope` reads as changed. `getRunEvents` (`canvas/events.rs`) merges the stored
+  no `scope` is looked up as a bare name, and an unknown `scope` reads as changed. `getStageOutput`
+  (`canvas/stage_output.rs`) finds the stage by name in the run's own stages, makes the file name from its place and
+  the name the run keeps, and reads whole records from a byte offset through no link; a stage with no file is 404
+  `no_output`. `getRunEvents` (`canvas/events.rs`) merges the stored
   events of `events.jsonl` with the console lines of the hub, answers up to the hub's snapshot so no stored event is
   skipped, and holds a poll in its connection's thread for up to 25 seconds, with at most 2 waiting polls for a run and 4
   in all (`CanvasConfig` fields), checking every few seconds that the owner of its run lives. To use another transport, replace `canvas/http.rs` and

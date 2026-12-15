@@ -218,7 +218,11 @@ describe('POST /api/runs/{id}/stages/{stage}/input for a stage whose recipe turn
     expect(stages.review).toEqual({ status: 'pending', outputs: [] });
     stub().clock.advance(DEFAULT_STAGE_MS);
     const later = await stagesOf(stub(), runId);
-    expect(later.draft).toEqual({ status: 'passed', outputs: [] });
+    expect(later.draft).toEqual({
+      status: 'passed',
+      outputs: [],
+      output_bytes: expect.any(Number),
+    });
     expect(JSON.stringify(later)).not.toContain('input_open');
   });
 

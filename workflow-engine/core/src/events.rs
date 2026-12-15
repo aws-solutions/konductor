@@ -6,7 +6,7 @@
 //! normal state write and completes a log that a crash cut short. A console event, a line that a session printed, is
 //! shown to clients with the others but never stored, and this module holds the rules that clean such a line and the
 //! tap that a session gives its lines to. The same rules clean the records of a stage's output file
-//! ([`stage_records`]). It does no IO.
+//! ([`stage_file`]). It does no IO.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -736,7 +736,7 @@ fn whole_lines(text: &str, cut: bool) -> &str {
 /// The most bytes of the text of one record of a stage's output file.
 pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 
-/// The stage output file of a session, as JSON Lines of `{"kind": ..., "text": ...}`: what the session printed as it
+/// The records a session gave back, as JSON Lines of `{"kind": ..., "text": ...}`: what the session printed as it
 /// ran (`out`, `tool`, `note`, `cut`, in order), then the final message (`final`), the tail of standard error
 /// (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`], which is best effort and
 /// says what it may miss, and
@@ -746,23 +746,16 @@ pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 /// ([`whole_lines`]), after a `cut` record that says so. An empty text gives no record.
 pub fn stage_records(outcome: &SessionOutcome) -> String {
     let mut lines = String::new();
-    let mut push = |kind: &str, text: &str| {
-        let mut rest = text;
-        while !rest.is_empty() {
-            let part = cut_line(rest, MAX_RECORD_BYTES);
-            let mut record = Json::object();
-            record.insert("kind", Json::str(kind));
-            record.insert("text", Json::str(part));
-            lines.push_str(&record.compact());
-            lines.push('\n');
-            rest = &rest[part.len()..];
-        }
-    };
     for record in &outcome.stream {
-        push(record.kind.as_str(), &clean_kept_text(&record.text));
+        push_records(
+            &mut lines,
+            record.kind.as_str(),
+            &clean_kept_text(&record.text),
+        );
     }
     if outcome.final_cut {
-        push(
+        push_records(
+            &mut lines,
             "cut",
             &launcher_cut("final message", MAX_SESSION_OUTPUT_BYTES),
         );
@@ -771,26 +764,56 @@ pub fn stage_records(outcome: &SessionOutcome) -> String {
     let kept = keep_tail(&message, MAX_KEPT_FINAL_BYTES);
     if kept.len() < message.len() {
         let dropped = message.len() - kept.len();
-        push(
+        push_records(
+            &mut lines,
             "cut",
             &format!("The first {dropped} bytes of the final message were not kept."),
         );
     }
-    push("final", kept);
+    push_records(&mut lines, "final", kept);
     if outcome.errors_cut {
-        push(
+        push_records(
+            &mut lines,
             "cut",
             &launcher_cut("standard error", MAX_SESSION_STDERR_BYTES),
         );
     }
-    push(
+    push_records(
+        &mut lines,
         "stderr",
         &clean_kept_text(whole_lines(&outcome.errors_tail, outcome.errors_cut)),
     );
     for note in &outcome.notes {
-        push("note", &clean_kept_text(note));
+        push_records(&mut lines, "note", &clean_kept_text(note));
     }
     lines
+}
+
+/// A stage's output file: the rendered `prompt` the session was given (`prompt`), cleaned and split as the other
+/// texts, then the [`stage_records`] of the session. Empty when the session gave back nothing, so such a stage keeps
+/// no file.
+pub fn stage_file(prompt: &str, outcome: &SessionOutcome) -> String {
+    let session = stage_records(outcome);
+    if session.is_empty() {
+        return session;
+    }
+    let mut lines = String::new();
+    push_records(&mut lines, "prompt", &clean_kept_text(prompt));
+    lines + &session
+}
+
+/// Appends `text` to `lines` as records of `kind`, each of at most [`MAX_RECORD_BYTES`].
+fn push_records(lines: &mut String, kind: &str, text: &str) {
+    let mut rest = text;
+    while !rest.is_empty() {
+        let part = cut_line(rest, MAX_RECORD_BYTES);
+        let mut record = Json::object();
+        record.insert("kind", Json::str(kind));
+        record.insert("text", Json::str(part));
+        lines.push_str(&record.compact());
+        lines.push('\n');
+        rest = &rest[part.len()..];
+    }
 }
 
 /// The text of the `cut` record for a `what` whose start the launcher dropped at about `cap` bytes.
@@ -1820,6 +1843,28 @@ mod tests {
             ]
         );
         assert_eq!(stage_records(&outcome("", "", &[])), "");
+    }
+
+    #[test]
+    fn a_stage_file_starts_with_its_prompt_cleaned_before_it_is_split() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let prompt = format!("{}{key} after", " ".repeat(MAX_RECORD_BYTES - 12));
+        let session = outcome("Done.", "", &[]);
+        let file = stage_file(&prompt, &session);
+        let kept = records(&file);
+        let kinds: Vec<&str> = kept.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(kinds, ["prompt", "prompt", "final"]);
+        assert!(kept.iter().all(|(_, t)| t.len() <= MAX_RECORD_BYTES));
+        assert_eq!(
+            text_of(&kept, "prompt"),
+            format!("{}{HIDDEN} after", " ".repeat(MAX_RECORD_BYTES - 12))
+        );
+        assert!(file.ends_with(&stage_records(&session)), "{file}");
+    }
+
+    #[test]
+    fn a_session_that_gave_back_nothing_keeps_no_prompt_either() {
+        assert_eq!(stage_file("Goal: ship it.", &outcome("", "", &[])), "");
     }
 
     #[test]

@@ -1371,24 +1371,24 @@ directory or anything bigger is treated as not there, and a link is never follow
   `state.json`. A value may be a secret, so it is never written to standard error or a log. It is kept as long as the
   run folder. A start that was killed before its first state can leave a folder with `params.json` and no state, which
   no command lists. When a stage's session ends, passed or
-  blocked, `stages/<index>-<stage>.jsonl` in the run folder (mode 0600, in a 0700 folder) keeps its final message (the
-  last 1 MiB), its standard error tail and the harness notes, as JSON Lines with secret-looking values shown as
-  `(not shown)`. A session that gave back nothing writes no file. This is best effort: a secret that does not look like
-  one is kept. Beyond the console rules, the file also hides the value after a key name such as `password=`, `token:`
-  or `Authorization:`, the value of a `NAME=value` whose name holds one (`PGPASSWORD=`), the user part and query values
-  of a URL, a token with a full stop inside when a piece of it looks like a key (`ya29.a0...`, the path of a webhook
-  URL), and each line of a PEM block. A short secret with no key name before it, a secret split over two
-  lines and a PEM body whose `BEGIN` line was cut off can still be kept, and so can `mysql -phunter2`,
-  `curl -u bob:hunter2`, `password hunter2` (no `=` or `:`), a bare `Bearer abc123`, a `Cookie:` value and an all lower
-  case webhook path. These rules also hide some code and paths: `let token = get_token();` keeps `(not shown));`,
-  `def f(password: str)` keeps `password: (not shown)`, a query value such as `page=2` is hidden, and so is a path such
-  as `/Users/jsmith/Projects2/Foo.rs`.
+  blocked, `stages/<index>-<stage>.jsonl` in the run folder (mode 0600, in a 0700 folder) keeps the prompt the session
+  was given, its final message (the last 1 MiB), its standard error tail and the harness notes, as JSON Lines with
+  secret-looking values shown as `(not shown)`. A session that gave back nothing writes no file. This is best effort: a
+  secret that does not look like one is kept. Beyond the console rules, the file also hides the value after a key name
+  such as `password=`, `token:` or `Authorization:`, the value of a `NAME=value` whose name holds one (`PGPASSWORD=`),
+  the user part and query values of a URL, a token with a full stop inside when a piece of it looks like a key
+  (`ya29.a0...`, the path of a webhook URL), and each line of a PEM block. A short secret with no key name before it, a
+  secret split over two lines and a PEM body whose `BEGIN` line was cut off can still be kept, and so can `mysql
+  -phunter2`, `curl -u bob:hunter2`, `password hunter2` (no `=` or `:`), a bare `Bearer abc123`, a `Cookie:` value and
+  an all lower case webhook path. These rules also hide some code and paths: `let token = get_token();` keeps `(not
+  shown));`, `def f(password: str)` keeps `password: (not shown)`, a query value such as `page=2` is hidden, and so is a
+  path such as `/Users/jsmith/Projects2/Foo.rs`.
   When the session wrote more final message or standard error than was read, the launcher says so, and the file
   then starts that text at its first whole line, after a `cut` record. A Claude Code `result` is read whole.
   A failed write prints one `warning:` line and does not change the stage's result. Each start removes
   `stages/` from all but the 20 runs with the latest ids, and keeps their `state.json`. Runs started in the same minute
   sort by the random end of their id.
-  On `kiro-cli-acp` and `claude-acp`, a stage's file keeps only its final message for now.
+  On `kiro-cli-acp` and `claude-acp`, a stage's file keeps only the prompt and its final message for now.
   When a stage passes, the state keeps the SHA-256 of each output it declares in `output_hashes`
   (none for a file over 16 MiB, or past 64 MiB for the stage), and a run that `flow view` resumed names the old run in
   `resumed_from`. A resume refuses when one of those outputs of a stage it carries is gone or has other bytes. While a
@@ -1529,13 +1529,16 @@ directory or anything bigger is treated as not there, and a link is never follow
   another place does not stand in for it. A state from before the place was kept is looked up as a bare name, and a
   place this build does not know reads `true`. A
   run with no copy is 404 `workflow_not_kept`, and a copy that is a link, not a file, over 262144 bytes, not UTF-8 or
-  not the bytes the run hashed is 500 `io_error`. The text is never written to the log. The call that reads a
-  run whose log is behind its state completes the log when the workspace lock is free. Ctrl+C (or the terminate signal) ends the
-  sessions of a live run with their process group and then the server, with exit `0`. A second signal ends the program
-  at once and leaves the session to end by its own time limit, and the run stays `running` until the next `flow view` or
-  `flow run` looks at it. If the server is killed instead, the next `flow run` or `flow view` run ends what is left, by
-  the rules of `flow run`. The code in this example was used and is no longer valid. In a project that has `hello-plan`,
-  and with a script for the `fake` harness:
+  not the bytes the run hashed is 500 `io_error`. The text is never written to the log. `GET
+  /api/runs/{id}/stages/{stage}/output` reads whole records of a stage's file in `stages/` from a byte offset, at most
+  256 KiB a call, and a stage with no file is 404 `no_output`. The stage name in the path is only compared with the
+  run's own stages, so it never becomes part of a path, and a link at the file or at `stages/` is 500 `io_error`.
+  The call that reads a run whose log is behind its state completes the log when the workspace lock is free. Ctrl+C (or
+  the terminate signal) ends the sessions of a live run with their process group and then the server, with exit `0`. A
+  second signal ends the program at once and leaves the session to end by its own time limit, and the run stays
+  `running` until the next `flow view` or `flow run` looks at it. If the server is killed instead, the next `flow run`
+  or `flow view` run ends what is left, by the rules of `flow run`. The code in this example was used and is no longer
+  valid. In a project that has `hello-plan`, and with a script for the `fake` harness:
 
   ```text
   $ konductor flow view hello-plan --harness fake --fake-script script.json

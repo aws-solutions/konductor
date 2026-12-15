@@ -100,6 +100,15 @@ export function runStopServed(capabilities: Capabilities): boolean {
 }
 
 /**
+ * Whether the page may read the output a stage kept. A server that does not
+ * list it cannot serve that file, so the page shows the live lines only, as it
+ * did before.
+ */
+export function stageOutputServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'getStageOutput');
+}
+
+/**
  * Whether an opened halted run may be resumed. A server that does not list
  * it shows no Resume and reads no `resumed_from`, so the page is as it was.
  */

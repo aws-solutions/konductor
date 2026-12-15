@@ -41,6 +41,7 @@ describe('POST /api/session', () => {
         'getRunWorkflow',
         'getRunEvents',
         'stopRun',
+        'getStageOutput',
         'resumeRun',
         'sendStageInput',
         'listAgents',

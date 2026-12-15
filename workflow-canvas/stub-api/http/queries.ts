@@ -34,3 +34,18 @@ export function readLimit(query: URLSearchParams): number {
   if (limit < 1) throw new ApiError('bad_request', '`limit` is not valid.');
   return limit;
 }
+
+/** The most bytes of a stage's output one read takes, and how many when `limit` is left out (256 KiB). */
+export const MAX_OUTPUT_READ_BYTES = 262_144;
+
+/** The `offset` and `limit` of `GET /api/runs/{id}/stages/{stage}/output`. */
+export function readOutputQuery(query: URLSearchParams): {
+  offset: number;
+  limit: number;
+} {
+  const offset = wholeNumber(query, 'offset', Number.MAX_SAFE_INTEGER) ?? 0;
+  const limit =
+    wholeNumber(query, 'limit', MAX_OUTPUT_READ_BYTES) ?? MAX_OUTPUT_READ_BYTES;
+  if (limit < 1) throw new ApiError('bad_request', '`limit` is not valid.');
+  return { offset, limit };
+}

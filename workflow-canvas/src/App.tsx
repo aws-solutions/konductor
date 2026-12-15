@@ -18,6 +18,7 @@ import {
   liveOutputReasonOf,
   runResumeServed,
   runStopServed,
+  stageOutputServed,
   stageInputServed,
   runWorkflowServed,
   serves,
@@ -304,6 +305,9 @@ export function App({
     ? nextPorts?.readRunWorkflow
     : undefined;
   const stopRun = runStopServed(capabilities) ? nextPorts?.stopRun : undefined;
+  const readStageOutput = stageOutputServed(capabilities)
+    ? nextPorts?.readStageOutput
+    : undefined;
   const resumeServed = runResumeServed(capabilities);
   // The run each resume this page made picked up, by the new run's id. The
   // Runs place is dropped when it is left, so this lives here.
@@ -535,6 +539,7 @@ export function App({
                 harnessOfThisRun={runSource.startedHere}
                 workflowChanged={runSource.changed}
                 reasonSentence={reasonSentence}
+                readStageOutput={readStageOutput}
                 stageInput={stageInput}
                 unsaved={libraryRun ? false : unsaved}
                 {...(runName === undefined ? {} : { workflowName: runName })}
@@ -661,6 +666,7 @@ export function App({
             : { outputReason: STAGE_OUTPUT_UNAVAILABLE })}
           readRunHarness={nextPorts.readRunHarness}
           readRunWorkflow={readRunWorkflow}
+          readStageOutput={readStageOutput}
           readChecks={nextPorts.readChecks}
           {...(workflowName === undefined ? {} : { recipe: workflowName })}
           validate={nextPorts.validate}

@@ -12,6 +12,7 @@ export const ERROR_CODES = [
   'read_only_workflow',
   'not_this_server',
   'not_found',
+  'no_output',
   'method_not_allowed',
   'conflict',
   'already_running',

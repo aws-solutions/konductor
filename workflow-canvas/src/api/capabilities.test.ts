@@ -12,6 +12,7 @@ import {
   runStopServed,
   runWorkflowServed,
   serves,
+  stageOutputServed,
   stageInputServed,
 } from './capabilities';
 
@@ -123,6 +124,19 @@ describe('runStopServed', () => {
 
   it('does not ask on a session that lists nothing', () => {
     expect(runStopServed(undefined)).toBe(false);
+  });
+});
+
+describe('stageOutputServed', () => {
+  it('reads the output of a stage only on a session that lists the call', () => {
+    expect(stageOutputServed([...EVERY_OPERATION, 'getStageOutput'])).toBe(
+      true,
+    );
+    expect(stageOutputServed(EVERY_OPERATION)).toBe(false);
+  });
+
+  it('does not read it on a session that lists nothing', () => {
+    expect(stageOutputServed(undefined)).toBe(false);
   });
 });
 

@@ -26,6 +26,17 @@ beforeEach(() => {
 });
 
 // The state that the state events give when applied in order.
+/** The stages of a run without `output_bytes`, which no event carries. */
+function withoutSizes(stages: Run['stages']): Run['stages'] {
+  const bare: Run['stages'] = {};
+  for (const [name, stage] of Object.entries(stages)) {
+    const rest = { ...stage };
+    delete rest.output_bytes;
+    bare[name] = rest;
+  }
+  return bare;
+}
+
 function stateOf(order: readonly string[], events: RunEvent[]) {
   const stages: Run['stages'] = Object.fromEntries(
     order.map((name) => [name, { status: 'pending', outputs: [] }]),
@@ -73,7 +84,7 @@ describe('the events of a simulated run', () => {
         expect(stateOf(ORDER, events), `at step ${step}`).toEqual({
           status: run.status,
           exit_code: run.exit_code,
-          stages: run.stages,
+          stages: withoutSizes(run.stages),
         });
         clock.advance(STAGE_MS / 3);
       }

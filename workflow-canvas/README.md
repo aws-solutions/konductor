@@ -108,6 +108,7 @@ canvas calls. It covers these operations:
 | `GET /api/runs/{id}/events`                | `getRunEvents`        | Follow the events of a run              |
 | `GET /api/runs/{id}/workflow`              | `getRunWorkflow`      | Get the workflow a run used             |
 | `POST /api/runs/{id}/stop`                 | `stopRun`             | Ask a run to stop                       |
+| `GET /api/runs/{id}/stages/{stage}/output` | `getStageOutput`      | Read what a stage's session gave back   |
 | `POST /api/runs/{id}/resume`               | `resumeRun`           | Resume a halted run as a new run        |
 | `POST /api/runs/{id}/stages/{stage}/input` | `sendStageInput`      | Send a typed message to a running stage |
 
@@ -560,6 +561,11 @@ names it left out when it starts. A value that is not a list of `operationId`s
 stops the command with a one-line error. See
 [Run the page against the Rust server](#run-the-page-against-the-rust-server)
 for what the page shows for each.
+
+A stage of a faked run that has passed or is blocked keeps a scripted output,
+a `prompt` record and one or two more, which `getStageOutput` reads by offset
+as the real server does, and its runs give `output_bytes` for each stage that
+kept one. A stopped stage keeps none.
 
 ### Run the page against the stub
 
@@ -1444,9 +1450,20 @@ refuses leaves it on show.
   scrolled up in one run does not offer to jump over the empty output of the
   next. There is no console dock along the foot: the lines on the cards and the
   lines here are the same `console` events of the one run the page follows, so
-  neither fetches anything and one rule says what an empty output means. The box
+  neither fetches its lines and one rule says what an empty output means. The box
   of lines is the same code pane the tabs use, so it keeps that pane's colours,
   edge and keyboard ring.
+- Once a stage has passed or is blocked, **Kept output** under the live lines
+  shows what its session gave back, read with `getStageOutput` from offset 0
+  until the file is read to its size. Each kind of record has a small label:
+  **Final message**, **Error output**, **Note**, and **Left out** where bytes
+  were dropped; a kind the page does not know shows as plain text with no
+  label. The live lines are gone a minute after the run ends, so this is what
+  a reload, or a past run opened in Runs, shows. It is read again each time a
+  `stage_state` event moves the stage on. A stage that kept nothing (404
+  `no_output`) says **This stage kept no output.** in a quiet line, with no
+  alert. A server whose session does not list `getStageOutput` is not asked,
+  and the tab shows the live lines only.
 - **Run** in the page header opens the goal panel, which closes on Escape and
   on a click outside it and puts the keyboard in the Goal box when it opens.
   The **Run** in it calls `POST /api/run` with the goal and the other input

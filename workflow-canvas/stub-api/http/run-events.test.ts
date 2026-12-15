@@ -175,6 +175,21 @@ describe('GET /api/runs/{id}/events', () => {
     });
   });
 
+  it('takes an after up to the largest seq and refuses one above it', async () => {
+    const runId = await start(stub());
+    await stub().release();
+    await follow(stub(), runId);
+    expect(await page(stub(), runId, '?after=9007199254740991')).toMatchObject({
+      events: [],
+      finished: true,
+    });
+    expectError(
+      await events(stub(), runId, '?after=9007199254740992'),
+      400,
+      'bad_request',
+    );
+  });
+
   it.each(['20261024-0412-99999', 'not-a-run-id'])(
     'is not_found for the run %s',
     async (runId) => {

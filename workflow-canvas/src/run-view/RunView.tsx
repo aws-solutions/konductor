@@ -6,6 +6,7 @@ import type { WorkflowView } from '../api/types';
 import type { ExecutionState } from '../execution/core';
 import { RunFloor } from '../execution/RunFloor';
 import type { ReasonSentence } from '../execution/core/stage-detail';
+import type { ReadStageOutput } from '../execution/core/stage-output';
 import type { StageInputPorts } from '../execution/use-stage-input';
 import { TrustDialog } from '../execution/TrustDialog';
 import { MessageText } from '../workflow/MessageText';
@@ -55,7 +56,8 @@ function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
  * read-only Goal panel, shown once the reads give up, gives all of it the
  * list holds.
  *
- * It draws what `controller` holds and fetches nothing; the run is followed by
+ * It draws what `controller` holds and fetches nothing itself: the Agent view
+ * reads a stage's kept output through `readStageOutput`. The run is followed by
  * the page, which keeps that controller whether this view is on show or not,
  * so a change of tab does not stop the only follower of a run. A trust
  * refusal opens a dialog with the command that trusts the recipe. It adds no
@@ -75,6 +77,7 @@ export function RunView({
   unsaved = false,
   liveOutputReason,
   stageOutputReason,
+  readStageOutput,
   stageInput,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
@@ -116,6 +119,11 @@ export function RunView({
   liveOutputReason?: string;
   /** The same, in the words the Agent view's output box says it in. */
   stageOutputReason?: string;
+  /**
+   * Reads the output a stage kept; `undefined` on a server that does not
+   * serve it.
+   */
+  readStageOutput?: ReadStageOutput | undefined;
   /** The calls of the Agent tab's typed-message box, on a server that has them. */
   stageInput?: StageInputPorts | undefined;
 }) {
@@ -215,6 +223,7 @@ export function RunView({
         spans={controller.stageSpans}
         nowMs={controller.nowMs}
         outputReason={stageOutputReason}
+        readStageOutput={readStageOutput}
         attention={controller.attention}
         // The notice's button opens the trust dialog again: closing it does
         // not trust the recipe, so the run is still waiting for the person.

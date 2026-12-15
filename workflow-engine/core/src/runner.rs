@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use crate::checks::{gate_stage, CheckBudget, Project};
-use crate::events::{stage_detail, stage_records};
+use crate::events::{stage_detail, stage_file};
 use crate::evidence;
 use crate::limits::{
     KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES,
@@ -805,9 +805,9 @@ fn begin(
 /// `blocked`, and the hashes of its declared outputs are kept with it. A stage that is `passed` when the run starts, a
 /// stage a resume carried, is not run again.
 ///
-/// When a stage's session ends, what it gave back is kept with [`RunStore::write_stage_output`], whether the stage
-/// passed or blocked. A stage blocked by a stop before its session starts, or whose session gave back nothing, has
-/// none.
+/// When a stage's session ends, what it gave back is kept with [`RunStore::write_stage_output`], after the prompt it
+/// was given, whether the stage passed or blocked. A stage blocked by a stop before its session starts, or whose
+/// session gave back nothing, has none.
 ///
 /// `report` is told about each stage when it ends, with a line for a person that names what blocked it, when the
 /// runner has one. The stage keeps that line as its `detail`, cleaned and cut. Returns when the run has `passed` or
@@ -882,7 +882,7 @@ pub fn execute(
                 .map_err(|blocked| (blocked.reason, Some(blocked.detail))),
             Err(blocked) => Err(blocked),
         };
-        let records = stage_records(&outcome);
+        let records = stage_file(&prepared.prompts[index], &outcome);
         if !records.is_empty() {
             // A kept output is for a person to read later. Losing it is not worth a run, so the store's own warning is
             // all a failed write gives.
