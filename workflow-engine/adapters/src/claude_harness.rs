@@ -691,8 +691,8 @@ impl Harness for ClaudeHarness<'_> {
                 }
                 Reply::Unreadable => {
                     // Only the last KEEP_OUTPUT_BYTES are kept, so a longer reply has lost its start and no
-                    // longer parses. A cut at a character boundary can leave a few bytes less than the cap.
-                    let truncated = launched.output.len() + 4 > KEEP_OUTPUT_BYTES;
+                    // longer parses. The launcher says whether it dropped any of it.
+                    let truncated = launched.output_cut;
                     // The tap saw the start of the line, which may hold a complete `result`. It is read only when the
                     // output was cut and the session exited 0. A failed session stays a failure, and an output that
                     // was not cut is judged on its own last `result`, never on an earlier long one the tap saw cut.

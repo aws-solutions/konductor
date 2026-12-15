@@ -322,6 +322,20 @@ fn a_reply_over_the_cap_whose_result_is_in_the_head_passes_the_stage() {
 }
 
 #[test]
+fn a_claude_session_whose_standard_error_the_launcher_cut_says_so_in_its_stage_file() {
+    let _serial = one_at_a_time();
+    let claude = Claude::new(&[("k-a", "tools: Read")]);
+    let program = claude.program(&format!("{}\nyes x | head -c 5000 >&2", reply(SUCCESS)));
+    let (outcome, _) = run_one(&claude, &program, 5_000, &session("plan", "k-a", "p"));
+    assert!(outcome.errors_cut && !outcome.final_cut, "{outcome:?}");
+    let kept = workflow_core::events::stage_records(&outcome);
+    assert!(
+        kept.contains(r#""kind":"cut","text":"The session wrote more standard error"#),
+        "{kept}"
+    );
+}
+
+#[test]
 fn a_reply_over_the_cap_with_no_complete_result_in_the_head_is_missing_with_the_note() {
     let _serial = one_at_a_time();
     let claude = Claude::new(&[("k-a", "tools: Read")]);
