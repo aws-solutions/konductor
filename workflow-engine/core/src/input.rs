@@ -372,7 +372,8 @@ impl Turns {
         };
         let sent = writer.send_text(&turn).is_ok();
         let mut guard = self.0.lock();
-        // A stage closed during the write already gave the turn back as unsent, and a stage opened since is not this one.
+        // A stage closed during the write already gave the turn back as unsent, and a stage opened since
+        // is not this one.
         let Some(open) = guard.as_mut().filter(|open| open.id == id) else {
             return TurnEnd::Ending;
         };

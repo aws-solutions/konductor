@@ -226,3 +226,19 @@ fn a_late_turn_end_of_a_closed_stage_leaves_the_next_stage_turn_being_written() 
     );
     assert_eq!(next.close(), Vec::<String>::new());
 }
+
+#[test]
+fn a_stage_closed_during_a_write_gives_the_turn_back_before_a_message_sent_meanwhile() {
+    let inputs = StageInputs::new();
+    let (open, started, release) = slow_stage(&inputs, "plan");
+    inputs.send("plan", "one").unwrap();
+    let turns = open.turns();
+    let ender = std::thread::spawn(move || turns.turn_ended());
+    started
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the turn's write began");
+    inputs.send("plan", "two").unwrap();
+    assert_eq!(open.close(), ["one".to_string(), "two".to_string()]);
+    release.send(true).unwrap();
+    assert_eq!(ender.join().unwrap(), TurnEnd::Ending);
+}
