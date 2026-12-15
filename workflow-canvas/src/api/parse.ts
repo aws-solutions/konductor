@@ -296,6 +296,18 @@ export function parseRunStarted(body: unknown): string {
   return runIdOf(objectOf(body).run_id);
 }
 
+/** Reads a `RunResumed` body: the id of the new run and of the run it resumed. */
+export function parseRunResumed(body: unknown): {
+  runId: string;
+  resumedFrom: string;
+} {
+  const resumed = objectOf(body);
+  return {
+    runId: runIdOf(resumed.run_id),
+    resumedFrom: runIdOf(resumed.resumed_from),
+  };
+}
+
 /** Reads a `SessionResponse`; unknown fields are ignored. */
 export function parseSession(body: unknown): Session {
   const session = objectOf(body);
@@ -386,6 +398,13 @@ export function errorCurrentHashOf(body: unknown): string | undefined {
 export function errorFixOf(body: unknown): string | undefined {
   return isObject(body) && typeof body.fix === 'string' && body.fix !== ''
     ? body.fix
+    : undefined;
+}
+
+/** The `reason` of a `cannot_resume` body, or `undefined` when it has none. */
+export function errorReasonOf(body: unknown): string | undefined {
+  return isObject(body) && typeof body.reason === 'string' && body.reason !== ''
+    ? body.reason
     : undefined;
 }
 

@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -15,6 +16,7 @@ import {
   libraryReasonsOf,
   libraryRunServed,
   liveOutputReasonOf,
+  runResumeServed,
   runStopServed,
   runWorkflowServed,
   serves,
@@ -54,6 +56,10 @@ import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { stopAnnouncement } from './run-view/run-stop';
 import { RunsView } from './runs-view/RunsView';
+import {
+  resumedForEarlierRecipe,
+  type ResumeRun,
+} from './runs-view/run-resume';
 import { StartScreen } from './start-view/StartScreen';
 import type { YoursPorts } from './start-view/YourRecipes';
 import { viewTabId } from './chrome/ModeSwitch';
@@ -297,6 +303,10 @@ export function App({
     ? nextPorts?.readRunWorkflow
     : undefined;
   const stopRun = runStopServed(capabilities) ? nextPorts?.stopRun : undefined;
+  const resumeServed = runResumeServed(capabilities);
+  // The run each resume this page made picked up, by the new run's id. The
+  // Runs place is dropped when it is left, so this lives here.
+  const [resumes, setResumes] = useState<Readonly<Record<string, string>>>({});
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -391,6 +401,23 @@ export function App({
       runName,
     ],
   );
+  // A resume answered after another recipe opened made a run of the recipe
+  // before, so it is not followed, nor kept for a reload, in this one.
+  const runPortsNow = useRef(nextRunPorts);
+  useEffect(() => {
+    runPortsNow.current = nextRunPorts;
+  });
+  const resumeRun = useMemo<ResumeRun | undefined>(() => {
+    if (!nextPorts) return undefined;
+    const askedUnder = nextRunPorts;
+    return (runId, signal) =>
+      nextPorts.resumeRun(runId, signal).then((resumed) => {
+        if (runPortsNow.current !== askedUnder) {
+          throw resumedForEarlierRecipe(resumed.runId);
+        }
+        return resumed;
+      });
+  }, [nextPorts, nextRunPorts]);
   // The page follows the run, not the view that draws it: a person who looks
   // at Design must not take the only follower off the page.
   const nextRunner = useRunController({
@@ -641,6 +668,21 @@ export function App({
             followAgain: nextRunner.followAgain,
           }}
           reasonSentence={reasonSentence}
+          {...(resumeServed
+            ? {
+                resumeRun,
+                resumes,
+              }
+            : {})}
+          runActive={nextRun.active}
+          onResumed={(resumed) => {
+            setResumes((held) => ({
+              ...held,
+              [resumed.runId]: resumed.resumedFrom,
+            }));
+            return nextRunner.followRun(resumed.runId);
+          }}
+          onAnnounce={setLibraryAnnouncement}
         />
       ) : (
         <WorkflowGate result={result}>{() => null}</WorkflowGate>

@@ -15,6 +15,7 @@ import {
   readRunRequest,
   readSaveRequest,
   readSessionRequest,
+  readResumeRequest,
   readStopRequest,
 } from './readers.ts';
 import { readLimit } from './queries.ts';
@@ -276,6 +277,22 @@ export function buildRoutes(
           handle: ({ params, body }) => {
             readStopRequest(body);
             return { status: 202, body: { run: api.stopRun(params[0] ?? '') } };
+          },
+        },
+      },
+    },
+    {
+      pattern: /^\/api\/runs\/([^/]+)\/resume$/,
+      operations: {
+        POST: {
+          id: 'resumeRun',
+          secured: true,
+          handle: ({ params, body }) => {
+            const { from_stage } = readResumeRequest(body);
+            return {
+              status: 202,
+              body: api.resumeRun(params[0] ?? '', from_stage),
+            };
           },
         },
       },

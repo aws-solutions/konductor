@@ -488,6 +488,8 @@ mod tests {
             session_group: None,
             scope: None,
             workflow_hash: None,
+            output_hashes: Default::default(),
+            resumed_from: None,
         }
     }
 

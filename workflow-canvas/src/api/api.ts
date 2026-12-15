@@ -52,6 +52,8 @@ export class ApiError extends Error {
   readonly currentHash?: string;
   /** The `fix` of the error body: what to do about it, when there was one. */
   readonly fix?: string;
+  /** The `reason` of a `cannot_resume` body, when there was one. */
+  readonly reason?: string;
 
   constructor(
     message: string,
@@ -61,6 +63,7 @@ export class ApiError extends Error {
     diagnostics: readonly DiagnosticView[] = [],
     currentHash?: string,
     fix?: string,
+    reason?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -70,6 +73,7 @@ export class ApiError extends Error {
     this.diagnostics = diagnostics;
     this.currentHash = currentHash;
     this.fix = fix;
+    this.reason = reason;
   }
 }
 

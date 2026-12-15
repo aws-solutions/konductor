@@ -108,6 +108,7 @@ canvas calls. It covers these operations:
 | `GET /api/runs/{id}/events`     | `getRunEvents`        | Follow the events of a run              |
 | `GET /api/runs/{id}/workflow`   | `getRunWorkflow`      | Get the workflow a run used             |
 | `POST /api/runs/{id}/stop`      | `stopRun`             | Ask a run to stop                       |
+| `POST /api/runs/{id}/resume`    | `resumeRun`           | Resume a halted run as a new run        |
 
 A workflow in this version has a `format`, a `version`, an `intent` with an
 `outcome` and optional `accept` checks, optional `params`, and `stages`.
@@ -1705,6 +1706,20 @@ to Canvas returns to the canvas view it was left from.
   the opened run shows it, timed from the `run_finished` event of that run.
   The page reads `finished_at` and `harness` as optional, so it works with a
   server that lists them and one that does not.
+- **Resume picks a halted run up again.** On a server whose session lists
+  `resumeRun`, an opened halted run, a stopped one included, has **Resume**
+  in its head. It posts `{}`, so the new run starts at the first stage that
+  did not pass. The page follows the new run, as it follows a run it joined,
+  and its head says **Resumed from** the old run, which opens on a press.
+  The link comes from this page's own resume, so a run resumed elsewhere or
+  before a reload names none. A refusal shows in the page's words with the
+  fix, never the raw code, and the list of runs is read again. An ask is
+  still followed when the person moves on, but not after another recipe
+  opened or while a start of the page's own is in flight; a late answer or
+  refusal is then said in the page's live region, with the run's id. While
+  a run is going, Resume is off with its reason. A resume with no answer, or
+  a 202 the page cannot read, may have started a run, so it says the outcome
+  is not known and Resume stays off for that run until it is opened again.
 
 ## Theme
 
