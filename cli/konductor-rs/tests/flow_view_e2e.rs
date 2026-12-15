@@ -1395,6 +1395,157 @@ fn a_claude_session_streams_its_text_to_the_events_route_while_the_session_still
     }
 }
 
+/// A typed message to a stand-in `claude` stage of a run that `flow view` started reaches the session as its next turn
+/// while the stage runs, and is kept cleaned in the stage file. The server's standard error never holds the text.
+#[test]
+fn a_typed_message_reaches_a_claude_stage_and_never_the_server_log() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new("claude-typed");
+    for agent in ["k-architect", "k-developer"] {
+        let file = project.root.join(format!(".claude/agents/{agent}.md"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(
+            &file,
+            format!("---\nname: {agent}\ndescription: x\ntools: Read, Write\n---\nBody.\n"),
+        )
+        .unwrap();
+    }
+    std::fs::write(
+        project.root.join(".konductor/workflows/hello-plan.yml"),
+        hello_plan().replace(
+            "    agent: k-architect\n",
+            "    agent: k-architect\n    typed_input: true\n",
+        ),
+    )
+    .unwrap();
+    let fifo = project.programs.join("hold");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let mark = project.programs.join("seen-first");
+    let got = project.programs.join("got");
+    let program = project.programs.join("claude");
+    std::fs::write(
+        &program,
+        format!(
+            "#!/bin/sh\n\
+             if [ \"$1\" = --version ]; then echo '2.1.300 (Claude Code)'; exit 0; fi\n\
+             IFS= read -r prompt\n\
+             echo '{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"text\",\"text\":\"Ready.\"}}]}}}}'\n\
+             if [ ! -e '{mark}' ]; then\n\
+               touch '{mark}'\n\
+               read held < '{fifo}'\n\
+               echo '{{\"type\":\"result\",\"is_error\":false,\"result\":\"waiting\"}}'\n\
+               IFS= read -r typed\n\
+               printf '%s\\n' \"$typed\" >> '{got}'\n\
+             fi\n\
+             echo '{{\"type\":\"result\",\"is_error\":false,\"result\":\"KONDUCTOR_RESULT {{\\\"status\\\": \\\"success\\\", \\\"outputs\\\": [\\\"PLAN.md\\\"]}}\"}}'\n\
+             while IFS= read -r rest; do :; done\n",
+            mark = mark.display(),
+            fifo = fifo.display(),
+            got = got.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let trusted = project.run(&["flow", "trust", "hello-plan", "--yes"]);
+    assert_eq!(
+        code_of(&trusted),
+        0,
+        "{}",
+        String::from_utf8_lossy(&trusted.stderr)
+    );
+
+    let mut view = project.view_with(&["flow", "view", "hello-plan", "--harness", "claude"]);
+    let mut server_err = view.child.stderr.take().unwrap();
+    let server_log = std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = server_err.read_to_string(&mut text);
+        text
+    });
+    view.sign_in();
+    let goal = "{\"params\":{\"goal\":\"Write the plan\"}}";
+    let (status, _, body) = view.call("POST", "/api/run", Some(goal));
+    assert_eq!(status, 202, "{body}");
+    let run_id = serde_json::from_str::<serde_json::Value>(&body).unwrap()["run_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let input = format!("/api/runs/{run_id}/stages/plan/input");
+    let until = Instant::now() + Duration::from_secs(60);
+    let stage = loop {
+        let (_, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let stage = json["run"]["stages"]["plan"].clone();
+        if stage["input_open"] == true {
+            break stage;
+        }
+        assert!(Instant::now() < until, "the stage never took input: {body}");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert!(stage["input_ends_at"].as_str().is_some(), "{stage}");
+    let secret = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+    let text = format!("TYPED-MARKER-62 also check {secret}");
+    let message = serde_json::json!({ "text": text }).to_string();
+    let (status, _, body) = view.call("POST", &input, Some(&message));
+    assert_eq!(status, 202, "{body}");
+    assert_eq!(body, "{\"queued\":0}");
+    std::fs::write(&fifo, "go").unwrap();
+    let until = Instant::now() + Duration::from_secs(60);
+    let mut after = 0;
+    let mut events = String::new();
+    loop {
+        let path = format!("/api/runs/{run_id}/events?after={after}&wait=5");
+        let (status, _, body) = view.call("GET", &path, None);
+        assert_eq!(status, 200, "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        after = json["next"].as_u64().unwrap();
+        events.push_str(&body);
+        if json["finished"] == true {
+            break;
+        }
+        assert!(Instant::now() < until, "the run never ended: {body}");
+    }
+    assert!(events.contains("[input] TYPED-MARKER-62"), "{events}");
+    assert!(!events.contains(secret), "{events}");
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        let (_, _, body) = view.call("GET", &format!("/api/runs/{run_id}"), None);
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        if json["run"]["status"] != "running" {
+            break;
+        }
+        assert!(Instant::now() < until, "the run never ended: {body}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let (status, _, body) = view.call("POST", &input, Some(&message));
+    assert_eq!(status, 409, "{body}");
+    assert!(!body.contains("TYPED-MARKER-62"), "{body}");
+    let got = std::fs::read_to_string(&got).unwrap();
+    let line: serde_json::Value = serde_json::from_str(got.trim_end()).unwrap();
+    let sent = line["message"]["content"][0]["text"].as_str().unwrap();
+    assert!(sent.starts_with(&format!("{text}\n\n")), "{sent}");
+    let kept = std::fs::read_to_string(
+        project
+            .root
+            .join(format!(".konductor/runs/{run_id}/stages/0-plan.jsonl")),
+    )
+    .unwrap();
+    assert!(kept.contains("\"input\""), "{kept}");
+    assert!(kept.contains("TYPED-MARKER-62"), "{kept}");
+    assert!(!kept.contains(secret), "{kept}");
+    assert!(view.stop("TERM").success());
+    let log = server_log.join().unwrap();
+    assert!(!log.contains("TYPED-MARKER-62"), "{log}");
+    assert!(!log.contains(secret), "{log}");
+    assert!(
+        !log.contains("takes typed messages only"),
+        "flow view gave the harness no typed input: {log}"
+    );
+}
+
 /// A session that ignores the terminate signal keeps the first stop waiting. The second signal then runs the default
 /// action, so the server dies from it instead of waiting out the grace period.
 #[test]

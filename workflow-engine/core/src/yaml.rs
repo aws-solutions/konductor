@@ -39,6 +39,12 @@ impl Scalar {
     pub fn is_string(&self) -> bool {
         self.kind == ScalarKind::Str
     }
+
+    /// The value of a boolean, in any spelling the core schema takes (`true`, `True`, `TRUE` and the same for
+    /// `false`), or `None` for any other scalar, a quoted one included.
+    pub fn as_bool(&self) -> Option<bool> {
+        (self.kind == ScalarKind::Bool).then(|| self.text.eq_ignore_ascii_case("true"))
+    }
 }
 
 /// One `key: value` pair. A key that repeats an earlier key of the same mapping is kept and marked, so that the

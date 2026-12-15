@@ -58,6 +58,19 @@ fn a_param_reads_its_type_description_default_and_required() {
 }
 
 #[test]
+fn required_reads_every_spelling_of_a_boolean() {
+    for (text, value) in [
+        ("True", true),
+        ("TRUE", true),
+        ("False", false),
+        ("FALSE", false),
+    ] {
+        let workflow = workflow_of(&with_params(&format!("  topic:\n    required: {text}\n")));
+        assert_eq!(workflow.params["topic"].required, Some(value), "{text}");
+    }
+}
+
+#[test]
 fn a_param_name_that_breaks_the_pattern_is_invalid_at_the_key() {
     for name in ["Bad-Name", "1st", "a-b", "_x", &"a".repeat(65)] {
         let checked = check(&with_params(&format!("  {name}: {{}}\n")));

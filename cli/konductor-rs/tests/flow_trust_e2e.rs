@@ -1005,6 +1005,34 @@ const CHECKS_SCRIPT: &str = r#"{"stages": {"note": {
     "writes": [{"path": "NOTE.md", "content": "a note"}]}}}"#;
 
 #[test]
+fn a_user_workflow_with_typed_input_says_so_when_it_cannot_ask() {
+    let project = Project::new("typed-input");
+    let typed = hello_plan().replacen(
+        "    agent: k-architect\n",
+        "    agent: k-architect\n    typed_input: true\n",
+        1,
+    );
+    assert_ne!(typed, hello_plan(), "the stage got the key");
+    project.write_user(
+        "hello-typed.yml",
+        &typed.replacen("hello-plan", "hello-typed", 1),
+    );
+    let output = project.run("hello-typed", &[]);
+    assert_eq!(exit(&output), 77, "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("The workflow has a stage with `typed_input`"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        !stderr(&output).contains("`run` check"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!project.ran(), "nothing ran");
+}
+
+#[test]
 fn a_user_workflow_with_a_run_check_asks_in_a_repo_with_no_tool_configuration() {
     let project = Project::new("run-check");
     project.write("script.json", CHECKS_SCRIPT);

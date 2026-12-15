@@ -30,8 +30,8 @@
 // session's process group through the launcher and halt the run (`flow_interrupt.rs`). The command exits 1 like any
 // halted run.
 //
-// Trust: a project workflow, any workflow with a `run` check, and any workflow in a repository that has tool
-// configuration files, runs only after the user confirmed its trust hash. The hash is made from the bytes the loader
+// Trust: a project workflow, any workflow with a `run` check or a `typed_input` stage, and any workflow in a repository
+// that has tool configuration files, runs only after the user confirmed its trust hash (`trust_reasons`). The hash is made from the bytes the loader
 // parsed (`workflow_core::trust`). The record is `~/.konductor/trust.json`.
 
 use std::collections::BTreeMap;
@@ -53,13 +53,14 @@ use workflow_adapters::{
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
+use workflow_core::input::StageInputs;
 use workflow_core::json::Json;
 use workflow_core::ports::{AgentCatalog, Harness, RunLock, Runner, Terminal, TrustStore};
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
 use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError};
 use workflow_core::trust::{
-    ambiguous_agents, decide, needs_trust, render_summary, AmbiguousAgent, ConfigFile,
-    SummaryInput, TrustInputs, UnreadableConfig, Verdict,
+    ambiguous_agents, decide, needs_trust, render_summary, trust_reasons, AmbiguousAgent,
+    ConfigFile, SummaryInput, TrustInputs, UnreadableConfig, Verdict,
 };
 use workflow_core::{check_text, parse_reference, Checked, Reference, ReferenceError};
 
@@ -871,6 +872,7 @@ fn run_workflow(
         context.color,
         None,
         stop,
+        None,
     );
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
@@ -945,6 +947,7 @@ fn build_harness<'a>(
     color: ColorMode,
     console: Option<ConsoleTaps>,
     stop: StopCheck,
+    input: Option<StageInputs>,
 ) -> Box<dyn Harness + 'a> {
     match script {
         Some(script) => Box::new(
@@ -973,7 +976,8 @@ fn build_harness<'a>(
                         &cwd,
                         note,
                     )
-                    .with_console(console),
+                    .with_console(console)
+                    .with_input(input),
                 ),
                 HarnessChoice::KiroCliAcp => Box::new(
                     AcpHarness::new(
@@ -1007,7 +1011,8 @@ fn build_harness<'a>(
                         &cwd,
                         note,
                     )
-                    .with_console(console),
+                    .with_console(console)
+                    .with_input(input),
                 ),
             }
         }
@@ -2059,22 +2064,11 @@ fn gate(
         }
         Verdict::Unconfirmed if !ports.terminal.is_available() => {
             let mut why = String::new();
-            if subject
-                .checked
-                .workflow
-                .as_ref()
-                .is_some_and(workflow_core::Workflow::has_run_check)
-            {
-                why.push_str(
-                    " The workflow has a `run` check, which starts a program with your rights, so it needs this in \
-                     every scope.",
-                );
-            }
-            if !assessment.config.is_empty() {
-                why.push_str(
-                    " This repository has tool configuration files that a headless run loads, so every workflow in it \
-                     needs this.",
-                );
+            let reasons =
+                trust_reasons(false, subject.checked.workflow.as_ref(), &assessment.config);
+            for sentence in reasons.iter().filter_map(|reason| reason.sentence()) {
+                why.push(' ');
+                why.push_str(sentence);
             }
             // After an upgrade the install recorded no hashes, so say why every workflow is asked about. Under `--json`
             // this is one more sentence of `message`; no field is added.
@@ -6534,6 +6528,7 @@ mod tests {
                 stream: Vec::new(),
                 final_cut: false,
                 errors_cut: false,
+                turn_outputs: Vec::new(),
             }
         }
     }
@@ -6581,6 +6576,7 @@ mod tests {
             agent: "k-architect",
             prompt: "p",
             time_limit_ms: 1,
+            typed_input: false,
         };
         // The first session starts, and it adds a file that a tool would load. The next one does not start, and
         // neither does any later one.

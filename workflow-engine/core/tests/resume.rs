@@ -113,6 +113,7 @@ impl Harness for WritingHarness<'_> {
                 errors_cut: false,
                 notes: Vec::new(),
                 stream: Vec::new(),
+                turn_outputs: Vec::new(),
             };
         }
         let paths = self.outputs.get(session.stage).cloned().unwrap_or_default();
@@ -131,6 +132,7 @@ impl Harness for WritingHarness<'_> {
             errors_cut: false,
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -197,6 +199,7 @@ fn workflow() -> Workflow {
             .map(|(id, path)| (id.to_string(), path.to_string()))
             .collect(),
         done_when: Vec::new(),
+        typed_input: false,
     };
     let params = BTreeMap::from([(
         "goal".to_string(),

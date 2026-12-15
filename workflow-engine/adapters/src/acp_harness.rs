@@ -166,6 +166,7 @@ impl<'a> AcpHarness<'a> {
             stream: Vec::new(),
             final_cut: false,
             errors_cut: false,
+            turn_outputs: Vec::new(),
         }
     }
 
@@ -294,6 +295,7 @@ impl Harness for AcpHarness<'_> {
                 stream: Vec::new(),
                 final_cut: false,
                 errors_cut: false,
+                turn_outputs: Vec::new(),
             };
         }
         // So does a stop request, as the launcher does for a session that begins after one.
@@ -309,6 +311,7 @@ impl Harness for AcpHarness<'_> {
                 stream: Vec::new(),
                 final_cut: false,
                 errors_cut: false,
+                turn_outputs: Vec::new(),
             };
         }
         let limit_ms = self
@@ -338,6 +341,7 @@ impl Harness for AcpHarness<'_> {
                     stream: Vec::new(),
                     final_cut: false,
                     errors_cut: false,
+                    turn_outputs: Vec::new(),
                 };
             }
         };
@@ -436,6 +440,7 @@ impl Harness for AcpHarness<'_> {
             stream: Vec::new(),
             final_cut: false,
             errors_cut: false,
+            turn_outputs: Vec::new(),
         }
     }
 }

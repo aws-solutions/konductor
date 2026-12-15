@@ -854,6 +854,7 @@ pub fn execute(
                 agent: &stage.agent,
                 prompt: &prepared.prompts[index],
                 time_limit_ms: STAGE_TIME_LIMIT_MS,
+                typed_input: stage.typed_input,
             },
             // A group that cannot be recorded is reported back, so the harness stops the session instead of letting
             // it run where the next run could not find it.
@@ -890,7 +891,8 @@ pub fn execute(
         match verdict {
             Ok(result) => {
                 run.stages[index].status = StageStatus::Passed;
-                run.stages[index].reported_outputs = result.outputs;
+                run.stages[index].reported_outputs =
+                    all_outputs(&outcome.turn_outputs, result.outputs);
                 if !paths.is_empty() {
                     run.output_hashes.insert(
                         stage.name.clone(),
@@ -911,6 +913,17 @@ pub fn execute(
     }
     run.pass(clock.now_ms());
     store.write_state(&run.run_id, &run.to_text())
+}
+
+/// The outputs every turn of a session reported, then those of the last turn, each once in first-seen order.
+fn all_outputs(turns: &[String], last: Vec<String>) -> Vec<String> {
+    let mut all = turns.to_vec();
+    for path in last {
+        if !all.contains(&path) {
+            all.push(path);
+        }
+    }
+    all
 }
 
 /// A harness that starts a session only while `unchanged` holds, so every harness gets the same check. The runner puts
@@ -980,6 +993,7 @@ fn not_started() -> SessionOutcome {
         stream: Vec::new(),
         final_cut: false,
         errors_cut: false,
+        turn_outputs: Vec::new(),
     }
 }
 

@@ -61,6 +61,7 @@ import {
 } from './run-resume';
 import { useRunHarness } from './use-run-harness';
 import { useRunResume } from './use-run-resume';
+import type { StageInputPorts } from '../execution/use-stage-input';
 import './runs-view.css';
 
 /** The run the page already follows, so this place does not read it twice. */
@@ -340,6 +341,7 @@ export function RunsView({
   runActive = false,
   onResumed,
   onAnnounce,
+  stageInput,
 }: {
   /** The past runs, as `GET /api/runs` lists them. */
   runs: readonly RunSummaryRow[];
@@ -405,6 +407,8 @@ export function RunsView({
   onResumed?: (resumed: Resumed) => boolean;
   /** Says a sentence in the page's live region. */
   onAnnounce?: (text: string) => void;
+  /** The calls of the Agent tab's typed-message box, on a server that has them. */
+  stageInput?: StageInputPorts | undefined;
 }) {
   const [opened, setOpened] = useState<string>();
   const rows = historyRows(runs);
@@ -639,6 +643,7 @@ export function RunsView({
           runJoined={isLive ? live.joined : true}
           spans={isLive ? live.stageSpans : pastSpans}
           nowMs={isLive ? live.nowMs : clockNow}
+          stageInput={stageInput}
         />
       </OpenedRun>
     );

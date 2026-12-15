@@ -398,6 +398,7 @@ impl Harness for FakeHarness {
             stream: Vec::new(),
             final_cut: false,
             errors_cut: false,
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -412,6 +413,7 @@ fn ended(end: SessionEnd) -> SessionOutcome {
         stream: Vec::new(),
         final_cut: false,
         errors_cut: false,
+        turn_outputs: Vec::new(),
     }
 }
 

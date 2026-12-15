@@ -96,6 +96,7 @@ function parseStage(value: unknown): StageView {
     ...(promptFile === undefined ? {} : { prompt_file: promptFile }),
     ...(outputs === undefined ? {} : { outputs }),
     ...(doneWhen === undefined ? {} : { done_when: doneWhen }),
+    ...(stage.typed_input === true ? { typed_input: true as const } : {}),
     range: parseRange(stage.range),
   };
 }

@@ -101,6 +101,7 @@ impl Harness for Scripted {
             stream: Vec::new(),
             final_cut: false,
             errors_cut: false,
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -155,6 +156,7 @@ fn stage(name: &str, done_when: &[&str]) -> Stage {
         template: None,
         outputs: Vec::new(),
         done_when: done_when.iter().map(|id| id.to_string()).collect(),
+        typed_input: false,
     }
 }
 

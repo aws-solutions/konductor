@@ -65,6 +65,7 @@ fn session(stage: &str) -> Session<'_> {
         agent: "agent",
         prompt: "prompt",
         time_limit_ms: 60_000,
+        typed_input: false,
     }
 }
 
@@ -188,6 +189,7 @@ fn launch_of<'a>(program: &'a str, args: &'a [String]) -> Launch<'a> {
         keep_output_bytes: 1024,
         keep_head_bytes: 0,
         merge_errors: false,
+        input: None,
     }
 }
 

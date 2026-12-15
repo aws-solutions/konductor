@@ -43,6 +43,7 @@ use workflow_adapters::{
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
+use workflow_core::input::StageInputs;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
 use workflow_core::run::Run;
 use workflow_core::runner::{execute, start, GuardedHarness, StartError};
@@ -831,6 +832,7 @@ impl RunEntry for ViewEntry {
         }
         let run_id = started.run.run_id.clone();
         let console = Some(console_taps(request.events, &started.run));
+        let typed = request.inputs.clone();
         let (cwd, home, root) = (self.cwd.clone(), self.home.clone(), root.clone());
         let (choice, script, color) = (self.choice.clone(), self.script.clone(), self.color);
         let interrupt = Arc::clone(&self.interrupt);
@@ -861,6 +863,7 @@ impl RunEntry for ViewEntry {
                 &config,
                 &hash,
                 console,
+                typed,
             );
         });
         Ok(StartedRun { run_id, handle })
@@ -899,6 +902,7 @@ fn run_in_background(
     confirmed_files: &[ConfigFile],
     confirmed_hash: &str,
     console: Option<ConsoleTaps>,
+    typed: StageInputs,
 ) {
     let clock = Rc::new(SimulatedClock::default());
     // The harness holds a mutable borrow of the launcher below, so the checks get one of their own.
@@ -936,6 +940,7 @@ fn run_in_background(
         color,
         console,
         stop,
+        Some(typed),
     );
     // The runner reads the tool configuration files again before each session, as `flow run` does.
     let context = Context {
@@ -1518,6 +1523,7 @@ mod ask_tests {
                 found: &found,
                 prepared: &prepared,
                 events: &events,
+                inputs: &workflow_core::input::StageInputs::new(),
             };
             entry.ask_to_trust(&request)
         }
@@ -1581,6 +1587,7 @@ mod ask_tests {
             found: &found,
             prepared: &prepared,
             events: &events,
+            inputs: &workflow_core::input::StageInputs::new(),
         };
         assert!(matches!(
             entry.start(&request),

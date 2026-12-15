@@ -108,6 +108,14 @@ export function runResumeServed(capabilities: Capabilities): boolean {
 }
 
 /**
+ * Whether the Agent tab may offer a box to type to a running stage. A server
+ * that does not list it shows the tab as it was before the box.
+ */
+export function stageInputServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'sendStageInput');
+}
+
+/**
  * Why the output of a stage cannot be shown, when it cannot. Without the
  * event stream the run is followed by reading the run itself, which reports
  * the state of every stage and no console line.
