@@ -47,6 +47,13 @@ export interface RunPlan {
   checks?: RunChecks;
   /** The paths each stage declares, by stage name, in file order. A stage that passes reports all of them. */
   outputs?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * The first stage that runs, for a resumed run. The stages before it pass
+   * at the start, with no time of their own.
+   */
+  from?: number;
+  /** The run a resumed run picked up. */
+  resumedFrom?: string;
 }
 
 interface StartedRun {
@@ -145,6 +152,7 @@ export class RunSimulator {
         block: normal.block,
         neverEnds: normal.neverEnds,
         outputs: normal.outputs,
+        from: normal.from,
       }),
     };
     this.runs.set(run.runId, run);
@@ -161,7 +169,7 @@ export class RunSimulator {
     if (!run || this.isDone(run)) return;
     const now = this.clock.now();
     const elapsed = Math.max(0, now - run.startedAt);
-    const current = run.plan.neverEnds ? 0 : Math.floor(elapsed / this.stageMs);
+    const current = this.currentStage(run, elapsed);
     run.plan = {
       ...run.plan,
       neverEnds: false,
@@ -175,6 +183,7 @@ export class RunSimulator {
       stageMs: this.stageMs,
       block: run.plan.block,
       endsAt: now,
+      from: run.plan.from,
     });
   }
 
@@ -252,6 +261,9 @@ export class RunSimulator {
       order: [...run.order],
       stages,
       checks: checkStates(run.plan.checks, stages),
+      ...(run.plan.resumedFrom === undefined
+        ? {}
+        : { resumed_from: run.plan.resumedFrom }),
     };
   }
 
@@ -269,10 +281,17 @@ export class RunSimulator {
     }
     if (done) return passed();
     const elapsed = Math.max(0, this.clock.now() - run.startedAt);
-    // A run that never ends stays in its first stage.
-    const current = run.plan.neverEnds ? 0 : Math.floor(elapsed / this.stageMs);
+    const current = this.currentStage(run, elapsed);
     if (index < current) return passed();
     return { status: index === current ? 'running' : 'pending', outputs: [] };
+  }
+
+  // A run that never ends stays in its first stage that runs.
+  private currentStage(run: StartedRun, elapsed: number): number {
+    const from = run.plan.from ?? 0;
+    return run.plan.neverEnds
+      ? from
+      : from + Math.floor(elapsed / this.stageMs);
   }
 
   // A run ends when its last timed stage ends: the blocked one, or the last.
@@ -283,7 +302,7 @@ export class RunSimulator {
   private finishTime(run: StartedRun): number {
     if (run.endsAt !== undefined) return run.endsAt;
     const timed = (run.plan.block?.at ?? run.order.length - 1) + 1;
-    return run.startedAt + timed * this.stageMs;
+    return run.startedAt + (timed - (run.plan.from ?? 0)) * this.stageMs;
   }
 
   private newRunId(startedAt: number): string {

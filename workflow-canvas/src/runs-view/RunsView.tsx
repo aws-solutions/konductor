@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import Alert from '@cloudscape-design/components/alert';
 import Button, { type ButtonProps } from '@cloudscape-design/components/button';
+import Link from '@cloudscape-design/components/link';
 import {
   useEffect,
   useLayoutEffect,
@@ -45,7 +46,21 @@ import type { RunSource } from '../run-view/run-source';
 import { useRunCopy } from '../run-view/use-run-copy';
 import { runTiming } from '../run-view/run-timing';
 import { useRunClock } from '../run-view/use-run-clock';
+import { MessageText } from '../workflow/MessageText';
+import {
+  refusalAnnouncement,
+  RESUME_ASKING,
+  RESUME_REFUSED,
+  RESUME_UNSURE_OFF,
+  RESUME_WHILE_GOING,
+  notFollowedSentence,
+  resumedSentence,
+  type Resumed,
+  type ResumeRun,
+  type RunResumeState,
+} from './run-resume';
 import { useRunHarness } from './use-run-harness';
+import { useRunResume } from './use-run-resume';
 import './runs-view.css';
 
 /** The run the page already follows, so this place does not read it twice. */
@@ -129,11 +144,49 @@ function Row({
   );
 }
 
+/** What the opened run's head needs to offer Resume. */
+interface ResumeControl {
+  readonly state: RunResumeState;
+  /** Why Resume is off, when it is. */
+  readonly disabledReason: string | undefined;
+  readonly ask: () => void;
+}
+
+function ResumeRow({ control }: { control: ResumeControl }) {
+  const { state, disabledReason } = control;
+  return (
+    <>
+      <Button
+        disabled={disabledReason !== undefined}
+        disabledReason={disabledReason}
+        loading={state.kind === 'asking'}
+        onClick={control.ask}
+        data-testid="runs-resume"
+      >
+        Resume
+      </Button>
+      {disabledReason !== undefined && (
+        // Resume gives the same reason as its own description.
+        <span
+          className="wf-runs-muted"
+          data-testid="runs-resume-off"
+          aria-hidden="true"
+        >
+          {disabledReason}
+        </span>
+      )}
+    </>
+  );
+}
+
 function OpenedRun({
   row,
   runId,
   progress,
   failure,
+  resume,
+  resumedFrom,
+  onOpenRun,
   children,
   regionRef,
   onBack,
@@ -143,6 +196,11 @@ function OpenedRun({
   progress: RunProgress | undefined;
   /** Why the list of runs could not be read, if that happened. */
   failure: string | undefined;
+  /** Resume, on a server that serves it; shown only for a halted run. */
+  resume: ResumeControl | undefined;
+  /** The run this one resumed, when a resume started it. */
+  resumedFrom: string | undefined;
+  onOpenRun: (runId: string) => void;
   children: React.ReactNode;
   /** Held by the place, which moves the focus here when the run is opened. */
   regionRef: Ref<HTMLElement>;
@@ -153,6 +211,7 @@ function OpenedRun({
   // only stands in for: a list read that failed must not leave Running here
   // beside a floor that says the run passed.
   const state = openedState(progress, row);
+  const refused = resume?.state.kind === 'refused' ? resume.state : undefined;
   return (
     <section
       ref={regionRef}
@@ -183,7 +242,33 @@ function OpenedRun({
             {duration}
           </span>
         )}
+        {resume !== undefined && state?.token === 'halted' && (
+          <ResumeRow control={resume} />
+        )}
       </div>
+      {resumedFrom !== undefined && (
+        <p className="wf-runs-muted" data-testid="runs-resumed-from">
+          Resumed from{' '}
+          <Link variant="primary" onFollow={() => onOpenRun(resumedFrom)}>
+            {resumedFrom}
+          </Link>
+        </p>
+      )}
+      {refused && (
+        <Alert
+          type="error"
+          header={refused.refusal.header ?? RESUME_REFUSED}
+          data-testid="runs-resume-error"
+        >
+          <MessageText text={refused.refusal.sentence} />
+          {refused.refusal.fix !== undefined && (
+            <>
+              {' '}
+              <MessageText text={refused.refusal.fix} />
+            </>
+          )}
+        </Alert>
+      )}
       {failure !== undefined && (
         <Alert type="warning" data-testid="runs-error">
           {failure}
@@ -225,6 +310,13 @@ function OpenedRun({
  * Open and All runs each take away the control that was pressed, so the focus
  * moves with the screen: to the opened run's region on the way in, and back to
  * that row's Open button on the way out.
+ *
+ * On a server that lists `resumeRun`, a halted run, a stopped one included,
+ * has Resume in its head. The new run then takes its place here and the page
+ * follows it, and its head links back to the run it resumed while the page
+ * holds the answer of that resume. A refusal is an
+ * alert in the page's words, with the fix, and is said in the page's live
+ * region. A server that does not list `resumeRun` shows neither.
  */
 export function RunsView({
   runs,
@@ -243,6 +335,11 @@ export function RunsView({
   live,
   reasonSentence,
   outputReason,
+  resumeRun,
+  resumes,
+  runActive = false,
+  onResumed,
+  onAnnounce,
 }: {
   /** The past runs, as `GET /api/runs` lists them. */
   runs: readonly RunSummaryRow[];
@@ -286,6 +383,28 @@ export function RunsView({
   reasonSentence: ReasonSentence;
   /** Why no stage output is reported, on a server that reports none. */
   outputReason?: string | undefined;
+  /**
+   * Asks the server to resume a halted run; `undefined` without a session,
+   * and for a server that does not list `resumeRun`, which shows no Resume.
+   */
+  resumeRun?: ResumeRun | undefined;
+  /**
+   * The run each run this page resumed picked up, by the new run's id, from
+   * the answers of `resumeRun`. The list of runs does not carry
+   * `resumed_from`, and reading every opened run for it would be one more
+   * read of each, so a run resumed elsewhere names none.
+   */
+  resumes?: Readonly<Record<string, string>>;
+  /** Whether a run of this recipe is going, which keeps Resume off. */
+  runActive?: boolean;
+  /**
+   * Told of the new run once a resume is taken, so the page follows it. It
+   * answers whether the page did, which it does not while a start of its own
+   * is in flight.
+   */
+  onResumed?: (resumed: Resumed) => boolean;
+  /** Says a sentence in the page's live region. */
+  onAnnounce?: (text: string) => void;
 }) {
   const [opened, setOpened] = useState<string>();
   const rows = historyRows(runs);
@@ -321,6 +440,40 @@ export function RunsView({
     moveFocus.current = { to: 'row', runId };
     setOpened(undefined);
   };
+  // The new run takes the place of the one that was resumed when the page
+  // follows it, and the focus goes to its region, as Open sends it, because
+  // Resume goes with the old run's head.
+  const resume = useRunResume({
+    resume: resumeRun,
+    runId: opened,
+    onResumed: (resumed, stillOpen) => {
+      if (onResumed?.(resumed) === false) {
+        onAnnounce?.(notFollowedSentence(resumed));
+        refreshRuns();
+        return;
+      }
+      onAnnounce?.(resumedSentence(resumed));
+      if (stillOpen) open(resumed.runId);
+    },
+    // The run changed or the place was left, so this is said in the live
+    // region only, and the list is read again for any run it hid.
+    // It names the run, since another may be on screen by now.
+    onRefusedLate: (refusal, runId) => {
+      onAnnounce?.(`Run ${runId}: ${refusalAnnouncement(refusal)}`);
+      refreshRuns();
+    },
+  });
+  const resumeState = resume.state;
+  // A refusal with no answer may hide a run that started, so the list is
+  // read again for All runs to show it.
+  useEffect(() => {
+    if (resumeState.kind === 'asking') onAnnounce?.(RESUME_ASKING);
+    if (resumeState.kind === 'refused') {
+      onAnnounce?.(refusalAnnouncement(resumeState.refusal));
+      refreshRuns();
+    }
+  }, [resumeState, onAnnounce, refreshRuns]);
+  const resumedFrom = opened === undefined ? undefined : resumes?.[opened];
   // This place is mounted when it is opened and dropped when it is left, and
   // `GET /api/runs` lists the runs of other windows too, so the list is read
   // again on the way in rather than left as the page last read it.
@@ -432,6 +585,22 @@ export function RunsView({
         runId={opened}
         progress={progress}
         failure={failure}
+        resume={
+          resumeRun === undefined
+            ? undefined
+            : {
+                state: resumeState,
+                disabledReason: runActive
+                  ? RESUME_WHILE_GOING
+                  : resumeState.kind === 'refused' &&
+                      resumeState.refusal.unsure === true
+                    ? RESUME_UNSURE_OFF
+                    : undefined,
+                ask: resume.ask,
+              }
+        }
+        resumedFrom={resumedFrom}
+        onOpenRun={open}
         regionRef={openedRegion}
         onBack={() => back(opened)}
       >

@@ -588,6 +588,8 @@ fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Ru
         session_group: None,
         scope: None,
         workflow_hash: None,
+        output_hashes: Default::default(),
+        resumed_from: None,
     }
 }
 

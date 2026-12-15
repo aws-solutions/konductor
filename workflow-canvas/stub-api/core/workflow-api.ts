@@ -518,6 +518,103 @@ export class WorkflowApi {
   }
 
   /**
+   * Starts a new run that picks up a halted one at `fromStage`, or at its
+   * first stage that did not pass. The refusals come in the order of the
+   * contract: the run, its state, the kept workflow, the kept params,
+   * `fromStage`, then trust, a run that is active and the harness. The stub
+   * has no project files, so it never finds an output that changed.
+   */
+  resumeRun(
+    runId: string,
+    fromStage: string | undefined,
+  ): { run_id: string; resumed_from: string } {
+    this.findOtherRun();
+    const old = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
+    if (!old) throw new ApiError('not_found', 'There is no run with this id.');
+    if (old.status !== 'halted') {
+      throw cannotResume('not_halted', 'Only a halted run can be resumed.');
+    }
+    const text = this.runs.workflowText(runId);
+    if (text === undefined) {
+      throw cannotResume(
+        'workflow_not_kept',
+        'This run did not keep a copy of its workflow.',
+      );
+    }
+    const changed = () =>
+      cannotResume(
+        'workflow_changed',
+        'The workflow changed since this run started, so it cannot be resumed.',
+      );
+    if (this.changedSince(runId, old.workflow, text)) throw changed();
+    const check = checkWorkflowText(text, old.workflow);
+    if (!check.view) throw invalidWorkflow(check);
+    const view = check.view;
+    const names = view.stages.map((stage) => stage.name);
+    if (names.join('\n') !== old.order.join('\n')) throw changed();
+    const params = this.runParams.get(runId);
+    if (!params) {
+      throw cannotResume(
+        'params_not_kept',
+        'This run did not keep its params.',
+      );
+    }
+    const first = old.order.findIndex(
+      (name) => old.stages[name]?.status !== 'passed',
+    );
+    const from = fromStage === undefined ? first : names.indexOf(fromStage);
+    if (from === -1) {
+      throw new ApiError(
+        'bad_request',
+        '`from_stage` is not a stage of the workflow.',
+      );
+    }
+    if (from > first) {
+      throw cannotResume(
+        'from_stage_later',
+        `The run can resume from \`${old.order[first] ?? ''}\` or an earlier stage, the first stage that did not pass.`,
+      );
+    }
+    // The server looks for an active run before it plans again, so before trust.
+    const active = this.runs.activeRunId();
+    if (active) {
+      throw new ApiError(
+        'already_running',
+        'A run is already active in this workspace.',
+        { run_id: active },
+      );
+    }
+    // A shipped run needs trust only for a `run` check, as its start does, and is named by its `library/` id.
+    const shipped = this.runs.scopeOf(runId) === 'shipped';
+    const needsTrust = shipped
+      ? (view.intent.accept ?? []).some((check) => check.run !== undefined)
+      : this.trusted.get(old.workflow) !== sha256Hex(text);
+    if (needsTrust) {
+      throw trustRefusal(
+        shipped ? `library/${old.workflow}` : old.workflow,
+        this.behavior.trustQuestion,
+      );
+    }
+    if (this.behavior.harnessUnavailable) {
+      throw new ApiError(
+        'harness_unavailable',
+        `${HARNESS} is not installed.`,
+        { fix: `Install ${HARNESS} and sign in, then try again.` },
+      );
+    }
+    const newId = this.runs.start(
+      old.workflow,
+      names,
+      params.goal ?? '',
+      { ...this.planOfRun(view), from, resumedFrom: runId },
+      text,
+      this.runs.scopeOf(runId),
+    );
+    this.runParams.set(newId, { ...params });
+    return { run_id: newId, resumed_from: runId };
+  }
+
+  /**
    * The events of a run after the `seq` given, as far as they have happened.
    * `nextAt` says when the next one happens, for a caller that waits for it.
    */
@@ -708,6 +805,10 @@ function untrusted(name: string): ApiError {
   return new ApiError('trust_required', 'The workflow is not trusted yet.', {
     fix: `Run \`konductor flow trust ${name}\` in a terminal, then try again.`,
   });
+}
+
+function cannotResume(reason: string, message: string): ApiError {
+  return new ApiError('cannot_resume', message, { reason });
 }
 
 // A person at the terminal of `flow view` can have a question open about the
