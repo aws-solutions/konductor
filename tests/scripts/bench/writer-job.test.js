@@ -89,6 +89,24 @@ test('rules then vote, on the stub: rules.json, every vote, vote.json and rule-l
     const voteAgain = await runJob(args('vote', dir));
     assert.equal(voteAgain.code, 0);
     assert.equal(voteAgain.last.pending, 0);
+    // The stub writer is the anthropic seat's model, so that seat is the writer's family.
+    const voted = JSON.parse(
+      fs.readFileSync(path.join(folder, 'vote.json'), 'utf8'),
+    );
+    assert.deepEqual(voted.writer_seats, ['anthropic']);
+    assert.ok(
+      voted.rules.every((rule) => typeof rule.writer_decided === 'boolean'),
+    );
+
+    const skillFile = path.join(dir, 'skills', 'brew-log', 'SKILL.md');
+    fs.appendFileSync(skillFile, '\nA new line.\n');
+    const stale = await runJob(args('rules', dir, ['--dry-run']));
+    assert.equal(stale.code, 0, stale.err);
+    assert.equal(stale.last.pending, 0);
+    assert.match(
+      stale.out,
+      /brew-log: rules\.json was made from another SKILL\.md/,
+    );
   }));
 
 test('vote refuses before any call when rules.json is missing or holds a leak', () =>
