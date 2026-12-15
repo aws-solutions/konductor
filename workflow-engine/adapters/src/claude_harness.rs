@@ -932,7 +932,7 @@ impl Harness for ClaudeHarness<'_> {
                 &mut *self.note,
                 &mut notes,
                 format!(
-                    "stage `{stage}`: {count} typed message(s) were not sent, because the session ended first."
+                    "stage `{stage}`: {count} typed message(s) were not sent, because the session ended or stopped reading first."
                 ),
                 None,
             );

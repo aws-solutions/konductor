@@ -69,8 +69,8 @@ pub struct StartRequest<'a> {
     /// The hub of the server. The entry gives it to the store of the run as its sink, and to the harness as its console
     /// taps, so that the events of the run reach the readers of this server.
     pub events: &'a Arc<RunEvents>,
-    /// The typed input of the server. The entry gives it to the harness, which opens each stage in it, so that
-    /// `sendStageInput` reaches the stage that runs.
+    /// The typed input of the server. The entry gives the harness its handle for the new run
+    /// ([`StageInputs::for_run`]), which opens each stage in it, so that `sendStageInput` reaches the stage that runs.
     pub inputs: &'a StageInputs,
 }
 

@@ -343,7 +343,7 @@ impl RunEntry for TestEntry {
         let hold = self.hold.clone();
         let live = self.live.clone();
         let typed = self.typed.lock().unwrap().clone();
-        let inputs = request.inputs.clone();
+        let inputs = request.inputs.for_run(&run_id);
         let console = self.console.lock().unwrap().clone();
         let replies = self.replies.lock().unwrap().clone();
         let cwd = self.project.to_string_lossy().into_owned();

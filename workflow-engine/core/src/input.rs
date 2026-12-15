@@ -4,7 +4,8 @@
 //!
 //! The queue and the end of a turn share one lock. When a turn ends, the harness takes every queued message as the next
 //! turn, or with none closes the input so the stage can end. A message therefore either joins the next turn or is
-//! refused with [`InputRefusal::StageEnding`].
+//! refused with [`InputRefusal::StageEnding`]. The write of a turn happens outside the lock, so a session that is slow
+//! to read its input does not hold up a message sent meanwhile; that message waits for the turn after.
 
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -165,19 +166,27 @@ fn is_invisible(c: char) -> bool {
 }
 
 struct Open {
+    run: Option<Arc<str>>,
     stage: String,
     accepting: bool,
     ending: bool,
     queued: Vec<String>,
+    /// The messages of the turn being written, outside the lock, by [`Turns::turn_ended`].
+    sending: Option<Vec<String>>,
     turns: usize,
     writer: Option<UserLines>,
     ends_at_ms: Option<u64>,
 }
 
 /// The typed input of the stage that runs in this process. One stage runs at a time, so it holds at most one. The
-/// server that started the run keeps a clone and calls [`StageInputs::send`]; the harness opens the stage.
+/// server that started the run gives the harness a handle for that run ([`StageInputs::for_run`]), and the harness opens
+/// the stage through it. A handle reaches only a stage opened through a handle of the same run, so a message read as
+/// meant for a run that has since ended never reaches the next run's stage.
 #[derive(Clone, Default)]
-pub struct StageInputs(Arc<Mutex<Option<Open>>>);
+pub struct StageInputs {
+    slot: Arc<Mutex<Option<Open>>>,
+    run: Option<Arc<str>>,
+}
 
 impl fmt::Debug for StageInputs {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -190,14 +199,26 @@ impl StageInputs {
         StageInputs::default()
     }
 
+    /// A handle on the same input for the run `run_id`.
+    pub fn for_run(&self, run_id: &str) -> StageInputs {
+        StageInputs {
+            slot: Arc::clone(&self.slot),
+            run: Some(run_id.into()),
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, Option<Open>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.slot.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn reaches(&self, open: &Open, stage: &str) -> bool {
+        open.stage == stage && open.run == self.run
     }
 
     /// Queues `text` for the running stage `stage`, and gives how many messages wait ahead of it.
     pub fn send(&self, stage: &str, text: &str) -> Result<usize, InputRefusal> {
         let mut open = self.lock();
-        let Some(open) = open.as_mut().filter(|open| open.stage == stage) else {
+        let Some(open) = open.as_mut().filter(|open| self.reaches(open, stage)) else {
             return Err(InputRefusal::NotRunning);
         };
         if !open.accepting {
@@ -228,7 +249,7 @@ impl StageInputs {
     pub fn takes_input(&self, stage: &str) -> bool {
         self.lock()
             .as_ref()
-            .is_some_and(|open| open.stage == stage && open.accepting && !open.ending)
+            .is_some_and(|open| self.reaches(open, stage) && open.accepting && !open.ending)
     }
 
     /// When the time limit of `stage` ends, in milliseconds since the Unix epoch, while it takes input and the harness
@@ -236,7 +257,7 @@ impl StageInputs {
     pub fn ends_at_ms(&self, stage: &str) -> Option<u64> {
         self.lock()
             .as_ref()
-            .filter(|open| open.stage == stage && open.accepting && !open.ending)
+            .filter(|open| self.reaches(open, stage) && open.accepting && !open.ending)
             .and_then(|open| open.ends_at_ms)
     }
 
@@ -244,10 +265,12 @@ impl StageInputs {
     /// so a message to it is refused as [`InputRefusal::InputOff`] and not as not running.
     pub fn open(&self, stage: &str, accepting: bool) -> OpenStage {
         *self.lock() = Some(Open {
+            run: self.run.clone(),
             stage: stage.to_string(),
             accepting,
             ending: false,
             queued: Vec::new(),
+            sending: None,
             turns: 0,
             writer: None,
             ends_at_ms: None,
@@ -296,12 +319,19 @@ impl OpenStage {
         Turns(self.inputs.clone())
     }
 
-    /// Ends the stage's input and gives the messages that were queued but never sent, because the session ended first.
+    /// Ends the stage's input and gives the messages that were queued but never sent, because the session ended or
+    /// stopped reading first. A turn still being written counts as not sent.
     pub fn close(self) -> Vec<String> {
         self.inputs
             .lock()
             .take()
-            .map(|open| open.queued)
+            .map(|open| {
+                open.sending
+                    .into_iter()
+                    .flatten()
+                    .chain(open.queued)
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }
@@ -311,26 +341,43 @@ impl OpenStage {
 pub struct Turns(StageInputs);
 
 impl Turns {
-    /// Called when a turn of the session ends. Under the queue's lock, it sends every queued message as one user
-    /// message and gives them, or with none queued, closes the input. A send that fails closes the input too, and the
-    /// messages stay queued, so [`OpenStage::close`] gives them back as unsent. A turn end after that, or after the
-    /// stage closed, gives [`TurnEnd::Ending`] and sends nothing.
+    /// Called when a turn of the session ends. It takes every queued message and sends them as one user message, then
+    /// gives them, or with none queued, closes the input. The write runs outside the queue's lock, and a message sent
+    /// meanwhile waits for the next turn. A send that fails, or that the session does not read in time, closes the
+    /// input, and its messages go back to the queue, so [`OpenStage::close`] gives them back as unsent. A turn end after
+    /// that, or after the stage closed, gives [`TurnEnd::Ending`] and sends nothing.
     pub fn turn_ended(&self) -> TurnEnd {
+        let (mut writer, turn) = {
+            let mut guard = self.0.lock();
+            let Some(open) = guard.as_mut() else {
+                return TurnEnd::Ending;
+            };
+            if open.ending || open.queued.is_empty() {
+                return end_input(open);
+            }
+            let Some(writer) = open.writer.take() else {
+                return end_input(open);
+            };
+            open.turns += 1;
+            let messages = std::mem::take(&mut open.queued);
+            let turn = typed_turn(&messages);
+            open.sending = Some(messages);
+            (writer, turn)
+        };
+        let sent = writer.send_text(&turn).is_ok();
         let mut guard = self.0.lock();
-        let Some(open) = guard.as_mut() else {
+        // A stage closed during the write already gave the turn back as unsent.
+        let Some(open) = guard.as_mut().filter(|open| open.sending.is_some()) else {
             return TurnEnd::Ending;
         };
-        if open.ending || open.queued.is_empty() {
+        let messages = open.sending.take().unwrap_or_default();
+        if !sent {
+            open.queued.splice(0..0, messages);
+            writer.close();
             return end_input(open);
         }
-        let Some(writer) = open.writer.as_mut() else {
-            return end_input(open);
-        };
-        if writer.send_text(&typed_turn(&open.queued)).is_err() {
-            return end_input(open);
-        }
-        open.turns += 1;
-        TurnEnd::Next(std::mem::take(&mut open.queued))
+        open.writer = Some(writer);
+        TurnEnd::Next(messages)
     }
 
     /// Called when a turn of the session ends in an error. Nothing more is sent: the input is closed and the queued
@@ -410,6 +457,22 @@ mod tests {
         );
         assert_eq!(inputs.send("plan", "late"), Err(InputRefusal::StageEnding));
         assert_eq!(open.close(), ["one".to_string(), "two".to_string()]);
+    }
+
+    #[test]
+    fn a_handle_for_one_run_does_not_reach_the_stage_of_another() {
+        let inputs = StageInputs::new();
+        let open = inputs.for_run("run-b").open("plan", true);
+        open.set_ends_at(42);
+        let earlier = inputs.for_run("run-a");
+        assert_eq!(earlier.send("plan", "x"), Err(InputRefusal::NotRunning));
+        assert!(!earlier.takes_input("plan"));
+        assert_eq!(earlier.ends_at_ms("plan"), None);
+        assert_eq!(inputs.send("plan", "x"), Err(InputRefusal::NotRunning));
+        let current = inputs.for_run("run-b");
+        assert!(current.takes_input("plan"));
+        assert_eq!(current.ends_at_ms("plan"), Some(42));
+        assert_eq!(current.send("plan", "x"), Ok(0));
     }
 
     #[test]

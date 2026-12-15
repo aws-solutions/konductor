@@ -857,8 +857,8 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .map_err(io_error)?
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
-    let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
-    let mut answer = run_json(&store, &run, inputs);
+    let inputs = shared.inputs.for_run(&run.run_id);
+    let mut answer = run_json(&store, &run, Some(&inputs));
     if let Some(params) = kept_params(&store, run_id) {
         answer.insert("params", params);
     }
@@ -1172,14 +1172,14 @@ pub fn send_stage_input(
     send_stage_input_with(shared, run_id, stage, body, &|| {})
 }
 
-/// [`send_stage_input`], with `before_lock` called just before it takes the start lock, so a test can change the run
-/// while the send waits for it.
+/// [`send_stage_input`], with `before_send` called after the run was read as running and before the message is handed
+/// to the stage, so a test can change the run in between.
 pub(super) fn send_stage_input_with(
     shared: &Shared,
     run_id: &str,
     stage: &str,
     body: &Json,
-    before_lock: &dyn Fn(),
+    before_send: &dyn Fn(),
 ) -> Result<Reply, ApiError> {
     only_fields(body, &["text"])?;
     let Some(text) = text_of(body, "text")? else {
@@ -1215,29 +1215,24 @@ pub(super) fn send_stage_input_with(
     if run.status != RunStatus::Running {
         return Err(not_running());
     }
-    // A start holds this lock while it makes a run active and opens its first stage, so the run checked here is the
-    // one whose stage the message reaches.
-    before_lock();
-    let _one_start = shared
-        .starts
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if !started_here(shared, run_id) {
-        // A run that ended here, and a new one started, between the read above and this lock is not running.
-        let running = read_run(&store, run_id)
-            .map_err(io_error)?
-            .is_some_and(|run| run.status == RunStatus::Running);
-        return Err(if running {
-            ApiError::new("not_this_server")
-        } else {
-            not_running()
-        });
-    }
-    match shared.inputs.send(stage, &text) {
+    before_send();
+    // The handle reaches only a stage this server opened for this run, so the send needs no start lock: a run that
+    // ended, and a new one started, since the read above is refused here.
+    match shared.inputs.for_run(run_id).send(stage, &text) {
         Ok(queued) => {
             let mut body = Json::object();
             body.insert("queued", Json::number(queued));
             Ok(Reply { status: 202, body })
+        }
+        Err(InputRefusal::NotRunning) if !started_here(shared, run_id) => {
+            let running = read_run(&store, run_id)
+                .map_err(io_error)?
+                .is_some_and(|run| run.status == RunStatus::Running);
+            Err(if running {
+                ApiError::new("not_this_server")
+            } else {
+                not_running()
+            })
         }
         Err(InputRefusal::NotRunning) => Err(not_running()),
         Err(refusal) => Err(ApiError::new(refusal.code())),
@@ -1376,9 +1371,9 @@ pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> 
 }
 
 fn wrap(shared: &Shared, store: &FileRunStore, run: &Run) -> Json {
-    let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
+    let inputs = shared.inputs.for_run(&run.run_id);
     let mut body = Json::object();
-    body.insert("run", run_json(store, run, inputs));
+    body.insert("run", run_json(store, run, Some(&inputs)));
     body
 }
 

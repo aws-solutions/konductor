@@ -500,8 +500,8 @@ pub(crate) fn read_tail(
 const INPUT_WRITE_WAIT: Duration = Duration::from_secs(2);
 
 /// A session's standard input, written on a thread of its own, so a session that stops reading never blocks the caller.
-/// Each line waits up to [`INPUT_WRITE_WAIT`] for the thread to say whether it was written. The input ends when the
-/// [`UserLines`] that holds it is closed or dropped.
+/// Each line waits up to [`INPUT_WRITE_WAIT`] for the thread to say whether it was written, and a line not written by
+/// then counts as not arrived. The input ends when the [`UserLines`] that holds it is closed or dropped.
 struct ThreadedInput(mpsc::Sender<(String, mpsc::Sender<bool>)>);
 
 impl LinePipe for ThreadedInput {
@@ -510,12 +510,11 @@ impl LinePipe for ThreadedInput {
         self.0
             .send((format!("{line}\n"), done))
             .map_err(|_| PipeClosed)?;
+        // shortcut: a line that times out may still reach a session that starts reading later, though it was reported
+        // as not sent. Ending the session on a timeout would close that, if it shows up in practice.
         match written.recv_timeout(INPUT_WRITE_WAIT) {
             Ok(true) => Ok(()),
-            Ok(false) | Err(mpsc::RecvTimeoutError::Disconnected) => Err(PipeClosed),
-            // shortcut: a session that has not read its input for this long counts as reached, since the line is
-            // still on its way; a later failure is then not seen. Upgrade if a stalled reader shows in practice.
-            Err(mpsc::RecvTimeoutError::Timeout) => Ok(()),
+            _ => Err(PipeClosed),
         }
     }
 }
@@ -1386,6 +1385,25 @@ mod tests {
         stdin.1.store(true, Ordering::SeqCst);
         assert_eq!(input.write_line("second"), Err(PipeClosed));
         assert_eq!(input.write_line("third"), Err(PipeClosed));
+    }
+
+    #[test]
+    fn a_line_to_an_input_that_is_never_read_reports_that_it_did_not_arrive() {
+        struct NeverRead(mpsc::Receiver<()>);
+        impl Write for NeverRead {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                let _ = self.0.recv();
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let (_keep_stalled, stalled) = mpsc::channel();
+        let mut input = input_writer(NeverRead(stalled)).unwrap();
+        let began = std::time::Instant::now();
+        assert_eq!(input.write_line("first"), Err(PipeClosed));
+        assert!(began.elapsed() >= INPUT_WRITE_WAIT);
     }
 
     #[test]
