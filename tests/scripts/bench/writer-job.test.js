@@ -623,3 +623,61 @@ test(
       }
     }),
 );
+
+test('a tasks dry run refuses a stale approval and warns about a pending one; the README limit covers the projection', () =>
+  withTaskSkill(async (dir) => {
+    assert.equal((await runJob(taskArgs('rules', dir))).code, 0);
+    const judgeCall = async (callArgs) =>
+      callArgs.seat === 'openai' && callArgs.label.includes('-r02 ')
+        ? {
+            ok: true,
+            text: JSON.stringify({
+              endorse: false,
+              style_only: false,
+              reason: 'Not always.',
+            }),
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    assert.equal((await runJob(taskArgs('vote', dir), { judgeCall })).code, 0);
+    const dry = await runJob(
+      taskArgs('tasks', dir, ['--dry-run', '--max-usd', '5']),
+    );
+    assert.equal(dry.code, 0, dry.err);
+    assert.match(dry.out, /warning: .*no approval\.json/);
+    assert.ok(Number(/reserved at most USD ([0-9.]+)/.exec(dry.out)[1]) < 5);
+    assert.equal((await runJob(taskArgs('tasks', dir))).code, 1);
+    const pending = await runJob(taskArgs('tasks', dir, ['--dry-run']));
+    assert.equal(pending.code, 0, pending.err);
+    assert.match(pending.out, /wait for the owner/);
+    const folder = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+    );
+    fs.appendFileSync(path.join(folder, 'vote.json'), '\n');
+    const stale = await runJob(taskArgs('tasks', dir, ['--dry-run']));
+    assert.equal(stale.code, 1, stale.err);
+    assert.match(stale.out, /stale/);
+  }));
+
+test('a credential failure stops the tasks job (exit 4) with its last line', () =>
+  withTaskSkill(async (dir) => {
+    for (const step of ['rules', 'vote'])
+      assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+    const judgeCall = async (callArgs) =>
+      callArgs.label.startsWith('rules-tasks ')
+        ? {
+            ok: false,
+            text: '',
+            error:
+              'ExpiredTokenException: the security token included in the request is expired',
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    const result = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(result.code, 4, result.err);
+    assert.equal(result.last.stop.kind, 'credentials');
+  }));

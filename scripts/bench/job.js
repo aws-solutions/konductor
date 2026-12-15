@@ -46,7 +46,7 @@
  *   8   stopped, model: the first run was answered by a model other than the subject model
  *   9   stopped, systemic: 4 subject runs, checklists or judgments in a row whose every call failed (a provider or
  *       credential problem)
- *   74  stopped, io (rules and vote): a file of the rules writer could not be written; the calls made are booked
+ *   74  stopped, io (rules, vote and tasks): a file of the rules writer could not be written; the calls made are booked
  *   10  stopped, setup: the first run was invalid for a reason that is neither the skill nor the model (a result that
  *       names no model, tools beyond the grant, a tool outside the grant that ran, the `without` arm loading the skill)
  *   64  usage error, 66 missing input, 70 internal error, 74 I/O error (as in bench.js)
@@ -105,7 +105,7 @@ Exit codes
   7   stop: security             8   stop: wrong model      9   stop: systemic
   10  stop: setup
   64  usage error  66  missing input  70  internal error
-  74  I/O error; for rules and vote with a last line, a writer file cannot be written (stop io)
+  74  I/O error; for rules, vote and tasks with a last line, a writer file cannot be written (stop io)
 
 Start a job in the background with scripts/bench/launch.js. See scripts/bench/README.md.
 `;
@@ -169,7 +169,7 @@ async function pairsJob(request, { dryRun, print, pairsOptions }) {
   };
 }
 
-/** The rules and vote jobs of the rules writer: the summary and its last line. Each failed skill is printed. */
+/** The rules, vote and tasks jobs of the rules writer: the summary and its last line. Each failure is printed. */
 async function writerJob(request, { dryRun, print, writerOptions }) {
   const summary = await runWriter({
     layout: request.layout,

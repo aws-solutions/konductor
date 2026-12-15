@@ -13,22 +13,26 @@
  * All three are PAID unless --dry-run or the stub provider is used. The writer folder is shared by every run id: a skill's
  * rules and votes do not belong to one run, and the ledger still books each call under the run that made it.
  *
- * Order of work, the same for both:
+ * Order of work, the same for all three:
  *   1. Control skills are refused: their rules are written by hand and committed with the bench.
  *   2. Every selected skill's SKILL.md is read. A skill whose SKILL.md makes the extract prompt, with its largest
  *      repair, too long for one call is refused. For `vote`, the settings must hold exactly 3 judge seats, because the
  *      kept rule counts 2 of 3, and each rules.json is read and checked (rules-vote.js loadForVote): a rules file that
  *      fails a check, or was made from another SKILL.md, refuses the job before any call, because a seat would be
- *      shown a text that could reveal the skill.
+ *      shown a text that could reveal the skill. For `tasks`, each skill must have a finished vote of its current
+ *      rules, enough kept rules and sections for a valid set, readable batches made from these rules, and a current
+ *      approval (rules-approval.js); a missing approval is written and the job waits for the owner.
  *   3. The projection must fit under max_usd with what the run has already spent or reserved. It prices every
  *      pending call at the ceiling the ledger reserves for it (call-ceiling.js): for `rules` all 3 calls of every
- *      pending skill, the repairs at the largest repair prompt; for `vote` one try of every pending vote. A vote that
+ *      pending skill, the repairs at the largest repair prompt; for `vote` one try of every pending vote; for `tasks` all 3
+ *      calls of every pending batch, the same way. A vote that
  *      needs a retry can go past it, and the ledger then stops the job at max_usd. The ledger refuses each call that
  *      would pass a limit.
  *   4. Fresh credentials are exported once, and every call checks they are more than 3 minutes from expiry.
  *
- * Results. `done`: every skill has its rules (rules), or every rule has a finished vote from every seat (vote).
- * `partial`: a skill has no passing reply after its attempts, or a vote failed; a rerun tries them again. `stopped`:
+ * Results. `done`: every skill has its rules (rules), every rule has a finished vote from every seat (vote), or every
+ * skill has both batches (tasks). `partial`: a skill or a batch has no passing reply after its attempts, or a vote
+ * failed; a rerun tries them again. `stopped`:
  * credentials, a spend stop, a ledger that cannot be used, a writer file that cannot be written (`io`), or a systemic
  * failure; finished files are kept.
  *
@@ -164,7 +168,7 @@ function createCall({
 }
 
 /**
- * Runs a writer job. Options: layout, config, skills, step ('rules' or 'vote'), dryRun, log, judgeCall,
+ * Runs a writer job. Options: layout, config, skills, step ('rules', 'vote' or 'tasks'), dryRun, log, judgeCall,
  * getCredentials, now, writer (extra options for the step: sleep, delayMs). Returns
  * { status, refused, stop, warnings, step, skills, done, pending, calls, projected_usd, results, usd, estimated }.
  */
@@ -566,7 +570,13 @@ function planTasks({ layout, config, inputs, dryRun, ceilingOf, summary }) {
           return null;
         }
         if (!(error instanceof approval.ApprovalError)) throw error;
-        if (dryRun || error.pending) waiting.push(error.message);
+        // A dry run writes nothing, so a missing or unapproved list is only a warning there; any other problem is
+        // refused as a real run would refuse it.
+        if (
+          error.pending ||
+          (dryRun && /no approval\.json/.test(error.message))
+        )
+          waiting.push(error.message);
         else problems.push(error.message);
         if (!dryRun) continue;
       }
@@ -590,7 +600,7 @@ function planTasks({ layout, config, inputs, dryRun, ceilingOf, summary }) {
   for (const message of waiting) summary.warnings.push(message);
   // Every pending batch at its worst: ATTEMPTS calls at the largest repair prompt. A second batch's list of first-batch
   // situations is not known yet, so it is priced at its largest size.
-  const avoidAllowance = 'x'.repeat(checksAvoidBytes());
+  const avoidAllowance = 'x'.repeat(tasksStep.AVOID_LIST_MAX_BYTES);
   const worstOf = (entry, batch) => {
     const prompt = `${tasksStep.buildPrompt(entry.input, { batch })}${batch === tasksStep.BATCHES[0] ? '' : avoidAllowance}`;
     const repair = `${prompt}${'x'.repeat(tasksStep.REPAIR_ALLOWANCE_BYTES)}`;
@@ -619,7 +629,7 @@ function planTasks({ layout, config, inputs, dryRun, ceilingOf, summary }) {
         tasksStep.buildPrompt(entry.input, { batch: tasksStep.BATCHES[0] }),
         'utf8',
       ) +
-      checksAvoidBytes() +
+      tasksStep.AVOID_LIST_MAX_BYTES +
       tasksStep.REPAIR_ALLOWANCE_BYTES;
     if (bytes > opencode.MAX_PROMPT_BYTES)
       tooLong.push(
@@ -647,9 +657,6 @@ function planTasks({ layout, config, inputs, dryRun, ceilingOf, summary }) {
     ),
   };
 }
-
-/** Bytes the first batch's situations add to the second batch's prompt at most: a header and one line per task. */
-const checksAvoidBytes = () => 1000 + 8 * 400;
 
 module.exports = {
   EXTRACT_CONCURRENCY,

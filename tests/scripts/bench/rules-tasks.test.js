@@ -512,3 +512,37 @@ test('a rule dropped as style only although 2 or 3 seats endorse it is flagged',
     /kept by all three seats or dropped by all three/,
   );
 });
+
+test('assertApproved refuses a missing file, another skill, a text approved, and no basis', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    const paths = await voted(layout);
+    const summary = inputOf(layout).votes;
+    const check = () =>
+      approval.assertApproved({ layout, skill: fixture.SKILL, summary });
+    assert.throws(check, /no approval\.json/);
+    approval.ensureApproval({ layout, skill: fixture.SKILL, summary });
+    const files = approval.approvalFiles(paths);
+    const record = JSON.parse(fs.readFileSync(files.json, 'utf8'));
+    for (const bad of [
+      { ...record, skill: 'other-skill' },
+      { ...record, approved: 'yes' },
+      { ...record, basis: undefined },
+    ]) {
+      fs.writeFileSync(files.json, JSON.stringify(bad));
+      assert.throws(check, /is not an approval file/);
+    }
+  }));
+
+test('the evidence of a second-batch call records the first-batch task each new task comes closest to', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    await voted(layout);
+    const { call } = scriptedCall([ok(goodReply())]);
+    await run(layout, call);
+    const files = tasks.taskPaths(layout, fixture.SKILL, 'w2');
+    const record = JSON.parse(fs.readFileSync(files.rawFile(1), 'utf8'));
+    assert.equal(record.closest.length, 8);
+    assert.equal(record.closest[0].with, `${fixture.SKILL}-rules-1`);
+    assert.equal(record.closest[0].shingle, 1);
+  }));

@@ -70,8 +70,15 @@ const REPAIR_REPLY_BYTES = 45000;
 /** Bytes a repair call adds to the first prompt at most: the rejected reply, the problems and the framing lines. */
 const REPAIR_ALLOWANCE_BYTES =
   REPAIR_REPLY_BYTES + LISTED_PROBLEMS * PROBLEM_CHARS * 3 + 2000;
-/** The longest first sentence of a first-batch task shown in the second batch's prompt. */
+/** The longest first sentence, and title, of a first-batch task shown in the second batch's prompt. */
 const SITUATION_CHARS = 160;
+const AVOID_TITLE_CHARS = 120;
+/**
+ * Bytes the first batch's situations add to the second batch's prompt at most: the header, and one line per task of
+ * a capped title and situation at up to 3 bytes a character.
+ */
+const AVOID_LIST_MAX_BYTES =
+  1000 + 8 * (AVOID_TITLE_CHARS + SITUATION_CHARS + 10) * 3;
 const REASON_CHARS = 400;
 const RAW_TEXT_CHARS = 60000;
 
@@ -330,7 +337,10 @@ function buildPrompt(input, { batch, avoid = null, previous = null } = {}) {
   if (avoid)
     lines.push(
       `Situations already used. A first set of ${avoid.length} tasks exists for this skill; you write a new set that tests the same rules. Do not reuse, reword or continue any of these situations. Choose other domains, other facts, other pasted material and another shape of request. A task whose request is too close to one of them is rejected.`,
-      ...avoid.map((task) => `- ${task.title} | ${task.situation}`),
+      ...avoid.map(
+        (task) =>
+          `- ${String(task.title).slice(0, AVOID_TITLE_CHARS)} | ${task.situation}`,
+      ),
       '',
     );
   lines.push(
@@ -437,6 +447,25 @@ function closeness(textA, textB) {
     shingle: Number(shingle.toFixed(3)),
     words: Number((union ? shared / union : 0).toFixed(3)),
   };
+}
+
+/**
+ * For each task, the task of `avoid` it comes closest to and how close: [{ id, with, shingle, words }]. Kept as
+ * evidence of every call that reached the check, so the limits can be judged on passing sets too.
+ */
+function closestTo(tasks, avoid) {
+  return tasks.map((task) => {
+    let best = { with: null, shingle: 0, words: 0 };
+    for (const other of avoid) {
+      const near = closeness(task.prompt || '', other.prompt || '');
+      if (
+        near.shingle > best.shingle ||
+        (near.shingle === best.shingle && near.words > best.words)
+      )
+        best = { with: other.id, ...near };
+    }
+    return { id: task.id, ...best };
+  });
 }
 
 /** Problems for tasks too close to a task they must not repeat ([{ id, title, prompt }]). */
@@ -556,7 +585,13 @@ function checkTaskReply({ input, batch, text, avoid }) {
       ].map(printable)
     : [];
   const errors = [...result.errors, ...extra];
-  return { ...result, ok: errors.length === 0, errors };
+  return {
+    ...result,
+    ok: errors.length === 0,
+    errors,
+    closest:
+      avoid && result.tasks.length ? closestTo(result.tasks, avoid) : null,
+  };
 }
 
 // ---- running ---------------------------------------------------------------------------------------------------
@@ -580,6 +615,7 @@ function callRecord({
   accepted,
   now,
   redactor,
+  closest = null,
 }) {
   return {
     skill,
@@ -607,6 +643,7 @@ function callRecord({
           ),
         }
       : {}),
+    ...(closest ? { closest } : {}),
     ts: now().toISOString(),
   };
 }
@@ -756,6 +793,7 @@ async function writeTaskBatch({
         number,
         result,
         problems: check.errors,
+        closest: check.closest || null,
         accepted,
         now,
         redactor,
@@ -892,6 +930,7 @@ module.exports = {
   TASKS_MAX_OUTPUT_TOKENS,
   TASKS_MIN_TIMEOUT_MS,
   REPAIR_ALLOWANCE_BYTES,
+  AVOID_LIST_MAX_BYTES,
   TaskInputError,
   WriterWriteError,
   taskPaths,
@@ -903,6 +942,7 @@ module.exports = {
   avoidFor,
   buildPrompt,
   closeness,
+  closestTo,
   avoidProblems,
   toolItemProblems,
   checkTaskReply,
