@@ -19,7 +19,7 @@ import {
 import { attentionFor, type Attention } from '../execution/core/attention';
 import type { FollowedRun } from '../execution/core/run-follow';
 import { historyRows, type RunSummaryRow } from '../execution/core/run-history';
-import { rowOf } from '../execution/core/runs-place';
+import { hasEnded, rowOf } from '../execution/core/runs-place';
 import { stageDeclared } from '../execution/core/stage-panel';
 import type { StageSpans } from '../execution/core/stage-clock';
 import { useStageClock } from '../execution/use-stage-clock';
@@ -439,8 +439,10 @@ export function useRunController({
   const status = follow.status.kind;
   // The follower has its own finished state: the server can report a run as
   // over in a read that brings no `run_finished` event, and the run has then
-  // ended all the same.
-  const runFinished = status === 'finished' || run?.outcome !== undefined;
+  // ended all the same. A run taken from the list has ended too: only a row
+  // the list has as ended is taken, so it never reads as a run going.
+  const runFinished =
+    status === 'finished' || run?.outcome !== undefined || runFromList;
   const ended = status === 'finished' || status === 'failed';
   const gone = status === 'session_lost';
   const history = useRunHistory({
@@ -455,7 +457,7 @@ export function useRunController({
   // to whoever started it, and a Run pressed here joins it through the
   // server's 409. An older run shown under it would read as the last one.
   const top = historyRows(history.runs)[0];
-  const newest = top?.status === 'running' ? undefined : top?.run_id;
+  const newest = hasEnded(top) ? top?.run_id : undefined;
   if (newest !== newestListed) setNewestListed(newest);
   // A run that has ended, or one that cannot be followed any more, must not
   // be taken up again by a reload. What the view shows is left as it is.

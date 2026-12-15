@@ -524,6 +524,17 @@ describe('useRunController, the newest run of the list', () => {
     expect(result.current.lifecycle.error).toBeUndefined();
   });
 
+  it('treats it as ended, not a run going, before its events are read', async () => {
+    const { result } = following({
+      listRuns: vi.fn(() => Promise.resolve([LISTED])),
+    });
+    await act(async () => {});
+
+    expect(result.current.runId).toBe('listed-run');
+    expect(result.current.runGoing).toBe(false);
+    expect(result.current.canStart).toBe(true);
+  });
+
   it('keeps it on show when the server refuses a start, and says why', async () => {
     const { result, started } = following({
       listRuns: vi.fn(() => Promise.resolve([LISTED])),
