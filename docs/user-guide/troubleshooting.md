@@ -391,9 +391,9 @@ konductor doctor
 
 | Message says | Cause | Fix |
 | --- | --- | --- |
-| The canvas page was not found | This `konductor` has no page in it, as in a build from a checkout, or `HOME` is not set to a usable folder | Install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. The page is built into the program. For a checkout build only, run `npm run build` in `workflow-canvas/` and set `KONDUCTOR_CANVAS_DIR` to the full path of its `dist/` |
+| The canvas page was not found | `KONDUCTOR_CANVAS_DIR` is set to a folder with no `index.html`. When it is set, `flow view` looks nowhere else. Or this `konductor` has no page in it, as in a build from a checkout, or `HOME` is not set to a usable folder | If you set `KONDUCTOR_CANVAS_DIR`, point it at a built page or unset it. Otherwise install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. The page is built into the program. For a checkout build only, run `npm run build` in `workflow-canvas/` and set `KONDUCTOR_CANVAS_DIR` to the full path of its `dist/` |
 | The canvas page in this program could not be unpacked | `~/.konductor/canvas/`, or a folder in it, is a link, is open to other users, or cannot be written | Remove the folder the message names, then run `flow view` again |
-| The page folder ... is not served | Other users can write to a file or folder of the page | Make the page folder writable by you only |
+| The page folder ... is not served | A file or folder of the page can be written by every user, cannot be read, or the folder holds more than 10,000 entries | Make the page folder writable by you only, or set `KONDUCTOR_CANVAS_DIR` to a built page |
 | The canvas server could not bind | The port is taken | Pick another port with `--port` |
 | The canvas server could not start | The system gave no port | Try again, or name one with `--port` |
 
