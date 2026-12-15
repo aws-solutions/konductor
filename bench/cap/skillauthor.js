@@ -23,6 +23,7 @@ const WRITER = 'glm-5';
 const REVIEWER = 'deepseek-3.2';
 const { normalizeForMatch, validateTasks, validateBuckets } = require('./baselineformats.js');
 const { DRAFTS_DIR, filesOf, writeDraft, sourceFromBaseline } = require('./skillsource.js');
+const { scanText } = require('./baselineverify.js');
 const { familyOf } = require('../judge/family.js');
 const { stageSkill } = require('./outsideskill.js');
 // The reviewers a review-only run may name: the calibrated families that pass (Ergo kappa 0.45, luna 0.44, 2026-12-05).
@@ -169,6 +170,16 @@ function formatNotes({ skill, repo, ruleSet, tasks }) {
     for (const m of (kind === 'tasks' ? validateTasks : validateBuckets)(obj, ctx).errors) {
       const id = idOf(m);
       if (id) notes.set(id, [notes.get(id), m].filter(Boolean).join('; '));
+    }
+  }
+  // The frozen verifier also scans each file's text (credential-shaped text, home-directory paths, 12-digit numbers);
+  // scan each task the same way here, so such a task goes to the fix and not into a draft the verifier refuses
+  // (12-15: row 46b, prompts with paths like /home/dev/myapp in 6 skills).
+  for (const t of tasks) {
+    for (const f of scanText('task', JSON.stringify(t))) {
+      const what = f.slice('task: '.length);
+      const m = /home-directory/.test(what) ? `${what}: use a neutral path such as /srv/app or ./app` : `${what}: remove it`;
+      notes.set(t.id, [notes.get(t.id), m].filter(Boolean).join('; '));
     }
   }
   return notes;

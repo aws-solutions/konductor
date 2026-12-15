@@ -73,8 +73,10 @@ if (prompt.startsWith('You write benchmark tasks')) {
   const fixed = (id) => kind === 'skill-fix' && !list('FAKE_KP_NOFIX').includes(id);
   // FAKE_KP_SHORT: task ids written with a prompt under the word floor and a 4-item rubric; the fix mends the rubric only.
   const short = (id) => list('FAKE_KP_SHORT').includes(id);
+  // FAKE_KP_HOMEPATH: task ids written with a home-directory path in the prompt; the fix writes it without one.
+  const home = (id) => list('FAKE_KP_HOMEPATH').includes(id) && kind === 'skill-write' ? ' The repo sits in /home/dev/app/ on the laptop.' : '';
   reply = { tasks: ids.map((id) => ({ id, title: `Case ${id}`, section: 'Steps', why: 'the skill changes the answer',
-    prompt: short(id) ? `Review this plan please (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}` : `A team is about to ship a change to their service and pasted the plan below, with the steps, the people involved, the systems it touches and the checks they will run before and after the switch. They want a careful review that says what is missing and what to do first (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}`,
+    prompt: short(id) ? `Review this plan please (case ${id.split('-').pop()}).${fixed(id) ? ' FIXED' : ''}` : `A team is about to ship a change to their service and pasted the plan below, with the steps, the people involved, the systems it touches and the checks they will run before and after the switch. They want a careful review that says what is missing and what to do first (case ${id.split('-').pop()}).${home(id)}${fixed(id) ? ' FIXED' : ''}`,
     rubric: Array.from({ length: short(id) && kind === 'skill-write' ? 4 : 5 }, (_, i) => [kept[i % kept.length], `The answer covers point ${i + 1} of its rule.`]) })) };
 } else if (prompt.startsWith('You repair the rules')) {
   // The rules rewrite of `cap skill-author --rewrite-gone`: each rule to replace gets, in order, a body line of the skill

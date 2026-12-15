@@ -18,7 +18,7 @@ const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -147,6 +147,16 @@ test('a fix that leaves a format error is caught on the recheck and dropped, so 
   const tasks = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-b.json'), 'utf8'));
   assert.equal(tasks.scenarios.length, 7);
   assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
+});
+
+test('a task whose text the frozen verifier would refuse (a home-directory path) goes to the fix step, so the draft verifies (12-15: row 46b)', (t) => {
+  const r = rig(t);
+  const res = withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_HOMEPATH: `${SKILL}-a-3` }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.deepEqual(res.problems, [], 'the draft passes the verifier');
+  assert.equal(res.status, 'written');
+  assert.equal(r.calls().filter((c) => c.endsWith('skill-fix')).length, 1, 'the task was sent to the fix');
+  const tasks = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-a.json'), 'utf8'));
+  assert.ok(!tasks.scenarios.some((s) => s.prompt.includes('/home/')));
 });
 
 test('a rule quote that drops only the markdown marks of SKILL.md is kept as the verbatim SKILL.md text; a changed word is not (12-15: D-457)', () => {
