@@ -1092,6 +1092,67 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_prune_of_runs_started_in_the_same_minute_keeps_the_newest_by_run_id() {
+        let project = Scratch::new("workflow-run-store-prune-minute");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let mut ids: Vec<String> = (0..3)
+            .map(|_| {
+                let run_id = store.reserve("20261105-1200").unwrap();
+                store.write_state(&run_id, "{}").unwrap();
+                store
+                    .write_stage_output(&run_id, 0, "plan", "kept\n")
+                    .unwrap();
+                run_id
+            })
+            .collect();
+        // Within one minute the run ids sort by their random end, not by start order.
+        ids.sort();
+        store.prune_stage_outputs(2);
+        let stages = |run_id: &str| store.runs_dir().join(run_id).join(STAGES_DIR);
+        assert!(!stages(&ids[0]).exists());
+        assert!(stages(&ids[1]).is_dir() && stages(&ids[2]).is_dir());
+        for run_id in &ids {
+            assert!(store.runs_dir().join(run_id).join(STATE_FILE).is_file());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_prune_that_cannot_remove_one_run_still_removes_the_next() {
+        use std::os::unix::fs::PermissionsExt;
+        let project = Scratch::new("workflow-run-store-prune-stuck");
+        let mut store = FileRunStore::open(&project).unwrap();
+        let ids: Vec<String> = (0..3)
+            .map(|n| {
+                let run_id = store.reserve(&format!("20261105-12{n:02}")).unwrap();
+                store.write_state(&run_id, "{}").unwrap();
+                store
+                    .write_stage_output(&run_id, 0, "plan", "kept\n")
+                    .unwrap();
+                run_id
+            })
+            .collect();
+        // A folder its owner may not write into cannot be emptied, so the remove of the oldest run fails.
+        let stuck = store
+            .runs_dir()
+            .join(&ids[0])
+            .join(STAGES_DIR)
+            .join("stuck");
+        fs::create_dir(&stuck).unwrap();
+        fs::write(stuck.join("file"), "x").unwrap();
+        fs::set_permissions(&stuck, fs::Permissions::from_mode(0o500)).unwrap();
+        store.prune_stage_outputs(1);
+        fs::set_permissions(&stuck, fs::Permissions::from_mode(0o700)).unwrap();
+        let stages = |run_id: &str| store.runs_dir().join(run_id).join(STAGES_DIR);
+        assert!(stages(&ids[0]).exists());
+        assert!(!stages(&ids[1]).exists());
+        assert!(stages(&ids[2]).join("0-plan.jsonl").is_file());
+        for run_id in &ids {
+            assert!(store.runs_dir().join(run_id).join(STATE_FILE).is_file());
+        }
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_prune_follows_no_link() {

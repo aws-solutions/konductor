@@ -1321,6 +1321,19 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_tail_says_it_dropped_bytes_even_when_what_is_left_is_exactly_its_keep() {
+        // 21 bytes in one push fill past twice the keep, so the buffer is cut back to exactly 10.
+        let tail = fed(&[b'a'; 21], 10, 0, 21);
+        assert_eq!(tail.bytes.len(), 10);
+        assert_eq!(tail.kept(10), ("a".repeat(10), true));
+        assert_eq!(
+            fed(b"short", 10, 0, 5).kept(10),
+            ("short".to_string(), false)
+        );
+        assert_eq!(fed(&[b'b'; 15], 10, 0, 15).kept(10), ("b".repeat(10), true));
+    }
+
     /// A reader of `keep` tail bytes and `keep_head` head bytes that was fed `text` in chunks of `chunk` bytes.
     fn fed(text: &[u8], keep: usize, keep_head: usize, chunk: usize) -> Tail {
         let mut tail = Tail {

@@ -1606,6 +1606,73 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_final_message_near_the_cap_keeps_its_first_line_unless_the_launcher_cut_it() {
+        let cap = MAX_SESSION_OUTPUT_BYTES;
+        // A whole text near the cap, such as a Claude result, is not taken for a cut one.
+        for len in [cap - 4, cap - 3, cap - 2, cap, cap + 1] {
+            let message = format!("first\n{}", "x".repeat(len - 6));
+            assert_eq!(message.len(), len);
+            let whole = records(&stage_records(&outcome(&message, "", &[])));
+            let expected = &message[len.saturating_sub(MAX_KEPT_FINAL_BYTES)..];
+            assert_eq!(text_of(&whole, "final"), expected, "{len}");
+            let cut = records(&stage_records(&cut_by_launcher(&message, "")));
+            assert!(text_of(&cut, "final").starts_with("xxx"), "{len}");
+            assert!(
+                text_of(&cut, "cut").contains("only its end was kept"),
+                "{len}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_character_across_byte_8192_stays_whole_in_its_record() {
+        let message = format!(
+            "{}\u{1f600}{}",
+            "a".repeat(MAX_RECORD_BYTES - 2),
+            "b".repeat(10)
+        );
+        let kept = records(&stage_records(&outcome(&message, "", &[])));
+        assert_eq!(kept.len(), 2, "{kept:?}");
+        assert_eq!(kept[0].1.len(), MAX_RECORD_BYTES - 2);
+        assert!(kept[1].1.starts_with('\u{1f600}'));
+        assert_eq!(text_of(&kept, "final"), message);
+    }
+
+    #[test]
+    fn a_character_across_the_mebibyte_cut_is_dropped_whole_and_counted() {
+        // The cut falls 2 bytes into the 4-byte character.
+        let message = format!(
+            "{}\u{1f600}{}",
+            "a".repeat(8),
+            "b".repeat(MAX_KEPT_FINAL_BYTES - 2)
+        );
+        let kept = records(&stage_records(&outcome(&message, "", &[])));
+        let final_text = text_of(&kept, "final");
+        assert!(final_text.starts_with('b'));
+        assert_eq!(final_text.len(), MAX_KEPT_FINAL_BYTES - 2);
+        let dropped = message.len() - final_text.len();
+        assert_eq!(
+            text_of(&kept, "cut"),
+            format!("The first {dropped} bytes of the final message were not kept.")
+        );
+    }
+
+    #[test]
+    fn a_one_line_final_message_of_a_mebibyte_is_kept_whole_unless_the_launcher_cut_it() {
+        let message = "x".repeat(MAX_KEPT_FINAL_BYTES);
+        let whole = records(&stage_records(&outcome(&message, "", &[])));
+        assert_eq!(whole.len(), MAX_KEPT_FINAL_BYTES / MAX_RECORD_BYTES);
+        assert_eq!(text_of(&whole, "final"), message);
+        assert_eq!(text_of(&whole, "cut"), "");
+        let cut = records(&stage_records(&cut_by_launcher(&message, "")));
+        assert_eq!(text_of(&cut, "final"), "");
+        assert_eq!(
+            text_of(&cut, "cut"),
+            launcher_cut("final message", MAX_SESSION_OUTPUT_BYTES)
+        );
+    }
+
     /// An outcome whose final message and stderr tail, each when not empty, the launcher cut at their start.
     fn cut_by_launcher(final_message: &str, errors_tail: &str) -> SessionOutcome {
         SessionOutcome {
