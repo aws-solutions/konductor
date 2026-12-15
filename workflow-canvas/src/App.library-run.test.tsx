@@ -358,11 +358,12 @@ describe('App, a Library recipe run as it ships', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Run: open the Run view to start a run',
+        name: 'Run: open the goal of a run in the Run view',
       }),
     );
     expect(titleFile()).toBe('hello');
-    startRunFromHeader();
+    // Run in Design opens the goal panel, so its Run starts the run.
+    fireEvent.click(screen.getByTestId('run-start'));
 
     await vi.waitFor(() => expect(next.startRun).toHaveBeenCalledTimes(2));
     expect(vi.mocked(next.startRun).mock.calls[1]?.[0]).toBe('hello');
