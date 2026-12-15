@@ -45,9 +45,9 @@
  *   8   stopped, model: the first run was answered by a model other than the subject model
  *   9   stopped, systemic: 4 subject runs, checklists or judgments in a row whose every call failed (a provider or
  *       credential problem)
- *   74  stopped, io (rules and vote): a file of the rules writer could not be written; the calls made are booked
  *   10  stopped, setup: the first run was invalid for a reason that is neither the skill nor the model (a result that
  *       names no model, tools beyond the grant, a tool outside the grant that ran, the `without` arm loading the skill)
+ *   74  stopped, io (rules and vote): a file of the rules writer could not be written; the calls made are booked
  *   64  usage error, 66 missing input, 70 internal error, 74 I/O error (as in bench.js)
  */
 'use strict';

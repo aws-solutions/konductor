@@ -211,7 +211,7 @@ async function runWriter({
     const model = rubricWriterModel(config);
     const jobs = inputs.map((input) => ({ ...input, model }));
     const pending = jobs.filter(
-      (job) => extract.skillState(layout, job.skill) === 'pending',
+      (job) => extract.skillState(layout, job.skill, job.skillMd) === 'pending',
     );
     // Every pending skill at its worst: the first call and ATTEMPTS - 1 repairs at the largest repair prompt.
     const worstOf = (job) => {
@@ -230,8 +230,13 @@ async function runWriter({
     };
     summary.skills = jobs.map((job) => ({
       skill: job.skill,
-      state: extract.skillState(layout, job.skill),
+      state: extract.skillState(layout, job.skill, job.skillMd),
     }));
+    for (const entry of summary.skills)
+      if (entry.state === 'stale')
+        summary.warnings.push(
+          `${entry.skill}: rules.json was made from another SKILL.md and is not replaced; move it aside to extract again`,
+        );
   } else {
     const seats = vote.seatsOf(config);
     if (seats.length !== VOTE_SEATS) {
@@ -277,6 +282,7 @@ async function runWriter({
       jobs,
       loaded,
       seats,
+      writerModel: rubricWriterModel(config),
       done: jobs.length - pending.length,
       calls: pending.length,
       // One try per vote at its ceiling; a retry is booked by the ledger, which stops the job at max_usd.
@@ -323,6 +329,7 @@ async function runWriter({
             skill: entry.skill,
             loaded: entry.loaded,
             seats: plan.seats,
+            writerModel: plan.writerModel,
           });
     } catch (error) {
       if (!(error instanceof extract.WriterWriteError)) throw error;
@@ -422,6 +429,7 @@ async function runWriter({
             skill: entry.skill,
             loaded: entry.loaded,
             seats: plan.seats,
+            writerModel: plan.writerModel,
           }).totals,
       );
       summary.results = {
@@ -461,6 +469,7 @@ async function runWriter({
             skill: entry.skill,
             loaded: entry.loaded,
             seats: plan.seats,
+            writerModel: plan.writerModel,
           });
         } catch (writeError) {
           if (!(writeError instanceof extract.WriterWriteError))

@@ -10,6 +10,11 @@
  *
  * The rule a vote keeps: at least 2 of the 3 seats endorse it and fewer than 2 call it style only (keptFrom).
  *
+ * The writer's family. The model that wrote the rules may also hold a seat, or share its family with one (the default
+ * writer is the `anthropic` seat's model). The summary names those seats (`writer_seats`) and marks each rule whose
+ * outcome turns on their vote (`writer_decided`: flipping those seats' endorse would flip `kept`). Such a rule is a
+ * 2 of 3 keep or a 1 of 3 drop, and the owner's approval flags it, so the writer's family never decides a rule alone.
+ *
  * Binding. Every vote file records the SHA-256 of the exact bytes of the rules.json it voted on. A vote whose hash is
  * not the current file's is not a finished vote, so an edit to the rules after the vote voids it and the next run
  * votes again. The summary records the same hash.
@@ -82,6 +87,34 @@ const voteFile = (paths, ruleId, seat) =>
   path.join(votesDir(paths), `${ruleId}.${seat}.json`);
 const summaryFile = (paths) => path.join(paths.dir, 'vote.json');
 const listFile = (paths) => path.join(paths.dir, 'rule-list.md');
+
+/** A region prefix of a model id, as in `us.anthropic.claude-...`. */
+const REGION_PREFIX = /^(?:us|eu|apac|jp|au|ca|global|us-gov)\./;
+
+/** The family of a model id: its provider segment after any region prefix (`us.anthropic.claude-x` is `anthropic`). */
+const familyOf = (modelId) =>
+  String(modelId).replace(REGION_PREFIX, '').split('.')[0];
+
+/** The seats whose model is of the writer model's family, in seat order. [] when there is no writer model. */
+const writerSeatsOf = (seats, writerModel) =>
+  writerModel
+    ? seats
+        .filter(({ model }) => familyOf(model) === familyOf(writerModel))
+        .map(({ seat }) => seat)
+    : [];
+
+/**
+ * True when the writer's seats decide the rule: with their endorse flipped, the kept outcome flips. `votes` is
+ * { seat: vote } with every seat's finished vote.
+ */
+function writerDecided(votes, writerSeats) {
+  if (!writerSeats.length) return false;
+  const given = Object.values(votes);
+  const flipped = Object.entries(votes).map(([seat, vote]) =>
+    writerSeats.includes(seat) ? { ...vote, endorse: !vote.endorse } : vote,
+  );
+  return keptFrom(given) !== keptFrom(flipped);
+}
 
 /** The judge seats of the settings, in order: [{ seat, model }]. */
 const seatsOf = (config) =>
@@ -402,12 +435,14 @@ async function runVotes({
 }
 
 /**
- * The summary of a skill's votes: { skill, skill_md_sha256, rules_sha256, rule, seats, totals, rules }. Each rule has
- * its votes per seat, the endorse and style-only counts, and `kept` (null with `pending` naming the seats while a
- * seat has no finished vote for these exact rules, because a missing vote can still change the outcome).
+ * The summary of a skill's votes: { skill, skill_md_sha256, rules_sha256, rule, seats, writer_model, writer_seats,
+ * totals, rules }. Each rule has its votes per seat, the endorse and style-only counts, `kept` (null with `pending`
+ * naming the seats while a seat has no finished vote for these exact rules, because a missing vote can still change
+ * the outcome) and `writer_decided`. `writerModel` is the model that wrote the rules.
  */
-function summarize({ layout, skill, loaded, seats }) {
+function summarize({ layout, skill, loaded, seats, writerModel = null }) {
   const paths = writerPaths(layout, skill);
+  const writerSeats = writerSeatsOf(seats, writerModel);
   const totals = { rules: 0, kept: 0, dropped: 0, pending: 0 };
   const rules = loaded.data.rules.map((rule) => {
     const votes = {};
@@ -434,6 +469,7 @@ function summarize({ layout, skill, loaded, seats }) {
       endorse: given.filter((vote) => vote.endorse).length,
       style_only: given.filter((vote) => vote.style_only).length,
       kept,
+      writer_decided: kept !== null && writerDecided(votes, writerSeats),
       votes,
       ...(pending.length ? { pending } : {}),
     };
@@ -444,6 +480,8 @@ function summarize({ layout, skill, loaded, seats }) {
     rules_sha256: loaded.rulesSha256,
     rule: KEPT_RULE,
     seats: seats.map(({ seat }) => seat),
+    writer_model: writerModel,
+    writer_seats: writerSeats,
     totals,
     rules,
   };
@@ -459,11 +497,17 @@ function renderList(summary) {
     '',
     `Seats: ${summary.seats.join(', ')}. Rules: ${summary.totals.rules}; kept ${summary.totals.kept}, dropped ${summary.totals.dropped}, pending ${summary.totals.pending}.`,
     '',
+    ...(summary.writer_seats && summary.writer_seats.length
+      ? [
+          `The writer's family holds ${summary.writer_seats.join(', ')}; a rule its vote decided is marked.`,
+          '',
+        ]
+      : []),
   ];
   const entry = (rule) => {
     const out = [
       `- **${rule.id}** (${rule.class}): ${rule.outcome}`,
-      `  - votes: endorse ${rule.endorse}/${seatCount}, style only ${rule.style_only}/${seatCount}${rule.pending ? `; no finished vote from ${rule.pending.join(', ')}` : ''}`,
+      `  - votes: endorse ${rule.endorse}/${seatCount}, style only ${rule.style_only}/${seatCount}${rule.pending ? `; no finished vote from ${rule.pending.join(', ')}` : ''}${rule.writer_decided ? "; decided by the writer's family" : ''}`,
     ];
     for (const seat of summary.seats) {
       const vote = rule.votes[seat];
@@ -556,6 +600,9 @@ module.exports = {
   buildPrompt,
   parseVote,
   keptFrom,
+  familyOf,
+  writerSeatsOf,
+  writerDecided,
   readVote,
   planVotes,
   voteRecord,
