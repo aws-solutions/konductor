@@ -37,16 +37,16 @@ naming exactly which agents that agent may spawn. Only `konductor` declares one;
 hold no `subagent` tool at all. See
 [Who can delegate to whom](agents.md#who-can-delegate-to-whom).
 
-### Canvas
-
-The workflow canvas: a page in your browser that draws a **recipe** as stage cards, edits it and runs
-it. `konductor flow view` starts it. See [Use the canvas](workflows/use-the-canvas.md).
-
 ### Canonical model
 
 The intermediate representation `konductor synth` builds by parsing `agents/`, `skills/`, and
 `agent-sops/`, and then writes per-runtime output from.
 
+
+### Canvas
+
+The workflow canvas: a page in your browser that draws a **recipe** as stage cards, edits it and runs
+it. `konductor flow view` starts it. See [Use the canvas](workflows/use-the-canvas.md).
 
 ### Claude Code
 
@@ -138,7 +138,6 @@ the software development lifecycle they automate, and the names are the same on 
 The `konductor` command-line program. Handles setup, content build, lifecycle, and diagnostics:
 `install`, `update`, `uninstall`, `doctor`, `init`, `synth`, `flow`, `verify-run`, and `metrics`.
 It does not run **SOPs**; that is the **agents**' job. It does run **recipes**, with `konductor flow run`.
-
 
 ### Library
 
@@ -258,16 +257,16 @@ A classification of how large a change is. The tier vocabulary the CLI ships is 
 named by the `tiers_source` config key.
 
 
-### Trust
-
-Your yes to a **recipe** before it runs. `konductor flow trust <name>` asks for it and keeps it in
-`~/.konductor/trust.json`.
-
 ### tmux / zellij
 
 Terminal multiplexers supported by `konductor-mux-orchestrator`, which auto-detects whichever is
 active and dispatches specialists into separate panes.
 
+
+### Trust
+
+Your yes to a **recipe** before it runs. `konductor flow trust <name>` asks for it and keeps it in
+`~/.konductor/trust.json`.
 
 ---
 

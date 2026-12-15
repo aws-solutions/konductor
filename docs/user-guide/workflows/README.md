@@ -61,9 +61,11 @@ stages the CLI runs.
 You need `konductor` from [Quick Start](../quick-start.md), and Kiro CLI or Claude Code with the
 Konductor agents installed.
 
-Run a Library recipe in a git project. `k-plan` breaks a goal into tasks, and asks for an `objective`:
+Run a Library recipe in a git project. `k-plan` breaks a goal into tasks, and asks for an `objective`.
+The project needs a `.konductor/` folder, so run `konductor init` there once first:
 
 ```bash
+konductor init
 konductor flow check library/k-plan
 konductor flow trust library/k-plan
 konductor flow run library/k-plan --goal "Plan the login page" --param objective="Add a login page"
@@ -71,7 +73,7 @@ konductor flow run library/k-plan --goal "Plan the login page" --param objective
 
 - `flow check` reads the recipe and lists each problem with its place in the file.
 - `flow trust` shows what the recipe will run and asks you to say yes. See [Trust](#trust).
-- `flow run` runs each stage in turn and prints where it is.
+- `flow run` runs each stage in turn and prints where it is. `k-plan` writes its plan to `work-plan.md`, and its notes to `plan/`.
 
 **Names.** A bare name such as `my-recipe` is looked up in `.konductor/workflows/` of the project, then in
 `~/.konductor/workflows/`, then in the Library. `library/<name>` names a Library recipe only.
@@ -98,7 +100,7 @@ A stage runs an agent with your rights. So some recipes run only after you say y
 - every recipe, when the repository has tool configuration files
 
 `konductor flow trust <name>` shows what the recipe will run and asks. A yes is kept in
-`~/.konductor/trust.json`. If the recipe text changes, Konductor asks again.
+`~/.konductor/trust.json`, for this project only. If the recipe text changes, Konductor asks again.
 `konductor flow trust --revoke <name>` removes the yes.
 
 `flow run` also asks, when it runs in a terminal. With no terminal, an untrusted recipe exits `77`.
@@ -140,9 +142,9 @@ secret. The values of `--goal` and `--param` show as `<hidden>` in `~/.konductor
 | --- | --- |
 | `0` | No errors, or the run passed |
 | `1` | The run halted, `flow verify` said `failed`, or `flow stop` found no run going |
-| `64` | A usage error, such as a name that matches no recipe |
+| `64` | A usage error, such as a name that matches no recipe, or no `.konductor/` in the git project (run `konductor init`) |
 | `65` | The recipe has errors. `flow check` lists them |
-| `74` | `flow view` found no page, or could not use the port. Also a trust record that cannot be kept |
+| `74` | `flow view` found no page, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable `HOME` |
 | `75` | Another run is going in this project |
 | `77` | The recipe is not trusted, and you said no or there was no terminal |
 

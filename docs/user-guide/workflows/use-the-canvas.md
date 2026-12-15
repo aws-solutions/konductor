@@ -35,10 +35,10 @@ The pictures on this page come from the page's tests, so the recipe names in the
 
 ## Start the canvas
 
-An installed `konductor flow view` opens the page.
-<!-- install-line -->
+Install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. Then run
+`konductor flow view` in your project. The page is built into the program.
 
-In a git project, run:
+In a git project that has a `.konductor/` folder (run `konductor init` there once), run:
 
 ```bash
 konductor flow view
@@ -60,7 +60,7 @@ seconds. No browser opens by itself. The code works once.
 
 The page opens on **How do you want to start?** It offers four ways:
 
-- **Blank** makes a new recipe with one stage, and opens it in Design.
+- **Blank**: press **Start blank** and give a name. It makes a recipe with one stage and opens it in Design.
 - **Copy from Library** opens the Library. The copy you make opens in Design.
 - **Start from Library** opens the Library too. The copy opens in Run.
 - **Open yours** lists the recipes of this project and of all your projects.
@@ -74,7 +74,8 @@ The top bar has three places: **Library**, **Canvas** and **Runs**.
 ![The Library](../../../workflow-canvas/e2e/screenshots/next-library.png)
 
 The Library lists the recipes that ship with `konductor`. Open one to read it. A Library recipe is
-read-only. To change or run it on the canvas, press **Copy and edit** and give the copy a name. The copy
+read-only. To change or run it on the canvas, press **Copy and edit** (or **Copy and
+run**, after Start from Library) and give the copy a name. The copy
 goes into `.konductor/workflows/` of the project.
 
 Recipes marked **Upcoming** are not in this build yet. Each says what it waits for.
@@ -101,7 +102,7 @@ Design shows the recipe as cards, one per stage, in run order.
 - Pick a card to edit its stage in the side panel, such as its agent and its prompt.
 - Add a stage from the **Components** tray on the left.
 - The **YAML** tab shows the file as text, and you can edit it there too.
-- The pill on the top bar says whether the recipe checks clean.
+- The pill next to **Save** says whether you have changes to save, such as **Unsaved changes** or **Saved**.
 - **Save** writes the file.
 
 ---
@@ -133,6 +134,7 @@ you to answer `y` or `n`. You have about 12 seconds.
 
 It gives a `konductor flow trust <name>` command with a **Copy** button. Run that command in a
 terminal, answer its question, and press **Run again**. The page itself cannot trust a recipe.
+If you close the dialog, **Trust this recipe** on the page opens it again.
 
 Trust covers the recipe text. If you save a change, you are asked again.
 
@@ -159,7 +161,7 @@ You can send a message to a stage while it runs, when all of these hold:
 - the run uses the `claude` harness, with Claude Code 2.1.259 or later
 - the run was started from the canvas
 
-A box then shows under the stage's output. Enter sends. Shift+Enter adds a line. On `kiro-cli`, or in a
+A box then shows under the stage's output. Enter sends. Shift+Enter adds a line. The agent reads the message when its current step ends. On `kiro-cli`, or in a
 run started with `flow run` in a terminal, the box stays off and says why.
 
 A recipe with such a stage always needs trust.
@@ -241,7 +243,7 @@ holds makes `flow view` exit `74`.
 - **The page folder.** `flow view` will not serve its page folder when other users can write to it.
 
 When `flow view` stops with an error, see
-[Troubleshooting](../troubleshooting.md#10-konductor-flow-exits-74-75-or-77).
+[Troubleshooting](../troubleshooting.md#10-konductor-flow-exits-64-74-75-or-77).
 
 ---
 

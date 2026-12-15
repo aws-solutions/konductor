@@ -30,7 +30,7 @@ For the agents and skills themselves, see the [Agents reference](agents.md) and
 
 ## Command table
 
-Eight commands.
+Nine commands.
 
 | Command | Purpose |
 | --- | --- |
