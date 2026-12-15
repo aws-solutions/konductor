@@ -11,6 +11,7 @@ import type {
 } from './model.ts';
 import { scriptOf, type TimedEvent, type TypedInput } from './run-events.ts';
 import { servedOutputs } from './served-outputs.ts';
+import { stageOutputText } from './stage-output.ts';
 import { formatTimestamp, runIdPrefix } from './timestamp.ts';
 
 /** How long each simulated stage takes. */
@@ -297,7 +298,14 @@ export class RunSimulator {
     const done = this.isDone(run);
     const stages: Run['stages'] = {};
     run.order.forEach((name, index) => {
-      stages[name] = this.stageState(run, index, done);
+      const stage = this.stageState(run, index, done);
+      // A stage a resume carries passed in the old run, so the new run keeps no file for it, as on the real server.
+      const carried = index < (run.plan.from ?? 0);
+      const kept = carried ? undefined : stageOutputText(name, stage);
+      stages[name] =
+        kept === undefined
+          ? stage
+          : { ...stage, output_bytes: new TextEncoder().encode(kept).length };
     });
     const halted = done && run.plan.block !== undefined;
     return {

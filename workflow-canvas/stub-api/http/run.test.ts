@@ -420,11 +420,16 @@ describe('a run that ends with a blocked stage', () => {
         exit_code: 1,
         order: ['draft', 'review', 'wrap-up'],
         stages: {
-          draft: { status: 'passed', outputs: [] },
+          draft: {
+            status: 'passed',
+            outputs: [],
+            output_bytes: expect.any(Number),
+          },
           review: {
             status: 'blocked',
             reason: 'RESULT_MISSING',
             outputs: [],
+            output_bytes: expect.any(Number),
           },
           'wrap-up': { status: 'pending', outputs: [] },
         },
@@ -778,6 +783,7 @@ describe('POST /api/run when a declared output is left unwritten', () => {
       status: 'blocked',
       reason: 'OUTPUT_MISSING',
       outputs: [],
+      output_bytes: expect.any(Number),
     });
     // The stub sends no detail yet. The real server names the file.
     expect([undefined, 'DESIGN.md: not there']).toContain(detail);

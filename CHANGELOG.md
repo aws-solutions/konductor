@@ -212,6 +212,9 @@ reference.
 - `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
 - A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs, sent with `POST /api/runs/{id}/stages/{stage}/input` in a run that `flow view` started; such a workflow always needs trust, and a headless refusal says so.
 - The canvas Agent tab has a box to type to a running stage that sets `typed_input: true`.
+- The canvas API reads a stage's kept output by byte offset (`getStageOutput`), and each stage of a run gives `output_bytes`.
+- A stage's kept output starts with the prompt its session was given, as `prompt` records, with a best-effort pass that hides secret-looking values.
+- The canvas Agent tab shows what an ended stage kept, labelled by kind, after a reload and for past runs too.
 
 ### Changed
 

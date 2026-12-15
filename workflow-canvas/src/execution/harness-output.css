@@ -65,3 +65,36 @@
   height: clamp(180px, 34vh, 420px);
   max-height: none;
 }
+
+/* The output a stage kept: one scrolling box of labelled plain texts. */
+.wf-kept-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: clamp(180px, 34vh, 420px);
+  overflow: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--wf-harness-edge);
+  border-radius: 8px;
+}
+
+.wf-kept-box:focus-visible {
+  outline: 2px solid var(--wf-color-accent);
+  outline-offset: 2px;
+}
+
+.wf-kept-label {
+  margin: 0 0 2px;
+  color: var(--wf-harness-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.wf-kept-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.6 var(--wf-font-code);
+}

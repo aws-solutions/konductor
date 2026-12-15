@@ -36,6 +36,7 @@ import {
 } from '../execution/core/runs-place';
 import type { StageSpans } from '../execution/core/stage-clock';
 import type { ReasonSentence } from '../execution/core/stage-detail';
+import type { ReadStageOutput } from '../execution/core/stage-output';
 import { useStageClock } from '../execution/use-stage-clock';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { FollowStatus } from '../run-client/use-follow-run';
@@ -375,6 +376,7 @@ export function RunsView({
   live,
   reasonSentence,
   outputReason,
+  readStageOutput,
   recipe,
   resumeRun,
   resumes,
@@ -435,6 +437,11 @@ export function RunsView({
   reasonSentence: ReasonSentence;
   /** Why no stage output is reported, on a server that reports none. */
   outputReason?: string | undefined;
+  /**
+   * Reads the output a stage kept; `undefined` without a session, and for a
+   * server that does not serve it.
+   */
+  readStageOutput?: ReadStageOutput | undefined;
   /** The name of the recipe whose runs these are. */
   recipe?: string | undefined;
   /**
@@ -702,6 +709,7 @@ export function RunsView({
           ended={ended}
           reasonSentence={reasonSentence}
           outputReason={outputReason}
+          readStageOutput={readStageOutput}
           // Any run but the live one is read here from when this place
           // opened it, so a time it watched is counted from then.
           runJoined={isLive ? live.joined : true}

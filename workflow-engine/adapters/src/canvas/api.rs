@@ -68,6 +68,7 @@ impl ApiError {
             ),
             "not_found" => (404, "There is no such path."),
             "workflow_not_kept" => (404, "This run did not keep a copy of its workflow."),
+            "no_output" => (404, "This stage kept no output."),
             "method_not_allowed" => (405, "This path does not accept that method."),
             "conflict" => (409, "The file changed on disk."),
             "already_running" => (409, "A run is already active in this workspace."),
@@ -648,8 +649,9 @@ fn launch(
 }
 
 /// The contract's `Run`: the fields of the state document that it names, and no others, so the owner's process id and
-/// a session's process group stay on disk. `inputs` is the typed input of this server when it started the run.
-fn run_json(run: &Run, inputs: Option<&StageInputs>) -> Json {
+/// a session's process group stay on disk. `store` gives the size of each stage's output file, and `inputs` is the
+/// typed input of this server when it started the run.
+fn run_json(store: &FileRunStore, run: &Run, inputs: Option<&StageInputs>) -> Json {
     let state = run.to_json();
     let mut out = Json::object();
     for key in [
@@ -670,16 +672,25 @@ fn run_json(run: &Run, inputs: Option<&StageInputs>) -> Json {
             out.insert(key, value.clone());
         }
     }
-    out.insert("stages", stages_json(run, state.get("stages"), inputs));
+    out.insert(
+        "stages",
+        stages_json(store, run, state.get("stages"), inputs),
+    );
     out
 }
 
-/// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported. A stage
-/// that has not passed has none. A stage that takes a typed message now also has `input_open`, and `input_ends_at`
-/// when its harness said when its time limit ends.
-fn stages_json(run: &Run, kept: Option<&Json>, inputs: Option<&StageInputs>) -> Json {
+/// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported, and
+/// `output_bytes`, the size of its output file when it kept one. A stage that has not passed has no paths. A stage
+/// that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when its time limit
+/// ends.
+fn stages_json(
+    store: &FileRunStore,
+    run: &Run,
+    kept: Option<&Json>,
+    inputs: Option<&StageInputs>,
+) -> Json {
     let mut stages = Json::object();
-    for stage in &run.stages {
+    for (index, stage) in run.stages.iter().enumerate() {
         let mut entry = kept
             .and_then(|kept| kept.get(&stage.name))
             .cloned()
@@ -689,6 +700,9 @@ fn stages_json(run: &Run, kept: Option<&Json>, inputs: Option<&StageInputs>) -> 
             .map(|p| Json::str(p))
             .collect();
         entry.insert("outputs", Json::Array(paths));
+        if let Some(bytes) = store.stage_output_size(&run.run_id, index, &stage.name) {
+            entry.insert("output_bytes", Json::Number(bytes));
+        }
         if let Some(inputs) = inputs.filter(|inputs| inputs.takes_input(&stage.name)) {
             entry.insert("input_open", Json::Bool(true));
             if let Some(ms) = inputs.ends_at_ms(&stage.name) {
@@ -844,7 +858,7 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
     let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
-    let mut answer = run_json(&run, inputs);
+    let mut answer = run_json(&store, &run, inputs);
     if let Some(params) = kept_params(&store, run_id) {
         answer.insert("params", params);
     }
@@ -996,7 +1010,7 @@ pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, Api
     })?;
     Ok(Reply {
         status: 202,
-        body: wrap(shared, &run),
+        body: wrap(shared, &store, &run),
     })
 }
 
@@ -1361,10 +1375,10 @@ pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> 
     ok(body)
 }
 
-fn wrap(shared: &Shared, run: &Run) -> Json {
+fn wrap(shared: &Shared, store: &FileRunStore, run: &Run) -> Json {
     let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
     let mut body = Json::object();
-    body.insert("run", run_json(run, inputs));
+    body.insert("run", run_json(store, run, inputs));
     body
 }
 

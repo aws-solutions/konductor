@@ -13,6 +13,7 @@ import {
   errorReasonOf,
   parseRunResumed,
   parseRunStarted,
+  parseStageOutput,
   parseWorkflowDocument,
 } from '../api/parse';
 import type { LibraryEntry, LocalRecipe, WorkflowDocument } from '../api/types';
@@ -43,21 +44,22 @@ import type {
   ReadRunHarness,
   ReadRunParams,
 } from '../execution/core/runs-place';
+import type { ReadStageOutput } from '../execution/core/stage-output';
 import { timestampMs } from '../execution/core/timestamp';
 import type { RunParams } from '../run-view/run-params';
 import type { ListRuns } from '../run-view/use-run-history';
 
 /*
- * The calls of the views, apart from the API client of `api/http-api.ts`:
- * the extra fields of the workflow, the agents, the Library, its copies and
- * new workflows, the past runs, the events and the state of a run, the start
- * of a run with its params and the ask to stop it, the state of the run's
- * checks, the harness a run used and a check of a text that keeps the lines
- * of each stage. They talk to the relative `/api`, as the client does, so
- * the page and the server share one origin. All but the long poll of the
- * events carry the transport and the error reading of `api/http-api.ts` and
- * `api/parse.ts`, so an error of these calls says what to do about it in the
- * same words; the follower reads the long poll itself.
+ * The calls of the views, apart from the API client of `api/http-api.ts`: the
+ * extra fields of the workflow, the agents, the Library, its copies and new
+ * workflows, the past runs, the events and the state of a run, the start of a
+ * run with its params and the ask to stop it, the state of the run's checks,
+ * the harness a run used, the output a stage kept and a check of a text that
+ * keeps the lines of each stage. They talk to the relative `/api`, as the
+ * client does, so the page and the server share one origin. All but the long
+ * poll of the events carry the transport and the error reading of
+ * `api/http-api.ts` and `api/parse.ts`, so an error of these calls says what to
+ * do about it in the same words; the follower reads the long poll itself.
  */
 
 type Fetch = typeof fetch;
@@ -218,6 +220,12 @@ export interface NextPorts {
    * lists `stopRun` is asked.
    */
   readonly stopRun: StopRun;
+  /**
+   * Reads whole records of the output a stage kept, as
+   * `GET /api/runs/{id}/stages/{stage}/output` gives them. Only a server whose
+   * session lists `getStageOutput` is asked.
+   */
+  readonly readStageOutput: ReadStageOutput;
   /**
    * Asks the server to resume a halted run, as `POST /api/runs/{id}/resume`
    * does with `{}`. Only a server whose session lists `resumeRun` is asked.
@@ -964,6 +972,14 @@ export function createNextPorts(
         throw error;
       }
     },
+    readStageOutput: async (runId, stage, offset, signal) =>
+      parseStageOutput(
+        await send(
+          `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/output?offset=${offset}`,
+          {},
+          signal,
+        ),
+      ),
     // A resume is not idempotent, so an outcome the page cannot know rejects
     // as a start does, with `RunStartUnsure`, and is not offered again.
     resumeRun: async (runId, signal) => {

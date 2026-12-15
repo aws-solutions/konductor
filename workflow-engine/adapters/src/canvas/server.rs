@@ -15,7 +15,7 @@ use super::guards::{bearer, json_content_type, local_host, origin_allowed};
 use super::http::{
     drain_rest, read_body, read_head, respond, Head, ReadError, Response, MAX_BODY_BYTES,
 };
-use super::{library, local, new_file, Shared};
+use super::{library, local, new_file, stage_output, Shared};
 
 /// The most connections open at once. When all are taken, a new one closes another to take its place, in this order:
 /// the oldest connection that has not yet passed the token check and is older than [`YOUNG_GRACE`]; the oldest that is
@@ -194,6 +194,7 @@ pub(super) const OPERATIONS: &[&str] = &[
     "getRun",
     "getRunWorkflow",
     "getRunEvents",
+    "getStageOutput",
     "stopRun",
     "resumeRun",
     "sendStageInput",
@@ -224,6 +225,8 @@ enum Route {
     RunEvents(String),
     RunWorkflow(String),
     RunStop(String),
+    /// The raw run id and stage name segments of `runs/<id>/stages/<stage>/output`, not decoded.
+    StageOutput(String, String),
     RunResume(String),
     /// The run id and the stage name, as raw path segments.
     StageInput(String, String),
@@ -263,6 +266,14 @@ fn route_of(path: &str) -> Option<Route> {
                 }
                 if let Some(id) = rest.strip_suffix("/resume").and_then(segment) {
                     return Some(Route::RunResume(id.to_string()));
+                }
+                if let Some((id, stage)) = rest
+                    .strip_suffix("/output")
+                    .and_then(|rest| rest.split_once("/stages/"))
+                {
+                    return segment(id)
+                        .zip(segment(stage))
+                        .map(|(id, stage)| Route::StageOutput(id.to_string(), stage.to_string()));
                 }
                 if let Some((id, stage)) = rest
                     .strip_suffix("/input")
@@ -309,6 +320,7 @@ fn allowed_methods(route: &Route) -> &'static [&'static str] {
         | Route::RunStatus(_)
         | Route::RunEvents(_)
         | Route::RunWorkflow(_)
+        | Route::StageOutput(_, _)
         | Route::Library
         | Route::LibraryEntry(_)
         | Route::Page => &["GET"],
@@ -486,6 +498,7 @@ fn answer(
         Route::RunWorkflow(id) => api::get_run_workflow(shared, id),
         Route::RunEvents(id) => super::events::get_run_events(shared, stream, id, query),
         Route::RunStop(id) => api::stop_run(shared, id, &body),
+        Route::StageOutput(id, stage) => stage_output::get_stage_output(shared, id, stage, query),
         Route::RunResume(id) => api::resume_run(shared, id, &body),
         Route::StageInput(id, stage) => api::send_stage_input(shared, id, stage, &body),
         Route::Library => library::list_library(shared),
