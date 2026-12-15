@@ -16,6 +16,13 @@ export interface RunStageState {
    * server reports them.
    */
   readonly outputs?: readonly string[];
+  /** Set only while the stage is running and takes typed messages. */
+  readonly inputOpen?: true;
+  /**
+   * With `inputOpen`: when the stage's time limit ends, in milliseconds since
+   * the epoch.
+   */
+  readonly inputEndsAt?: number;
 }
 
 /**

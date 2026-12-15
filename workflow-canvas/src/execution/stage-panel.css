@@ -156,6 +156,21 @@
   min-width: 0;
 }
 
+/* The typed-message box under the output, with its reason and Send below. */
+.wf-stage-input {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wf-stage-input-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .wf-stage-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

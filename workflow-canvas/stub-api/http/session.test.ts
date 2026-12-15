@@ -42,6 +42,7 @@ describe('POST /api/session', () => {
         'getRunEvents',
         'stopRun',
         'resumeRun',
+        'sendStageInput',
         'listAgents',
         'startLibraryRun',
       ],

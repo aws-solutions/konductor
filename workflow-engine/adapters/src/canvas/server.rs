@@ -196,6 +196,7 @@ pub(super) const OPERATIONS: &[&str] = &[
     "getRunEvents",
     "stopRun",
     "resumeRun",
+    "sendStageInput",
     "listAgents",
     "listRuns",
     "listLibrary",
@@ -224,6 +225,8 @@ enum Route {
     RunWorkflow(String),
     RunStop(String),
     RunResume(String),
+    /// The run id and the stage name, as raw path segments.
+    StageInput(String, String),
     Library,
     /// The raw path segment of `library/<name>`, which carries its `/` as `%2F`.
     LibraryEntry(String),
@@ -261,6 +264,14 @@ fn route_of(path: &str) -> Option<Route> {
                 if let Some(id) = rest.strip_suffix("/resume").and_then(segment) {
                     return Some(Route::RunResume(id.to_string()));
                 }
+                if let Some((id, stage)) = rest
+                    .strip_suffix("/input")
+                    .and_then(|rest| rest.split_once("/stages/"))
+                {
+                    return segment(id)
+                        .zip(segment(stage))
+                        .map(|(id, stage)| Route::StageInput(id.to_string(), stage.to_string()));
+                }
                 return rest
                     .strip_suffix("/events")
                     .and_then(segment)
@@ -291,6 +302,7 @@ fn allowed_methods(route: &Route) -> &'static [&'static str] {
         | Route::Run
         | Route::RunStop(_)
         | Route::RunResume(_)
+        | Route::StageInput(..)
         | Route::LibraryCopy(_) => &["POST"],
         Route::Agents
         | Route::Runs
@@ -475,6 +487,7 @@ fn answer(
         Route::RunEvents(id) => super::events::get_run_events(shared, stream, id, query),
         Route::RunStop(id) => api::stop_run(shared, id, &body),
         Route::RunResume(id) => api::resume_run(shared, id, &body),
+        Route::StageInput(id, stage) => api::send_stage_input(shared, id, stage, &body),
         Route::Library => library::list_library(shared),
         Route::LibraryEntry(name) => library::get_library_workflow(shared, name),
         Route::LibraryCopy(name) => library::copy_library_workflow(shared, name, &body),
@@ -992,6 +1005,19 @@ mod tests {
             Some(Route::RunWorkflow(id)) if id == "20261024-0412-a7b3c"
         ));
         assert!(route_of("/api/runs//workflow").is_none());
+        assert!(matches!(
+            route_of("/api/runs/20261024-0412-a7b3c/stages/plan/input"),
+            Some(Route::StageInput(id, stage)) if id == "20261024-0412-a7b3c" && stage == "plan"
+        ));
+        for path in [
+            "/api/runs//stages/plan/input",
+            "/api/runs/a/stages//input",
+            "/api/runs/a/stages/p/q/input",
+            "/api/runs/a/b/stages/plan/input",
+            "/api/runs/a/stages/plan",
+        ] {
+            assert!(route_of(path).is_none(), "{path}");
+        }
         assert!(route_of("/api/runs/a/b/workflow").is_none());
         assert!(matches!(route_of("/api/library"), Some(Route::Library)));
         assert!(matches!(

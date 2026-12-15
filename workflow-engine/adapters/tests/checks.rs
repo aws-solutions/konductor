@@ -73,6 +73,7 @@ fn workflow(accept: Vec<Check>, done_when: &[&str]) -> Workflow {
             template: None,
             outputs: Vec::new(),
             done_when: done_when.iter().map(|id| id.to_string()).collect(),
+            typed_input: false,
         }],
     }
 }
@@ -85,6 +86,7 @@ fn script(writes: Vec<FileWrite>) -> Script {
         Entry {
             reply: SUCCESS.to_string(),
             exit_status: 0,
+            stderr: String::new(),
             duration_ms: 1,
             wait_for: None,
             console: None,

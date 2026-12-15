@@ -65,6 +65,7 @@ describe('what a build reads', () => {
       'outcome',
       'outputs',
       'done_when',
+      'typed_input',
     ]);
     expect(builtInKeys(CHECK_KEYS)).toEqual(['id', 'file', 'run']);
   });

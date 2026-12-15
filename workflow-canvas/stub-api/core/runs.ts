@@ -9,7 +9,7 @@ import type {
   RunSummary,
   StageReason,
 } from './model.ts';
-import { scriptOf, type TimedEvent } from './run-events.ts';
+import { scriptOf, type TimedEvent, type TypedInput } from './run-events.ts';
 import { servedOutputs } from './served-outputs.ts';
 import { formatTimestamp, runIdPrefix } from './timestamp.ts';
 
@@ -54,7 +54,15 @@ export interface RunPlan {
   from?: number;
   /** The run a resumed run picked up. */
   resumedFrom?: string;
+  /**
+   * The stages whose recipe turns typed messages on. The stub takes them as
+   * the `claude` harness would, whatever harness it names.
+   */
+  typedInput?: readonly string[];
 }
+
+/** The most typed messages one stage takes, as the real server counts its turns. */
+export const MAX_TYPED_MESSAGES = 20;
 
 interface StartedRun {
   runId: string;
@@ -73,6 +81,8 @@ interface StartedRun {
   script: TimedEvent[];
   /** When a stop ended the run, which is in the middle of a stage and not at the end of one. */
   endsAt?: number;
+  /** The typed messages, in the order they came. */
+  inputs: TypedInput[];
 }
 
 /** The events of a run that have happened by now. */
@@ -144,6 +154,7 @@ export class RunSimulator {
       goal,
       ...(text === undefined ? {} : { text }),
       scope,
+      inputs: [],
       script: scriptOf({
         runId,
         startedAt,
@@ -184,7 +195,47 @@ export class RunSimulator {
       block: run.plan.block,
       endsAt: now,
       from: run.plan.from,
+      inputs: run.inputs,
     });
+  }
+
+  /**
+   * What a typed message for `stage` meets: `sent` once it is in the run's
+   * output, or why it was not taken. The stub has no agent turn to wait for,
+   * so a message it takes is sent at once, with none queued ahead of it.
+   */
+  typeInput(
+    runId: string,
+    stage: string,
+    text: string,
+  ): 'sent' | 'not_running' | 'input_limit' {
+    const run = this.runs.get(runId);
+    const index = run ? run.order.indexOf(stage) : -1;
+    if (!run || index === -1) return 'not_running';
+    // A stage the recipe leaves off runs as the `fake` harness does, which
+    // opens no stage for typed input.
+    if (
+      this.stageState(run, index, this.isDone(run)).status !== 'running' ||
+      !this.takesInput(run, stage)
+    ) {
+      return 'not_running';
+    }
+    const sent = run.inputs.filter((input) => input.stage === stage).length;
+    if (sent >= MAX_TYPED_MESSAGES) return 'input_limit';
+    run.inputs.push({ time: this.clock.now(), stage, text });
+    run.script = scriptOf({
+      runId,
+      startedAt: run.startedAt,
+      order: run.order,
+      stageMs: this.stageMs,
+      block: run.plan.block,
+      neverEnds: run.plan.neverEnds,
+      outputs: run.plan.outputs,
+      ...(run.endsAt === undefined ? {} : { endsAt: run.endsAt }),
+      from: run.plan.from,
+      inputs: run.inputs,
+    });
+    return 'sent';
   }
 
   /** The runs of `workflow` so far, newest first, at most `limit` of them. */
@@ -283,7 +334,25 @@ export class RunSimulator {
     const elapsed = Math.max(0, this.clock.now() - run.startedAt);
     const current = this.currentStage(run, elapsed);
     if (index < current) return passed();
-    return { status: index === current ? 'running' : 'pending', outputs: [] };
+    if (index !== current) return { status: 'pending', outputs: [] };
+    const stage = run.order[index] ?? '';
+    return this.takesInput(run, stage)
+      ? {
+          status: 'running',
+          outputs: [],
+          input_open: true,
+          input_ends_at: formatTimestamp(
+            run.startedAt + (index + 1) * this.stageMs,
+          ),
+        }
+      : { status: 'running', outputs: [] };
+  }
+
+  // A run that never ends is another program's, which takes no message.
+  private takesInput(run: StartedRun, stage: string): boolean {
+    return (
+      !run.plan.neverEnds && (run.plan.typedInput?.includes(stage) ?? false)
+    );
   }
 
   // A run that never ends stays in its first stage that runs.

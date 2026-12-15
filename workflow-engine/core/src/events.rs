@@ -5,7 +5,8 @@
 //! gives the events that take what a log already says to what a state says, so the same code writes the events of a
 //! normal state write and completes a log that a crash cut short. A console event, a line that a session printed, is
 //! shown to clients with the others but never stored, and this module holds the rules that clean such a line and the
-//! tap that a session gives its lines to. It does no IO.
+//! tap that a session gives its lines to. The same rules clean the records of a stage's output file
+//! ([`stage_records`]). It does no IO.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -13,9 +14,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use crate::json::{self, Json};
+use crate::limits::{MAX_KEPT_FINAL_BYTES, MAX_SESSION_OUTPUT_BYTES, MAX_SESSION_STDERR_BYTES};
+use crate::ports::SessionOutcome;
 use crate::report::{is_key_char, looks_like_secret, NOT_SHOWN};
 use crate::result::Reason;
 use crate::run::{Run, RunStatus, StageStatus, HALTED_EXIT_CODE};
+use crate::runner::keep_tail;
 use crate::time::{format_timestamp, parse_timestamp};
 
 /// The highest event number: the largest integer a JSON number carries exactly in a browser. A line above it is not an
@@ -334,8 +338,10 @@ fn is_format(c: char) -> bool {
 
 /// Writes one token of console text to `out`, with the part that may be a credential replaced by `(not shown)`. The
 /// part is what lies between the first and the last key character, so punctuation at either end stays. Control and
-/// format characters inside it are left out of the test, so a NUL or a zero width space cannot hide a secret.
-fn push_token(token: &str, out: &mut String) {
+/// format characters inside it are left out of the test, so a NUL or a zero width space cannot hide a secret. With
+/// `dotted`, a part with a full stop inside is hidden when any piece between its full stops looks like a secret, as in
+/// `ya29.a0Af...` or the path of a webhook URL.
+fn push_token(token: &str, dotted: bool, out: &mut String) {
     let first = token.char_indices().find(|(_, c)| is_key_char(*c));
     let last = token.char_indices().rev().find(|(_, c)| is_key_char(*c));
     let (Some((start, _)), Some((end, last_char))) = (first, last) else {
@@ -347,10 +353,20 @@ fn push_token(token: &str, out: &mut String) {
         .chars()
         .filter(|c| !c.is_control() && !is_format(*c))
         .collect();
-    if looks_like_secret(&judged) {
+    let secret = looks_like_secret(&judged)
+        || (dotted && judged.contains('.') && judged.split('.').any(looks_like_secret));
+    if secret {
         out.push_str(&token[..start]);
         out.push_str(NOT_SHOWN);
         out.push_str(&token[end..]);
+    } else if token.chars().any(char::is_control) {
+        // A control character is shown as a space, so each side of it is judged as the token it then reads as.
+        for (at, piece) in token.split(char::is_control).enumerate() {
+            if at > 0 {
+                out.push(' ');
+            }
+            push_token(piece, dotted, out);
+        }
     } else {
         out.push_str(token);
     }
@@ -367,19 +383,24 @@ fn push_token(token: &str, out: &mut String) {
 /// a git hash, and a token with a `/` is hidden when it also mixes upper case, lower case and a digit: a line with
 /// `/Users/jsmith/Documents/MyProject2/src` shows `(not shown)` for that path.
 pub fn redact_line(raw: &str) -> String {
+    redact(raw, false)
+}
+
+/// [`redact_line`], and with `dotted` also the rule of [`push_token`] for a token with a full stop inside.
+fn redact(raw: &str, dotted: bool) -> String {
     let text = strip_escapes(raw);
     let mut out = String::with_capacity(text.len());
     let mut token = String::new();
     for c in text.chars() {
         if c.is_whitespace() || TOKEN_ENDS.contains(c) {
-            push_token(&token, &mut out);
+            push_token(&token, dotted, &mut out);
             token.clear();
             out.push(c);
         } else {
             token.push(c);
         }
     }
-    push_token(&token, &mut out);
+    push_token(&token, dotted, &mut out);
     out.chars()
         .map(|c| if c.is_control() && c != '\t' { ' ' } else { c })
         .collect()
@@ -392,6 +413,392 @@ pub fn cut_line(text: &str, max: usize) -> &str {
         end -= 1;
     }
     &text[..end]
+}
+
+/// [`redact_line`] for each line of `raw`, with its line ends kept, made stricter for text that is written to disk: the
+/// value after a key name such as `password=` or `token:` is hidden ([`SECRET_KEYS`]), and so are the value of a
+/// `NAME=value` whose name holds one (`PGPASSWORD=`), the user part and query values of a URL, a token with a full stop
+/// inside when a piece of it looks like a key, and each line of a PEM block: the base64, blank and header lines after
+/// a `-----BEGIN ` line, up to the first other line. Unlike
+/// [`console_text`] it cuts nothing, so a token is judged whole however long its line is.
+///
+/// It is best effort. A short secret with no key name before it, a secret split over two lines, and a PEM body whose
+/// `BEGIN` line is not in the text are judged by shape alone and may be kept.
+pub fn clean_kept_text(raw: &str) -> String {
+    let mut in_pem = false;
+    raw.split('\n')
+        .map(|line| {
+            let (body, end) = match line.strip_suffix('\r') {
+                Some(body) => (body, "\r"),
+                None => (line, ""),
+            };
+            let marker = body.trim();
+            in_pem &= is_pem_body(marker);
+            let clean = if marker.starts_with("-----END ") {
+                redact_line(body)
+            } else if in_pem {
+                if marker.is_empty() {
+                    redact_line(body)
+                } else {
+                    NOT_SHOWN.to_string()
+                }
+            } else {
+                in_pem = marker.starts_with("-----BEGIN ")
+                    && marker.ends_with("-----")
+                    && !marker.contains("-----END ");
+                redact(
+                    &hide_named_secrets(&hide_secret_assignments(&hide_url_secrets(body)), false),
+                    true,
+                )
+            };
+            clean + end
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// A line that can sit inside a PEM block: base64, blank, or a `Proc-Type:` or `DEK-Info:` header. Any other line ends
+/// the block, so a `BEGIN` line with no `END` does not hide the rest of the text.
+fn is_pem_body(line: &str) -> bool {
+    line.starts_with("Proc-Type:")
+        || line.starts_with("DEK-Info:")
+        || line
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
+}
+
+/// Key names whose value [`hide_named_secrets`] hides when `=`, `:` or a space follows them.
+const SECRET_KEYS: [&str; 10] = [
+    "private_key",
+    "password",
+    "passwd",
+    "token",
+    "secret",
+    "authorization",
+    "api_key",
+    "api-key",
+    "apikey",
+    "bearer",
+];
+
+/// Words that name how a credential is sent, so the word after them is the credential.
+const AUTH_SCHEMES: [&str; 2] = ["basic", "bearer"];
+
+/// Programs whose `-p` flag holds a password written right after it, as in `mysql -pHunter2`.
+const ATTACHED_PASSWORD_PROGRAMS: [&str; 4] = ["mysql", "mysqldump", "mysqladmin", "mariadb"];
+
+/// One line of what a tool was called on, with the secrets it names hidden and then [`clean_kept_text`] applied. A
+/// value after a key name such as `password` or `token`, a `NAME=value` whose name holds one (`PGPASSWORD=`), the
+/// user part of a URL and its query values are hidden, and for a `command` also the password of `-u user:password`
+/// and of `mysql -pPassword`.
+/// The shapes [`redact_line`] hides cannot catch these: a password reads like any word.
+// shortcut: in a command a key name followed by a space hides the next word even in `grep token src`, and a value
+// split by an unquoted `,`, `&` or `;` shows its tail; a parser per tool would not.
+pub fn clean_tool_summary(text: &str, is_command: bool) -> String {
+    let text = if is_command {
+        hide_password_flags(text)
+    } else {
+        text.to_string()
+    };
+    clean_kept_text(&hide_named_secrets(
+        &hide_secret_assignments(&hide_url_secrets(&text)),
+        is_command,
+    ))
+}
+
+/// Parts of a variable name that mark its value as a secret, as in `PGPASSWORD`, `MYSQL_PWD` or `GH_TOKEN`.
+const SECRET_NAME_PARTS: [&str; 8] = [
+    "password",
+    "passwd",
+    "_pwd",
+    "token",
+    "secret",
+    "apikey",
+    "api_key",
+    "credential",
+];
+
+/// Hides the value of each `NAME=value` word whose name holds a part in [`SECRET_NAME_PARTS`], which a key name glued
+/// to a prefix (`PGPASSWORD=`) never matches as a word of its own.
+fn hide_secret_assignments(text: &str) -> String {
+    text.split(' ')
+        .map(|word| match word.split_once('=') {
+            Some((name, value))
+                if !value.is_empty()
+                    && !NOT_SHOWN.starts_with(value)
+                    && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                    && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    && SECRET_NAME_PARTS
+                        .iter()
+                        .any(|part| name.to_ascii_lowercase().contains(part)) =>
+            {
+                format!("{name}={NOT_SHOWN}")
+            }
+            _ => word.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn is_value_end(byte: u8) -> bool {
+    byte.is_ascii_whitespace() || b"\"'&,;)]}".contains(&byte)
+}
+
+/// Hides the value after each key name in [`SECRET_KEYS`] (a space counts as `=` only when `space_counts`), a quoted
+/// value up to its closing quote, and an `Authorization:` value up to the next quote.
+fn hide_named_secrets(text: &str, space_counts: bool) -> String {
+    let separators: &[u8] = if space_counts { b"=: " } else { b"=:" };
+    let quote_end = |from: usize, quotes: &[u8]| {
+        (from..text.len())
+            .find(|&i| quotes.contains(&text.as_bytes()[i]))
+            .unwrap_or(text.len())
+    };
+    let bytes = text.as_bytes();
+    let lower = text.to_ascii_lowercase().into_bytes();
+    let value_end = |from: usize| {
+        (from..bytes.len())
+            .find(|&i| is_value_end(bytes[i]))
+            .unwrap_or(bytes.len())
+    };
+    let mut out = String::with_capacity(text.len());
+    let (mut copied, mut at) = (0, 0);
+    while at < bytes.len() {
+        let starts_word = at == 0 || !bytes[at - 1].is_ascii_alphanumeric();
+        let key = SECRET_KEYS.iter().find(|key| {
+            lower[at..].starts_with(key.as_bytes())
+                && !lower
+                    .get(at + key.len())
+                    .is_some_and(u8::is_ascii_alphanumeric)
+        });
+        let Some(key) = key.filter(|_| starts_word) else {
+            at += 1;
+            continue;
+        };
+        let after_key = at + key.len();
+        let mut start = after_key;
+        while start < bytes.len() && b"=: \"'".contains(&bytes[start]) {
+            start += 1;
+        }
+        let separator = &bytes[after_key..start];
+        if !separator.iter().any(|b| separators.contains(b)) || text[start..].starts_with(NOT_SHOWN)
+        {
+            at = start.max(at + 1);
+            continue;
+        }
+        let quote = separator.last().filter(|b| b"\"'".contains(b)).copied();
+        let mut end = match quote {
+            Some(quote) => quote_end(start, &[quote]),
+            None => value_end(start),
+        };
+        if *key == "authorization" && separator.iter().any(|b| b"=:".contains(b)) {
+            // Any scheme (Bearer, token, Digest, AWS4-HMAC-SHA256) may follow, so the whole header value goes.
+            let scheme_end = value_end(start);
+            if bytes[start..scheme_end].iter().all(u8::is_ascii_alphabetic)
+                && bytes.get(scheme_end) == Some(&b' ')
+            {
+                start = scheme_end + 1;
+            }
+            end = quote_end(start, b"\"'");
+        } else if AUTH_SCHEMES
+            .iter()
+            .any(|scheme| lower[start..end] == *scheme.as_bytes())
+        {
+            start = end;
+            while start < bytes.len() && bytes[start] == b' ' {
+                start += 1;
+            }
+            end = value_end(start);
+        }
+        if end > start {
+            out.push_str(&text[copied..start]);
+            out.push_str(NOT_SHOWN);
+            copied = end;
+        }
+        at = end.max(at + 1);
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
+/// Hides the user part (`user:password@`) and each query value of every `scheme://` URL in `text`.
+fn hide_url_secrets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(scheme_end) = rest.find("://") {
+        let host_start = scheme_end + 3;
+        out.push_str(&rest[..host_start]);
+        rest = &rest[host_start..];
+        let url_end = rest
+            .bytes()
+            .position(|b| b.is_ascii_whitespace() || b"\"'".contains(&b))
+            .unwrap_or(rest.len());
+        let (url, after) = rest.split_at(url_end);
+        // A password may hold an unencoded `/` or `#`, so a `user:` part may end at a later `@` before any query.
+        let userinfo_end = url[..url.find('?').unwrap_or(url.len())]
+            .rfind('@')
+            .filter(|&at| url[..at].contains(':'));
+        let host_end = userinfo_end
+            .map(|at| at + url[at..].find(['/', '?', '#']).unwrap_or(url.len() - at))
+            .unwrap_or_else(|| url.find(['/', '?', '#']).unwrap_or(url.len()));
+        let (authority, path) = url.split_at(host_end);
+        match authority.rfind('@') {
+            Some(at) => {
+                out.push_str(NOT_SHOWN);
+                out.push_str(&authority[at..]);
+            }
+            None => out.push_str(authority),
+        }
+        match path.split_once('?') {
+            Some((before, query)) => {
+                let (query, fragment) = query
+                    .split_once('#')
+                    .map_or((query, None), |(q, f)| (q, Some(f)));
+                out.push_str(before);
+                out.push('?');
+                let pairs: Vec<String> = query
+                    .split('&')
+                    .map(|pair| match pair.split_once('=') {
+                        Some((key, value))
+                            if !value.is_empty() && !NOT_SHOWN.starts_with(value) =>
+                        {
+                            format!("{key}={NOT_SHOWN}")
+                        }
+                        _ => pair.to_string(),
+                    })
+                    .collect();
+                out.push_str(&pairs.join("&"));
+                if let Some(fragment) = fragment {
+                    out.push('#');
+                    out.push_str(fragment);
+                }
+            }
+            None => out.push_str(path),
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Hides the password of `-u user:password` and `--user user:password`, and of `-pPassword` for the programs in
+/// [`ATTACHED_PASSWORD_PROGRAMS`]. `text` is one line whose words are split by single spaces.
+fn hide_password_flags(text: &str) -> String {
+    const USER_FLAGS: [&str; 4] = ["-u", "--user", "-U", "--proxy-user"];
+    let mut attached = false;
+    let mut words: Vec<String> = text.split(' ').map(str::to_string).collect();
+    for at in 0..words.len() {
+        // The program may come after `sudo`, `docker exec db` or `cd app &&`.
+        let program = words[at].rsplit('/').next().unwrap_or("");
+        attached |= ATTACHED_PASSWORD_PROGRAMS.contains(&program);
+        if attached
+            && words[at].len() > 2
+            && words[at].starts_with("-p")
+            && !words[at].starts_with("--")
+        {
+            words[at] = format!("-p{NOT_SHOWN}");
+        }
+        let after_flag = at > 0 && USER_FLAGS.contains(&words[at - 1].as_str());
+        let (flag, value) = match USER_FLAGS
+            .iter()
+            .find_map(|flag| words[at].strip_prefix(flag).map(|value| (*flag, value)))
+        {
+            _ if after_flag => ("", words[at].as_str()),
+            Some((flag, value)) if !flag.starts_with("--") => (flag, value),
+            Some((flag, value)) => match value.strip_prefix('=') {
+                Some(value) => (flag, value),
+                None => continue,
+            },
+            None => continue,
+        };
+        if let Some((user, password)) = value.split_once(':') {
+            let close = password.chars().last().filter(|c| user.starts_with(*c));
+            let close = close.map(String::from).unwrap_or_default();
+            let eq = if flag.starts_with("--") && !after_flag {
+                "="
+            } else {
+                ""
+            };
+            words[at] = format!("{flag}{eq}{user}:{NOT_SHOWN}{close}");
+        }
+    }
+    words.join(" ")
+}
+
+/// `text` from its first whole line on when the launcher `cut` its start, which may then lie inside a token that would
+/// be judged in part. A cut text with no line end keeps nothing. A text that was not cut is kept as it is.
+fn whole_lines(text: &str, cut: bool) -> &str {
+    if !cut {
+        return text;
+    }
+    text.split_once('\n').map_or("", |(_, rest)| rest)
+}
+
+/// The most bytes of the text of one record of a stage's output file.
+pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
+
+/// The stage output file of a session, as JSON Lines of `{"kind": ..., "text": ...}`: what the session printed as it
+/// ran (`out`, `tool`, `note`, `cut`, in order), then the final message (`final`), the tail of standard error
+/// (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`], which is best effort and
+/// says what it may miss, and
+/// then split into records of at most [`MAX_RECORD_BYTES`], so a split never breaks a token before it is judged. Only
+/// the last [`MAX_KEPT_FINAL_BYTES`] of the cleaned final message are kept, after a `cut` record that says how many
+/// bytes went. A final message or stderr tail whose start the launcher dropped loses its first line too
+/// ([`whole_lines`]), after a `cut` record that says so. An empty text gives no record.
+pub fn stage_records(outcome: &SessionOutcome) -> String {
+    let mut lines = String::new();
+    let mut push = |kind: &str, text: &str| {
+        let mut rest = text;
+        while !rest.is_empty() {
+            let part = cut_line(rest, MAX_RECORD_BYTES);
+            let mut record = Json::object();
+            record.insert("kind", Json::str(kind));
+            record.insert("text", Json::str(part));
+            lines.push_str(&record.compact());
+            lines.push('\n');
+            rest = &rest[part.len()..];
+        }
+    };
+    for record in &outcome.stream {
+        push(record.kind.as_str(), &clean_kept_text(&record.text));
+    }
+    if outcome.final_cut {
+        push(
+            "cut",
+            &launcher_cut("final message", MAX_SESSION_OUTPUT_BYTES),
+        );
+    }
+    let message = clean_kept_text(whole_lines(&outcome.final_message, outcome.final_cut));
+    let kept = keep_tail(&message, MAX_KEPT_FINAL_BYTES);
+    if kept.len() < message.len() {
+        let dropped = message.len() - kept.len();
+        push(
+            "cut",
+            &format!("The first {dropped} bytes of the final message were not kept."),
+        );
+    }
+    push("final", kept);
+    if outcome.errors_cut {
+        push(
+            "cut",
+            &launcher_cut("standard error", MAX_SESSION_STDERR_BYTES),
+        );
+    }
+    push(
+        "stderr",
+        &clean_kept_text(whole_lines(&outcome.errors_tail, outcome.errors_cut)),
+    );
+    for note in &outcome.notes {
+        push("note", &clean_kept_text(note));
+    }
+    lines
+}
+
+/// The text of the `cut` record for a `what` whose start the launcher dropped at about `cap` bytes.
+fn launcher_cut(what: &str, cap: usize) -> String {
+    format!(
+        "The session wrote more {what} than the last {cap} bytes that were read, so its first line, or all of it, \
+         was left out."
+    )
 }
 
 /// Where the lines of one session go. It is made for one launch: the session's stage is fixed in it, and it is closed
@@ -939,6 +1346,23 @@ mod tests {
     }
 
     #[test]
+    fn cleaning_a_cleaned_line_changes_nothing() {
+        for line in [
+            "AKIA1234567890ABCDEF\u{1}.x",
+            "a.\u{1}eyJ tail",
+            "a\0b\u{7}c",
+            "ghp_abc\0defghijklmnopqrstuvwxyz0123456789",
+        ] {
+            let once = redact_line(line);
+            assert_eq!(redact_line(&once), once, "{line:?}");
+            assert!(
+                !once.contains("AKIA1234") && !once.contains("eyJ"),
+                "{once:?}"
+            );
+        }
+    }
+
+    #[test]
     fn each_character_that_ends_a_token_ends_it() {
         const SECRET: &str = "AbC123dEf456GhI789jKl012mNo";
         // Written out, so that a character taken from the constant fails here.
@@ -1132,6 +1556,382 @@ mod tests {
     }
 
     #[test]
+    fn a_secret_in_a_stream_record_reads_not_shown_in_the_stage_file() {
+        let key = "sk9f8e7d6c5b4a3f2e1d0c9b8a7z6y5x4w3v2u1";
+        let mut kept = outcome("", "", &[]);
+        kept.stream = vec![crate::ports::StreamRecord {
+            kind: crate::ports::StreamKind::Out,
+            text: format!("the key is {key}"),
+        }];
+        let file = stage_records(&kept);
+        assert!(
+            !file.contains(&key[..6]) && file.contains("the key is (not shown)"),
+            "{file}"
+        );
+    }
+
+    #[test]
+    fn kept_text_hides_a_token_with_a_full_stop_and_a_webhook_url_path() {
+        let token = "ya29.a0AfH6SMBxQ7kLm2nPq9rStUvWx3YzAbCdEfGhIjKl0123456789";
+        assert_eq!(
+            clean_kept_text(&format!("use {token} now")),
+            format!("use {HIDDEN} now")
+        );
+        let hook = concat!(
+            "https://hooks.sl",
+            "ack.com/services/T01234567/B0456789A/abcdEFGH1234ijklMNOP5678"
+        );
+        let kept = clean_kept_text(&format!("post to {hook}"));
+        assert!(!kept.contains("abcdEFGH1234"), "{kept}");
+        assert!(kept.starts_with("post to https:"), "{kept}");
+        // The console keeps a dotted token as it is.
+        assert_eq!(
+            redact_line(&format!("use {token} now")),
+            format!("use {token} now")
+        );
+    }
+
+    #[test]
+    fn kept_text_keeps_a_file_name_a_version_and_a_host() {
+        let line = "see workflow-engine/core/src/events.rs in 1.100.0 on hooks.slack.com";
+        assert_eq!(clean_kept_text(line), line);
+    }
+
+    #[test]
+    fn kept_text_hides_the_value_after_a_key_name() {
+        assert_eq!(
+            clean_kept_text("password=hunter2 api_key: s3cr3t DB_PASSWORD=abc"),
+            format!("password={HIDDEN} api_key: {HIDDEN} DB_PASSWORD={HIDDEN}")
+        );
+        assert_eq!(
+            clean_kept_text("Authorization: Bearer xyz"),
+            format!("Authorization: Bearer {HIDDEN}")
+        );
+        // Without `=` or `:` after it, a key name is a word like any other.
+        assert_eq!(clean_kept_text("the token expired"), "the token expired");
+    }
+
+    #[test]
+    fn kept_text_hides_url_userinfo_and_glued_names_and_is_stable() {
+        for (raw, want) in [
+            (
+                "connect to postgres://admin:hunter2@db:5432/app",
+                "connect to postgres://(not shown)@db:5432/app",
+            ),
+            (
+                "PGPASSWORD=hunter2 psql -h db",
+                "PGPASSWORD=(not shown) psql -h db",
+            ),
+            ("MYSQL_PWD=hunter2 mysql", "MYSQL_PWD=(not shown) mysql"),
+            (
+                "https://x.test/a?token=abc123",
+                "https://x.test/a?token=(not shown)",
+            ),
+        ] {
+            let once = clean_kept_text(raw);
+            assert_eq!(once, want, "{raw}");
+            assert_eq!(clean_kept_text(&once), once, "twice: {raw}");
+        }
+    }
+
+    #[test]
+    fn kept_text_hides_a_private_key_json_value_whole() {
+        let key_file = r#"{"private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\nagpfmJ\n-----END PRIVATE KEY-----\n", "type": "service_account"}"#;
+        let kept = clean_kept_text(key_file);
+        assert!(!kept.contains("agpfmJ"), "{kept}");
+        assert!(kept.contains(r#""type": "service_account""#), "{kept}");
+    }
+
+    #[test]
+    fn kept_text_hides_each_line_of_a_pem_body() {
+        let pem = "before\n-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\nagpfmJ\r\n\n-----END PRIVATE KEY-----\nafter";
+        assert_eq!(
+            clean_kept_text(pem),
+            format!(
+                "before\n-----BEGIN PRIVATE KEY-----\n{HIDDEN}\n{HIDDEN}\r\n\n-----END PRIVATE KEY-----\nafter"
+            )
+        );
+    }
+
+    #[test]
+    fn a_pem_begin_line_hides_only_base64_lines_after_it() {
+        let one_line = "-----BEGIN PRIVATE KEY----- MIIEvQ agpfmJ -----END PRIVATE KEY-----\nnext line is fine";
+        assert!(clean_kept_text(one_line).ends_with("\nnext line is fine"));
+        let no_end = "-----BEGIN CERTIFICATE-----\nand then the base64 body.";
+        assert_eq!(clean_kept_text(no_end), no_end);
+        let pem = "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n\nMIIEvQIBADANBgkq\nagpfmJ\n-----END RSA PRIVATE KEY-----\nafter";
+        assert!(!clean_kept_text(pem).contains("agpfmJ"));
+        assert!(clean_kept_text(pem).ends_with("-----END RSA PRIVATE KEY-----\nafter"));
+    }
+
+    #[test]
+    fn the_end_line_ends_a_pem_block_so_a_word_after_it_is_kept() {
+        let pem =
+            "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----\nabcdef";
+        assert_eq!(
+            clean_kept_text(pem),
+            format!("-----BEGIN PRIVATE KEY-----\n{HIDDEN}\n-----END PRIVATE KEY-----\nabcdef")
+        );
+        // A BEGIN and an END on one line start no block, so a base64-like word after them is kept.
+        let one_line = "-----BEGIN PRIVATE KEY----- MIIEvQ -----END PRIVATE KEY-----\nabcdef";
+        assert!(clean_kept_text(one_line).ends_with("\nabcdef"));
+    }
+
+    fn outcome(final_message: &str, errors_tail: &str, notes: &[&str]) -> SessionOutcome {
+        SessionOutcome {
+            end: crate::ports::SessionEnd::Exited(0),
+            final_message: final_message.to_string(),
+            errors_tail: errors_tail.to_string(),
+            notes: notes.iter().map(|n| n.to_string()).collect(),
+            stream: Vec::new(),
+            turn_outputs: Vec::new(),
+            final_cut: false,
+            errors_cut: false,
+        }
+    }
+
+    #[test]
+    fn a_final_message_near_the_cap_keeps_its_first_line_unless_the_launcher_cut_it() {
+        let cap = MAX_SESSION_OUTPUT_BYTES;
+        // A whole text near the cap, such as a Claude result, is not taken for a cut one.
+        for len in [cap - 4, cap - 3, cap - 2, cap, cap + 1] {
+            let message = format!("first\n{}", "x".repeat(len - 6));
+            assert_eq!(message.len(), len);
+            let whole = records(&stage_records(&outcome(&message, "", &[])));
+            let expected = &message[len.saturating_sub(MAX_KEPT_FINAL_BYTES)..];
+            assert_eq!(text_of(&whole, "final"), expected, "{len}");
+            let cut = records(&stage_records(&cut_by_launcher(&message, "")));
+            assert!(text_of(&cut, "final").starts_with("xxx"), "{len}");
+            assert!(
+                text_of(&cut, "cut").contains("so its first line, or all of it, was left out"),
+                "{len}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_character_across_byte_8192_stays_whole_in_its_record() {
+        let message = format!(
+            "{}\u{1f600}{}",
+            "a".repeat(MAX_RECORD_BYTES - 2),
+            "b".repeat(10)
+        );
+        let kept = records(&stage_records(&outcome(&message, "", &[])));
+        assert_eq!(kept.len(), 2, "{kept:?}");
+        assert_eq!(kept[0].1.len(), MAX_RECORD_BYTES - 2);
+        assert!(kept[1].1.starts_with('\u{1f600}'));
+        assert_eq!(text_of(&kept, "final"), message);
+    }
+
+    #[test]
+    fn a_character_across_the_mebibyte_cut_is_dropped_whole_and_counted() {
+        // The cut falls 2 bytes into the 4-byte character.
+        let message = format!(
+            "{}\u{1f600}{}",
+            "a".repeat(8),
+            "b".repeat(MAX_KEPT_FINAL_BYTES - 2)
+        );
+        let kept = records(&stage_records(&outcome(&message, "", &[])));
+        let final_text = text_of(&kept, "final");
+        assert!(final_text.starts_with('b'));
+        assert_eq!(final_text.len(), MAX_KEPT_FINAL_BYTES - 2);
+        let dropped = message.len() - final_text.len();
+        assert_eq!(
+            text_of(&kept, "cut"),
+            format!("The first {dropped} bytes of the final message were not kept.")
+        );
+    }
+
+    #[test]
+    fn a_one_line_final_message_of_a_mebibyte_is_kept_whole_unless_the_launcher_cut_it() {
+        let message = "x".repeat(MAX_KEPT_FINAL_BYTES);
+        let whole = records(&stage_records(&outcome(&message, "", &[])));
+        assert_eq!(whole.len(), MAX_KEPT_FINAL_BYTES / MAX_RECORD_BYTES);
+        assert_eq!(text_of(&whole, "final"), message);
+        assert_eq!(text_of(&whole, "cut"), "");
+        let cut = records(&stage_records(&cut_by_launcher(&message, "")));
+        assert_eq!(text_of(&cut, "final"), "");
+        assert_eq!(
+            text_of(&cut, "cut"),
+            launcher_cut("final message", MAX_SESSION_OUTPUT_BYTES)
+        );
+    }
+
+    /// An outcome whose final message and stderr tail, each when not empty, the launcher cut at their start.
+    fn cut_by_launcher(final_message: &str, errors_tail: &str) -> SessionOutcome {
+        SessionOutcome {
+            final_cut: !final_message.is_empty(),
+            errors_cut: !errors_tail.is_empty(),
+            ..outcome(final_message, errors_tail, &[])
+        }
+    }
+
+    /// The records of a stage file, as (kind, text) pairs.
+    fn records(lines: &str) -> Vec<(String, String)> {
+        lines
+            .lines()
+            .map(|line| {
+                let record = json::parse(line).unwrap();
+                let field = |key| record.get(key).unwrap().as_str().unwrap().to_string();
+                (field("kind"), field("text"))
+            })
+            .collect()
+    }
+
+    /// The text of every record of `kind`, joined.
+    fn text_of(records: &[(String, String)], kind: &str) -> String {
+        records
+            .iter()
+            .filter(|(k, _)| k == kind)
+            .map(|(_, t)| t.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn kept_text_keeps_its_lines_and_hides_a_secret_past_byte_8192_of_a_line() {
+        assert_eq!(clean_kept_text("one\ntwo\r\nthree"), "one\ntwo\r\nthree");
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let line = format!("{}{key} after", " ".repeat(MAX_RECORD_BYTES - 12));
+        let kept = records(&stage_records(&outcome(&format!("{line}\nend"), "", &[])));
+        assert!(kept.len() > 1, "{kept:?}");
+        assert!(kept.iter().all(|(_, t)| t.len() <= MAX_RECORD_BYTES));
+        let text = text_of(&kept, "final");
+        assert!(text.contains(HIDDEN), "{text}");
+        assert!(!text.contains(&key[..8]) && !text.contains(&key[30..]));
+        assert!(text.ends_with(" after\nend"));
+    }
+
+    #[test]
+    fn a_stage_file_has_the_final_message_the_stderr_tail_and_each_note() {
+        let kept = records(&stage_records(&outcome(
+            "first\nsecond\nthird",
+            "token=ab12cd34ef56gh78ij90kl12mn34op56qr78st90\n",
+            &["stage `a`: the session ended with exit status 2."],
+        )));
+        assert_eq!(
+            kept,
+            [
+                ("final".to_string(), "first\nsecond\nthird".to_string()),
+                ("stderr".to_string(), format!("token={HIDDEN}\n")),
+                (
+                    "note".to_string(),
+                    "stage `a`: the session ended with exit status 2.".to_string()
+                ),
+            ]
+        );
+        assert_eq!(stage_records(&outcome("", "", &[])), "");
+    }
+
+    #[test]
+    fn a_final_message_over_a_mebibyte_keeps_its_last_mebibyte_after_one_cut_record() {
+        let message = format!("{}{}", "a".repeat(10), "b".repeat(MAX_KEPT_FINAL_BYTES));
+        let kept = records(&stage_records(&outcome(&message, "", &[])));
+        assert_eq!(
+            kept[0],
+            (
+                "cut".to_string(),
+                "The first 10 bytes of the final message were not kept.".to_string()
+            )
+        );
+        assert_eq!(kept.iter().filter(|(k, _)| k == "cut").count(), 1);
+        assert_eq!(text_of(&kept, "final"), "b".repeat(MAX_KEPT_FINAL_BYTES));
+        let exact = records(&stage_records(&outcome(
+            &"c".repeat(MAX_KEPT_FINAL_BYTES),
+            "",
+            &[],
+        )));
+        assert!(exact.iter().all(|(k, _)| k == "final"));
+    }
+
+    #[test]
+    fn a_token_that_the_mebibyte_cut_would_halve_is_judged_whole_first() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let message = format!("{key} {}", "b".repeat(MAX_KEPT_FINAL_BYTES - 16));
+        let text = text_of(
+            &records(&stage_records(&outcome(&message, "", &[]))),
+            "final",
+        );
+        assert!(text.starts_with(&format!("{HIDDEN} b")), "{}", &text[..40]);
+        assert!(!text.contains(&key[25..]));
+    }
+
+    #[test]
+    fn a_secret_in_a_note_is_kept_as_not_shown() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let note = format!("stage `a`: the session reported an error: bad key {key}");
+        let kept = records(&stage_records(&outcome("", "", &[&note])));
+        assert_eq!(
+            text_of(&kept, "note"),
+            format!("stage `a`: the session reported an error: bad key {HIDDEN}")
+        );
+    }
+
+    #[test]
+    fn a_final_message_that_starts_inside_a_secret_keeps_no_part_of_it() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        // The last 1 MiB of a Kiro CLI session's standard output, whose cut fell inside the key.
+        let started_inside = format!(
+            "{} rest\n{}",
+            &key[26..],
+            "x".repeat(MAX_SESSION_OUTPUT_BYTES - 20)
+        );
+        assert_eq!(started_inside.len(), MAX_SESSION_OUTPUT_BYTES);
+        let kept = text_of(
+            &records(&stage_records(&cut_by_launcher(&started_inside, ""))),
+            "final",
+        );
+        assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
+        assert!(kept.starts_with("xxx"), "{}", &kept[..30]);
+    }
+
+    #[test]
+    fn a_stderr_tail_that_starts_inside_a_secret_keeps_no_part_of_it() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        // A 4 KiB tail of standard error whose cut fell inside the key.
+        let started_inside = format!("{} rest\n{}", &key[26..], "x ".repeat(2038));
+        assert_eq!(
+            started_inside.len(),
+            crate::limits::MAX_SESSION_STDERR_BYTES
+        );
+        let kept = text_of(
+            &records(&stage_records(&cut_by_launcher("", &started_inside))),
+            "stderr",
+        );
+        assert!(!kept.contains(&key[26..]), "{}", &kept[..30]);
+    }
+
+    #[test]
+    fn a_tail_the_launcher_cut_loses_its_first_line_whatever_its_length_and_says_so() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        // keep_tail can leave a few bytes less than the cap, and a lossy read can change the length, so only the flag
+        // tells a cut tail.
+        let started_inside = format!("{} rest\nend", &key[26..]);
+        let kept = records(&stage_records(&cut_by_launcher("", &started_inside)));
+        assert_eq!(text_of(&kept, "stderr"), "end");
+        assert_eq!(
+            text_of(&kept, "cut"),
+            launcher_cut("standard error", MAX_SESSION_STDERR_BYTES)
+        );
+    }
+
+    #[test]
+    fn a_cut_tail_with_no_line_end_keeps_none_of_it() {
+        let key = "ab12cd34ef56gh78ij90kl12mn34op56qr78st90";
+        let one_line = format!(
+            "{} {}",
+            &key[26..],
+            "x".repeat(MAX_SESSION_STDERR_BYTES - 15)
+        );
+        assert_eq!(one_line.len(), MAX_SESSION_STDERR_BYTES);
+        let kept = stage_records(&cut_by_launcher("", &one_line));
+        assert!(
+            !kept.contains(&key[26..]),
+            "{}",
+            &kept[..kept.len().min(60)]
+        );
+    }
+
+    #[test]
     fn colour_codes_are_removed_and_other_control_characters_become_spaces() {
         let raw = "\u{1b}[1;31mred\u{1b}[0m\u{7}\r\n\tx\u{0}\u{1b}]0;title\u{7}y\u{1b}z";
         assert_eq!(redact_line(raw), "red   \tx yz");
@@ -1177,5 +1977,156 @@ mod tests {
             r#"{"at":"2026-10-24T04:12:05Z","n":2,"seq":3,"stage":"write","text":"hi","type":"console"}"#
         );
         assert_eq!(from_line(&line), None);
+    }
+
+    #[test]
+    fn a_tool_summary_hides_the_secrets_a_command_or_url_names() {
+        for (text, command, shown) in [
+            (
+                "curl -u admin:Hunter2 https://x.test",
+                true,
+                "curl -u admin:(not shown) https://x.test",
+            ),
+            ("mysql -pHunter2 shop", true, "mysql -p(not shown) shop"),
+            (
+                "curl -H 'Authorization: Bearer abc123def' https://x.test",
+                true,
+                "curl -H 'Authorization: Bearer (not shown)' https://x.test",
+            ),
+            (
+                "https://x.test/a?token=abc123",
+                false,
+                "https://x.test/a?token=(not shown)",
+            ),
+            ("load ?token=abc123", true, "load ?token=(not shown)"),
+            (
+                "DB_PASSWORD=Hunter2 ./run",
+                true,
+                "DB_PASSWORD=(not shown) ./run",
+            ),
+            (
+                "https://admin:Hunter2@x.test/a",
+                false,
+                "https://(not shown)@x.test/a",
+            ),
+            (
+                "https://x.test/find?q=hunter2&page=2",
+                false,
+                "https://x.test/find?q=(not shown)&page=(not shown)",
+            ),
+        ] {
+            assert_eq!(clean_tool_summary(text, command), shown, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_tool_summary_keeps_a_plain_path_and_an_email_address() {
+        for text in [
+            "cat /src/a.txt",
+            "mail a@b.com",
+            "mkdir -p out",
+            "tar -pxf a.tar",
+            "mysql -u root shop",
+        ] {
+            assert_eq!(clean_tool_summary(text, true), text);
+        }
+    }
+
+    #[test]
+    fn a_tool_summary_hides_secrets_named_in_other_common_ways() {
+        for (text, command, shown) in [
+            (
+                "PGPASSWORD=Hunter2 psql -h db",
+                true,
+                "PGPASSWORD=(not shown) psql -h db",
+            ),
+            (
+                "MYSQL_PWD=Hunter2 mysql shop",
+                true,
+                "MYSQL_PWD=(not shown) mysql shop",
+            ),
+            (
+                "AWS_SECRET_ACCESS_KEY=Hunter2 aws s3 ls",
+                true,
+                "AWS_SECRET_ACCESS_KEY=(not shown) aws s3 ls",
+            ),
+            (
+                "sudo mysql -pHunter2 shop",
+                true,
+                "sudo mysql -p(not shown) shop",
+            ),
+            (
+                "docker exec db mysql -uroot -pHunter2",
+                true,
+                "docker exec db mysql -uroot -p(not shown)",
+            ),
+            ("curl -uadmin:Hunter2 x", true, "curl -uadmin:(not shown) x"),
+            (
+                "curl --user=admin:Hunter2 x",
+                true,
+                "curl --user=admin:(not shown) x",
+            ),
+            (
+                "curl -u 'admin:Hunter2' x",
+                true,
+                "curl -u 'admin:(not shown)' x",
+            ),
+            (
+                "curl --proxy-user p:Hunter2 x",
+                true,
+                "curl --proxy-user p:(not shown) x",
+            ),
+            (
+                "curl -H 'Authorization: token Hunter2' x",
+                true,
+                "curl -H 'Authorization: token (not shown)' x",
+            ),
+            (
+                "curl -H 'Authorization: Digest a=b, response=Hunter2' x",
+                true,
+                "curl -H 'Authorization: Digest (not shown)' x",
+            ),
+            (
+                "{\"authorization\":\"Bearer Hunter2\"}",
+                false,
+                "{\"authorization\":\"Bearer (not shown)\"}",
+            ),
+            (
+                "cmd --password \"Hunter 2\"",
+                true,
+                "cmd --password \"(not shown)\"",
+            ),
+            (
+                "https://admin:Hun/ter2@x.test/a",
+                false,
+                "https://(not shown)@x.test/a",
+            ),
+            (
+                "https://admin:Hun#ter2@x.test/a",
+                false,
+                "https://(not shown)@x.test/a",
+            ),
+        ] {
+            assert_eq!(clean_tool_summary(text, command), shown, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_tool_summary_hides_no_word_after_a_key_name_outside_a_command() {
+        for text in [
+            "Read the authorization flow docs",
+            "token bucket rate limit",
+            "a@b.com wrote x",
+        ] {
+            assert_eq!(clean_tool_summary(text, false), text);
+        }
+        for text in [
+            "PWD=/x ls",
+            "cd $(pwd) && ls",
+            "https://x.test/@me/a",
+            "docs:x@y",
+        ] {
+            assert_eq!(clean_tool_summary(text, true), text);
+        }
     }
 }

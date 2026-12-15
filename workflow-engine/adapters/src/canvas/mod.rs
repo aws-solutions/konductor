@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use workflow_core::input::StageInputs;
 use workflow_core::ports::{Clock, PortError, RunStore};
 use workflow_core::run::{Run, RunStatus};
 use workflow_core::runner::{sweep_session, Prepared};
@@ -67,6 +68,9 @@ pub struct StartRequest<'a> {
     /// The hub of the server. The entry gives it to the store of the run as its sink, and to the harness as its console
     /// taps, so that the events of the run reach the readers of this server.
     pub events: &'a Arc<RunEvents>,
+    /// The typed input of the server. The entry gives it to the harness, which opens each stage in it, so that
+    /// `sendStageInput` reaches the stage that runs.
+    pub inputs: &'a StageInputs,
 }
 
 /// A run that started. The run goes on in `handle`'s thread.
@@ -265,6 +269,8 @@ pub struct Shared {
     pub(crate) events: Arc<RunEvents>,
     /// The polls that wait for an event.
     pub(crate) waits: events::Waits,
+    /// The typed input of the stage that runs in the run this server started, if any.
+    pub(crate) inputs: StageInputs,
     /// The grace period, in milliseconds, that the sweep of an abandoned run gives a process before it kills it.
     pub(crate) settle_grace_ms: AtomicU64,
     /// Where the lines that the server writes to its log are also kept, when a caller asked for them.
@@ -365,6 +371,7 @@ impl CanvasServer {
             stopping: AtomicBool::new(false),
             events,
             waits: events::Waits::default(),
+            inputs: StageInputs::new(),
             settle_grace_ms: AtomicU64::new(SETTLE_GRACE_MS),
             log_copy: Mutex::new(None),
         });

@@ -18,6 +18,7 @@ import {
   liveOutputReasonOf,
   runResumeServed,
   runStopServed,
+  stageInputServed,
   runWorkflowServed,
   serves,
   STAGE_OUTPUT_UNAVAILABLE,
@@ -307,6 +308,18 @@ export function App({
   // The run each resume this page made picked up, by the new run's id. The
   // Runs place is dropped when it is left, so this lives here.
   const [resumes, setResumes] = useState<Readonly<Record<string, string>>>({});
+  const inputServed = stageInputServed(capabilities);
+  const stageInput = useMemo(
+    () =>
+      inputServed && nextPorts
+        ? {
+            send: nextPorts.sendStageInput,
+            readRunState: nextPorts.readRunState,
+            scheduler,
+          }
+        : undefined,
+    [inputServed, nextPorts, scheduler],
+  );
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -522,6 +535,7 @@ export function App({
                 harnessOfThisRun={runSource.startedHere}
                 workflowChanged={runSource.changed}
                 reasonSentence={reasonSentence}
+                stageInput={stageInput}
                 unsaved={libraryRun ? false : unsaved}
                 {...(runName === undefined ? {} : { workflowName: runName })}
                 {...(liveOutputReason === undefined
@@ -641,6 +655,7 @@ export function App({
           text={editor.state.saved.text}
           readEvents={readEvents}
           readRunState={readRunState}
+          stageInput={stageInput}
           {...(liveOutputReason === undefined
             ? {}
             : { outputReason: STAGE_OUTPUT_UNAVAILABLE })}

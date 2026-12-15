@@ -12,6 +12,7 @@ pub mod checks;
 pub mod diagnostic;
 pub mod events;
 pub mod evidence;
+pub mod input;
 pub mod json;
 pub mod keys;
 pub mod limits;

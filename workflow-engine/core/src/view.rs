@@ -110,6 +110,9 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
                 let ids = stage.done_when.iter().map(|id| Json::str(id)).collect();
                 object.insert("done_when", Json::Array(ids));
             }
+            if stage.typed_input {
+                object.insert("typed_input", Json::Bool(true));
+            }
             object.insert("range", stage_range(stage_nodes, index, text, &source_map));
             object
         })

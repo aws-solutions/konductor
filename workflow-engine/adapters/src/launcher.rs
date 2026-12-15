@@ -83,8 +83,9 @@
 //! group, gives no line to the session that follows. Standard error is never given to the tap.
 //!
 //! **No inherited files.** Rust opens every file with close-on-exec, so a session does not inherit the run lock or any
-//! other file this process holds. The session gets no standard input. Its standard error is read on its own thread, and
-//! the last [`MAX_SESSION_STDERR_BYTES`] of it go back to the caller for the terminal.
+//! other file this process holds. The session gets no standard input unless its launch asks for a pipe, which a
+//! thread of its own writes ([`ThreadedInput`]). Its standard error is read on its own thread, and
+//! the last [`MAX_SESSION_STDERR_BYTES`] of it go back to the caller, for the terminal and the stage's output file.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -103,6 +104,7 @@ use crate::members::{self, ProcessTable, Waits};
 use crate::stop::{StopCheck, STOP_POLL};
 use workflow_core::checks::CheckPorts;
 use workflow_core::events::ConsoleTap;
+use workflow_core::input::{LinePipe, PipeClosed, UserLines};
 use workflow_core::limits::{
     CHECK_TIME_LIMIT_MS, KILL_GRACE_MS, MAX_CHECK_RUN_MS, MAX_SESSION_STDERR_BYTES,
 };
@@ -350,6 +352,8 @@ struct Identity {
 /// The bytes read from a program's standard output, the last `keep` of them.
 pub(crate) struct Tail {
     bytes: Vec<u8>,
+    /// Every byte pushed, kept or not.
+    seen: usize,
     keep: usize,
     /// The first `keep_head` bytes of the stream, held apart from the tail so that a long output still has its start.
     head: Vec<u8>,
@@ -361,6 +365,7 @@ impl Tail {
         // The head fills once from the start and never grows past `keep_head`, so its memory is bounded by it.
         let room = self.keep_head.saturating_sub(self.head.len());
         self.head.extend_from_slice(&chunk[..room.min(chunk.len())]);
+        self.seen += chunk.len();
         self.bytes.extend_from_slice(chunk);
         // Cut only when the buffer holds twice what is kept, so each byte is moved a few times at most.
         if self.bytes.len() > self.keep.saturating_mul(2) {
@@ -370,8 +375,15 @@ impl Tail {
     }
 
     pub(crate) fn text(&self, keep: usize) -> String {
-        let text = String::from_utf8_lossy(&self.bytes).into_owned();
-        keep_tail(&text, keep).to_string()
+        self.kept(keep).0
+    }
+
+    /// [`Tail::text`], and whether any byte of the stream is not in it.
+    pub(crate) fn kept(&self, keep: usize) -> (String, bool) {
+        let text = String::from_utf8_lossy(&self.bytes);
+        let kept = keep_tail(&text, keep);
+        let cut = self.seen > self.bytes.len() || kept.len() < text.len();
+        (kept.to_string(), cut)
     }
 
     /// The head as text. A character that the cut at `keep_head` splits is dropped whole, not turned into U+FFFD, so the
@@ -451,6 +463,7 @@ pub(crate) fn read_tail(
 ) -> Option<(Arc<Mutex<Tail>>, Receiver<()>)> {
     let tail = Arc::new(Mutex::new(Tail {
         bytes: Vec::new(),
+        seen: 0,
         keep,
         head: Vec::new(),
         keep_head,
@@ -483,6 +496,50 @@ pub(crate) fn read_tail(
     Some((tail, finished))
 }
 
+/// How long a write of one line waits to hear that it reached the session's input.
+const INPUT_WRITE_WAIT: Duration = Duration::from_secs(2);
+
+/// A session's standard input, written on a thread of its own, so a session that stops reading never blocks the caller.
+/// Each line waits up to [`INPUT_WRITE_WAIT`] for the thread to say whether it was written. The input ends when the
+/// [`UserLines`] that holds it is closed or dropped.
+struct ThreadedInput(mpsc::Sender<(String, mpsc::Sender<bool>)>);
+
+impl LinePipe for ThreadedInput {
+    fn write_line(&mut self, line: &str) -> Result<(), PipeClosed> {
+        let (done, written) = mpsc::channel();
+        self.0
+            .send((format!("{line}\n"), done))
+            .map_err(|_| PipeClosed)?;
+        match written.recv_timeout(INPUT_WRITE_WAIT) {
+            Ok(true) => Ok(()),
+            Ok(false) | Err(mpsc::RecvTimeoutError::Disconnected) => Err(PipeClosed),
+            // shortcut: a session that has not read its input for this long counts as reached, since the line is
+            // still on its way; a later failure is then not seen. Upgrade if a stalled reader shows in practice.
+            Err(mpsc::RecvTimeoutError::Timeout) => Ok(()),
+        }
+    }
+}
+
+fn input_writer(mut stdin: impl Write + Send + 'static) -> Option<ThreadedInput> {
+    let (send, lines) = mpsc::channel::<(String, mpsc::Sender<bool>)>();
+    thread::Builder::new()
+        .name("session-input".to_string())
+        .spawn(move || {
+            for (line, done) in lines {
+                let ok = stdin
+                    .write_all(line.as_bytes())
+                    .and_then(|()| stdin.flush())
+                    .is_ok();
+                let _ = done.send(ok);
+                if !ok {
+                    break;
+                }
+            }
+        })
+        .ok()?;
+    Some(ThreadedInput(send))
+}
+
 impl SystemLauncher {
     /// Runs a launch. Each line the program writes to its standard output goes to `tap` as it is written.
     fn launch_with(
@@ -496,6 +553,8 @@ impl SystemLauncher {
             output: String::new(),
             head: String::new(),
             errors: String::new(),
+            output_cut: false,
+            errors_cut: false,
         };
         let not_started = |why: String| ended(LaunchEnd::NotStarted(why));
         // An interrupt that came before this session starts keeps it from starting.
@@ -563,7 +622,11 @@ impl SystemLauncher {
                 "PATH",
                 absolute_path_entries(&self.session_search().unwrap_or_default()),
             )
-            .stdin(Stdio::null());
+            .stdin(if launch.input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            });
         // One pipe for both streams keeps what the program wrote in the order it wrote it, which two pipes read by two
         // threads cannot promise.
         let mut merged = None;
@@ -596,6 +659,16 @@ impl SystemLauncher {
         // The command holds the write ends of a merged pipe, and the reader sees the end of the stream only when
         // every write end is closed.
         drop(command);
+        // The writer is handed over before any output is read, so the caller has it by the time a first reply comes.
+        if let Some(input) = launch.input {
+            match child.stdin.take().and_then(input_writer) {
+                Some(pipe) => (input.0)(UserLines::new(Box::new(pipe))),
+                None => {
+                    self.stop_group(pgid, Some(&mut child));
+                    return not_started("its standard input could not be opened".to_string());
+                }
+            }
+        }
 
         // The streams are read from the start, so a chatty program never blocks on a full pipe while the group is
         // being recorded.
@@ -735,21 +808,26 @@ impl SystemLauncher {
         {
             let _ = finished.recv_timeout(until.saturating_duration_since(Instant::now()));
         }
-        let text = |tail: &Mutex<Tail>, keep: usize| {
+        let kept = |tail: &Mutex<Tail>, keep: usize| {
             tail.lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .text(keep)
+                .kept(keep)
         };
         let head = tail
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .head_text();
+        let (output, output_cut) = kept(&tail, launch.keep_output_bytes);
+        let (errors, errors_cut) = error_tail.map_or_else(Default::default, |tail| {
+            kept(&tail, MAX_SESSION_STDERR_BYTES)
+        });
         Launched {
             end,
-            output: text(&tail, launch.keep_output_bytes),
+            output,
             head,
-            errors: error_tail
-                .map_or_else(String::new, |tail| text(&tail, MAX_SESSION_STDERR_BYTES)),
+            errors,
+            output_cut,
+            errors_cut,
         }
     }
 }
@@ -1285,9 +1363,36 @@ mod tests {
     }
 
     #[test]
+    fn a_line_to_an_input_whose_reader_is_gone_reports_that_it_did_not_arrive() {
+        // A closed pipe of its own would race other tests: a child they start holds the read end until it execs.
+        #[derive(Clone, Default)]
+        struct Input(Arc<Mutex<Vec<u8>>>, Arc<AtomicBool>);
+        impl Write for Input {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                if self.1.load(Ordering::SeqCst) {
+                    return Err(std::io::ErrorKind::BrokenPipe.into());
+                }
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let stdin = Input::default();
+        let mut input = input_writer(stdin.clone()).unwrap();
+        assert_eq!(input.write_line("first"), Ok(()));
+        assert_eq!(*stdin.0.lock().unwrap(), b"first\n");
+        stdin.1.store(true, Ordering::SeqCst);
+        assert_eq!(input.write_line("second"), Err(PipeClosed));
+        assert_eq!(input.write_line("third"), Err(PipeClosed));
+    }
+
+    #[test]
     fn the_tail_keeps_the_last_bytes_whatever_the_chunking() {
         let mut tail = Tail {
             bytes: Vec::new(),
+            seen: 0,
             keep: 10,
             head: Vec::new(),
             keep_head: 0,
@@ -1302,10 +1407,24 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_tail_says_it_dropped_bytes_even_when_what_is_left_is_exactly_its_keep() {
+        // 21 bytes in one push fill past twice the keep, so the buffer is cut back to exactly 10.
+        let tail = fed(&[b'a'; 21], 10, 0, 21);
+        assert_eq!(tail.bytes.len(), 10);
+        assert_eq!(tail.kept(10), ("a".repeat(10), true));
+        assert_eq!(
+            fed(b"short", 10, 0, 5).kept(10),
+            ("short".to_string(), false)
+        );
+        assert_eq!(fed(&[b'b'; 15], 10, 0, 15).kept(10), ("b".repeat(10), true));
+    }
+
     /// A reader of `keep` tail bytes and `keep_head` head bytes that was fed `text` in chunks of `chunk` bytes.
     fn fed(text: &[u8], keep: usize, keep_head: usize, chunk: usize) -> Tail {
         let mut tail = Tail {
             bytes: Vec::new(),
+            seen: 0,
             keep,
             head: Vec::new(),
             keep_head,
@@ -1423,6 +1542,7 @@ mod tests {
                 keep_output_bytes: 100,
                 keep_head_bytes: 0,
                 merge_errors: false,
+                input: None,
             },
             &mut |group| {
                 *recorded.borrow_mut() = Some(group.clone());
