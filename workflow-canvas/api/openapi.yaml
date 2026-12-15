@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.36.0
+  version: 1.37.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -171,6 +171,10 @@ info:
     it is not affected.
     Version 1.36.0 only adds the optional `stages[].typed_input` key and the
     `Stage.typed_input` field. A client that does not read it is not affected.
+    Version 1.37.0 only adds: the operation `sendStageInput`, the error
+    codes `input_command`, `not_this_server`, `input_off`, `stage_ending`
+    and `input_limit`, and `RunStage.input_open` and `input_ends_at`. A
+    client that does not call `sendStageInput` is not affected.
 
     **Conventions**
 
@@ -778,6 +782,7 @@ paths:
                   - getRunEvents
                   - getRunWorkflow
                   - stopRun
+                  - sendStageInput
                   - listRuns
                   - listLibrary
                   - getLibraryWorkflow
@@ -2898,6 +2903,182 @@ paths:
           $ref: '#/components/responses/TooLarge'
         '500':
           $ref: '#/components/responses/StorageFailure'
+  /api/runs/{id}/stages/{stage}/input:
+    post:
+      operationId: sendStageInput
+      summary: Send a typed message to a running stage
+      description: |
+        Queues one typed message for a stage that is running and takes typed
+        input: a stage whose recipe sets `typed_input: true`, in a run that
+        this server started, on a harness that can take it. Read
+        `input_open` on the stage in `getRun` before showing an input box.
+        The message reaches the agent when its current turn ends. It never
+        interrupts the agent. Every message queued during one turn goes in
+        the same next turn. When a turn ends and nothing is queued, the stage
+        ends and is judged on that turn, so a message after that is
+        refused. One time limit covers every turn of the stage, and
+        `input_ends_at` on the stage says when it ends.
+
+        The text is kept with the stage's output, cleaned as console lines
+        are, when it is sent to the agent, or at the end of the stage with a
+        note when the session ended before it was sent. When it is sent, it
+        is also a `console` event of the stage, cleaned, as one line per
+        line of text that starts with `[input] `. The server never writes it
+        to its log, and no other answer holds it.
+
+        The checks come in this order: the body (400 `bad_request`, then 400
+        `input_command`), the run (404 `not_found`, for a malformed id as
+        well), the stage (404 `not_found`), the state of the run (409
+        `not_running`), the server that started the run (403
+        `not_this_server`), then the stage itself (409 `not_running`,
+        `input_off`, `stage_ending` or `input_limit`).
+      tags: [Run]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `run_id` that `POST /api/run` returned.
+          schema:
+            $ref: '#/components/schemas/RunId'
+          example: 20261024-0412-a7b3c
+        - name: stage
+          in: path
+          required: true
+          description: The name of a stage of the run.
+          schema:
+            $ref: '#/components/schemas/StageName'
+          example: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageInputRequest'
+            example:
+              text: Also cover the error path.
+      responses:
+        '202':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The message is queued for the stage's next turn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageInputQueued'
+              example:
+                queued: 0
+        '400':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The body is not valid (`bad_request`): not an object with one
+            string `text`, a blank text, a text over 16384 bytes of UTF-8, or
+            one that holds a NUL character. Or the text starts with `/`, past white space and
+            characters a reader shows as nothing, or holds an `@` at its start
+            or after any character that is not a letter or digit
+            (`input_command`), which the agent could read as a command, a saved
+            prompt or a file to attach. `a@b.com` passes. Sending it again
+            cannot help.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                body:
+                  value:
+                    error: The request body is not valid.
+                    code: bad_request
+                command:
+                  value:
+                    error: A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.
+                    code: input_command
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The `Host` or `Origin` is refused (`forbidden_host`,
+            `forbidden_origin`), or the run is running but this server did not
+            start it (`not_this_server`), as when `konductor flow run` started
+            it in a terminal. Only the server that started a run can type to
+            it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                host:
+                  value:
+                    error: The Host header does not match this server.
+                    code: forbidden_host
+                origin:
+                  value:
+                    error: The Origin header does not match this server.
+                    code: forbidden_origin
+                server:
+                  value:
+                    error: This server did not start the run, so it cannot send a message to it.
+                    code: not_this_server
+        '404':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: There is no run with this id, or the run has no stage with this name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: There is no run with this id.
+                code: not_found
+        '405':
+          $ref: '#/components/responses/MethodNotAllowedPost'
+        '409':
+          headers:
+            X-Konductor-Api:
+              $ref: '#/components/headers/XKonductorApi'
+          description: |
+            The stage cannot take the message now. `not_running`: the run or
+            the stage is not running, or its harness opens no stage for input
+            (the `fake` harness). `input_off`: the stage runs but takes no
+            typed input, because its recipe did not turn it on or its harness
+            cannot take it (`claude` older than 2.1.259, or `kiro-cli`).
+            `stage_ending`: the stage already chose to end. `input_limit`: the
+            stage has had 20 typed turns, or 20 messages or 64 KiB already wait
+            for its next turn. Read the run again with `getRun`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                running:
+                  value:
+                    error: The stage is not running, so it takes no message.
+                    code: not_running
+                off:
+                  value:
+                    error: This stage does not take typed messages.
+                    code: input_off
+                ending:
+                  value:
+                    error: The stage is ending, so the message was not sent.
+                    code: stage_ending
+                limit:
+                  value:
+                    error: >-
+                      The stage takes no more typed messages: it has had 20
+                      typed turns, or 20 messages or 64 KiB wait for the next
+                      one.
+                    code: input_limit
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '500':
+          $ref: '#/components/responses/StorageFailure'
 components:
   securitySchemes:
     bearerAuth:
@@ -4051,6 +4232,19 @@ components:
           $ref: '#/components/schemas/StageDetail'
         outputs:
           $ref: '#/components/schemas/StageOutputs'
+        input_open:
+          type: boolean
+          const: true
+          description: |
+            Present only while the stage is running and takes typed
+            messages. A message can still be refused with `input_limit`. It is
+            left out otherwise, and by a server that does not have
+            `sendStageInput`.
+        input_ends_at:
+          $ref: '#/components/schemas/Timestamp'
+          description: |
+            With `input_open`. When the one time limit of the stage ends. A
+            client shows the time left from it.
       allOf:
         - if:
             properties:
@@ -4074,6 +4268,29 @@ components:
               outputs:
                 type: array
                 maxItems: 0
+    StageInputRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: |
+            The message, as typed. Not blank, at most 16384 bytes of UTF-8,
+            with no NUL character, not starting with `/`, and with no `@` at
+            its start or after a character that is not a letter or digit.
+    StageInputQueued:
+      type: object
+      required: [queued]
+      properties:
+        queued:
+          type: integer
+          minimum: 0
+          maximum: 19
+          description: |
+            How many messages are queued ahead of this one. All of them are
+            sent in the same turn.
     StageOutputs:
       type: array
       maxItems: 256
@@ -4490,11 +4707,16 @@ components:
         - forbidden_host
         - forbidden_origin
         - read_only_workflow
+        - not_this_server
         - not_found
         - method_not_allowed
         - conflict
         - already_running
         - not_running
+        - input_off
+        - stage_ending
+        - input_limit
+        - input_command
         - harness_unavailable
         - trust_required
         - trust_pending

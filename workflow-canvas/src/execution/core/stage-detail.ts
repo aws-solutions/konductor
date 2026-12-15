@@ -48,7 +48,11 @@ export function doingNowText(
     case 'running':
       if (runFinished) return 'It was at work when the run ended.';
       return (
-        shownLines(stage).at(-1)?.text ??
+        // A typed message's own `[input]` lines are the person's words, not the agent's.
+        shownLines(stage).findLast(
+          (line) =>
+            line.text !== '[input]' && !line.text.startsWith('[input] '),
+        )?.text ??
         (outputUnreported
           ? 'At work.'
           : 'Started, and has printed nothing yet.')

@@ -40,7 +40,8 @@
 //! The `outputs` each turn's result reported are kept as `turn_outputs`, so the stage's outputs are those of every
 //! turn. Each typed message is an `input` record, cleaned. It needs Claude Code [`MIN_TYPED_INPUT_VERSION`] or later, read
 //! once per run with `claude --version`. With an older one, or none that reads, the stage runs as without typed input,
-//! with one note. A run with no [`StageInputs`], such as `flow run` in a terminal, never takes typed input.
+//! with one note. A run with no [`StageInputs`], such as `flow run` in a terminal, never takes typed input, and such a
+//! stage gets one note that says so ([`TYPED_INPUT_VIEW_ONLY`]).
 //!
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness.
 
@@ -54,12 +55,13 @@ use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_KEPT_STREAM_BYTES;
 use workflow_core::parse_result;
 use workflow_core::ports::{
-    AgentCatalog, AgentTools, Harness, InputPipe, Launch, LaunchEnd, ProcessGroup, ProcessLauncher,
-    Runner, Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
+    AgentCatalog, AgentTools, Clock, Harness, InputPipe, Launch, LaunchEnd, ProcessGroup,
+    ProcessLauncher, Runner, Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
 };
 use workflow_core::trust::plain;
 
 use crate::agent_catalog::FileAgentCatalog;
+use crate::clock::SystemClock;
 use crate::kiro_harness::tell;
 use crate::marker::random_bytes;
 
@@ -68,6 +70,10 @@ pub const MIN_TYPED_INPUT_VERSION: (u32, u32, u32) = (2, 1, 259);
 
 /// The note for a run whose Claude Code is older than [`MIN_TYPED_INPUT_VERSION`].
 pub const TYPED_INPUT_TOO_OLD: &str = "Typed messages need Claude Code 2.1.259 or later.";
+
+/// The note for a stage with `typed_input: true` in a run that takes no typed input, such as `flow run` in a terminal.
+pub const TYPED_INPUT_VIEW_ONLY: &str =
+    "it takes typed messages only in a run that `flow view` started, so it runs as any other stage here.";
 
 /// The note for a run whose `claude --version` failed or printed no version.
 pub const TYPED_INPUT_VERSION_UNREAD: &str =
@@ -861,6 +867,14 @@ impl Harness for ClaudeHarness<'_> {
                 Vec::new()
             }
         };
+        if session.typed_input && self.input.is_none() {
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!("stage `{stage}`: {TYPED_INPUT_VIEW_ONLY}"),
+                None,
+            );
+        }
         let wanted = session.typed_input && self.input.is_some();
         let typed_id = (wanted && self.takes_typed_input(&mut notes))
             .then(|| random_bytes().ok().map(session_uuid))
@@ -874,6 +888,9 @@ impl Harness for ClaudeHarness<'_> {
             None => claude_args(session.agent, &rules, session.prompt),
         };
         let typed = typed_id.as_ref().and(open.as_ref());
+        if let Some(open) = typed {
+            open.set_ends_at(SystemClock.now_ms().saturating_add(session.time_limit_ms));
+        }
         let console = self.console.as_ref().map(|taps| taps.tap(stage));
         let kept = Arc::new(Mutex::new(Kept {
             turns: typed.map(OpenStage::turns),

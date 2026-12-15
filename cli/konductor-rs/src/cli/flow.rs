@@ -53,6 +53,7 @@ use workflow_adapters::{
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
+use workflow_core::input::StageInputs;
 use workflow_core::json::Json;
 use workflow_core::ports::{AgentCatalog, Harness, RunLock, Runner, Terminal, TrustStore};
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
@@ -871,6 +872,7 @@ fn run_workflow(
         context.color,
         None,
         stop,
+        None,
     );
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
@@ -945,6 +947,7 @@ fn build_harness<'a>(
     color: ColorMode,
     console: Option<ConsoleTaps>,
     stop: StopCheck,
+    input: Option<StageInputs>,
 ) -> Box<dyn Harness + 'a> {
     match script {
         Some(script) => Box::new(
@@ -973,7 +976,8 @@ fn build_harness<'a>(
                         &cwd,
                         note,
                     )
-                    .with_console(console),
+                    .with_console(console)
+                    .with_input(input),
                 ),
                 HarnessChoice::KiroCliAcp => Box::new(
                     AcpHarness::new(
@@ -1007,7 +1011,8 @@ fn build_harness<'a>(
                         &cwd,
                         note,
                     )
-                    .with_console(console),
+                    .with_console(console)
+                    .with_input(input),
                 ),
             }
         }

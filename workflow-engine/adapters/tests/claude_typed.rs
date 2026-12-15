@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use common::TempDir;
 use workflow_adapters::{
     ClaudeHarness, FileAgentCatalog, SystemLauncher, TYPED_INPUT_TOO_OLD,
-    TYPED_INPUT_VERSION_UNREAD,
+    TYPED_INPUT_VERSION_UNREAD, TYPED_INPUT_VIEW_ONLY,
 };
 use workflow_core::input::{InputRefusal, StageInputs};
 use workflow_core::json::{self, Json};
@@ -296,18 +296,26 @@ fn a_message_typed_during_a_turn_starts_one_more_turn_which_is_judged() {
         let ready = lab.log("turn1");
         std::thread::spawn(move || {
             wait_for(&ready);
+            let ends_at = inputs.ends_at_ms("plan");
             let answer = inputs.send("plan", typed);
             fs::write(&go, "").unwrap();
-            answer
+            (answer, ends_at)
         })
     };
+    let before = workflow_core::ports::Clock::now_ms(&workflow_adapters::SystemClock);
     let (outcomes, _) = run(
         &lab,
         &program,
         Some(inputs.clone()),
         &[session("plan", "the prompt", 20_000, true)],
     );
-    assert_eq!(sender.join().unwrap(), Ok(0));
+    let (answer, ends_at) = sender.join().unwrap();
+    assert_eq!(answer, Ok(0));
+    let ends_at = ends_at.expect("the stage says when its limit ends");
+    assert!(
+        (before + 20_000..before + 25_000).contains(&ends_at),
+        "{ends_at} is not the 20 s limit after {before}"
+    );
     let outcome = &outcomes[0];
     assert_eq!(outcome.end, SessionEnd::Exited(0));
     assert_eq!(outcome.final_message, SUCCESS, "the last turn is judged");
@@ -413,7 +421,7 @@ fn older_claude_runs_as_before(lab: &Lab, program: &Path, version: &str, note: &
 }
 
 #[test]
-fn a_run_with_no_stage_inputs_never_asks_the_version_or_pipes_input() {
+fn a_run_with_no_stage_inputs_never_asks_the_version_or_pipes_input_and_says_so_once() {
     let _serial = one_at_a_time();
     let lab = Lab::new();
     let program = lab.program("2.1.259", ":", 1);
@@ -422,9 +430,24 @@ fn a_run_with_no_stage_inputs_never_asks_the_version_or_pipes_input() {
         fs::read_to_string(&program).unwrap()
     );
     fs::write(&program, with_reply).unwrap();
-    let (outcomes, notes) = run(&lab, &program, None, &[session("plan", "p", 20_000, true)]);
+    let (outcomes, notes) = run(
+        &lab,
+        &program,
+        None,
+        &[
+            session("plan", "p", 20_000, true),
+            session("build", "p", 20_000, false),
+        ],
+    );
     assert_eq!(outcomes[0].final_message, "x");
-    assert!(notes.borrow().is_empty());
+    assert_eq!(
+        notes.borrow().as_slice(),
+        [format!("stage `plan`: {TYPED_INPUT_VIEW_ONLY}")]
+    );
+    assert!(outcomes[0]
+        .notes
+        .iter()
+        .any(|n| n.contains(TYPED_INPUT_VIEW_ONLY)));
     assert_eq!(lab.read("versions"), "");
     assert!(lab.read("args").starts_with("-p\np\n"));
     assert_eq!(lab.read("stdin"), "", "standard input is /dev/null");

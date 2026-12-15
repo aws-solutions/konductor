@@ -31,6 +31,7 @@ import { isStageOutputs } from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import type { StopRun } from '../run-view/run-stop';
+import type { SendStageInput } from '../execution/core/stage-input';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
@@ -195,6 +196,12 @@ export interface NextPorts {
    * lists `stopRun` is asked.
    */
   readonly stopRun: StopRun;
+  /**
+   * Sends a typed message to a running stage, as
+   * `POST /api/runs/{id}/stages/{stage}/input` does. Only a server whose
+   * session lists `sendStageInput` is asked.
+   */
+  readonly sendStageInput: SendStageInput;
   /** Checks a text and keeps the lines of each stage of its view. */
   readonly validate: (
     request: ValidateRequest,
@@ -480,10 +487,17 @@ function runStageStateOf(value: unknown): RunStageState {
   if (outputs !== undefined && !isStageOutputs(outputs)) {
     throw new ApiError(BAD_REPLY, 200);
   }
+  const open = status === 'running' && stage?.input_open === true;
+  const endsAt =
+    open && typeof stage?.input_ends_at === 'string'
+      ? timestampMs(stage.input_ends_at)
+      : undefined;
   return {
     status,
     ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
     ...(status === 'passed' && outputs !== undefined ? { outputs } : {}),
+    ...(open ? { inputOpen: true as const } : {}),
+    ...(endsAt === undefined ? {} : { inputEndsAt: endsAt }),
   };
 }
 
@@ -528,6 +542,15 @@ function harnessOf(body: unknown): string {
   const harness = isObject(run) ? run.harness : undefined;
   if (!isHarness(harness)) throw new ApiError(BAD_REPLY, 200);
   return harness;
+}
+
+// The 202 of a typed message: how many wait ahead of it.
+function queuedOf(body: unknown): number {
+  const queued = isObject(body) ? body.queued : undefined;
+  if (typeof queued !== 'number' || !Number.isInteger(queued) || queued < 0) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  return queued;
 }
 
 // The answer of `GET /api/runs/{id}/workflow`, whose two fields are both
@@ -893,6 +916,14 @@ export function createNextPorts(
         throw error;
       }
     },
+    sendStageInput: async (runId, stage, text, signal) =>
+      queuedOf(
+        await send(
+          `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/input`,
+          jsonPost({ text }),
+          signal,
+        ),
+      ),
     validate: async (request, signal) =>
       checkAnswerOf(
         await send(
