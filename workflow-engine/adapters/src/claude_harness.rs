@@ -10,7 +10,7 @@
 //! for the stage's output file ([`stream_records`]). A tool use keeps its whole name and a summary of at most 200
 //! bytes of what it was called on. Thinking blocks, tool results and every other message give nothing, so a tool
 //! result body never reaches the file or the console. A line the launcher cut at 64 KiB does not parse, and gives one
-//! `note` record and none of its text.
+//! `note` record and none of its text. A `control_request` gives one `note` too, since the engine never answers one.
 //!
 //! **Argument order.** The prompt comes right after `-p`, and `--allowedTools` comes last, because the flag takes a
 //! list and would read any argument after it as another rule.
@@ -32,6 +32,17 @@
 //! through `note`, as for Kiro CLI. The tail and each note are also in the outcome, for the stage's output file, where
 //! the runner cleans them. They never reach the run state.
 //!
+//! **Typed input.** A stage with `typed_input: true`, in a run whose harness was given a [`StageInputs`], runs as
+//! `claude -p --input-format stream-json ... --replay-user-messages --permission-prompts none --session-id <uuid>`
+//! ([`typed_args`]). The prompt is the first line on standard input, and no typed text is ever an argument. The end of
+//! each turn is its `result` message: the queued messages go as the next turn, or with none the input is closed and
+//! the stage is judged on its last `result`, under one time limit for the whole session ([`workflow_core::input`]).
+//! The `outputs` each turn's result reported are kept as `turn_outputs`, so the stage's outputs are those of every
+//! turn. Each typed message is an `input` record, cleaned. It needs Claude Code [`MIN_TYPED_INPUT_VERSION`] or later, read
+//! once per run with `claude --version`. With an older one, or none that reads, the stage runs as without typed input,
+//! with one note. A run with no [`StageInputs`], such as `flow run` in a terminal, never takes typed input, and such a
+//! stage gets one note that says so ([`TYPED_INPUT_VIEW_ONLY`]).
+//!
 //! The trust re-check is not here. The runner puts `GuardedHarness` in front of this harness.
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -39,16 +50,37 @@ use std::sync::{Arc, Mutex, PoisonError};
 use workflow_core::events::{
     clean_kept_text, clean_tool_summary, cut_line, ConsoleTap, ConsoleTaps,
 };
+use workflow_core::input::{OpenStage, StageInputs, TurnEnd, Turns, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_KEPT_STREAM_BYTES;
+use workflow_core::parse_result;
 use workflow_core::ports::{
-    AgentCatalog, AgentTools, Harness, Launch, LaunchEnd, ProcessGroup, ProcessLauncher, Runner,
-    Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
+    AgentCatalog, AgentTools, Clock, Harness, InputPipe, Launch, LaunchEnd, ProcessGroup,
+    ProcessLauncher, Runner, Session, SessionEnd, SessionOutcome, StreamKind, StreamRecord,
 };
 use workflow_core::trust::plain;
 
 use crate::agent_catalog::FileAgentCatalog;
+use crate::clock::SystemClock;
 use crate::kiro_harness::tell;
+use crate::marker::random_bytes;
+
+/// The first Claude Code that takes `--permission-prompts`, which typed input needs.
+pub const MIN_TYPED_INPUT_VERSION: (u32, u32, u32) = (2, 1, 259);
+
+/// The note for a run whose Claude Code is older than [`MIN_TYPED_INPUT_VERSION`].
+pub const TYPED_INPUT_TOO_OLD: &str = "Typed messages need Claude Code 2.1.259 or later.";
+
+/// The note for a stage with `typed_input: true` in a run that takes no typed input, such as `flow run` in a terminal.
+pub const TYPED_INPUT_VIEW_ONLY: &str =
+    "it takes typed messages only in a run that `flow view` started, so it runs as any other stage here.";
+
+/// The note for a run whose `claude --version` failed or printed no version.
+pub const TYPED_INPUT_VERSION_UNREAD: &str =
+    "Typed messages are off, because the runner could not read the version of Claude Code.";
+
+/// How long `claude --version` may take.
+const VERSION_TIME_LIMIT_MS: u64 = 10_000;
 
 /// How much of a session's standard output this harness keeps: the last 16 MiB. The last `result` message is read
 /// whole, and it holds `usage`, `modelUsage` and `permission_denials`, which can hold the full content of every denied
@@ -77,6 +109,9 @@ const SUMMARY_FIELDS: [&str; 7] = [
 
 /// The `note` record for a stream line that is not JSON.
 pub const UNREAD_EVENT: &str = "A long event was not shown: the line was over 64 KiB, or not JSON.";
+
+/// The `note` record for a `control_request` the session sent.
+pub const UNANSWERED_REQUEST: &str = "The session asked for an answer the engine does not give.";
 
 /// What the runner passes as `--allowedTools` for one agent definition.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,6 +199,65 @@ pub fn claude_args(agent: &str, rules: &[String], prompt: &str) -> Vec<String> {
     args
 }
 
+/// The arguments of `claude` for a stage that takes typed input. There is no prompt argument: the prompt and every typed
+/// message come on standard input. `--permission-prompts none` denies any permission prompt nothing else answers, and
+/// no flag that skips permission checks is passed.
+pub fn typed_args(agent: &str, rules: &[String], session_id: &str) -> Vec<String> {
+    let mut args: Vec<String> = [
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--replay-user-messages",
+        "--permission-prompts",
+        "none",
+        "--session-id",
+        session_id,
+        "--agent",
+        agent,
+    ]
+    .iter()
+    .map(|arg| (*arg).to_string())
+    .collect();
+    if !rules.is_empty() {
+        args.push("--allowedTools".to_string());
+        args.push(rules.join(","));
+    }
+    args
+}
+
+/// The version `claude --version` printed, from its first word that starts with a digit, such as `2.1.259 (Claude
+/// Code)` or `claude 2.1.346.1969 (...)`. A fourth numeric part is a build number and is not compared.
+pub fn claude_version(text: &str) -> Option<(u32, u32, u32)> {
+    let word = text
+        .split_whitespace()
+        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()))?;
+    let mut parts = word.split('.').map(|part| part.parse::<u32>().ok());
+    let version = (parts.next()??, parts.next()??, parts.next()??);
+    match parts.next() {
+        None => Some(version),
+        Some(Some(_)) => parts.next().is_none().then_some(version),
+        Some(None) => None,
+    }
+}
+
+/// A random version 4 UUID, for `--session-id`.
+fn session_uuid(mut bytes: [u8; 16]) -> String {
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    )
+}
+
 /// What the last `result` message of `claude -p --output-format stream-json` held.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reply {
@@ -201,19 +295,31 @@ pub fn read_reply(stdout: &str) -> Reply {
     }
 }
 
-/// The records one line of the stream gives. Only an `assistant` message gives any: an `out` record for each text
-/// block and a `tool` record for each tool use, in order. A line that is not JSON gives one `note` record and none of
-/// its text, since a cut line can hold the start of a tool result.
+/// The records one line of the stream gives. An `assistant` message gives an `out` record for each text block and a
+/// `tool` record for each tool use, in order. A line that is not JSON gives one `note` record and none of its text,
+/// since a cut line can hold the start of a tool result. A `control_request` gives one `note`: the engine never answers
+/// one, so that typed text cannot approve anything, and the note says why such a session waits.
 pub fn stream_records(line: &str) -> Vec<StreamRecord> {
     if line.trim().is_empty() {
         return Vec::new();
     }
     let Ok(value) = json::parse(line) else {
+        let text = if head_is(line, "control_request", &[]) {
+            UNANSWERED_REQUEST
+        } else {
+            UNREAD_EVENT
+        };
         return vec![StreamRecord {
             kind: StreamKind::Note,
-            text: UNREAD_EVENT.to_string(),
+            text: text.to_string(),
         }];
     };
+    if value.get("type").and_then(Json::as_str) == Some("control_request") {
+        return vec![StreamRecord {
+            kind: StreamKind::Note,
+            text: UNANSWERED_REQUEST.to_string(),
+        }];
+    }
     if value.get("type").and_then(Json::as_str) != Some("assistant") {
         return Vec::new();
     }
@@ -262,6 +368,11 @@ fn tool_summary(field: &str, text: &str) -> String {
 fn console_lines(record: &StreamRecord) -> Vec<String> {
     match record.kind {
         StreamKind::Out => record.text.lines().map(str::to_string).collect(),
+        StreamKind::Input => record
+            .text
+            .lines()
+            .map(|line| format!("[input] {line}"))
+            .collect(),
         kind => vec![format!("[{}] {}", kind.as_str(), record.text)],
     }
 }
@@ -284,6 +395,16 @@ struct Kept {
     /// The reply read from the start of the last cut `result` message, for one too long to keep. `None` when that
     /// line holds no complete `result`.
     cut_reply: Option<Reply>,
+    /// Told the end of each turn, for a session that takes typed input.
+    turns: Option<Turns>,
+    /// The `outputs` each turn's result reported, in first-seen order, for a session that takes typed input.
+    turn_outputs: Vec<String>,
+    /// How many `result` lines a session that takes typed input printed, and how many typed turns were sent after
+    /// one. Each turn ends with one `result`, so fewer results than turns plus one means the last turn has none.
+    results: usize,
+    typed_turns: usize,
+    /// How many typed-session `result` lines were cut before their result string ended, so their outputs are lost.
+    cut_turns: usize,
 }
 
 impl Kept {
@@ -310,11 +431,56 @@ impl Kept {
         self.records.push(record);
     }
 
-    /// Reads one line of the stream: keeps its records and gives their console lines to `console`.
+    /// Keeps the `outputs` that the result `text` of one turn reports, each once. A result line that is missing or
+    /// not valid adds none.
+    fn keep_turn_outputs(&mut self, text: &str) {
+        if let Ok(result) = parse_result(text) {
+            for path in result.outputs {
+                if !self.turn_outputs.contains(&path) {
+                    self.turn_outputs.push(path);
+                }
+            }
+        }
+    }
+
+    /// Reads one line of the stream: keeps its records and gives their console lines to `console`. A `result` line ends
+    /// a turn, and the typed messages that go as the next turn are kept after it.
     fn read_line(&mut self, line: &str, console: Option<&ConsoleTap>, cap: usize) {
-        let records = stream_records(line);
-        if records.first().map(|r| r.kind) == Some(StreamKind::Note) && starts_as_result(line) {
+        let mut records = stream_records(line);
+        let cut = records
+            .first()
+            .is_some_and(|r| r.kind == StreamKind::Note && r.text == UNREAD_EVENT);
+        if cut && starts_as_result(line) {
             self.cut_reply = read_head_result(line);
+        }
+        if self.turns.is_some() && is_result_line(line, cut) {
+            // A cut line gives its outputs only when its result string ends inside the kept start.
+            let reply = if cut {
+                read_head_result(line)
+            } else {
+                Some(read_reply(line))
+            };
+            if let Some(Reply::Result(text)) = &reply {
+                self.keep_turn_outputs(text);
+            }
+            if cut && !matches!(reply, Some(Reply::Result(_) | Reply::Failed(_))) {
+                self.cut_turns += 1;
+            }
+            self.results += 1;
+            if let Some(turns) = &self.turns {
+                // shortcut: a cut line whose start does not reach is_error counts as a turn that worked. Keep the
+                // line's last bytes too if failed long turns show up.
+                // A turn that failed sends nothing more, so its queued messages are given back as unsent.
+                let end = if matches!(reply, Some(Reply::Failed(_))) {
+                    turns.turn_failed()
+                } else {
+                    turns.turn_ended()
+                };
+                if let TurnEnd::Next(messages) = end {
+                    self.typed_turns += 1;
+                    records.extend(messages.into_iter().map(input_record));
+                }
+            }
         }
         for record in records {
             if let Some(console) = console {
@@ -324,6 +490,21 @@ impl Kept {
             }
             self.push(record, cap);
         }
+    }
+}
+
+/// Whether `line` is a `result` message. `cut` says it did not parse, so only its start can tell.
+fn is_result_line(line: &str, cut: bool) -> bool {
+    if cut {
+        return starts_as_result(line);
+    }
+    json::parse(line).is_ok_and(|value| value.get("type").and_then(Json::as_str) == Some("result"))
+}
+
+fn input_record(text: String) -> StreamRecord {
+    StreamRecord {
+        kind: StreamKind::Input,
+        text,
     }
 }
 
@@ -553,6 +734,10 @@ pub struct ClaudeHarness<'a> {
     note: Box<dyn FnMut(&str) + 'a>,
     /// Where the console lines of a session go as it prints them. `None` keeps them for the stage's output file only.
     console: Option<ConsoleTaps>,
+    /// The typed input of the run. `None` takes none.
+    input: Option<StageInputs>,
+    /// Whether this `claude` can take typed input, once it was asked.
+    typed_ok: Option<bool>,
 }
 
 impl<'a> ClaudeHarness<'a> {
@@ -572,6 +757,8 @@ impl<'a> ClaudeHarness<'a> {
             cwd: cwd.to_string(),
             note,
             console: None,
+            input: None,
+            typed_ok: None,
         }
     }
 
@@ -579,6 +766,48 @@ impl<'a> ClaudeHarness<'a> {
     pub fn with_console(mut self, console: Option<ConsoleTaps>) -> ClaudeHarness<'a> {
         self.console = console;
         self
+    }
+
+    /// Each stage is opened in `input`, taking typed messages when its recipe turns them on and this `claude` can.
+    pub fn with_input(mut self, input: Option<StageInputs>) -> ClaudeHarness<'a> {
+        self.input = input;
+        self
+    }
+
+    /// Whether this `claude` is [`MIN_TYPED_INPUT_VERSION`] or later. It is asked once. An older one, or one whose
+    /// version cannot be read, gets one note that says which.
+    fn takes_typed_input(&mut self, notes: &mut Vec<String>) -> bool {
+        if let Some(ok) = self.typed_ok {
+            return ok;
+        }
+        let args = vec!["--version".to_string()];
+        let launched = self.launcher.launch(
+            &Launch {
+                program: &self.program,
+                args: &args,
+                cwd: &self.cwd,
+                time_limit_ms: VERSION_TIME_LIMIT_MS,
+                keep_output_bytes: 4096,
+                keep_head_bytes: 0,
+                merge_errors: false,
+                input: None,
+            },
+            &mut |_| Ok(()),
+        );
+        let version = (launched.end == LaunchEnd::Exited(0))
+            .then(|| claude_version(&launched.output))
+            .flatten();
+        let ok = version.is_some_and(|v| v >= MIN_TYPED_INPUT_VERSION);
+        if !ok {
+            let note = if version.is_some() {
+                TYPED_INPUT_TOO_OLD
+            } else {
+                TYPED_INPUT_VERSION_UNREAD
+            };
+            tell(&mut *self.note, notes, note.to_string(), None);
+        }
+        self.typed_ok = Some(ok);
+        ok
     }
 
     fn refuse(&mut self, stage: &str, why: &str) -> SessionOutcome {
@@ -595,6 +824,7 @@ impl<'a> ClaudeHarness<'a> {
             errors_tail: String::new(),
             notes,
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -637,9 +867,40 @@ impl Harness for ClaudeHarness<'_> {
                 Vec::new()
             }
         };
-        let args = claude_args(session.agent, &rules, session.prompt);
+        if session.typed_input && self.input.is_none() {
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!("stage `{stage}`: {TYPED_INPUT_VIEW_ONLY}"),
+                None,
+            );
+        }
+        let wanted = session.typed_input && self.input.is_some();
+        let typed_id = (wanted && self.takes_typed_input(&mut notes))
+            .then(|| random_bytes().ok().map(session_uuid))
+            .flatten();
+        let open: Option<OpenStage> = self
+            .input
+            .as_ref()
+            .map(|input| input.open(stage, typed_id.is_some()));
+        let args = match &typed_id {
+            Some(id) => typed_args(session.agent, &rules, id),
+            None => claude_args(session.agent, &rules, session.prompt),
+        };
+        let typed = typed_id.as_ref().and(open.as_ref());
+        if let Some(open) = typed {
+            open.set_ends_at(SystemClock.now_ms().saturating_add(session.time_limit_ms));
+        }
         let console = self.console.as_ref().map(|taps| taps.tap(stage));
-        let kept = Arc::new(Mutex::new(Kept::default()));
+        let kept = Arc::new(Mutex::new(Kept {
+            turns: typed.map(OpenStage::turns),
+            ..Kept::default()
+        }));
+        let attach = |writer: UserLines| {
+            if let Some(open) = typed {
+                open.attach(writer, session.prompt);
+            }
+        };
         let launched = self.launcher.launch_tapped(
             &Launch {
                 program: &self.program,
@@ -649,6 +910,7 @@ impl Harness for ClaudeHarness<'_> {
                 keep_output_bytes: KEEP_OUTPUT_BYTES,
                 keep_head_bytes: 0,
                 merge_errors: false,
+                input: typed.map(|_| InputPipe(&attach)),
             },
             &stream_tap(Arc::clone(&kept), console.clone()),
             started,
@@ -656,12 +918,59 @@ impl Harness for ClaudeHarness<'_> {
         if let Some(console) = &console {
             console.close();
         }
-        let kept = std::mem::take(&mut *kept.lock().unwrap_or_else(PoisonError::into_inner));
+        let typed_session = typed.is_some();
+        let unsent = open.map(OpenStage::close).unwrap_or_default();
+        let mut kept = std::mem::take(&mut *kept.lock().unwrap_or_else(PoisonError::into_inner));
+        if !unsent.is_empty() {
+            let count = unsent.len();
+            for text in unsent {
+                kept.push(input_record(text), MAX_KEPT_STREAM_BYTES);
+            }
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!(
+                    "stage `{stage}`: {count} typed message(s) were not sent, because the session ended first."
+                ),
+                None,
+            );
+        }
+        if kept.cut_turns > 0 {
+            let count = kept.cut_turns;
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!(
+                    "stage `{stage}`: {count} typed turn(s) printed a result too long to read, so their outputs are not known."
+                ),
+                None,
+            );
+        }
+        // Each turn ends with one `result`, so a typed session with fewer results than turns has none for its last
+        // turn, and the reply read from the output would be an earlier turn's.
+        let last_turn_unanswered =
+            typed_session && kept.typed_turns > 0 && kept.results < kept.typed_turns + 1;
+        if last_turn_unanswered {
+            kept.cut_reply = None;
+            tell(
+                &mut *self.note,
+                &mut notes,
+                format!(
+                    "stage `{stage}`: the last typed turn printed no `result`, so no earlier reply is judged."
+                ),
+                None,
+            );
+        }
         let errors = Some(launched.errors.as_str());
         let mut say =
             |line: String, errors: Option<&str>| tell(&mut *self.note, &mut notes, line, errors);
+        let reply = if last_turn_unanswered {
+            Reply::Unreadable
+        } else {
+            read_reply(&launched.output)
+        };
         let (end, final_message) = match launched.end {
-            LaunchEnd::Exited(code) => match read_reply(&launched.output) {
+            LaunchEnd::Exited(code) => match reply {
                 Reply::Result(result) => {
                     if code != 0 {
                         say(
@@ -771,6 +1080,7 @@ impl Harness for ClaudeHarness<'_> {
             errors_tail: launched.errors,
             notes,
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         }
     }
 }
@@ -830,6 +1140,321 @@ mod tests {
             !all.contains("permission")
                 && !all.contains("dangerously")
                 && !all.contains("--agents")
+        );
+    }
+
+    #[derive(Clone, Default)]
+    struct Lines(Arc<Mutex<Vec<String>>>);
+
+    impl workflow_core::input::LinePipe for Lines {
+        fn write_line(&mut self, line: &str) -> Result<(), workflow_core::input::PipeClosed> {
+            self.0.lock().unwrap().push(line.to_string());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_result_line_too_long_to_parse_still_ends_the_turn() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let head = format!(
+            r#"{{"type":"result","is_error":false,"result":"{}"#,
+            "x".repeat(70_000)
+        );
+        kept.read_line(&head, None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(pipe.0.lock().unwrap().len(), 2);
+        assert!(kept
+            .records
+            .iter()
+            .any(|r| r.kind == StreamKind::Input && r.text == "more"));
+    }
+
+    fn result_line(outputs: &str) -> String {
+        let text =
+            format!("done\nKONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": {outputs}}}");
+        let mut line = Json::object();
+        line.insert("duration_api_ms", Json::Number(5));
+        line.insert("result", Json::str(&text));
+        line.insert("type", Json::str("result"));
+        line.compact()
+    }
+
+    #[test]
+    fn an_error_result_ends_the_turn_and_sends_nothing_more() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(
+            r#"{"type":"result","is_error":true,"result":"it broke"}"#,
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        assert_eq!(pipe.0.lock().unwrap().len(), 1, "only the prompt was sent");
+        assert!(kept.records.iter().all(|r| r.kind != StreamKind::Input));
+        assert_eq!(kept.typed_turns, 0);
+        assert_eq!(
+            open.close(),
+            ["more".to_string()],
+            "the message comes back as unsent"
+        );
+    }
+
+    #[test]
+    fn a_cut_result_line_that_is_not_the_last_still_gives_its_outputs() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let text = format!(
+            "{}\nKONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": [\"ONE.txt\"]}}",
+            "x".repeat(10)
+        );
+        let line = real_order_result(&text, &"z".repeat(70_000));
+        assert!(line.len() > 70_000);
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.turn_outputs, ["ONE.txt"]);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the cut line ended the turn"
+        );
+    }
+
+    #[test]
+    fn a_long_reply_cut_inside_its_result_gives_no_outputs_and_is_counted() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let text = format!(
+            "{}\nKONDUCTOR_RESULT {{\"status\": \"success\", \"outputs\": [\"ONE.txt\"]}}",
+            "x".repeat(70_000)
+        );
+        let line = real_order_result(&text, "");
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert!(kept.turn_outputs.is_empty());
+        assert_eq!(kept.cut_turns, 1, "the lost outputs are counted for a note");
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the cut line ended the turn"
+        );
+    }
+
+    #[test]
+    fn a_cut_error_result_whose_start_ends_before_is_error_counts_as_a_turn_that_worked() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let line = format!(
+            "{{\"type\":\"result\",\"permission_denials\":[\"{}\"],\"is_error\":true,\"result\":\"it broke\"}}",
+            "z".repeat(70_000)
+        );
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the kept start cannot say it failed, so the next turn is sent"
+        );
+    }
+
+    #[test]
+    fn each_turn_of_a_typed_session_adds_its_outputs_once_in_first_seen_order() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(&result_line(r#"["ONE.txt"]"#), None, MAX_KEPT_STREAM_BYTES);
+        kept.read_line(
+            r#"{"type":"assistant","message":{"content":[]}}"#,
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        kept.read_line(
+            &result_line(r#"["TWO.txt", "ONE.txt"]"#),
+            None,
+            MAX_KEPT_STREAM_BYTES,
+        );
+        kept.read_line(&result_line("[]"), None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(kept.turn_outputs, ["ONE.txt", "TWO.txt"]);
+
+        let mut untyped = Kept::default();
+        untyped.read_line(&result_line(r#"["ONE.txt"]"#), None, MAX_KEPT_STREAM_BYTES);
+        assert!(
+            untyped.turn_outputs.is_empty(),
+            "a session of one turn keeps none"
+        );
+    }
+
+    #[test]
+    fn a_cut_result_line_in_real_key_order_ends_the_turn() {
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        let line = real_order_result(&"x".repeat(70_000), "");
+        kept.read_line(&line[..65_536], None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            2,
+            "the queued message went as the next turn"
+        );
+    }
+
+    #[test]
+    fn a_control_request_gives_one_note_and_never_ends_a_turn() {
+        let line = r#"{"type":"control_request","request_id":"r1","request":{"subtype":"elicitation","message":"secret body"}}"#;
+        assert_eq!(
+            stream_records(line),
+            [StreamRecord {
+                kind: StreamKind::Note,
+                text: UNANSWERED_REQUEST.to_string(),
+            }]
+        );
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(line, None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(
+            pipe.0.lock().unwrap().len(),
+            1,
+            "a control request is not a turn end"
+        );
+        assert_eq!(kept.records.len(), 1);
+        assert!(!kept.records[0].text.contains("secret"));
+    }
+
+    #[test]
+    fn a_control_request_too_long_to_parse_gives_the_unanswered_note_and_ends_no_turn() {
+        let head = format!(
+            r#"{{"type":"control_request","request_id":"r","request":{{"subtype":"x","m":"{}"#,
+            "y".repeat(70_000)
+        );
+        assert_eq!(
+            stream_records(&head),
+            [StreamRecord {
+                kind: StreamKind::Note,
+                text: UNANSWERED_REQUEST.to_string(),
+            }]
+        );
+        let cut_other = format!(r#"{{"type":"assistant","message":"{}"#, "y".repeat(70_000));
+        assert_eq!(stream_records(&cut_other)[0].text, UNREAD_EVENT);
+        let inputs = StageInputs::new();
+        let open = inputs.open("plan", true);
+        let pipe = Lines::default();
+        open.attach(UserLines::new(Box::new(pipe.clone())), "the prompt");
+        inputs.send("plan", "more").unwrap();
+        let mut kept = Kept {
+            turns: Some(open.turns()),
+            ..Kept::default()
+        };
+        kept.read_line(&head, None, MAX_KEPT_STREAM_BYTES);
+        assert_eq!(pipe.0.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_multi_line_input_record_is_one_marked_console_line_per_line() {
+        let record = StreamRecord {
+            kind: StreamKind::Input,
+            text: "one\n[tool] Write: x".to_string(),
+        };
+        assert_eq!(
+            console_lines(&record),
+            ["[input] one", "[input] [tool] Write: x"]
+        );
+    }
+
+    #[test]
+    fn typed_args_hold_no_prompt_and_never_a_permission_skip_and_the_rules_come_last() {
+        let args = typed_args("k-a", &strings(&["Read"]), "id");
+        assert_eq!(args.first().map(String::as_str), Some("-p"));
+        assert_eq!(&args[args.len() - 2..], ["--allowedTools", "Read"]);
+        let all = args.join(" ");
+        for wanted in [
+            "--input-format stream-json",
+            "--output-format stream-json",
+            "--verbose",
+            "--replay-user-messages",
+            "--permission-prompts none",
+            "--session-id id",
+            "--agent k-a",
+        ] {
+            assert!(all.contains(wanted), "{all}");
+        }
+        assert!(!all.contains("dangerously") && !all.contains("--permission-mode"));
+        assert!(!typed_args("k-a", &[], "id").contains(&"--allowedTools".to_string()));
+    }
+
+    #[test]
+    fn the_version_is_read_from_the_first_word_that_starts_with_a_digit() {
+        assert_eq!(claude_version("2.1.259 (Claude Code)\n"), Some((2, 1, 259)));
+        assert_eq!(claude_version("10.0.1"), Some((10, 0, 1)));
+        assert_eq!(
+            claude_version("claude 2.1.346.1969 (Claude Code, channel stable)\n"),
+            Some((2, 1, 346))
+        );
+        assert_eq!(claude_version("2.1.259.1"), Some((2, 1, 259)));
+        assert_eq!(
+            claude_version("2.1.346.1964 (abc, Claude Code, channel stable)"),
+            Some((2, 1, 346))
+        );
+        for text in ["", "2.1", "2.1.259.1.2", "2.1.259.x", "2.1.x", "v2.1.259"] {
+            assert_eq!(claude_version(text), None, "{text:?}");
+        }
+        assert!(claude_version("2.1.258").unwrap() < MIN_TYPED_INPUT_VERSION);
+        assert!(claude_version("2.1.259").unwrap() >= MIN_TYPED_INPUT_VERSION);
+        assert!(claude_version("2.10.0").unwrap() >= MIN_TYPED_INPUT_VERSION);
+    }
+
+    #[test]
+    fn a_session_id_is_a_version_4_uuid() {
+        let id = session_uuid([0xff; 16]);
+        assert_eq!(id, "ffffffff-ffff-4fff-bfff-ffffffffffff");
+        assert_eq!(
+            session_uuid([0; 16]),
+            "00000000-0000-4000-8000-000000000000"
         );
     }
 
@@ -1177,6 +1802,7 @@ mod tests {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         };
         let file = workflow_core::events::stage_records(&outcome);
         assert!(
@@ -1203,6 +1829,7 @@ mod tests {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: kept.records,
+            turn_outputs: kept.turn_outputs,
         };
         let file = workflow_core::events::stage_records(&outcome);
         assert!(

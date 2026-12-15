@@ -10,6 +10,7 @@ import {
   runStopServed,
   runWorkflowServed,
   serves,
+  stageInputServed,
 } from './capabilities';
 
 /** What the Rust server of this release lists. */
@@ -47,6 +48,14 @@ describe('serves', () => {
 
   it('counts a session that lists nothing at all as serving nothing', () => {
     expect(serves([], 'getRun')).toBe(false);
+  });
+});
+
+describe('stageInputServed', () => {
+  it('offers the typed-message box only on a session that lists the call', () => {
+    expect(stageInputServed([...EVERY_OPERATION, 'sendStageInput'])).toBe(true);
+    expect(stageInputServed(EVERY_OPERATION)).toBe(false);
+    expect(stageInputServed(undefined)).toBe(false);
   });
 });
 

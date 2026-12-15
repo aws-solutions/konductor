@@ -205,6 +205,8 @@ reference.
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.33.0).
 - The newest 20 runs keep each stage's final message and standard error tail in `stages/`, with a best-effort pass that hides secret-looking values.
 - `--harness claude` stages show their text and tool calls live on the canvas Console and keep them in `stages/`, never a tool result.
+- A stage can set `typed_input: true` to take typed messages to its `claude` agent while it runs, sent with `POST /api/runs/{id}/stages/{stage}/input` in a run that `flow view` started; such a workflow always needs trust, and a headless refusal says so.
+- The canvas Agent tab has a box to type to a running stage that sets `typed_input: true`.
 
 ### Changed
 

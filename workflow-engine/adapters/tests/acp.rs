@@ -151,6 +151,7 @@ fn session<'a>(prompt: &'a str) -> Session<'a> {
         agent: "k-a",
         prompt,
         time_limit_ms: 60_000,
+        typed_input: false,
     }
 }
 

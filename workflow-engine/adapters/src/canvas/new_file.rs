@@ -153,7 +153,7 @@ fn write_error(error: WriteError) -> ApiError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::canvas::api::{save_workflow_with, start_run_with};
+    use crate::canvas::api::{save_workflow_with, send_stage_input_with, start_run_with};
     use crate::canvas::{
         CanvasConfig, CanvasServer, RunEntry, StartRefusal, StartRequest, StartedRun,
     };
@@ -372,6 +372,80 @@ mod tests {
         assert!(seen.get(), "the seam was called");
         assert!(shared.starts.try_lock().is_ok(), "starts is given back");
         assert!(shared.saves.try_lock().is_ok(), "saves is given back");
+    }
+
+    /// A running run this server did not start, written to the project's run store.
+    fn running_elsewhere(
+        session: &Session,
+    ) -> (crate::run_store::FileRunStore, workflow_core::run::Run) {
+        use workflow_core::ports::RunStore;
+        use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
+        let mut store = crate::run_store::FileRunStore::open(&session.project).unwrap();
+        let run_id = store.reserve("20261024-0412").unwrap();
+        let run = Run {
+            run_id,
+            workflow: "hello".to_string(),
+            harness: "fake".to_string(),
+            goal: "Say hello".to_string(),
+            status: RunStatus::Running,
+            started_at: 1_700_000_000_000,
+            finished_at: None,
+            exit_code: None,
+            stages: vec![StageState {
+                name: "write".to_string(),
+                status: StageStatus::Running,
+                reported_outputs: Vec::new(),
+                detail: None,
+            }],
+            checks: std::collections::BTreeMap::new(),
+            owner: crate::process::current_owner(),
+            session_group: None,
+            scope: None,
+            workflow_hash: None,
+        };
+        store.write_state(&run.run_id, &run.to_text()).unwrap();
+        (store, run)
+    }
+
+    /// A send that read the run as running, then waits for `starts`, reads it again under the lock. A run that ended
+    /// meanwhile is `not_running`, and one that still runs, which this server did not start, is `not_this_server`.
+    #[test]
+    fn a_send_reads_the_run_again_under_the_start_lock() {
+        use workflow_core::ports::RunStore;
+        use workflow_core::run::RunStatus;
+        for (label, ends, code) in [
+            ("input-ends", true, "not_running"),
+            ("input-runs", false, "not_this_server"),
+        ] {
+            let session = Session::new(label, false);
+            let shared = session.shared();
+            let (mut store, mut run) = running_elsewhere(&session);
+            let mut body = Json::object();
+            body.insert("text", Json::str("hello"));
+            let (about_to_lock, told) = std::sync::mpsc::channel();
+            let held = shared.starts.lock().unwrap();
+            let reply = std::thread::scope(|scope| {
+                let send = scope.spawn(|| {
+                    send_stage_input_with(&shared, &run.run_id, "write", &body, &|| {
+                        about_to_lock.send(()).unwrap()
+                    })
+                });
+                told.recv_timeout(std::time::Duration::from_secs(10))
+                    .expect("the send reached the start lock");
+                if ends {
+                    run.status = RunStatus::Passed;
+                    run.finished_at = Some(1_700_000_050_000);
+                    run.exit_code = Some(0);
+                    store.write_state(&run.run_id, &run.to_text()).unwrap();
+                }
+                drop(held);
+                send.join().unwrap()
+            });
+            match reply {
+                Err(error) => assert_eq!(error.code, code, "{label}"),
+                Ok(_) => panic!("{label}: the send was taken"),
+            }
+        }
     }
 
     /// A create that begins while a start holds `starts` does not get past its locks until the start lets go. The start

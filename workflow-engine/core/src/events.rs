@@ -1504,6 +1504,7 @@ mod tests {
             errors_tail: errors_tail.to_string(),
             notes: notes.iter().map(|n| n.to_string()).collect(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 

@@ -56,6 +56,11 @@ impl Check {
 }
 
 impl Workflow {
+    /// Whether any stage takes typed messages while it runs.
+    pub fn has_typed_input(&self) -> bool {
+        self.stages.iter().any(|stage| stage.typed_input)
+    }
+
     /// Whether any check of `intent.accept` runs a program.
     pub fn has_run_check(&self) -> bool {
         self.intent
@@ -93,6 +98,9 @@ pub struct Stage {
     pub outputs: Vec<(String, String)>,
     /// The ids of the checks that must pass before this stage does, in the order the file lists them.
     pub done_when: Vec<String>,
+    /// Whether a person may type messages to the stage's agent while it runs (`typed_input`). Off unless the file
+    /// turns it on.
+    pub typed_input: bool,
     /// `prompt` parsed for references, when it holds any. The runner renders it with the params of the run.
     pub template: Option<Template>,
 }
@@ -160,6 +168,9 @@ impl Workflow {
                         "done_when",
                         Json::Array(stage.done_when.iter().map(|id| Json::str(id)).collect()),
                     );
+                }
+                if stage.typed_input {
+                    object.insert("typed_input", Json::Bool(true));
                 }
                 object
             })

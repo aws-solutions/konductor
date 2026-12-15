@@ -117,6 +117,7 @@ export const STAGE_KEYS: KeyTable = {
     rule('outcome', '1'),
     rule('outputs', '2'),
     rule('done_when', '3a'),
+    rule('typed_input', '3a'),
     rule('run', '3b', true),
     rule('on_fail', '4'),
     rule('max_iterations', '4'),

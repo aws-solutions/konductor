@@ -18,6 +18,7 @@ import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
 import type { ReasonSentence } from './core/stage-detail';
+import type { StageInputPorts } from './use-stage-input';
 import './run-floor.css';
 
 /** A run whose checks the caller does not pass, as one object for every render. */
@@ -58,6 +59,7 @@ export function RunFloor({
   onAttention,
   focusRequest = 0,
   reasonSentence,
+  stageInput,
 }: {
   /**
    * The workflow to draw this run against: the file kept for a run this page
@@ -141,6 +143,8 @@ export function RunFloor({
    */
   focusRequest?: number;
   reasonSentence: ReasonSentence;
+  /** The calls of the Agent tab's typed-message box, on a server that has them. */
+  stageInput?: StageInputPorts | undefined;
 }) {
   const [picked, setPicked] = useState<string>();
   // The chosen tab is held here, above the panel: with no stage picked the
@@ -301,6 +305,7 @@ export function RunFloor({
             focusRequest={focusRequest}
             tab={tab}
             onTab={setTab}
+            stageInput={stageInput}
           />
         )}
       </div>

@@ -73,6 +73,7 @@ struct Reply {
     end: SessionEnd,
     duration_ms: u64,
     errors: String,
+    turn_outputs: Vec<String>,
 }
 
 fn reply(message: &str) -> Reply {
@@ -81,6 +82,7 @@ fn reply(message: &str) -> Reply {
         end: SessionEnd::Exited(0),
         duration_ms: 1000,
         errors: String::new(),
+        turn_outputs: Vec::new(),
     }
 }
 
@@ -105,6 +107,7 @@ impl Harness for FakeHarness<'_> {
                 errors_tail: String::new(),
                 notes: Vec::new(),
                 stream: Vec::new(),
+                turn_outputs: Vec::new(),
             };
         };
         self.clock.0.set(self.clock.0.get() + reply.duration_ms);
@@ -114,6 +117,7 @@ impl Harness for FakeHarness<'_> {
             errors_tail: reply.errors,
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: reply.turn_outputs,
         }
     }
 }
@@ -269,6 +273,7 @@ fn stage(name: &str, agent: &str) -> Stage {
         template: None,
         outputs: Vec::new(),
         done_when: Vec::new(),
+        typed_input: false,
     }
 }
 
@@ -403,6 +408,22 @@ fn a_run_whose_stages_all_succeed_passes_and_records_every_transition() {
             (RunStatus::Running, vec![Passed, Passed]),
             (RunStatus::Passed, vec![Passed, Passed]),
         ]
+    );
+}
+
+#[test]
+fn a_stage_keeps_the_outputs_of_every_turn_in_first_seen_order() {
+    let last =
+        "ok\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"TWO.md\", \"ONE.md\"]}";
+    let turns = Reply {
+        turn_outputs: vec!["ONE.md".to_string(), "THREE.md".to_string()],
+        ..reply(last)
+    };
+    let (run, _, _) = run_through(&["plan"], &[("plan", turns)]);
+    assert_eq!(run.status, RunStatus::Passed);
+    assert_eq!(
+        run.stages[0].reported_outputs,
+        ["ONE.md", "THREE.md", "TWO.md"]
     );
 }
 
@@ -552,6 +573,7 @@ fn a_passed_and_a_blocked_stage_each_keep_their_final_message_and_stderr_tail() 
             errors_tail: reply.errors.clone(),
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         })
     };
     assert_eq!(
@@ -669,6 +691,7 @@ fn a_time_out_comes_before_the_exit_status_and_the_exit_status_before_the_result
         errors_tail: String::new(),
         notes: Vec::new(),
         stream: Vec::new(),
+        turn_outputs: Vec::new(),
     };
     assert_eq!(
         judge(&outcome(SessionEnd::TimedOut, SUCCESS)),
@@ -694,6 +717,7 @@ fn only_the_last_mebibyte_of_a_final_message_is_read() {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         })
     };
     let noise = "x".repeat(MAX_SESSION_OUTPUT_BYTES * 2);
@@ -1856,6 +1880,7 @@ impl Harness for RecordingHarness<'_> {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
@@ -1966,6 +1991,7 @@ impl Harness for StopsWhenUnrecorded {
                 errors_tail: String::new(),
                 notes: Vec::new(),
                 stream: Vec::new(),
+                turn_outputs: Vec::new(),
             };
         }
         self.session_ran = true;
@@ -1975,6 +2001,7 @@ impl Harness for StopsWhenUnrecorded {
             errors_tail: String::new(),
             notes: Vec::new(),
             stream: Vec::new(),
+            turn_outputs: Vec::new(),
         }
     }
 }
