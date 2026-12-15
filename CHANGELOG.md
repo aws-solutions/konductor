@@ -205,6 +205,7 @@ reference.
   `claude-acp` as values of `Harness`.
 - A run keeps its param values in `params.json` (mode 0600), and `GET /api/runs/{id}` gives them as `params` (contract version 1.32.0).
 - `POST /api/run` runs a ready Library entry as it ships when given `library/<name>`, on the real server and the stub (contract version 1.33.0).
+- An opened ready Library recipe has Run on the canvas page, which runs it as it ships with no copy, on a server that lists `startLibraryRun`.
 
 ### Changed
 

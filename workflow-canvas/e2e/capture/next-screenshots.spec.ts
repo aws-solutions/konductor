@@ -412,6 +412,35 @@ test('capture a read-only Library workflow in the dark mode', async ({
   await saveFullPageScreenshot(canvas.page, 'next-library-entry-dark');
 });
 
+// On a server that runs a Library recipe as it ships, the opened entry has Run.
+async function openRunnableEntry(page: Page, dark = false) {
+  const canvas = await openWith(page, ['startLibraryRun']);
+  if (dark) await canvas.switchTheme();
+  await canvas.selectTab('Library');
+  await page
+    .getByRole('button', { name: 'Open Adversarial pull request review' })
+    .click();
+  await expect(page.getByTestId('read-only-note')).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: 'Run Adversarial pull request review as it is',
+    }),
+  ).toBeVisible();
+  return canvas;
+}
+
+test('capture Run on an opened Library recipe', async ({ page }) => {
+  await openRunnableEntry(page);
+  await saveFullPageScreenshot(page, 'next-library-entry-run');
+});
+
+test('capture Run on an opened Library recipe in the dark mode', async ({
+  page,
+}) => {
+  await openRunnableEntry(page, true);
+  await saveFullPageScreenshot(page, 'next-library-entry-run-dark');
+});
+
 // A read-only entry in half a screen: the description, then the drawing.
 async function openEntryNarrow(canvas: WorkflowCanvasPage, dark = false) {
   await canvas.page.setViewportSize({ width: 720, height: 900 });
@@ -636,6 +665,37 @@ test('capture the Design view with a prompt being typed', async ({
   );
 
   await saveFullPageScreenshot(canvas.page, 'next-design-prompt');
+});
+
+// Run on an opened Library recipe takes it to the Run view with its own params.
+async function openLibraryRunView(page: Page, dark = false) {
+  const canvas = await openRunnableEntry(page, dark);
+  await page
+    .getByRole('button', {
+      name: 'Run Adversarial pull request review as it is',
+    })
+    .click();
+  await expect(page.locator('.wf-title-file')).toHaveText(
+    'library/k-adversarial-pull-request-review',
+  );
+  await canvas.openGoal();
+  await expect(page.getByLabel('output_file')).toHaveValue(
+    'adversarial-review-report.md',
+  );
+}
+
+test('capture the Run view of a Library recipe run as it ships', async ({
+  page,
+}) => {
+  await openLibraryRunView(page);
+  await saveFullPageScreenshot(page, 'next-library-run-view');
+});
+
+test('capture the Run view of a Library recipe run as it ships in the dark mode', async ({
+  page,
+}) => {
+  await openLibraryRunView(page, true);
+  await saveFullPageScreenshot(page, 'next-library-run-view-dark');
 });
 
 test('capture the Run view before a run', async ({ canvas }) => {
