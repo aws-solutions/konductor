@@ -11,7 +11,6 @@
     "ops/workspace/run-debt-d334-recheck.sh": 1,
     "ops/workspace/run-e2e.sh": 2,
     "ops/workspace/run-fw30-rewrite.sh": 1,
-    "ops/workspace/run-judge-panel-test.sh": 11,
     "ops/workspace/run-oc-plant-check.sh": 1,
     "ops/workspace/run-owner-queue.sh": 2,
     "ops/workspace/run-pack-rejudge.sh": 4,

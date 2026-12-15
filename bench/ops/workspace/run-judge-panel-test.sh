@@ -51,6 +51,7 @@ if [ -z "${OWN_LOCK:-}" ] || [ "$OWN_LOCK" = /var/tmp/konductor-prompt-fix.lock 
     if [ -n "${!v:-}" ]; then echo "refusing: $v is set (a test override) but OWN_LOCK is not a test lock (D-332)" >&2; exit 2; fi
   done
 fi
+# shellcheck source=debt-batch/lib.sh
 . "$HERE/debt-batch/lib.sh"
 : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 CAP_MAX=5
@@ -89,7 +90,7 @@ while [ $# -gt 0 ]; do
     --set) [ $# -ge 2 ] || { echo "usage: --set COUNTED_SET"; exit 64; }; PASS_SET=$2; shift 2 ;;
     --judge-backend) [ $# -ge 2 ] || { echo "usage: --judge-backend opencode|kiro"; exit 64; }; BACKEND=$2; shift 2 ;;
     --plan) MODE=plan; shift ;;
-    --foreground) MODE=fg; shift ;;
+    --foreground) MODE='fg'; shift ;;
     *) echo "usage: bash $0 [--pack quality|quality-strict] [--judges A,B] [--judge-backend opencode|kiro] [--cap AMOUNT] [--cap-credits CREDITS] [--probe] [--plan | --foreground]  (the cap is USD $CAP_MAX at most, or credits with kiro)"; exit 64 ;;
   esac
 done
@@ -226,8 +227,8 @@ KIRO_BIN=${JP_KIRO_BIN:-/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli}
 KIRO_SHA=${JP_KIRO_SHA:-0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874}
 # The Ergo calibration table (Fable on cf1ad4eb1, 2026-12-04): item-01 was seen unblinded, so it runs (it is the probe) but is left out
 # of the numbers and shown flagged; the result line records the system-prompt gap of the stored third judges.
-TABLE_EXTRA=()
-[ "$BACKEND" = kiro ] && TABLE_EXTRA=(--exclude item-01 --note "system prompt: $CANDIDATES on kiro-cli has none; the stored third judges were made with the opencode one-line judge system prompt (the judge prompt, schema and checks are the same)")
+TABLE_EXTRA=(); [ "$PACK_NAME" = quality ] || TABLE_EXTRA=(--pack-rev "$JUDGE_REV")   # a new wording's cells are read on its own revision
+[ "$BACKEND" = kiro ] && TABLE_EXTRA+=(--exclude item-01 --note "system prompt: $CANDIDATES on kiro-cli has none; the stored third judges were made with the opencode one-line judge system prompt (the judge prompt, schema and checks are the same)")
 CREDITS_CEILING=15   # one kiro-cli judge call: the owner's rule counts an unknown cost at 15 credits, and a known one over it stops the step
 LARGE_KB=500
 S=${S:-/var/tmp/konductor-prompt-fix-v4}
@@ -296,7 +297,7 @@ profile_arn_of() { node -p "(require('$JR/bench/plugins/opencode/judge-models.js
 # profile_status JUDGE ID REGION: prints the status of the inference profile (ACTIVE) and returns 0 when aws finds it, by id, then
 # by ARN (get-inference-profile), then in the list of system-defined profiles; else prints aws's first error line and returns 1.
 profile_status() {
-  local ident out first= arn
+  local ident out first='' arn
   arn=$(profile_arn_of "$1")
   out=$(aws bedrock list-inference-profiles --type-equals SYSTEM_DEFINED --region "$3" --profile "$PROFILE" --query "inferenceProfileSummaries[?inferenceProfileId=='$2'].status | [0]" --output text 2>&1) && [ -n "$out" ] && [ "$out" != None ] && { echo "$out"; return 0; }
   first=$(echo "$out" | tail -n 1)
@@ -322,11 +323,10 @@ jr_at_pin() {
   git -C "$JR" merge-base --is-ancestor HEAD "$PIN" 2> /dev/null && git -C "$JR" merge -q --ff-only "$PIN" && say "judging checkout $JR moved to ${PIN:0:9} by fast-forward"
   return 0
 }
-jp_judge_args() {
-  local backend
-  if [ "$BACKEND" = kiro ]; then backend="--judge-backend kiro --kiro-bin $KIRO_BIN"   # kiro-cli: its own login, no AWS flag
-  else backend="--judge-backend opencode --aws-export-profile $PROFILE --aws-profile $PROFILE"; fi
-  echo $backend --extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack "$PACK_NAME" --concurrency 1
+jp_judge_args() {   # sets JP_ARGS to the bench judge flags of this backend and pack, one array word per flag or value
+  if [ "$BACKEND" = kiro ]; then JP_ARGS=(--judge-backend kiro --kiro-bin "$KIRO_BIN")   # kiro-cli: its own login, no AWS flag
+  else JP_ARGS=(--judge-backend opencode --aws-export-profile "$PROFILE" --aws-profile "$PROFILE"); fi
+  JP_ARGS+=(--extra-tasks "$(pack_extra_tasks "$JR" "$TASKS_C")" --criteria-pack "$PACK_NAME" --concurrency 1)
 }
 # jp_kiro_why: empty unless the kiro backend's pinned binary is missing or its sha256 differs from the pin; else why. The bench
 # judges only with this binary, never the kiro-cli on PATH.
@@ -422,16 +422,16 @@ jp_kiro_plan() {
   tmp=$(mktemp -d)
   copy_run_clean "$STORED/$1" "$tmp/run"
   node "$PT_JS" seed "$STORED/$1" "$tmp/run" "$2" > /dev/null || { rm -rf "$tmp"; return 1; }
-  out=$(node "$BENCH_JS" judge --run "$tmp/run" --judges "$CANDIDATES,$2" $(jp_judge_args) --plan 2>&1) || rc=$?
+  jp_judge_args; out=$(node "$BENCH_JS" judge --run "$tmp/run" --judges "$CANDIDATES,$2" "${JP_ARGS[@]}" --plan 2>&1) || rc=$?
   rm -rf "$tmp"
   echo "$out"
   return "$rc"
 }
 anchor_of() {
-  local set need ncand out c t
+  local set need ncand out c t; jp_judge_args
   if [ "$PACK_NAME" != quality ]; then
     # New wording: no stored call fits, so there is no third judge to take from the cache; the bundle must still be blind.
-    out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
+    out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES" "${JP_ARGS[@]}" --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
     echo "$out" | grep -q '^arm cues: none' || { echo "arm cues in the bundle"; return 1; }
     echo "$out" | grep -q "revision $JUDGE_REV" || { echo "not judged on pack $JUDGE_REV"; return 1; }
     return 0
@@ -444,7 +444,7 @@ anchor_of() {
       # also holds them under the kiro key (seed). They hit only for the same judge id, prompt and view parts as stored.
       out=$(jp_kiro_plan "$1" "$set") || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
     else
-      out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES,$set" $(jp_judge_args) --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
+      out=$(node "$BENCH_JS" judge --run "$STORED/$1" --judges "$CANDIDATES,$set" "${JP_ARGS[@]}" --plan 2>&1) || { echo "bench judge --plan failed: $(echo "$out" | tail -n 1)"; return 1; }
     fi
     echo "$out" | grep -q '^arm cues: none' || { echo "arm cues in the bundle"; return 1; }
     echo "$out" | grep -q "revision $PACK_REV" || { echo "not judged on pack $PACK_REV"; return 1; }
@@ -514,7 +514,7 @@ judge_item() {
   at=$(stat -c %s "$U.judge-quality.log" 2> /dev/null || echo 0)
   t0=$(date -u +%FT%T.%3NZ)
   say "$id: judge (counted $(amt "$(counted)") of $CAP, worst case $w; $(third_of "$anchor"))"
-  db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES${anchor:+,$anchor}" $(jp_judge_args) --budget-"$UNIT" "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
+  jp_judge_args; db_clean_run KONDUCTOR_WS="$KONDUCTOR_WS" JUDGE_LOAD_MAX=4 JUDGE_PAUSE_LOG="$LOG" nice -n 19 node "$BENCH_JS" judge --run "$U" --judges "$CANDIDATES${anchor:+,$anchor}" "${JP_ARGS[@]}" --budget-"$UNIT" "$left" >> "$U.judge-quality.log" 2>&1 || rc=$?
   # bench judge exits 3 on its --budget-usd guard (a cap stop: the item is not marked judged, so the table leaves it out) and on a
   # stopped caller (repeated credential failures: a real error).
   # Only this run's part of the log counts: a guard line left by an earlier run must not turn a real exit 3 into a cap stop.
@@ -537,7 +537,7 @@ jp_run_all() {
   left_items=$(items | while read -r id run; do [ -e "$OUT/$run.judged" ] || echo "$id"; done | paste -sd, - | sed 's/,/, /g')
   {
     [ -z "$CAP_STOP" ] || { echo "PARTIAL: $n of $(items | wc -l) items; not run: $left_items ($CAP_STOP)"; echo; }
-    node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" $([ "$PACK_NAME" = quality ] || echo --pack-rev "$JUDGE_REV") "${TABLE_EXTRA[@]}" && echo && echo "$FOLDER_WARN"
+    node "$PT_JS" table "$SHEET" "$KEY" "$OUT" "$CANDIDATES" "$(stored_ref)" "${TABLE_EXTRA[@]}" && echo && echo "$FOLDER_WARN"
   } > "$DB/table.md" || stop "the table failed"
   say "panel test: $n items judged; counted $(amt "$(counted)") of $(capt "$CAP")$([ "$UNIT" = usd ] && echo " (real $(node "$RJ_JS" spent "$OUT" "$(cat "$DB/started-at")"))"); table: $DB/table.md"
   cat "$DB/table.md"
@@ -545,7 +545,7 @@ jp_run_all() {
 }
 
 jp_plan() {
-  local id run z w hit total=0 all=0 hits=0 calls=0 dropped= panel_set= j fams= nfam
+  local id run z w hit total=0 all=0 hits=0 calls=0 dropped='' panel_set='' j fams='' nfam
   echo "judge panel test (free plan: nothing written, no model called)"
   echo "judging checkout: $JR at the pin ${PIN:0:9} (pack $PACK_NAME $JUDGE_REV); now $(git -C "$JR" rev-parse --short HEAD 2> /dev/null || echo 'missing: a paid start adds it')$([ -d "$JR" ] && [ "$(git -C "$JR" rev-parse HEAD 2> /dev/null)" != "$PIN" ] && echo '; a paid start moves it by fast-forward when clean and behind')"
   echo "judges: $CANDIDATES (families $(for j in ${CANDIDATES//,/ }; do printf '%s ' "$(family_of "$j")"; done| sed 's/ $//; s/ /, /g')); $([ "$BACKEND" = kiro ] && echo 'two stored judges from the stored panel as the other families (their stored replies, read only, 0 credits, never called)' || { [ "$PACK_NAME" = quality ] && echo 'a stored judge from the cache as the third family (free)'; } || echo 'no stored third judge (new wording: every call live)'); no Anthropic model; output folder $DB"
@@ -613,7 +613,7 @@ case "$MODE" in
     [ -d "$JR" ] || { git -C "$R" worktree add -q --detach "$JR" "$PIN" || stop "could not add the judging checkout $JR at ${PIN:0:9}"; }
     jr_at_pin
     jp_checks
-    mkdir -p "$DB"
-    DB_CHILD=1 setsid nohup bash "$0" --pack "$PACK_NAME" --judges "$CANDIDATES" --judge-backend "$BACKEND" --cap "$CAP" $([ "$PROBE" = 0 ] || echo --probe) --foreground >> "$LOG" 2>&1 < /dev/null &
+    mkdir -p "$DB"; PROBE_ARG=''; [ "$PROBE" = 0 ] || PROBE_ARG=--probe
+    DB_CHILD=1 setsid nohup bash "$0" --pack "$PACK_NAME" --judges "$CANDIDATES" --judge-backend "$BACKEND" --cap "$CAP" ${PROBE_ARG:+"$PROBE_ARG"} --foreground >> "$LOG" 2>&1 < /dev/null &
     echo "judge panel test started (pid $!): $CANDIDATES on the 24 sheet items, cap $(amt "$CAP"). Watch: tail -f $LOG" ;;
 esac
