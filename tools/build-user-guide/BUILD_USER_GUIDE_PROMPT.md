@@ -97,6 +97,8 @@ sop-design      docs/user-guide/sop-workflows/design.md
 sop-code        docs/user-guide/sop-workflows/code-review.md
 sop-test        docs/user-guide/sop-workflows/testing-and-specs.md
 sop-orch        docs/user-guide/sop-workflows/orchestration.md
+workflows       docs/user-guide/workflows/README.md
+wf-canvas       docs/user-guide/workflows/use-the-canvas.md
 agents          docs/user-guide/agents.md
 skills          docs/user-guide/skills.md
 reference       docs/user-guide/reference.md

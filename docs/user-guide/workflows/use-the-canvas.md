@@ -1,0 +1,248 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Use the canvas (Preview)
+
+[← Workflows](README.md)
+
+**Preview.** The canvas is new in this release.
+
+The canvas is a page in your browser. It draws a recipe as a column of stage cards, lets you edit it,
+and runs it. The page talks only to a small server that `konductor flow view` starts on your own
+machine.
+
+The pictures on this page come from the page's tests, so the recipe names in them are test names.
+
+---
+
+## Contents
+
+1. [Start the canvas](#start-the-canvas)
+2. [The start screen](#the-start-screen)
+3. [The Library](#the-library)
+4. [Make a new recipe](#make-a-new-recipe)
+5. [Edit in Design](#edit-in-design)
+6. [Run a recipe](#run-a-recipe)
+7. [Trust, when you press Run](#trust-when-you-press-run)
+8. [Watch a run](#watch-a-run)
+9. [Type to a stage](#type-to-a-stage)
+10. [Stop a run](#stop-a-run)
+11. [Past runs](#past-runs)
+12. [Resume a halted run](#resume-a-halted-run)
+13. [On a remote host](#on-a-remote-host)
+14. [Keep it safe](#keep-it-safe)
+
+---
+
+## Start the canvas
+
+An installed `konductor flow view` opens the page.
+<!-- install-line -->
+
+In a git project, run:
+
+```bash
+konductor flow view
+```
+
+It prints one address, such as `http://127.0.0.1:34227/#<code>`. Open it in your browser within 60
+seconds. No browser opens by itself. The code works once.
+
+- To open one recipe at the start, name it: `konductor flow view my-recipe`.
+- If you installed Konductor for both Kiro CLI and Claude Code, or for neither, add
+  `--harness kiro-cli` or `--harness claude`.
+- Keep the terminal open. Press Ctrl+C there to end the server and any run it started.
+
+---
+
+## The start screen
+
+![The start screen](../../../workflow-canvas/e2e/screenshots/next-start.png)
+
+The page opens on **How do you want to start?** It offers four ways:
+
+- **Blank** makes a new recipe with one stage, and opens it in Design.
+- **Copy from Library** opens the Library. The copy you make opens in Design.
+- **Start from Library** opens the Library too. The copy opens in Run.
+- **Open yours** lists the recipes of this project and of all your projects.
+
+The top bar has three places: **Library**, **Canvas** and **Runs**.
+
+---
+
+## The Library
+
+![The Library](../../../workflow-canvas/e2e/screenshots/next-library.png)
+
+The Library lists the recipes that ship with `konductor`. Open one to read it. A Library recipe is
+read-only. To change or run it on the canvas, press **Copy and edit** and give the copy a name. The copy
+goes into `.konductor/workflows/` of the project.
+
+Recipes marked **Upcoming** are not in this build yet. Each says what it waits for.
+
+---
+
+## Make a new recipe
+
+![The New recipe wizard](../../../workflow-canvas/e2e/screenshots/next-new-workflow-details.png)
+
+**New recipe** in the Library opens a wizard. Step 1 asks for a name, the outcome of a run, and a starter
+recipe. Step 2 shows the file it will write. **Create** writes it and opens it in Design.
+
+A new recipe starts untrusted. See [Trust, when you press Run](#trust-when-you-press-run).
+
+---
+
+## Edit in Design
+
+![The Design view](../../../workflow-canvas/e2e/screenshots/next-design.png)
+
+Design shows the recipe as cards, one per stage, in run order.
+
+- Pick a card to edit its stage in the side panel, such as its agent and its prompt.
+- Add a stage from the **Components** tray on the left.
+- The **YAML** tab shows the file as text, and you can edit it there too.
+- The pill on the top bar says whether the recipe checks clean.
+- **Save** writes the file.
+
+---
+
+## Run a recipe
+
+![The Run panel with its params](../../../workflow-canvas/e2e/screenshots/next-run-params.png)
+
+Press **Run** in the page header. A panel opens with a **Goal** box and a box for each param the recipe
+asks for. Defaults are filled in. Press **Run** in the panel to start.
+
+A run uses the saved file. Save your edits first.
+
+---
+
+## Trust, when you press Run
+
+Some recipes run only after you say yes to them. A recipe in your project is one of them. See
+[Trust](README.md#trust) for the full list.
+
+When you press Run on such a recipe, the terminal that runs `flow view` shows the recipe text and asks
+you to answer `y` or `n`. You have about 12 seconds.
+
+- Answer `y`, and the run starts.
+- Answer `n`, and the page says the recipe was not trusted.
+- If nobody answers, or the question cannot be asked, the page shows this dialog:
+
+![The trust dialog](../../../workflow-canvas/e2e/screenshots/next-run-trust-required.png)
+
+It gives a `konductor flow trust <name>` command with a **Copy** button. Run that command in a
+terminal, answer its question, and press **Run again**. The page itself cannot trust a recipe.
+
+Trust covers the recipe text. If you save a change, you are asked again.
+
+---
+
+## Watch a run
+
+![A run going on](../../../workflow-canvas/e2e/screenshots/next-run-running.png)
+
+Each stage card shows its state and its latest lines. Pick a card to see that stage in the
+**Agent view** on the side: what it is doing now, how long it has taken, and what its agent prints.
+
+When a stage has passed or is blocked, **Kept output** shows what its session gave back.
+
+---
+
+## Type to a stage
+
+![A message box under a stage](../../../workflow-canvas/e2e/screenshots/next-run-typed-input.png)
+
+You can send a message to a stage while it runs, when all of these hold:
+
+- the stage sets `typed_input: true` in the recipe
+- the run uses the `claude` harness, with Claude Code 2.1.259 or later
+- the run was started from the canvas
+
+A box then shows under the stage's output. Enter sends. Shift+Enter adds a line. On `kiro-cli`, or in a
+run started with `flow run` in a terminal, the box stays off and says why.
+
+A recipe with such a stage always needs trust.
+
+---
+
+## Stop a run
+
+![Stop run in the header](../../../workflow-canvas/e2e/screenshots/next-run-stoppable.png)
+
+While a run goes on, **Run** in the header turns into **Stop run**. Press it to ask the run to stop. The
+run ends its open session, marks that stage `STOPPED` and halts. This can take about 12 seconds.
+
+Closing the page does not stop a run. It only stops the page from reading it.
+
+---
+
+## Past runs
+
+![The list of runs](../../../workflow-canvas/e2e/screenshots/next-runs-list.png)
+
+**Runs** in the top bar lists the past runs of the open recipe, newest first. Press **Open** on a row to
+see that run as it ended. **All runs** goes back to the list.
+
+![The Details of a run](../../../workflow-canvas/e2e/screenshots/next-runs-details-params.png)
+
+**Details** gives the run id, the harness, the times, the exit code, the checks, the goal and the
+**Params** the run started with.
+
+![The kept output of a stage](../../../workflow-canvas/e2e/screenshots/next-run-stage-kept-output.png)
+
+Pick a stage to read its **Kept output**, which starts with the prompt its session was given.
+
+---
+
+## Resume a halted run
+
+Open a halted run in **Runs**. A stopped run counts as halted. Press **Resume** in its head.
+
+Resume starts a new run. It begins at the first stage that did not pass, and keeps the stages that
+passed, with their outputs. It uses the recipe and the params the old run kept. The new run's head
+says **Resumed from** and links to the old run.
+
+Resume is refused when the recipe file has changed since the old run, or when an output of a passed
+stage is gone or has changed.
+
+Resume is off while another run is going, and says why. There is no resume from the terminal.
+
+---
+
+## On a remote host
+
+The server listens on `127.0.0.1` only. To use the canvas on a remote host, forward one port over
+`ssh`, with the same number on both ends:
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8123:127.0.0.1:8123 <host>
+```
+
+Then on the host:
+
+```bash
+konductor flow view --port 8123
+```
+
+Open the printed address in the browser on your own machine. Open the tunnel first, because the code
+in the address lasts 60 seconds. A tunnel with two different numbers is refused. A port someone else
+holds makes `flow view` exit `74`.
+
+---
+
+## Keep it safe
+
+- **The address is a key.** Anyone who opens it within 60 seconds gets the page and can run recipes. Do
+  not paste it anywhere others can read.
+- **A stage runs with your rights.** Read a recipe before you trust it, as you would a script.
+- **Secrets.** Kept output hides values that look like secrets. This is best effort, and it can miss
+  one. Do not type secrets into a goal, a param or a message.
+- **The page folder.** `flow view` will not serve its page folder when other users can write to it.
+
+When `flow view` stops with an error, see
+[Troubleshooting](../troubleshooting.md#10-konductor-flow-exits-74-75-or-77).
+
+---
+
+[← Workflows](README.md)

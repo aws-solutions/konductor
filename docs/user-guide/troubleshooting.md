@@ -29,6 +29,7 @@ For a systematic walk-through rather than a specific symptom, see
 7. [`konductor synth` succeeds but produces nothing](#7-konductor-synth-succeeds-but-produces-nothing)
 8. [A config value is not what I set](#8-a-config-value-is-not-what-i-set)
 9. [The first reply says `Orchestration: auto` but I set `coordinator`](#9-the-first-reply-says-orchestration-auto-but-i-set-coordinator)
+10. [`konductor flow` exits `74`, `75` or `77`](#10-konductor-flow-exits-74-75-or-77)
 
 ---
 
@@ -381,6 +382,27 @@ konductor doctor
   `coordinator` sessions.
 - On Kiro CLI v3 the rules may not come back after `/compact`. A `coordinator` session that starts
   writing files itself after a compaction has lost them; start a new session.
+
+---
+
+## 10. `konductor flow` exits `74`, `75` or `77`
+
+**Exit `74` from `flow view`.**
+
+| Message says | Cause | Fix |
+| --- | --- | --- |
+| The canvas page was not found | No `index.html` in `KONDUCTOR_CANVAS_DIR`, or in `dist/` next to the `konductor` program | Set `KONDUCTOR_CANVAS_DIR` to the folder of a built page |
+| The page folder ... is not served | Other users can write to a file or folder of the page | Make the page folder writable by you only |
+| The canvas server could not bind | The port is taken | Pick another port with `--port` |
+
+**Exit `75`.** Another run is going in this project. Only one runs at a time. Wait for it to end, or
+stop it with `konductor flow stop <run-id>`.
+
+**Exit `77`.** The recipe needs your trust, and you said no or there was no terminal. Run
+`konductor flow trust <name>` in a terminal and answer `y`. A run from your home folder also exits `77`;
+run it inside a project.
+
+See [Workflows](workflows/README.md#trust) for which recipes need trust.
 
 ---
 

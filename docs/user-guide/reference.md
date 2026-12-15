@@ -40,7 +40,7 @@ Eight commands.
 | `konductor doctor` | Check the runtime, the installed content, the project config, and available updates |
 | `konductor init` | Create `.konductor/` and write a starter `config.yml` |
 | `konductor synth` | Parse `agents/`, `skills/`, and `agent-sops/` and write per-runtime output to `<source>/dist/` |
-| `konductor flow` | Check a workflow file (`flow check <name>`) or print its resolved form as JSON (`flow show <name>`) |
+| `konductor flow` | Work with recipes (workflow files, Preview): `check`, `show`, `run`, `view` (the canvas), `verify`, `stop` and `trust`. See [Workflows](workflows/README.md) |
 | `konductor verify-run` | Check a SOP session file (`--session <path>`, optional `--root <dir>` and `--max-fix-cycles <N>`) against its gates and exit through the exit-code contract; reads only, writes nothing |
 | `konductor metrics` | Show quality trends from recent runs |
 
@@ -79,9 +79,9 @@ Context files install too, into `<target>/.kiro/context/`.
 
 `konductor help [COMMAND]` prints help for a command, and `--help` works at every level.
 
-**The CLI does not run SDLC workflows.** There is no `konductor review` or `konductor design` — the
-workflows are driven by the agents inside your runtime session. The CLI handles setup, content build,
-lifecycle, and diagnostics.
+**The CLI does not run SOPs.** There is no `konductor review` or `konductor design`. SOPs are
+driven by the agents inside your runtime session. The CLI handles setup, content build, lifecycle and
+diagnostics, and it runs recipes with `konductor flow run` (see [Workflows](workflows/README.md)).
 
 
 ## Global flags
@@ -125,6 +125,17 @@ Accepted before or after a subcommand.
 | `init` | `--force` | flag | No | Overwrite an existing `.konductor/` instead of failing |
 | `synth` | `--from <PATH>` | path | No | Synthesize this source tree instead of the current directory. Output goes to `<PATH>/dist/` |
 | `synth` | `--claude-bundled-mcp-servers <LIST>` | string | No | Comma-separated allowlist of `dependencies.mcpRegistry` server names to merge into each agent's rendered Claude Code `mcpServers:` frontmatter and Kiro CLI `mcpServers` object. Omitted: nothing is merged. `make synth` and `make claude-plugin` pass this from `scripts/claude-plugin-mcp-servers.json` |
+| `flow run` | `--goal <TEXT>` | string | No | What the run should achieve, at most 2048 characters. Without it the recipe's default goal is used |
+| `flow run` | `--param <NAME=VALUE>` | string | No | One param the recipe declares. Give it once per param. A `required` param with no default must be given |
+| `flow run` | `--harness <NAME>` | string | When both or neither harness is installed | `kiro-cli` or `claude`. Without it the one harness `install` recorded is used |
+| `flow run` | `--trust <HASH>` | string | No | Run once without being asked. Must equal the `trust_hash` that `flow check --json` prints. Nothing is recorded |
+| `flow run` | `--end-leftovers` | flag | No | After a hard kill, also end processes that left the session's process group, such as a tmux server |
+| `flow view` | `--harness <NAME>` | string | When both or neither harness is installed | `kiro-cli` or `claude`, for runs started from the canvas |
+| `flow view` | `--port <N>` | number | No | Listen on this port of `127.0.0.1`, 1 to 65535, for use over `ssh -L` |
+| `flow view` | `--end-leftovers` | flag | No | As for `flow run`, for an abandoned run the canvas settles |
+| `flow verify` | `--trust <HASH>` | string | No | As for `flow run` |
+| `flow trust` | `--yes` | flag | No | Record trust without showing the summary or asking |
+| `flow trust` | `--revoke <NAME>` | string | No | Remove the trust record of this recipe |
 | `metrics` | `--since <WINDOW>` | string | No | Limit the report to runs within a time window. `metrics` is a stub in this release |
 
 
@@ -192,6 +203,13 @@ An **empty** `config.yml` is not an error — every field falls through to its d
 | `6` | `EXIT_SUCCESS_WITH_WARNINGS` | Everything the command was responsible for succeeded, but something peripheral did not — today, `uninstall` when a tracked `--link-bin` symlink could not be removed, or `verify-run` when a run passed with a skipped gate phase |
 | `64` | `EXIT_USAGE_ERROR` | Usage error (`EX_USAGE`, BSD `sysexits.h`) — a bad flag, unknown command, missing argument, invalid value, or an invalid config. For `verify-run`, argument problems only (including a `--root` that is not a directory, or a `--max-fix-cycles` value that is not a non-negative integer) |
 | `65` | `EXIT_VERIFY_FAILED` | A verification failed — a checksum mismatch on a fetched install source, or an unsupported `~/.konductor/installs` schema version. For `verify-run`, any content failure: an unusable session file (unreadable, not UTF-8, invalid YAML, a rejected tag or key, a symlink, outside `--root`, over 1 MiB) or config, a missing gate fact, an inconsistent session record (including a started or completed phase after an earlier phase still `PENDING`), a recorded `max_fix_cycles` above a pinned `--max-fix-cycles` (reason `CAP_RAISED`), or a run still in progress without `--allow-running` |
+| `74` | `EXIT_RECORD` | `flow` only. `flow view` found no page folder, will not serve it, or cannot bind its port. Also a trust record that cannot be kept, or no usable `HOME` |
+| `75` | `EXIT_ALREADY_RUNNING` | `flow` only. Another run (or `flow verify`) is active in the workspace |
+| `77` | `EXIT_NOT_TRUSTED` | `flow` only. The recipe is not trusted and you said no, there was no terminal, or a `--trust` hash did not match. Also a project root that would be the home folder |
+
+For `flow`, `1` is a run that halted, a `flow verify` that says `failed`, or a `flow stop` for a run
+that is not going, and `65` is a recipe with errors. [Workflows](workflows/README.md#exit-codes) has
+the `flow` codes on one page.
 
 ### Why `64` and not `2`
 
@@ -360,6 +378,8 @@ konductor/
 │       ├── severity-schema.yml   Finding severities
 │       ├── scope-table.yml       Change tiers
 │       └── sop-orchestration.yml Gated SOP list, repository lint input
+├── workflow-engine/              The engine `konductor flow` runs recipes with, and the Library recipes
+├── workflow-canvas/              The canvas page that `konductor flow view` serves
 ├── mcp/                          MCP servers the CLI installs alongside the agents
 │   ├── lib/                      Shared crates: skill-lookup-core, telemetry-net
 │   └── servers/skill-lookup/     Serves skills to Kiro CLI sessions
@@ -397,6 +417,10 @@ JSON or Markdown you can read and change — see
 | `.konductor/handoff/<name>.md` | The `k-context-gathering` and `k-comprehensive-search` SOPs, and subagents under the `delegation-protocol` handoff pattern | By `.konductor/.gitignore` when `konductor init` created it; otherwise by the `.konductor/handoff/.gitignore` the writer creates first |
 | `.agents/scratchpad/critique-NNN.md` | The `k-pre-cr-critique` SOP | No |
 | `.kiro/specs/<feature>/` | The `kiro-spec-workflow` SOP | No |
+| `.konductor/workflows/<name>.yml` | You, or the canvas (a new recipe or a Library copy) | No |
+| `.konductor/runs/<run-id>/` | `konductor flow run`, and runs started from the canvas | **Yes**, by the `runs/` line the run adds to `.konductor/.gitignore` |
+| `~/.konductor/workflows/<name>.yml` | You, by hand | Outside the repo |
+| `~/.konductor/trust.json` | `konductor flow trust`, and a yes to a trust question | Outside the repo |
 
 
 ## Agent roster

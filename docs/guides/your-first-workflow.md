@@ -12,9 +12,8 @@ changes when you run it for real.
 
 **Prerequisites:**
 
-- The `konductor` CLI, from [Quick Start](../user-guide/quick-start.md). The `flow` commands are listed under Unreleased in
-  the [changelog](../../CHANGELOG.md). If `konductor flow --help` fails on your build, build the CLI from this
-  checkout as described in [Contributing and customizing](../user-guide/appendix/contributing.md).
+- The `konductor` CLI, from [Quick Start](../user-guide/quick-start.md). Workflows are a Preview. If
+  `konductor flow --help` fails, your build is older than workflows: install a newer release.
 - A checkout of this repository. The example files live in it. Below, `<konductor-checkout>` stands for its path.
 - `git`.
 
@@ -516,8 +515,9 @@ This build reads the workflow format up to slice 3a. These keys are absent here,
 
 These are there, and this guide does not walk through them:
 
-- **`flow view [<name>]`** starts the workflow canvas on the loopback address and prints one launch address. It needs
-  the built page: run `npm run build` in `workflow-canvas/`, or set `KONDUCTOR_CANVAS_DIR`. Without a page it exits `74`.
+- **`flow view [<name>]`** starts the workflow canvas on the loopback address and prints one launch address. An
+  installed `konductor flow view` opens the page. [Use the canvas](../user-guide/workflows/use-the-canvas.md) walks
+  through it.
 - **Checks that run.** `intent.accept[].run` starts a program with no shell, and `stages[].done_when` lists the
   checks a stage must pass. A workflow with a `run` check always asks for your confirmation.
 - **Data between stages.** `stages[].outputs` names the files a stage must leave behind. A prompt can use
@@ -531,6 +531,8 @@ These are there, and this guide does not walk through them:
 
 ## Where to read more
 
+- [Workflows](../user-guide/workflows/README.md) in the user guide covers trust, stop, verify, exit codes and the
+  canvas.
 - [Workflows: design](../design/workflows.md) explains why workflows exist and the decisions behind them. It
   describes more than this build runs.
 - [Workflows: specification](../design/workflows-spec.md) has the exact rules for the file, the stage prompt, the
