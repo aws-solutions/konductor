@@ -153,6 +153,30 @@ test('next names the jobs in stage order and ends done; the stub provider is pas
     ]);
   }));
 
+test('the checklists estimate counts waves of checklist_concurrency writer calls', () =>
+  withRepo(async ({ layout, next, runJob }) => {
+    let step;
+    for (let round = 0; round < STEPS.length; round += 1) {
+      ({ result: step } = await next(['--provider', 'stub']));
+      if (step.job === 'checklists') break;
+      assert.equal(await runJob(step), 0);
+    }
+    assert.equal(step.job, 'checklists');
+    const waves = (width) =>
+      Math.ceil(step.pending / width) * MINUTES_PER_CALL.writer;
+    // The default of 4 at once.
+    assert.equal(step.estimated_minutes, waves(4));
+    for (const width of [1, 3, 32]) {
+      helpers.update(layout.configFile, (config) => {
+        config.checklist_concurrency = width;
+      });
+      const { result } = await next(['--provider', 'stub']);
+      assert.equal(result.job, 'checklists', `width ${width}`);
+      assert.equal(result.estimated_minutes, waves(width), `width ${width}`);
+    }
+    assert.ok(waves(1) > waves(4), 'the fixture has more than one wave');
+  }));
+
 test('a finished run is done whatever limit it has reached: time elapsed, or more spent than max_usd', () =>
   withRepo(async ({ next, runJob }) => {
     for (let round = 0; round < STEPS.length + 1; round += 1) {

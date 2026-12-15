@@ -64,6 +64,8 @@ const REPLACED_SETTINGS = Object.freeze({
 const MAX_SUBJECT_CONCURRENCY = 32;
 // The same ceiling for the judge calls of one seat: each call holds an opencode process.
 const MAX_JUDGE_CONCURRENCY = 32;
+// The ceiling for the checklist writer calls of one job: each call holds an opencode process, as with the two above.
+const MAX_CHECKLIST_CONCURRENCY = 32;
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -262,6 +264,14 @@ function validateSettings(config, errors) {
   )
     errors.push(
       `subject_concurrency: must be a whole number from 1 to ${MAX_SUBJECT_CONCURRENCY}`,
+    );
+  if (
+    !Number.isInteger(config.checklist_concurrency) ||
+    config.checklist_concurrency < 1 ||
+    config.checklist_concurrency > MAX_CHECKLIST_CONCURRENCY
+  )
+    errors.push(
+      `checklist_concurrency: must be a whole number from 1 to ${MAX_CHECKLIST_CONCURRENCY}`,
     );
 }
 

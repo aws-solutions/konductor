@@ -77,7 +77,7 @@
         "skills": ["brew-log"],
         "pending": 4,
         "estimated_usd": 0.1498,
-        "estimated_minutes": 1,
+        "estimated_minutes": 1.5,
         "command": "node scripts/bench/job.js checklists --skills brew-log --run stub-e2e --root <dir>/repo --max-usd 25 --config <dir>/settings.json --provider stub"
       },
       "job_exit": 0,

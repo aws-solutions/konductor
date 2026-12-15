@@ -43,7 +43,7 @@
 
 const path = require('path');
 
-const { runChecklists, CHECKLIST_CONCURRENCY } = require('./checklist-job');
+const { runChecklists } = require('./checklist-job');
 const { UsageError } = require('./cli-args');
 const { judgeConcurrency } = require('./config');
 const { callCost } = require('./cost-profile');
@@ -66,11 +66,12 @@ const REASON_MAX_CHARS = 2000;
 const START_SKEW_MS = 60000;
 /**
  * Minutes per wave of calls, for the time check only. A job is waves of calls (pending / concurrency); a wave takes
- * about as long as its slowest call. One minute a wave is an assumed upper bound for a judge or writer call (the
- * slowest seen took about 42 s; no timing file is kept in the repository), and the subject figure is a round 3 because a
- * real skill's task takes longer than the short control tasks.
+ * about as long as its slowest call. One minute a wave is an assumed upper bound for a judge call (the slowest seen took
+ * about 42 s). A checklist writer call took a median of about 80 s in a 23-skill run, so a writer wave counts 1.5
+ * minutes. No timing file is kept in the repository. The subject figure is a round 3 because a real skill's task takes
+ * longer than the short control tasks.
  */
-const MINUTES_PER_CALL = Object.freeze({ subject: 3, writer: 1, judge: 1 });
+const MINUTES_PER_CALL = Object.freeze({ subject: 3, writer: 1.5, judge: 1 });
 
 /** The jobs in the order a run makes them. `readsLadder`: the step is part of reading A, so it takes the dose ladder. */
 const STEPS = Object.freeze([
@@ -119,7 +120,8 @@ async function dryRunOf(step, { layout, config, skills, ladder, jobOptions }) {
       pending: summary.pending,
       usd: summary.projected_usd,
       minutes:
-        waves(summary.pending, CHECKLIST_CONCURRENCY) * MINUTES_PER_CALL.writer,
+        waves(summary.pending, config.checklist_concurrency) *
+        MINUTES_PER_CALL.writer,
     };
   }
   const summary = await runJudging({
