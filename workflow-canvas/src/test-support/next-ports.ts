@@ -44,6 +44,12 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
       Promise.reject(new Error('This run did not keep a copy.')),
     ),
     stopRun: vi.fn(() => Promise.resolve('requested' as const)),
+    resumeRun: vi.fn(() =>
+      Promise.resolve({
+        runId: '20261024-0501-k3m9q',
+        resumedFrom: '20261024-0412-a7b3c',
+      }),
+    ),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),
     ) as unknown as NextPorts['readEvents'],

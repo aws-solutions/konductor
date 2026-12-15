@@ -7,6 +7,7 @@ import {
   createReasonOf,
   libraryReasonsOf,
   liveOutputReasonOf,
+  runResumeServed,
   runStopServed,
   runWorkflowServed,
   serves,
@@ -112,5 +113,16 @@ describe('runStopServed', () => {
 
   it('does not ask on a session that lists nothing', () => {
     expect(runStopServed(undefined)).toBe(false);
+  });
+});
+
+describe('runResumeServed', () => {
+  it('offers Resume only on a session that lists the call', () => {
+    expect(runResumeServed([...EVERY_OPERATION, 'resumeRun'])).toBe(true);
+    expect(runResumeServed(EVERY_OPERATION)).toBe(false);
+  });
+
+  it('does not offer it on a session that lists nothing', () => {
+    expect(runResumeServed(undefined)).toBe(false);
   });
 });

@@ -10,6 +10,8 @@ import {
   isHarness,
   isObject,
   parseIntent,
+  errorReasonOf,
+  parseRunResumed,
   parseRunStarted,
   parseWorkflowDocument,
 } from '../api/parse';
@@ -31,6 +33,7 @@ import { isStageOutputs } from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import type { StopRun } from '../run-view/run-stop';
+import type { ResumeRun } from '../runs-view/run-resume';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
@@ -195,6 +198,11 @@ export interface NextPorts {
    * lists `stopRun` is asked.
    */
   readonly stopRun: StopRun;
+  /**
+   * Asks the server to resume a halted run, as `POST /api/runs/{id}/resume`
+   * does with `{}`. Only a server whose session lists `resumeRun` is asked.
+   */
+  readonly resumeRun: ResumeRun;
   /** Checks a text and keeps the lines of each stage of its view. */
   readonly validate: (
     request: ValidateRequest,
@@ -697,6 +705,7 @@ export function createNextPorts(
       [],
       undefined,
       errorFixOf(body),
+      errorReasonOf(body),
     );
   };
   const jsonPost = (body: unknown): RequestInit => ({
@@ -891,6 +900,25 @@ export function createNextPorts(
           return 'not_running';
         }
         throw error;
+      }
+    },
+    // A resume is not idempotent, so an outcome the page cannot know rejects
+    // as a start does, with `RunStartUnsure`, and is not offered again.
+    resumeRun: async (runId, signal) => {
+      let body: unknown;
+      try {
+        body = await send(
+          `/api/runs/${encodeURIComponent(runId)}/resume`,
+          jsonPost({}),
+          signal,
+        );
+      } catch (error) {
+        throw startUnsureOf(error) ?? error;
+      }
+      try {
+        return parseRunResumed(body);
+      } catch {
+        throw new RunStartUnsure(RUN_ACCEPTED_UNREADABLE);
       }
     },
     validate: async (request, signal) =>

@@ -92,6 +92,14 @@ export function runStopServed(capabilities: Capabilities): boolean {
 }
 
 /**
+ * Whether an opened halted run may be resumed. A server that does not list
+ * it shows no Resume and reads no `resumed_from`, so the page is as it was.
+ */
+export function runResumeServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'resumeRun');
+}
+
+/**
  * Why the output of a stage cannot be shown, when it cannot. Without the
  * event stream the run is followed by reading the run itself, which reports
  * the state of every stage and no console line.

@@ -18,7 +18,8 @@ export class RunAlreadyActive extends Error {
 /**
  * A start whose outcome is not known: the server did not answer, or accepted
  * the run in a reply that could not be read. The run may be going.
- * `startRun` of `createNextPorts` rejects with it.
+ * `startRun` of `createNextPorts` rejects with it. A resume answered after
+ * another recipe opened rejects with it too, for a run this page cannot follow.
  */
 export class RunStartUnsure extends Error {
   constructor(message: string) {
