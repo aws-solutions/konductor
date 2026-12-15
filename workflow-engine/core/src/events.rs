@@ -338,8 +338,10 @@ fn is_format(c: char) -> bool {
 
 /// Writes one token of console text to `out`, with the part that may be a credential replaced by `(not shown)`. The
 /// part is what lies between the first and the last key character, so punctuation at either end stays. Control and
-/// format characters inside it are left out of the test, so a NUL or a zero width space cannot hide a secret.
-fn push_token(token: &str, out: &mut String) {
+/// format characters inside it are left out of the test, so a NUL or a zero width space cannot hide a secret. With
+/// `dotted`, a part with a full stop inside is hidden when any piece between its full stops looks like a secret, as in
+/// `ya29.a0Af...` or the path of a webhook URL.
+fn push_token(token: &str, dotted: bool, out: &mut String) {
     let first = token.char_indices().find(|(_, c)| is_key_char(*c));
     let last = token.char_indices().rev().find(|(_, c)| is_key_char(*c));
     let (Some((start, _)), Some((end, last_char))) = (first, last) else {
@@ -351,7 +353,9 @@ fn push_token(token: &str, out: &mut String) {
         .chars()
         .filter(|c| !c.is_control() && !is_format(*c))
         .collect();
-    if looks_like_secret(&judged) {
+    let secret = looks_like_secret(&judged)
+        || (dotted && judged.contains('.') && judged.split('.').any(looks_like_secret));
+    if secret {
         out.push_str(&token[..start]);
         out.push_str(NOT_SHOWN);
         out.push_str(&token[end..]);
@@ -361,7 +365,7 @@ fn push_token(token: &str, out: &mut String) {
             if at > 0 {
                 out.push(' ');
             }
-            push_token(piece, out);
+            push_token(piece, dotted, out);
         }
     } else {
         out.push_str(token);
@@ -379,19 +383,24 @@ fn push_token(token: &str, out: &mut String) {
 /// a git hash, and a token with a `/` is hidden when it also mixes upper case, lower case and a digit: a line with
 /// `/Users/jsmith/Documents/MyProject2/src` shows `(not shown)` for that path.
 pub fn redact_line(raw: &str) -> String {
+    redact(raw, false)
+}
+
+/// [`redact_line`], and with `dotted` also the rule of [`push_token`] for a token with a full stop inside.
+fn redact(raw: &str, dotted: bool) -> String {
     let text = strip_escapes(raw);
     let mut out = String::with_capacity(text.len());
     let mut token = String::new();
     for c in text.chars() {
         if c.is_whitespace() || TOKEN_ENDS.contains(c) {
-            push_token(&token, &mut out);
+            push_token(&token, dotted, &mut out);
             token.clear();
             out.push(c);
         } else {
             token.push(c);
         }
     }
-    push_token(&token, &mut out);
+    push_token(&token, dotted, &mut out);
     out.chars()
         .map(|c| if c.is_control() && c != '\t' { ' ' } else { c })
         .collect()
@@ -406,13 +415,32 @@ pub fn cut_line(text: &str, max: usize) -> &str {
     &text[..end]
 }
 
-/// [`redact_line`] for each line of `raw`, with its line ends kept. Unlike [`console_text`] it cuts nothing, so a token
-/// is judged whole however long its line is.
+/// [`redact_line`] for each line of `raw`, with its line ends kept, made stricter for text that is written to disk: the
+/// value after a key name such as `password=` or `token:` is hidden ([`SECRET_KEYS`]), a token with a full stop inside
+/// is judged piece by piece, and each line between `-----BEGIN ` and `-----END ` lines is hidden whole. Unlike
+/// [`console_text`] it cuts nothing, so a token is judged whole however long its line is.
+///
+/// It is best effort. A short secret with no key name before it, a secret split over two lines, and a PEM body whose
+/// `BEGIN` line is not in the text are judged by shape alone and may be kept.
 pub fn clean_kept_text(raw: &str) -> String {
+    let mut in_pem = false;
     raw.split('\n')
-        .map(|line| match line.strip_suffix('\r') {
-            Some(body) => redact_line(body) + "\r",
-            None => redact_line(line),
+        .map(|line| {
+            let (body, end) = match line.strip_suffix('\r') {
+                Some(body) => (body, "\r"),
+                None => (line, ""),
+            };
+            let marker = body.trim();
+            let clean = if marker.starts_with("-----END ") {
+                in_pem = false;
+                redact_line(body)
+            } else if in_pem && !marker.is_empty() {
+                NOT_SHOWN.to_string()
+            } else {
+                in_pem = marker.starts_with("-----BEGIN ") && marker.ends_with("-----");
+                redact(&hide_named_secrets(body, false), true)
+            };
+            clean + end
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -685,7 +713,8 @@ pub const MAX_RECORD_BYTES: usize = MAX_CONSOLE_BYTES;
 
 /// The stage output file of a session, as JSON Lines of `{"kind": ..., "text": ...}`: what the session printed as it
 /// ran (`out`, `tool`, `note`, `cut`, in order), then the final message (`final`), the tail of standard error
-/// (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`] and
+/// (`stderr`) and each harness note (`note`). Each text is cleaned with [`clean_kept_text`], which is best effort and
+/// says what it may miss, and
 /// then split into records of at most [`MAX_RECORD_BYTES`], so a split never breaks a token before it is judged. Only
 /// the last [`MAX_KEPT_FINAL_BYTES`] of the cleaned final message are kept, after a `cut` record that says how many
 /// bytes went. A final message within 3 bytes of [`MAX_SESSION_OUTPUT_BYTES`], or a stderr tail within 3 bytes of
@@ -1494,6 +1523,58 @@ mod tests {
         assert!(
             !file.contains(&key[..6]) && file.contains("the key is (not shown)"),
             "{file}"
+        );
+    }
+
+    #[test]
+    fn kept_text_hides_a_token_with_a_full_stop_and_a_webhook_url_path() {
+        let token = "ya29.a0AfH6SMBxQ7kLm2nPq9rStUvWx3YzAbCdEfGhIjKl0123456789";
+        assert_eq!(
+            clean_kept_text(&format!("use {token} now")),
+            format!("use {HIDDEN} now")
+        );
+        let hook = concat!(
+            "https://hooks.sl",
+            "ack.com/services/T01234567/B0456789A/abcdEFGH1234ijklMNOP5678"
+        );
+        let kept = clean_kept_text(&format!("post to {hook}"));
+        assert!(!kept.contains("abcdEFGH1234"), "{kept}");
+        assert!(kept.starts_with("post to https:"), "{kept}");
+        // The console keeps a dotted token as it is.
+        assert_eq!(
+            redact_line(&format!("use {token} now")),
+            format!("use {token} now")
+        );
+    }
+
+    #[test]
+    fn kept_text_keeps_a_file_name_a_version_and_a_host() {
+        let line = "see workflow-engine/core/src/events.rs in 1.100.0 on hooks.slack.com";
+        assert_eq!(clean_kept_text(line), line);
+    }
+
+    #[test]
+    fn kept_text_hides_the_value_after_a_key_name() {
+        assert_eq!(
+            clean_kept_text("password=hunter2 api_key: s3cr3t DB_PASSWORD=abc"),
+            format!("password={HIDDEN} api_key: {HIDDEN} DB_PASSWORD={HIDDEN}")
+        );
+        assert_eq!(
+            clean_kept_text("Authorization: Bearer xyz"),
+            format!("Authorization: Bearer {HIDDEN}")
+        );
+        // Without `=` or `:` after it, a key name is a word like any other.
+        assert_eq!(clean_kept_text("the token expired"), "the token expired");
+    }
+
+    #[test]
+    fn kept_text_hides_each_line_of_a_pem_body() {
+        let pem = "before\n-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\nagpfmJ\r\n\n-----END PRIVATE KEY-----\nafter";
+        assert_eq!(
+            clean_kept_text(pem),
+            format!(
+                "before\n-----BEGIN PRIVATE KEY-----\n{HIDDEN}\n{HIDDEN}\r\n\n-----END PRIVATE KEY-----\nafter"
+            )
         );
     }
 

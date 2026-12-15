@@ -1369,7 +1369,11 @@ directory or anything bigger is treated as not there, and a link is never follow
   blocked, `stages/<index>-<stage>.jsonl` in the run folder (mode 0600, in a 0700 folder) keeps its final message (the
   last 1 MiB), its standard error tail and the harness notes, as JSON Lines with secret-looking values shown as
   `(not shown)`. A session that gave back nothing writes no file. This is best effort: a secret that does not look like
-  one is kept. A failed write prints one `warning:` line and does not change the stage's result. Each start removes
+  one is kept. Beyond the console rules, the file also hides the value after a key name such as `password=`, `token:`
+  or `Authorization:`, a token with a full stop inside when a piece of it looks like a key (`ya29.a0...`, the path of a
+  webhook URL), and each line of a PEM block. A short secret with no key name before it, a secret split over two
+  lines and a PEM body whose `BEGIN` line was cut off can still be kept.
+  A failed write prints one `warning:` line and does not change the stage's result. Each start removes
   `stages/` from all but the newest 20 runs, and keeps their `state.json`.
   On `kiro-cli-acp` and `claude-acp`, a stage's file keeps only its final message for now.
   While a session runs the state also holds `session_group`, its process group and
