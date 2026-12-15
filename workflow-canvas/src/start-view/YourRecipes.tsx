@@ -51,7 +51,8 @@ export function YourRecipes({
   onOpened,
   onRootUncertain,
 }: YoursPorts & {
-  root: string;
+  /** The recipe the page opened on, which the list leaves out; none when no recipe is open. */
+  root?: string;
   onRootUncertain: (message: string) => void;
 }) {
   const [listed, setListed] = useState<Listed>({ kind: 'loading' });
@@ -107,7 +108,9 @@ export function YourRecipes({
   if (others.length === 0) {
     return (
       <Box color="text-status-inactive">
-        No other recipes in this project or in your own folder.
+        {root === undefined
+          ? 'No recipes in this project or in your own folder.'
+          : 'No other recipes in this project or in your own folder.'}
       </Box>
     );
   }
