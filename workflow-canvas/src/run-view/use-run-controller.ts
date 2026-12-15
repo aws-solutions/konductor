@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { WorkflowChecks } from '../api/types';
 import type { ValidatePort } from '../designer-view/yaml-draft';
+import { shownOutcome } from '../designer/core/outcome-text';
 import { goalProblem } from '../execution/core/goal';
 import type { RunMemory, Scheduler } from '../execution/core/ports';
 import {
@@ -305,7 +306,8 @@ export function useRunController({
   readonly saved: RunSource;
   /**
    * The `params.goal.default` of the workflow, when it declares one. Without
-   * it the Goal box starts with the outcome of the saved file.
+   * it the Goal box starts with the outcome of the saved file, or empty for a
+   * blank recipe's placeholder outcome.
    */
   readonly goalDefault?: string;
   /**
@@ -333,8 +335,12 @@ export function useRunController({
     ? typedFor
     : undefined;
   // A recipe with no default goal still says what it is for in its outcome,
-  // which is a goal the person can run as it is or change.
-  const goal = goalText(own?.goal, goalDefault ?? saved.view.intent.outcome);
+  // which is a goal the person can run as it is or change. A blank recipe's
+  // outcome is still the ask to write one, so its box starts empty.
+  const goal = goalText(
+    own?.goal,
+    goalDefault ?? shownOutcome(saved.view.intent.outcome),
+  );
   const declared = declaredParamsOf(paramsState);
   const params = paramBoxes(declared, own?.params ?? NO_TEXTS);
   // The names the server last said the workflow declares, as one value the

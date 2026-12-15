@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { BLANK_OUTCOME } from '../designer/core/outcome-text';
 import createWrapper from '@cloudscape-design/components/test-utils/dom';
 import {
   act,
@@ -1531,6 +1532,14 @@ describe('RunView, the Goal box of a workflow with no default goal', () => {
 
     expect(goalBox().value).toBe('Write a greeting and check it');
     expect(isOff(runButton())).toBe(false);
+  });
+
+  it('starts empty for a blank recipe, whose outcome is still the placeholder', () => {
+    drawn({ noGoalDefault: true, outcome: BLANK_OUTCOME });
+
+    expect(goalBox().value).toBe('');
+    expect(isOff(runButton())).toBe(true);
+    expect(runButton().textContent).toContain('Enter a goal to run.');
   });
 
   it('shows no error before the person has typed, with no outcome either', () => {

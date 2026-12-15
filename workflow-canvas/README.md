@@ -1271,7 +1271,8 @@ What a run is started with is in the page header, not in the view: **Run**
 there opens a panel with the **Goal** box and a box for every other param the
 recipe declares, with their declared defaults in them, and the **Run** inside
 that panel starts the run. A recipe with no default goal has the outcome of
-its intent in the Goal box until the person types. Run stays off until the
+its intent in the Goal box until the person types; a blank recipe's
+placeholder outcome leaves the box empty. Run stays off until the
 goal and every required input have values that fit the contract. While a run
 goes on, that place holds **Stop run** instead. On a server whose session
 lists `stopRun`, it calls `POST /api/runs/{id}/stop` with `{}` and reads
