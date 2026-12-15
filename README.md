@@ -407,19 +407,22 @@ More walkthroughs: [understand a codebase](docs/user-guide/use-cases/understand-
 A recipe is a YAML file that lists stages. Each stage hands its prompt to one Konductor agent, in a
 fresh session, one after the other. The command line calls a recipe a workflow.
 
-Run a recipe from the Library in a git project. `k-plan` needs an `objective`:
+Run a recipe from the Library in a git project. Run `konductor init` there once first. `k-plan` needs
+an `objective`:
 
 ```bash
+konductor init
 konductor flow trust library/k-plan
 konductor flow run library/k-plan --goal "Plan the login page" --param objective="Add a login page"
 ```
 
-`flow trust` shows what the recipe will run and asks you to say yes. If you installed Konductor for
-both Kiro CLI and Claude Code, add `--harness kiro-cli` or `--harness claude`.
+`flow trust` shows what the recipe will run and asks you to say yes. The plan lands in `work-plan.md`.
+If you installed Konductor for both Kiro CLI and Claude Code, add `--harness kiro-cli` or
+`--harness claude`.
 
-To see and run recipes in your browser, start the canvas and open the address it prints within 60
-seconds. An installed `konductor flow view` opens the page.
-<!-- install-line -->
+To see and run recipes in your browser, use the canvas. Install konductor with
+`scripts/konductor-install.sh`, or run `konductor update --cli`. Then run `konductor flow view` in your
+project. The page is built into the program. Open the address it prints within 60 seconds.
 
 ```bash
 konductor flow view
