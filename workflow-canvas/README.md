@@ -1624,9 +1624,10 @@ other param value it started with, as text that wraps. The goal and the list
 each scroll past 12rem and take the keyboard focus. For a run with only its
 goal, **Params** says `None besides the goal`. An older server gives no
 params, and the goal is the one in the list. The params are read the first
-time the Details are opened, and not again for that run. The list of runs
-never shows them. A value the page has not got reads `Not known`; a
-run file it could not get reads `Not read. The page could not get it.`
+time the Details are opened, and not again while that run stays open. The
+list of runs never shows them. A value the page has not got reads
+`Not known`; a run file it could not get reads
+`Not read. The page could not get it.`
 **All runs** goes back to the list. Leaving the place and coming back
 to Canvas returns to the canvas view it was left from.
 

@@ -103,6 +103,17 @@ describe('RunDetails, the params of a run', () => {
     expect(screen.getByTestId('run-details-params').textContent).toBe('x y');
   });
 
+  it('reads no other run while the Details are shut', async () => {
+    const read = vi.fn(() => Promise.resolve({ goal: 'g', x: 'y' }));
+    const { rerender } = render(view(A, read));
+    await toggle();
+    await toggle();
+    rerender(view(B, read));
+    await settle();
+
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it('makes the list a tab stop named Params, for a keyboard and a screen reader', async () => {
     render(view(A, () => Promise.resolve({ goal: 'g', x: 'y' })));
     await toggle();

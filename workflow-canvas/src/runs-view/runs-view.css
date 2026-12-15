@@ -130,11 +130,18 @@
   list-style: none;
 }
 
-/* The name and its value in two columns, so a value's next line stays under it. */
+/*
+ * The name and its value in two columns, so a value's next line stays under
+ * it. A long name takes at most half the row and wraps.
+ */
 .wf-run-params li {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   column-gap: 0.5em;
+}
+
+.wf-run-params code {
+  overflow-wrap: anywhere;
 }
 
 .wf-run-param-value,

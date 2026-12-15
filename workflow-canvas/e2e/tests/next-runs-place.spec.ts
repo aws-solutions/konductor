@@ -177,13 +177,14 @@ test('lists the params a past run started with in its Details, long ones wrapped
   await expectNoAccessibilityViolations(canvas.page);
 });
 
-test('keeps a long goal and a value of two lines in their own columns of the Details', async ({
+test('keeps a long goal, a long name and a value of two lines in their own columns of the Details', async ({
   canvas,
 }) => {
   const goal = 'G'.repeat(2048);
   await ranThenRuns(canvas, runRow('passed'), {
     goal,
     notes: 'Keep the header row.\nQuote every field that holds a comma.',
+    ['a' + 'b'.repeat(63)]: 'v'.repeat(300),
   });
 
   const details = await openDetails(canvas);
@@ -196,7 +197,16 @@ test('keeps a long goal and a value of two lines in their own columns of the Det
   const height = (await details.boundingBox())?.height ?? Infinity;
   expect(height).toBeLessThan(800);
   // A value's second line starts under the value, not under the name.
-  const item = details.getByTestId('run-details-params').getByRole('listitem');
+  const list = details.getByTestId('run-details-params');
+  expect(await list.evaluate((l) => l.scrollWidth <= l.clientWidth)).toBe(true);
+  // A long name wraps in its column and does not run into its value.
+  const named = list.getByRole('listitem').last();
+  const name = await named.locator('code').boundingBox();
+  const nameEnd = (name?.x ?? 0) + (name?.width ?? Infinity);
+  const longValueLeft =
+    (await named.locator('.wf-run-param-value').boundingBox())?.x ?? 0;
+  expect(nameEnd).toBeLessThanOrEqual(longValueLeft);
+  const item = list.getByRole('listitem').first();
   const itemLeft = (await item.boundingBox())?.x ?? 0;
   const valueLeft =
     (await item.locator('.wf-run-param-value').boundingBox())?.x ?? 0;
