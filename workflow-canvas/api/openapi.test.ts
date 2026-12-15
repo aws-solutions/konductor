@@ -1478,9 +1478,9 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('says that version 1.39.0 changes descriptions only and lets a Library run be resumed', () => {
+    it('says that version 1.38.1 changes descriptions only and lets a Library run be resumed', () => {
       expect(words(spec.info.description)).toMatch(
-        /Version 1\.39\.0 changes descriptions only: .* No call answers differently\./,
+        /Version 1\.38\.1 changes descriptions only: .* No call answers differently\./,
       );
       const resume =
         spec.paths['/api/runs/{id}/resume']?.['post']?.description ?? '';
@@ -2094,7 +2094,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.39.0');
+      expect(info.version).toBe('1.38.1');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

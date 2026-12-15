@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.39.0
+  version: 1.38.1
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -195,7 +195,7 @@ info:
     `after` of `getRunEvents` now takes at most 9007199254740991, the largest
     `seq`, on a server as on the stub; a larger one is 400 `bad_request`. No
     event has a larger `seq`, so no call that could return an event changes.
-    Version 1.39.0 changes descriptions only: `resumeRun` says that a run of a
+    Version 1.38.1 changes descriptions only: `resumeRun` says that a run of a
     Library entry can be resumed and how its trust is named, with an example,
     and `sendStageInput` says that a turn the agent does not read in time is
     kept as not sent. No call answers differently.
@@ -3163,10 +3163,12 @@ paths:
         The text is kept with the stage's output, cleaned as console lines
         are, when it is sent to the agent, or at the end of the stage with a
         note when the session ended before it was sent, or did not read its
-        input within 2 seconds, which also ends the stage's input. When it is sent, it
-        is also a `console` event of the stage, cleaned, as one line per
-        line of text that starts with `[input] `. The server never writes it
-        to its log, and no other answer holds it.
+        input within 2 seconds, which also ends the stage's input. A turn
+        that times out this way can still reach the agent if it starts
+        reading later. When it is sent, it is also a `console` event of the
+        stage, cleaned, as one line per line of text that starts with
+        `[input] `. The server never writes it to its log, and no other
+        answer holds it.
 
         The checks come in this order: the body (400 `bad_request`, then 400
         `input_command`), the run (404 `not_found`, for a malformed id as

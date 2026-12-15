@@ -11460,6 +11460,11 @@ fn halted_library_run(f: &Fixture, stem: &str) -> String {
         .to_string();
     wait_for_status(f, &run_id, "halted");
     f.entry.replies.lock().unwrap().clear();
+    // `flow view` records where a run started from; the test entry does not.
+    let state = state_path(f, &run_id, "state.json");
+    let mut run = run_state(f.project.path(), &run_id);
+    run.scope = Some("shipped".to_string());
+    fs::write(&state, run.to_text()).unwrap();
     run_id
 }
 

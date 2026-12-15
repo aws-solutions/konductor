@@ -135,3 +135,94 @@ fn a_turn_the_session_does_not_take_goes_back_as_unsent_with_what_came_meanwhile
     assert_eq!(end, TurnEnd::Ending);
     assert_eq!(unsent, ["one".to_string(), "two".to_string()]);
 }
+
+#[test]
+fn a_stage_closed_during_a_write_gives_the_turn_back_and_its_next_stage_keeps_its_input() {
+    let inputs = StageInputs::new();
+    let open = inputs.open("plan", true);
+    let (entered, started) = std::sync::mpsc::channel();
+    let (release, released) = std::sync::mpsc::channel();
+    let old_lines = Captured::default();
+    open.attach(
+        UserLines::new(Box::new(Slow {
+            entered,
+            release: released,
+            lines: old_lines.clone(),
+        })),
+        "the prompt",
+    );
+    inputs.send("plan", "one").unwrap();
+    let turns = open.turns();
+    let ender = std::thread::spawn(move || turns.turn_ended());
+    started
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the turn's write began");
+    assert_eq!(open.close(), ["one".to_string()]);
+    let next = inputs.open("check", true);
+    let new_lines = Captured::default();
+    next.attach(
+        UserLines::new(Box::new(new_lines.clone())),
+        "the next prompt",
+    );
+    release.send(true).unwrap();
+    assert_eq!(ender.join().unwrap(), TurnEnd::Ending);
+    inputs.send("check", "two").unwrap();
+    assert!(matches!(next.turns().turn_ended(), TurnEnd::Next(m) if m == ["two".to_string()]));
+    assert_eq!(
+        new_lines.0.lock().unwrap().len(),
+        2,
+        "the new stage's turn went to its own input"
+    );
+}
+
+/// A stage whose `Slow` input is attached, with the channels that see its next write begin and let it end.
+fn slow_stage(
+    inputs: &StageInputs,
+    stage: &str,
+) -> (
+    workflow_core::input::OpenStage,
+    std::sync::mpsc::Receiver<()>,
+    std::sync::mpsc::Sender<bool>,
+) {
+    let open = inputs.open(stage, true);
+    let (entered, started) = std::sync::mpsc::channel();
+    let (release, released) = std::sync::mpsc::channel();
+    open.attach(
+        UserLines::new(Box::new(Slow {
+            entered,
+            release: released,
+            lines: Captured::default(),
+        })),
+        "the prompt",
+    );
+    (open, started, release)
+}
+
+#[test]
+fn a_late_turn_end_of_a_closed_stage_leaves_the_next_stage_turn_being_written() {
+    let wait = std::time::Duration::from_secs(10);
+    let inputs = StageInputs::new();
+    let (old, old_started, old_release) = slow_stage(&inputs, "plan");
+    inputs.send("plan", "one").unwrap();
+    let old_turns = old.turns();
+    let old_ender = std::thread::spawn(move || old_turns.turn_ended());
+    old_started
+        .recv_timeout(wait)
+        .expect("the old turn's write began");
+    assert_eq!(old.close(), ["one".to_string()]);
+    let (next, next_started, next_release) = slow_stage(&inputs, "check");
+    inputs.send("check", "two").unwrap();
+    let next_turns = next.turns();
+    let next_ender = std::thread::spawn(move || next_turns.turn_ended());
+    next_started
+        .recv_timeout(wait)
+        .expect("the new turn's write began");
+    old_release.send(true).unwrap();
+    assert_eq!(old_ender.join().unwrap(), TurnEnd::Ending);
+    next_release.send(true).unwrap();
+    assert_eq!(
+        next_ender.join().unwrap(),
+        TurnEnd::Next(vec!["two".to_string()])
+    );
+    assert_eq!(next.close(), Vec::<String>::new());
+}

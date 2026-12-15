@@ -8,6 +8,7 @@
 //! to read its input does not hold up a message sent meanwhile; that message waits for the turn after.
 
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::json::Json;
@@ -165,7 +166,11 @@ fn is_invisible(c: char) -> bool {
     )
 }
 
+/// Tells one opened stage from the next, so a late turn end of a closed stage cannot touch the stage opened after it.
+static NEXT_OPEN: AtomicU64 = AtomicU64::new(0);
+
 struct Open {
+    id: u64,
     run: Option<Arc<str>>,
     stage: String,
     accepting: bool,
@@ -271,6 +276,7 @@ impl StageInputs {
             ending: false,
             queued: Vec::new(),
             sending: None,
+            id: NEXT_OPEN.fetch_add(1, Ordering::Relaxed),
             turns: 0,
             writer: None,
             ends_at_ms: None,
@@ -347,7 +353,7 @@ impl Turns {
     /// input, and its messages go back to the queue, so [`OpenStage::close`] gives them back as unsent. A turn end after
     /// that, or after the stage closed, gives [`TurnEnd::Ending`] and sends nothing.
     pub fn turn_ended(&self) -> TurnEnd {
-        let (mut writer, turn) = {
+        let (mut writer, turn, id) = {
             let mut guard = self.0.lock();
             let Some(open) = guard.as_mut() else {
                 return TurnEnd::Ending;
@@ -362,12 +368,12 @@ impl Turns {
             let messages = std::mem::take(&mut open.queued);
             let turn = typed_turn(&messages);
             open.sending = Some(messages);
-            (writer, turn)
+            (writer, turn, open.id)
         };
         let sent = writer.send_text(&turn).is_ok();
         let mut guard = self.0.lock();
-        // A stage closed during the write already gave the turn back as unsent.
-        let Some(open) = guard.as_mut().filter(|open| open.sending.is_some()) else {
+        // A stage closed during the write already gave the turn back as unsent, and a stage opened since is not this one.
+        let Some(open) = guard.as_mut().filter(|open| open.id == id) else {
             return TurnEnd::Ending;
         };
         let messages = open.sending.take().unwrap_or_default();
