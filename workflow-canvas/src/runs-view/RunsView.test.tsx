@@ -13,6 +13,7 @@ import { runProgress } from '../execution/core/run-progress';
 import {
   DURATION_NOT_IN_LIST,
   type ReadRunHarness,
+  type ReadRunParams,
 } from '../execution/core/runs-place';
 import {
   FILE_CHANGED_SINCE_RUN,
@@ -127,6 +128,7 @@ function drawn({
   validate,
   recipe,
   readChecks,
+  readRunParams,
 }: {
   runs?: readonly RunSummaryRow[];
   failure?: string;
@@ -141,6 +143,7 @@ function drawn({
   validate?: ValidatePort;
   recipe?: string;
   readChecks?: ReadChecks;
+  readRunParams?: ReadRunParams;
 } = {}) {
   const view = (shown: readonly RunSummaryRow[]) => (
     <RunsView
@@ -160,6 +163,7 @@ function drawn({
       reasonSentence={reasonSentence}
       recipe={recipe}
       readChecks={readChecks}
+      readRunParams={readRunParams}
     />
   );
   const { rerender } = render(view(runs));
@@ -396,6 +400,72 @@ describe('RunsView, a run that is opened', () => {
     await settle();
 
     expect(details.textContent).toContain('ChecksNot known');
+  });
+
+  // Opens the past run and its Details, and gives the Details as drawn.
+  async function openDetailsWith(readRunParams: ReadRunParams | undefined) {
+    drawn({ ...(readRunParams === undefined ? {} : { readRunParams }) });
+    openRun(PASSED_ID);
+    await settle();
+    const details = screen.getByTestId('run-details');
+    fireEvent.click(within(details).getByRole('button', { name: 'Details' }));
+    await settle();
+    return details;
+  }
+
+  it('lists the params the run started with in its Details, the goal whole', async () => {
+    const goal = 'Add a greeting '.repeat(20);
+    const readRunParams = vi.fn(() =>
+      Promise.resolve({ goal, feature: 'CSV export', ticket: 'T-42' }),
+    );
+
+    const details = await openDetailsWith(readRunParams);
+
+    expect(readRunParams).toHaveBeenCalledWith(PASSED_ID, expect.anything());
+    const list = within(details).getByTestId('run-details-params');
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['feature CSV export', 'ticket T-42']);
+    expect(details.textContent).toContain(`Goal${goal}`);
+  });
+
+  it('reads the params only once the Details are opened', async () => {
+    const readRunParams = vi.fn(() => Promise.resolve({ goal: 'Add' }));
+    drawn({ readRunParams });
+
+    openRun(PASSED_ID);
+    await settle();
+
+    expect(readRunParams).not.toHaveBeenCalled();
+  });
+
+  it('shows a param value as text, never as markup', async () => {
+    const value = '<img src=x onerror="alert(1)"><b>bold</b>';
+
+    const details = await openDetailsWith(() =>
+      Promise.resolve({ goal: 'Add', note: value }),
+    );
+
+    const list = within(details).getByTestId('run-details-params');
+    expect(list.querySelector('img, b')).toBeNull();
+    expect(list.textContent).toContain(value);
+  });
+
+  it('says a run started with no param but its goal', async () => {
+    const details = await openDetailsWith(() =>
+      Promise.resolve({ goal: 'Add' }),
+    );
+
+    expect(details.textContent).toContain('ParamsNone besides the goal');
+  });
+
+  it('has no Params line for a server that gives none', async () => {
+    const details = await openDetailsWith(() => Promise.resolve(undefined));
+
+    expect(details.textContent).not.toContain('Params');
+    expect(details.textContent).toContain('GoalAdd a greeting');
   });
 
   it('leaves out the column of past runs, since the place is the list', async () => {

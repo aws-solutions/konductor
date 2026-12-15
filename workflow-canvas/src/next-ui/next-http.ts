@@ -40,7 +40,10 @@ import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
 import type { RunStageState, RunState } from '../execution/core/run-state';
-import type { ReadRunHarness } from '../execution/core/runs-place';
+import type {
+  ReadRunHarness,
+  ReadRunParams,
+} from '../execution/core/runs-place';
 import type { ReadStageOutput } from '../execution/core/stage-output';
 import { timestampMs } from '../execution/core/timestamp';
 import type { RunParams } from '../run-view/run-params';
@@ -200,6 +203,11 @@ export interface NextPorts {
    * older server's rows do not, since the events of a run do not report it.
    */
   readonly readRunHarness: ReadRunHarness;
+  /**
+   * The param values a run started with, as `GET /api/runs/{id}` gives them,
+   * for its Details. A server before contract 1.32.0 gives none.
+   */
+  readonly readRunParams: ReadRunParams;
   /**
    * The text a run started from, and whether the saved file has changed
    * since, as `GET /api/runs/{id}/workflow` gives them. Only a server whose
@@ -571,6 +579,17 @@ function harnessOf(body: unknown): string {
   return harness;
 }
 
+// The `params` of a run, a string per name, which an older server leaves out.
+function runParamsOf(body: unknown): Record<string, string> | undefined {
+  const run = isObject(body) ? body.run : undefined;
+  const params = isObject(run) ? run.params : undefined;
+  if (params === undefined) return undefined;
+  if (!isObject(params)) throw new ApiError(BAD_REPLY, 200);
+  return Object.fromEntries(
+    Object.entries(params).map(([name, value]) => [name, textOrFail(value)]),
+  );
+}
+
 // The 202 of a typed message: how many wait ahead of it.
 function queuedOf(body: unknown): number {
   const queued = isObject(body) ? body.queued : undefined;
@@ -922,6 +941,10 @@ export function createNextPorts(
     },
     readRunHarness: async (runId, signal) =>
       harnessOf(
+        await send(`/api/runs/${encodeURIComponent(runId)}`, {}, signal),
+      ),
+    readRunParams: async (runId, signal) =>
+      runParamsOf(
         await send(`/api/runs/${encodeURIComponent(runId)}`, {}, signal),
       ),
     readRunWorkflow: async (runId, signal) =>

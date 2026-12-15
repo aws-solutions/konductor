@@ -112,3 +112,47 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
+
+/*
+ * A param value can be 65536 characters and the goal 2048, so each wraps
+ * anywhere, keeps its own line breaks and scrolls past a few lines. Each box
+ * takes the focus so a keyboard can scroll it too.
+ */
+.wf-run-params,
+.wf-run-long {
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.wf-run-params {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * The name and its value in two columns, so a value's next line stays under
+ * it. A long name takes at most half the row and wraps.
+ */
+.wf-run-params li {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  column-gap: 0.5em;
+}
+
+.wf-run-params code {
+  overflow-wrap: anywhere;
+}
+
+.wf-run-param-value,
+.wf-run-long {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The theme's focus colours are set only under the canvas and the code pane. */
+.wf-run-long:focus-visible,
+.wf-run-params:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

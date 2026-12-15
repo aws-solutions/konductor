@@ -1326,6 +1326,43 @@ test('capture the Runs place in the dark mode', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-runs-list-dark');
 });
 
+// A past run that kept its params, with its Details open.
+async function openParamsInDetails(canvas: WorkflowCanvasPage) {
+  await answerRunWith(canvas.page, PASSED_RUN, [runRow('passed')], {
+    params: {
+      goal: 'Add a greeting to the README',
+      feature: 'CSV export',
+      notes: 'Keep the header row.\nQuote every field that holds a comma.',
+      ticket: 'T-'.repeat(60) + '42',
+    },
+  });
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.page.getByTestId('run-progress')).toContainText(
+    'Run passed.',
+  );
+  await canvas.selectTab('Runs');
+  await canvas.page.getByRole('button', { name: /^Open run / }).click();
+  const details = canvas.page.getByTestId('run-details');
+  await details.getByRole('button', { name: 'Details' }).click();
+  await expect(details.getByTestId('run-details-params')).toBeVisible();
+}
+
+test('capture the params in the Details of a past run', async ({ canvas }) => {
+  await openParamsInDetails(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-details-params');
+});
+
+test('capture the params in the Details of a past run in the dark mode', async ({
+  canvas,
+}) => {
+  await canvas.switchTheme();
+  await openParamsInDetails(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-details-params-dark');
+});
+
 test('capture a past run on its floor', async ({ canvas }) => {
   await listPastRuns(canvas);
   await canvas.page.getByRole('button', { name: /^Open run / }).click();

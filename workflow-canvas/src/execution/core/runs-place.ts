@@ -15,6 +15,17 @@ export type ReadRunHarness = (
 ) => Promise<string>;
 
 /**
+ * Reads every param value a run started with, as `GET /api/runs/{id}` gives
+ * them, or `undefined` when the run has none there, as on a server from
+ * before params were kept. It must reject when its signal aborts, as `fetch`
+ * does.
+ */
+export type ReadRunParams = (
+  runId: string,
+  signal: AbortSignal,
+) => Promise<Readonly<Record<string, string>> | undefined>;
+
+/**
  * Why a row of the list has no duration. An older server's `GET /api/runs`
  * gives a run's `started_at` but no `finished_at`, and reading
  * `GET /api/runs/{id}` once per row would be one request per run, so the

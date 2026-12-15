@@ -274,6 +274,7 @@ reference.
 - The workflow canvas Runs list is headed with the recipe name and shows local times, with the run id after them.
 - The workflow canvas Run view shows the newest run, once it has ended, when the page has no run of its own.
 - The workflow canvas names the recipe of an opened run and gives it a Details section with its id, harness, times, exit code and checks.
+- The workflow canvas Details of a run list the params it started with, on a server that keeps them.
 - `konductor update` now prints its `warning:` line (for a failed index write or an unreadable `install-info.json`) on standard error, as `konductor install` does, and no longer on standard output. With `--json` the warning stays in the `warning` field of the document.
 - `konductor install` and `konductor update` record the SHA-256 of each file they write in the install index
   (`~/.konductor/installs`). An install made before this change has no records, so the first `install` or `update`

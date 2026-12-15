@@ -225,9 +225,12 @@ export async function answerRunWith(
   {
     finished = true,
     checks = {},
+    params,
   }: {
     readonly finished?: boolean;
     readonly checks?: Readonly<Record<string, string>>;
+    /** The run's `params`, which an older server leaves out. */
+    readonly params?: Readonly<Record<string, string>>;
   } = {},
 ): Promise<void> {
   await page.route('**/api/run', (route) =>
@@ -235,7 +238,9 @@ export async function answerRunWith(
   );
   await page.route('**/api/runs', (route) => route.fulfill({ json: { runs } }));
   await page.route('**/api/runs/*', (route) =>
-    route.fulfill({ json: { run: { checks } } }),
+    route.fulfill({
+      json: { run: { checks, ...(params === undefined ? {} : { params }) } },
+    }),
   );
   await answerNoKeptOutput(page);
   // Registered last, so it wins over the list route above for this path.

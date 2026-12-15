@@ -32,6 +32,7 @@ import {
   runDurationLabel,
   waitingForRunEvents,
   type ReadRunHarness,
+  type ReadRunParams,
 } from '../execution/core/runs-place';
 import type { StageSpans } from '../execution/core/stage-clock';
 import type { ReasonSentence } from '../execution/core/stage-detail';
@@ -191,6 +192,7 @@ function OpenedRun({
   known,
   workflow,
   readChecks,
+  readParams,
   progress,
   failure,
   resume,
@@ -205,10 +207,11 @@ function OpenedRun({
   /** The recipe the list is of, which names the run in its head. */
   recipe: string | undefined;
   /** What the page holds of the run, for its Details. */
-  known: Omit<RunDetailsInput, 'checks'>;
+  known: Omit<RunDetailsInput, 'checks' | 'params'>;
   /** The file the run is drawn against. */
   workflow: WorkflowView;
   readChecks: ReadChecks | undefined;
+  readParams: ReadRunParams | undefined;
   progress: RunProgress | undefined;
   /** Why the list of runs could not be read, if that happened. */
   failure: string | undefined;
@@ -278,6 +281,7 @@ function OpenedRun({
         known={known}
         workflow={workflow}
         readChecks={readChecks}
+        readParams={readParams}
         reread={state?.token}
       />
       {resumedFrom !== undefined && (
@@ -365,6 +369,7 @@ export function RunsView({
   readRunHarness,
   readRunWorkflow,
   readChecks,
+  readRunParams,
   validate,
   scheduler,
   now,
@@ -418,6 +423,11 @@ export function RunsView({
    * without a session.
    */
   readChecks?: ReadChecks | undefined;
+  /**
+   * Reads the params a run started with, for its Details; `undefined`
+   * without a session.
+   */
+  readRunParams?: ReadRunParams | undefined;
   /** Checks that file for its drawing; `undefined` without a session. */
   validate?: ValidatePort | undefined;
   scheduler: Scheduler;
@@ -647,6 +657,7 @@ export function RunsView({
         }}
         workflow={drawn.view}
         readChecks={readChecks}
+        readParams={readRunParams}
         progress={progress}
         failure={failure}
         resume={

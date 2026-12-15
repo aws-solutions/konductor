@@ -668,6 +668,7 @@ export function App({
           readRunWorkflow={readRunWorkflow}
           readStageOutput={readStageOutput}
           readChecks={nextPorts.readChecks}
+          readRunParams={nextPorts.readRunParams}
           {...(workflowName === undefined ? {} : { recipe: workflowName })}
           validate={nextPorts.validate}
           scheduler={scheduler}

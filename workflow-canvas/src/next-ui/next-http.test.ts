@@ -1238,6 +1238,39 @@ describe('createNextPorts, the harness of a run', () => {
   });
 });
 
+describe('createNextPorts, the params of a run', () => {
+  const signal = () => new AbortController().signal;
+
+  it('reads every param value the run started with', async () => {
+    const params = { goal: 'Add a greeting', feature: 'CSV export' };
+    const { fetchFn, calls } = serverOf({ body: { run: { params } } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    expect(await ports.readRunParams(RUN_ID, signal())).toEqual(params);
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}`);
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it('gives none for a run an older server sends without params', async () => {
+    const { fetchFn } = serverOf({ body: { run: { run_id: RUN_ID } } });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    expect(await ports.readRunParams(RUN_ID, signal())).toBeUndefined();
+  });
+
+  it.each([
+    ['params that are a list', { run: { params: ['goal'] } }],
+    ['a value that is not a string', { run: { params: { goal: 7 } } }],
+  ])('refuses a reply with %s', async (_what, body) => {
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.readRunParams(RUN_ID, signal())).rejects.toThrow(
+      ApiError,
+    );
+  });
+});
+
 describe('createNextPorts, the file a run used', () => {
   const signal = () => new AbortController().signal;
 

@@ -7,11 +7,14 @@ import {
   formatElapsed,
   type RunProgress,
 } from '../execution/core/run-progress';
+import type { RunParams } from '../run-view/run-params';
 
 /** One line of the Details of an opened run. */
 export interface RunDetail {
   readonly label: string;
   readonly value: string;
+  /** Whether the value may be long, so it scrolls in a box of its own. */
+  readonly long?: boolean;
 }
 
 /** What the page knows of an opened run, for its Details. */
@@ -28,6 +31,12 @@ export interface RunDetailsInput {
    * each, as `checkRows` gives them; `undefined` until a read has answered.
    */
   readonly checks: readonly CheckRow[] | undefined;
+  /**
+   * Every param value the run started with, the goal included, as
+   * `GET /api/runs/{id}` gives them; `undefined` until a read has answered,
+   * and for a server or a run that keeps none.
+   */
+  readonly params: RunParams | undefined;
   /** Whether the drawing is the file the run used. */
   readonly fileOfThisRun: boolean;
   /** Whether the server says the file saved now differs from that one. */
@@ -78,7 +87,12 @@ function fileText(input: RunDetailsInput): string {
     : 'The same as the file saved now under the same name.';
 }
 
-function goalText(row: RunSummaryRow | undefined): string {
+// The goal the run kept is whole, where the list may have cut it short.
+function goalText(input: RunDetailsInput): string {
+  const { row, params } = input;
+  if (params !== undefined && Object.hasOwn(params, 'goal')) {
+    return params.goal === '' ? 'No goal' : (params.goal ?? '');
+  }
   if (row === undefined) return NOT_KNOWN;
   if (row.goal === '') return 'No goal';
   return row.goal_truncated ? `${row.goal}… (cut short by the list)` : row.goal;
@@ -103,6 +117,29 @@ export function runDetails(input: RunDetailsInput): readonly RunDetail[] {
     { label: 'Exit code', value: exitCodeText(input) },
     { label: 'Checks', value: checksText(input.checks) },
     { label: 'Recipe file', value: fileText(input) },
-    { label: 'Goal', value: goalText(input.row) },
+    { label: 'Goal', value: goalText(input), long: true },
   ];
+}
+
+/** One param a run started with, as its Details list it. */
+export interface RunParamLine {
+  readonly name: string;
+  readonly value: string;
+}
+
+/** What the Details say of a run that started with no param but its goal. */
+export const NO_OTHER_PARAMS = 'None besides the goal';
+
+/**
+ * The params a run started with, but the goal, which has its own line, in
+ * the order the server gave them. `undefined` when the page has none to
+ * show, so the Details then have no Params line at all.
+ */
+export function runParamLines(
+  params: RunParams | undefined,
+): readonly RunParamLine[] | undefined {
+  if (params === undefined) return undefined;
+  return Object.entries(params)
+    .filter(([name]) => name !== 'goal')
+    .map(([name, value]) => ({ name, value }));
 }

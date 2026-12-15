@@ -34,8 +34,14 @@ const openRun = (canvas: WorkflowCanvasPage, runId: string) =>
 async function ranThenRuns(
   canvas: WorkflowCanvasPage,
   row: ReturnType<typeof olderRunRow> = runRow('passed'),
+  params?: Readonly<Record<string, string>>,
 ): Promise<void> {
-  await answerRunWith(canvas.page, WHOLE_RUN, [row]);
+  await answerRunWith(
+    canvas.page,
+    WHOLE_RUN,
+    [row],
+    params === undefined ? {} : { params },
+  );
   await canvas.selectTab('Run');
   await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
@@ -133,6 +139,117 @@ test('names the recipe in the head of a past run, with its Details', async ({
   await expect(
     details.getByRole('button', { name: 'Copy run id' }),
   ).toBeVisible();
+});
+
+// Opens the past run and its Details.
+async function openDetails(canvas: WorkflowCanvasPage) {
+  await openRun(canvas, RUN_ID).click();
+  const details = canvas.page.getByTestId('run-details');
+  await details.getByRole('button', { name: 'Details' }).click();
+  return details;
+}
+
+test('lists the params a past run started with in its Details, long ones wrapped', async ({
+  canvas,
+}) => {
+  const long = 'csv-export-'.repeat(60);
+  await ranThenRuns(canvas, runRow('passed'), {
+    goal: 'Add a greeting to the README',
+    feature: long,
+    note: '<b>not bold</b>',
+  });
+  await expect(canvas.page.getByTestId('runs-row').first()).not.toContainText(
+    'csv-export',
+  );
+
+  const details = await openDetails(canvas);
+
+  const list = details.getByTestId('run-details-params');
+  await expect(list.getByRole('listitem')).toHaveText([
+    `feature ${long}`,
+    'note <b>not bold</b>',
+  ]);
+  await expect(list.locator('b')).toHaveCount(0);
+  const fits = await list.evaluate(
+    (element) => element.scrollWidth <= element.clientWidth,
+  );
+  expect(fits).toBe(true);
+  await expectNoAccessibilityViolations(canvas.page);
+});
+
+test('keeps a long goal, a long name and a value of two lines in their own columns of the Details', async ({
+  canvas,
+}) => {
+  const goal = 'G'.repeat(2048);
+  await ranThenRuns(canvas, runRow('passed'), {
+    goal,
+    notes: 'Keep the header row.\nQuote every field that holds a comma.',
+    ['a' + 'b'.repeat(63)]: 'v'.repeat(300),
+  });
+
+  const details = await openDetails(canvas);
+
+  const goalBox = details.getByRole('region', { name: 'Goal' });
+  await expect(goalBox).toHaveText(goal);
+  expect(
+    await goalBox.evaluate((box) => box.scrollHeight > box.clientHeight),
+  ).toBe(true);
+  const height = (await details.boundingBox())?.height ?? Infinity;
+  expect(height).toBeLessThan(800);
+  // A value's second line starts under the value, not under the name.
+  const list = details.getByTestId('run-details-params');
+  expect(await list.evaluate((l) => l.scrollWidth <= l.clientWidth)).toBe(true);
+  // A long name wraps in its column and does not run into its value.
+  const named = list.getByRole('listitem').last();
+  const name = await named.locator('code').boundingBox();
+  const nameEnd = (name?.x ?? 0) + (name?.width ?? Infinity);
+  const longValueLeft =
+    (await named.locator('.wf-run-param-value').boundingBox())?.x ?? 0;
+  expect(nameEnd).toBeLessThanOrEqual(longValueLeft);
+  const item = list.getByRole('listitem').first();
+  const itemLeft = (await item.boundingBox())?.x ?? 0;
+  const valueLeft =
+    (await item.locator('.wf-run-param-value').boundingBox())?.x ?? 0;
+  expect(valueLeft).toBeGreaterThan(itemLeft + 8);
+  await expectNoAccessibilityViolations(canvas.page);
+});
+
+test('rings the goal and the params boxes when the keyboard reaches them', async ({
+  canvas,
+}) => {
+  await ranThenRuns(canvas, runRow('passed'), { goal: 'Add', x: 'y' });
+  const details = await openDetails(canvas);
+
+  await details.getByRole('button', { name: 'Copy run id' }).focus();
+  await canvas.page.keyboard.press('Tab');
+  await expect(details.getByRole('region', { name: 'Goal' })).toBeFocused();
+  await expect(details.getByRole('region', { name: 'Goal' })).toHaveCSS(
+    'outline-style',
+    'solid',
+  );
+  await canvas.page.keyboard.press('Tab');
+  const list = details.getByRole('list', { name: 'Params' });
+  await expect(list).toBeFocused();
+  await expect(list).toHaveCSS('outline-style', 'solid');
+});
+
+test('says a past run had no param but its goal', async ({ canvas }) => {
+  await ranThenRuns(canvas, runRow('passed'), { goal: 'Add' });
+
+  const details = await openDetails(canvas);
+
+  await expect(details).toContainText('ParamsNone besides the goal');
+});
+
+test('has no Params in the Details of a run an older server sends', async ({
+  canvas,
+}) => {
+  await ranThenRuns(canvas);
+
+  const details = await openDetails(canvas);
+
+  await expect(details).toContainText('Exit code0');
+  await expect(details).not.toContainText('Params');
 });
 
 test('shows the newest past run on the Run view of a page with none', async ({

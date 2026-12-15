@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyRunEvents, startFollowing } from '../execution/core/run-follow';
 import type { RunSummaryRow } from '../execution/core/run-history';
 import { runProgress } from '../execution/core/run-progress';
-import { runDetails, type RunDetailsInput } from './run-details';
+import { runDetails, runParamLines, type RunDetailsInput } from './run-details';
 
 const ZONE = { locale: 'en-US', timeZone: 'UTC' };
 const STARTED = Date.parse('2026-10-24T04:12:05Z');
@@ -39,6 +39,7 @@ function detailsOf(over: Partial<RunDetailsInput> = {}) {
       { id: 'readme-exists', state: 'deferred', verified: false, stages: [] },
       { id: 'builds', state: 'verified', verified: true, stages: ['draft'] },
     ],
+    params: undefined,
     fileOfThisRun: true,
     fileChanged: false,
     zone: ZONE,
@@ -110,5 +111,36 @@ describe('runDetails', () => {
       'Add a greeting… (cut short by the list)',
     );
     expect(detailsOf({ row: { ...ROW, goal: '' } }).Goal).toBe('No goal');
+  });
+
+  it('gives the goal the run kept, whole, over the one the list cut', () => {
+    const cut = { ...ROW, goal_truncated: true };
+    expect(
+      detailsOf({ row: cut, params: { goal: 'Add a greeting to the README' } })
+        .Goal,
+    ).toBe('Add a greeting to the README');
+    expect(detailsOf({ params: { goal: '' } }).Goal).toBe('No goal');
+    expect(detailsOf({ row: undefined, params: { goal: 'Add' } }).Goal).toBe(
+      'Add',
+    );
+  });
+});
+
+describe('runParamLines', () => {
+  it('lists every param but the goal, in the order given', () => {
+    expect(
+      runParamLines({ ticket: 'T-42', goal: 'Triage', feature: 'CSV' }),
+    ).toEqual([
+      { name: 'ticket', value: 'T-42' },
+      { name: 'feature', value: 'CSV' },
+    ]);
+  });
+
+  it('lists none for a run with only its goal', () => {
+    expect(runParamLines({ goal: 'Triage' })).toEqual([]);
+  });
+
+  it('has nothing to list when the server gave no params', () => {
+    expect(runParamLines(undefined)).toBeUndefined();
   });
 });
