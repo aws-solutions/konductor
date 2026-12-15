@@ -599,14 +599,20 @@ function planTasks({ layout, config, inputs, dryRun, ceilingOf, summary }) {
     );
     return null;
   }
-  if (waiting.length && !dryRun) {
+  // A skill that waits for the owner is left out; the others run. With nothing else to write, the job is refused.
+  if (
+    waiting.length &&
+    !dryRun &&
+    !entries.some((entry) => entry.pendingBatches.length)
+  ) {
     summary.refused.push(
       'the owner must approve the flagged rules first; no call was made',
       ...waiting,
     );
     return null;
   }
-  for (const message of waiting) summary.warnings.push(message);
+  for (const message of waiting)
+    summary.warnings.push(dryRun ? message : `left out: ${message}`);
   // Every pending batch at its worst: ATTEMPTS calls at the largest repair prompt. A second batch's list of first-batch
   // situations is not known yet, so it is priced at its largest size.
   const avoidAllowance = 'x'.repeat(tasksStep.AVOID_LIST_MAX_BYTES);

@@ -11,6 +11,7 @@ const path = require('node:path');
 const job = require('../../../scripts/bench/job');
 const { stubJobOptions } = require('../../../scripts/bench/lib/stub-provider');
 const writerJob = require('../../../scripts/bench/lib/writer-job');
+const { sha256 } = require('../../../scripts/bench/lib/provenance');
 const helpers = require('./helpers');
 
 const SKILLS = 'brew-log,pantry-note';
@@ -545,15 +546,66 @@ test('tasks waits for the owner when a rule is flagged, and runs once the owner 
         .includes(`${writerFixture.SKILL}-r02`),
     );
     const file = path.join(folder, 'approval.json');
+    const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...record, approved: true }));
+    const unsigned = await runJob(taskArgs('tasks', dir));
+    assert.equal(unsigned.code, 1, unsigned.err);
+    assert.match(unsigned.out, /no approver or date/);
     fs.writeFileSync(
       file,
       JSON.stringify({
-        ...JSON.parse(fs.readFileSync(file, 'utf8')),
+        ...record,
         approved: true,
+        approved_by: 'Owner',
+        approved_at: '2026-12-15',
       }),
     );
     const approved = await runJob(taskArgs('tasks', dir));
     assert.equal(approved.code, 0, approved.err);
+  }));
+
+test('a skill that waits for the owner is left out, and the approved skills of the job run', () =>
+  withTaskSkill(async (dir) => {
+    // A second skill with the same SKILL.md text under another name.
+    const other = 'quill-ledger';
+    fs.mkdirSync(path.join(dir, 'skills', other), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'skills', other, 'SKILL.md'),
+      writerFixture.SKILL_MD.replaceAll(writerFixture.SKILL, other),
+    );
+    const both = (name, extra = []) =>
+      taskArgs(name, dir, extra).map((value) =>
+        value === writerFixture.SKILL
+          ? `${writerFixture.SKILL},${other}`
+          : value,
+      );
+    assert.equal((await runJob(both('rules'))).code, 0);
+    // openai rejects r02 of the first skill only, so only that skill is flagged.
+    const judgeCall = async (callArgs) =>
+      callArgs.seat === 'openai' &&
+      callArgs.label.includes(`${writerFixture.SKILL}-r02 `)
+        ? {
+            ok: true,
+            text: JSON.stringify({
+              endorse: false,
+              style_only: false,
+              reason: 'Not always.',
+            }),
+            ms: 1,
+          }
+        : stubCall(callArgs);
+    assert.equal((await runJob(both('vote'), { judgeCall })).code, 0);
+    const ran = await runJob(both('tasks'));
+    assert.equal(ran.code, 0, ran.err);
+    assert.match(
+      ran.out,
+      new RegExp(
+        `warning: left out: ${writerFixture.SKILL}: .*wait for the owner`,
+      ),
+    );
+    const written = ran.last.results.written.map((entry) => entry.skill);
+    assert.ok(written.includes(other));
+    assert.ok(!written.includes(writerFixture.SKILL));
   }));
 
 test('tasks refuses a skill with no vote, and one with too few sections, before any call', () =>
@@ -568,6 +620,41 @@ test('tasks refuses a skill with no vote, and one with too few sections, before 
     const fewSections = await runJob(args('tasks', dir), { judgeCall });
     assert.equal(fewSections.code, 1);
     assert.match(fewSections.out, /section\(s\) to target/);
+    assert.equal(seen.length, 0);
+  }));
+
+test('w2 records the w1 it avoided, and a w2 written to avoid another w1 refuses the job before any call', () =>
+  withTaskSkill(async (dir) => {
+    for (const step of ['rules', 'vote', 'tasks'])
+      assert.equal((await runJob(taskArgs(step, dir))).code, 0, step);
+    const tasksDir = path.join(
+      dir,
+      'bench',
+      'out',
+      'writer',
+      writerFixture.SKILL,
+      'tasks',
+    );
+    const w1Text = fs.readFileSync(path.join(tasksDir, 'w1.json'), 'utf8');
+    const w2 = JSON.parse(
+      fs.readFileSync(path.join(tasksDir, 'w2.json'), 'utf8'),
+    );
+    assert.equal(w2.basis.w1_sha256, sha256(w1Text));
+    assert.equal(
+      JSON.parse(w1Text).basis.w1_sha256,
+      undefined,
+      'the first batch avoids nothing',
+    );
+    // w1 written again (moved aside and replaced): the old w2 avoided other tasks.
+    const w1 = JSON.parse(w1Text);
+    fs.writeFileSync(
+      path.join(tasksDir, 'w1.json'),
+      JSON.stringify({ ...w1, generated_at: '2026-01-01T00:00:00.000Z' }),
+    );
+    const { judgeCall, seen } = failingSeat('none', '');
+    const refused = await runJob(taskArgs('tasks', dir), { judgeCall });
+    assert.equal(refused.code, 1, refused.err);
+    assert.match(refused.out, /w2\.json was written to avoid another w1/);
     assert.equal(seen.length, 0);
   }));
 

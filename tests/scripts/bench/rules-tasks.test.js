@@ -105,7 +105,43 @@ test('flagReasons: a kept style rule, a 2 of 3 keep and a 1 of 3 drop are flagge
     approval.flagReasons({ kept: false, class: 'useful', endorse: 1 })[0],
     /1 of 3/,
   );
+  // A rule the writer's family decided says so, beside the split that makes it a close call.
+  assert.deepEqual(
+    approval
+      .flagReasons({
+        kept: true,
+        class: 'useful',
+        endorse: 2,
+        writer_decided: true,
+      })
+      .map((reason) => reason.split(':')[0]),
+    ['kept by 2 of 3 seats', "decided by the writer's family"],
+  );
 });
+
+test('an approval with nothing flagged is approved on its own, with no approver and the time it was written', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    // Every seat drops r08 and the style rule r07, and keeps the rest: nothing is flagged.
+    const style = `${fixture.SKILL}-r07`;
+    const paths = await voted(
+      layout,
+      (job) => job.rule.id !== DROPPED && job.rule.id !== style,
+    );
+    const input = inputOf(layout);
+    const written = approval.ensureApproval({
+      layout,
+      skill: fixture.SKILL,
+      summary: input.votes,
+      now: () => new Date('2026-12-15T10:00:00.000Z'),
+    });
+    assert.equal(written.auto, true);
+    const record = JSON.parse(
+      fs.readFileSync(approval.approvalFiles(paths).json, 'utf8'),
+    );
+    assert.equal(record.approved_by, null);
+    assert.equal(record.approved_at, '2026-12-15T10:00:00.000Z');
+  }));
 
 test('an approval with flagged rules waits for the owner, is written once, and goes stale when the vote changes', () =>
   helpers.withTmpAsync(async (dir) => {
@@ -149,7 +185,42 @@ test('an approval with flagged rules waits for the owner, is written once, and g
     assert.equal(again.written, false);
 
     const record = JSON.parse(fs.readFileSync(files.json, 'utf8'));
-    fs.writeFileSync(files.json, JSON.stringify({ ...record, approved: true }));
+    assert.equal(record.approved_by, null);
+    assert.equal(record.approved_at, null);
+    // Approved with no name or date is not used, and neither is a name with a date that is not one.
+    for (const incomplete of [
+      { approved: true },
+      { approved: true, approved_by: 'Owner' },
+      { approved: true, approved_by: ' ', approved_at: '2026-12-15' },
+      { approved: true, approved_by: 'Owner', approved_at: 'yesterday' },
+      { approved: true, approved_by: 'Owner', approved_at: '2026-13-45' },
+    ]) {
+      fs.writeFileSync(
+        files.json,
+        JSON.stringify({ ...record, ...incomplete }),
+      );
+      assert.throws(
+        () =>
+          approval.assertApproved({
+            layout,
+            skill: fixture.SKILL,
+            summary: inputOf(layout).votes,
+          }),
+        (error) =>
+          error.name === 'ApprovalError' &&
+          error.pending === true &&
+          /no approver or date/.test(error.message),
+      );
+    }
+    fs.writeFileSync(
+      files.json,
+      JSON.stringify({
+        ...record,
+        approved: true,
+        approved_by: 'Owner',
+        approved_at: '2026-12-15',
+      }),
+    );
     assert.equal(
       approval.assertApproved({
         layout,
