@@ -83,13 +83,14 @@ const REFUSALS = [
     resume: {
       status: 409,
       json: {
-        error: 'The workflow is not trusted yet.',
+        error:
+          'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
         code: 'trust_required',
-        fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
+        fix: 'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.',
       },
     },
     says: 'The recipe is not trusted yet.',
-    fix: 'Run konductor flow trust hello in a terminal, then try again.',
+    fix: 'Run konductor flow trust hello in a terminal in the project folder, then press Resume again.',
   },
   {
     name: 'trust_pending',
@@ -108,12 +109,14 @@ const REFUSALS = [
     resume: {
       status: 409,
       json: {
-        error: 'The workflow was not trusted in the terminal of flow view.',
+        error:
+          'You answered no in the flow view terminal, so it will not ask about this version of the recipe again until flow view restarts.',
         code: 'trust_declined',
+        fix: 'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.',
       },
     },
     says: 'The recipe was not trusted in the terminal where flow view runs.',
-    fix: 'Press Resume again and answer yes there to trust it.',
+    fix: 'Run konductor flow trust hello in a terminal in the project folder, then press Resume again.',
   },
 ] as const;
 

@@ -16,7 +16,8 @@ import {
   RunStartUnsure,
   type RunMemory,
 } from '../execution/core/ports';
-import type { WorkflowChecks } from '../api/types';
+import { ApiError } from '../api/api';
+import type { TrustHint, WorkflowChecks } from '../api/types';
 import type { ParamDeclaration } from '../api/workflow-extras';
 import type { CheckStates } from '../execution/core/run-checks';
 import type { ParamsState } from './run-params';
@@ -67,11 +68,16 @@ function Drawn({
   runMemory,
   reasonSentence,
   workflowName,
+  projectPath,
   liveOutputReason,
   stageOutputReason,
   onRunState,
   outcome,
+  trust,
 }: {
+  projectPath?: string;
+  /** What the server said of trust for the saved file, when it did. */
+  trust?: TrustHint;
   stages: readonly string[];
   goalDefault?: string;
   /** The outcome of the saved file, when not the fixture's. */
@@ -102,6 +108,7 @@ function Drawn({
     ...(declaredChecks === undefined ? {} : { declaredChecks }),
     ports,
     ...(runMemory ? { runMemory } : {}),
+    trust,
   });
   onRunState?.(controller.lifecycle);
   return (
@@ -128,6 +135,7 @@ function Drawn({
         harness="kiro-cli"
         text={HELLO_TEXT}
         {...(workflowName === undefined ? {} : { workflowName })}
+        {...(projectPath === undefined ? {} : { projectPath })}
         {...(reasonSentence ? { reasonSentence } : {})}
         {...(liveOutputReason === undefined ? {} : { liveOutputReason })}
         {...(stageOutputReason === undefined ? {} : { stageOutputReason })}
@@ -178,6 +186,7 @@ function drawn({
   memory,
   reasonSentence,
   workflowName,
+  projectPath,
   goalDefault = GOAL_DEFAULT,
   noGoalDefault = false,
   outcome,
@@ -193,7 +202,10 @@ function drawn({
   onRunState,
   stop,
   readsRun = false,
+  trust,
 }: {
+  /** What the server said of trust for the saved file, when it did. */
+  trust?: TrustHint;
   startResult?: Promise<string>;
   /** One answer per start, in order; the last stands for later starts. */
   startAnswers?: ReadonlyArray<Error | string>;
@@ -202,6 +214,7 @@ function drawn({
   memory?: RunMemory;
   reasonSentence?: (code: string) => string | undefined;
   workflowName?: string;
+  projectPath?: string;
   goalDefault?: string;
   /** The workflow declares no default goal. */
   noGoalDefault?: boolean;
@@ -278,9 +291,11 @@ function drawn({
       {...(paramsState === undefined ? {} : { paramsState })}
       {...(declaredChecks === undefined ? {} : { declaredChecks })}
       ports={ports}
+      {...(trust ? { trust } : {})}
       {...(memory ? { runMemory: memory } : {})}
       {...(reasonSentence ? { reasonSentence } : {})}
       {...(workflowName === undefined ? {} : { workflowName })}
+      {...(projectPath === undefined ? {} : { projectPath })}
       {...(liveOutputReason === undefined ? {} : { liveOutputReason })}
       {...(stageOutputReason === undefined ? {} : { stageOutputReason })}
       {...(onRunState ? { onRunState } : {})}
@@ -2145,11 +2160,271 @@ describe('RunView, the checks on the floor bar', () => {
   });
 });
 
-describe('RunView when a run is refused because the workflow is not trusted', () => {
-  const FIX = 'Run `konductor flow trust hello` in a terminal, then try again.';
+describe('RunView when Run is pressed on a recipe that is not trusted', () => {
+  const HINT: TrustHint = {
+    trusted: false,
+    canAsk: true,
+    hash: 'a'.repeat(64),
+  };
+  const FIX =
+    'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.';
+  const COMMAND = 'konductor flow trust hello';
+  const ONLY_LINE =
+    'To run it now, run this in a terminal in the project folder, then press Run again:';
+  const DECLINED_TEXT =
+    'You answered no in the flow view terminal, so it will not ask about this version of the recipe again until flow view restarts.';
+
+  const modal = () => createWrapper(document.body).findModal();
+  const open = () => modal()?.isVisible() ?? false;
+  const inDialog = (name: string) =>
+    within(screen.getByTestId('trust-dialog')).getByRole('button', { name });
+
+  // A start the server holds while the terminal asks, answered by the test.
+  function held() {
+    let resolve: (runId: string) => void = () => undefined;
+    let reject: (error: Error) => void = () => undefined;
+    const promise = new Promise<string>((ok, no) => {
+      resolve = ok;
+      reject = no;
+    });
+    return { promise, resolve, reject };
+  }
+  const waiting = (trust: TrustHint | undefined = HINT) => {
+    const call = held();
+    const view = drawn({
+      startResult: call.promise,
+      workflowName: 'hello',
+      ...(trust ? { trust } : {}),
+    });
+    return { call, ...view };
+  };
+
+  it('opens the dialog at once, and still sends the start', async () => {
+    const { start } = waiting();
+
+    await press();
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(open()).toBe(true);
+    expect(screen.getByTestId('trust-waiting').textContent).toBe(
+      'Answer y in the flow view terminal to trust this recipe and start the run. It waits about 12 seconds.',
+    );
+    expect(screen.getByTestId('trust-command').textContent).toBe(COMMAND);
+  });
+
+  it('hides Run again while the question is open, and Run does nothing', async () => {
+    const { start } = waiting();
+    await press();
+
+    expect(
+      within(screen.getByTestId('trust-dialog')).queryByRole('button', {
+        name: 'Run again',
+      }),
+    ).toBeNull();
+    await press();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the dialog and shows the run when the start answers 202', async () => {
+    const { call, events } = waiting();
+    await press();
+
+    await act(async () => call.resolve(RUN_ID));
+    await answer(events, eventsAnswer([finished(1, 'passed')], { done: true }));
+
+    expect(open()).toBe(false);
+    expect(screen.getByTestId('run-progress').textContent).toContain(
+      'Run passed.',
+    );
+  });
+
+  it('switches to the text of the refusal when the question ended with no answer, and offers Run again', async () => {
+    const { call } = waiting();
+    await press();
+
+    await act(async () =>
+      call.reject(
+        new RunNeedsTrust(
+          `The question in the flow view terminal timed out. ${FIX}`,
+          FIX,
+          false,
+          'timed_out',
+        ),
+      ),
+    );
+
+    expect(open()).toBe(true);
+    expect(screen.queryByTestId('trust-waiting')).toBeNull();
+    expect(screen.getByTestId('trust-why').textContent).toBe(
+      'The question in the flow view terminal timed out.',
+    );
+    expect(screen.getByTestId('trust-intro').textContent).toBe(
+      'Press Run again to be asked again, and answer y. Or run this in a terminal in the project folder, then press Run again:',
+    );
+    // The command shows once, in its own row.
+    expect(screen.queryByTestId('trust-fix')).toBeNull();
+    expect(screen.getByTestId('trust-command').textContent).toBe(
+      'konductor flow trust hello',
+    );
+    expect(inDialog('Run again')).toBeTruthy();
+  });
+
+  it('opens the dialog again with the text of the refusal when it was closed meanwhile', async () => {
+    const { call } = waiting();
+    await press();
+    await act(async () => {
+      fireEvent.click(inDialog('Close'));
+    });
+    expect(open()).toBe(false);
+
+    await act(async () =>
+      call.reject(
+        new RunNeedsTrust(
+          `The question in the flow view terminal timed out. ${FIX}`,
+          FIX,
+          false,
+          'timed_out',
+        ),
+      ),
+    );
+
+    expect(open()).toBe(true);
+    expect(screen.getByTestId('trust-intro').textContent).toContain(
+      'Press Run again to be asked again, and answer y.',
+    );
+  });
+
+  it('does not say to answer y again when the cap came after the waiting dialog', async () => {
+    const { call } = waiting();
+    await press();
+
+    await act(async () =>
+      call.reject(
+        new RunNeedsTrust(
+          `flow view stopped asking after three questions went unanswered or were refused. It asks again after it restarts. ${FIX}`,
+          FIX,
+        ),
+      ),
+    );
+
+    expect(open()).toBe(true);
+    expect(screen.getByTestId('trust-why').textContent).toBe(
+      'flow view stopped asking after three questions went unanswered or were refused. It asks again after it restarts.',
+    );
+    expect(screen.getByTestId('trust-intro').textContent).toBe(ONLY_LINE);
+    expect(screen.getByTestId('trust-intro').textContent).not.toContain(
+      'answer y',
+    );
+    expect(screen.getByTestId('trust-command').textContent).toBe(
+      'konductor flow trust hello',
+    );
+  });
+
+  it('opens the refused dialog, not a failed notice, when the person said no in the terminal', async () => {
+    const { call } = waiting();
+    await press();
+
+    await act(async () =>
+      call.reject(new RunNeedsTrust(`${DECLINED_TEXT} ${FIX}`, FIX, true)),
+    );
+
+    expect(open()).toBe(true);
+    expect(screen.getByTestId('trust-why').textContent).toBe(DECLINED_TEXT);
+    expect(screen.getByTestId('trust-intro').textContent).toBe(ONLY_LINE);
+    expect(screen.getByTestId('trust-command').textContent).toBe(
+      'konductor flow trust hello',
+    );
+    expect(inDialog('Run again')).toBeTruthy();
+    expect(inDialog('Close')).toBeTruthy();
+  });
+
+  it("closes the dialog and keeps today's sentence when the person said no in the terminal", async () => {
+    const { call } = waiting();
+    await press();
+
+    await act(async () =>
+      call.reject(
+        new ApiError(
+          'The workflow was not trusted in the terminal.',
+          409,
+          'trust_declined',
+        ),
+      ),
+    );
+
+    expect(open()).toBe(false);
+    expect(screen.getByTestId('run-start-error').textContent).toContain(
+      'The workflow was not trusted in the terminal.',
+    );
+  });
+
+  it('closes the dialog and shows the message of a start that is refused for another reason', async () => {
+    const { call } = waiting();
+    await press();
+
+    await act(async () =>
+      call.reject(new ApiError('kiro-cli is not installed.', 503)),
+    );
+
+    expect(open()).toBe(false);
+    expect(screen.getByTestId('run-start-error').textContent).toContain(
+      'kiro-cli is not installed.',
+    );
+  });
+
+  it('shows no dialog for a recipe that is trusted', async () => {
+    const { start } = waiting({ ...HINT, trusted: true });
+
+    await press();
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(open()).toBe(false);
+  });
+
+  it('shows no dialog before the answer when the terminal cannot ask, and the refusal opens it', async () => {
+    const { call, start } = waiting({ ...HINT, canAsk: false });
+
+    await press();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(open()).toBe(false);
+    await act(async () =>
+      call.reject(
+        new RunNeedsTrust(
+          `This recipe is not trusted yet, and flow view cannot ask in its terminal. ${FIX}`,
+          FIX,
+        ),
+      ),
+    );
+
+    expect(open()).toBe(true);
+    expect(screen.getByTestId('trust-command').textContent).toBe(
+      'konductor flow trust hello',
+    );
+  });
+
+  it('shows no dialog before the answer when the server said nothing of trust', async () => {
+    const call = held();
+    const { start } = drawn({
+      startResult: call.promise,
+      workflowName: 'hello',
+    });
+
+    await press();
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(open()).toBe(false);
+  });
+});
+
+describe('RunView when a run is refused because the recipe is not trusted', () => {
+  const FIX =
+    'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.';
   const COMMAND = 'konductor flow trust hello';
   const untrusted = () =>
-    new RunNeedsTrust(`The workflow is not trusted yet. ${FIX}`, FIX);
+    new RunNeedsTrust(
+      `This recipe is not trusted yet, and flow view cannot ask in its terminal. ${FIX}`,
+      FIX,
+    );
 
   const modal = () => createWrapper(document.body).findModal();
   const dialog = () => screen.getByTestId('trust-dialog');
@@ -2166,11 +2441,41 @@ describe('RunView when a run is refused because the workflow is not trusted', ()
 
     expect(modal()?.isVisible()).toBe(true);
     expect(screen.getByTestId('trust-command').textContent).toBe(COMMAND);
-    expect(screen.getByTestId('trust-fix').textContent).toBe(
-      'Run konductor flow trust hello in a terminal, then try again.',
+    // The command shows once, in its row, with one line before it.
+    expect(screen.queryByTestId('trust-fix')).toBeNull();
+    expect(screen.getByTestId('trust-intro').textContent).toBe(
+      'To run it now, run this in a terminal in the project folder, then press Run again:',
     );
-    expect(screen.getByTestId('trust-intro').textContent).toContain(
-      'This page cannot trust a recipe.',
+  });
+
+  it('picks the line before the command by the reason of the server', async () => {
+    refused(
+      new RunNeedsTrust(
+        `The question in the flow view terminal timed out. ${FIX}`,
+        FIX,
+        false,
+        'timed_out',
+      ),
+    );
+
+    await press();
+
+    expect(screen.getByTestId('trust-intro').textContent).toBe(
+      'Press Run again to be asked again, and answer y. Or run this in a terminal in the project folder, then press Run again:',
+    );
+  });
+
+  it('names the project folder the header shows in the line before the command', async () => {
+    drawn({
+      startAnswers: [untrusted()],
+      workflowName: 'hello',
+      projectPath: '~/workflows-trial/project',
+    });
+
+    await press();
+
+    expect(screen.getByTestId('trust-intro').textContent).toBe(
+      'To run it now, run this in a terminal in ~/workflows-trial/project, then press Run again:',
     );
   });
 

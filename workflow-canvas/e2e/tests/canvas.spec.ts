@@ -432,7 +432,8 @@ test('lays the waiting notice over no card of a 40-stage recipe', async ({
     route.fulfill({ json: workflowOf(40) }),
   );
   await refuseRunsWith(page, 409, {
-    error: 'The workflow is not trusted yet.',
+    error:
+      'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
     code: 'trust_required',
     fix: 'Run `konductor flow trust big` in a terminal, then try again.',
   });

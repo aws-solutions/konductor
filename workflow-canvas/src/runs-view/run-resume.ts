@@ -127,6 +127,14 @@ const NO_ANSWER: ResumeRefusal = {
   fix: 'Go back to All runs to see whether it is listed.',
 };
 
+/**
+ * The `fix` of a trust refusal ends with "press Run again", which is the
+ * button of the Run view. Here the button is Resume, so the last words say so.
+ */
+function resumeFixOf(fix: string | undefined): string | undefined {
+  return fix?.replace(/press Run again\.$/, 'press Resume again.');
+}
+
 /** The refusal to show for an ask to resume that failed with `error`. */
 export function resumeRefusalOf(error: unknown): ResumeRefusal {
   if (error instanceof ResumedForEarlierRecipe) {
@@ -152,7 +160,7 @@ export function resumeRefusalOf(error: unknown): ResumeRefusal {
     return {
       sentence: 'The recipe is not trusted yet.',
       fix:
-        error.fix ??
+        resumeFixOf(error.fix) ??
         'Trust it with `konductor flow trust` in a terminal, then press Resume again.',
     };
   }
@@ -168,7 +176,11 @@ export function resumeRefusalOf(error: unknown): ResumeRefusal {
     return {
       sentence:
         'The recipe was not trusted in the terminal where flow view runs.',
-      fix: 'Press Resume again and answer yes there to trust it.',
+      // A no holds for these bytes until `flow view` restarts, so pressing
+      // Resume again would not ask: the command is the way.
+      fix:
+        resumeFixOf(error.fix) ??
+        'Trust it with `konductor flow trust` in a terminal, then press Resume again.',
     };
   }
   if (error.code === 'invalid_workflow') {

@@ -19,9 +19,12 @@ import { STAGE_FIELDS } from '../core/fields.ts';
 import { sha256Hex } from '../core/hash.ts';
 import { SAMPLE_FILES } from '../core/sample.ts';
 import { LAUNCH_CODE, useStub } from '../test-support/harness.ts';
+import { SERVER_BIN } from '../test-support/real-server.ts';
 import { oneStageWorkflow } from '../test-support/workflows.ts';
 
 const PATH = '/api/workflow';
+// The real server asks at its own terminal, and under this suite it has none.
+const CAN_ASK = !SERVER_BIN;
 
 describe('the wire types of the page read POST /api/session', () => {
   const stub = useStub({}, false);
@@ -49,6 +52,11 @@ describe('the wire types of the page read GET /api/workflow', () => {
       text: expect.stringContaining('name: hello'),
       hash: sha256Hex(SAMPLE_FILES.hello ?? ''),
       readOnly: false,
+      trust: {
+        trusted: true,
+        canAsk: CAN_ASK,
+        hash: sha256Hex(SAMPLE_FILES.hello ?? ''),
+      },
       view: {
         name: 'hello',
         intent: {

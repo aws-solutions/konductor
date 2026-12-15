@@ -22,7 +22,8 @@ const going: RunStart = { kind: 'going', runId: RUN_ID, joined: false };
 const joined: RunStart = { kind: 'going', runId: RUN_ID, joined: true };
 const refused: RunStart = {
   kind: 'trust',
-  message: 'The workflow is not trusted yet.',
+  message:
+    'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
   fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
   goal: 'Add a greeting',
   params: { goal: 'Add a greeting' },
@@ -452,7 +453,8 @@ describe('startNotice', () => {
   it('says why a start was refused for trust, under the Run button', () => {
     expect(startNotice(refused)).toEqual({
       header: 'The run did not start.',
-      message: 'The workflow is not trusted yet.',
+      message:
+        'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
     });
   });
 

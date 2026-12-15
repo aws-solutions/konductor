@@ -47,12 +47,21 @@ describe('resumeRefusalOf', () => {
     ).toBe(RAW);
   });
 
-  it('gives the trust command the server sent as the fix', () => {
+  it('gives the trust command the server sent as the fix, ending with the button of this page', () => {
     const fix =
-      'Run `konductor flow trust hello` in a terminal, then try again.';
+      'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.';
     const refusal = resumeRefusalOf(refused('trust_required', undefined, fix));
     expect(refusal.sentence).toBe('The recipe is not trusted yet.');
-    expect(refusal.fix).toBe(fix);
+    expect(refusal.fix).toBe(
+      'Run `konductor flow trust hello` in a terminal in the project folder, then press Resume again.',
+    );
+  });
+
+  it('keeps a fix that does not end with the button of the Run view', () => {
+    const fix = 'Run `konductor flow trust hello` in a terminal, then retry.';
+    expect(resumeRefusalOf(refused('trust_required', undefined, fix)).fix).toBe(
+      fix,
+    );
   });
 
   it.each([
@@ -61,7 +70,11 @@ describe('resumeRefusalOf', () => {
       'is asking whether to trust the recipe',
       'Answer it there',
     ],
-    ['trust_declined', 'was not trusted in the terminal', 'answer yes there'],
+    [
+      'trust_declined',
+      'was not trusted in the terminal',
+      'konductor flow trust',
+    ],
   ])(
     'says a %s refusal in plain words, with its fix',
     (code, sentence, fix) => {
