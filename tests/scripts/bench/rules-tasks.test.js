@@ -566,3 +566,33 @@ test('a call that ends past the output limit is repaired with a shorter set, not
     assert.ok(!seen[1].prompt.includes('=== The rejected reply ==='));
     assert.ok(results.written.some((entry) => entry.batch === 'w1'));
   }));
+
+test('three replies past the output limit end the batch as failed after three calls, with their spend booked', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const layout = createLayout({ root: dir });
+    await voted(layout);
+    const cutOff = {
+      ok: false,
+      text: '',
+      usd: 0.4,
+      ms: 5,
+      cutOff: true,
+      error: 'reply cut off at the output limit of 32000 tokens',
+    };
+    const { call, seen } = scriptedCall([cutOff]);
+    const results = await run(layout, call);
+    assert.equal(seen.length, tasks.ATTEMPTS);
+    assert.ok(seen.every((entry) => entry.batch === 'w1'));
+    assert.ok(seen.slice(1).every((entry) => entry.meta && entry.meta.repair));
+    assert.deepEqual(results.written, []);
+    assert.equal(results.failed[0].batch, 'w1');
+    assert.match(results.failed[0].reason, /past the output limit/);
+    assert.equal(results.usd, Number((0.4 * tasks.ATTEMPTS).toFixed(6)));
+    const failedRecord = JSON.parse(
+      fs.readFileSync(
+        tasks.taskPaths(layout, fixture.SKILL, 'w1').failed,
+        'utf8',
+      ),
+    );
+    assert.equal(failedRecord.any_reply, true);
+  }));
