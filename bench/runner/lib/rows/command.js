@@ -43,4 +43,18 @@ function buildCommands(row, { ws, plan, overrides }) {
   return (row.each || [[]]).map((each) => ({ cmd, args: [script, ...expandArgs(tokens, row, ws, each)], env }));
 }
 
-module.exports = { buildCommands };
+/** The job.js stages that call Bedrock (the checklist writer and the judges); `pairs` answers through Kiro CLI only. */
+const BEDROCK_STAGES = ['checklists', 'judge'];
+
+/**
+ * Why a row's Bedrock stages would have no AWS profile, or null. A job.js row with a checklists or judge entry names its
+ * profile in its env (`AWS_PROFILE`), so it does not depend on the shell that starts it: 12-15, row 56-b1 started from the
+ * overnight queue with no AWS_PROFILE and stopped at its checklists after 546 answers, where 56a, started from a shell
+ * that had one, ran through.
+ */
+function awsProfileProblem(row) {
+  const bedrock = /(^|\/)job\.js$/.test(row.script || '') && (row.each || []).some((e) => BEDROCK_STAGES.includes(e[0]));
+  return bedrock && !(row.env || {}).AWS_PROFILE ? `row ${row.id} names no AWS profile for its ${BEDROCK_STAGES.join(' and ')} stages: set "AWS_PROFILE" in its env in rows.json` : null;
+}
+
+module.exports = { buildCommands, awsProfileProblem };

@@ -10,7 +10,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadRegistry, rowsFilePath, checkoutDir } = require('./registry.js');
 const { listProcs, rowStates, writeRecord, procStart } = require('./state.js');
-const { buildCommands } = require('./command.js');
+const { buildCommands, awsProfileProblem } = require('./command.js');
 const { fetchPin, pinTree } = require('./pin.js');
 
 /** The cap column: each cap as "value unit", joined with " + ", or "-" for a row with none. */
@@ -85,6 +85,8 @@ function refusals(row, { ws, rows, states }, opts) {
     if (!fs.existsSync(checkoutDir(row, ws))) out.push(`checkout ${checkoutDir(row, ws)} is missing`);
     else if (!fs.existsSync(path.join(checkoutDir(row, ws), row.script))) out.push(`${row.script} is not in checkout ${checkoutDir(row, ws)}`);
   }
+  const aws = awsProfileProblem(row);
+  if (aws) out.push(aws);
   return out;
 }
 

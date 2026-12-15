@@ -665,6 +665,27 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
   assert.match(measured, /^amazon-ergo doc small 7 /m, 'the reserve (7) is the measured worst and fits the cap');
 });
 
+test('a job.js row whose stages call Bedrock (checklists, judge) refuses, in --plan too, until it names an AWS profile (12-15: 56-b1 stopped at its checklists)', () => {
+  const job = (id, extra) => row(id, { script: 'scripts/bench/job.js', args: ['{each}'], planArgs: ['{each}', '--dry-run'], each: [['pairs', '--config', 'cfg.json'], ['judge', '--config', 'cfg.json']], ...extra });
+  const s = setUp([job('a'), job('b', { env: { AWS_PROFILE: 'default' } }), job('c', { each: [['pairs', '--config', 'cfg.json']] })]);
+  fs.mkdirSync(path.join(s.ws, 'worktrees', 'co', 'scripts', 'bench'), { recursive: true });
+  fs.writeFileSync(path.join(s.ws, 'worktrees', 'co', 'scripts', 'bench', 'job.js'), '');
+  const refused = (id, plan) => { s.lines.length = 0; cmdRunRow({ _: [id], plan }, s.deps); return s.lines.join('\n'); };
+  assert.match(refused('a', true), /a start would refuse: .*row a names no AWS profile/);
+  assert.match(refused('a', false), /row a names no AWS profile/);
+  assert.equal(s.calls.filter((c) => !c.args.includes('--dry-run')).length, 0, 'nothing paid started');
+  assert.doesNotMatch(refused('b', true), /AWS profile/);
+  assert.doesNotMatch(refused('c', true), /AWS profile/, 'a row of answers only calls no Bedrock judge');
+  const c = buildCommands(loadRows(s.rowsFile).find((r) => r.id === 'b'), { ws: s.ws, plan: false });
+  assert.equal(c[0].env.AWS_PROFILE, 'default', 'the profile reaches the job');
+});
+
+test('every real job.js row with a checklists or judge stage names the AWS profile 56a ran with, "default" (12-15)', () => {
+  for (const r of loadRows(REAL_ROWS).filter((x) => /job\.js$/.test(x.script || '') && (x.each || []).some((e) => ['checklists', 'judge'].includes(e[0])))) {
+    assert.equal((r.env || {}).AWS_PROFILE, 'default', `row ${r.id}`);
+  }
+});
+
 test('row 46b writes the 23 group-e baselines against today\'s main 715c8f2d8 (12-14), its approval unchanged', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '46b');
   // 12-15: the two batches the second run left under 5 tasks are written again; a passed batch is never redone.
