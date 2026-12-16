@@ -164,9 +164,9 @@ function readExclusions({ layout, problems }) {
 }
 
 /** The agent for `skill`. A spec that cannot be used adds its message to `skillProblems` and no agent is chosen. */
-function selectAgent({ layout }, skill, skillProblems) {
+function selectAgent({ layout, config }, skill, skillProblems) {
   try {
-    return resolveAgent(skill, { agentsDir: layout.agentsDir });
+    return resolveAgent(skill, { agentsDir: layout.agentsDir, subjectBackend: config.subject_backend });
   } catch (error) {
     if (!(error instanceof AgentSpecError)) throw error;
     skillProblems.push(error.message);
@@ -797,9 +797,10 @@ function renderPlan(plan) {
     ...plan.skills.map((skillRow) => skillRow.status.length),
   );
   for (const skillRow of plan.skills) {
+    // A skill with no agent on this subject (D-465) prints why; a plain "no agent declares it" stays as before.
     const agent = skillRow.agent
       ? `agent ${skillRow.agent} (${skillRow.agent_why})`
-      : '';
+      : (skillRow.agent_why || '').startsWith('no agent on this subject') ? skillRow.agent_why : '';
     lines.push(
       `  ${skillRow.skill.padEnd(skillWidth)}  ${skillRow.status.padEnd(statusWidth)}  ${agent}`.trimEnd(),
     );

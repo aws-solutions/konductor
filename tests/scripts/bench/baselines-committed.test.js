@@ -31,28 +31,19 @@ const allFolders = fs
 const { identities = {} } = JSON.parse(
   fs.readFileSync(layout.manifestFile, 'utf8'),
 );
-const kept = allFolders.filter((name) => identities[name]?.how !== 'removed');
-// A skill an agent declares only for Claude Code (clientConfig.claudeCli.skills) and in no dependencies.skills.skillNames
-// has no agent in `plan` (skills.js reads skillNames only), so `plan` skips it as `no agent` (DEBT D-465). Its baseline
-// is still committed and verified (12-16: claude-teams-behavior, signed in row 46b, declared only by konductor's claudeCli).
-const specs = fs
-  .readdirSync(layout.agentsDir)
-  .filter((file) => file.endsWith('.agent-spec.json'))
-  .map((file) => JSON.parse(fs.readFileSync(path.join(layout.agentsDir, file), 'utf8')));
-const declared = new Set(specs.flatMap((spec) => spec.dependencies?.skills?.skillNames ?? []));
-const claudeOnly = new Set(
-  specs.flatMap((spec) => spec.clientConfig?.claudeCli?.skills ?? []).filter((skill) => !declared.has(skill)),
-);
-const skills = kept.filter((name) => !claudeOnly.has(name));
+// The example config runs the subject on Claude Code, so every committed skill has an agent there, including one an agent
+// declares only for Claude Code (clientConfig.claudeCli.skills, D-465).
+const skills = allFolders.filter((name) => identities[name]?.how !== 'removed');
 
-test('a committed baseline of a skill declared only for Claude Code is planned as no agent, not as a problem (D-465)', () => {
-  const only = kept.filter((name) => claudeOnly.has(name));
-  assert.deepEqual(only, ['claude-teams-behavior']);
-  const plan = buildPlan({ layout, config: helpers.exampleConfig(), skills: only });
-  assert.deepEqual(
-    plan.skills.map((entry) => [entry.skill, entry.status, entry.problems]),
-    only.map((skill) => [skill, 'no agent', []]),
-  );
+test('claude-teams-behavior, declared only for Claude Code, plans under konductor on a Claude Code subject and names why not on a Kiro one (D-465)', () => {
+  const skill = ['claude-teams-behavior'];
+  const [claude] = buildPlan({ layout, config: helpers.exampleConfig(), skills: skill }).skills;
+  assert.equal(claude.agent, 'konductor');
+  assert.ok(['ready', 'rules stale'].includes(claude.status), claude.status);
+  const kiro = buildPlan({ layout, config: helpers.exampleConfig({ subject_backend: 'kiro', kiro_cap_credits: 100 }), skills: skill });
+  assert.equal(kiro.skills[0].status, 'no agent');
+  assert.match(kiro.skills[0].agent_why, /^no agent on this subject: konductor declares it for Claude Code only/);
+  assert.match(require('../../../scripts/bench/lib/plan').renderPlan(kiro), /claude-teams-behavior +no agent +no agent on this subject: konductor/);
 });
 
 /**

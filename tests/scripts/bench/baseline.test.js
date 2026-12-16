@@ -392,6 +392,30 @@ test('agent selection: the only declarer, then k-developer, then the first by na
   });
 });
 
+test('a skill declared only for Claude Code (clientConfig.claudeCli.skills) has its agent on a Claude Code subject, and a named reason on a Kiro one (D-465)', () => {
+  helpers.withTmp((dir) => {
+    helpers.write(path.join(dir, 'konductor.agent-spec.json'), {
+      dependencies: { skills: { skillNames: ['shared'] } },
+      clientConfig: { claudeCli: { skills: ['shared', 'teams'] } },
+    });
+    helpers.write(path.join(dir, 'k-zeta.agent-spec.json'), { dependencies: { skills: { skillNames: ['plain'] } } });
+    assert.deepEqual(resolveAgent('teams', { agentsDir: dir, subjectBackend: 'claude' }), {
+      agent: 'konductor',
+      why: 'declared for Claude Code only (clientConfig.claudeCli.skills)',
+    });
+    assert.deepEqual(resolveAgent('teams', { agentsDir: dir, subjectBackend: 'kiro' }), {
+      agent: null,
+      why: 'no agent on this subject: konductor declares it for Claude Code only, and this row runs the subject on kiro-cli',
+    });
+    for (const subjectBackend of ['claude', 'kiro']) {
+      assert.equal(resolveAgent('shared', { agentsDir: dir, subjectBackend }).why, 'only declarer');
+      assert.equal(resolveAgent('plain', { agentsDir: dir, subjectBackend }).agent, 'k-zeta');
+    }
+    helpers.write(path.join(dir, 'bad.agent-spec.json'), { clientConfig: { claudeCli: { skills: 'teams' } } });
+    assert.throws(() => resolveAgent('teams', { agentsDir: dir, subjectBackend: 'claude' }), /clientConfig\.claudeCli\.skills: must be a list/);
+  });
+});
+
 // A spec that cannot be read must not quietly declare nothing: the plan would pick another agent, or say "no agent", and exit 0.
 const BOM = '\uFEFF';
 const GOOD_SPEC = JSON.stringify({

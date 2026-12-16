@@ -35,7 +35,7 @@ const { SAFE_SEGMENT } = require('./names');
 const { sha256, treeSha256 } = require('./provenance');
 const { readJsonFile, JsonFileError } = require('./read-file');
 const { DEFAULT_SETTINGS } = require('./sanitize');
-const { AgentSpecError } = require('./skills');
+const { AgentSpecError, CLAUDE_SKILLS_PATH, readDeclaredSkills } = require('./skills');
 
 /**
  * Bump when the arm prompts change in a way that makes new pairs not comparable with older ones. A change that
@@ -425,7 +425,9 @@ function loadAgentSpec(agentsDir, agent) {
     throw new AgentSpecError(file, 'config.description: must be text');
   if (typeof systemPrompt !== 'string' || !systemPrompt.trim())
     throw new AgentSpecError(file, 'config.systemPrompt: must be text');
-  return { skillNames: [...skillNames], description, prompt: systemPrompt };
+  // The skills it loads on Claude Code only (skills.js CLAUDE_SKILLS_PATH, D-465); validated by the same reader.
+  const claudeOnly = readDeclaredSkills(file, CLAUDE_SKILLS_PATH);
+  return { skillNames: [...skillNames], claudeOnly, description, prompt: systemPrompt };
 }
 
 /**
@@ -599,7 +601,7 @@ function buildArms(
   const spec = loadAgentSpec(agentsDir, agent);
   let { skillNames } = spec;
   if (!skillNames.includes(targetSkill)) {
-    if (!isControlSkill(targetSkill, controlSkillsDir))
+    if (!isControlSkill(targetSkill, controlSkillsDir) && !spec.claudeOnly.includes(targetSkill))
       throw new Error(
         `${targetSkill} is not declared by ${agent}; cannot build its arms`,
       );

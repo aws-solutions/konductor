@@ -916,6 +916,22 @@ test('the default control skills folder is scripts/bench/skills', () => {
   );
 });
 
+test('a skill the agent declares only for Claude Code (clientConfig.claudeCli.skills) is added to the with arm (D-465)', () => {
+  helpers.withTmp((dir) => {
+    const options = makeRepo(dir, { skills: ['brew-log', 'teams'], declared: ['brew-log'] });
+    const file = path.join(options.agentsDir, 'k-developer.agent-spec.json');
+    const spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+    helpers.write(file, { ...spec, clientConfig: { claudeCli: { skills: ['teams'] } } });
+    const built = buildArms('teams', { ...options, agent: 'k-developer' });
+    try {
+      assert.deepEqual(built.skillNames, ['brew-log', 'teams']);
+      assert.deepEqual(built.withoutNames, ['brew-log']);
+    } finally {
+      removeArms(built);
+    }
+  });
+});
+
 test('a skill the agent does not declare, or that has no SKILL.md, is refused before anything is written', (t) => {
   helpers.withTmp((dir) => {
     const options = makeRepo(dir, {
