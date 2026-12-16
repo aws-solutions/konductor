@@ -18,7 +18,7 @@
  * Before naming a job, `next` checks the limits:
  *   max_usd, total_cap_usd            `plan` for the same skills must pass: this run's spend so far plus every
  *                                      pending call within max_usd, and the ledger within total_cap_usd. Else `stop`.
- *                                      `plan` does not price the dose ladder, so the job about to be named is checked
+ *                                      The plan here is of the skills, not the dose ladder, so the job about to be named is checked
  *                                      too, with the ledger's own comparison (ledger.js checkLimits): its upper estimate
  *                                      (p90) on top of this run's spend within max_usd, and on top of the ledger within
  *                                      total_cap_usd. The job itself checks max_usd before its first call and the ledger
@@ -313,7 +313,7 @@ async function nextStep({
       );
     if (spendRefusal) return stop('spend', spendRefusal);
     // The limits the job and the ledger enforce, checked before naming the job, so `next` answers `stop` instead of
-    // naming a job that would refuse. `plan` covers the skills, but not the dose ladder, so this is what stops ladder work.
+    // naming a job that would refuse. The plan above covers the skills, not the dose ladder, so this is what stops ladder work.
     const spendStop = jobSpendStop({ layout, config, step, pending, usd });
     if (spendStop) return stop(spendStop.kind, spendStop.reason);
     if (minutesLeft !== null && minutes > minutesLeft)

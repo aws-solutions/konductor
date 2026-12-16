@@ -40,7 +40,7 @@ const LOG_FILE = `${REPO}/bench/out/r1/jobs/pairs.brew-log.log`;
 
 const jobCommand = (
   job = 'pairs',
-  maxUsd = '30.00',
+  maxUsd = '50.00',
   extra = [],
   skills = 'brew-log',
 ) => [
@@ -211,7 +211,7 @@ test(
     assert.deepEqual(out.result.inputs, {
       repo: REPO,
       skills: ['brew-log'],
-      max_usd: 30,
+      max_usd: 50,
       max_minutes: 50,
       run: 'r1',
       provider: 'live',
@@ -219,7 +219,7 @@ test(
     });
     assert.equal(
       commandOf(out.prompt('launch:0:pairs')),
-      `cd ${REPO} && node scripts/bench/launch.js pairs --skills brew-log --run r1 --root ${REPO} --max-usd 30.00`,
+      `cd ${REPO} && node scripts/bench/launch.js pairs --skills brew-log --run r1 --root ${REPO} --max-usd 50.00`,
     );
     assert.equal(
       commandOf(out.prompt('report')),
@@ -241,7 +241,7 @@ test(
   needsPython,
   () => {
     const out = runWorkflow(GOOD);
-    const expected = `cd ${REPO} && node scripts/bench/bench.js next --skills brew-log --run r1 --max-usd 30.00 --max-minutes 50 --started-at ${STARTED_AT}`;
+    const expected = `cd ${REPO} && node scripts/bench/bench.js next --skills brew-log --run r1 --max-usd 50.00 --max-minutes 50 --started-at ${STARTED_AT}`;
     assert.equal(commandOf(out.prompt('next:0')), expected);
     assert.equal(commandOf(out.prompt('next:1')), expected);
   },
@@ -280,7 +280,7 @@ test(
       `cd ${REPO} && node scripts/bench/bench.js next --skills brew-log,convention-control --run r1 --max-usd 7.50 --max-minutes 30 --started-at ${STARTED_AT}`,
     );
     assert.equal(commandOf(out.prompt('next:1')), next);
-    assert.ok(!out.calls.some((call) => call.prompt.includes('30.00')));
+    assert.ok(!out.calls.some((call) => call.prompt.includes('50.00')));
     assert.ok(
       !out.calls.some((call) => call.prompt.includes('--max-minutes 50')),
     );
@@ -680,7 +680,7 @@ test(
         },
         next: [
           jobReply({
-            command: jobCommand('pairs', '30.00', ['--provider', 'stub']).map(
+            command: jobCommand('pairs', '50.00', ['--provider', 'stub']).map(
               (arg) => (arg === 'r1' ? 'stub-try' : arg),
             ),
           }),
@@ -747,7 +747,7 @@ test(
         jobReply({
           job: 'judge',
           scale: 'outcome',
-          command: jobCommand('judge', '30.00', ['--scale', 'outcome']),
+          command: jobCommand('judge', '50.00', ['--scale', 'outcome']),
         }),
       ],
       launch: { exit_code: 1, error: 'another launch holds the lock' },
@@ -805,7 +805,7 @@ test(
         '--run',
         'r1',
         '--max-usd',
-        '30.00',
+        '50.00',
       ],
       [
         'bash',
@@ -814,12 +814,12 @@ test(
         '--run',
         'r1',
         '--max-usd',
-        '30.00',
+        '50.00',
       ],
       jobCommand('report'),
-      jobCommand('pairs', '30.00', ['--skills', 'a;touch x']),
-      jobCommand('pairs', '30.00', ['$(id)']),
-      jobCommand('pairs', '30.00', ['a b']),
+      jobCommand('pairs', '50.00', ['--skills', 'a;touch x']),
+      jobCommand('pairs', '50.00', ['$(id)']),
+      jobCommand('pairs', '50.00', ['a b']),
       [],
       'node scripts/bench/job.js pairs',
       ['node', 'scripts/bench/job.js'],
@@ -864,7 +864,7 @@ test(
     const added = runWorkflow(GOOD, {
       next: [
         jobReply({
-          command: jobCommand('pairs', '30.00', ['--provider', 'stub']),
+          command: jobCommand('pairs', '50.00', ['--provider', 'stub']),
         }),
       ],
     });
@@ -885,7 +885,7 @@ test(
       });
 
     for (const skills of ['other-skill', 'brew-log,x-y', 'brew-log,brew-log']) {
-      const out = named(GOOD, jobCommand('pairs', '30.00', [], skills));
+      const out = named(GOOD, jobCommand('pairs', '50.00', [], skills));
       assert.equal(out.result.status, 'FAILED', skills);
       assert.match(out.result.reason, /--skills are not this run's skills/);
       assert.deepEqual(out.labels, ['next:0'], skills);
@@ -898,7 +898,7 @@ test(
     assert.equal(left.result.status, 'FAILED');
     const twice = named(
       GOOD,
-      jobCommand('pairs', '30.00', ['--skills', 'brew-log']),
+      jobCommand('pairs', '50.00', ['--skills', 'brew-log']),
     );
     assert.match(twice.result.reason, /exactly one --skills list/);
     const none = named(
@@ -912,19 +912,19 @@ test(
     // The names may come in another order.
     const reordered = named(
       { ...GOOD, skills: ['convention-control', 'brew-log'] },
-      jobCommand('pairs', '30.00', [], 'brew-log,convention-control'),
+      jobCommand('pairs', '50.00', [], 'brew-log,convention-control'),
     );
     assert.equal(reordered.result.status, 'OK');
 
     // The ladder form: the selected skills plus the ladder's own items.
     const withLadder = named(
       { ...GOOD, skills: ['brew-log', 'dose-ladder'] },
-      jobCommand('pairs', '30.00', ladder, 'brew-log,fixture-d0,fixture-d1'),
+      jobCommand('pairs', '50.00', ladder, 'brew-log,fixture-d0,fixture-d1'),
     );
     assert.equal(withLadder.result.status, 'OK');
     const ladderOnly = named(
       { ...GOOD, skills: 'dose-ladder' },
-      jobCommand('pairs', '30.00', ladder, 'fixture-d0,fixture-d1'),
+      jobCommand('pairs', '50.00', ladder, 'fixture-d0,fixture-d1'),
     );
     assert.equal(ladderOnly.result.status, 'OK');
     // A job without the ladder, in a run that selects it, names the plain skills only.
@@ -936,13 +936,13 @@ test(
 
     const noLadderSelected = named(
       GOOD,
-      jobCommand('pairs', '30.00', ladder, 'brew-log,fixture-d0'),
+      jobCommand('pairs', '50.00', ladder, 'brew-log,fixture-d0'),
     );
     assert.equal(noLadderSelected.result.status, 'FAILED');
     assert.match(noLadderSelected.result.reason, /--skills and --ladder/);
     const skillMissing = named(
       { ...GOOD, skills: ['brew-log', 'dose-ladder'] },
-      jobCommand('pairs', '30.00', ladder, 'fixture-d0,fixture-d1'),
+      jobCommand('pairs', '50.00', ladder, 'fixture-d0,fixture-d1'),
     );
     assert.equal(skillMissing.result.status, 'FAILED');
   },
@@ -1153,7 +1153,7 @@ test(
       {
         next: [
           jobReply({
-            command: jobCommand('pairs', '30.00', ['--provider', 'stub']).map(
+            command: jobCommand('pairs', '50.00', ['--provider', 'stub']).map(
               (arg) => (arg === 'r1' ? 'stub-try' : arg),
             ),
           }),

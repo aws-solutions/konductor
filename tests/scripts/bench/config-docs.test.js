@@ -117,9 +117,9 @@ test('the Settings table shows the example value of every setting as its default
 
 test('the default check fails on a stale default', () => {
   const markdown = fs.readFileSync(README, 'utf8');
-  const stale = markdown.replace(/^(\| `max_usd` +\| `)30(`)/m, `$125$2`);
+  const stale = markdown.replace(/^(\| `max_usd` +\| `)50(`)/m, `$125$2`);
   assert.notEqual(stale, markdown, 'the max_usd row was found');
-  assert.deepEqual(staleDefaults(stale), [['max_usd', ['30']]]);
+  assert.deepEqual(staleDefaults(stale), [['max_usd', ['50']]]);
 });
 
 test('--help shows the example max_usd as the default of --max-usd', () => {

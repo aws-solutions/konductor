@@ -628,7 +628,7 @@ test('plan prints the mean and the upper estimate (p90); worst_case_usd is the p
   );
   assert.match(
     text.out,
-    /\nUpper estimate \(p90\) of pending work: \$4\.79 of max_usd \$30\.00: within the limit\n/,
+    /\nUpper estimate \(p90\) of pending work: \$4\.79 of max_usd \$50\.00: within the limit\n/,
   );
   assert.doesNotMatch(text.out, /Worst case|x 1\.5/);
   // The limit is checked against the p90, not the mean: a max_usd between the two is refused.
@@ -1439,10 +1439,10 @@ test('--max-usd takes a plain decimal, as --max-usd N or --max-usd=N', () => {
   }
 });
 
-test('with no --max-usd, plan --json on the fixture shows the default max_usd of 30', () => {
+test('with no --max-usd, plan --json on the fixture shows the default max_usd of 50', () => {
   const result = planOn(ROOT, '--json');
   assert.equal(result.code, 0);
-  assert.equal(JSON.parse(result.out).max_usd, 30);
+  assert.equal(JSON.parse(result.out).max_usd, 50);
 });
 
 test('a flag without a value does not change the output: --json=false is refused, not read as --json', () => {
@@ -1818,7 +1818,7 @@ test('plan shows the run spend so far on the cost line, and in JSON; with none, 
     assert.equal(planFor(dir).run_usd, 4);
     assert.match(
       planOn(dir).out,
-      /Upper estimate \(p90\) of pending work: \$4\.79, after \$4\.00 already spent or reserved by this run, of max_usd \$30\.00: within the limit/,
+      /Upper estimate \(p90\) of pending work: \$4\.79, after \$4\.00 already spent or reserved by this run, of max_usd \$50\.00: within the limit/,
     );
   });
 });

@@ -28,6 +28,11 @@
  * below a limit is smaller than what one such call reserves above its p90, because the ledger can then stop the run near
  * its end while the spend is still below the limit.
  *
+ * The dose ladder (`dose-ladder` in the selection, controls.js) has authored answers and no rules checklist, so it is
+ * read by A only: per task 1 checklist-writer call (the doses share their tasks, so the later doses copy the first
+ * dose's checklist), and per dose, task, seat and answer 1 judge call. A ladder that cannot be read or fails its audit
+ * is a problem of the plan.
+ *
  * Not in the offline plan, and said so in its output: the credential check and the Bedrock model list.
  * They belong to stage 1 of a run.
  * A done call here means its output file exists; whether that file is stale is checked where
@@ -61,6 +66,8 @@ const { resolveAgent, AgentSpecError } = require('./skills');
 const { checkArmSpec } = require('./arms');
 const { readLedger, checkLimits, LedgerError } = require('./ledger');
 const { readJsonFile } = require('./read-file');
+const { DOSE_LADDER, selectedLadder } = require('./controls');
+const { LadderError } = require('./dose-ladder');
 
 /** Judgment statuses that leave the answer of that arm unusable for its seat (judge-job.js STATUS_INELIGIBLE, STATUS_REFUSED). */
 const UNUSABLE_JUDGMENT_STATUSES = new Set(['ineligible', 'refused']);
@@ -368,6 +375,67 @@ function planSkill(context, skill) {
   return row;
 }
 
+/**
+ * The dose ladder's row, its calls counted in the plan: per task 1 writer call, made for the first dose (the others
+ * copy it), and per dose, task, seat and answer 1 reading A judge call. A ladder that cannot be read or fails its audit
+ * is a problem of the plan and counts no call.
+ */
+function planLadder(context) {
+  const row = {
+    skill: DOSE_LADDER,
+    status: 'ready',
+    agent: null,
+    agent_why: '',
+    batches: [],
+    problems: [],
+    warnings: [],
+  };
+  let selected;
+  try {
+    selected = selectedLadder(context.layout);
+  } catch (error) {
+    if (!(error instanceof LadderError)) throw error;
+    context.problems.push(`${DOSE_LADDER}: ${error.message}`);
+    return { ...row, status: 'invalid baseline', problems: [error.message] };
+  }
+  const { ladder, items } = selected;
+  const { layout, config, seats } = context;
+  const countCall = createCounter(context.calls, context.pendingByModel);
+  const writer = rubricWriterModel(config);
+  for (const task of ladder.tasks) {
+    countCall(
+      'writer',
+      layout.checklistFile(items[0], ladder.set, task.id),
+      writer,
+    );
+    for (const item of items)
+      for (const seat of seats)
+        for (const arm of ARMS)
+          countCall(
+            'judgeA',
+            layout.judgmentFile(
+              'outcome',
+              item,
+              ladder.set,
+              task.id,
+              seat,
+              arm,
+            ),
+            config.models.judges[seat],
+          );
+  }
+  const tasks = ladder.tasks.length * items.length;
+  // read_b null: the ladder has no rules reading at all, which is not the same as a reading B that waits.
+  row.batches.push({
+    batch: ladder.set,
+    tasks,
+    tasks_a: tasks,
+    read_b: null,
+    excluded: [],
+  });
+  return row;
+}
+
 /** Warnings for exclusion records that name no task. Batch names are shared by every skill, so a record is unmatched only when no skill with a baseline has that task. */
 function warnAboutUnmatchedExclusions({ layout, exclusions, batchesPlanned }) {
   const known = knownTaskIds(layout);
@@ -603,7 +671,9 @@ const describeNoHistory = (noHistory) =>
 function buildPlan({ layout, config, skills, costProfile = defaultProfile() }) {
   const context = createContext(layout, config, costProfile);
   context.exclusions = readExclusions(context);
-  const rows = skills.map((skill) => planSkill(context, skill));
+  const rows = skills.map((skill) =>
+    skill === DOSE_LADDER ? planLadder(context) : planSkill(context, skill),
+  );
   const warnings = warnAboutUnmatchedExclusions(context);
   const stages = buildStages(context);
   const pendingUsd = stages.reduce((total, stage) => total + stage.usd, 0);
@@ -693,7 +763,7 @@ function renderPlan(plan) {
     for (const batchEntry of skillRow.batches) {
       const readingA = `${batchEntry.tasks_a} in the request-only reading${batchEntry.tasks_a === batchEntry.tasks ? '' : `, ${batchEntry.tasks - batchEntry.tasks_a} excluded`}`;
       lines.push(
-        `  ${''.padEnd(skillWidth)}  ${''.padEnd(statusWidth)}  batch ${batchEntry.batch}: ${batchEntry.tasks} tasks, ${readingA}${batchEntry.read_b ? '' : ', B waits for a baseline refresh'}`,
+        `  ${''.padEnd(skillWidth)}  ${''.padEnd(statusWidth)}  batch ${batchEntry.batch}: ${batchEntry.tasks} tasks, ${readingA}${batchEntry.read_b === null ? ', no rules reading' : batchEntry.read_b ? '' : ', B waits for a baseline refresh'}`,
       );
     }
   }

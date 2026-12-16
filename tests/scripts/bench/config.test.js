@@ -41,7 +41,7 @@ test('the example holds the expected default settings', () => {
   };
   assert.deepEqual(helpers.exampleConfig(), {
     models: { subject: 'claude-sonnet-5-5', judges, rubric_writer: null },
-    max_usd: 30,
+    max_usd: 50,
     total_cap_usd: 100,
     confirm_above_usd: 5,
     aws_profile: null,
@@ -179,7 +179,7 @@ test('the loaded settings are frozen and the example file is never changed by a 
     models: { judges: { xai: 'other' } },
   });
   assert.equal(fs.readFileSync(EXAMPLE_CONFIG_FILE, 'utf8'), exampleBefore);
-  assert.equal(helpers.exampleConfig().max_usd, 30);
+  assert.equal(helpers.exampleConfig().max_usd, 50);
   assert.ok(Object.isFrozen(config) && Object.isFrozen(config.models.judges));
   assert.throws(() => (config.max_usd = 1), TypeError);
 });
@@ -397,7 +397,7 @@ test('bench/config.example.json loads cleanly and is this package file', () => {
     path.join(__dirname, '..', '..', '..', 'bench', 'config.example.json'),
   );
   assert.deepEqual(loadConfig({ file: EXAMPLE_CONFIG_FILE }), EXAMPLE);
-  assert.equal(loadConfig({ file: EXAMPLE_CONFIG_FILE }).max_usd, 30);
+  assert.equal(loadConfig({ file: EXAMPLE_CONFIG_FILE }).max_usd, 50);
   assert.deepEqual(Object.keys(EXAMPLE).slice(0, 4), [
     'models',
     'max_usd',
@@ -520,7 +520,7 @@ const REFUSED = [
   ],
   [{ needs_tools: ['s'] }, /needs_tools: removed: not in the MVP/],
   [{ max_usd: 101 }, /need max_usd <= total_cap_usd, got 101, 100/],
-  [{ total_cap_usd: 20 }, /need max_usd <= total_cap_usd, got 30, 20/],
+  [{ total_cap_usd: 20 }, /need max_usd <= total_cap_usd, got 50, 20/],
   // The two limits that total_cap_usd replaced are refused by name, so a stale config file cannot pass.
   [{ stop_usd: 100 }, /stop_usd: replaced by total_cap_usd/],
   [{ hard_cap_usd: 150 }, /hard_cap_usd: replaced by total_cap_usd/],

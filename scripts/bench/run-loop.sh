@@ -5,10 +5,13 @@
 # command `next` prints, and repeats until `next` says done or stop, or a check below ends the loop. It then writes
 # the report. It is PAID unless OPTS holds `--provider stub`.
 #
-#   SKILLS=a,b RUN=r1 MAX_USD=30 MAX_MINUTES=600 OPTS="--config /abs/path/my-settings.json" scripts/bench/run-loop.sh
+#   SKILLS=a,b RUN=r1 MAX_USD=50 MAX_MINUTES=600 OPTS="--config /abs/path/my-settings.json" scripts/bench/run-loop.sh
 #
 # The script runs from the repository root, so a relative path in OPTS is read from there. Run it again to resume:
 # finished work stays on disk. A restarted run starts a new MAX_MINUTES clock.
+#
+# A trusted label needs both controls, so convention-control and dose-ladder are added to a SKILLS that names a skill,
+# as `plan` adds them. NO_CONTROLS=1 runs the named skills alone.
 #
 # Exit status, so a watcher can tell the outcomes apart:
 #   0   done: every job finished and the report was written
@@ -67,6 +70,41 @@ run_loop() {
   trap "rm -f '$why_file'" EXIT
   start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   echo "=== run $run start $start"
+  # A trusted label needs both controls, so they are added to a selection that names a skill, unless NO_CONTROLS=1.
+  # A control is added only when the repository the run reads (--root in OPTS, else this checkout) has it, by the
+  # same test `plan` makes: its baseline folder under scripts/bench/controls/, and the dose ladder file.
+  if [ "${NO_CONTROLS:-0}" != 1 ]; then
+    local name read_root="$root" take_root=0 has_skill=0 added=""
+    # shellcheck disable=SC2086 # opts holds separate flags on purpose
+    for name in $opts; do
+      if [ "$take_root" = 1 ]; then
+        read_root="$name"
+        take_root=0
+      elif [ "$name" = --root ]; then
+        take_root=1
+      else
+        case "$name" in --root=*) read_root="${name#--root=}" ;; esac
+      fi
+    done
+    for name in ${skills//,/ }; do
+      case "$name" in convention-control | dose-ladder) ;; *) has_skill=1 ;; esac
+    done
+    if [ "$has_skill" = 1 ]; then
+      for name in convention-control dose-ladder; do
+        case ",$skills," in *",$name,"*) continue ;; esac
+        if [ "$name" = dose-ladder ]; then
+          [ -f "$read_root/scripts/bench/controls/dose-ladder-v1.json" ] || continue
+        else
+          [ -d "$read_root/scripts/bench/controls/$name" ] || continue
+        fi
+        skills="$skills,$name"
+        added="$added $name"
+      done
+    fi
+    if [ -n "$added" ]; then
+      echo "=== run $run added the controls$added; NO_CONTROLS=1 leaves them out"
+    fi
+  fi
   while true; do
     if [ "$passes" -ge "$max_passes" ]; then
       echo "=== run $run pass limit: $max_passes passes made, restart to continue"

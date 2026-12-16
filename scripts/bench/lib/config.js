@@ -355,6 +355,9 @@ function judgeConcurrency(config, seat) {
 
 module.exports = {
   EXAMPLE_CONFIG_FILE,
+  OPEN_MAPS,
+  REPLACED_SETTINGS,
+  readKnownSettings,
   ConfigError,
   missingConfigMessage,
   loadConfig,

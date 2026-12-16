@@ -3,6 +3,7 @@
  * Driver for the skill benchmark. Three commands:
  *
  *   node scripts/bench/bench.js plan --skills a,b [--run <id>] [--max-usd N] [--config <file>] [--root <dir>] [--json]
+ *                                   [--no-controls]
  *   node scripts/bench/bench.js next --skills a,b [--run <id>] [--max-usd N] [--config <file>] [--root <dir>]
  *                                   [--max-minutes N --started-at <UTC time>] [--provider live|stub]
  *   node scripts/bench/bench.js report --skills a,b [--run <id>] [--config <file>] [--root <dir>] [--provider live|stub]
@@ -10,7 +11,8 @@
  *   node scripts/bench/bench.js trim --run <id> [--skills a,b] [--threshold 4.8] [--min-per-batch 5] [--dry-run] [--list-kept]
  *                                    [--config <file>] [--root <dir>]
  *
- * `plan` is offline. It makes no network, model or AWS call, spends nothing and writes no file. With
+ * `plan` is offline. It makes no network, model or AWS call, spends nothing and writes no file. It adds the two controls
+ * a trusted label needs to a selection that names a skill, unless --no-controls is given. With
  * no --skills it prints this usage and the skills that have a baseline, and does nothing else.
  * `--all` and `--changed-since` are not implemented yet and are refused.
  *
@@ -100,12 +102,14 @@ Commands
 
 Options
   --skills <a,b>     Skills to plan. Without it, only this help is shown. The controls are named the
-                     same way: convention-control, and dose-ladder (next and report only).
+                     same way: convention-control and dose-ladder.
   --run <id>         Run folder under bench/out/ (default: default).
-  --max-usd <n>      plan and next: spend limit for this run in USD, a plain decimal such as 2.5 (default: 30). Cannot pass total_cap_usd in bench/config.json.
+  --max-usd <n>      plan and next: spend limit for this run in USD, a plain decimal such as 2.5 (default: 50). Cannot pass total_cap_usd in bench/config.json.
   --config <file>    Settings file to use instead of bench/config.json.
   --root <dir>       Repository root to read (default: this checkout).
   --json             plan only: print the plan as JSON.
+  --no-controls      plan only: price the named skills alone. Without it, plan adds convention-control and
+                     dose-ladder, which a trusted label needs.
   --max-minutes <n>  next only: time limit of the run; needs --started-at.
   --started-at <t>   next only: when the run started, a UTC time such as 2026-11-12T15:30:00Z.
   --provider <name>  next and report: live (default) or stub. next passes it on to the job's command;
@@ -232,6 +236,7 @@ const NOT_TRIM_FLAGS = ['maxUsd', 'maxMinutes', 'startedAt', 'provider'];
 const COMMANDS = ['plan', 'next', 'report', 'cost-profile', 'trim'];
 const BOOL_FLAGS = {
   '--json': 'json',
+  '--no-controls': 'noControls',
   '--dry-run': 'dryRun',
   '--list-kept': 'listKept',
   '--help': 'help',
@@ -266,6 +271,24 @@ function listBaselineSkills(layout) {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
+}
+
+/** The controls a run needs for trusted labels, in the order a run reads them. */
+const RUN_CONTROLS = Object.freeze(['convention-control', DOSE_LADDER]);
+
+/**
+ * `names` with the controls that are missing from it added at the end, when it names at least one skill that is not a
+ * control. A selection of controls alone is left as it is.
+ */
+function withControls(names, layout) {
+  if (names.every((name) => RUN_CONTROLS.includes(name))) return names;
+  // A control is added only when this checkout has it; a repository without it plans its skills alone.
+  const available = RUN_CONTROLS.filter((name) =>
+    fs.existsSync(
+      name === DOSE_LADDER ? layout.ladderFile : layout.baselineDir(name),
+    ),
+  );
+  return [...names, ...available.filter((name) => !names.includes(name))];
 }
 
 /** True when two absolute paths name one file, following links when the files exist. */
@@ -338,6 +361,10 @@ function main(argv, io, env = process.env, nextOptions = {}) {
           `${refused.map(flagOf).join(', ')} is not an option of report: it spends nothing`,
         );
     }
+    if (command !== 'plan' && options.noControls)
+      throw new UsageError(
+        `--no-controls is an option of plan; ${command} reads the skills it is given`,
+      );
     if (command !== 'plan' && options.json)
       throw new UsageError(
         `${command} always prints JSON; --json is an option of plan`,
@@ -406,10 +433,6 @@ function main(argv, io, env = process.env, nextOptions = {}) {
         `unknown skill(s) in --skills: ${unknownSkills.join(', ')} (no skills/<name>/SKILL.md, and not a control)`,
       );
     if (names.includes(DOSE_LADDER)) {
-      if (command === 'plan')
-        throw new UsageError(
-          `${DOSE_LADDER} is a control of next and report; plan prices the skills and control skills only`,
-        );
       try {
         selectedLadder(layout);
       } catch (error) {
@@ -424,7 +447,16 @@ function main(argv, io, env = process.env, nextOptions = {}) {
     if (command === 'report')
       return runReport({ layout, config, names, options, nextOptions, io });
 
-    const plan = buildPlan({ layout, config, skills: names });
+    // plan adds the two controls a trusted label needs, so the price it shows is the price of a run that can be
+    // trusted. --no-controls prices the named skills alone.
+    const planned =
+      options.noControls === true ? names : withControls(names, layout);
+    const added = planned.filter((name) => !names.includes(name));
+    const plan = buildPlan({ layout, config, skills: planned });
+    if (added.length)
+      plan.warnings.unshift(
+        `added the control(s) ${added.join(', ')}, which a trusted label needs; --no-controls prices the named skills alone`,
+      );
     io.out(
       options.json ? `${JSON.stringify(plan, null, 2)}\n` : renderPlan(plan),
     );

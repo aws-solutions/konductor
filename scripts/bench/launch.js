@@ -52,7 +52,7 @@ ${Object.entries(JOBS)
 Options
   --skills <a,b>     Skills to run (required).
   --run <id>         Run folder under bench/out/ (default: default).
-  --max-usd <n>      Spend limit for this run in USD, a plain decimal such as 2.5 (default: 30).
+  --max-usd <n>      Spend limit for this run in USD, a plain decimal such as 2.5 (default: 50).
   --config <file>    Settings file to use instead of bench/config.json.
   --root <dir>       Repository root to read (default: this checkout).
   --ladder <file>    checklists and judge: a dose ladder whose items --skills may also name.

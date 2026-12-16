@@ -102,6 +102,10 @@ switch (process.env.MODE) {
   case 'cannot-start':
     print({ ...job(1, 0), command: ['no-such-command-for-run-loop'] });
     break;
+  case 'record':
+    fs.writeFileSync(path.join(__dirname, 'argv'), JSON.stringify(process.argv.slice(2)));
+    print({ next: 'done', status: 'done' });
+    break;
   case 'slow':
     if (calls > 1) print({ next: 'done', status: 'done' });
     print({ ...job(1, 0), command: ['node', '-e', 'setTimeout(() => {}, 1500)'] });
@@ -503,3 +507,70 @@ for (const signal of ['SIGTERM', 'SIGHUP'])
         assert.deepEqual(fs.readdirSync(tmp), []);
       }),
   );
+
+test(
+  'run-loop.sh adds the controls the repository has to a selection that names a skill, and NO_CONTROLS=1 leaves them out',
+  needsBash,
+  () =>
+    helpers.withTmp((dir) => {
+      const script = stubCheckout(dir);
+      fs.mkdirSync(
+        path.join(dir, 'scripts', 'bench', 'controls', 'convention-control'),
+        {
+          recursive: true,
+        },
+      );
+      fs.mkdirSync(path.join(dir, 'scripts', 'bench', 'controls'), {
+        recursive: true,
+      });
+      fs.writeFileSync(
+        path.join(dir, 'scripts', 'bench', 'controls', 'dose-ladder-v1.json'),
+        '{}\n',
+      );
+      const skillsOf = (env) => {
+        const ran = runScript(
+          script,
+          { ...SETTINGS, MODE: 'record', ...env },
+          dir,
+        );
+        assert.equal(ran.status, 0, ran.stderr);
+        const argv = JSON.parse(
+          fs.readFileSync(path.join(dir, 'scripts', 'bench', 'argv'), 'utf8'),
+        );
+        return {
+          skills: argv[argv.indexOf('--skills') + 1],
+          stdout: ran.stdout,
+        };
+      };
+      const added = skillsOf({ SKILLS: 'brew-log' });
+      assert.equal(added.skills, 'brew-log,convention-control,dose-ladder');
+      assert.match(
+        added.stdout,
+        /=== run stub-x added the controls convention-control dose-ladder; NO_CONTROLS=1 leaves them out/,
+      );
+      assert.equal(
+        skillsOf({ SKILLS: 'brew-log,dose-ladder' }).skills,
+        'brew-log,dose-ladder,convention-control',
+      );
+      assert.equal(
+        skillsOf({ SKILLS: 'brew-log', NO_CONTROLS: '1' }).skills,
+        'brew-log',
+      );
+      assert.equal(
+        skillsOf({ SKILLS: 'convention-control' }).skills,
+        'convention-control',
+        'a selection of controls alone is left as it is',
+      );
+      // A --root without the controls gets none added, in either spelling of the flag.
+      const other = path.join(dir, 'other');
+      fs.mkdirSync(other);
+      assert.equal(
+        skillsOf({ SKILLS: 'brew-log', OPTS: `--root ${other}` }).skills,
+        'brew-log',
+      );
+      assert.equal(
+        skillsOf({ SKILLS: 'brew-log', OPTS: `--root=${other}` }).skills,
+        'brew-log',
+      );
+    }),
+);
