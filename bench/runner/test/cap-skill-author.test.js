@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { writeDraft, defaultSelection } = require('../../cap/skillsource.js');
-const { authorSkill, reviewDraft, reviewPlan, planOf, readRules, votePlan } = require('../../cap/skillauthor.js');
+const { authorSkill, reviewDraft, reviewPlan, planOf, readRules, votePlan, formatNotes } = require('../../cap/skillauthor.js');
 const { normalizeForMatch } = require('../../cap/baselineformats.js');
 const { verifyBaselines } = require('../../cap/baselineverify.js');
 
@@ -158,6 +158,23 @@ test('a task whose text the frozen verifier would refuse (a home-directory path)
   assert.equal(r.calls().filter((c) => c.endsWith('skill-fix')).length, 1, 'the task was sent to the fix');
   const tasks = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-a.json'), 'utf8'));
   assert.ok(!tasks.scenarios.some((s) => s.prompt.includes('/home/')));
+});
+
+test('format notes name the prompt problems even when another task has a shape error, so the one fix sees them all (12-16: row 46b mux-dispatch)', (t) => {
+  // A shape error (a 4-entry rubric) skips the frozen cross-check, so a prompt naming the skill or too short went unnoted,
+  // passed the fix untouched and was dropped on the recheck with no fix (mux-dispatch batch b: 8 of 8 dropped).
+  const r = rig(t);
+  const tasks = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `${SKILL}-a-${n}`, ...task(n) }));
+  tasks[1].rubric = tasks[1].rubric.slice(0, 4);
+  tasks[4].prompt = `${LONG} Our tool lives at /srv/app/skills/${SKILL}.`;
+  tasks[6].prompt = 'Check this short plan.';
+  const s = source();
+  const notes = formatNotes({ skill: SKILL, repo: r.repo, ruleSet: { request_context: s.request_context, rules: s.rules }, tasks });
+  assert.match(notes.get(`${SKILL}-a-2`), /rubric: needs at least 5/);
+  assert.match(notes.get(`${SKILL}-a-5`), new RegExp(`names "${SKILL}"`));
+  assert.match(notes.get(`${SKILL}-a-7`), /needs at least 45 words/);
+  assert.equal(notes.get(`${SKILL}-a-7`).split('needs at least 45 words').length, 2, 'each problem is named once');
+  assert.equal(notes.has(`${SKILL}-a-1`), false);
 });
 
 test('redo of a failed batch sets its saved replies aside and asks them fresh; a passed batch is never redone (12-15: row 46b)', (t) => {

@@ -28,7 +28,7 @@ const RULE_REPAIRS = 1;
 // 2026-12-05); skill authoring keeps these so a rerun of a skill draft stays the same pair.
 const WRITER = 'glm-5';
 const REVIEWER = 'deepseek-3.2';
-const { normalizeForMatch, validateTasks, validateBuckets, LIMITS } = require('./baselineformats.js');
+const { normalizeForMatch, validateTasks, validateBuckets, promptProblems, LIMITS } = require('./baselineformats.js');
 // The fewest tasks a batch may keep: the baseline format refuses a tasks file with fewer.
 const MIN_BATCH_TASKS = LIMITS.minScenarios;
 const { DRAFTS_DIR, filesOf, writeDraft, sourceFromBaseline } = require('./skillsource.js');
@@ -176,7 +176,11 @@ function formatNotes({ skill, repo, ruleSet, tasks }) {
   const idOf = (m) => { const i = /scenarios\[(\d+)\]/.exec(m); if (i) return tasks[Number(i[1])]?.id; const k = /scenarios\.([a-z0-9-]+)\./.exec(m); return k ? tasks.find((t) => `${skill}-check-${nOf(t)}` === k[1])?.id : null; };
   for (const [, obj, kind, ctx] of files.filter(([, , k]) => k === 'tasks' || k === 'buckets')) {
     // Batch-wide messages (too few tasks in a subset being fixed) name no task and are left out.
-    for (const m of (kind === 'tasks' ? validateTasks : validateBuckets)(obj, ctx).errors) {
+    const found = (kind === 'tasks' ? validateTasks : validateBuckets)(obj, ctx).errors;
+    // A shape error skips the tasks cross-check, so its prompt problems are added here, or the one fix never sees them
+    // and the recheck drops the task unfixed (12-16: row 46b mux-dispatch, batch b).
+    if (kind === 'tasks') obj.scenarios.forEach((sc, i) => found.push(...promptProblems(sc.prompt, i, obj.skill, ctx.rules)));
+    for (const m of new Set(found)) {
       const id = idOf(m);
       if (id) notes.set(id, [notes.get(id), m].filter(Boolean).join('; '));
     }

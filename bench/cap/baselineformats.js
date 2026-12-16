@@ -535,28 +535,38 @@ const validateTasks = makeValidator(
       errors.push(
         `scenarios: ids ${quoteAll(group)} differ only in case; a file system that ignores case would give them one file`,
       );
-    tasksFile.scenarios.forEach((scenario, index) => {
-      const promptPath = `scenarios[${index}].prompt`;
-      if (countWords(scenario.prompt) < LIMITS.minPromptWords)
-        errors.push(
-          `${promptPath}: needs at least ${LIMITS.minPromptWords} words, got ${countWords(scenario.prompt)}`,
-        );
-      const normalizedPrompt = normalizeForMatch(scenario.prompt);
-      const reportNamed = (name) =>
-        errors.push(
-          `${promptPath}: names "${name}"; a prompt must not name the skill, a rule or a rule id`,
-        );
-      if (namesSkill(normalizedPrompt, tasksFile.skill))
-        reportNamed(tasksFile.skill);
-      for (const rule of context.rules ? context.rules.rules : []) {
-        if (hasToken(normalizedPrompt, rule.id)) reportNamed(rule.id);
-        // A quote is a phrase of the skill's own text, so it is matched verbatim (ignoring case and spacing).
-        if (normalizedPrompt.includes(normalizeForMatch(rule.source_quote)))
-          reportNamed(rule.source_quote);
-      }
-    });
+    tasksFile.scenarios.forEach((scenario, index) =>
+      errors.push(...promptProblems(scenario.prompt, index, tasksFile.skill, context.rules)),
+    );
   },
 );
+
+/**
+ * The problems of one task prompt (too short, names the skill, a rule id or a rule quote), as the tasks cross-check
+ * reports them. Exported so the skill author can note them on a batch whose shape check failed, where the cross-check
+ * does not run (12-16: row 46b mux-dispatch).
+ */
+function promptProblems(prompt, index, skill, rulesFile) {
+  const problems = [];
+  const promptPath = `scenarios[${index}].prompt`;
+  if (countWords(prompt) < LIMITS.minPromptWords)
+    problems.push(
+      `${promptPath}: needs at least ${LIMITS.minPromptWords} words, got ${countWords(prompt)}`,
+    );
+  const normalizedPrompt = normalizeForMatch(prompt);
+  const reportNamed = (name) =>
+    problems.push(
+      `${promptPath}: names "${name}"; a prompt must not name the skill, a rule or a rule id`,
+    );
+  if (namesSkill(normalizedPrompt, skill)) reportNamed(skill);
+  for (const rule of rulesFile ? rulesFile.rules : []) {
+    if (hasToken(normalizedPrompt, rule.id)) reportNamed(rule.id);
+    // A quote is a phrase of the skill's own text, so it is matched verbatim (ignoring case and spacing).
+    if (normalizedPrompt.includes(normalizeForMatch(rule.source_quote)))
+      reportNamed(rule.source_quote);
+  }
+  return problems;
+}
 
 // ---- bucket sidecar ------------------------------------------------------------------------
 
@@ -895,4 +905,5 @@ module.exports = {
   loadChecked,
   namesSkill,
   normalizeForMatch,
+  promptProblems,
 };
