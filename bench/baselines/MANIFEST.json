@@ -83,13 +83,12 @@
     "claude-teams-behavior/tasks-a.json": "6dd72d219c78ff9e5b278cfb95c72beb737ffcb0dda10caa11b60909807f2351",
     "claude-teams-behavior/tasks-b.buckets.json": "fa838313a9eb917243d1531f16adf32d2537dc82cc1f90709c36254639620343",
     "claude-teams-behavior/tasks-b.json": "2ce0f1c886a19c2ea53cb6a3a5cdf4d844c6be2c0ae0c3c23e484a072dd4eeb1",
-    "code-review/kept-rules-b6.json": "4934cefbe3bd82d4b1b972378101aae14211a8bcca83129aecb1dce07d8f7583",
-    "code-review/kept-rules-c5.json": "1fab85c65cb6d72d93436318a00e78ff382f10099c28a0d7e474a918575063e1",
-    "code-review/rules.json": "04e97748cf87874f090c6c863c5bf023b511afff88ebae3b2cbad6bc82af0c20",
-    "code-review/tasks-rules-b6.buckets.json": "e36c87438714b9dd76d0f0a6a0276551a905ba6919fe8047201ce00f6a968531",
-    "code-review/tasks-rules-b6.json": "34caa4bc05daf7f80be47f4db934344642ed118c802449d052f231b04b474476",
-    "code-review/tasks-rules-c5.buckets.json": "524933f8cc37094e8d108b4ef453d0609620d3b9cfaeb398ebc6a066a532e560",
-    "code-review/tasks-rules-c5.json": "ce4461738a1364e0f39c0e88258004ae2fb729f07c82f00d1f41d254020ebd67",
+    "code-review/rules.json": "18484a710d51d81338934167582e8babb87542fd0b805bf4296f3e1120f8f916",
+    "code-review/selection.json": "d64483f049d1719fdac515daf36e4f0f8d35ea278d7d48602ba83f244a671b34",
+    "code-review/tasks-a.buckets.json": "668b1cc877e5c6f92fecce841eae3df153befdf532bcc97d58505ad25c526803",
+    "code-review/tasks-a.json": "2df0b568d96a6ac4b428b5f3a8d656352d91a3f51cd8baee1476fae1e60dac97",
+    "code-review/tasks-b.buckets.json": "7d549638624d09ea12b4c3d73c65c31e86333130f93348713de193ce478ddcc5",
+    "code-review/tasks-b.json": "560f92486f7d3d17e28a6c2e129c31175ad0cd95585bc206d7895fa666847d63",
     "constraints/rules.json": "9c398f598eaf6f4d737ba6c8103ad3b5f4ba91876d251a1fb000b11e65018b89",
     "constraints/tasks-rules-n8k.buckets.json": "6545cf988f79e2375bd0db92387d2fc96971f5c70f257c692f5cad0320c59a49",
     "constraints/tasks-rules-n8k.json": "ecb4e076d1a73685197097313f1d22d3a1180d9885b779f6fe73a4d73a2f8918",
@@ -480,6 +479,11 @@
       "commit": "715c8f2d820585523534d5839d36cd46e3194183",
       "tree": "bc3b2ef0e6ee674895db2015b96bd54a4172bf03",
       "subject_sha256": "4ecca4fb8b6f4fb247fac9b9a70d09a1f81ec57bcfbf2a4a0cbfba400a758ce4"
+    },
+    "code-review": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "f78813981a28eaa4323d73613c7bff0e905bf40f",
+      "subject_sha256": "54307c5fff657c9120910760768adf3fb771df720ddf61d161ceb42b97b295e3"
     },
     "cost-estimation": {
       "commit": "715c8f2d820585523534d5839d36cd46e3194183",

@@ -100,6 +100,25 @@
         "vote_sha256": null
       }
     },
+    "code-review": {
+      "sha256": "296774dd730b042e6a04cf645b2854dcf18abe29edbcd442f84fefc9a48c99b9",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T20:33:59.293Z",
+      "from": "baseline-drafts",
+      "frozen": {
+        "at": "2026-12-16T20:34:37.658Z",
+        "skill_md_sha256": "de1f5a1364ca2a6eb942e10f4f96b295a18d8eecca271f570b38b4c3dd90f1b5",
+        "rules_sha256": "18484a710d51d81338934167582e8babb87542fd0b805bf4296f3e1120f8f916",
+        "tasks": {
+          "tasks-a.buckets.json": "668b1cc877e5c6f92fecce841eae3df153befdf532bcc97d58505ad25c526803",
+          "tasks-a.json": "2df0b568d96a6ac4b428b5f3a8d656352d91a3f51cd8baee1476fae1e60dac97",
+          "tasks-b.buckets.json": "7d549638624d09ea12b4c3d73c65c31e86333130f93348713de193ce478ddcc5",
+          "tasks-b.json": "560f92486f7d3d17e28a6c2e129c31175ad0cd95585bc206d7895fa666847d63"
+        },
+        "vote_sha256": "e10672c081ccd13d541e923b1246ff2a8951176b97143ded0fd4928384076e44"
+      }
+    },
     "cost-estimation": {
       "sha256": "6174247df038be512ee90718854a68046dae0ace6b11dbe95585f3d01b9e2d59",
       "by": "nihitkas",

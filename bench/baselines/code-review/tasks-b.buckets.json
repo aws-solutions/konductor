@@ -1,0 +1,217 @@
+{
+  "format_version": 1,
+  "skill": "code-review",
+  "batch": "b",
+  "rules": {
+    "code-review-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "code-review-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "code-review-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "code-review-r04": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "code-review-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "code-review-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "code-review-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "code-review-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "code-review-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "code-review-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "code-review-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "code-review-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "code-review-r02"
+      }
+    },
+    "code-review-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "code-review-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "code-review-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "code-review-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "code-review-r10"
+      }
+    },
+    "code-review-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "code-review-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "code-review-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "code-review-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "code-review-r10"
+      }
+    },
+    "code-review-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "code-review-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "code-review-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "code-review-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "code-review-r09"
+      }
+    },
+    "code-review-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "code-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "code-review-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "code-review-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "code-review-r09"
+      }
+    },
+    "code-review-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "code-review-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "code-review-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "code-review-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "code-review-r01"
+      }
+    },
+    "code-review-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "code-review-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "code-review-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "code-review-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "code-review-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "code-review-r05"
+      }
+    }
+  }
+}

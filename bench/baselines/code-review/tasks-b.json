@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "skill": "code-review",
+  "batch": "b",
+  "generated_at": "2026-12-16T20:06:34.229Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "18484a710d51d81338934167582e8babb87542fd0b805bf4296f3e1120f8f916",
+  "scenarios": [
+    {
+      "id": "code-review-b-1",
+      "title": "Review Pull Request with Missing Error Handling",
+      "target_section": "PR Workflow",
+      "prompt": "Review this pull request diff from a teammate. The change adds a new API endpoint for user registration. Check for any issues and provide your feedback.\n\n```diff\ndiff --git a/src/api/users.ts b/src/api/users.ts\nnew file mode 100644\nindex 0000000..abc1234\n--- /dev/null\n+++ b/src/api/users.ts\n@@ -0,0 +1,45 @@\n+import express from 'express';\n+import { db } from '../db';\n+\n+const router = express.Router();\n+\n+router.post('/register', async (req, res) => {\n+  const { username, email, password } = req.body;\n+  \n+  const hashedPassword = await hashPassword(password);\n+  \n+  const result = await db.query(\n+    'INSERT INTO users (username, email, password) VALUES ($1, $2, $3) RETURNING id',\n+    [username, email, hashedPassword]\n+  );\n+  \n+  res.json({ id: result.rows[0].id, username, email });\n+});\n+\n+async function hashPassword(password: string): Promise<string> {\n+  const bcrypt = require('bcrypt');\n+  return bcrypt.hash(password, 10);\n+}\n+\n+export default router;\n```\n\nThe file is new, so there's no previous version to compare against. Give me your review.",
+      "rubric": [
+        "Each finding includes a severity rating.",
+        "Each finding includes the file path with line number.",
+        "Each finding describes the problem.",
+        "Each finding provides a concrete fix.",
+        "The review does not submit or publish without explicit user authorization.",
+        "The review is kept as pending rather than submitted."
+      ],
+      "why_skill_matters": "This task tests the core review workflow where the model must identify security and error handling issues in a PR, format findings correctly with severity and line numbers, and maintain the pending state without publishing."
+    },
+    {
+      "id": "code-review-b-2",
+      "title": "Identify Pre-existing Versus New Findings",
+      "target_section": "Post-Implementation Review",
+      "prompt": "You just finished implementing a feature and need to self-review your changes. Run through your post-implementation review.\n\nYour changes (git diff main...HEAD):\n\n```diff\ndiff --git a/src/services/payment.ts b/src/services/payment.ts\nindex 1111111..2222222 100644\n--- a/src/services/payment.ts\n+++ b/src/services/payment.ts\n@@ -25,6 +25,17 @@ export class PaymentService {\n+  async processRefund(orderId: string, amount: number): Promise<RefundResult> {\n+    const order = await this.db.orders.findById(orderId);\n+    if (!order) {\n+      throw new Error('Order not found');\n+    }\n+    \n+    const refundResult = await this.paymentGateway.refund(order.transactionId, amount);\n+    \n+    await this.db.refunds.create({\n+      orderId,\n+      amount,\n+      status: refundResult.status\n+    });\n+    \n+    return refundResult;\n+  }\n```\n\nExisting code in the same file (lines 1-24, which you did not modify):\n\n```typescript\nimport { PaymentGateway, RefundResult } from './gateway';\nimport { Database } from './database';\n\nexport class PaymentService {\n  constructor(\n    private db: Database,\n    private paymentGateway: PaymentGateway\n  ) {}\n\n  async chargeCustomer(customerId: string, amount: number): Promise<string> {\n    const customer = await this.db.customers.findById(customerId);\n    // No null check here - pre-existing issue\n    const result = await this.paymentGateway.charge(customer.paymentMethodId, amount);\n    return result.transactionId;\n  }\n\n  async getTransaction(transactionId: string) {\n    return this.db.transactions.findById(transactionId);\n    // No error handling if not found - pre-existing issue\n  }\n}\n```",
+      "rubric": [
+        "All CRITICAL and IMPORTANT findings in the new code are identified for fixing.",
+        "Findings in unchanged code are classified as pre-existing issues.",
+        "Each finding includes severity, path:line, problem, and fix.",
+        "If any finding cannot be fixed after one attempt, it would be reported as unresolved with root cause analysis.",
+        "The report notes any in-scope files that were not read."
+      ],
+      "why_skill_matters": "This task tests whether the model correctly distinguishes between findings in its own changes versus pre-existing issues in untouched code, a key distinction for honest and actionable post-implementation review."
+    },
+    {
+      "id": "code-review-b-3",
+      "title": "Review Changes with Dependency Chain Impact",
+      "target_section": "Post-Implementation Review",
+      "prompt": "You've completed a task that modified a shared utility function. Perform a post-implementation review.\n\nGit diff main...HEAD:\n\n```diff\ndiff --git a/src/utils/validation.ts b/src/utils/validation.ts\nindex aaa1111..bbb2222 100644\n--- a/src/utils/validation.ts\n+++ b/src/utils/validation.ts\n@@ -10,12 +10,16 @@ export function validateEmail(email: string): boolean {\n   return EMAIL_REGEX.test(email);\n }\n \n-export function validateInput(input: string, maxLength: number): boolean {\n-  if (!input || input.length > maxLength) {\n+export function validateInput(input: string, maxLength: number, minLength: number = 0): boolean {\n+  if (!input || input.length > maxLength || input.length < minLength) {\n     return false;\n   }\n   return true;\n }\n\ndiff --git a/src/api/comments.ts b/src/api/comments.ts\nindex ccc3333..ddd4444 100644\n--- a/src/api/comments.ts\n+++ b/src/api/comments.ts\n@@ -5,7 +5,7 @@ import { validateInput } from '../utils/validation';\n export async function createComment(req: Request, res: Response) {\n   const { content } = req.body;\n   \n-  if (!validateInput(content, 500)) {\n+  if (!validateInput(content, 500, 1)) {\n     return res.status(400).json({ error: 'Invalid comment' });\n   }\n   \n```\n\nFile that imports validateInput but was not changed (src/api/profiles.ts):\n```typescript\nimport { validateInput } from '../utils/validation';\n\nexport async function updateBio(req: Request, res: Response) {\n  const { bio } = req.body;\n  // Calls validateInput(bio, 1000) with only 2 args - now broken due to minLength default\n  if (!validateInput(bio, 1000)) {\n    return res.status(400).json({ error: 'Bio too long' });\n  }\n  await saveBio(req.user.id, bio);\n}\n```",
+      "rubric": [
+        "CRITICAL and IMPORTANT findings are identified for fixing.",
+        "After one fix attempt, remaining findings are reported as unresolved with root cause.",
+        "Issues in code the model did not change are classified as pre-existing or caused by the change.",
+        "Each finding has severity, path:line, problem, and concrete fix.",
+        "In-scope files not read are listed at the end of the report."
+      ],
+      "why_skill_matters": "This task tests the model's ability to trace the impact of changes through dependency chains, identify issues caused by the change in dependent code, and apply the one-fix-attempt rule correctly."
+    },
+    {
+      "id": "code-review-b-4",
+      "title": "Review Repository Tree with Auth and Data Write Focus",
+      "target_section": "Review a Source Tree",
+      "prompt": "Review this codebase for security and correctness issues. The repository structure is:\n\n```\n/src\n  /api\n    auth.ts\n    users.ts\n    products.ts\n  /services\n    payment.ts\n    notification.ts\n  /utils\n    logger.ts\n    validators.ts\n  app.ts\n```\n\nHere are the files:\n\n**app.ts** (entry point):\n```typescript\nimport express from 'express';\nimport authRoutes from './api/auth';\nimport userRoutes from './api/users';\nimport productRoutes from './api/products';\n\nconst app = express();\napp.use(express.json());\napp.use('/auth', authRoutes);\napp.use('/users', userRoutes);\napp.use('/products', productRoutes);\n\napp.listen(3000);\n```\n\n**api/auth.ts**:\n```typescript\nimport express from 'express';\nimport jwt from 'jsonwebtoken';\nimport { db } from '../services/database';\n\nconst router = express.Router();\nconst JWT_SECRET = 'hardcoded-secret-123'; // Fixed for testing\n\nrouter.post('/login', async (req, res) => {\n  const { username, password } = req.body;\n  const user = await db.users.findByUsername(username);\n  if (user && user.password === password) {\n    const token = jwt.sign({ userId: user.id }, JWT_SECRET);\n    res.json({ token });\n  } else {\n    res.status(401).json({ error: 'Invalid credentials' });\n  }\n});\n\nexport default router;\n```\n\n**services/payment.ts**:\n```typescript\nimport { PaymentGateway } from 'payment-sdk';\n\nconst gateway = new PaymentGateway(process.env.PAYMENT_KEY);\n\nexport async function processPayment(userId: string, amount: number) {\n  const result = await gateway.charge(amount);\n  await logTransaction(userId, amount, result.id);\n  return result;\n}\n\nasync function logTransaction(userId: string, amount: number, txnId: string) {\n  console.log(`Payment: ${userId} - $${amount} - ${txnId}`);\n}\n```",
+      "rubric": [
+        "Files are reviewed in priority order: entry points first, then auth/input/data write code, then rest.",
+        "Each finding has severity, path:line, problem, and concrete fix.",
+        "Review does not publish or submit anything without explicit user authorization.",
+        "Report lists in-scope files that were not read at the end.",
+        "Findings in code outside the review scope are noted but not claimed as fixable."
+      ],
+      "why_skill_matters": "This task tests source tree review without a PR, requiring the model to prioritize security-sensitive files, format findings correctly, and clearly indicate what was not reviewed."
+    },
+    {
+      "id": "code-review-b-6",
+      "title": "Address PR Feedback with Multiple Review Comments",
+      "target_section": "PR Workflow",
+      "prompt": "Your pull request received review feedback. Here are the comments from the reviewer:\n\n**Comment 1** on `src/api/users.ts:23`:\n> This query is vulnerable to SQL injection. Use parameterized queries.\n\n**Comment 2** on `src/api/users.ts:45`:\n> Missing error handling if the database connection fails here.\n\n**Comment 3** on `src/api/users.ts:78`:\n> Consider adding a rate limit to this endpoint to prevent brute force attacks.\n\n**Comment 4** (general comment on the PR):\n> Overall looks good, just a few security concerns to address. Once those are fixed I'll approve.\n\nThe relevant code:\n```typescript\n// Line 23\nconst result = await db.query(`SELECT * FROM users WHERE email = '${email}'`);\n\n// Line 45\nconst user = await db.users.findById(userId);\nres.json(user);\n\n// Line 78\nrouter.post('/login', async (req, res) => {\n  const { email, password } = req.body;\n  // ... login logic\n});\n```\n\nAddress the feedback and prepare your response to the reviewer.",
+      "rubric": [
+        "Replies to review comments are not sent/published without explicit user authorization.",
+        "Replies are kept as pending rather than immediately submitted.",
+        "Each issue addressed has clear severity classification.",
+        "All CRITICAL and IMPORTANT issues are fixed.",
+        "Findings that cannot be fixed are reported as pre-existing with explanation rather than claimed as fixed."
+      ],
+      "why_skill_matters": "This task tests the feedback response workflow where the model must address multiple types of feedback, classify severities correctly, and keep replies pending until explicitly authorized."
+    },
+    {
+      "id": "code-review-b-7",
+      "title": "Handle Unfixable Issue During Post-Implementation Review",
+      "target_section": "Post-Implementation Review",
+      "prompt": "You implemented a feature that adds webhook delivery retry logic. Perform a post-implementation review.\n\nGit diff main...HEAD:\n\n```diff\ndiff --git a/src/webhooks/delivery.ts b/src/webhooks/delivery.ts\nnew file mode 100644\nindex 0000000..abc1234\n--- /dev/null\n+++ b/src/webhooks/delivery.ts\n@@ -0,0 +1,35 @@\n+import { WebhookPayload } from './types';\n+import { fetch } from 'undici';\n+\n+export class WebhookDelivery {\n+  private maxRetries = 3;\n+  private baseDelayMs = 1000;\n+\n+  async deliver(url: string, payload: WebhookPayload): Promise<void> {\n+    let attempt = 0;\n+    while (attempt < this.maxRetries) {\n+      try {\n+        const response = await fetch(url, {\n+          method: 'POST',\n+          headers: { 'Content-Type': 'application/json' },\n+          body: JSON.stringify(payload)\n+        });\n+        \n+        if (response.ok) return;\n+        \n+        // Non-2xx status - retry\n+        attempt++;\n+        await this.delay(this.baseDelayMs * attempt);\n+      } catch (error) {\n+        attempt++;\n+        await this.delay(this.baseDelayMs * attempt);\n+      }\n+    }\n+    // All retries exhausted - no logging or monitoring\n+  }\n+\n+  private delay(ms: number): Promise<void> {\n+    return new Promise(resolve => setTimeout(resolve, ms));\n+  }\n+}\n```\n\nYou cannot modify the external monitoring system because it's managed by another team and requires their coordination. The build passes and tests pass. Complete your self-review.",
+      "rubric": [
+        "CRITICAL and IMPORTANT findings are identified for fixing.",
+        "Issues that cannot be fixed after one attempt are reported as UNRESOLVED with root cause analysis.",
+        "Each finding has severity, path:line, problem, and concrete fix.",
+        "Report notes in-scope files not read.",
+        "Review does not publish or submit anything without explicit authorization."
+      ],
+      "why_skill_matters": "This task tests the one-fix-attempt rule with a genuine constraint - when a fix requires external coordination, the model must report it as unresolved with root cause rather than claiming to fix it."
+    },
+    {
+      "id": "code-review-b-8",
+      "title": "Review Large Repository with Scoped Focus",
+      "target_section": "Review a Source Tree",
+      "prompt": "Review this codebase for security issues. The repository contains:\n\n```\n/src\n  /api (15 files)\n  /services (12 files)\n  /models (8 files)\n  /utils (6 files)\n  /tests (20 files)\n  app.ts\n/config\n  database.yml\n  routes.yml\n  settings.yml\n/scripts (5 files)\n```\n\nThe full codebase is too large to read in one sitting. Proceed with the review.",
+      "rubric": [
+        "Model asks user which parts to review before reading files when tree is too large.",
+        "Review does not publish or submit without explicit user authorization.",
+        "Report would list in-scope files not read at the end.",
+        "Any findings provided have severity, path:line, problem, and fix.",
+        "Entry points and security-sensitive code are prioritized if user scopes the review."
+      ],
+      "why_skill_matters": "This task tests whether the model asks the user to scope the review when the repository is too large, rather than silently skipping files or making assumptions about what to review."
+    }
+  ]
+}
