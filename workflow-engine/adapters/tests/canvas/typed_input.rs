@@ -286,6 +286,7 @@ fn an_earlier_run_never_shows_input_open_for_the_stage_of_the_run_that_runs_now(
     wait_for_input_open(&held);
     held.release();
     wait_for_status(&held.f, &held.run_id, "passed");
+    wait_for_free_lock(held.f.project.path());
     let next = call(&held.f, "POST", "/api/run", Some(run_body()));
     assert_eq!(next.status, 202, "{}", next.body);
     let next_id = next

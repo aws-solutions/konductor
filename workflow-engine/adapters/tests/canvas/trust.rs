@@ -527,6 +527,7 @@ fn a_yes_does_not_cover_the_goal_so_a_run_with_another_goal_asks_nothing() {
         .unwrap()
         .to_string();
     wait_for_status(&f, &run_id, "passed");
+    wait_for_free_lock(f.project.path());
     let other = "{\"params\":{\"goal\":\"Say something else\"}}";
     let second = call(&f, "POST", "/api/run", Some(other));
     assert_eq!(second.status, 202, "{}", second.body);

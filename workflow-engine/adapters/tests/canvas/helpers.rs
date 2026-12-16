@@ -842,6 +842,16 @@ pub(crate) fn wait_for_status(f: &Fixture, run_id: &str, want: &str) -> Json {
     }
 }
 
+/// Waits for the workspace lock to be free, which is a moment after the state of the run reads its end. A start or a
+/// resume sent in that moment is refused `already_running`.
+pub(crate) fn wait_for_free_lock(project: &Path) {
+    let until = Instant::now() + Duration::from_secs(10);
+    while FileRunLock::peek(project).unwrap() != Peek::Free {
+        assert!(Instant::now() < until, "the workspace lock stayed held");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// A process that holds the workspace lock, as a run of another `konductor` would.
 pub(crate) struct OtherOwner(pub(crate) Child);
 

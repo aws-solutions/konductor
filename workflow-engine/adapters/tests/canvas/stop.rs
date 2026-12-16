@@ -269,15 +269,6 @@ fn signed_in_with_live(live: Live) -> Fixture {
 // ---------------------------------------------------------------------------------------------------------------
 // A stop request, as an owner that looks for the marker sees it
 
-/// Waits for the workspace lock to be free, which is a moment after the state of the run reads its end.
-fn wait_for_free_lock(project: &Path) {
-    let until = Instant::now() + Duration::from_secs(10);
-    while FileRunLock::peek(project).unwrap() != Peek::Free {
-        assert!(Instant::now() < until, "the workspace lock stayed held");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
 #[test]
 fn a_marker_ends_a_held_run_with_the_stage_blocked_stopped() {
     let _serial = one_at_a_time();

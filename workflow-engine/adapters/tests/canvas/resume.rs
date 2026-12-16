@@ -39,6 +39,7 @@ fn halted_at_review(f: &Fixture, text: &str) -> String {
         .unwrap()
         .to_string();
     wait_for_status(f, &run_id, "halted");
+    wait_for_free_lock(f.project.path());
     f.entry.replies.lock().unwrap().clear();
     run_id
 }
@@ -556,6 +557,7 @@ fn halted_library_run(f: &Fixture, stem: &str) -> String {
         .unwrap()
         .to_string();
     wait_for_status(f, &run_id, "halted");
+    wait_for_free_lock(f.project.path());
     f.entry.replies.lock().unwrap().clear();
     // `flow view` records where a run started from; the test entry does not.
     let state = state_path(f, &run_id, "state.json");
