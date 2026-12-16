@@ -273,10 +273,13 @@ impl<R: Read> Read for CappedReader<R> {
 /// decompressed bytes (via `CappedReader`) and total entry count (via
 /// `MAX_ENTRY_COUNT`), each checked mid-stream/mid-iteration.
 ///
-/// Thin, test-only wrapper around `unpack_dist_archive_with_limit`
-/// fixed to the real caps. Production calls that function directly.
-#[allow(dead_code)]
-fn unpack_dist_archive(archive_bytes: &[u8], dest_root: &Path) -> Result<(), RemoteInstallError> {
+/// Thin wrapper around `unpack_dist_archive_with_limit` fixed to the
+/// real caps. `flow view` uses it for the canvas page packed into the
+/// binary.
+pub(crate) fn unpack_dist_archive(
+    archive_bytes: &[u8],
+    dest_root: &Path,
+) -> Result<(), RemoteInstallError> {
     unpack_dist_archive_with_limit(
         archive_bytes,
         dest_root,
@@ -293,8 +296,6 @@ fn unpack_dist_archive(archive_bytes: &[u8], dest_root: &Path) -> Result<(), Rem
 /// entries per test. This is the real production function despite not
 /// being `pub`: `install_from_remote_bytes_named_with_limit` calls it
 /// directly with the real fixed caps on every GitHub-release install.
-/// `unpack_dist_archive` above only exists so tests can name those caps
-/// by their constants.
 fn unpack_dist_archive_with_limit(
     archive_bytes: &[u8],
     dest_root: &Path,

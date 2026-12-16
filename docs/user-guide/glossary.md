@@ -43,6 +43,11 @@ The intermediate representation `konductor synth` builds by parsing `agents/`, `
 `agent-sops/`, and then writes per-runtime output from.
 
 
+### Canvas
+
+The workflow canvas: a page in your browser that draws a **recipe** as stage cards, edits it and runs
+it. `konductor flow view` starts it. See [Use the canvas](workflows/use-the-canvas.md).
+
 ### Claude Code
 
 Anthropic's command-line AI assistant, invoked as `claude`. One of the two supported
@@ -131,9 +136,12 @@ the software development lifecycle they automate, and the names are the same on 
 ### Konductor CLI
 
 The `konductor` command-line program. Handles setup, content build, lifecycle, and diagnostics:
-`install`, `update`, `uninstall`, `doctor`, `init`, `synth`, `verify-run`, and `metrics`. It does
-**not** run SDLC workflows — that is the **agents**' job.
+`install`, `update`, `uninstall`, `doctor`, `init`, `synth`, `flow`, `verify-run`, and `metrics`.
+It does not run **SOPs**; that is the **agents**' job. It does run **recipes**, with `konductor flow run`.
 
+### Library
+
+The **recipes** built into `konductor`. You name one as `library/<name>`, such as `library/k-plan`.
 
 ### Maker-checker
 
@@ -180,12 +188,21 @@ commands, no git operations. The **mux and cmux orchestrators** are read-only by
 with `k-pre-cr-critique`), it means the SOP never modifies source files, creates commits, or runs
 builds or tests.
 
+### Recipe
+
+A YAML file that lists **stages**, which `konductor flow` runs in order. The command line and the file
+paths call it a workflow. See [Workflows](workflows/README.md).
+
 ### RFC 2119
 
 The internet standards convention giving `MUST`, `MUST NOT`, `SHOULD`, and `MAY` precise
 requirement levels. **SOPs** use this wording deliberately, so an agent can distinguish a hard
 rule from a preference.
 
+
+### Run
+
+One pass through a **recipe**. Its state is kept in `.konductor/runs/<run-id>/`.
 
 ### Runtime
 
@@ -217,6 +234,10 @@ A written, numbered procedure an **agent** follows to complete a complex task co
 **RFC 2119** Constraints and an Expected Output, and sometimes a Quality **Gate** and
 Troubleshooting section. 19 ship; 18 are user-facing. Contrast **skill**.
 
+### Stage
+
+One step of a **recipe**. Each stage hands its prompt to one **agent**, in a fresh session.
+
 ### STRIDE
 
 The threat-modeling taxonomy — Spoofing, Tampering, Repudiation, Information disclosure, Denial of
@@ -241,6 +262,11 @@ named by the `tiers_source` config key.
 Terminal multiplexers supported by `konductor-mux-orchestrator`, which auto-detects whichever is
 active and dispatches specialists into separate panes.
 
+
+### Trust
+
+Your yes to a **recipe** before it runs. `konductor flow trust <name>` asks for it and keeps it in
+`~/.konductor/trust.json`, for this project only.
 
 ---
 
