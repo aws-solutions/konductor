@@ -151,6 +151,21 @@ would stop the run, and spends nothing.
    bytes or more, under one run id, ledger and cap. Each trim record names its piece and sits beside the whole-file
    record.
 
+To change a baseline later, `cap unit-author` takes these flags. Each writes a new file and leaves the signed one
+alone; a person signs the new one.
+
+| Flag | What it does | Cost |
+| --- | --- | --- |
+| `--briefs FILE` | the briefs to write tasks from (default the unit's `briefs.json`) | as the write |
+| `--add-task ID --from BASELINE` | writes one new task, from brief ID, into a copy of the baseline | one call |
+| `--rewrite FILE --from BASELINE` | writes the tasks listed in FILE again, with one fix and then drop and record | paid |
+| `--add-pieces --from SIGNED_BASELINE` | adds the piece each task tests (from the briefs) to the signed tasks, for trim runs | free |
+| `--repin --from SIGNED_BASELINE --reviewer NAME --reviewed ID,ID` | pins a signed baseline to today's unit text as a new unsigned draft, with a record of who reviewed which tasks | free |
+
+To read a trim record against the whole-file record, run
+`cap unit-stage --whole RECORD --trim RECORD` (free). `--repeat K` on a paid unit run asks a Kth set of quick answers
+to the same tasks, with its own judgments and record, to measure the noise.
+
 How each paid call is kept safe:
 
 - It is a one-turn `kiro-cli chat` with no tools, in a scratch home folder under the work folder, with only the

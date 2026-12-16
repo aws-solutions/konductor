@@ -184,6 +184,9 @@ Tests: `bench/runner/test/judge-family-one-rule.test.js` and `kp-family.test.js`
   [judging](../reference.md#judging) for the rules and `--reask-unquoted`.
 - **Calibration in a report.** `report --judge-calibration FILE` shows each judge's kappa against a person beside
   its pack score. The file is written by the maintainers' rating-sheet scorer (below).
+- **A slow judge.** `--judge-timeout-sec N` sets how long one judge call may take before it counts as failed.
+- **No stored verdicts.** With `--criteria-pack`, `--no-cache` serves no earlier verdict and stores none: every call
+  is live and a new conversation.
 
 ## Appendix C: the maintainers' tools
 

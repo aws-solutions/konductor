@@ -279,6 +279,14 @@ the keep-or-prune record format beside each call (`decisions/records/`).
   their median. With fewer, nothing is judged and the record says NO DATA, "not enough judge families" first. How
   the panel is chosen and calibrated is in [the judge panel guide](how-to/judge-panel.md).
 - **Coverage.** A reading must count at least 12 of every 16 tasks, in each batch as well as pooled.
+- **Fixing a baseline.** For a source fixed after its review, `--review-only --redo <batch>` sets that batch's saved
+  review aside and asks again; `--reviewer amazon-ergo` (or `gpt-5.6-luna`) picks a calibrated family that wrote
+  none of the source. `--rewrite-gone <old-baseline-dir> --reviewer <family>` rewrites only the rules whose quote left
+  `SKILL.md`, keeps every other rule and task, and reviews once a batch (3 calls at most).
+- **Signing a copy.** `cap baseline-sign --from-label TEXT` records where the signed folder came from, for a draft
+  that does not sit in `bench/cap/baseline-drafts`.
+- **Neighbour skills in the selection test.** `cap select --neighbours FILE` maps request ids to skills close to the
+  one under test. A should-load request where only a listed neighbour loaded counts as neither a hit nor a miss.
 - **Drafts.** `--baselines bench/cap/baseline-drafts` runs the stub on a draft baseline. Its record is labelled draft,
   its whole-skill call stays NO DATA, and a paid run refuses that folder.
 - **Renamed or folded skills** stay NO DATA until a person records an approved migration in

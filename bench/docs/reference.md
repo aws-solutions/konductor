@@ -1156,6 +1156,11 @@ runs reports a same-named arm that resolved to a different SHA as "arm changed" 
   (hidden tests, checks, rubric) and autonomy (askedUser) columns next to it.
 - A ref must exist locally; builds need the cargo offline cache or `--cargo-online`; a directory snapshot leaves
   out ignored files; a ref without `cli/konductor-rs` and `mcp` fails fast with the reason.
+- `pr-plan --no-vanilla` plans the refs against each other and the base only, with no vanilla arm.
+- The study reports: `refs-report --manifest FILE` reads the runs against another suite manifest (its tasks and arms) than
+  `references-read.manifest`, and
+  `probe-report --canary-token-file FILE` gives the exact canary token of a constraints-probe run. Both studies are
+  described in `bench/docs/studies/`.
 
 ## Autonomy tier
 Does a change need less help from the user? Every other prompt ends "Do not ask me questions", so no run ever asks.
@@ -1469,6 +1474,10 @@ The scenario pack (schema v3 tasks under `bench/scenarios/<batch>/<id>.json`) ha
   run's `noisy` flag, so the task lands in "Second run for noisy tasks" (FW-35). The graders are fixed code: the free
   dry run scores each answer three times and must agree (`t8-deploy-deterministic.test.js` checks the task that
   flipped most), so a high sd is the agents' answers moving, not the grader.
+- `scenarios ready [DIR] --batch tN` says which pack tasks of one batch may enter a pilot wave. `--ids` prints the
+  ready ids as a comma list for `run --tasks`; `--ids --late` prints the ones not ready yet.
+- `pack write --version X.Y.Z --name NAME --include DIR,DIR` writes a task pack manifest for the folders you include.
+  `--content-lock FILE` names the content lock the pack carries.
 
 ## How to read results
 - Tokens are not exposed by kiro-cli; credits are the cost measure. `estTokens` is characters / 4.

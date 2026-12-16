@@ -16,8 +16,9 @@ const { FLAGS } = require('../lib/cli-flags.js');
 const BENCH = path.join(__dirname, '..', '..');
 const REPO = path.join(BENCH, '..');
 const BASELINE_FILE = path.join(__dirname, 'docs-cover-cli-baseline.json');
-// The size of the baseline when it was made. It may only go down.
-const BASELINE_MAX = 43;
+// The size of the baseline. It may only go down: it was 43 when the test was made, and 0 once those flags were
+// documented.
+const BASELINE_MAX = 0;
 
 /** The text of every docs page: bench/README.md, scripts/bench/README.md and bench/docs/**, without the dated records. */
 function docsText() {
@@ -54,7 +55,10 @@ test('every bench.js command is named on a docs page', () => {
 
 test('every bench.js flag is named on a docs page, except the shrink-only baseline', () => {
   const text = docsText();
-  const baseline = JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')).flags;
+  // Each entry is { flag, reason }: a flag left out of the docs needs a written reason.
+  const entries = JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')).flags;
+  for (const e of entries) assert.ok(e && typeof e.flag === 'string' && typeof e.reason === 'string' && e.reason.trim(), `baseline entry without a reason: ${JSON.stringify(e)}`);
+  const baseline = entries.map((e) => e.flag);
   assert.ok(baseline.length <= BASELINE_MAX, `the baseline grew to ${baseline.length}; it may only shrink (max ${BASELINE_MAX})`);
   const missing = [...new Set(Object.values(FLAGS).flat())].filter((f) => !namesFlag(text, f));
   assert.deepEqual(missing.filter((f) => !baseline.includes(f)), [], 'a flag no docs page names: document it (or, only when it is internal, list it)');

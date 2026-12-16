@@ -63,7 +63,9 @@ The prune report is a recommendation, never a deletion. A person decides, with t
 3. Run `cap trigger --mode live` on a handful of queries to cross-check the proxy. A kappa below 0.6, or fewer than 12
    queries, means "proxy not validated".
 4. Plan a lift run with `cap plan --mode lift --profile detailed` (pass `--tasks id,id` when the registry links no lift task), with a base arm and an A/A copy of it, on tasks the arm without the skill does not already pass. The detailed profile asks for at least 5 replicates and at least 8 scenarios, and prints the controls step.
-5. Run the controls first: `cap controls --out DIR`, run what it prints, then `cap controls --check`. If the check
+5. Run the controls first: `cap controls --out DIR`, run what it prints, then check the run, naming its arms:
+   `cap controls --check RUN --base-arm ARM --keep ARM --prune ARM --aa ARM --extra-tasks DIR`. `--keep` is the arm
+   with the planted helpful skill, `--prune` the one with the decoy, and `--aa` the repeat of the base. If the check
    exits 1, read no skill verdict from the study.
 6. Check the judges against a person before you trust a judged lift. `cap review --run DIR` writes a static page with
    the calibration sample's outputs side by side under blind letters. `cap review-import --ratings FILE --key DIR/calibration/review-key/review-key.json`
@@ -158,6 +160,15 @@ confidence. You keep the file by hand; the report reads it and never writes it.
   something; hits do not.
 - **Mixed refs.** The report keeps usage per ref. Do not read one overall rate across refs that list different skills.
 
+## Other flags you may need
+
+| Flag | Command | What it does |
+| --- | --- | --- |
+| `--acting-agent A` | `cap variant`, `cap plan`, `cap trigger` | the agent that receives the task (default `konductor`, or the registry's acting agent) |
+| `--as-is` | `cap variant` | builds the base ref unchanged, as an arm to compare against |
+| `--vanilla` | `cap plan` | adds a vanilla arm to the printed plan |
+| `--tree DIR` | `cap nudge-preview` | the built arm folder whose hook output is previewed |
+
 ## Worked example: `delegation-protocol`
 
 The skill tells the orchestrator how to build a delegation prompt with eight labelled sections. A variant without it
@@ -230,6 +241,22 @@ sections, moved or removed), or keep it.
 5. Before the next study, run `cap criteria --study DIR` (free, advisory) and read `criteria/criteria.md`. A rubric
    item that always passes or always fails, or that the judges disagree on, gave the study no information. Reword,
    replace or drop it in the task files.
+
+Flags that change what `cap skill-plan` and `cap skill-study` plan:
+
+| Flag | What it changes |
+| --- | --- |
+| `--tasks-per-skill N` | how many tasks each skill is studied on |
+| `--max-sections N` | how many sections of a needed skill get their own remove and move arms (default 3) |
+| `--min-section-bytes N` | the smallest section worth its own arm |
+| `--large a,b`, `--large-top N` | which skills count as large: the ones named, or the N largest (default 12) |
+| `--duplicates a:b,c:d` | pairs of near-duplicate skills to study together |
+| `--credits-per-run X`, `--sec-per-run N`, `--judge-usd-per-run X` | the cost and time per run the estimate uses when no observed figure exists (`X` may be `low,mid,high`) |
+| `--screen`, `--screen-tasks N` | one shared wave 1 for skills that enter through the same agent, on at most N common tasks |
+| `--control-reps N` | replicates of the known-answer controls (default 5) |
+| `--wave-budget-credits X` | a credit limit for each wave of the study |
+
+`cap decide --no-patches` writes the calls without the patch files.
 
 How a call is made, in order: the controls passed; there is an A/A arm; scores are on a 0 to 1 scale; at least 15 runs
 per side; the skill loaded in at least 30% of control runs. Then the delete arm is read against the control:
