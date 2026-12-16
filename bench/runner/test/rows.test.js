@@ -780,16 +780,17 @@ test('row 60 is one blind Ergo doc call on the #644 packet, as row 58, in its ow
     'R60 E1 doc amazon-ergo - reports/skill-fix-review-packet-644-2026-12-14.md']);
 });
 
-test('row 65 is the 6-call prompt cache check: one grok outcome judge job on its own run folder, cap $0.20, approved by the owner (12-16)', () => {
+test('row 65 is the 6-call prompt cache check: one grok outcome judge job on its own run folder, cap $0.60, approved by the owner (12-16)', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '65');
   assert.equal(r.script, 'scripts/bench/job.js');
   assert.equal(r.checkout, 'r65-bench');
-  assert.deepEqual(r.caps, [{ via: 'fixed', value: 0.2, unit: 'USD' }]);
-  assert.equal(r.approved, 'owner 12-16: 6-call check, cap $0.20');
+  // 12-16: the plan's p90 for the 6 calls is $0.59, so the owner raised the cap from $0.20.
+  assert.deepEqual(r.caps, [{ via: 'fixed', value: 0.6, unit: 'USD' }]);
+  assert.equal(r.approved, "owner 12-16: 6-call check, cap $0.20; owner 12-16: 'Raise row 65 cap to $0.60'");
   assert.equal(r.env.AWS_PROFILE, 'default');
   assert.deepEqual(r.each, [['judge', '--scale', 'outcome', '--skills', 'adversarial-code-review-pass-schema', '--run', 'k65-cache', '--config', 'worktrees/r65-bench/bench/ops/row65/config-65.json']]);
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row65', 'config-65.json'), 'utf8'));
-  assert.deepEqual([config.max_usd, config.total_cap_usd], [0.2, 0.2]);
+  assert.deepEqual([config.max_usd, config.total_cap_usd], [0.6, 0.6]);
   assert.deepEqual(config.only_tasks, ['adversarial-code-review-pass-schema-rules-1', 'adversarial-code-review-pass-schema-rules-8']);
   assert.equal(config.models.judges.grok, 'us.xai.grok-4.7');
 });
