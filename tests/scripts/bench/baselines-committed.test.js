@@ -45,9 +45,8 @@ const MAX_TASKS_PER_BATCH = 8;
 const MIN_TASKS_PER_BATCH = 5;
 const BATCHES_PER_SKILL = 2;
 
-// Skills whose chosen agent the arm builder refuses today (the agent prompt puts the skill and another declared skill on
-// one line), so `plan` shows them as `invalid agent spec` and no run can start on them. The list shrinks when the
-// agent prompt gets a line for each skill.
+// Skills whose chosen agent the arm builder refuses. None today; add a skill here when `plan` shows `invalid agent spec`
+// for it.
 const SKILLS_WITH_REFUSED_AGENT = [];
 
 test('every committed baseline passes the per-skill format check against the live skills/', () => {
