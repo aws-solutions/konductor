@@ -17,7 +17,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { parseStream, aggregateStream } = require('../runner/lib/stream.js');
+const { parseStream, aggregateStream, runErrorOf } = require('../runner/lib/stream.js');
+const { UNAVAILABLE_ERROR } = require('../judge/outage.js');
 const sb = require('../runner/lib/sandbox.js');
 const { buildChildEnv } = require('../runner/lib/env.js');
 // The ledger and pin helpers live in creditledger.js (pure, no child_process) so a dry run can load them alone.
@@ -149,11 +150,18 @@ function paidCall({ model, prompt, out, ledger, cap, workDir, bin, sha, authDb =
   }
   fs.writeFileSync(`${out}.stream.jsonl`, r.stdout ?? '');
   fs.writeFileSync(`${out}.err`, `${r.stderr ?? ''}${r.error ? `\n${r.error.message}\n` : ''}`);
-  const agg = aggregateStream(parseStream(r.stdout ?? '').events);
+  const { events } = parseStream(r.stdout ?? '');
+  const agg = aggregateStream(events);
   const finished = agg.runFinishedStatus === 'success' && agg.meteringEntries > 0;
   const counted = countedOf(agg.credits, finished, reserve);
   settleCredits({ ledger, id, at, label, model, counted, reserve, extra: { real: agg.meteringEntries ? agg.credits : null, rc: r.status, finished } });
-  if (!finished || !agg.finalText) throw new Error(`${label}: ${model} gave no finished reply (exit ${r.status}); counted ${counted} credits, see ${out}.err`);
+  if (!finished || !agg.finalText) {
+    // The stream's runError names why (a provider outage reads "temporarily unavailable"); `outage` marks it for a caller
+    // that waits outages out (cap/rulevote.js), with the judges' pattern (bench/judge/outage.js).
+    const why = runErrorOf(events);
+    const e = new Error(`${label}: ${model} gave no finished reply (exit ${r.status})${why ? `: ${why}` : ''}; counted ${counted} credits, see ${out}.err`);
+    throw Object.assign(e, { outage: Boolean(why) && UNAVAILABLE_ERROR.test(why) });
+  }
   const reply = { model, text: agg.finalText, real: agg.credits, counted };
   fs.writeFileSync(done, `${JSON.stringify(reply, null, 2)}\n`);
   return { ...reply, resumed: false };

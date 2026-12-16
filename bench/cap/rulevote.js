@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { familyOf } = require('../judge/family.js');
+const { OUTAGE_BACKOFF_MS } = require('../judge/outage.js');
 const { leakCheck } = require('../../scripts/bench/lib/writer-gates.js');
 const { rulesSensitiveProblems } = require('../../scripts/bench/lib/rules-extract-checks.js');
 
@@ -27,6 +28,39 @@ const PANEL_FILE = path.join(__dirname, '..', 'judge', 'calibrated-panel.json');
 const SEATS = 3;
 const REASON_CHARS = 600;
 const KEPT_RULE = 'kept = endorsed by at least 2 of 3 seats and style only for fewer than 2 of 3';
+
+/** The exit code of an outage stop: the judge job's systemic stop (scripts/bench/job.js STOP_EXIT_CODES), so rows read both alike. */
+const OUTAGE_EXIT = 9;
+
+/** A vote seat still unavailable after the outage waits; its message says where a rerun resumes. */
+class SeatOutage extends Error {}
+SeatOutage.prototype.exitCode = OUTAGE_EXIT;
+
+/** How the vote waits (synchronous, as the paid calls are); tests swap `sleep`. */
+const clock = { sleep: (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms), now: () => Date.now() };
+
+/**
+ * One seat's vote on one rule, with the judges' outage handling (bench/judge/outage.js, as scripts/bench/lib/judge-job.js
+ * waitOutOutage): a reply that failed for a provider outage (`error.outage`, set by cap/paidcall.js) is asked again in a new
+ * counted call after 2, 5 and 10 min; then the seat stops with SeatOutage. Any other error is thrown at once.
+ */
+function askSeat({ call, step, seat, prompt, sleep = clock.sleep, log = console.error }) {
+  const since = new Date(clock.now()).toISOString().slice(11, 16);
+  let last;
+  for (let n = 0; n <= OUTAGE_BACKOFF_MS.length; n++) {
+    if (n) {
+      log(`  ${seat} unavailable: waiting ${OUTAGE_BACKOFF_MS[n - 1] / 60000} min before asking ${step} again (try ${n} of ${OUTAGE_BACKOFF_MS.length})`);
+      sleep(OUTAGE_BACKOFF_MS[n - 1]);
+    }
+    try {
+      return call(step, seat, prompt, readVote);
+    } catch (e) {
+      if (!e.outage) throw e;
+      last = e;
+    }
+  }
+  throw new SeatOutage(`seat ${seat} unavailable after waits of 2, 5 and 10 min (since ${since} UTC) on ${step}: ${last.message}. The saved votes stay; a rerun resumes from ${step}`);
+}
 
 /** The seats of the vote: the judges of the calibrated panel file, in its order. */
 function voteSeats(file = PANEL_FILE) {
@@ -114,7 +148,7 @@ function ruleList(skill, record) {
  * writer model. Writes vote.json and rule-list.md in `workDir`. Returns { rules: the kept rules, dropped: [{ q, why }] }.
  * Throws before any call when the seats break the family rule or the request context fails a gate.
  */
-function voteRules({ skill, skillMd, ruleSet, call, seats = voteSeats(), writer = 'glm-5', workDir }) {
+function voteRules({ skill, skillMd, ruleSet, call, seats = voteSeats(), writer = 'glm-5', workDir, sleep }) {
   assertSeats(seats, writer);
   const gates = gateProblems(skill, skillMd, ruleSet);
   if (gates.context.length) throw new Error(`${skill}: the request_context fails the leak gates, so no seat may see it:\n  ${gates.context.join('\n  ')}`);
@@ -124,7 +158,7 @@ function voteRules({ skill, skillMd, ruleSet, call, seats = voteSeats(), writer 
     if (gates.byRule.has(i)) entry.why = `leak gate: ${gates.byRule.get(i).join('; ')}`;
     else {
       const prompt = votePrompt({ requestContext: ruleSet.request_context, scenarioHint: rule.h, outcome: rule.o });
-      for (const seat of seats) entry.votes[seat] = call(`vote.r${String(i + 1).padStart(2, '0')}.${seat}`, seat, prompt, readVote);
+      for (const seat of seats) entry.votes[seat] = askSeat({ call, step: `vote.r${String(i + 1).padStart(2, '0')}.${seat}`, seat, prompt, sleep });
       entry.why = dropReason(Object.values(entry.votes));
       entry.kept = entry.why === null;
     }
@@ -138,4 +172,4 @@ function voteRules({ skill, skillMd, ruleSet, call, seats = voteSeats(), writer 
   };
 }
 
-module.exports = { SEATS, KEPT_RULE, voteSeats, assertSeats, votePrompt, readVote, dropReason, voteRules };
+module.exports = { SEATS, KEPT_RULE, OUTAGE_EXIT, SeatOutage, clock, voteSeats, assertSeats, votePrompt, readVote, dropReason, voteRules };

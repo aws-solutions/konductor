@@ -18,7 +18,7 @@ const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -344,6 +344,57 @@ test('paid author with the vote: the draft keeps only the voted rules, the votes
   const again = r.calls().length;
   withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, vote: true }));
   assert.equal(r.calls().length, again, 'a rerun reads the saved votes');
+});
+
+// A provider outage at a vote seat (row 46c, 12-16: Ergo 'temporarily unavailable' ended the row with a generic exit 2)
+// is waited out as a judge seat waits (bench/judge/outage.js: 2, 5, 10 min), each ask a new counted call.
+test('paid author with the vote: a seat that is unavailable twice is waited out (2 and 5 min) and the vote ends; each try is counted', (t) => {
+  const r = rig(t);
+  const waits = [];
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_UNAVAILABLE: 'amazon-ergo:2', FAKE_KP_COUNTER: path.join(r.root, 'counter') };
+  const res = withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, vote: true, sleep: (ms) => waits.push(ms) }));
+  assert.equal(res.status, 'written');
+  assert.deepEqual(waits, [2 * 60000, 5 * 60000]);
+  assert.equal(r.calls().filter((c) => c === 'amazon-ergo unavailable').length, 2);
+  assert.equal(r.calls().filter((c) => c.endsWith('skill-vote')).length, 15, 'every vote is in');
+  const settles = fs.readFileSync(r.paid.ledger, 'utf8').trim().split('\n').map(JSON.parse).filter((l) => l.type === 'settle' && /vote/.test(l.label));
+  assert.equal(settles.length, 17, '15 votes and the 2 failed tries, each its own counted call');
+  assert.equal(settles.filter((l) => !l.finished).every((l) => l.callCounted === 15), true, 'a failed try is counted at the 15 reserve');
+});
+
+test('paid author with the vote: a seat that never comes back stops cleanly with the judge outage exit code and a resume message', (t) => {
+  const r = rig(t);
+  const waits = [];
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_UNAVAILABLE: 'amazon-ergo:all', FAKE_KP_COUNTER: path.join(r.root, 'counter') };
+  const err = (() => { try { withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, vote: true, sleep: (ms) => waits.push(ms) })); } catch (e) { return e; } return null; })();
+  assert.ok(err instanceof rv.SeatOutage, `an outage stop, not ${err && err.message}`);
+  assert.equal(err.exitCode, require('../../../scripts/bench/job.js').STOP_EXIT_CODES.systemic, 'the exit code of a judge seat\'s outage stop');
+  assert.match(err.message, /amazon-ergo unavailable after waits of 2, 5 and 10 min .*vote\.r01\.amazon-ergo.*temporarily unavailable.*a rerun resumes/);
+  assert.deepEqual(waits, [2, 5, 10].map((m) => m * 60000));
+  assert.equal(r.calls().filter((c) => c === 'amazon-ergo unavailable').length, 4, 'the first ask and 3 after the waits');
+  assert.ok(!fs.existsSync(path.join(r.paid.workDir, 'vote.json')), 'no vote record from a stopped vote');
+  // The provider is back: a rerun asks only what is not saved and finishes.
+  const before = r.calls().filter((c) => c.endsWith('skill-vote')).length;
+  const res = withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, vote: true }));
+  assert.equal(res.status, 'written');
+  assert.equal(r.calls().filter((c) => c.endsWith('skill-vote')).length - before, 14, 'the saved luna vote of rule 1 is read back');
+});
+
+test('cap skill-author: an outage stop sets the outage exit code and says how to resume', (t) => {
+  const r = rig(t);
+  const { cmdSkillAuthor } = require('../../cap/skillauthor.js');
+  const lines = [];
+  const err = console.error;
+  console.error = (l) => lines.push(String(l));
+  const env = { FAKE_KP_UNAVAILABLE: 'amazon-ergo:all', FAKE_KP_COUNTER: path.join(r.root, 'counter') };
+  const sleep = rv.clock.sleep;
+  rv.clock.sleep = () => {};
+  t.after(() => { rv.clock.sleep = sleep; });
+  try {
+    withEnv(env, () => cmdSkillAuthor({ skill: SKILL, 'repo-root': r.repo, out: r.out, vote: true, cap: '1000', ledger: r.paid.ledger, work: r.paid.workDir, 'kiro-bin': FAKE, 'kiro-sha': FAKE_SHA, 'auth-db': r.paid.authDb }));
+    assert.equal(process.exitCode, 9);
+  } finally { console.error = err; process.exitCode = 0; }
+  assert.ok(lines.some((l) => /^outage: seat amazon-ergo unavailable/.test(l) && /a rerun resumes/.test(l)), lines.join('\n'));
 });
 
 test('paid author: --vote on a skill whose tasks were written without a vote is refused, not mixed', (t) => {

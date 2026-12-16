@@ -119,6 +119,20 @@ if (process.env.FAKE_KP_BROKEN_FIRST && process.env.FAKE_KP_COUNTER) {
     brokenFirst = seen < Number(n);
   }
 }
+// FAKE_KP_UNAVAILABLE=<model>:<n> with FAKE_KP_COUNTER=<file>: the first n vote calls of that model (n = all: every one)
+// fail as Kiro CLI does when the provider is down (row 46c, 12-16): a runError, no metering, no runFinished, exit 1.
+if (process.env.FAKE_KP_UNAVAILABLE && process.env.FAKE_KP_COUNTER && kind === 'skill-vote') {
+  const [m, n] = process.env.FAKE_KP_UNAVAILABLE.split(':');
+  if (m === model) {
+    const seen = fs.existsSync(process.env.FAKE_KP_COUNTER) ? Number(fs.readFileSync(process.env.FAKE_KP_COUNTER, 'utf8')) : 0;
+    fs.writeFileSync(process.env.FAKE_KP_COUNTER, String(seen + 1));
+    if (n === 'all' || seen < Number(n)) {
+      if (process.env.FAKE_KP_LOG) fs.appendFileSync(process.env.FAKE_KP_LOG, `${model} unavailable ${process.env.HOME}\n`);
+      process.stdout.write(`${JSON.stringify({ type: 'runError', data: { stage: 'prompt', message: "Internal error (code -32603): The model you've selected is temporarily unavailable." } })}\n`);
+      process.exit(1);
+    }
+  }
+}
 // FAKE_KP_SEE_LEDGER=<ledger>:<copy>: copies the ledger as it stands during the call (the reservation test).
 if (process.env.FAKE_KP_SEE_LEDGER) {
   const [from, to] = process.env.FAKE_KP_SEE_LEDGER.split(':');

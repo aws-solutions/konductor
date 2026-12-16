@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
 const { WORST_PER_CALL, ledgerSpent, paidJson, jsonOf, ReplyUnreadable } = require('./paidcall.js');
-const { voteRules, voteSeats } = require('./rulevote.js');
+const { voteRules, voteSeats, SeatOutage } = require('./rulevote.js');
 const { avoidProblems } = require('./taskavoid.js');
 // The most rules the rules prompt asks for ("8 to 16 rules"): a plan counts this many votes before the rules exist.
 const RULES_MAX = 16;
@@ -246,7 +246,7 @@ const callerOf = (paid, skill) => (step, model, prompt, parse) => paidJson({ ...
  * plan, worst, spent, dropped, problems, redo } (redo: why a named batch was not redone, else 'redone'). The source the
  * writer's replies make and a record of drops go in the work dir.
  */
-function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo = null, vote = false }) {
+function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo = null, vote = false, sleep }) {
   const skillMd = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
   const steps = path.join(paid.workDir, 'steps');
   // `redo` names one batch or several, comma-separated (the parser joins a repeated --redo-batch).
@@ -270,7 +270,7 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo
   const call = callerOf(paid, skill);
   let ruleSet = rulesWithRepair(call, steps, skillMd);
   if (vote) {
-    const voted = voteRules({ skill, skillMd, ruleSet, call, seats, writer: WRITER, workDir: paid.workDir });
+    const voted = voteRules({ skill, skillMd, ruleSet, call, seats, writer: WRITER, workDir: paid.workDir, sleep });
     if (voted.rules.length < 3) throw new Error(`${skill}: the vote kept ${voted.rules.length} rules (3 needed); see rule-list.md`);
     ruleSet = { ...ruleSet, rules: voted.rules, dropped: [...ruleSet.dropped, ...voted.dropped] };
   }
@@ -485,7 +485,16 @@ function authorWith(opts, { skill, repo }) {
   }
   // KP_RULE_VOTE=1 turns the vote on from a launcher (run-skill-review.sh is at its line ceiling, D-462).
   const vote = Boolean(opts.vote) || process.env.KP_RULE_VOTE === '1';
-  const r = authorSkill({ skill, repo, out, paid, dryRun: Boolean(opts['dry-run']), redo: val(opts['redo-batch']) ?? null, vote });
+  let r;
+  try {
+    r = authorSkill({ skill, repo, out, paid, dryRun: Boolean(opts['dry-run']), redo: val(opts['redo-batch']) ?? null, vote });
+  } catch (e) {
+    // A vote seat in a provider outage is a clean stop with the judges' outage exit code, not a generic failure (row 46c).
+    if (!(e instanceof SeatOutage)) throw e;
+    console.error(`outage: ${e.message}`);
+    process.exitCode = e.exitCode;
+    return;
+  }
   if (r.redo) console.log(`redo-batch ${val(opts['redo-batch'])} of ${skill}: ${r.redo}`);
   if (r.status === 'planned') {
     for (const p of r.plan) console.log(`${p.done ? 'done' : 'todo'}  ${p.step}  ${p.model}`);
