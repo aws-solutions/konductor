@@ -200,14 +200,13 @@ is opening.
 ### The Library
 
 The **Library** view lists recipes shipped by the server. Ready entries open
-read-only with their Library description, the same Design drawing and YAML
-pane as a recipe file, and no components tray, Add stage, Save, Undo, Redo,
+read-only with their Library description, the same Design drawing and YAML pane
+as a recipe file, and no components tray, the Add button, Save, Undo, Redo,
 Delete stage, Move up or Move down. The read-only note says to copy the recipe
 to change or run it. **Copy and edit** asks for a recipe name, copies the entry
-into the workflows folder, where recipes live, and
-opens the copy in Design so it can be edited, saved and run. Planned entries
-come last, under **Upcoming**, and show what they are waiting for, with no
-button to open or copy them.
+into the workflows folder, where recipes live, and opens the copy in Design so
+it can be edited, saved and run. Planned entries come last, under **Upcoming**,
+and show what they are waiting for, with no button to open or copy them.
 
 After **Start from Library** the copy button reads **Copy and run**, and the
 copy opens on Run.
@@ -1128,7 +1127,7 @@ recipe holds and **Fit**. Undo and Redo are left out there because there is no
 draft to step, and so is the pill: the flow check reads the text being edited
 in Design, which neither view holds.
 
-The view has three columns. The left column keeps Add stage above a
+The view has three columns. The left column keeps the Add button above a
 Components tray, and a read-only recipe has no left column. Undo and Redo sit
 on the floor bar, with the rest of the controls of the drawing. The tray lists
 the agents from the server and can be filtered. One line above the cards says
@@ -1395,10 +1394,10 @@ breaks.
   text to copy: the alert offers no **Copy my version** for it, and the load
   replaces it with nothing kept. Note such a change down before loading the
   file again.
-- **A read-only recipe** (the server says `read_only`) can be looked at, and
-  a stage can be selected. Its name and agent cannot be changed. Prompt fields
-  and YAML stay readable and copyable but cannot be changed. The components
-  tray, **Add stage**, **Undo**, **Redo**, **Delete stage**, **Move up** and
+- **A read-only recipe** (the server says `read_only`) can be looked at, and a
+  stage can be selected. Its name and agent cannot be changed. Prompt fields and
+  YAML stay readable and copyable but cannot be changed. The components tray,
+  the **Add** button, **Undo**, **Redo**, **Delete stage**, **Move up** and
   **Move down** are not shown, and neither is **Save** beside the drawing;
   **Save** in the page header and the undo shortcuts are off. A note says why,
   and each disabled button stays focusable and gives the same reason in a
@@ -1414,11 +1413,11 @@ breaks.
   proxy), the sentence adds that the changes on the page are lost when the
   launch address is opened again. A check that meets a lost session says so at
   once, under "The session is lost", as no save can work then.
-- **Focus and keys.** Everything above works with the keyboard: Tab to **Add
-  stage** and press Enter; the new stage's name has focus. A button that is off
-  (Save, Add stage, Delete stage) stays focusable and gives the reason in a
-  tooltip, so focus stays on the button that was pressed, for instance Save
-  while it saves.
+- **Focus and keys.** Everything above works with the keyboard: Tab to the
+  **Add** button and press Enter; the new stage's name has focus. A button that
+  is off (Save, the Add button, Delete stage) stays focusable and gives the
+  reason in a tooltip, so focus stays on the button that was pressed, for
+  instance Save while it saves.
 - **Switching views.** The draft lives in `App`, so it is kept when you switch
   views. A run uses the saved file, not the draft.
 
@@ -1730,9 +1729,9 @@ refuses leaves it on show.
   the recipe, so the run is still waiting and the way back to the command
   stays open. Such a start shows this notice and no red alert: the two said
   the same thing twice, and the server's own sentence for the refusal is in
-  the dialog the notice opens. Every other refusal keeps its alert. Another
-  reason is one member of `AttentionReason` and one row of words; the ribbon,
-  the row and the notice need no change.
+  the dialog the notice opens. Every other refusal keeps its alert. Adding a
+  reason takes one member of `AttentionReason` and one row of words; the
+  ribbon, the row and the notice need no change.
 
 - While Design has changes that are not saved, a note at the top of the Run
   view says that a run uses the saved recipe, so the draft is not what runs.
