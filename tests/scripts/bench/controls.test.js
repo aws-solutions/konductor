@@ -245,7 +245,7 @@ test('selection: dose-ladder is split off the skills, and the ladder must pass i
     assert.throws(() => selectedLadder(layout), /cannot be read/);
   }));
 
-test('driver: the controls are known names, plan refuses the ladder, and a missing or broken ladder is a usage error', () =>
+test('driver: the controls are known names, plan prices the ladder, and a missing or broken ladder is a usage error', () =>
   helpers.withTmp((dir) => {
     const root = controlRoot(dir);
     const layout = createLayout({ root });
@@ -254,12 +254,10 @@ test('driver: the controls are known names, plan refuses the ladder, and a missi
       return { code: bench.main(args, io, {}), io };
     };
     assert.equal(run('plan', '--skills', CONVENTION, '--root', root).code, 0);
-    const refused = run('plan', '--skills', DOSE_LADDER, '--root', root);
-    assert.equal(refused.code, bench.EX_USAGE);
-    assert.match(
-      refused.io.errors,
-      /dose-ladder is a control of next and report/,
-    );
+    const ladder = run('plan', '--skills', DOSE_LADDER, '--root', root);
+    assert.equal(ladder.code, 0, ladder.io.errors);
+    assert.match(ladder.io.text, /dose-ladder .*ready/);
+    assert.match(ladder.io.text, /no rules reading/);
     // The listing of skills with a baseline (the future --all) never shows a control.
     const listing = run('plan', '--root', root);
     assert.equal(listing.code, 0);

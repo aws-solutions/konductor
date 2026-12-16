@@ -53,6 +53,11 @@ reference.
   starts each job it names and writes the report. It takes `skills`, `max_usd` and `max_minutes`,
   passes both limits to every `next`, and prints `STOP` with the reason when `next` stops.
   Without Crew, the quickstart in `scripts/bench/README.md` runs the same loop from a shell.
+  Setup commands help a first run: `doctor.js` checks the host and settings, `upgrade-config.js` adds the
+  settings an older file lacks, and `approve.js` is the owner's check of the rules writer for many skills.
+  `plan` prices the dose ladder and adds both controls to a selection that names a skill (`--no-controls`,
+  or `NO_CONTROLS=1` for `run-loop.sh`, leaves them out). The default `max_usd` is now 50, not 30. The
+  `vote` job refuses a skill that already has an `approval.json`.
 - `get_skill` can read a reference file of a skill with the name `<skill>/references/<file>.md`, in the
   same response shape and under the same size limit. A name that leaves the skill's `references/` folder,
   by `..` or a symlink, is refused. Before this a model that loaded a skill had no tool to read the

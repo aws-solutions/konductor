@@ -20,14 +20,14 @@ META = {
     "name": "skill-benchmark",
     "description": (
         "Runs the skill benchmark for the named skills: `next` in a loop, each job it names, then `report`. "
-        "Inputs: repo (required, absolute path of the Konductor checkout), skills (required), max_usd (default 30), "
+        "Inputs: repo (required, absolute path of the Konductor checkout), skills (required), max_usd (default 50), "
         "max_minutes (default 50, at most 55), run (default `default`), provider (`live` or `stub`). PAID unless "
         "provider is `stub`. Ends OK, STOP, RUNNING, PARTIAL or FAILED; rerun with the same inputs to resume."
     ),
     "phases": ["inputs", "run", "report"],
 }
 
-DEFAULT_MAX_USD = 30
+DEFAULT_MAX_USD = 50
 DEFAULT_MAX_MINUTES = 50
 # Crew's default run limit is 60 minutes (not tested here); 55 leaves room for the report and the last wait.
 MAX_MINUTES_LIMIT = 55

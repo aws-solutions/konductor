@@ -1636,7 +1636,7 @@ test('a projection above max_usd with what the run already spent refuses the job
         ts: '2026-11-10T11:00:00.000Z',
         run: layout.runId,
         label: 'earlier',
-        usd: 28.3,
+        usd: 48.3,
         status: 'ok',
         model: 'claude-sonnet-5-5',
         cost_source: 'reported',
@@ -1648,7 +1648,7 @@ test('a projection above max_usd with what the run already spent refuses the job
     assert.equal(summary.status, 'refused');
     assert.match(
       summary.refused.join('\n'),
-      /the projected USD 1\.91 on top of USD 28\.30 already spent or reserved in run default is above max_usd 30/,
+      /the projected USD 1\.91 on top of USD 48\.30 already spent or reserved in run default is above max_usd 50/,
     );
     assert.equal(stub.calls.length, 0);
     assert.equal(keptFiles(layout, 'items', '.superseded-').length, 0);

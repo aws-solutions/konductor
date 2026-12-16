@@ -168,6 +168,38 @@ function createCall({
 }
 
 /**
+ * Writes a skill's vote.json and rule-list.md and returns the summary, unless the owner's approval.json was made from
+ * the vote.json on disk and the new summary differs from it. Rewriting it then would make that approval stale without
+ * a word, so the file is kept and a warning says how to vote again.
+ */
+function writeVoteSummary({ layout, entry, plan, summary }) {
+  const options = {
+    layout,
+    skill: entry.skill,
+    loaded: entry.loaded,
+    seats: plan.seats,
+    writerModel: plan.writerModel,
+  };
+  const paths = extract.writerPaths(layout, entry.skill);
+  const voteFile = vote.summaryFile(paths);
+  if (
+    fs.existsSync(approval.approvalFiles(paths).json) &&
+    fs.existsSync(voteFile)
+  ) {
+    const next = vote.summarize(options);
+    if (
+      `${JSON.stringify(next, null, 2)}\n` !== fs.readFileSync(voteFile, 'utf8')
+    ) {
+      summary.warnings.push(
+        `${entry.skill}: vote.json was not rewritten: the owner's approval was made from it, and the new summary differs; to vote again, move approval.json and approval.md aside`,
+      );
+      return next;
+    }
+  }
+  return vote.writeSummary(options);
+}
+
+/**
  * Runs a writer job. Options: layout, config, skills, step ('rules', 'vote' or 'tasks'), dryRun, log, judgeCall,
  * getCredentials, now, writer (extra options for the step: sleep, delayMs). Returns
  * { status, refused, stop, warnings, step, skills, done, pending, calls, projected_usd, results, usd, estimated }.
@@ -295,6 +327,28 @@ async function runWriter({
       }),
     );
     const pending = jobs.filter((job) => !job.done);
+    // A skill the owner has an approval for would get new votes that change the list the owner approved, so the
+    // approval goes stale; refused before any call, so no vote is paid for and then set aside.
+    const approved = loaded
+      .filter(
+        (entry) =>
+          pending.some((job) => job.skill === entry.skill) &&
+          fs.existsSync(
+            approval.approvalFiles(extract.writerPaths(layout, entry.skill))
+              .json,
+          ),
+      )
+      .map((entry) => entry.skill);
+    if (approved.length) {
+      summary.refused.push(
+        'a skill with an approval file would be voted again, which would make its approval stale; no call was made',
+        ...approved.map(
+          (skill) =>
+            `${skill}: approval.json exists; to vote again, move approval.json and approval.md aside`,
+        ),
+      );
+      return summary;
+    }
     plan = {
       jobs,
       loaded,
@@ -341,13 +395,7 @@ async function runWriter({
     try {
       if (step === 'vote')
         for (const entry of plan.loaded)
-          vote.writeSummary({
-            layout,
-            skill: entry.skill,
-            loaded: entry.loaded,
-            seats: plan.seats,
-            writerModel: plan.writerModel,
-          });
+          writeVoteSummary({ layout, entry, plan, summary });
     } catch (error) {
       if (!(error instanceof extract.WriterWriteError)) throw error;
       summary.stop = {
@@ -461,14 +509,7 @@ async function runWriter({
       summary.results = results;
       summary.usd = roundUsd(results.usd);
       const totals = plan.loaded.map(
-        (entry) =>
-          vote.writeSummary({
-            layout,
-            skill: entry.skill,
-            loaded: entry.loaded,
-            seats: plan.seats,
-            writerModel: plan.writerModel,
-          }).totals,
+        (entry) => writeVoteSummary({ layout, entry, plan, summary }).totals,
       );
       summary.results = {
         ...results,
@@ -502,13 +543,7 @@ async function runWriter({
     if (step === 'vote')
       for (const entry of plan.loaded)
         try {
-          vote.writeSummary({
-            layout,
-            skill: entry.skill,
-            loaded: entry.loaded,
-            seats: plan.seats,
-            writerModel: plan.writerModel,
-          });
+          writeVoteSummary({ layout, entry, plan, summary });
         } catch (writeError) {
           if (!(writeError instanceof extract.WriterWriteError))
             throw writeError;

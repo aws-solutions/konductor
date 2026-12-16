@@ -53,7 +53,7 @@ Once a konductor session is running inside Crew, everything in the main [Quick S
 
 ## Run the skill benchmark in Crew
 
-The skill benchmark measures whether a skill makes an agent's answers better. Its Crew workflow, `scripts/bench/workflows/skill-benchmark.py`, runs the benchmark driver in a loop and writes the report. Launch it with Crew's workflow tool, with the file's text as the source and `repo` and `skills` as its required args (`max_usd` defaults to 30 and `max_minutes` to 50; set both for a run you pay for). It starts no job past either limit and resumes when it is run again with the same args; a job already running when `max_minutes` is reached keeps running, so check its log or rerun. A stop from `next` prints `STOP` with the reason. Inputs, statuses and the by-hand loop for use without Crew are in the [skill benchmark guide](../../scripts/bench/README.md#the-crew-workflow).
+The skill benchmark measures whether a skill makes an agent's answers better. Its Crew workflow, `scripts/bench/workflows/skill-benchmark.py`, runs the benchmark driver in a loop and writes the report. Launch it with Crew's workflow tool, with the file's text as the source and `repo` and `skills` as its required args (`max_usd` defaults to 50 and `max_minutes` to 50; set both for a run you pay for). It starts no job past either limit and resumes when it is run again with the same args; a job already running when `max_minutes` is reached keeps running, so check its log or rerun. A stop from `next` prints `STOP` with the reason. Inputs, statuses and the by-hand loop for use without Crew are in the [skill benchmark guide](../../scripts/bench/README.md#the-crew-workflow).
 
 ## Gaps to verify yourself
 

@@ -1,5 +1,5 @@
 Skill benchmark plan (offline: no network, no model call, nothing spent)
-run: default | max_usd: $30.00 | judge seats: anthropic, openai, xai
+run: default | max_usd: $50.00 | judge seats: anthropic, openai, xai
 
 Skills
   brew-log     ready        agent k-developer (2 declare it, k-developer preferred)
@@ -13,7 +13,7 @@ Stages
   4  report                pending    $0.00
 
 Estimated cost (mean) of pending work: $2.78
-Upper estimate (p90) of pending work: $4.79 of max_usd $30.00: within the limit
+Upper estimate (p90) of pending work: $4.79 of max_usd $50.00: within the limit
 The per-call costs were measured on earlier runs and can differ on this one. Budget about $35 per skill.
 Spend ledger: $0.00 spent in 0 calls, $0.00 reserved. With this plan: $4.79 of total_cap_usd $100.00.
 Not checked offline: AWS credentials and Bedrock model availability. Stage 1 of a run checks them.
