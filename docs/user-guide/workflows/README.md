@@ -4,8 +4,8 @@
 
 [← User guide](../README.md)
 
-**Preview.** Workflows are new in this release, and some parts are still to come. See
-[What is not there yet](#what-is-not-there-yet).
+**Preview.** Workflows can change between releases. [What is not there yet](#what-is-not-there-yet)
+lists what this build lacks.
 
 A workflow lets the `konductor` CLI run work for you, step by step, with no chat. You write the steps
 once in a file, and Konductor runs them the same way each time.
@@ -30,11 +30,11 @@ once in a file, and Konductor runs them the same way each time.
 
 | Word | What it is |
 | --- | --- |
-| **Recipe** | A YAML file that lists stages. The command line and the file paths call it a workflow. A recipe is a workflow file. |
+| **Recipe** | A YAML file that lists stages. The command line and the file paths call it a workflow. |
 | **Stage** | One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session. |
 | **Run** | One pass through a recipe. Stages run one after the other. A blocked stage halts the run. |
 | **Goal** and **params** | What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for. |
-| **Trust** | Your yes to a recipe before it runs. Konductor asks once for each recipe text. |
+| **Trust** | Your approval of a recipe before it runs. Konductor asks again when the recipe text changes. |
 | **Library** | The recipes that ship inside `konductor`. You name one as `library/<name>`. |
 | **Canvas** | A page in your browser that shows a recipe as a drawing, and runs it. |
 
@@ -72,7 +72,7 @@ konductor flow run library/k-plan --goal "Plan the login page" --param objective
 ```
 
 - `flow check` reads the recipe and lists each problem with its place in the file.
-- `flow trust` shows what the recipe will run and asks you to say yes. See [Trust](#trust).
+- `flow trust` shows what the recipe will run and asks you to approve it. See [Trust](#trust).
 - `flow run` runs each stage in turn and prints where it is. `k-plan` writes its plan to `work-plan.md`, and its notes to `plan/`.
 
 **Names.** A bare name such as `my-recipe` is looked up in `.konductor/workflows/` of the project, then in
@@ -92,16 +92,16 @@ through a small one with no AI first.
 
 ## Trust
 
-A stage runs an agent with your rights. So some recipes run only after you say yes to them:
+A stage runs an agent with your rights. So some recipes run only after you approve them:
 
 - every recipe in the project's `.konductor/workflows/`
 - every recipe with a `run` check, which starts a program
 - every recipe with a stage that sets `typed_input: true`
 - every recipe, when the repository has tool configuration files
 
-`konductor flow trust <name>` shows what the recipe will run and asks. A yes is kept in
+`konductor flow trust <name>` shows what the recipe will run and asks. Your approval is kept in
 `~/.konductor/trust.json`, for this project only. If the recipe text changes, Konductor asks again.
-`konductor flow trust --revoke <name>` removes the yes.
+`konductor flow trust --revoke <name>` removes it.
 
 `flow run` also asks, when it runs in a terminal. With no terminal, an untrusted recipe exits `77`.
 
@@ -141,11 +141,11 @@ secret. The values of `--goal` and `--param` show as `<hidden>` in `~/.konductor
 | Code | Meaning for `flow` |
 | --- | --- |
 | `0` | No errors, or the run passed |
-| `1` | The run halted, `flow verify` said `failed`, or `flow stop` found no run going |
+| `1` | The run halted, `flow verify` said `failed`, or `flow stop` found no active run |
 | `64` | A usage error, such as a name that matches no recipe, or no `.konductor/` in the git project (run `konductor init`) |
 | `65` | The recipe has errors. `flow check` lists them |
-| `74` | `flow view` found no page, could not unpack its page, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable `HOME` |
-| `75` | Another run is going in this project |
+| `74` | `flow view` found no page, could not unpack the page in the program, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable `HOME` |
+| `75` | Another run is active in this project |
 | `77` | The recipe is not trusted, and you said no or there was no terminal |
 
 The [CLI reference](../reference.md#exit-code-contract) has the codes of every command.
@@ -154,8 +154,7 @@ The [CLI reference](../reference.md#exit-code-contract) has the codes of every c
 
 ## What is not there yet
 
-This build reads the keys of slice 3a. `flow check` reports a later key as `NOT_SUPPORTED_BY_THIS_BUILD`
-and names the slice that adds it. Not there yet:
+`flow check` reports a key this build does not read as `NOT_SUPPORTED_BY_THIS_BUILD`. Not there yet:
 
 - loops (`on_fail`, `max_iterations`)
 - human gates (`human_review`, `human_input`)

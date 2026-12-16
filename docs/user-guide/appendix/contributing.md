@@ -358,8 +358,8 @@ for it by name and check the steps match what you wrote.
 
 The workflow engine and the canvas page each have a developer guide:
 
-- [workflow-engine/README.md](https://github.com/aws-solutions/konductor/blob/main/workflow-engine/README.md): the engine that `konductor flow` runs recipes with, and the Library recipes
-- [workflow-canvas/README.md](https://github.com/aws-solutions/konductor/blob/main/workflow-canvas/README.md): the canvas page, its API, and how to build and test it
+- [workflow-engine/README.md](../../../workflow-engine/README.md): the engine that `konductor flow` runs recipes with, and the Library recipes
+- [workflow-canvas/README.md](../../../workflow-canvas/README.md): the canvas page, its API, and how to build and test it
 
 To use recipes rather than change them, see [Workflows](../workflows/README.md).
 

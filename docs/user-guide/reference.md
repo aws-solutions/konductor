@@ -208,7 +208,7 @@ An **empty** `config.yml` is not an error — every field falls through to its d
 | `77` | `EXIT_NOT_TRUSTED` | `flow` only. The recipe is not trusted and you said no, there was no terminal, or a `--trust` hash did not match. Also a project root that would be the home folder |
 
 For `flow`, `1` is a run that halted, a `flow verify` that says `failed`, or a `flow stop` for a run
-that is not going, and `65` is a recipe with errors. [Workflows](workflows/README.md#exit-codes) has
+that is not active, and `65` is a recipe with errors. [Workflows](workflows/README.md#exit-codes) has
 the `flow` codes on one page.
 
 ### Why `64` and not `2`
@@ -420,7 +420,7 @@ JSON or Markdown you can read and change — see
 | `.konductor/workflows/<name>.yml` | You, or the canvas (a new recipe or a Library copy) | No |
 | `.konductor/runs/<run-id>/` | `konductor flow run`, and runs started from the canvas | **Yes**, by the `runs/` line the run adds to `.konductor/.gitignore` |
 | `~/.konductor/workflows/<name>.yml` | You, by hand | Outside the repo |
-| `~/.konductor/trust.json` | `konductor flow trust`, and a yes to a trust question | Outside the repo |
+| `~/.konductor/trust.json` | `konductor flow trust`, and an approval at a trust question | Outside the repo |
 
 
 ## Agent roster

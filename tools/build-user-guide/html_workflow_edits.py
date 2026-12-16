@@ -14,11 +14,12 @@ result, and those entries' results already include these edits.
 import json
 
 # The Markdown links the screenshots by a path outside docs/, which GitHub Pages does
-# not serve. shortcut: pinned to the commit that added the chapter, so the pictures do
-# not move when the e2e captures are retaken; bump the sha when the chapter changes.
+# not serve. shortcut: pinned to a commit on integration/workflow-canvas that holds
+# these PNGs, so the pictures do not move when the e2e captures are retaken. Re-pin to
+# a main commit once the canvas reaches main.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "04716ed6f4202ee84101592c0a99d2f18e93310d/workflow-canvas/e2e/screenshots/"
+    "f992ab1cf15ffc957a9e2fd0fb08f47c6c9dc3a1/workflow-canvas/e2e/screenshots/"
 )
 
 
@@ -43,16 +44,15 @@ def _page(key, eyebrow, title, intro, prev, nxt, sections):
 
 _WORKFLOWS = _page(
     "workflows", "WORKFLOWS / PREVIEW", "Workflows (Preview)",
-    "A workflow lets the konductor CLI run work for you, step by step, with no chat. You write the steps once in a file, and Konductor runs them the same way each time.",
+    "A workflow lets the konductor CLI run work for you, step by step, with no chat. You write the steps once in a file, and Konductor runs them the same way each time. Workflows can change between releases. What is not there yet, at the end of this page, lists what this build lacks.",
     ["sop-orch", "Orchestration and orientation"], ["wf-canvas", "Use the canvas"],
     [
-        _sec("wf-preview", "Preview", "Preview", note="Workflows are new in this release, and some parts are still to come. See What is not there yet, at the end of this page."),
         _sec("wf-words", "The words", "The words", h1="WORD", h2="WHAT IT IS", rows=[
-            {"k": "Recipe", "v": "A YAML file that lists stages. The command line and the file paths call it a workflow. A recipe is a workflow file."},
+            {"k": "Recipe", "v": "A YAML file that lists stages. The command line and the file paths call it a workflow."},
             {"k": "Stage", "v": "One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session."},
             {"k": "Run", "v": "One pass through a recipe. Stages run one after the other. A blocked stage halts the run."},
             {"k": "Goal and params", "v": "What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for."},
-            {"k": "Trust", "v": "Your yes to a recipe before it runs. Konductor asks once for each recipe text."},
+            {"k": "Trust", "v": "Your approval of a recipe before it runs. Konductor asks again when the recipe text changes."},
             {"k": "Library", "v": "The recipes that ship inside konductor. You name one as library/<name>."},
             {"k": "Canvas", "v": "A page in your browser that shows a recipe as a drawing, and runs it."},
         ]),
@@ -70,19 +70,19 @@ _WORKFLOWS = _page(
                     "Run a Library recipe in a git project. k-plan breaks a goal into tasks, and asks for an objective. The project needs a .konductor/ folder, so run konductor init there once first:"],
              code='konductor init\nkonductor flow check library/k-plan\nkonductor flow trust library/k-plan\nkonductor flow run library/k-plan --goal "Plan the login page" --param objective="Add a login page"',
              bullets=["flow check reads the recipe and lists each problem with its place in the file.",
-                      "flow trust shows what the recipe will run and asks you to say yes. See Trust.",
+                      "flow trust shows what the recipe will run and asks you to approve it. See Trust.",
                       "flow run runs each stage in turn and prints where it is. k-plan writes its plan to work-plan.md, and its notes to plan/.",
                       "Names. A bare name such as my-recipe is looked up in .konductor/workflows/ of the project, then in ~/.konductor/workflows/, then in the Library. library/<name> names a Library recipe only.",
                       "Params. Give --param name=value once for each param. A param you leave out takes its default. A required param with no default must be given. konductor flow show <name> prints the recipe as JSON, params included.",
                       "Harness. If you installed Konductor for both Kiro CLI and Claude Code, or for neither, add --harness kiro-cli or --harness claude. With one install, that one is used."],
              note="To write your own recipe, follow Your first workflow (docs/guides/your-first-workflow.md in the repository). It walks through a small one with no AI first."),
         _sec("wf-trust", "Trust", "Trust",
-             paras=["A stage runs an agent with your rights. So some recipes run only after you say yes to them:"],
+             paras=["A stage runs an agent with your rights. So some recipes run only after you approve them:"],
              bullets=["every recipe in the project's .konductor/workflows/",
                       "every recipe with a run check, which starts a program",
                       "every recipe with a stage that sets typed_input: true",
                       "every recipe, when the repository has tool configuration files"],
-             note="konductor flow trust <name> shows what the recipe will run and asks. A yes is kept in ~/.konductor/trust.json, for this project only. If the recipe text changes, Konductor asks again. konductor flow trust --revoke <name> removes the yes. flow run also asks, when it runs in a terminal. With no terminal, an untrusted recipe exits 77."),
+             note="konductor flow trust <name> shows what the recipe will run and asks. Your approval is kept in ~/.konductor/trust.json, for this project only. If the recipe text changes, Konductor asks again. konductor flow trust --revoke <name> removes it. flow run also asks, when it runs in a terminal. With no terminal, an untrusted recipe exits 77."),
         _sec("wf-stop", "Stop and verify a run", "Stop and verify a run",
              bullets=["Stop. konductor flow stop <run-id> asks a run to stop. The run ends its open session, marks that stage STOPPED and halts. This can take about 12 seconds. Ctrl+C in the terminal of flow run stops it too.",
                       "Verify. konductor flow verify <run-id> runs the recipe's checks again, once, and prints passed, failed or unverified (the recipe has no check).",
@@ -97,15 +97,15 @@ _WORKFLOWS = _page(
         ], note="Kept stage output hides values that look like secrets. This is best effort, and it can miss a short secret. The values of --goal and --param show as <hidden> in ~/.konductor/logs/konductor.log."),
         _sec("wf-exit", "Exit codes", "Exit codes", h1="CODE", h2="MEANING FOR FLOW", rows=[
             {"k": "0", "v": "No errors, or the run passed"},
-            {"k": "1", "v": "The run halted, flow verify said failed, or flow stop found no run going"},
+            {"k": "1", "v": "The run halted, flow verify said failed, or flow stop found no active run"},
             {"k": "64", "v": "A usage error, such as a name that matches no recipe, or no .konductor/ in the git project (run konductor init)"},
             {"k": "65", "v": "The recipe has errors. flow check lists them"},
-            {"k": "74", "v": "flow view found no page, could not unpack its page, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable HOME"},
-            {"k": "75", "v": "Another run is going in this project"},
+            {"k": "74", "v": "flow view found no page, could not unpack the page in the program, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable HOME"},
+            {"k": "75", "v": "Another run is active in this project"},
             {"k": "77", "v": "The recipe is not trusted, and you said no or there was no terminal"},
         ], note="The CLI reference has the codes of every command."),
         _sec("wf-later", "What is not there yet", "What is not there yet",
-             paras=["This build reads the keys of slice 3a. flow check reports a later key as NOT_SUPPORTED_BY_THIS_BUILD and names the slice that adds it. Not there yet:"],
+             paras=["flow check reports a key this build does not read as NOT_SUPPORTED_BY_THIS_BUILD. Not there yet:"],
              bullets=["loops (on_fail, max_iterations)", "human gates (human_review, human_input)", "parallel stages (parallel)",
                       "one recipe that uses another (uses)", "a model for each stage (model)", "resume from the terminal"],
              note="Next: Use the canvas."),
@@ -114,10 +114,9 @@ _WORKFLOWS = _page(
 
 _CANVAS = _page(
     "wf-canvas", "WORKFLOWS / USE THE CANVAS", "Use the canvas (Preview)",
-    "The canvas is a page in your browser. It draws a recipe as a column of stage cards, lets you edit it, and runs it. The page talks only to a small server that konductor flow view starts on your own machine.",
+    "The canvas is a page in your browser. It draws a recipe as a column of stage cards, lets you edit it, and runs it. The page talks only to a small server that konductor flow view starts on your own machine. The canvas can change between releases.",
     ["workflows", "Workflows (Preview)"], ["agents", "Agents reference"],
     [
-        _sec("cv-preview", "Preview", "Preview", note="The canvas is new in this release. The pictures on this page come from the page's tests, so the recipe names in them are test names."),
         _sec("cv-start", "Start the canvas", "Start the canvas",
              paras=["Install konductor with scripts/konductor-install.sh, or run konductor update --cli. Then run konductor flow view in your project. The page is built into the program.",
                     "The project must be a git project with a .konductor/ folder. Run konductor init there once. Then:"],
@@ -155,12 +154,12 @@ _CANVAS = _page(
              imgs=[_img("next-run-params.png", "The Run panel with its params")],
              note="A run uses the saved file. Save your edits first."),
         _sec("cv-trust", "Trust, when you press Run", "Trust, when you press Run",
-             paras=["Some recipes run only after you say yes to them. A recipe in your project is one of them. See Trust on the Workflows page for the full list.",
-                    "When you press Run on such a recipe, the terminal that runs flow view shows the recipe text and asks you to answer y or n. You have about 12 seconds. A yes covers the recipe text only. The goal and params of each run are not covered. Read them under 'Filled in for each Run' before you answer."],
+             paras=["Some recipes run only after you approve them. A recipe in your project is one of them. See Trust on the Workflows page for the full list.",
+                    "When you press Run on such a recipe, the terminal that runs flow view shows the recipe text and asks you to answer y or n. You have about 12 seconds. Your approval covers the recipe text only. The goal and params of each run are not covered. Read them under 'Filled in for each Run' before you answer."],
              bullets=["Answer y, and the run starts.", "Answer n, and the page says the recipe was not trusted.",
                       "If nobody answers, or the question cannot be asked, the page shows this dialog:"],
              imgs=[_img("next-run-trust-required.png", "The trust dialog")],
-             note="It gives a konductor flow trust <name> command with a Copy button. Run that command in a terminal, answer its question, and press Run again. The page itself cannot trust a recipe. If you close the dialog, Trust this recipe on the page opens it again. Trust covers the recipe text. If you save a change, you are asked again."),
+             note="It gives a konductor flow trust <name> command with a Copy button. Run that command in a terminal, answer its question, and press Run again. The page itself cannot trust a recipe. If you close the dialog, Trust this recipe on the page opens it again. If you save a change, you are asked again."),
         _sec("cv-watch", "Watch a run", "Watch a run",
              paras=["Each stage card shows its state and its latest lines. Pick a card to see that stage in the Agent view on the side: what it is doing now, how long it has taken, and what its agent prints.",
                     "When a stage has passed or is blocked, Kept output shows what its session gave back."],
@@ -187,7 +186,7 @@ _CANVAS = _page(
              paras=["Open a halted run in Runs. A stopped run counts as halted. Press Resume in its head.",
                     "Resume starts a new run. It begins at the first stage that did not pass, and keeps the stages that passed, with their outputs. It uses the recipe and the params the old run kept. The new run's head says Resumed from and links to the old run.",
                     "Resume is refused when the recipe file has changed since the old run, or when an output of a passed stage is gone or has changed."],
-             note="Resume is off while another run is going, and says why. There is no resume from the terminal."),
+             note="Resume is off while another run is active, and says why. There is no resume from the terminal."),
         _sec("cv-remote", "On a remote host", "On a remote host",
              paras=["The server listens on 127.0.0.1 only. To use the canvas on a remote host, forward one port over ssh, with the same number on both ends. Then run flow view on the host with that port:"],
              code="ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8123:127.0.0.1:8123 <host>\nkonductor flow view --port 8123",
@@ -276,7 +275,7 @@ WORKFLOW_EDITS = [
     ("home: not a workflow runner",
      "<div>Not a workflow runner. The CLI installs, configures, and diagnoses — there is no " + _HOME_MONO.format("konductor review") + ".</div>",
      "<div>Not an SOP runner. The CLI installs, configures, and diagnoses, and there is no " + _HOME_MONO.format("konductor review")
-     + ". It does run recipes, with " + _HOME_MONO.format("konductor flow run") + ": see <a href=\"#/workflows\">Workflows</a>.</div>"),
+     + ". " + _HOME_MONO.format("konductor flow run") + " runs recipes: see <a href=\"#/workflows\">Workflows</a>.</div>"),
     ("home: recipes line",
      "<div>Editable — routing rules and quality gates are files you can read and change.</div>",
      "<div>Recipes the CLI runs (Preview). A recipe is a YAML file of stages. " + _HOME_MONO.format("konductor flow run")
@@ -289,7 +288,7 @@ WORKFLOW_EDITS = [
     ("concepts: CLI does not run SOPs",
      "It does <strong style=\"color:var(--tx);font-weight:600\">not</strong> run SDLC workflows. Running a workflow means talking to an agent, not typing a " + _m("konductor") + " subcommand.",
      "It does not run SOPs. Running an SOP means talking to an agent, not typing a " + _m("konductor")
-     + " subcommand. It does run recipes (Preview): " + _m("konductor flow run") + " runs a YAML file of stages, one fresh agent session per stage. See <a href=\"#/workflows\">Workflows</a>."),
+     + " subcommand. " + _m("konductor flow run") + " runs recipes (Preview): a YAML file of stages, one fresh agent session per stage. See <a href=\"#/workflows\">Workflows</a>."),
     # ---- prerequisites ---------------------------------------------------------
     ("prerequisites: Rust row",
      _PREREQ_ROW.format(border=";border-bottom:1px solid var(--bd)", k="A Rust toolchain",
@@ -345,7 +344,7 @@ WORKFLOW_EDITS = [
      '{"k":"74 (EXIT_RECORD)","v":"flow only. flow view found no page folder, cannot unpack the page in the program, will not serve it, or cannot bind its port. Also a trust record that cannot be kept, or no usable HOME"},'
      '{"k":"75 (EXIT_ALREADY_RUNNING)","v":"flow only. Another run (or flow verify) is active in the workspace"},'
      '{"k":"77 (EXIT_NOT_TRUSTED)","v":"flow only. The recipe is not trusted and you said no, there was no terminal, or a --trust hash did not match. Also a project root that would be the home folder"},'
-     '{"k":"1 and 65 under flow","v":"1 is a run that halted, a flow verify that says failed, or a flow stop for a run that is not going. 65 is a recipe with errors. The Workflows page has the flow codes on one page"},'),
+     '{"k":"1 and 65 under flow","v":"1 is a run that halted, a flow verify that says failed, or a flow stop for a run that is not active. 65 is a recipe with errors. The Workflows page has the flow codes on one page"},'),
     ("reference: invocation log hides goal and param",
      'exit_code=0","codeLang":"EXAMPLE LINES","note":"The restrictive permissions',
      'exit_code=0\\n2026-08-13T20:16:40Z argv=[\\"konductor\\", \\"flow\\", \\"run\\", \\"review\\", \\"--goal\\", \\"<hidden>\\", \\"--param=<hidden>\\"] exit_code=0",'
@@ -362,7 +361,7 @@ WORKFLOW_EDITS = [
      '{"k":".konductor/workflows/<name>.yml","v":"you, or the canvas (a new recipe or a Library copy) · no"},'
      '{"k":".konductor/runs/<run-id>/","v":"konductor flow run, and runs started from the canvas · YES, by the runs/ line the run adds to .konductor/.gitignore"},'
      '{"k":"~/.konductor/workflows/<name>.yml","v":"you, by hand · outside the repo"},'
-     '{"k":"~/.konductor/trust.json","v":"konductor flow trust, and a yes to a trust question · outside the repo"}]'),
+     '{"k":"~/.konductor/trust.json","v":"konductor flow trust, and an approval at a trust question · outside the repo"}]'),
     # ---- troubleshooting -------------------------------------------------------
     ("troubleshooting: section 10",
      '        code: "konductor doctor" })\n    ]\n  },\n  help: {',
@@ -377,7 +376,7 @@ WORKFLOW_EDITS = [
                 {"k": "The canvas server could not start", "v": "The system gave no port. · Try again, or name one with --port"},
             ],
             bullets=["Exit 64, \"no .konductor/ found, run konductor init\". The git project has no .konductor/ folder. Run konductor init at the top of the project, then run the command again.",
-                     "Exit 75. Another run is going in this project. Only one runs at a time. Wait for it to end, or stop it with konductor flow stop <run-id>.",
+                     "Exit 75. Another run is active in this project. Only one runs at a time. Wait for it to end, or stop it with konductor flow stop <run-id>.",
                      "Exit 77. The recipe needs your trust, and you said no or there was no terminal. Run konductor flow trust <name> in a terminal and answer y. A run from your home folder also exits 77; run it inside a project."],
             note="See Trust on the Workflows page for which recipes need trust.")
      + "\n    ]\n  },\n  help: {"),
@@ -401,7 +400,7 @@ WORKFLOW_EDITS = [
      "recording an ISO-8601 UTC timestamp, the argument vector (with the values of --goal and --param hidden), and the exit code. Directory mode 0700"),
     ("glossary: Konductor CLI and Library",
      'install, update, uninstall, doctor, init, synth, and metrics. It does not run SDLC workflows — that is the agents\' job." },\n',
-     'install, update, uninstall, doctor, init, synth, flow, verify-run, and metrics. It does not run SOPs; that is the agents\' job. It does run recipes, with konductor flow run." },\n'
+     'install, update, uninstall, doctor, init, synth, flow, verify-run, and metrics. It does not run SOPs; that is the agents\' job. konductor flow run runs recipes." },\n'
      '        { k: "Library", v: "The recipes built into konductor. You name one as library/<name>, such as library/k-plan." },\n'),
     ("glossary: Recipe",
      '        { k: "RFC 2119", v:',
@@ -418,7 +417,7 @@ WORKFLOW_EDITS = [
     ("glossary: Trust",
      '        { k: "tmux / zellij", v: "Terminal multiplexers supported by konductor-mux-orchestrator, which auto-detects whichever is active and dispatches specialists into separate panes." }\n',
      '        { k: "tmux / zellij", v: "Terminal multiplexers supported by konductor-mux-orchestrator, which auto-detects whichever is active and dispatches specialists into separate panes." },\n'
-     '        { k: "Trust", v: "Your yes to a recipe before it runs. konductor flow trust <name> asks for it and keeps it in ~/.konductor/trust.json, for this project only." }\n'),
+     '        { k: "Trust", v: "Your approval of a recipe before it runs. konductor flow trust <name> asks for it and keeps it in ~/.konductor/trust.json, for this project only." }\n'),
     # ---- contributing ----------------------------------------------------------
     ("contributing: working on workflows",
      '      sec("cb-back", "Contributing changes back", "Contributing changes back", {',
