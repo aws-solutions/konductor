@@ -31,14 +31,6 @@ reference.
   or `NO_CONTROLS=1` for `run-loop.sh`, leaves them out). The default `max_usd` is 50. The `vote` job
   refuses a skill that already has an `approval.json`.
 
-### Changed
-
-- `frontend-development` reports behaviour bugs and crashes as CRITICAL and inline style as IMPORTANT (#644).
-- `task-decomposition` keeps the user's estimates, gives the critical path and owns every risk (#645).
-- `sprint-planning` writes tracker-ready items with acceptance criteria and a risk line (#646).
-- `k-architect` and `k-product-manager` each get a Maker-Checker clause for `doc-accuracy-analyzer` and `decision-research` (#689).
-- The release check now covers tag-pinned links in `SKILL.md` files (`scripts/check-kiro-power-import-url-version.sh`, #578).
-
 ## [2.1.0] - 2026-12-07
 
 ### Upgrade notes
