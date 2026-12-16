@@ -15,6 +15,7 @@ import './run-view.css';
 import {
   joinedGoalSentence,
   NOTE_GOAL_CHARS,
+  type TerminalAsk,
   type TrustRefused,
 } from './run-start';
 import { STOP_FAILED, stopNote } from './run-stop';
@@ -27,18 +28,28 @@ import type { RunController } from './use-run-controller';
 const PARAMS_NOT_KNOWN =
   'The API does not give back the other params a run was started with.';
 
-// TrustDialog reads its refusal from the same execution state shape.
-function trustStateOf(trust: TrustRefused | undefined): ExecutionState {
-  if (!trust) return { phase: 'idle' };
+// TrustDialog reads its refusal from the same execution state shape, and the
+// terminal question a held start is expected to wait on as a start.
+function trustStateOf(
+  trust: TrustRefused | undefined,
+  asking: TerminalAsk | undefined,
+): ExecutionState {
+  if (!trust) {
+    return asking ? { phase: 'starting', asking } : { phase: 'idle' };
+  }
   return {
     phase: 'error',
     message: trust.message,
     started: false,
     trust: {
+      message: trust.message,
       fix: trust.fix,
       goal: trust.goal,
       refusal: trust.refusal,
       ...(trust.closed === true ? { closed: true as const } : {}),
+      ...(trust.afterQuestion === true ? { afterQuestion: true as const } : {}),
+      ...(trust.declined === true ? { declined: true as const } : {}),
+      ...(trust.reason !== undefined ? { reason: trust.reason } : {}),
     },
   };
 }
@@ -73,6 +84,7 @@ export function RunView({
   harnessOfThisRun = workflowOfThisRun,
   workflowChanged = false,
   workflowName,
+  projectPath,
   reasonSentence = () => undefined,
   unsaved = false,
   liveOutputReason,
@@ -108,6 +120,8 @@ export function RunView({
   workflowChanged?: boolean;
   /** The name of the open workflow, for its trust command. */
   workflowName?: string;
+  /** The project folder the header shows, named in the trust dialog. */
+  projectPath?: string;
   /** The sentence for the reason code of a blocked stage. */
   reasonSentence?: ReasonSentence;
   /** Whether Design has changes that a run will not use. */
@@ -198,8 +212,9 @@ export function RunView({
         </Alert>
       )}
       <TrustDialog
-        state={trustStateOf(controller.trust)}
+        state={trustStateOf(controller.trust, controller.terminalAsk)}
         workflowName={workflowName}
+        projectPath={projectPath}
         onRunAgain={controller.runAgain}
         onClose={controller.closeTrust}
       />

@@ -14,6 +14,23 @@ reference.
 
 ### Added
 
+- The workflow canvas page opens its trust dialog as soon as Run is pressed on a recipe that is not trusted, when
+  `flow view` can ask about it in its terminal. The dialog, titled "Trust this recipe to run it", says to answer `y` in
+  the flow view terminal (it waits about 12 seconds), then names the second way: run the command in a terminal in the
+  project folder the header shows, then press Run again. The start is sent all the same. It closes when the start
+  answers with a run, turns into the refused dialog when the start answers `trust_required` or `trust_declined`, and
+  closes with that answer's own message for any other answer. Every refused dialog shows the server's reason, one
+  line that names the ways to go on, and the command once, with Copy, Close and Run again. The line comes from the
+  `reason` of the error body, not from the server's sentence: after a timeout it says that Run again asks, after a pause
+  or while a run is using the project it says to press Run again, and while `flow view` is stopping it says to start it
+  again and shows no command; a body with no `reason`, or one the page does not know, gets the command-only line.
+  "This page cannot trust a recipe." shows once, last. The note after Start from Library and the review step of New
+  recipe name both ways to trust: press Run and answer `y` in the flow view terminal, or run the command, which has a
+  Copy button. Pressing Run itself after a question reads the trust afresh, as Run again does. On the Runs place, a trust refusal ends with "press Resume again". A
+  trusted recipe, a
+  recipe the terminal cannot ask about, a file saved since it was read, and a server that sends no `trusted` field open
+  no dialog before the answer. The page still cannot grant trust, and no route, `Host` or `Origin` check or token
+  changed.
 - The workflow canvas API tells the page whether the open recipe is trusted before Run is pressed. A workflow document
   (`getWorkflow`, `openWorkflow`, `createWorkflow`, `copyLibraryWorkflow` and `getLibraryWorkflow`) gains the read-only
   booleans `trusted` and `can_ask_trust`. `trusted` is true when the stored bytes would start with no trust question,
@@ -153,10 +170,10 @@ reference.
   names the folder of the built page. `workflow-canvas/api/corpus/` holds workflow files and their diagnostics that
   the stub and the Rust loader both check.
 - - The canvas server answers `stage_fields` on the workflow, `listAgents` and `listRuns`, and its session reports
-  `konductor_version`, `capabilities` and `limits`, so the page loads on the real server as it does on the stub.
-  The `capabilities` of the session list all 14 operations. A run's state document keeps its `goal`, so `flow run --json`
-  prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
-  with an empty goal.
+    `konductor_version`, `capabilities` and `limits`, so the page loads on the real server as it does on the stub.
+    The `capabilities` of the session list all 14 operations. A run's state document keeps its `goal`, so `flow run --json`
+    prints it too, and a run folder is made with mode 0700 and its `state.json` with 0600; a document from before reads
+    with an empty goal.
 - The workflow canvas reads the session's `capabilities` and greys the Library and New recipe with a plain reason on a server that does not serve them, instead of showing its 404.
 - The Run view follows a run by reading `GET /api/runs/{id}` on a server that does not serve the event stream, so stage states and the end of the run still show.
 - Each run folder holds `events.jsonl`, a log of its stage changes and its end, and `konductor flow view` serves it
@@ -394,8 +411,7 @@ Read these before upgrading from 1.2.0.
     review gate).
 - **A custom cmux completion hook must read `KONDUCTOR_DONE_KEY`.** `cmux-dispatch` renamed the
   variable it exports to the pane. The bundled hook still falls back to `CMUX_WORKSPACE_ID`.
-- **A group- or world-writable dispatch registry is refused**, such as one created under umask
-  002. Run `chmod 700` on it.
+- **A group- or world-writable dispatch registry is refused**, such as one created under umask 002. Run `chmod 700` on it.
 - **Specialists no longer spawn other agents.** They finish their part and hand the next step,
   or a proposed parallel split, back to the orchestrator. Spawn tools are blocked for
   specialists on Kiro CLI v2, Kiro CLI v3 and Claude Code. A workflow that relied on a
@@ -676,14 +692,14 @@ Read these before upgrading from 1.2.0.
 - An "Install via Kiro Power" page in the user guide, and a matching section in `README.md`.
 - Manual setup docs for the AWS documentation-lookup MCP server and for Playwright.
 - A Claude Code plugin marketplace install path: `/plugin marketplace add
-  aws-solutions/konductor` then `/plugin install konductor@konductor`. See [Install via the
+aws-solutions/konductor` then `/plugin install konductor@konductor`. See [Install via the
   Claude Code plugin marketplace](docs/user-guide/tasks/install-claude-plugin-marketplace.md).
 - `tag-claude-plugin-release.yml` is a manually dispatched workflow, run after a human merges a
   plugin-candidate PR into `release/plugins`, that creates an immutable `claude-plugin-vX.Y.Z`
   tag on the merge commit -- so a `marketplace.json` entry can pin to a specific release instead
   of the branch's moving HEAD.
 - `konductor-setup`'s `run-update.sh` and `run-uninstall.sh` accept an optional `--harness
-  <name>`, forwarded to `konductor update`/`uninstall`, for a target that tracks more than one
+<name>`, forwarded to `konductor update`/`uninstall`, for a target that tracks more than one
   harness.
 
 ### Changed

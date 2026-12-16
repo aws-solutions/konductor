@@ -57,6 +57,7 @@ import { PARAMS_LOADING, type ParamsState } from './run-view/run-params';
 import { RunGoalMenu } from './run-view/RunGoalMenu';
 import { RunView } from './run-view/RunView';
 import { stopAnnouncement } from './run-view/run-stop';
+import { currentTrustHint } from './run-view/trust-hint';
 import { RunsView } from './runs-view/RunsView';
 import {
   resumedForEarlierRecipe,
@@ -349,6 +350,7 @@ export function App({
       ? {
           name: libraryPick.document.name,
           extras: libraryPick.document.extras,
+          trust: currentTrustHint(libraryPick.document),
           source: {
             view: libraryPick.document.view,
             text: libraryPick.document.text ?? '',
@@ -396,6 +398,8 @@ export function App({
         ? {
             start: (params, signal) =>
               nextPorts.startRun(runName, params, signal),
+            // Built beside `start`, so both name the document that runs.
+            readTrust: (signal) => nextPorts.readTrust(runName, signal),
             readEvents,
             readRunState,
             listRuns: (signal) => nextPorts.listRuns(signal),
@@ -447,6 +451,10 @@ export function App({
       ? {}
       : { declaredChecks: runInputs.extras.checks }),
     ports: nextRunPorts,
+    // What the server said of trust for the file this Run would start, only
+    // while it still describes the saved bytes: a save that changed them, or
+    // a server before 1.39.0, leaves the page not knowing.
+    trust: libraryRun ? libraryRun.trust : currentTrustHint(document),
     // Only once there is a session: the page has no run of its own to keep
     // before one, and the controller drops the run of the session it is
     // handed a new one in place of.
@@ -543,6 +551,9 @@ export function App({
                 stageInput={stageInput}
                 unsaved={libraryRun ? false : unsaved}
                 {...(runName === undefined ? {} : { workflowName: runName })}
+                {...(session?.projectRoot === undefined
+                  ? {}
+                  : { projectPath: session.projectRoot })}
                 {...(liveOutputReason === undefined
                   ? {}
                   : {

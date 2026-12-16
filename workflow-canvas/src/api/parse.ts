@@ -17,6 +17,7 @@ import type {
   StageKind,
   StageOutput,
   StageView,
+  TrustHint,
   WorkflowDocument,
   WorkflowView,
 } from './types';
@@ -346,15 +347,31 @@ export function parseSession(body: unknown): Session {
   };
 }
 
+// The trust fields of a document, or `undefined` unless both are booleans: a
+// server before contract 1.39.0 leaves them out, and one that says only half
+// is not believed. Either way the page does not know, and not knowing never
+// reads as trusted.
+function parseTrust(
+  document: Json,
+  hash: string | null,
+): TrustHint | undefined {
+  const { trusted, can_ask_trust: canAsk } = document;
+  return typeof trusted === 'boolean' && typeof canAsk === 'boolean'
+    ? { trusted, canAsk, hash }
+    : undefined;
+}
+
 /** Reads a `WorkflowDocument`; unknown fields are ignored. */
 export function parseWorkflowDocument(body: unknown): WorkflowDocument {
   const document = objectOf(body);
   const text = document.text;
-  const hash = document.hash;
+  const hash = document.hash === null ? null : stringOf(document.hash);
+  const trust = parseTrust(document, hash);
   return {
     name: stringOf(document.name),
     text: text === null ? null : stringOf(text),
-    hash: hash === null ? null : stringOf(hash),
+    hash,
+    ...(trust === undefined ? {} : { trust }),
     readOnly: booleanOf(document.read_only),
     view: parseView(document.view),
     diagnostics: parseDiagnostics(document.diagnostics),
