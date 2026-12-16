@@ -218,6 +218,7 @@ reference.
 
 ### Changed
 
+- The workflow canvas and workflow engine READMEs open with a short start guide and a table of contents.
 - `flow run`, `flow trust` and `flow verify` ask `Trust 'plan' (8bb804da)? [y/N]`, and a `y` or `yes` confirms, where
   they asked you to type the first 8 characters of the trust hash. `flow run` and `flow verify` add `and run it` or
   `and verify it` after the name, and `flow trust` does not, because it runs nothing. The question names the workflow

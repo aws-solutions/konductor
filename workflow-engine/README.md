@@ -1,111 +1,270 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
+<div align="center">
+
+<img src="../docs/assets/konductor-workflows.svg" alt="Konductor workflows mark: the Konductor K tile joined to three stage cards" width="300" />
+
 # Workflow engine
 
-The Rust workspace behind `konductor flow`. It reads a workflow file, checks it against the rules in
-[the specification](../docs/design/workflows-spec.md) and runs it. The design and the plan are in
-[docs/design/workflows.md](../docs/design/workflows.md) and [docs/design/workflows-plan.md](../docs/design/workflows-plan.md).
+**The Rust code that checks and runs Konductor workflows.**
 
-This is step 1f-3 of the plan: the file format and its checks (1c), the stage prompt and the runner on the `fake`
-harness (1d), trust (1e), the process launcher with the `kiro-cli` harness (1f-1), the `claude` harness (1f-2), and the
-optional ACP harnesses (1f-3). It has no canvas server yet.
+</div>
+
+> [!NOTE]
+> **Preview.** Workflows are a preview feature. The workflow format and the
+> engine can still change between releases.
+
+The engine reads a workflow file, checks it against the rules in
+[the specification](../docs/design/workflows-spec.md) and runs it, one stage after
+another. The design and the plan are in [docs/design/workflows.md](../docs/design/workflows.md)
+and [docs/design/workflows-plan.md](../docs/design/workflows-plan.md).
+
+## Start here
+
+Build and test the engine, then check a shipped recipe with the CLI that uses it:
+
+```bash
+cd workflow-engine
+cargo test --locked
+cd ../cli/konductor-rs
+cargo run --locked -- flow check library/k-plan
+```
+
+The crates need Rust 1.89 or later. [Build and test](#build-and-test) has the full
+set of checks.
+
+## Contents
+
+- [How it fits together](#how-it-fits-together)
+- [Crates](#crates)
+- [ACP harnesses](#acp-harnesses)
+- [Keys and slices](#keys-and-slices)
+- [Reading agent definitions](#reading-agent-definitions)
+- [Build and test](#build-and-test)
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    CLI["konductor flow<br/>(cli/konductor-rs)"] --> AD["workflow-adapters"]
+    AD --> CORE["workflow-core"]
+    PAGE["canvas page<br/>(workflow-canvas)"] -->|"HTTP on 127.0.0.1"| SRV["canvas server<br/>(adapters canvas/)"]
+    SRV --- AD
+    classDef k fill:#7C5CFF,color:#ffffff,stroke:#7C5CFF
+    classDef d fill:#0B0A12,color:#ffffff,stroke:#3DDC97
+    class CLI,PAGE k
+    class AD,CORE,SRV d
+```
+
+| Part | Where | What it does |
+| ---- | ----- | ------------ |
+| `workflow-core` | `core/` | The format, the checks, the stage prompt and the runner. Does no IO. |
+| `workflow-adapters` | `adapters/` | Everything that touches the world: files, the run store, the lock, trust, the harnesses and the canvas server. |
+| `konductor flow` | `../cli/konductor-rs/` | The command. It takes both crates as path dependencies, owns the signal handlers and passes the run entry to the canvas server. |
+| Canvas server | `adapters/src/canvas/` | What `konductor flow view` serves: the API of [the canvas contract](../workflow-canvas/api/openapi.yaml) and the built page. |
+| Canvas page | `../workflow-canvas/` | The browser page. See [its README](../workflow-canvas/README.md). |
+| Library recipes | `library/` | The workflows built into the binary (`adapters/src/shipped.rs`). |
+| Examples | `examples/` | Example workflows. The engine tests check `hello-plan.yml`, and the CLI tests use the others. |
 
 ## Crates
 
-- `core` holds the format: the YAML loader, the key table, the checks, the diagnostics, the limits, the path rules and
-  the stable JSON. It also holds the stage prompt (`prompt.rs`), the stage result parser (`result.rs`), the run, stage
-  and check states (`run.rs`), the events of a run (`events.rs`: the event types, the rule that says which events a state
-  lacks in a log, the stored line, the rules that clean a console line, and the tap a session gives its lines to) and the
-  runner (`runner.rs`), which also holds the guard that stops a session when the repo
-  tool configuration changed after the confirmation. It does no IO. `core/tests/purity.rs` fails the build if the
-  crate reads a file, opens a socket, starts a process, reads the environment, the clock or a random source, uses
-  `unsafe`, or depends on a crate that is not in its allow list. The world reaches it through ports: `WorkflowSource`,
-  `Clock`, `Harness`, `ProcessLauncher`, `RunStore`, `RunLock`, `TrustStore`, `Terminal` and `AgentCatalog`
-  (`ports.rs`). The runner records the process group of each running session in the run state, and a new run ends the
-  groups that a killed owner left behind, and the members that still carry the session's marker (`runner.rs`,
-  `sweep_abandoned`; `sweep_session` is the call for a run that is still live and never looks for members). A harness that cannot get the group recorded
-  stops the session, because the callback that records it returns a `Result`. `trust.rs` holds the
-  trust hash and its byte layout, the verdict on a `--trust` hash, and the summary the user reads before confirming.
-  `checks.rs` runs the checks that a stage names in `done_when` after its outputs are judged, through the launcher
-  port: a `file` check looks for a regular file, and a `run` check starts a program with no shell, in the project
-  folder, with a 10 minute limit and a one hour total for the run. The trust hash covers the workflow and the tool
-  files, not the program a check starts, so a `run` check can run a file that an earlier stage wrote. `run` and
-  `done_when` are read from slice 3a, which this build honors.
-  `verify.rs` runs every check of a workflow once for `flow verify`, and gives the result to write into the checks of a
-  finished run.
-- `adapters` holds what touches the world: the file source and the lookup of a bare name in `.konductor/workflows/` of
-  the project and then of the home folder and then among the workflows built into the binary (`shipped.rs`, which embeds
-  the files of `library/`, works out whether this build can read each, and is held to the canvas stub's table of the
-  same rows by `workflow-canvas/api/library.json`); the run store and
-  the workspace lock under `.konductor/runs/` (each state
-  write also appends the stage changes and the end of the run to `events.jsonl` in the run folder, after the state, and
-  the next state write of the run completes a log that a crash cut short; the log is for display, so no decision reads
-  it; a start also writes the exact bytes it hashed for `workflow_hash` to `workflow.yml` in the run folder, and every
-  param value to `params.json` (mode 0600, never logged), both before the first state; a read of `workflow.yml` refuses
-  a link, a non-file, a file over the size limit of a workflow and text that is
-  not UTF-8, and a name that was swapped for another file between the look and the open, which every read of a
-  regular file in the run store checks, `state.json` included; each stage whose session ended with something to keep
-  writes its prompt, what it streamed (assistant text and tool calls, on `claude`), its final message, standard error
-  tail and notes, cleaned as best effort, to `stages/<index>-<stage>.jsonl` in the run folder, through no link, and a
-  start removes `stages/` from all but the newest 20 runs); an in-memory hub of console lines (`run_events.rs`), which a
-  harness gives the lines of a session through a console tap, and which redacts, cuts and numbers them with the stored
-  events and keeps them for a bounded time (a token of 20 or more letters, digits and `+ / _ -` that holds a digit and a
-  letter is hidden even when it is an id or a git hash, and a token with a `/` is hidden only when it also mixes upper
-  case, lower case and a digit, such as `/Users/jsmith/Documents/MyProject2/src`, because a real secret has the same
-  shape); the
-  system clock; the trust record `~/.konductor/trust.json`; the scan of the repo tool configuration files; the agent catalog,
-  which reads the tools of a Kiro or Claude agent definition; the terminal; the process launcher (`launcher.rs`), which
-  starts a program as the leader of its own process group, under the system `timeout` (or `gtimeout`) when one is on
-  `PATH`, so that the limit outlives the owner, and runs it directly with a warning when there is none, keeps the tail
-  of its output and of its standard error, stops it at a deadline or when the interrupt flag it was given is set, and ends a group with the system `kill` program (the
-  CLI crate owns the signal handlers, so this crate has no signal handler and no `unsafe`), and, on Linux, ends the
-  members of a group that lost its leader by the marker in their environment (`members.rs`, which holds each process
-  through a pidfd, `rustix` wrapping the calls); the `kiro-cli` harness
-  (`kiro_harness.rs`), which runs one headless Kiro CLI session for each stage and passes no `--trust-tools`, so the
-  agent file alone says what may run without asking; the `claude` harness (`claude_harness.rs`), which runs one headless
-  Claude Code session for each stage, maps the agent's `tools` to `--allowedTools` rules and reads its stream-json
-  output line by line into console lines and stage records, never a tool result, and for a `typed_input` stage given a
-  `StageInputs` (`core/src/input.rs`) takes the prompt and typed messages on standard input, one turn at a time; the
-  ACP harnesses (`acp_harness.rs`), which run one ACP adapter for each stage (see below); and the `fake` harness, which
-  replays scripted replies and is for tests only. A script entry may have `writes`, a list of files the session
-  writes, so a test can show a stage that leaves its declared outputs behind: `writes` makes the fake harness write
-  files, so a script is code you run. The project files that a stage's evidence looks at (`project_files.rs`) are
-  looked at without following a link: an output path may not go through a link, so a monorepo with
-  `docs -> ../shared/docs` must declare the real path, and a link, a folder or a pipe at an output counts as not there.
-  The canvas server (`canvas/`) is the HTTP adapter of step 1g. It adds no port to the core. It binds `127.0.0.1` only,
-  answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker, the file source
-  and the run state (all 14 operations, the workflow library included, which it takes from the table built into the
-  binary, and the session lists them all in its `capabilities`), and serves the built page with a
-  `Content-Security-Policy` header that has `frame-ancestors 'none'`. It uses the standard library only: one thread for
-  each connection, at most 32 open
-  at once, a request line of at most 8 KiB, a header block of at most 32 KiB with at most 64 headers, and a body of at
-  most 1 MiB. Each connection has deadlines counted from its accept: 2 seconds to send a first byte, 5 for the request
-  line and headers, 15 for the whole request, and 15 to write the answer. When 32 are open, a new connection closes
-  another to take its place, and takes the one that costs a client the least: first the oldest that has not yet shown a
-  token and is more than a second old, then the oldest that is being sent a page, then the oldest that has not yet shown
-  a token, then the oldest that is still sending the body of a request that has. A request whose body has been read is
-  never closed for another one, so a save is not cut off, and if every connection is at work the new one is refused. A
-  local process with no token can therefore not hold the slots with idle sockets or stalled bodies, and a client with a
-  token can send a large save slowly. A local process that opens more than about a thousand connections a second can
-  still cut a page that is being sent, which a reload gets back, and it cuts no API call. A save syncs the folder it
-  wrote into, and a sync that fails is logged and not reported, since the file is already in place. It checks the `Host`
-  and `Origin` of every call, trades a one-time launch code for a session token, and compares secrets in constant time.
-  A run starts through a `RunEntry` that the command passes in, so the server holds no trust or harness code, and
-  `getRun` ends a run whose owner is gone by the dead-owner rule. `getRunWorkflow` returns the copy of a run's
-  workflow with `changed`, which compares the hash of the workflow in the run's `scope` to the run's `workflow_hash`, and a run with no
-  copy is 404 `workflow_not_kept`, and a copy that does not hash to `workflow_hash` is 500 `io_error`. The workflow is
-  found by `Lookup::find_in` with the `project_root` and `home` of `CanvasConfig` and its built-in table, as `flow verify`
-  finds it, so a run of a user or built-in workflow is not compared with a project file of the same name. A state with
-  no `scope` is looked up as a bare name, and an unknown `scope` reads as changed. `getStageOutput`
-  (`canvas/stage_output.rs`) finds the stage by name in the run's own stages, makes the file name from its place and
-  the name the run keeps, and reads whole records from a byte offset through no link; a stage with no file is 404
-  `no_output`. `getRunEvents` (`canvas/events.rs`) merges the stored
-  events of `events.jsonl` with the console lines of the hub, answers up to the hub's snapshot so no stored event is
-  skipped, and holds a poll in its connection's thread for up to 25 seconds, with at most 2 waiting polls for a run and 4
-  in all (`CanvasConfig` fields), checking every few seconds that the owner of its run lives. To use another transport, replace `canvas/http.rs` and
-  `canvas/server.rs` and keep the functions in `canvas/api.rs`.
-  `harness_choice.rs` decides which harness a run may use: the name given, or else the one runner harness that the
-  install index records, which the CLI reads and passes in.
+### `core`
+
+`core` holds the format and the runner. It does no IO.
+
+| File | What it holds |
+| ---- | ------------- |
+| `yaml.rs` | The YAML loader |
+| `keys.rs` | The key table |
+| `check.rs`, `diagnostic.rs` | The checks and the diagnostics |
+| `limits.rs`, `rules.rs` | The limits, and the rules for names, versions and paths |
+| `json.rs` | The stable JSON |
+| `prompt.rs` | The stage prompt |
+| `result.rs` | The stage result parser |
+| `run.rs` | The run, stage and check states |
+| `events.rs` | The events of a run: the event types, the rule that says which events a state lacks in a log, the stored line, the rules that clean a console line, and the tap a session gives its lines to |
+| `runner.rs` | The runner, and the guard that stops a session when the repo tool configuration changed after the confirmation |
+| `ports.rs` | The ports through which the world reaches the crate |
+| `trust.rs` | The trust hash and its byte layout, the verdict on a `--trust` hash, and the summary the user reads before confirming |
+| `checks.rs` | The checks that a stage names in `done_when` |
+| `verify.rs` | Every check of a workflow, run once for `flow verify` |
+
+`core/tests/purity.rs` fails the build if the crate reads a file, opens a
+socket, starts a process, reads the environment, the clock or a random source,
+uses `unsafe`, or depends on a crate that is not in its allow list. The world
+reaches it through ports: `WorkflowSource`, `Clock`, `Harness`,
+`ProcessLauncher`, `RunStore`, `RunLock`, `TrustStore`, `Terminal` and
+`AgentCatalog` (`ports.rs`).
+
+The runner records the process group of each running session in the run state.
+A new run ends the groups that a killed owner left behind, and the members that
+still carry the session's marker (`runner.rs`, `sweep_abandoned`;
+`sweep_session` is the call for a run that is still live and never looks for
+members). A harness that cannot get the group recorded stops the session,
+because the callback that records it returns a `Result`.
+
+`checks.rs` runs the checks that a stage names in `done_when` after its outputs
+are judged, through the launcher port. A `file` check looks for a regular file.
+A `run` check starts a program with no shell, in the project folder, with a 10
+minute limit and a one hour total for the run. The trust hash covers the
+workflow and the tool files, not the program a check starts, so a `run` check
+can run a file that an earlier stage wrote. `run` and `done_when` are read from
+slice 3a, which this build honors. `verify.rs` runs every check of a workflow
+once for `flow verify`, and gives the result to write into the checks of a
+finished run.
+
+### `adapters`
+
+`adapters` holds what touches the world.
+
+| File | What it does |
+| ---- | ------------ |
+| `file_source.rs`, `lookup.rs` | The file source, and the lookup of a bare name |
+| `shipped.rs` | The workflows built into the binary |
+| `run_store.rs`, `run_lock.rs` | The run store and the workspace lock under `.konductor/runs/` |
+| `run_events.rs` | The in-memory hub of console lines |
+| `clock.rs` | The system clock |
+| `trust_store.rs` | The trust record `~/.konductor/trust.json` |
+| `repo_config.rs` | The scan of the repo tool configuration files |
+| `agent_catalog.rs` | The agent catalog, which reads the tools of a Kiro or Claude agent definition |
+| `terminal.rs` | The terminal |
+| `launcher.rs`, `members.rs` | The process launcher, and the end of a group that lost its leader |
+| `kiro_harness.rs` | The `kiro-cli` harness |
+| `claude_harness.rs` | The `claude` harness |
+| `acp_*.rs` | The ACP harnesses (see [ACP harnesses](#acp-harnesses)) |
+| `fake_harness.rs` | The `fake` harness, for tests only |
+| `project_files.rs` | The project files that a stage's evidence looks at |
+| `harness_choice.rs` | Which harness a run may use |
+| `canvas/` | The canvas server |
+
+**Lookup.** A bare name is looked up in `.konductor/workflows/` of the project,
+then of the home folder, then among the workflows built into the binary.
+`shipped.rs` embeds the files of `library/`, works out whether this build can
+read each, and is held to the canvas stub's table of the same rows by
+`workflow-canvas/api/library.json`.
+
+**Run store.** The run store and the workspace lock live under
+`.konductor/runs/`.
+
+- Each state write also appends the stage changes and the end of the run to
+  `events.jsonl` in the run folder, after the state. The next state write of the
+  run completes a log that a crash cut short. The log is for display, so no
+  decision reads it.
+- A start also writes the exact bytes it hashed for `workflow_hash` to
+  `workflow.yml` in the run folder, and every param value to `params.json`
+  (mode 0600, never logged), both before the first state.
+- A read of `workflow.yml` refuses a link, a non-file, a file over the size
+  limit of a workflow and text that is not UTF-8. It also refuses a name that
+  was swapped for another file between the look and the open, which every read
+  of a regular file in the run store checks, `state.json` included.
+- Each stage whose session ended with something to keep writes its prompt, what
+  it streamed (assistant text and tool calls, on `claude`), its final message,
+  standard error tail and notes, cleaned as best effort, to
+  `stages/<index>-<stage>.jsonl` in the run folder, through no link. A start
+  removes `stages/` from all but the newest 20 runs.
+
+**Console lines.** A harness gives the lines of a session to the hub
+(`run_events.rs`) through a console tap. The hub redacts, cuts and numbers them
+with the stored events and keeps them for a bounded time. A token of 20 or more
+letters, digits and `+ / _ -` that holds a digit and a letter is hidden even
+when it is an id or a git hash. A token with a `/` is hidden only when it also
+mixes upper case, lower case and a digit, such as
+`/Users/jsmith/Documents/MyProject2/src`, because a real secret has the same
+shape.
+
+**Process launcher.** `launcher.rs` starts a program as the leader of its own
+process group, under the system `timeout` (or `gtimeout`) when one is on
+`PATH`, so that the limit outlives the owner. It runs it directly with a warning
+when there is none. It keeps the tail of its output and of its standard error,
+stops it at a deadline or when the interrupt flag it was given is set, and ends
+a group with the system `kill` program. The CLI crate owns the signal handlers,
+so this crate has no signal handler and no `unsafe`. On Linux it ends the
+members of a group that lost its leader by the marker in their environment
+(`members.rs`, which holds each process through a pidfd, `rustix` wrapping the
+calls).
+
+**Harnesses.**
+
+- `kiro_harness.rs` runs one headless Kiro CLI session for each stage and passes
+  no `--trust-tools`, so the agent file alone says what may run without asking.
+- `claude_harness.rs` runs one headless Claude Code session for each stage. It
+  maps the agent's `tools` to `--allowedTools` rules and reads its stream-json
+  output line by line into console lines and stage records, never a tool
+  result. For a `typed_input` stage given a `StageInputs` (`core/src/input.rs`)
+  it takes the prompt and typed messages on standard input, one turn at a time.
+- The ACP harnesses (`acp_harness.rs`) run one ACP adapter for each stage (see
+  below).
+- The `fake` harness replays scripted replies and is for tests only. A script
+  entry may have `writes`, a list of files the session writes, so a test can
+  show a stage that leaves its declared outputs behind. `writes` makes the fake
+  harness write files, so a script is code you run.
+- `harness_choice.rs` decides which harness a run may use: the name given, or
+  else the one runner harness that the install index records, which the CLI
+  reads and passes in.
+
+**Project files.** The project files that a stage's evidence looks at
+(`project_files.rs`) are looked at without following a link. An output path may
+not go through a link, so a monorepo with `docs -> ../shared/docs` must declare
+the real path, and a link, a folder or a pipe at an output counts as not there.
+
+### The canvas server
+
+The canvas server (`canvas/`) is the HTTP adapter. It adds no port to the core.
+
+- It binds `127.0.0.1` only. It answers the operations of
+  [the canvas contract](../workflow-canvas/api/openapi.yaml) from the checker,
+  the file source and the run state: all 20 operations, the workflow library
+  included, which it takes from the table built into the binary. The session
+  lists them all in its `capabilities`.
+- It serves the built page with a `Content-Security-Policy` header that has
+  `frame-ancestors 'none'`.
+- It uses the standard library only: one thread for each connection, at most 32
+  open at once, a request line of at most 8 KiB, a header block of at most 32
+  KiB with at most 64 headers, and a body of at most 1 MiB.
+- Each connection has deadlines counted from its accept: 2 seconds to send a
+  first byte, 5 for the request line and headers, 15 for the whole request, and
+  15 to write the answer.
+- When 32 are open, a new connection closes another to take its place, and
+  takes the one that costs a client the least: first the oldest that has not
+  yet shown a token and is more than a second old, then the oldest that is
+  being sent a page, then the oldest that has not yet shown a token, then the
+  oldest that is still sending the body of a request that has. A request whose
+  body has been read is never closed for another one, so a save is not cut off,
+  and if every connection is at work the new one is refused. A local process
+  with no token can therefore not hold the slots with idle sockets or stalled
+  bodies, and a client with a token can send a large save slowly. A local
+  process that opens more than about a thousand connections a second can still
+  cut a page that is being sent, which a reload gets back, and it cuts no API
+  call.
+- A save syncs the folder it wrote into, and a sync that fails is logged and not
+  reported, since the file is already in place.
+- It checks the `Host` and `Origin` of every call, trades a one-time launch code
+  for a session token, and compares secrets in constant time.
+- A run starts through a `RunEntry` that the command passes in, so the server
+  holds no trust or harness code. `getRun` ends a run whose owner is gone by the
+  dead-owner rule.
+- `getRunWorkflow` returns the copy of a run's workflow with `changed`, which
+  compares the hash of the workflow in the run's `scope` to the run's
+  `workflow_hash`. A run with no copy is 404 `workflow_not_kept`, and a copy
+  that does not hash to `workflow_hash` is 500 `io_error`. The workflow is found
+  by `Lookup::find_in` with the `project_root` and `home` of `CanvasConfig` and
+  its built-in table, as `flow verify` finds it, so a run of a user or built-in
+  workflow is not compared with a project file of the same name. A state with
+  no `scope` is looked up as a bare name, and an unknown `scope` reads as
+  changed.
+- `getStageOutput` (`canvas/stage_output.rs`) finds the stage by name in the
+  run's own stages, makes the file name from its place and the name the run
+  keeps, and reads whole records from a byte offset through no link. A stage
+  with no file is 404 `no_output`.
+- `getRunEvents` (`canvas/events.rs`) merges the stored events of
+  `events.jsonl` with the console lines of the hub, and answers up to the hub's
+  snapshot so no stored event is skipped. It holds a poll in its connection's
+  thread for up to 25 seconds, with at most 2 waiting polls for a run and 4 in
+  all (`CanvasConfig` fields), checking every few seconds that the owner of its
+  run lives.
+
+To use another transport, replace `canvas/http.rs` and `canvas/server.rs` and
+keep the functions in `canvas/api.rs`.
 
 ## ACP harnesses
 
