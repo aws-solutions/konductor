@@ -249,8 +249,28 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
 
+      - name: Set up Node (canvas page build)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: workflow-canvas/package-lock.json
+
+      - name: Build the canvas page (workflow-canvas/dist)
+        # Packed into the konductor binary by cli/konductor-rs/build.rs, so an
+        # installed `konductor flow view` serves it with no checkout build.
+        working-directory: workflow-canvas
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
       - name: Build konductor and run synth (produces dist/)
+        env:
+          KONDUCTOR_CANVAS_DIST: ${{ github.workspace }}/workflow-canvas/dist
         run: make synth TARGET=${{ matrix.target }}
+
+      - name: Check the binary serves the packed canvas page
+        run: scripts/check-packed-canvas-page.sh build/cli/konductor workflow-canvas/dist/index.html
 
       - name: Verify synth produced output for all harnesses
         # Enumerated explicitly (kept in sync with

@@ -208,3 +208,9 @@ signal-hook = { version = "=0.4.6", default-features = false }
 # path dependency (not shared workspace membership) is the sharing
 # mechanism, matching konductor-telemetry above.
 telemetry-test-sink = { path = "../../shared/telemetry-test-sink" }
+
+# build.rs packs the built canvas page with synth's own packer
+# (src/cli/synth/package.rs), so it needs the same two crates at the same pins.
+[build-dependencies]
+tar = "=0.4.46"
+flate2 = "=1.1.11"

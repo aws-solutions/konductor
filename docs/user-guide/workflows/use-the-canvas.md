@@ -124,7 +124,8 @@ Some recipes run only after you say yes to them. A recipe in your project is one
 [Trust](README.md#trust) for the full list.
 
 When you press Run on such a recipe, the terminal that runs `flow view` shows the recipe text and asks
-you to answer `y` or `n`. You have about 12 seconds.
+you to answer `y` or `n`. You have about 12 seconds. A yes covers the recipe text only. The goal and
+params of each run are not covered. Read them under 'Filled in for each Run' before you answer.
 
 - Answer `y`, and the run starts.
 - Answer `n`, and the page says the recipe was not trusted.
@@ -241,7 +242,9 @@ holds makes `flow view` exit `74`.
 - **A stage runs with your rights.** Read a recipe before you trust it, as you would a script.
 - **Secrets.** Kept output hides values that look like secrets. This is best effort, and it can miss
   one. Do not type secrets into a goal, a param or a message.
-- **The page folder.** `flow view` will not serve its page folder when other users can write to it.
+- **The page folder.** `flow view` will not serve a page folder it found itself when every user can
+  write to it. A folder you name with `KONDUCTOR_CANVAS_DIR` is not checked, so keep it writable by you
+  only.
 
 When `flow view` stops with an error, see
 [Troubleshooting](../troubleshooting.md#10-konductor-flow-exits-64-74-75-or-77).

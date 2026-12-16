@@ -15,6 +15,7 @@ reference.
 ### Added
 
 - The user guide has a Workflows (Preview) chapter: run a recipe from the terminal, and use the canvas.
+- Release builds carry the canvas page, so an installed `konductor flow view` opens it.
 - `konductor flow view <name> --port <n>` listens on port `n` of `127.0.0.1` instead of a port the system picks, for use
   over `ssh -L` on a remote host. The address is always `127.0.0.1`, and there is no flag to change it. A port that cannot
   be bound exits `74` and names the port, before the trust question is asked. `0` and anything that is not 1 to 65535 is a
