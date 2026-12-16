@@ -143,8 +143,9 @@
     },
     {
       "id": "46b", "title": "author 23 new skill baselines (group-e) from main 715c8f2d8 (moved from e2501685f on 12-14)", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
-      "args": ["--set", "group-e", "--against", "715c8f2d8", "{caps}"], "planArgs": ["--set", "group-e", "--against", "715c8f2d8", "--dry-run"],
-      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 3105, "unit": "credits" }], "approved": "owner 12-08 release freeze"
+      "args": ["--set", "group-e", "--against", "715c8f2d8", "--redo-batch", "mux-dispatch:a", "--redo-batch", "mux-dispatch:b", "{caps}"], "planArgs": ["--set", "group-e", "--against", "715c8f2d8", "--redo-batch", "mux-dispatch:a", "--redo-batch", "mux-dispatch:b", "--dry-run"],
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 3105, "unit": "credits" }], "approved": "owner 12-08 release freeze",
+      "note": "12-16 20:19 pass: mux-dispatch a and b asked fresh (D-471 voided their fix), cmux-dispatch b's write asked again by the resume (broken JSON twice). Needs skill-review-against at 6661ffcde or later: 12 calls at most, about 8 credits."
     },
     {
       "id": "46c", "title": "rules-writer pilot: author code-review's baseline again with the blind rule vote, from main 715c8f2d8 (its rules are stale, so 56a gave it no verdict)", "checkout": "r46c-bench", "script": "bench/runner/bench.js",

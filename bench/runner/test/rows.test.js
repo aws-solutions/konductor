@@ -712,9 +712,9 @@ test('every real job.js row with a checklists or judge stage names the AWS profi
 
 test('row 46b writes the 23 group-e baselines against today\'s main 715c8f2d8 (12-14), its approval unchanged', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '46b');
-  // 12-16 19:56: the redo pass wrote every redone batch but two replies were unusable (cmux-dispatch b's write, mux-dispatch
-  // b's recheck); the next run is a plain resume, so it asks only those calls and keeps this pass's good replies.
-  const redo = [];
+  // 12-16 20:19: mux-dispatch's batches were dropped under 5 by D-471 (the fixer was not told every prompt problem), so
+  // both are asked fresh; cmux-dispatch b's write was broken JSON and is asked again by the resume. Needs 6661ffcde or later.
+  const redo = ['--redo-batch', 'mux-dispatch:a', '--redo-batch', 'mux-dispatch:b'];
   assert.deepEqual(r.args, ['--set', 'group-e', '--against', '715c8f2d8', ...redo, '{caps}']);
   assert.deepEqual(r.planArgs, ['--set', 'group-e', '--against', '715c8f2d8', ...redo, '--dry-run']);
   assert.equal(r.approved, 'owner 12-08 release freeze');
