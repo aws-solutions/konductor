@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T17:42:01.037Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "75af9bc29f93b236489f4081a97dc000b3749e9bf6a199469a959a2d390c80d4",
+  "scenarios": [
+    {
+      "id": "argumentation-reference-rules-1",
+      "title": "Unpacking a Slack case for moving CI off Jenkins",
+      "target_section": "Toulmin Model",
+      "prompt": "Our staff engineer posted this in #build-infra as the case for moving off Jenkins. Before I give it a thumbs up, I want to understand what the argument actually rests on and what it skips. Can you take it apart for me?\n\n> Over the last month I timed our main pipeline on both systems. Jenkins: median 14m 20s, p95 31m. GitHub Actions (same repo, same test suite, hosted 4-core runners): median 9m 05s, p95 12m 40s. Queue wait on Jenkins averaged 6 minutes during business hours; on Actions it was under 30 seconds. Therefore we should move all 140 repos to GitHub Actions. This will completely eliminate our build bottleneck and developers will never wait on CI again. Also, since Actions is billed per minute, our CI costs will go down, though we'll need to buy larger runners for the Android and ML repos because the hosted ones time out on those.\n\nI don't have strong feelings either way. I just don't want to approve something because the numbers look nice.",
+      "rubric": [
+        "Notes that the message never explains why timings from the one main pipeline justify moving all 140 repos, given that the Android and ML repos are already known to behave differently.",
+        "Points out that nothing supports the assumption that the 6-minute queue wait is caused by Jenkins itself rather than by, for example, too few Jenkins agents, so the step from these numbers to \"switch platforms\" is unsupported.",
+        "Separates the post into the proposed action (migrate all 140 repos), the supporting timing and queue figures, and the unstated reasoning that would have to connect them, and says that this connecting reasoning is missing.",
+        "Observes that the post gives no situations in which the migration would not pay off, apart from the brief admission about the Android and ML runners.",
+        "Flags \"completely eliminate our build bottleneck\" and \"never wait on CI again\" as overconfident for one month of measurements on one pipeline, and suggests a hedged version.",
+        "Points out the tension between the promise that CI costs will go down and the admission that larger runners must be bought for the Android and ML repos, with no cost figures given for either."
+      ],
+      "why_skill_matters": "The post gives concrete timing data and then jumps to a 140-repo migration without explaining the connection. It uses absolute language (\"completely\", \"never\") and contains its own cost contradiction. This tests whether the answer breaks the argument into its parts, finds the missing inferential link, catches the overconfidence, and notices the inconsistency."
+    },
+    {
+      "id": "argumentation-reference-rules-2",
+      "title": "Moderator reply to a heated monorepo RFC thread",
+      "target_section": "Relevance Fallacies",
+      "prompt": "I'm moderating the comment thread on our monorepo RFC. The author is Priya, who joined 7 months ago. The thread is getting heated and I want to post a reply that resets things: it should say which points actually hold up and which don't, and ask people for what's missing. Comments so far:\n\n**Dmitri:** Google and Meta both run monorepos at a scale we'll never hit. If it works for them it obviously works for us. Done.\n\n**Hana:** With respect, Priya hasn't been here long enough to remember why we split the repos in 2021. I'd weight the people who were in the room more heavily.\n\n**Owen:** So the proposal is basically that every team deploys together off one branch, and if payments breaks, search can't ship. No thanks.\n\n**Priya (author):** To be clear, the RFC keeps independent deploy pipelines per service (section 4). Only the source lives together.\n\n**Lars:** Either we go monorepo or we keep drowning in version-skew bugs forever. There's no middle ground.\n\n**Hana:** Also, remember the last big infra change (the Bazel trial) went badly and the VP was furious. Let's not repeat that.\n\n**Mei:** If we merge repos, next people will want a shared CI config, then a single build graph, and before long nobody can merge anything without a 2-hour build.\n\nDraft me the reply. Keep it civil but don't let weak points slide just because they came from senior people.",
+      "rubric": [
+        "Says Dmitri's comment relies on the fact that Google and Meta use monorepos instead of offering any evidence about this team's repos or problems.",
+        "Identifies Hana's remark about Priya's 7-month tenure as aimed at Priya rather than at anything in the RFC.",
+        "Points out that Owen objects to a lockstep, single-branch deploy model that the RFC does not propose, as Priya's section 4 clarification shows.",
+        "Treats the Bazel trial and the VP's reaction as having no bearing on whether a monorepo fits this team.",
+        "Notes that Lars frames the choice as monorepo or endless version-skew bugs and ignores alternatives such as dependency pinning, shared release tooling or a partial consolidation.",
+        "Notes that Mei assumes merging repos will inevitably slide into a single build graph and 2-hour builds, without showing why each step must follow.",
+        "Notes that Dmitri's comment undercuts itself: it says the team will never reach Google or Meta scale, yet concludes that their experience transfers directly.",
+        "The drafted reply asks at least one named participant (for example Lars, Mei or Priya) a direct question that requests the missing evidence, such as how often version-skew bugs actually occur."
+      ],
+      "why_skill_matters": "The thread packs several distinct reasoning failures into short comments. One comment leans on big-company usage, one targets the author's tenure, one rebuts a deploy model the RFC doesn't contain, and one raises an irrelevant past failure. There is also a two-option framing and a cascade-to-disaster prediction. The user asks for a moderator reply, so the answer has to sort these out on its own and invite the missing evidence."
+    },
+    {
+      "id": "argumentation-reference-rules-3",
+      "title": "Fitness app roadmap justification from product",
+      "target_section": "Presumption Fallacies",
+      "prompt": "Product sent this justification for the Q3 roadmap change on our fitness tracking app. I'm the Android lead and something about it feels off, but I can't articulate it. What's wrong with it, if anything?\n\n---\nWe need to redesign onboarding. Three users posted on Twitter last week that the signup flow was confusing, and one of them has 40k followers. That tells us our onboarding is broadly failing users. The new flow is the better choice because it's the improved experience our designers built.\n\nOn Android: either we drop support for Android 9 and below, or the new camera-based body scan feature will never ship. Android 9 users are only 6% of our base, so dropping them is basically free. Day-7 retention will definitely jump once we do both.\n\nNote: our day-7 retention is 41%, up from 38% last quarter, and onboarding completion is 88%.\n---\n\nI need to reply to the PM by end of day, so I'd like something I can actually point at.",
+      "rubric": [
+        "Calls out the jump from three tweets to \"onboarding is broadly failing users\" as a sweeping conclusion drawn from a tiny number of cases.",
+        "Rates the tweets as weak support, noting that a follower count says nothing about how representative the complaint is, and that no usability tests, funnel breakdowns or support-ticket counts are offered.",
+        "Points out that \"better because it's the improved experience\" assumes the very thing it is supposed to show.",
+        "Notes that \"drop Android 9 or the body scan never ships\" ignores options such as gating the scan feature by OS version or device capability while keeping the rest of the app on Android 9.",
+        "Flags \"definitely jump\" as overconfident, since no projection, experiment or data about the retention effect is given.",
+        "Notes that the document's own figures (88% onboarding completion, retention up from 38% to 41%) sit awkwardly against the statement that onboarding is broadly failing."
+      ],
+      "why_skill_matters": "The PM's note contains a generalization from three tweets, a circular justification of the new flow, a forced choice about Android 9, and a \"definitely\" outcome claim. Its own appended metrics also undercut its premise. The user only says it \"feels off\", so the answer must name each problem itself and judge the strength of the evidence."
+    },
+    {
+      "id": "argumentation-reference-rules-4",
+      "title": "Findings section of an API key leak incident report",
+      "target_section": "Formal Fallacies",
+      "prompt": "Can you sanity-check the reasoning in the Findings part of our draft security incident report before it goes to the CISO? We're a mid-size B2B invoicing company.\n\nFindings:\n1. If the partner API key had been leaked, we would expect to see authenticated requests from IP addresses outside the partner's registered ranges. Between Nov 2 and Nov 4 we observed 1,312 authenticated requests from unregistered IPs (mostly from two ASNs). Therefore the partner API key was leaked.\n2. If WAF rule 9421 had been disabled, the SQL injection attempts on /export would have succeeded. Rule 9421 was enabled throughout the window (confirmed via config history). Therefore no injection succeeded and no invoice data was exposed via /export.\n3. We are certain the leak originated on the partner's side, as our key vault shows no anomalous access.\n4. Rotating the key resolves the incident fully.\n\nAppendix note from Sam (on-call): the partner told us on Nov 1 that they moved part of their integration to a new cloud provider and hadn't updated the IP allow-list yet.\n\nNot looking for wording fixes, just whether the conclusions follow.",
+      "rubric": [
+        "Explains that in finding 1, seeing requests from unregistered IPs is what a leak would produce, but those requests can also have other causes, so they do not establish that the key leaked.",
+        "Explains that in finding 2, an enabled rule 9421 does not show the injections failed: the premise only says a disabled rule leads to success, and other routes such as WAF-bypass payloads remain possible, so query or access logs on /export are needed.",
+        "Connects Sam's appendix note about the partner's new cloud provider and stale allow-list to finding 1, as a competing explanation that the report contains but never addresses.",
+        "Points out that finding 3 gives no reason why a clean key-vault log points to the partner's side, since other exposure paths (CI secrets, logs, developer machines) are not ruled out.",
+        "Flags \"We are certain\" in finding 3 and \"resolves the incident fully\" in finding 4 as stronger than the findings support.",
+        "Notes that finding 4 never explains how rotating the key would undo any data access that already happened during Nov 2 to Nov 4."
+      ],
+      "why_skill_matters": "Findings 1 and 2 are textbook invalid conditional inferences in a security setting. One reasons from an observed effect back to a cause, and the other reasons from an absent cause to an absent effect. The report also overstates certainty, leaves its source and remediation conclusions without a supporting link, and buries a competing explanation in its own appendix."
+    },
+    {
+      "id": "argumentation-reference-rules-5",
+      "title": "Grading a student's MongoDB design justification",
+      "target_section": "Scoring Rubric (0-3 per criterion, max 15)",
+      "prompt": "I teach a third-year software architecture course. Students write a one-page \"design justification\" for their capstone. I want to grade this one with a score and a breakdown the student can see, so they know exactly where they lost marks, plus a short note on what to fix first. Here's the submission:\n\n---\nOur team will use MongoDB for the study-group scheduling app. NoSQL is the modern approach and is more scalable. My cousin is a backend developer at a streaming company and he said they switched to MongoDB and it was way faster. Also, in my internship last summer we used Postgres and it was slow sometimes. Our data is relational-ish (users, groups, sessions, RSVPs) but MongoDB can handle that. Some people say joins are hard in MongoDB but that's not really an issue. Scalability is critical because the app is only going to be used by our 30-person course.\n---\n\nBe fair. It's a third-year student, not a staff engineer, but I don't inflate grades.",
+      "rubric": [
+        "Gives a separate 0-3 mark for each of five aspects (how clear the position is, how strong the support is, the logic tying support to position, how objections are handled, and whether the piece hangs together), with the marks adding up to a score out of 15.",
+        "Marks the support low because it rests on the cousin's secondhand remark and a vague memory of Postgres being \"slow sometimes\", with no measurements or documentation.",
+        "Gives objection handling a low mark because the joins concern is waved away as \"not really an issue\" rather than answered.",
+        "The \"fix first\" note asks the student to pin down what exactly MongoDB will do better for users, groups, sessions and RSVPs, and to support that, before working on the joins objection.",
+        "Identifies the contradiction between \"scalability is critical\" and the app serving only a 30-person course.",
+        "The feedback asks the student at least one direct question they can answer in a revision, for example why relational-ish data favours MongoDB here."
+      ],
+      "why_skill_matters": "An instructor asks for a score with a visible breakdown and a \"what to fix first\" note on a short student essay. The essay rests on hearsay and a vague memory, waves off the obvious objection, and contradicts itself about scale. This tests whether the answer uses a per-aspect point breakdown, rates weak evidence low, and puts the most basic fix first."
+    },
+    {
+      "id": "argumentation-reference-rules-6",
+      "title": "What's left to tighten in a Rust parser rewrite proposal",
+      "target_section": "Coaching Interventions",
+      "prompt": "I've been iterating on this proposal for three weeks and I think it's in decent shape. It goes to our CTO on Monday. I don't want a line edit. I want to know where it's weakest now and what the next round of work should be. How strong is it overall, honestly?\n\n---\n**Proposal: Rewrite the PDF ingestion parser (currently ~18k lines of C++) in Rust.**\n\nScope: only the parser library. The Java service that calls it stays as-is via JNI.\n\nEvidence: 23 of the 31 security bugs filed against the parser in the last two years were memory-safety issues (use-after-free, buffer overflows), per our tracker export (attached). A two-week spike rewrote the xref-table module in Rust. Fuzzing it for 72 hours found 0 crashes, versus 14 in the C++ module under the same corpus. Throughput was within 3% of C++.\n\nReasoning: since most of our parser bugs are memory-safety bugs, and Rust's safe subset prevents this class at compile time, a rewrite should remove most of our future security bugs in this component.\n\nRisks and responses: (a) Team Rust experience: two engineers have shipped Rust in production; we'll pair. (b) JNI boundary bugs: the FFI layer will be kept small and fuzzed separately. (c) Schedule: phased module by module, with C++ as the fallback until each module passes parity tests.\n\nExpected outcome: most memory-safety bugs in this component should go away within 3 quarters, though logic bugs will continue at roughly the current rate.\n---",
+      "rubric": [
+        "Gives 0-3 marks on five aspects (clarity of position, strength of support, the logic linking them, treatment of objections, and coherence) and a total out of 15 in the high range, reflecting the scoped proposal, first-hand data, explicit reasoning and listed risk responses.",
+        "Credits the tracker export and the fuzzing and throughput results from the spike as first-hand data, and rates the evidence highly rather than treating it as thin.",
+        "The main next-step advice is to examine what supports \"Rust's safe subset prevents this class\" for this specific codebase, rather than telling the author to restate the proposal or add more risk items.",
+        "Notes that nothing shows the rewritten parser will stay within safe Rust: parsing code often needs unsafe blocks and the JNI/FFI layer is unsafe by nature, so the step from \"Rust prevents this\" to \"the rewrite removes most bugs\" lacks support.",
+        "Notes that the result from the one xref-table module is extended to the whole 18k-line parser without saying why that module is representative of where the 23 past bugs occurred.",
+        "Flags that the 3-quarter outcome is not tied to anything in the phased plan, which gives no per-module timeline.",
+        "Asks the author at least one direct question they can answer before Monday, for example how much of the parser is expected to need unsafe code."
+      ],
+      "why_skill_matters": "This proposal is already strong, with a precise scope, primary data, explicit reasoning and answered risks. Good advice therefore has to move past basics and question what supports the central inferential step. The request asks both \"how strong\" and \"what next\", which tests whether the score matches a strong document, whether first-hand evidence is credited, and whether the advice fits the proposal's level."
+    },
+    {
+      "id": "argumentation-reference-rules-7",
+      "title": "A/B test write-up pushing a ranking model to 100%",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "quick one. data science wrote this up and leadership wants to roll the new ranking model to 100% tomorrow. does the logic hold?\n\n\"If the new ranking model (v7) improves relevance, we'd see conversion rise in the treatment group. Over the 3-day test (Fri–Sun), treatment conversion was 4.9% vs control 4.6%. So v7 improves relevance. Amazon and Spotify both use this two-tower architecture, which further confirms it's the right call. Some on the search team raised concerns about the test, but they built v6 so of course they'd say that. Also: if v7 had broken the query parser, we'd see a spike in zero-result searches. v7 doesn't touch the query parser, so there's no risk of a zero-result spike. Recommend 100% rollout.\"\n\nfwiw the test ran over Black Friday weekend, and treatment also got the new thumbnail images that design shipped Thursday.",
+      "rubric": [
+        "Explains that rising conversion is what improved relevance would produce, but seeing it doesn't establish v7 as the reason, because other factors also raise conversion.",
+        "Explains that v7 not touching the query parser doesn't rule out a zero-result spike, since a spike can come from other causes (for example, ranking or filtering changes in v7 itself), so the \"no risk\" conclusion does not follow.",
+        "Notes that Amazon and Spotify using a two-tower architecture says nothing about whether v7 works on this product.",
+        "Points out that dismissing the search team because they built v6 targets their motives, while their actual concerns about the test are never stated or answered.",
+        "Calls the test data thin: three days, a 0.3-point difference, and no sample size, confidence interval or significance result.",
+        "Raises the Black Friday timing and the thumbnail change applied only to treatment as confounds that the write-up never mentions, even though both undercut attributing the lift to v7."
+      ],
+      "why_skill_matters": "A short, casual request hides two invalid conditional inferences: one reasons from an observed effect to its assumed cause, and one from an absent cause to an absent effect. It also leans on big-company usage, dismisses critics by motive, rests on a tiny weekend test, and leaves out confounds mentioned in the user's own note. The answer must spot the mixed problems without being told what kinds to look for."
+    },
+    {
+      "id": "argumentation-reference-rules-8",
+      "title": "Breaking down a co-maintainer's case for dropping Python 3.8",
+      "target_section": "Toulmin Model",
+      "prompt": "I maintain a mid-sized Python HTTP client library (~2M monthly downloads). A co-maintainer posted this on the issue tracker and I have to make the call. I'd like to see what this comment is really arguing, piece by piece, and get a grade on how solid it is. I'll paste your breakdown into the issue so we can discuss it on its merits rather than vibes.\n\n> We should drop Python 3.8 in the next minor release. 3.8 reached end-of-life in October 2024, so it's unsupported. Our CI matrix takes 11 minutes longer with 3.8 in it. PyPI download stats from the last 30 days show 3.8 at 4.1% of our installs. Dropping it lets us use the newer typing syntax and `match` statements. Nobody serious is still on 3.8. Any user who needs it can pin the old version.\n\nThat's the whole comment. For context, we follow semver loosely and have never dropped a Python version in a minor release before.",
+      "rubric": [
+        "Identifies the proposed action (drop 3.8 in the next minor release) as the point being argued, and the end-of-life date, the 11-minute CI cost and the 4.1% install share as the supporting facts.",
+        "States that the reasoning step the comment depends on, that these facts outweigh breaking roughly 4% of installs (about 80k a month), is never spelled out, and that nothing is offered to support it.",
+        "Notes that the comment names no circumstances in which dropping 3.8 would be a mistake (such as enterprise or distro users on 3.8, or the project's history of not dropping versions in minor releases) and uses no hedging language.",
+        "Grades the comment 0-3 on each of five aspects (clarity of position, quality of support, the logic connecting them, handling of objections, coherence) and sums them to a score out of 15.",
+        "Flags \"Nobody serious is still on 3.8\" as an overconfident sweeping statement given the comment's own 4.1% figure.",
+        "Catches that `match` statements require Python 3.10, so dropping only 3.8 does not deliver one of the benefits the comment lists."
+      ],
+      "why_skill_matters": "A short issue comment makes a confident case with real facts but never states why those facts justify breaking a measurable share of users. It names no exceptions, uses absolute language, and claims a benefit (`match`) that dropping 3.8 alone doesn't unlock. The maintainer asks for a piece-by-piece breakdown and a grade, which tests whether the answer splits the argument into its parts, scores it by aspect, and catches the overconfidence and the internal gap."
+    }
+  ]
+}

@@ -1,0 +1,301 @@
+{
+  "format_version": 1,
+  "skill": "smithy-modeling",
+  "batch": "rules-w2",
+  "rules": {
+    "smithy-modeling-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "smithy-modeling-r11": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "smithy-modeling-r12": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "smithy-modeling-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r04"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r08"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      }
+    },
+    "smithy-modeling-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r05"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      }
+    },
+    "smithy-modeling-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r08"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      }
+    },
+    "smithy-modeling-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "smithy-modeling-r12"
+      }
+    },
+    "smithy-modeling-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      }
+    },
+    "smithy-modeling-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r10"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "smithy-modeling-r12"
+      }
+    },
+    "smithy-modeling-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r08"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      }
+    },
+    "smithy-modeling-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r02"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      }
+    }
+  }
+}

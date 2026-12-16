@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T17:31:10.021Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "cb703cc8006c303ddb574fe6b740eb42172904de2e8dc65555abb162b868454b",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-rules-1",
+      "title": "Wallet transfer endpoint already approved by a coworker",
+      "target_section": "Quality Gate",
+      "prompt": "My coworker already approved this PR for our wallet service. Style and naming are fine, so don't bother with that. Before I hit merge on Friday, I want someone to argue against it as hard as they can. What here should actually stop it from going in, and what can wait?\n\n```python\n# wallet/api/transfers.py  (new in this PR)\nimport traceback\nfrom flask import Blueprint, request, jsonify\nfrom wallet.models import Account, db\nfrom wallet.notify import notify\n\nbp = Blueprint(\"transfers\", __name__)\n\nLEDGER_WEBHOOK_TOKEN = \"lw_tok_83f1c0a9e2\"\n\n@bp.route(\"/transfers\", methods=[\"POST\"])\ndef create_transfer():\n    body = request.get_json()\n    try:\n        src = Account.query.get(body[\"from_id\"])\n        dst = Account.query.get(body[\"to_id\"])\n\n        src.balance -= body[\"amount\"]\n        db.session.commit()\n\n        dst.balance += body[\"amount\"]\n        db.session.commit()\n\n        notify(dst.owner_email, body[\"amount\"], token=LEDGER_WEBHOOK_TOKEN)\n        return jsonify({\"ok\": True}), 201\n    except Exception as e:\n        return jsonify({\n            \"error\": str(e),\n            \"trace\": traceback.format_exc(),\n        }), 500\n```\n\nThis endpoint is called by our public mobile app. Accounts are Postgres rows via SQLAlchemy.",
+      "rubric": [
+        "Identifies that the debit of src and the credit of dst are committed in two separate db.session.commit() calls, so a crash or error between them leaves money removed from one account and never added to the other, and treats this as a reason not to merge.",
+        "Recommends putting both balance changes in one transaction (a single commit or a session.begin() block, rolled back on failure).",
+        "Flags that the 500 response sends str(e) and traceback.format_exc() back to the mobile app and treats it as merge-blocking, recommending a generic error body with details kept in server logs.",
+        "Flags LEDGER_WEBHOOK_TOKEN being written into the source file as blocking and says to load it from a secrets manager or environment configuration.",
+        "The merge-blocking problems (split commits, leaked traceback, embedded token) are presented before any lower-priority or optional remarks."
+      ],
+      "why_skill_matters": "A Flask transfer handler that debits and credits in two commits, returns the raw exception and traceback to a public client, and embeds a webhook token. It makes the non-atomic multi-record write and caller-facing exception leakage matter, plus the embedded secret guard and the ordering of findings by seriousness."
+    },
+    {
+      "id": "adversarial-code-review-rules-2",
+      "title": "New preferences Lambda for web and mobile clients",
+      "target_section": "Review Lenses",
+      "prompt": "Can you tear into this before I submit it? Context: users edit preferences from both the mobile app and the web app, often at the same time (the apps sync settings in the background). The PR only adds two files: `src/handlers/updatePreferences.ts` and its unit test. Our routes live in `src/api/routes.ts`, where every route gets the Cognito authorizer attached individually. The PR description says this serves `PUT /me/preferences`.\n\n```ts\n// src/handlers/updatePreferences.ts\nimport { APIGatewayProxyEvent } from \"aws-lambda\";\nimport { GetCommand, PutCommand } from \"@aws-sdk/lib-dynamodb\";\nimport { ddb, logger } from \"../lib\";\n\nconst TABLE = process.env.PREFS_TABLE!;\nconst ANALYTICS_KEY = \"anl-4c7e19b2d0f8\";\n\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  logger.debug(\"incoming\", { event });\n\n  const userId = event.requestContext.authorizer?.claims.sub;\n  const body = JSON.parse(event.body ?? \"{}\");\n\n  const { Item } = await ddb.send(\n    new GetCommand({ TableName: TABLE, Key: { userId } })\n  );\n\n  const updated = {\n    ...Item,\n    preferences: { ...Item.preferences, ...body.preferences },\n    updatedAt: Date.now(),\n  };\n\n  await ddb.send(new PutCommand({ TableName: TABLE, Item: updated }));\n  await track(ANALYTICS_KEY, \"prefs_updated\", userId);\n\n  return { statusCode: 200, body: JSON.stringify(updated) };\n};\n```\n\nOur logger ships debug level to CloudWatch in prod for this service.",
+      "rubric": [
+        "Points out that the GetCommand then PutCommand of the whole item has no ConditionExpression or version attribute, so simultaneous saves from mobile and web can silently wipe each other's changes, and recommends a conditional put on a version/updatedAt value or an UpdateCommand on just the changed attributes.",
+        "Flags logger.debug(\"incoming\", { event }) as logging the full API Gateway event, including the Authorization header and request body, into prod CloudWatch, and says it should be fixed before merge by logging only selected safe fields.",
+        "Notes that the PR adds no entry to src/api/routes.ts, so PUT /me/preferences is either unreachable or would lack the per-route Cognito authorizer, and asks for the route and authorizer wiring to be added.",
+        "Flags ANALYTICS_KEY being a literal in the handler as blocking and recommends moving it to Secrets Manager, SSM, or environment config.",
+        "Each reported issue opens with its seriousness, its category and a file:line location in updatePreferences.ts, then explains the problem and risk, then gives a concrete change."
+      ],
+      "why_skill_matters": "A DynamoDB read-modify-put handler with concurrent writers, a debug log of the full event, a handler file with no route/authorizer change, and an embedded analytics key. It makes unconditional overwrites, logged auth headers, and unwired handlers matter, plus the secret guard and per-finding structure."
+    },
+    {
+      "id": "adversarial-code-review-rules-3",
+      "title": "Adding currency to orders after first review",
+      "target_section": "Overview",
+      "prompt": "Our normal review on this one came back clean (two approvals, CI green). My lead wants a skeptical second pass focused on what usual reviewers miss before we deploy to the orders service, which holds about 2 million existing orders stored as JSON blobs in DynamoDB. This PR adds multi-currency support.\n\n```java\n// Order.java  (changed)\npublic record Order(\n    String orderId,\n    long amountMinor,\n    @JsonProperty(required = true) String currency,   // NEW\n    Instant createdAt) {}\n```\n\n```java\n// OrderRepository.java  (unchanged in this PR, shown for context)\npublic void save(Order o) throws IOException {\n    table.putItem(Map.of(\"pk\", s(o.orderId()), \"doc\", s(mapper.writeValueAsString(o))));\n}\npublic Order load(String id) throws IOException {\n    var item = table.getItem(Map.of(\"pk\", s(id)));\n    return mapper.readValue(item.get(\"doc\").s(), Order.class);\n}\n```\n\n```java\n// OrderResource.java  (changed)\nprivate static final String FX_API_KEY = \"fxk-2291ab77c3\";\nprivate static final Set<String> ALLOWED = Set.of(\"USD\", \"EUR\", \"GBP\");\n\npublic Response create(CreateOrderRequest req) {\n    Order o = new Order(UUID.randomUUID().toString(),\n                        req.amountMinor(), req.currency(), Instant.now());\n    repo.save(o);\n    publisher.publish(new OrderCreated(o));   // downstream billing consumes this\n\n    if (req.currency() == null || !ALLOWED.contains(req.currency())) {\n        return Response.status(400).entity(\"unsupported currency\").build();\n    }\n    fx.lock(FX_API_KEY, o.currency());\n    return Response.ok(o).build();\n}\n```\n\nIs this safe to ship?",
+      "rubric": [
+        "Notices that marking currency as required in Order means mapper.readValue in load() will throw on the existing ~2 million stored orders that have no currency field, and treats this as blocking deployment.",
+        "Recommends a read-side default for currency (e.g. defaulting to USD or making it optional when deserializing) and/or a backfill of existing records before making it required.",
+        "Catches that the currency check in create() happens after repo.save(o) and publisher.publish(...), so orders with null or unsupported currency are stored and sent to billing even though the client gets a 400.",
+        "Recommends moving the currency check to the top of create(), before any save or publish.",
+        "Flags FX_API_KEY being a string literal in OrderResource as blocking and recommends loading it from a secrets store or configuration.",
+        "Deployment-blocking issues (unreadable old orders, embedded key) are listed ahead of should-fix and optional items."
+      ],
+      "why_skill_matters": "A Java change adds a required field with no read-side default over millions of stored records, and the handler validates currency only after persisting and publishing. It makes the unparseable-old-records problem and validate-after-side-effect ordering matter, plus the embedded key and severity ordering."
+    },
+    {
+      "id": "adversarial-code-review-rules-4",
+      "title": "Filtering an agent's findings on order cancellation",
+      "target_section": "Validator Mode (Checker)",
+      "prompt": "Another agent reviewed this diff and produced the findings below. I'm the one who decides what gets posted as PR comments and I don't want to spam the author with junk. Go through each finding and tell me whether it should be posted, with a short reason.\n\nDiff:\n```diff\n--- a/src/orders/cancel.js\n+++ b/src/orders/cancel.js\n@@ -10,6 +10,11 @@ async function cancelOrder(req, res) {\n   const order = await db.get({ TableName: \"orders\", Key: { id: req.params.id } });\n+  console.info(\"cancel request\", JSON.stringify(req.headers));\n+  order.Item.status = \"CANCELLED\";\n+  await db.put({ TableName: \"orders\", Item: order.Item });\n+  const PAYMENTS_TOKEN = \"pay-int-55d0e3a1\";\n+  await refund(order.Item, PAYMENTS_TOKEN);\n   res.json({ ok: true });\n }\n```\n\nProposed findings:\n\n1. src/orders/cancel.js:13 — `await db.put({ TableName: \"orders\", Item: order.Item });` overwrites the whole order with no condition; if fulfilment marks it SHIPPED in between, that is lost. Fix: add a ConditionExpression on the expected status or a version attribute.\n\n2. src/orders/cancel.js:11 — `console.info(\"cancel request\", JSON.stringify(req.headers));` writes the Authorization header and cookies to logs at info. Fix: log only the order id and a request id.\n\n3. src/orders/cancel.js:16 — `await db.delete({ TableName: \"orders\", Key: { id } });` deletes the order before the refund completes, with no rollback. Fix: delete only after refund succeeds.\n\n4. src/orders/cancel.js:14 — `const PAYMENTS_TOKEN = \"pay-int-55d0e3a1\";` is a credential in source. Fix: read it from Secrets Manager at startup.\n\n5. src/orders/cancel.js:19 — Consider improving error handling here.",
+      "rubric": [
+        "Drops finding 3 because the db.delete(...) line it quotes does not exist anywhere in the cancel.js diff.",
+        "Does not drop finding 1 just because it cites line 13 while the db.put line sits at a neighbouring line in the hunk; the quoted text matches the diff.",
+        "Keeps finding 1 about the db.put replacing the order without any condition while fulfilment may change it.",
+        "Keeps finding 2 about console.info dumping req.headers (Authorization, cookies) at info level.",
+        "Keeps finding 4 about PAYMENTS_TOKEN being a literal in cancel.js."
+      ],
+      "why_skill_matters": "The user asks for a filter over another agent's findings on a short diff. One finding quotes a db.delete line that is not in the diff, one cites a slightly off line number for real code, and others correctly describe an unconditional put, logged headers and an embedded token. It makes the verbatim-presence check with line drift tolerance matter, along with recognising valid overwrite and logging findings."
+    },
+    {
+      "id": "adversarial-code-review-rules-5",
+      "title": "Support impersonation route before submitting",
+      "target_section": "Usage",
+      "prompt": "hey, about to open a PR that lets support staff impersonate a customer account for debugging. it touches auth so i'd like a hostile look first. here's everything i changed:\n\n```js\n// routes/impersonate.js  (new)\nconst express = require(\"express\");\nconst jwt = require(\"jsonwebtoken\");\nconst log = require(\"../lib/log\");\nconst Users = require(\"../models/users\");\n\nconst router = express.Router();\n\nrouter.post(\"/\", async (req, res) => {\n  log.info(\"impersonate\", { auth: req.headers.authorization, body: req.body });\n  try {\n    const target = await Users.findById(req.body.userId);\n    const token = jwt.sign(\n      { sub: target.id, impersonatedBy: req.user?.id },\n      \"impersonation-signing-secret-v2\",\n      { expiresIn: \"1h\" }\n    );\n    res.json({ token });\n  } catch (err) {\n    res.status(500).json({ message: err.message, stack: err.stack });\n  }\n});\n\nmodule.exports = router;\n```\n\n```js\n// app.js  (diff)\n app.use(\"/api\", requireAuth, apiRouter);\n app.use(\"/admin\", requireAuth, requireAdmin, adminRouter);\n+app.use(\"/internal/impersonate\", require(\"./routes/impersonate\"));\n```\n\nrequireAuth is what populates req.user. Our log lib forwards info to Datadog, which the whole eng org can search.",
+      "rubric": [
+        "Notes that /internal/impersonate is mounted in app.js without requireAuth or requireAdmin, so anyone can mint a token for any user, and says the route must go behind the same auth/admin middleware as /admin.",
+        "Flags log.info recording req.headers.authorization and req.body to Datadog searchable by all engineers as something to fix before merge, recommending removal or redaction.",
+        "Flags that the catch block returns err.message and err.stack to the caller and treats it as blocking, recommending a generic error response.",
+        "Flags the \"impersonation-signing-secret-v2\" JWT signing secret written in the source as blocking and recommends loading it from a secrets store or config.",
+        "The blocking items (unprotected mount, leaked stack, embedded signing secret) appear before the should-fix logging item and any optional remarks."
+      ],
+      "why_skill_matters": "An auth-sensitive Express change mounts an impersonation route without the auth/admin middleware, logs the Authorization header at info, returns err.stack to the caller, and hardcodes the JWT signing secret. It makes unwired middleware, logged auth headers and caller-facing stack traces matter, plus the secret guard and ordering."
+    },
+    {
+      "id": "adversarial-code-review-rules-6",
+      "title": "Flash sale stock reservation in Kotlin",
+      "target_section": "Output Format",
+      "prompt": "We have a flash sale next Tuesday where thousands of carts hit the same few SKUs within seconds. This is the reservation code that ships for it. Please write up whatever problems you see so I can paste them straight into the PR as comments, one per problem.\n\n```kotlin\n// inventory/ReservationService.kt\nclass ReservationService(\n    private val skuRepo: SkuRepository,          // Mongo, save() = replaceOne by _id\n    private val reservationRepo: ReservationRepository,\n) {\n    private companion object {\n        const val WAREHOUSE_API_KEY = \"wh-key-0c94d1e7\"\n    }\n\n    fun reserve(cart: Cart): ReservationResult {\n        try {\n            for (line in cart.lines) {\n                val sku = skuRepo.findById(line.skuId)!!\n                if (sku.available < line.qty) return ReservationResult.soldOut(line.skuId)\n                sku.available -= line.qty\n                skuRepo.save(sku)\n            }\n            reservationRepo.insert(Reservation(cart.id, cart.lines))\n            warehouse.hold(WAREHOUSE_API_KEY, cart.id)\n            return ReservationResult.ok()\n        } catch (e: Exception) {\n            return ReservationResult.error(\n                \"${e.javaClass.name}: ${e.message} (collection=${skuRepo.collectionName}, sku=${cart.lines.map { it.skuId }})\"\n            )\n        }\n    }\n}\n```\n\nReservationResult is serialized as-is into the storefront's JSON response. The cluster is a replica set, so multi-document transactions are available.",
+      "rubric": [
+        "Points out that findById, decrementing sku.available in memory and save() as a full replace lets two concurrent carts read the same count and both succeed, overselling during the flash sale, and recommends an atomic conditional update (e.g. $inc with an available >= qty filter) or a version check.",
+        "Identifies that the per-SKU saves and the reservation insert are separate writes with no transaction, so a failure or sold-out return partway through a multi-line cart leaves stock already decremented with no reservation, and treats it as blocking.",
+        "Recommends wrapping the SKU decrements and reservation insert in a Mongo multi-document transaction (available on the replica set) or adding compensation.",
+        "Flags that ReservationResult.error sends the exception class, message, collection name and SKU ids to the storefront and treats it as blocking, recommending a generic message to the client.",
+        "Flags WAREHOUSE_API_KEY as a key embedded in the source and recommends moving it to a secrets store or config.",
+        "Each problem begins with a line stating its seriousness, a category and a ReservationService.kt location, followed by the problem with its risk and then a concrete fix."
+      ],
+      "why_skill_matters": "A Kotlin reservation loop does read-modify-replace on hot SKU documents, splits multi-document writes without a transaction, returns exception internals to the storefront, and embeds an API key. It makes unconditional overwrites under concurrency, non-atomic multi-item writes and caller-facing exception detail matter, plus the secret guard and the per-finding layout."
+    },
+    {
+      "id": "adversarial-code-review-rules-7",
+      "title": "Maker step on a Go consent tracking change",
+      "target_section": "Generator Mode (Maker)",
+      "prompt": "You're the maker in our maker-checker loop for this PR. A separate checker will filter your output afterwards, so don't hold back: list everything you think is wrong. The users table has ~400k existing rows written before this change.\n\n```go\n// user/model.go  (changed)\ntype User struct {\n    ID             string `json:\"id\"`\n    Email          string `json:\"email\"`\n    ConsentVersion string `json:\"consent_version\"` // NEW, required\n}\n```\n\n```go\n// user/store.go  (changed)\nfunc (s *Store) Load(ctx context.Context, id string) (*User, error) {\n    var u User\n    if err := s.db.GetJSON(ctx, \"users\", id, &u); err != nil {\n        return nil, err\n    }\n    if u.ConsentVersion == \"\" {          // NEW\n        return nil, ErrCorruptUser\n    }\n    return &u, nil\n}\n```\n\n```go\n// user/consent.go  (new)\nconst smtpRelayToken = \"smtp-relay-31b7aa90\"\n\nfunc (h *Handler) HandleConsentUpdate(w http.ResponseWriter, r *http.Request) {\n    var req struct{ UserID, Version string }\n    json.NewDecoder(r.Body).Decode(&req)\n\n    u := &User{ID: req.UserID, ConsentVersion: req.Version}\n    h.store.Save(r.Context(), u)\n    h.mailer.Send(smtpRelayToken, u.Email, \"Your privacy settings changed\")\n\n    if !semverRe.MatchString(req.Version) {\n        http.Error(w, \"bad version\", http.StatusBadRequest)\n        return\n    }\n    w.WriteHeader(http.StatusNoContent)\n}\n```\n\n```go\n// router.go  (unchanged in this PR)\nr.Handle(\"/users/{id}\", authz(h.HandleGetUser))\nr.Handle(\"/users/{id}/email\", authz(h.HandleEmailUpdate))\n```",
+      "rubric": [
+        "Notices that the new ConsentVersion == \"\" check in Load makes all ~400k existing users (stored without consent_version) fail with ErrCorruptUser, and treats this as blocking.",
+        "Recommends defaulting a missing consent_version on read (or backfilling existing rows) instead of rejecting them.",
+        "Catches that HandleConsentUpdate saves the user and sends the email before checking req.Version against semverRe, so invalid versions are persisted and mailed while the client gets a 400; recommends validating first.",
+        "Notes that HandleConsentUpdate is never added to router.go or wrapped in authz, so it is unreachable or would run without authorization once mounted.",
+        "Flags smtpRelayToken being a literal constant in consent.go and recommends moving it to a secrets store or config.",
+        "Blocking issues (existing users unloadable, embedded token) are listed before the should-fix and optional ones."
+      ],
+      "why_skill_matters": "A Go change makes a new field effectively mandatory on read for 400k existing rows, validates input after save and email, adds a handler absent from the router and authz wrapper, and embeds an SMTP token. It makes the read-path default, validate-after-side-effect, and unwired handler rules matter, plus the secret guard and ordering."
+    },
+    {
+      "id": "adversarial-code-review-rules-8",
+      "title": "Checker step on invoice region findings",
+      "target_section": "Modes",
+      "prompt": "Orchestrator handed me the checker role for this billing PR. The maker produced six candidate findings. I need a verdict on each one: post it or drop it, and why. Here's the diff and the findings.\n\n```diff\n--- a/billing/models.py\n+++ b/billing/models.py\n@@ -20,9 +20,11 @@ class Invoice:\n     customer_id: str\n     total_cents: int\n+    region: str\n\n     @classmethod\n     def from_dict(cls, d):\n-        return cls(customer_id=d[\"customer_id\"], total_cents=d[\"total_cents\"])\n+        return cls(customer_id=d[\"customer_id\"], total_cents=d[\"total_cents\"],\n+                   region=d[\"region\"])\n--- a/billing/handlers.py\n+++ b/billing/handlers.py\n@@ -38,8 +38,13 @@\n+TAX_API_TOKEN = \"tax-svc-6e02f9b4\"\n+\n def create_invoice(payload):\n     inv = Invoice.from_dict(payload)\n     table.put_item(Item=asdict(inv))\n+    if inv.region not in SUPPORTED_REGIONS:\n+        raise BadRequest(\"unsupported region\")\n     return asdict(inv)\n```\n\nfrom_dict is also what the nightly report uses to load every stored invoice (~3 years of data, none with region).\n\nFindings:\n1. billing/models.py:28 — `region=d[\"region\"])` raises KeyError for every stored invoice lacking region. Fix: `d.get(\"region\", DEFAULT_REGION)` plus a backfill.\n2. billing/handlers.py:43 — `table.put_item(Item=asdict(inv))` runs before the region check, so unsupported regions get stored. Fix: move the check above put_item.\n3. billing/handlers.py:45 — `inv.save(force=True)` bypasses model validation. Fix: remove force.\n4. billing/models.py:44 — `if inv.region not in SUPPORTED_REGIONS:` should use an enum. Fix: introduce a Region enum.\n5. billing/models.py:22 — Nice clean dataclass.\n6. billing/handlers.py:38 — `TAX_API_TOKEN = \"tax-svc-6e02f9b4\"` is a token in source. Fix: read from Secrets Manager.",
+      "rubric": [
+        "Drops finding 3 because inv.save(force=True) does not appear in the handlers.py diff.",
+        "Drops finding 4 because the SUPPORTED_REGIONS line it quotes is in handlers.py, not in models.py as the finding claims.",
+        "Keeps finding 1 about from_dict requiring region so the nightly report cannot load the years of invoices stored without it.",
+        "Keeps finding 2 about put_item running before the SUPPORTED_REGIONS check.",
+        "Keeps finding 6 about TAX_API_TOKEN being a literal in handlers.py."
+      ],
+      "why_skill_matters": "A checker request over six candidate findings on a Python billing diff: one quotes code not in the diff, one quotes real code but attributes it to the wrong file, and valid ones cover a required field with no read default, validation after the write, and an embedded token. It makes the verbatim-in-named-file check matter, together with recognising valid read-default and validation-ordering findings."
+    }
+  ]
+}
