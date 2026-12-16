@@ -85,6 +85,17 @@ flowchart LR
 | `trust.rs` | The trust hash and its byte layout, the verdict on a `--trust` hash, and the summary the user reads before confirming |
 | `checks.rs` | The checks that a stage names in `done_when` |
 | `verify.rs` | Every check of a workflow, run once for `flow verify` |
+| `check_data.rs` | The checks of `params`, `stages[].outputs` and prompt references |
+| `evidence.rs` | The evidence of a stage: each declared output is new or changed |
+| `input.rs` | Typed input to a running stage |
+| `model.rs` | The resolved workflow, with defaults applied and prompt files read |
+| `reference.rs` | What a user types to name a workflow |
+| `report.rs` | Problems found while loading and checking, as diagnostics |
+| `source.rs` | The port through which the core reaches workflow files |
+| `source_map.rs` | Text positions: characters, bytes, lines and columns |
+| `template.rs` | Stage prompt templates and their references |
+| `time.rs` | UTC times of the contract, and the run id |
+| `view.rs` | The contract's `WorkflowView` and `CheckResponse` |
 
 `core/tests/purity.rs` fails the build if the crate reads a file, opens a socket, starts a process, reads the
 environment, the clock or a random source, uses `unsafe`, or depends on a crate that is not in its allow list. The world
@@ -124,6 +135,9 @@ write into the checks of a finished run.
 | `project_files.rs` | The project files that a stage's evidence looks at |
 | `harness_choice.rs` | Which harness a run may use |
 | `canvas/` | The canvas server |
+| `marker.rs` | The session marker in a launched program's environment |
+| `process.rs` | This process's PID and start time, for the lock and the run state |
+| `stop.rs` | The `stop` marker file that asks a run's owner to end it |
 
 **Lookup.** A bare name is looked up in `.konductor/workflows/` of the project, then of the home folder, then among the
 workflows built into the binary. `shipped.rs` embeds the files of `library/`, works out whether this build can read

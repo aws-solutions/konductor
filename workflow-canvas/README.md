@@ -110,13 +110,13 @@ The top bar has three places:
 
 ## Words the page uses
 
-| Word    | Meaning                                                                            |
-| ------- | ---------------------------------------------------------------------------------- |
-| Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.           |
-| Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.         |
-| Stage   | One step. It names one agent and gets one fresh session.                           |
-| Harness | The program that runs a stage's session: `kiro-cli`, `claude`, or `fake` in tests. |
-| Trust   | Your yes to run these exact bytes. A save that changes the file ends it.           |
+| Word    | Meaning                                                                                                          |
+| ------- | ---------------------------------------------------------------------------------------------------------------- |
+| Recipe  | A workflow file. The page says recipe. The CLI and the API say workflow.                                         |
+| Intent  | What the whole run is for: an `outcome` line and optional `accept` checks.                                       |
+| Stage   | One step. It names one agent and gets one fresh session.                                                         |
+| Harness | The program that runs a stage's session: `kiro-cli`, `claude`, `kiro-cli-acp`, `claude-acp`, or `fake` in tests. |
+| Trust   | Your yes to run these exact bytes. A save that changes the file ends it.                                         |
 
 ---
 
@@ -138,8 +138,9 @@ recipe it showed. The screen offers four ways to start:
 - **Start from Library** opens the Library too, but the copy opens in Run, with
   a note that says to press Run and answer `y` in the flow view terminal, or to
   run the `konductor flow trust` command for it in a terminal in the project
-  folder, with **Copy** for the command. The note can be closed. A run can only use the recipe the session is on, so a Library recipe
-  runs through a copy. **New recipe** in the Library still opens in Design.
+  folder, with **Copy** for the command. The note can be closed. A run can only
+  use the recipe the session is on, so a Library recipe runs through a copy.
+  **New recipe** in the Library still opens in Design.
 - **Open yours** keeps the recipe the page was opened on, and lists the other
   recipes of `<project>/.konductor/workflows/` ("this project") and
   `~/.konductor/workflows/` ("all projects") with their paths. Opening one asks
@@ -165,13 +166,13 @@ after a Library choice, and to the Run tab when the trust note is closed.
 Wherever the page hands over a `konductor flow` command, it says once that a
 recipe is a workflow file.
 
-**New recipe**, in the Library view's header, opens a wizard of two steps.
-Step 1 takes the recipe name, the outcome of the run, and a starter recipe.
-Step 2 shows the file it will create, the recipe it will write as read-only
-text, and a note that a new recipe starts untrusted, with both ways to trust it
-(press Run and answer `y` in the flow view terminal, or run the
-`konductor flow trust` command for it in a terminal in the project folder, with
-**Copy**) and the sentence that explains the command's word; **Cancel**, **Previous** and
+**New recipe**, in the Library view's header, opens a wizard of two steps. Step
+1 takes the recipe name, the outcome of the run, and a starter recipe. Step 2
+shows the file it will create, the recipe it will write as read-only text, and a
+note that a new recipe starts untrusted, with both ways to trust it (press Run
+and answer `y` in the flow view terminal, or run the `konductor flow trust`
+command for it in a terminal in the project folder, with **Copy**) and the
+sentence that explains the command's word; **Cancel**, **Previous** and
 **Create** are its controls. Create opens the new recipe in Design, ready to
 edit, save and run.
 
@@ -193,8 +194,8 @@ can be changed and tried again. It goes as soon as any detail changes, because
 it was about the recipe it was given and not the one being typed.
 
 **New recipe** stays focusable but unavailable while a run is active, and says
-why. Opening a new recipe over unsaved changes asks
-first, in the words of what is opening.
+why. Opening a new recipe over unsaved changes asks first, in the words of what
+is opening.
 
 ### The Library
 
@@ -228,12 +229,13 @@ the stub's and the engine's copies the same.
 The Library sorts entries by their `library/<name>` id, so the titles are not
 always in alphabetical order. Ready entries come first, then planned ones.
 
-On a server that can run a Library recipe as it ships, an opened ready entry
-has **Run**. It takes the recipe to the Run view with its goal and params, with
-no copy. It asks for trust only when the recipe has a `run` check or the
-project has tool configuration files. A finished Library run stays on Run until
-you leave Run. The Runs place does not list Library runs. A Library run refused
-for trust is asked for again from the Library entry.
+On a server that can run a Library recipe as it ships, an opened ready entry has
+**Run**. It takes the recipe to the Run view with its goal and params, with no
+copy. It asks for trust only when the recipe has a `run` check or a
+`typed_input` stage, or the project has tool configuration files. A finished
+Library run stays on Run until you leave Run. The Runs place does not list
+Library runs. A Library run refused for trust is asked for again from the
+Library entry.
 
 Every rule of the Library: [The Library in detail](#the-library-in-detail).
 
@@ -241,8 +243,9 @@ Every rule of the Library: [The Library in detail](#the-library-in-detail).
 
 The Design view draws the recipe and lets you change it.
 
-- The left column has **Add stage** and the Components tray. Press Enter on an
-  agent to add a stage at the end, or drag it onto the drawing.
+- The left column has **Add agent-1** (it names the next free stage) and the
+  Components tray. Press Enter on an agent to add a stage at the end, or drag
+  it onto the drawing.
 - The drawing shows the intent card, then one card per stage in run order.
 - The side column has **YAML**, the file text you can type over, and
   **Properties**, the fields of the card you picked.
@@ -260,7 +263,7 @@ The Run view follows one run of the saved recipe.
 - Each card shows its stage's state and latest output. The **Agent view** at
   the side shows one stage.
 - The floor bar counts the stages that passed and opens the declared checks.
-- While a run goes on, **Stop run** takes the place of **Run**.
+- While a run is active, **Stop run** takes the place of **Run**.
 - Closing the page stops the reading, not the run.
 
 Every rule of this view: [The Run view in detail](#the-run-view-in-detail).
@@ -1226,9 +1229,10 @@ the stage fields freeze again and say why. `Ctrl`/`Cmd`+`Z` and `Shift`+`Ctrl`
 /`Cmd`+`Z` do the same from the page, but not inside a box you type in: there
 the box's own undo takes back the keystrokes.
 
-- **Add stage** adds a stage at the end, named `agent-1` (the first free
-  `agent-N`) with the agent `k-developer`, selects it and moves focus to its
-  name. It is off at 40 stages, the most the API allows.
+- **Add agent-N** adds a stage at the end. The button names the stage it adds:
+  `agent-1`, or the first free `agent-N`, with the agent `k-developer`. It
+  selects the stage and moves focus to its name. It is off at 40 stages, the
+  most the API allows.
 - Typing in **name** renames the stage when the field is left or Enter is
   pressed, and every `{old.output}` reference in an inline prompt moves to the
   new name in the same step. A name that is not valid, that another stage has,
@@ -1726,11 +1730,9 @@ refuses leaves it on show.
   the recipe, so the run is still waiting and the way back to the command
   stays open. Such a start shows this notice and no red alert: the two said
   the same thing twice, and the server's own sentence for the refusal is in
-  the dialog the notice opens. Every other refusal keeps its alert. The next
-  reason is a human-gate stage, whose run stops until a
-  person answers it: adding it is one member of `AttentionReason` and one row
-  of words, and the ribbon, the row and the notice need no change. That gate's
-  own Approve and Reject are not part of this pattern and are not built.
+  the dialog the notice opens. Every other refusal keeps its alert. Another
+  reason is one member of `AttentionReason` and one row of words; the ribbon,
+  the row and the notice need no change.
 
 - While Design has changes that are not saved, a note at the top of the Run
   view says that a run uses the saved recipe, so the draft is not what runs.
