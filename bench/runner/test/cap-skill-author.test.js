@@ -397,6 +397,17 @@ test('cap skill-author: an outage stop sets the outage exit code and says how to
   assert.ok(lines.some((l) => /^outage: seat amazon-ergo unavailable/.test(l) && /a rerun resumes/.test(l)), lines.join('\n'));
 });
 
+// Row 46c (12-16 19:40): --repo-root was a konductor main tree, which has skills/ but no bench/ folder, so the format check
+// after batch a's review threw ENOENT on bench/skill-evals/.../queries.json (exit 2, after 7 paid calls).
+test('skill source: a skills tree with no bench/ folder reads the trigger queries of this bench checkout', (t) => {
+  const { defaultSelection } = require('../../cap/skillsource.js');
+  const bare = mkScratch('ksa-bare-');
+  t.after(() => fs.rmSync(bare, { recursive: true, force: true }));
+  const own = defaultSelection({ repo: path.join(__dirname, '..', '..', '..'), skill: 'code-review' });
+  assert.deepEqual(defaultSelection({ repo: bare, skill: 'code-review' }), own);
+  assert.ok(own.load.length && own.none.length);
+});
+
 test('paid author: --vote on a skill whose tasks were written without a vote is refused, not mixed', (t) => {
   const r = rig(t);
   withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));

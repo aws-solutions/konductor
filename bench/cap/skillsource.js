@@ -19,8 +19,16 @@ const PER_KIND = 5;
 const BUCKET = Object.freeze({ useful: 'value', style: 'format', generic: 'guard' });
 const json = (v) => `${JSON.stringify(v, null, 2)}\n`;
 const ruleId = (skill, n) => `${skill}-r${String(n).padStart(2, '0')}`;
-/** The skill's trigger queries: the source's own `queries` (an outside skill has no skill-evals folder), else the repo's. */
-const queriesOf = (repo, skill, queries) => queries ?? JSON.parse(fs.readFileSync(path.join(repo, 'bench', 'skill-evals', 'skills', skill, 'queries.json'), 'utf8'));
+/**
+ * The skill's trigger queries: the source's own `queries` (an outside skill has no skill-evals folder), else the repo's, else
+ * this bench checkout's. A konductor main tree as --repo-root has skills/ but no bench/ (row 46c, 12-16: ENOENT after 7 calls).
+ */
+function queriesOf(repo, skill, queries) {
+  if (queries) return queries;
+  const rel = path.join('skill-evals', 'skills', skill, 'queries.json');
+  const inRepo = path.join(repo, 'bench', rel);
+  return JSON.parse(fs.readFileSync(fs.existsSync(inRepo) ? inRepo : path.join(__dirname, '..', rel), 'utf8'));
+}
 
 /** The first 5 should-load and 5 should-not queries of the skill that do not name it: { load: [i..], none: [i..] }. */
 function defaultSelection({ repo, skill, queries }) {
