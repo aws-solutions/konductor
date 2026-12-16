@@ -160,9 +160,9 @@ fn find_page(
 
 /// Unpacks `packed` once into `~/.konductor/canvas/<version>-<hash>/dist`, a folder only the user can open, and gives
 /// that folder. The hash keeps two builds of one version apart. The page lands by a rename of a whole folder, so a
-/// second `flow view` never sees half of it.
-// shortcut: folders of older builds (about 3 MB each) and `.unpack-*` folders of a killed start stay in
-// `~/.konductor/canvas/`, and uninstall leaves them; remove them on start or uninstall when users report the space.
+/// second `flow view` never sees half of it. A version folder with no page in it is moved aside and replaced.
+// shortcut: folders of older builds (about 3 MB each) and `.unpack-*` or `.stale-*` folders of a killed start stay
+// in `~/.konductor/canvas/`, and uninstall leaves them; remove them on start or uninstall when users report the space.
 fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt;
     let hash = crate::cli::install::artifact::sha256_hex(packed);
@@ -188,15 +188,7 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
         return Ok(page);
     }
     builder.recursive(false);
-    static UNPACKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let staging = root.join(format!(
-        ".unpack-{}-{}-{}",
-        std::process::id(),
-        UNPACKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos())
-    ));
+    let staging = unique_name(&root, ".unpack");
     builder
         .create(&staging)
         .map_err(|e| failed(&root, e.to_string()))?;
@@ -209,15 +201,49 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
                 Err("it has no index.html".to_string())
             }
         })
-        .and_then(|()| match std::fs::rename(&staging, &dir) {
-            Ok(()) => Ok(()),
-            // Another `flow view` unpacked the same page first.
-            Err(_) if page.join("index.html").is_file() => Ok(()),
-            Err(e) => Err(e.to_string()),
-        });
+        .and_then(|()| land(&staging, &root, &dir));
     let _ = std::fs::remove_dir_all(&staging);
     landed.map_err(|why| failed(&dir, why))?;
     Ok(page)
+}
+
+/// Renames `staging` to `dir`. A `dir` that is ours but holds no page, such as one whose `dist/` was deleted, is
+/// moved aside inside `root`, the rename is tried once more, and the moved folder is removed.
+fn land(staging: &Path, root: &Path, dir: &Path) -> Result<(), String> {
+    let has_page = || dir.join("dist/index.html").is_file();
+    let Err(first) = std::fs::rename(staging, dir) else {
+        return Ok(());
+    };
+    // Another `flow view` unpacked the same page first.
+    if has_page() {
+        return Ok(());
+    }
+    if std::fs::symlink_metadata(dir).is_err() {
+        return Err(first.to_string());
+    }
+    only_mine(dir)?;
+    let aside = unique_name(root, ".stale");
+    std::fs::rename(dir, &aside).map_err(|e| e.to_string())?;
+    let landed = match std::fs::rename(staging, dir) {
+        Ok(()) => Ok(()),
+        Err(_) if has_page() => Ok(()),
+        Err(e) => Err(e.to_string()),
+    };
+    let _ = std::fs::remove_dir_all(&aside);
+    landed
+}
+
+/// A name in `root` that no other start of this or another process picks: `<prefix>-<pid>-<count>-<nanos>`.
+fn unique_name(root: &Path, prefix: &str) -> PathBuf {
+    static NAMES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    root.join(format!(
+        "{prefix}-{}-{}-{}",
+        std::process::id(),
+        NAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos())
+    ))
 }
 
 /// Refuses a link, or a folder that other users can open. An open folder is not closed and then used, since a page
@@ -1634,6 +1660,76 @@ mod tests {
         assert!(why.contains("is open to other users"), "{why}");
         let _ = std::fs::remove_dir_all(&source);
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    fn version_folder(home: &Path, bytes: &[u8]) -> PathBuf {
+        use std::os::unix::fs::DirBuilderExt;
+        let hash = crate::cli::install::artifact::sha256_hex(bytes);
+        let root = home.join(".konductor/canvas");
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&root)
+            .unwrap();
+        root.join(format!("{}-{}", env!("CARGO_PKG_VERSION"), &hash[..12]))
+    }
+
+    #[test]
+    fn a_version_folder_with_files_but_no_page_is_replaced() {
+        use std::os::unix::fs::DirBuilderExt;
+        let source = page_folder("stale-src");
+        let bytes = packed(&source);
+        let home = page_folder("stale-home");
+        let dir = version_folder(&home, &bytes);
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir.join("dist/assets"))
+            .unwrap();
+        std::fs::write(dir.join("dist/assets/app.js"), "left over").unwrap();
+        let page = find_page(None, Some(&home), &bytes)
+            .unwrap()
+            .expect("a page");
+        assert_eq!(page, dir.join("dist"));
+        assert_eq!(
+            std::fs::read_to_string(page.join("index.html")).unwrap(),
+            "x"
+        );
+        assert_eq!(
+            std::fs::read_to_string(page.join("assets/app.js")).unwrap(),
+            "x"
+        );
+        let left: Vec<_> = std::fs::read_dir(home.join(".konductor/canvas"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_version_folder_link_with_no_page_is_refused_and_its_target_kept() {
+        let source = page_folder("stale-link-src");
+        let bytes = packed(&source);
+        let home = page_folder("stale-link-home");
+        let elsewhere = page_folder("stale-link-elsewhere");
+        std::fs::remove_file(elsewhere.join("index.html")).unwrap();
+        let dir = version_folder(&home, &bytes);
+        std::os::unix::fs::symlink(&elsewhere, &dir).unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(why.contains("is a link or not a folder"), "{why}");
+        assert!(std::fs::symlink_metadata(&dir)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(
+            std::fs::read_to_string(elsewhere.join("assets/app.js")).unwrap(),
+            "x"
+        );
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+        let _ = std::fs::remove_dir_all(&elsewhere);
     }
 
     #[test]
