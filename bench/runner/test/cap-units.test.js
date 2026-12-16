@@ -209,12 +209,15 @@ test('cap units --drop-piece writes the unit text without the piece and leaves t
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(outDir, { recursive: true, force: true }); }
 });
 
-test('this checkout: 11 agent files (3 entry agents), 19 SOPs and 5 context files, and the unlisted digest is flagged', () => {
+// This test pins this checkout's inventory on purpose (stages 2 to 4 cover every unit), so a main merge that adds a unit
+// updates the count here: 12-16, #446 moved the specialist handoffs into a new context file, k-specialist-rules.md (5 -> 6).
+test('this checkout: 11 agent files (3 entry agents), 19 SOPs and 6 context files, and the unlisted digest is flagged', () => {
   const agents = listUnits({ repo: REPO, kind: 'agent' });
   assert.equal(agents.length, 11);
   assert.equal(agents.filter((u) => u.entry).length, 3);
   assert.equal(listUnits({ repo: REPO, kind: 'sop' }).length, 19);
   const contexts = listUnits({ repo: REPO, kind: 'context' });
-  assert.equal(contexts.length, 5);
+  assert.equal(contexts.length, 6, contexts.map((u) => u.name).join(', '));
+  assert.ok(contexts.some((u) => u.name === 'k-specialist-rules'));
   assert.match(contexts.find((u) => u.name === 'k-coordinator-digest').status, /^unreachable/);
 });

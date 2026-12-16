@@ -6,6 +6,8 @@ Judge panel: anthropic us.anthropic.claude-opus-5-5 (claude, uncalibrated, kappa
 
 **2 seats uncalibrated (claude not tested, GPT not tested).** Read the labels below as provisional until a reading with calibrated seats only.
 
+Judge prompt cache: no seat read a cache (anthropic 0 of 18, openai 0 of 18, xai 0 of 18).
+
 **STUB DATA: not a measurement.** This run used the stub provider, which makes up its answers, judgments and costs. Nothing below says anything about a skill.
 
 Controls: **NONE** (no control was read in this report, so the readings are not trusted).

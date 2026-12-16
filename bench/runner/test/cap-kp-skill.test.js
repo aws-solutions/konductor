@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { tmp, write } = require('./helpers.js');
+const { tmp, write, skillsRepoAt } = require('./helpers.js');
 const { ledgerSpent, PaidCallRefused } = require('../../cap/paidcall.js');
 const { runKeepPrune, cmdKeepPrune } = require('../../cap/kprun.js');
 const { PILOT_JUDGES } = require('../../cap/unitstage.js');
@@ -19,10 +19,13 @@ const { SKILL_FRAME, printSkillPlan } = require('../../cap/kppaid.js');
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
 process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'CREDITS'].map((n) => `FAKE_KP_${n}`).join(',');
-const REPO = path.resolve(__dirname, '..', '..', '..');
-const SKILLS = path.join(REPO, 'skills');
-const DRAFTS = path.join(REPO, 'bench', 'cap', 'baseline-drafts');
+const DRAFTS = path.join(__dirname, '..', '..', 'cap', 'baseline-drafts');
 const SKILL = 'verification';
+// The skills tree at the commit the draft was written from, not the live checkout: a merge of main that edits the skill
+// must not make the frozen draft stale under these tests (12-16, 519640008: verification/SKILL.md changed).
+const REPO = skillsRepoAt(JSON.parse(fs.readFileSync(path.join(DRAFTS, 'MANIFEST.json'), 'utf8')).sources[SKILL].commit);
+const SKILLS = path.join(REPO, 'skills');
+test.after(() => fs.rmSync(REPO, { recursive: true, force: true }));
 
 /** A scratch rig: the pilot draft of SKILL copied to a drafts folder, frozen with a sign-off; a fake sign-in db and a log. */
 function rig({ sign = true } = {}) {

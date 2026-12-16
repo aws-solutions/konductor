@@ -21,6 +21,26 @@ function write(file, text) {
   fs.writeFileSync(file, text);
 }
 
+/**
+ * A scratch git repo whose skills/ is this checkout's skills/ at `ref`, so a test reads a pinned skill tree and a merge of
+ * main into the bench branch does not change what it checks (12-16: verification/SKILL.md moved under a frozen draft).
+ * @param {string} ref a commit of this checkout (CI checks out full history)
+ * @returns {string} the repo root; the caller removes it
+ */
+function skillsRepoAt(ref) {
+  const repo = path.resolve(__dirname, '..', '..', '..');
+  const { treeAt } = require('../../cap/against.js');
+  const { skillsDir } = treeAt(repo, ref);
+  const root = path.dirname(skillsDir);
+  const { spawnSync } = require('node:child_process');
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@localhost', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@localhost' };
+  for (const args of [['init', '-q'], ['add', 'skills'], ['commit', '-q', '-m', `skills at ${ref}`]]) {
+    const r = spawnSync('git', ['-C', root, ...args], { env, encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`git ${args[0]} in the pinned skills repo failed: ${r.stderr}`);
+  }
+  return root;
+}
+
 function makeBench(root, { cls = 'simple', taskId = 't1' } = {}) {
   write(path.join(root, 'fixtures/fx/a.txt'), 'alpha\n');
   write(path.join(root, 'fixtures/fx/b.txt'), 'bravo\n');
@@ -127,7 +147,7 @@ function timeoutEndsTheGroup() {
 }
 const NO_GROUP_KILL = 'timeout -s KILL does not end a command and its child promptly on this machine';
 
-module.exports = { RUBRIC, tmp, write, makeBench, makeRun, mkResult, testModeEnv, waitFor, danglingLink, timeoutEndsTheGroup, NO_GROUP_KILL };
+module.exports = { RUBRIC, tmp, write, skillsRepoAt, makeBench, makeRun, mkResult, testModeEnv, waitFor, danglingLink, timeoutEndsTheGroup, NO_GROUP_KILL };
 
 function addTask(bench, id, cls) {
   const t = JSON.parse(fs.readFileSync(path.join(bench, 'tasks/t1.json'), 'utf8'));

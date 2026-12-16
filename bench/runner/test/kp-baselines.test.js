@@ -119,6 +119,12 @@ test('a task whose rules_sha256 differs from rules.json is stale: a warning, and
 });
 
 test('the subject manifest is SKILL.md plus every file in the folder, shared references, and unresolved names', (t) => {
+  // The manifest rule is read on a pinned skills tree (ba6921309, the last bench head before main's 12-16 merge), not the
+  // live checkout: a main merge that adds a file to one of these skills (#436: policy-validation/scripts/score.py) must not
+  // change this test.
+  const pinned = require('../../cap/against.js').treeAt(REPO, 'ba692130953b15f1d9407778ae5ce3ae3e738fb0');
+  t.after(pinned.dispose);
+  const SKILLS = pinned.skillsDir;
   const pv = subjectManifest({ skillsDir: SKILLS, name: 'policy-validation' });
   assert.deepEqual(pv.paths, [
     'iam-policy-design/references/compliance-checklists.md',
