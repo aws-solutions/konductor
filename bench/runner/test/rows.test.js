@@ -780,6 +780,23 @@ test('row 60 is one blind Ergo doc call on the #644 packet, as row 58, in its ow
     'R60 E1 doc amazon-ergo - reports/skill-fix-review-packet-644-2026-12-14.md']);
 });
 
+test('row 64 is one blind Ergo doc call on the #688 and #689 packet, as rows 58 and 60, in its own job R64, cap 7, approved by the owner (12-16)', () => {
+  const rows = loadRows(REAL_ROWS);
+  const [r58, r60, r] = ['58', '60', '64'].map((id) => rows.find((x) => x.id === id));
+  assert.equal(r.script, r58.script);
+  assert.deepEqual(r.args, ['R64', '--go', '--call-worst', '7', '{caps}']);
+  assert.deepEqual(r.planArgs, ['R64', '--plan', '--call-worst', '7', '{caps}']);
+  assert.deepEqual(r.caps, r58.caps);
+  assert.equal(r.approved, "owner 12-16: 'Build Ergo's review of #688 and #689, cap 7 credits'");
+  assert.ok(![r58.checkout, r60.checkout].includes(r.checkout), 'rows 58 and 60 keep their checkouts');
+  assert.deepEqual(r.needsFile.map((f) => f.path), ['{WS}/reports/pr688-689-review-packet-ergo-2026-12-16.md']);
+  assert.equal(r.done.file, '{WS}/reports/pr688-689-review-ergo-2026-12-16.md');
+  const dir = path.join(__dirname, '..', '..', 'ops', 'workspace', 'debt-paid');
+  const jobs = fs.readFileSync(path.join(dir, 'jobs.txt'), 'utf8').split('\n').filter((l) => !l.startsWith('#') && /^\S+ R64\b|^R64 /.test(l));
+  assert.deepEqual(jobs, ['cap R64 7', 'measured R64', 'settle R64', 'docout R64 E1 reports/pr688-689-review-ergo-2026-12-16.md',
+    'R64 E1 doc amazon-ergo - reports/pr688-689-review-packet-ergo-2026-12-16.md']);
+});
+
 test('row 59 runs only the v3 arm (fa2025d1b, 0ffd0de40), reads the stored row 57 and row 55 arms, and is approved by the owner (12-13 about 19:10 UTC)', () => {
   const { loadConfig } = require('../../../scripts/bench/lib/config');
   const r = loadRows(REAL_ROWS).find((x) => x.id === '59');

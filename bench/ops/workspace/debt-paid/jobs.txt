@@ -286,3 +286,12 @@ measured R60
 settle R60
 docout R60 E1 reports/skill-fix-review-ergo-644-2026-12-14.md
 R60 E1 doc amazon-ergo - reports/skill-fix-review-packet-644-2026-12-14.md
+
+# R64 (run-sheet row 64, owner 12-16, cap 7): the blind Amazon Ergo review of konductor #688 and #689 in one packet, as
+# R58 and R60. One doc call, reserved at the measured Ergo doc worst (7) and settled to its real credits. Its own job folder
+# (reports/debt-paid/R64) and reply file. Owner: bench run-row 64.
+cap R64 7
+measured R64
+settle R64
+docout R64 E1 reports/pr688-689-review-ergo-2026-12-16.md
+R64 E1 doc amazon-ergo - reports/pr688-689-review-packet-ergo-2026-12-16.md
