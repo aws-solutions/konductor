@@ -1746,13 +1746,16 @@ fn a_refused_tool_configuration_entry_reaches_the_browser_as_a_plain_trust_requi
         .as_str()
         .unwrap()
         .contains("`konductor flow trust hello-plan`"));
-    for secret in [
+    for private in [
         project.root.to_str().unwrap(),
         project.home.to_str().unwrap(),
         ".mcp.json",
         "somewhere",
     ] {
-        assert!(!body.contains(secret), "{secret} is in {body}");
+        assert!(
+            !body.contains(private),
+            "a private path or file name leaked into the trust_required response"
+        );
     }
 }
 

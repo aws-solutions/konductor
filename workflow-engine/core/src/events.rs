@@ -1271,7 +1271,7 @@ mod tests {
 
     #[test]
     fn a_token_with_a_known_prefix_is_not_shown() {
-        for token in [
+        for (i, token) in [
             "AKIAIOSFODNN7EXAMPLE",
             "ASIAIOSFODNN7EXAMPLE",
             "asia1234567890abcdef",
@@ -1283,8 +1283,15 @@ mod tests {
             "xoxp-abc",
             "sk-abcdefghijklmnopqrst",
             "eyJhbGciOi",
-        ] {
-            assert_eq!(redact_line(token), HIDDEN, "{token}");
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(
+                redact_line(token),
+                HIDDEN,
+                "token sample {i} should be redacted"
+            );
             assert_eq!(
                 redact_line(&format!("key {token}, ok")),
                 format!("key {HIDDEN}, ok")
@@ -1413,13 +1420,20 @@ mod tests {
     #[test]
     fn a_key_needs_a_digit_a_letter_and_its_own_characters() {
         // The plus, the underscore, the dash and the slash are key characters, so each can be the one that makes 20.
-        for key in [
+        for (i, key) in [
             "aaaaaaaaaa+bbbbbbbbb1",
             "aaaaaaaaaa_bbbbbbbbb1",
             "aaaaaaaaaa-bbbbbbbbb1",
             "aB1/aB1/aB1/aB1/aB1/",
-        ] {
-            assert_eq!(redact_line(key), HIDDEN, "{key}");
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(
+                redact_line(key),
+                HIDDEN,
+                "key sample {i} should be redacted"
+            );
         }
         // A base64 padding ends the token and is kept.
         assert_eq!(
@@ -1504,8 +1518,12 @@ mod tests {
             "4f9a8c7d6e5b4a3f2e1d0c9b8a7f6e5d",
             "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj",
         ];
-        for secret in secrets {
-            assert_eq!(redact_line(secret), HIDDEN, "{secret}");
+        for (i, secret) in secrets.iter().enumerate() {
+            assert_eq!(
+                redact_line(secret),
+                HIDDEN,
+                "secret sample {i} should be redacted"
+            );
         }
         assert_eq!(
             redact_line("Authorization: Bearer 4f9a8c7d6e5b4a3f2e1d0c9b8a7f6e5d"),
