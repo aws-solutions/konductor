@@ -31,7 +31,29 @@ const allFolders = fs
 const { identities = {} } = JSON.parse(
   fs.readFileSync(layout.manifestFile, 'utf8'),
 );
-const skills = allFolders.filter((name) => identities[name]?.how !== 'removed');
+const kept = allFolders.filter((name) => identities[name]?.how !== 'removed');
+// A skill an agent declares only for Claude Code (clientConfig.claudeCli.skills) and in no dependencies.skills.skillNames
+// has no agent in `plan` (skills.js reads skillNames only), so `plan` skips it as `no agent` (DEBT D-465). Its baseline
+// is still committed and verified (12-16: claude-teams-behavior, signed in row 46b, declared only by konductor's claudeCli).
+const specs = fs
+  .readdirSync(layout.agentsDir)
+  .filter((file) => file.endsWith('.agent-spec.json'))
+  .map((file) => JSON.parse(fs.readFileSync(path.join(layout.agentsDir, file), 'utf8')));
+const declared = new Set(specs.flatMap((spec) => spec.dependencies?.skills?.skillNames ?? []));
+const claudeOnly = new Set(
+  specs.flatMap((spec) => spec.clientConfig?.claudeCli?.skills ?? []).filter((skill) => !declared.has(skill)),
+);
+const skills = kept.filter((name) => !claudeOnly.has(name));
+
+test('a committed baseline of a skill declared only for Claude Code is planned as no agent, not as a problem (D-465)', () => {
+  const only = kept.filter((name) => claudeOnly.has(name));
+  assert.deepEqual(only, ['claude-teams-behavior']);
+  const plan = buildPlan({ layout, config: helpers.exampleConfig(), skills: only });
+  assert.deepEqual(
+    plan.skills.map((entry) => [entry.skill, entry.status, entry.problems]),
+    only.map((skill) => [skill, 'no agent', []]),
+  );
+});
 
 /**
  * A batch holds eight tasks as written. A trim of easy tasks removes some, down to the task file format's minimum
