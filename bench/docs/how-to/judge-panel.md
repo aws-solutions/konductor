@@ -4,6 +4,9 @@
 [← bench home](../../README.md) · [scoring](../scoring.md) · [reference: judging](../reference.md#judging) ·
 [benchmark a skill](../skills.md)
 
+This guide is for you if you run judge passes: it shows how to pick three judges, check them against a person, and
+judge a results folder.
+
 ## The problem
 
 Some work cannot be checked by code, so bench asks judge models to score it. A judge from the same model family as
@@ -31,10 +34,10 @@ accepted for the agent model, else the reason it is refused:
 node -e "const f=require('./bench/judge/family.js');console.log(f.panelRefusal({subjectModel:'claude-sonnet-5.5',judges:['gpt-5.6-luna','amazon-ergo']}))"
 ```
 
-The default panel is the calibrated judges in `bench/judge/calibrated-panel.json`: `gpt-5.6-luna`, `amazon-ergo` and `grok-4.7` (kappa 0.63 against Fable on 2026-12-09, run on kiro-cli).
+The default panel is the calibrated judges in `bench/judge/calibrated-panel.json`: `gpt-5.6-luna`, `amazon-ergo` and `grok-4.7` (kappa 0.63 against the reference ratings, on kiro-cli).
 All three seats are filled. Claude models are never judges.
 
-Callable, but `deepseek-3.2` failed calibration (kappa 0.09 against the 0.4 bar, 2026-12-05), as did `qwen3-coder-next`
+Callable, but `deepseek-3.2` failed calibration (kappa 0.09 against the 0.4 bar), as did `qwen3-coder-next`
 (0.06), `glm-5` (0.07) and `minimax-m2.5` (0.0). Do not seat them; old reports keep the panels they used.
 
 ### 2. Add a judge model, if yours is new (free)
@@ -105,6 +108,36 @@ node bench/runner/bench.js cap review-import --ratings <ratings-file> --key <run
 ```
 
 `cap review` writes one static HTML file to hand to the rater; Download ratings saves the file you import.
+
+### 6. Judge in the skill benchmark (paid)
+
+The skill benchmark at the repository root has its own judge stage, `scripts/bench/job.js judge`. It reads one
+reading at a time: `--scale outcome` (reading A) or `--scale items` (reading B). Plan it first:
+
+```bash
+node scripts/bench/job.js judge --skills <skill> --scale outcome --run <run-id> --dry-run
+```
+
+You see the judge calls left per seat, and for each seat a `judge prompt cache:` line.
+
+Every judge call there starts fresh: a new session with no earlier conversation. A provider can still reuse a
+cached copy of a long prompt it has seen before (a prompt cache), so one call's start could be served from another's.
+To stop that, each call on the opencode backend starts its system prompt with its own random text, and no cache can
+match it; its plan line reads `per-call start`. A seat on kiro-cli keeps kiro-cli's own start, and its plan line says
+so. Each judged call logs the cache tokens it read, and the report has a `Judge prompt cache:` line that names any
+seat that read one.
+
+If a report says a seat read a cache (judgments from before this rule), ask only those judgments again:
+
+```bash
+node scripts/bench/job.js judge --skills <skill> --scale outcome --run <run-id> --redo-cached <seat> --dry-run
+```
+
+The dry run lists the work and spends nothing. Drop `--dry-run` to set those judgments aside and ask them again.
+
+A run sheet row with several judge stages can share one USD stop. Pass the three flags together:
+`--row-cap <usd> --row-ledger <file> --call-worst <usd>`. Each call reserves 1.5 times the measured worst call in the
+row ledger before it starts, and the plan refuses a call whose reserve does not fit.
 
 ## Reading the result
 

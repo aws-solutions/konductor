@@ -120,7 +120,10 @@ The plan to split the harness from the corpus is in [BACKLOG.md](BACKLOG.md) (B-
 | --- | --- |
 | What the words mean | [Glossary](docs/glossary.md) |
 | How results are scored | [How scoring works](docs/scoring.md) |
-| What can go wrong, and the fix | [Troubleshooting](docs/troubleshooting.md) |
+| What can go wrong, and what each exit code means | [Troubleshooting](docs/troubleshooting.md) |
+| Write a skill's baseline, with a rule vote | [Benchmark a skill](docs/skills.md#step-4-write-review-and-sign-off-a-baseline) |
+| Pick and check judges | [The judge panel](docs/how-to/judge-panel.md) |
+| See, plan or start a paid step (`bench rows`, `bench run-row`) | [Paid steps](docs/paid-steps.md) |
 | Every command and flag | [Reference](docs/reference.md) |
 | Call the bench from a language other than Node, or without installing Node | [Command-line contract](docs/cli-contract.md) · [Python client](clients/python/README.md) · [container](clients/container/README.md) |
 | Run it yourself, then a whole study | [Repeat it yourself](docs/repeat-it-yourself.md) · [the 2x2 kit](docs/repeat.md) · [run kits](kit/README.md) |

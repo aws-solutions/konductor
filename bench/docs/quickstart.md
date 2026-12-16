@@ -71,4 +71,8 @@ namespaces) skips and says why.
 | Run your first paid comparison | [Repeat it yourself](repeat-it-yourself.md), then [safety and caps](safety-and-caps.md) |
 | Understand the numbers | [How scoring works](scoring.md) |
 | Run a Konductor study (LITE, STANDARD, FULL) | [Run levels](run-levels.md) |
+| Write a skill's baseline, with a rule vote | [Benchmark a skill, step 4](skills.md#step-4-write-review-and-sign-off-a-baseline) |
+| Pick and check judges | [The judge panel](how-to/judge-panel.md) |
+| See, plan or start a paid step | [Paid steps](paid-steps.md) |
+| Find out why a paid step stopped | [Troubleshooting: exit codes](troubleshooting.md#a-paid-step-ended-with-an-exit-code) |
 | Look up a command or flag | [The reference](reference.md) |

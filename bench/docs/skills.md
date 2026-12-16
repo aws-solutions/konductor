@@ -17,11 +17,11 @@ person signs off the call.
 
 ```mermaid
 flowchart LR
-    A["🔍 audit<br/>free"] --> S["🎯 selection<br/>does it load at<br/>the right time?"]
-    A --> E["📈 effect<br/>does it help<br/>once loaded?"]
-    S --> D["⚖️ call<br/>keep · prune · trim<br/>or NO DATA"]
+    A["audit<br/>free"] --> S["selection<br/>does it load at<br/>the right time?"]
+    A --> E["effect<br/>does it help<br/>once loaded?"]
+    S --> D["call<br/>keep · prune · trim<br/>or NO DATA"]
     E --> D
-    D --> P(["🖊️ a person signs off"])
+    D --> P(["a person signs off"])
     classDef a fill:#7C5CFF,color:#ffffff,stroke:#7C5CFF
     classDef b fill:#0B0A12,color:#ffffff,stroke:#3DDC97
     class S,E a
@@ -140,27 +140,50 @@ You get recall first (did it load when it should), then precision (did it stay o
 
 ### Step 4: write, review and sign off a baseline
 
-A skill with no fresh baseline gives NO DATA. A new baseline is written as a draft, checked by a second model
-family, signed by a person who did not write it, then frozen.
+A skill with no fresh baseline gives NO DATA. You write a new baseline as a draft. A second model family checks it,
+a person who did not write it signs it, and then you freeze it. There are two ways to write the draft.
 
-1. Write the draft. The free way: edit the skill's source file in `bench/cap/skill-sources/<skill>.json`, then
-   `cap skill-author --skill NAME --from-source bench/cap/skill-sources/NAME.json` writes the draft folder under
-   `bench/cap/baseline-drafts/` and runs the verifier. Never edit the draft files by hand. For a skill outside
-   this repository, swap `--skill NAME` for `--skill-from PATH` and add a `queries` list (`{query, should_trigger}`)
-   to the source file; the draft is free, and its paid review stays the owner's.
-2. **(paid)** A second model family reviews the tasks: `cap skill-author --skill NAME --from-source FILE --review-only`
-   with `--work DIR --ledger FILE --cap N` (2 calls a skill). Run it with `--dry-run` first.
-3. A person reads the draft and signs its exact bytes. Without `--by` and `--yes` the command only prints the files
-   and their digest:
+**Way 1: from a source file you edit (free).** Edit `bench/cap/skill-sources/<skill>.json`, then run:
+
+```bash
+node bench/runner/bench.js cap skill-author --skill <skill> --from-source bench/cap/skill-sources/<skill>.json
+```
+
+You see the draft folder it wrote under `bench/cap/baseline-drafts/` and the verifier's problem count. Never edit the
+draft files by hand. For a skill outside this repository, use `--skill-from PATH` and add a `queries` list
+(`{query, should_trigger}`) to the source file. Then a second family reviews the tasks **(paid)**, two calls a
+skill: add `--review-only --work <out-dir>/review --ledger <out-dir>/review/ledger.jsonl --cap <cap>`, with
+`--dry-run` first.
+
+**Way 2: the rules writer (paid).** One model (glm-5) reads the skill and writes its rules. With `--vote`, three
+judges vote on each rule. They come from other model families than the writer, and they see only the request and
+the rule, not the skill. A rule stays when at least 2 of the 3 call it useful. Then the writer writes two batches of
+8 tasks, a second family (deepseek-3.2) reviews them, and a task that still fails after one fix is dropped. The work
+folder must be outside your home folder. Plan it first:
+
+```bash
+node bench/runner/bench.js cap skill-author --skill <skill> --vote --work /var/tmp/<run>/author --ledger /var/tmp/<run>/author/ledger.jsonl --cap <cap> --dry-run
+```
+
+You see each step as `todo` or `done`, the worst-case spend and your cap. Drop `--dry-run` to run it. A rerun reads
+the saved replies and asks only for what is missing. Then read `rule-list.md` in the work folder: every rule, kept
+or dropped, with each judge's vote and reason. The vote approves nothing. Your sign-off does.
+
+**Sign and freeze (both ways).** Read the draft, then sign its exact bytes. Without `--by` and `--yes` the first
+command only prints the files and their digest:
 
 ```bash
 node bench/runner/bench.js cap baseline-sign --from bench/cap/baseline-drafts --skill <skill>
 node bench/runner/bench.js cap baseline-sign --from bench/cap/baseline-drafts --skill <skill> --by <your-name> --yes
-node bench/runner/bench.js cap baseline-freeze --from bench/cap/baseline-drafts --skill <skill>
+node bench/runner/bench.js cap baseline-freeze --from bench/cap/baseline-drafts --skill <skill> --dry-run
 ```
 
-The sign-off goes into `bench/cap/baseline-signoffs.json`. `baseline-freeze` copies the folder into `bench/baselines/`
-and merges `MANIFEST.json`. It refuses when the bytes changed after the sign-off, so a rebuilt draft needs a new one.
+You see `dry run: would freeze <skill>: N files ...; every check passed, nothing written`. Drop `--dry-run` to
+freeze. For a draft from the rules writer, add
+`--vote-file /var/tmp/<run>/author/vote.json`, so the sign-off record keeps the vote's hash. The sign-off goes into
+`bench/cap/baseline-signoffs.json`, and the folder goes into `bench/baselines/` with its `MANIFEST.json` entries.
+Freeze refuses a draft whose bytes changed after you signed it, so a rebuilt draft needs a new sign-off. What each
+exit code means is in [troubleshooting](troubleshooting.md#a-paid-step-ended-with-an-exit-code).
 
 ### Step 5: the paid quick run (paid)
 

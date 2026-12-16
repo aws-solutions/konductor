@@ -1,44 +1,60 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Paid steps: what each costs, and its cap
 
-2026-11-23. [← bench home](../README.md) · [safety and caps](safety-and-caps.md) · [owner scripts](../ops/README.md)
+[← bench home](../README.md) · [safety and caps](safety-and-caps.md) · [owner scripts](../ops/README.md)
 
-**The problem.** Paid work runs from many scripts, each with its own cap, unit and log. Before you approve one, you
-need its cost and cap on one line.
+This page is for the person who approves and starts paid work. Every paid step is approved first, with a cap, and
+each one has a free plan that shows its cost before you spend anything.
 
-**The rule.** Every paid step is approved first, with a cap. Each script below has a free `--dry-run` (or
-`--plan`, `--prepare-only`) that prints the plan and makes no call. A step stops at its cap, and the same command
-resumes it. How each cap is counted is in [safety and caps](safety-and-caps.md).
+## See what is waiting
 
-## The steps waiting on the owner
+Every paid step is a row in one list, the run sheet (`bench/ops/rows.json`). Each row names its script, its cap
+and what it waits for. Run from the owner workspace:
 
-Run each from `<workspace>/scripts/` (launchers into [bench/ops](../ops/README.md)).
+```bash
+<workspace>/scripts/bench rows
+```
 
-| Step | Script | Expected cost | Cap |
-| --- | --- | --- | --- |
-| Keep-or-prune pilot baseline v2: the 5 BAD tasks written again | `run-pilot-v2-rewrite.sh` | at most 4 calls, about 1 real credit | 120 counted (at most 60 used) |
-| Keep-or-prune pilot baseline v2: one last try at t09 (no fix; a fail drops it) | `run-pilot-v2-rewrite.sh --redo t09` | 2 calls | inside the same 120 counted |
-| Keep-or-prune pilot rerun on baseline v2 (after the rewrite, its review and sign-off) | `run-pilot-v2-rerun.sh` | 215 new calls, about 33 real credits | 3,240 counted (`UNIT_CAP`) |
-| CardDemo recheck, both tasks (D-275, D-276) | `debt-paid/run.sh D-275 --go --cap N` | 6 calls, about 10 real credits (not measured; bundles are larger than the STANDARD ones) | 105 counted (plan default; the owner sets `--cap`) |
-| Coffee-shop e2e judge key: gpt-5.6-luna writes the answer key and rubric, deepseek-3.2 rechecks | `debt-paid/run.sh E2E-KEY --go --cap 100` | 2 calls, about 40 credits (worst cases 51 + 23 = 74) | 100 counted |
-| Coffee-shop e2e wave 1: 2 vanilla, 2 konductor, 2 konductor-b, code checks only | `ARM_FROM=<sha> bash run-e2e.sh --wave 1` | 510 credits, high 770 | 800 credits |
-| First real Claude Code plant check | `run-cc-plant-check-v2.sh` | 2 trials | USD 1 a trial, USD 2 in all |
-| One counted Strands plant trial | `strands-counted-trial.sh --cap-usd N` | one trial on the pinned Bedrock model | the `N` you approve |
+You see one line a row: its id, its state (`ready`, `waiting`, `running`, `stopped`, `done`, `locked`), its cap and
+what it waits for. The last line names the next row to run.
 
-**A resume after a killed call.** A call killed mid-flight (a restart, a closed host) keeps its 15-credit
-reservation, but its reply is lost, so the resume makes it again. That call is counted twice. So a resume needs the
-cap raised by 15 for each killed call, with the owner's approval: for example
-`UNIT_CAP=3255 bash scripts/run-pilot-v2-rerun.sh` for one killed call. This is an owner-only
-command: `scripts/` is the owner's workspace launcher folder (made by `bench/ops/make-launchers.sh`), and the script
-itself is `bench/ops/workspace/run-pilot-v2-rerun.sh`. The dry run's gate 4
-shows whether it fits.
+## Plan a row (free)
 
-Every owner script, paid or free, is listed in [bench/ops/README.md](../ops/README.md). The run levels' caps are in
-[run levels](run-levels.md). An unattended run from the [runbook](runbook.md) takes its cap from `BUDGET_CREDITS`,
-which every call that runs the preflight needs.
+```bash
+<workspace>/scripts/bench run-row <id> --plan
+```
+
+You see the calls, the worst-case spend against the cap, and any reason a start would refuse. Nothing is spent.
+
+## Start a row (paid)
+
+```bash
+<workspace>/scripts/bench run-row <id>
+```
+
+The row runs its own script from its own checkout. A start refuses, and runs nothing, when:
+
+- the row's cap is not approved,
+- a row it needs has not finished,
+- a file it needs is missing,
+- this row or any other paid row is running (one paid row at a time),
+- the row is done already (`--again` runs it once more).
+
+A stopped row keeps its saved work. Run the same command to resume it. What each exit code means is in
+[troubleshooting](troubleshooting.md#a-paid-step-ended-with-an-exit-code).
+
+## How a cap is counted
+
+Before each call, the step reserves the call's worst case in its spend ledger and refuses the call if the reserve
+would pass the cap. After the call, it settles the real cost. So a cap is never passed by a call that has started.
+The details per unit (credits or USD) are in [safety and caps](safety-and-caps.md).
+
+**A resume after a killed call.** A call killed mid-flight (a restart, a closed host) keeps its reservation, but its
+reply is lost, so the resume makes it again. That call is counted twice, so a resume may need the cap raised by one
+call's worst case, with the owner's approval. The row's `--plan` shows whether it still fits.
 
 ## Where results live
 
-Each script prints where it writes. For example: runs and records under a work dir in `/var/tmp/konductor-<step>/`
-(outside the home folder), and the log and any copied record under `<workspace>/reports/<step>-<time>/`. A bench
-command you run yourself writes under the `--out DIR` you give it.
+Each script prints where it writes: its work and records under a work folder in `/var/tmp/` (outside the home
+folder), and its log under `<workspace>/reports/`. A bench command you run yourself writes under the `--out DIR` you
+give it. Every owner script, paid or free, is listed in [bench/ops/README.md](../ops/README.md).

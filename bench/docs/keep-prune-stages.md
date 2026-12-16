@@ -1,15 +1,17 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Keep or prune, stages 2 to 4: agent files, SOPs and always-loaded context
 
-2026-11-28. The first unit has a quick record (lean prune, not signed off); no other unit has a baseline. [← capability playbook](cap-playbook.md) · [reference](reference.md)
+[← capability playbook](cap-playbook.md) · [reference](reference.md)
+
+This page is for you if you want to know whether an agent file, a SOP or an always-loaded context file earns its
+place. It explains how the skill check (stage 1) is reused for them, what is built, and how to run it.
 
 **Where it stands.** One unit has a quick record: the always-loaded context file `k-orchestrator-shared`. Its first
-run (2026-11-23, pilot 1) gave NO DATA because a control failed; the control was fixed (free), its weak tasks were
-rewritten (deepseek-3.2 writes, glm-5 reviews), and the rerun (`kp-pilot-3`, the same day) passed both controls and read 15 of 15 tasks
-with three judge families: 215 calls, 3,225 counted credits, about 35 real. The record's suggested verdict is
-**lean prune** with the label "teaches conventions (human call)". It has no sign-off, no deep run and no other unit has
-a baseline, so there is no verdict yet ([Pilot 1 and the rerun](#pilot-1-and-the-rerun)). Each later stage has its own
-plan and cap to approve (Appendix D).
+run gave NO DATA because a control failed. The control was fixed, the weak tasks were written again, and the rerun
+passed both controls and read 15 of 15 tasks with three judge families. The record's suggested verdict is
+**lean prune**, with the label "teaches conventions (human call)". It has no sign-off and no deep run, and no other
+unit has a baseline, so there is no verdict yet ([Pilot 1 and the rerun](#pilot-1-and-the-rerun)). Each later stage
+has its own plan and cap to approve (Appendix D).
 
 Words used here: a **unit** is one agent file, SOP or context file. The **keep arm** answers with the unit, the
 **drop arm** without it. **Quick depth** is one answer per task and arm; **deep depth** is three, plus a repeat of the
@@ -18,7 +20,7 @@ owner's spend rule: every paid call counts at 15 credits or its real cost, which
 
 ## The problem
 
-Konductor ships more than skills. It ships 11 agent files, 19 SOPs and 5 context files. Each one costs something:
+Konductor ships more than skills. It ships 11 agent files, 19 SOPs and 6 context files. Each one costs something:
 an agent file is a prompt the model reads on every delegation, a SOP is a long procedure a user runs, and a context
 file is read in every session of every agent that lists it. `k-core-rules` alone is about 3,000 tokens, and all 11
 agents list it.
@@ -28,7 +30,11 @@ Stage 1 asks of each skill: does it earn its place? Stages 2 to 4 ask the same o
 
 ## How stage 1 answers it
 
-Stage 1 runs each skill on a frozen baseline: 16 tasks with rubrics, written and reviewed by people. A "with" arm has
+Stage 1 runs each skill on a frozen baseline: its rules and 16 tasks with rubrics. One model family writes them, a
+second family reviews them, and a person who did not write them signs them before they are frozen. When the rules
+writer runs with `--vote`, three judges of other families than the writer also vote on each rule, and a rule stays
+only when 2 of 3 call it useful ([benchmark a skill, step 4](skills.md#step-4-write-review-and-sign-off-a-baseline)).
+A "with" arm has
 the skill loaded, a "without" arm does not, and three judges score both answers. The judges come from three different
 model families, none of them the agent's own. A quick depth runs one answer per task and arm. A deep depth runs three,
 with a second "with" arm (the A/A repeat) to measure the noise. Two controls run beside it: one that must show an

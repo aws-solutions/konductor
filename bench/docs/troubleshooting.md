@@ -41,6 +41,46 @@ bench stops early, before it spends, and says why. Find the message (or its star
 | `... gave no finished reply ...; counted 15 credits` | the call ran but returned nothing usable (timeout, service error, expired sign-in) | rerun the same command; finished calls are read back free |
 | `the reply of ... could not be read` | a model replied without the JSON it was asked for | it was moved aside as `.bad-N.json`; a rerun asks again and counts again |
 
+## A paid step ended with an exit code
+
+A paid step that ends early prints why on its last lines, and its exit code says what kind of stop it was. Saved
+replies are kept, so the same command resumes. Read the last lines first. The codes below differ by command.
+
+`cap skill-author` and the other `cap` commands:
+
+| Exit | What it means | What to do |
+| --- | --- | --- |
+| 0 | done | sign and freeze the draft |
+| 1 | the installed skills changed during the step | rerun on a clean checkout |
+| 2 | either the draft was written but a task was dropped (the last line says `dropped`, and the work folder's `author-record.json` names it), or the command refused before or during the step (the last line starts with `cap <command>:`) | for a dropped task, read the draft: a batch needs at least 5 tasks. For a refusal, fix what the line names and run the same command |
+| 3 | a paid reply could not be read | run the same command; that step is asked again |
+| 9 | a rule-vote judge was unavailable after waits of 2, 5 and 10 minutes (the line starts with `outage:`) | run the same command later; it resumes from the step it names |
+
+`scripts/bench/job.js` (the skill benchmark's answer and judge stages) and `bench run-row` for its rows:
+
+| Exit | What it means | What to do |
+| --- | --- | --- |
+| 0 | done | read the report |
+| 1 | refused before any call | fix what the message names |
+| 3 | partial: some answers or judgments are missing | run the same command; it asks only for what is missing |
+| 4 | AWS credentials ran out or were refused (the line names when the keys in use end) | sign in again, then run the same command |
+| 5 | the spend limit stopped it | ask for a larger approved limit, or stop here |
+| 6 | the spend ledger could not be read or written | check the ledger file the message names |
+| 7 | the secret sweep found a secret in a run's output, and that output was set aside | read the message; do not work around it |
+| 8 | the first answer came from another model than the pinned one | check the model setting, then run the same command |
+| 9 | a judge stopped after waiting out an outage, or kept failing | run the same command later; it asks only for what is missing |
+| 10 | the first answer was invalid for another reason than the skill (the message names it) | fix what the message names |
+| 64, 66, 70, 74 | a wrong flag, a missing input file, a bug in the job, or a file that could not be read or written | fix what the message names; for 70, report it with the message |
+
+`node scripts/bench/job.js --help` prints the same list.
+
+Two other messages you may see:
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| `a start would refuse: row X is running (pid N): one paid row at a time` | only one paid row runs at a time | wait for that row to end; `bench rows` shows when it does |
+| `<seat> unavailable: waiting 2 min before asking ... again (try 1 of 3)` | a judge's provider answered "temporarily unavailable" or "throttled" | nothing; the step waits and asks again by itself |
+
 ## An owner script runs old code
 
 The owner's scripts in `<workspace>/scripts/` are launchers. They run the copy in the ops checkout
