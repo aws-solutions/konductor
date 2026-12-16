@@ -400,7 +400,7 @@ konductor doctor
 **Exit `64`, "no .konductor/ found, run konductor init".** The git project has no `.konductor/` folder.
 Run `konductor init` at the top of the project, then run the command again.
 
-**Exit `75`.** Another run is going in this project. Only one runs at a time. Wait for it to end, or
+**Exit `75`.** Another run is active in this project. Only one runs at a time. Wait for it to end, or
 stop it with `konductor flow stop <run-id>`.
 
 **Exit `77`.** The recipe needs your trust, and you said no or there was no terminal. Run

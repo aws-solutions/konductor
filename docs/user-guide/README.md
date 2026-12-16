@@ -99,8 +99,7 @@ Being explicit here saves real confusion:
 
 - **The CLI does not run SOPs.** `konductor` installs, configures, and diagnoses. SOPs are driven
   by the *agents*, inside your Kiro CLI or Claude Code session. There is no `konductor review` or
-  `konductor design`. The CLI does run recipes, with `konductor flow run`: see
-  [Workflows](workflows/README.md).
+  `konductor design`. `konductor flow run` runs recipes: see [Workflows](workflows/README.md).
 - **It is not an AI model or a chat interface.** Konductor supplies no model of its own. It
   configures a runtime you already have.
 - **It is not an autonomous, unsupervised system.** Several SOPs stop and require your

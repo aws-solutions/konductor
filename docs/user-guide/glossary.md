@@ -137,7 +137,7 @@ the software development lifecycle they automate, and the names are the same on 
 
 The `konductor` command-line program. Handles setup, content build, lifecycle, and diagnostics:
 `install`, `update`, `uninstall`, `doctor`, `init`, `synth`, `flow`, `verify-run`, and `metrics`.
-It does not run **SOPs**; that is the **agents**' job. It does run **recipes**, with `konductor flow run`.
+It does not run **SOPs**; that is the **agents**' job. `konductor flow run` runs **recipes**.
 
 ### Library
 
@@ -265,7 +265,7 @@ active and dispatches specialists into separate panes.
 
 ### Trust
 
-Your yes to a **recipe** before it runs. `konductor flow trust <name>` asks for it and keeps it in
+Your approval of a **recipe** before it runs. `konductor flow trust <name>` asks for it and keeps it in
 `~/.konductor/trust.json`, for this project only.
 
 ---

@@ -4,13 +4,11 @@
 
 [← Workflows](README.md)
 
-**Preview.** The canvas is new in this release.
+The canvas can change between releases.
 
 The canvas is a page in your browser. It draws a recipe as a column of stage cards, lets you edit it,
 and runs it. The page talks only to a small server that `konductor flow view` starts on your own
 machine.
-
-The pictures on this page come from the page's tests, so the recipe names in them are test names.
 
 ---
 
@@ -35,8 +33,7 @@ The pictures on this page come from the page's tests, so the recipe names in the
 
 ## Start the canvas
 
-Install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. Then run
-`konductor flow view` in your project. The page is built into the program.
+Install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. The page is built into the program.
 
 The project must be a git project with a `.konductor/` folder. Run `konductor init` there once. Then:
 
@@ -78,7 +75,7 @@ read-only. To change or run it on the canvas, press **Copy and edit**
 (or **Copy and run**, after Start from Library) and give the copy a name. The copy
 goes into `.konductor/workflows/` of the project.
 
-Recipes marked **Upcoming** are not in this build yet. Each says what it waits for.
+Recipes marked **Upcoming** do not run in this build. Each says what it waits for.
 
 ---
 
@@ -120,30 +117,30 @@ A run uses the saved file. Save your edits first.
 
 ## Trust, when you press Run
 
-Some recipes run only after you say yes to them. A recipe in your project is one of them. See
+Some recipes run only after you approve them. A recipe in your project is one of them. See
 [Trust](README.md#trust) for the full list.
 
-When you press Run on such a recipe, the terminal that runs `flow view` shows the recipe text and asks
-you to answer `y` or `n`. You have about 12 seconds. A yes covers the recipe text only. The goal and
-params of each run are not covered. Read them under 'Filled in for each Run' before you answer.
+When you press Run on such a recipe, the page opens **Trust this recipe to run it**. The terminal that
+runs `flow view` shows the recipe text and asks you to answer `y` or `n`. You have about 12 seconds.
+Your approval covers the recipe text only. The goal and params of each run are not covered. Read them
+under 'Filled in for each Run' before you answer.
 
 - Answer `y`, and the run starts.
-- Answer `n`, and the page says the recipe was not trusted.
-- If nobody answers, or the question cannot be asked, the page shows this dialog:
+- Answer `n`, and the dialog says the recipe was not trusted.
+- If nobody answers, or `flow view` cannot ask, the dialog gives a command instead:
 
 ![The trust dialog](../../../workflow-canvas/e2e/screenshots/next-run-trust-required.png)
 
-It gives a `konductor flow trust <name>` command with a **Copy** button. Run that command in a
-terminal, answer its question, and press **Run again**. The page itself cannot trust a recipe.
+After a timeout, press **Run again** to be asked again. Or run the `konductor flow trust <name>` command in a terminal, answer its question, and press **Run again**. **Copy** copies the command. The page itself cannot trust a recipe.
 If you close the dialog, **Trust this recipe** on the page opens it again.
 
-Trust covers the recipe text. If you save a change, you are asked again.
+If you save a change, you are asked again.
 
 ---
 
 ## Watch a run
 
-![A run going on](../../../workflow-canvas/e2e/screenshots/next-run-running.png)
+![An active run](../../../workflow-canvas/e2e/screenshots/next-run-running.png)
 
 Each stage card shows its state and its latest lines. Pick a card to see that stage in the
 **Agent view** on the side: what it is doing now, how long it has taken, and what its agent prints.
@@ -174,7 +171,7 @@ A recipe with such a stage always needs trust.
 
 ![Stop run in the header](../../../workflow-canvas/e2e/screenshots/next-run-stoppable.png)
 
-While a run goes on, **Run** in the header turns into **Stop run**. Press it to ask the run to stop. The
+While a run is active, **Run** in the header turns into **Stop run**. Press it to ask the run to stop. The
 run ends its open session, marks that stage `STOPPED` and halts. This can take about 12 seconds.
 
 Closing the page does not stop a run. It only stops the page from reading it.
@@ -210,7 +207,7 @@ says **Resumed from** and links to the old run.
 Resume is refused when the recipe file has changed since the old run, or when an output of a passed
 stage is gone or has changed.
 
-Resume is off while another run is going, and says why. There is no resume from the terminal.
+Resume is off while another run is active, and says why.
 
 ---
 

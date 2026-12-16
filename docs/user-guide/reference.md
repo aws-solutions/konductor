@@ -203,12 +203,12 @@ An **empty** `config.yml` is not an error — every field falls through to its d
 | `6` | `EXIT_SUCCESS_WITH_WARNINGS` | Everything the command was responsible for succeeded, but something peripheral did not — today, `uninstall` when a tracked `--link-bin` symlink could not be removed, or `verify-run` when a run passed with a skipped gate phase |
 | `64` | `EXIT_USAGE_ERROR` | Usage error (`EX_USAGE`, BSD `sysexits.h`) — a bad flag, unknown command, missing argument, invalid value, or an invalid config. For `verify-run`, argument problems only (including a `--root` that is not a directory, or a `--max-fix-cycles` value that is not a non-negative integer) |
 | `65` | `EXIT_VERIFY_FAILED` | A verification failed — a checksum mismatch on a fetched install source, or an unsupported `~/.konductor/installs` schema version. For `verify-run`, any content failure: an unusable session file (unreadable, not UTF-8, invalid YAML, a rejected tag or key, a symlink, outside `--root`, over 1 MiB) or config, a missing gate fact, an inconsistent session record (including a started or completed phase after an earlier phase still `PENDING`), a recorded `max_fix_cycles` above a pinned `--max-fix-cycles` (reason `CAP_RAISED`), or a run still in progress without `--allow-running` |
-| `74` | `EXIT_RECORD` | `flow` only. `flow view` found no page folder, cannot unpack the page in the program, will not serve it, or cannot bind its port. Also a trust record that cannot be kept, or no usable `HOME` |
+| `74` | `EXIT_RECORD` | `flow` only. `flow view` found no page folder, could not unpack the page in the program, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable `HOME` |
 | `75` | `EXIT_ALREADY_RUNNING` | `flow` only. Another run (or `flow verify`) is active in the workspace |
 | `77` | `EXIT_NOT_TRUSTED` | `flow` only. The recipe is not trusted and you said no, there was no terminal, or a `--trust` hash did not match. Also a project root that would be the home folder |
 
 For `flow`, `1` is a run that halted, a `flow verify` that says `failed`, or a `flow stop` for a run
-that is not going, and `65` is a recipe with errors. [Workflows](workflows/README.md#exit-codes) has
+that is not active, and `65` is a recipe with errors. [Workflows](workflows/README.md#exit-codes) has
 the `flow` codes on one page.
 
 ### Why `64` and not `2`
@@ -420,7 +420,7 @@ JSON or Markdown you can read and change — see
 | `.konductor/workflows/<name>.yml` | You, or the canvas (a new recipe or a Library copy) | No |
 | `.konductor/runs/<run-id>/` | `konductor flow run`, and runs started from the canvas | **Yes**, by the `runs/` line the run adds to `.konductor/.gitignore` |
 | `~/.konductor/workflows/<name>.yml` | You, by hand | Outside the repo |
-| `~/.konductor/trust.json` | `konductor flow trust`, and a yes to a trust question | Outside the repo |
+| `~/.konductor/trust.json` | `konductor flow trust`, and an approval at a trust question | Outside the repo |
 
 
 ## Agent roster

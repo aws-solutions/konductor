@@ -16,6 +16,7 @@ Konductor — if you just want the agents working, see [Quick Start](../quick-st
 - [Building the CLI from source](#building-the-cli-from-source)
 - [Regenerating runtime files with `synth`](#regenerating-runtime-files-with-synth)
 - [Validating your changes](#validating-your-changes)
+- [Working on workflows](#working-on-workflows)
 - [Contributing changes back](#contributing-changes-back)
 
 ---
@@ -350,6 +351,17 @@ no agent can reach — which matters most when a SOP instructs an agent to use i
 Editing an agent, skill, or SOP has no effect on a running session — all three are read at session
 start. Start a **new** session, then exercise the path you changed. For a SOP, ask the owning agent
 for it by name and check the steps match what you wrote.
+
+---
+
+## Working on workflows
+
+The workflow engine and the canvas page each have a developer guide:
+
+- [workflow-engine/README.md](../../../workflow-engine/README.md): the engine that `konductor flow` runs recipes with, and the Library recipes
+- [workflow-canvas/README.md](../../../workflow-canvas/README.md): the canvas page, its API, and how to build and test it
+
+To use recipes rather than change them, see [Workflows](../workflows/README.md).
 
 ---
 

@@ -29,6 +29,7 @@ tools/build-user-guide/
 ├── sync-html-content.py            # deterministic fact updates for both bundles
 ├── inject-seo-metadata.py          # patches title, description, OG/Twitter tags, and canonical into both bundles
 ├── html_sop_edits.py               # the SOP sections, as exact-match bundle edits
+├── html_workflow_edits.py          # the Workflows chapter, as exact-match bundle edits
 └── README.md                       # this file
 ```
 
